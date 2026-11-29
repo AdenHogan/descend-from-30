@@ -34,7 +34,9 @@ const LAMP_SCALE := 0.62                      # the sconce cookie's reach (textu
 # still carries the scene, but the pools are PUNCHY enough to read as cozy warm islands
 # against a cooler dusk; at NIGHT the ambient is near-black so the lamps are bright, defined
 # pools in the dark. (The budget: ambient + peak add ≈ 1.0 in the pool, no white blowout.)
-const LAMP_ENERGY_BY_RUN := [0.15, 0.95, 1.9]  # morning barely lit (daytime) / afternoon / night
+const CLASSIC_ENERGY_BY_RUN := [0.15, 0.95, 1.9]   # the title hall's lamps stay exactly as the owner approved them (`classic`, below)
+var classic: bool = false                          # true = the approved pre-round-50h behaviour: the old dead-lamp fraction, mode mix and gentle flicker, no stutter, no brownout, no colour shift (title_hall.gd sets it)
+const LAMP_ENERGY_BY_RUN := [0.75, 1.15, 1.9]  # morning / afternoon / night (the morning was 0.15 - 'barely lit' - until the ambient was darkened, round 50h: now the lamps' pools are what you walk by)
 const SCONCE_DIR := "res://assets/corridor/sconces/sconce_"
 
 # Stairwell windows — daylight spills in beside the stairs (moonlit at night).
@@ -284,9 +286,11 @@ func setup(floor_num: int, window_sides: Array = ["left", "right"], style: Strin
 	rng.seed = hash(str(WorldState.master_seed) + "lights" + str(floor_num) + str(WorldState.current_run))
 	# How many lamps are dead: a few up top in the morning, MANY deep at night. Run 2 loses
 	# a fifth more, run 3 two-fifths more — the later building is failing.
-	var dead_frac: float = clampf(0.06 + WorldState.infection_depth(floor_num) * 0.30 \
-		+ float(WorldState.current_run - 1) * 0.20, 0.0, 0.72)
-	var lamp_energy: float = LAMP_ENERGY_BY_RUN[clampi(WorldState.current_run - 1, 0, 2)]
+	var dead_frac: float = clampf(0.10 + WorldState.infection_depth(floor_num) * 0.34 \
+		+ float(WorldState.current_run - 1) * 0.20, 0.0, 0.76)
+	if classic:
+		dead_frac = clampf(0.06 + WorldState.infection_depth(floor_num) * 0.30 + float(WorldState.current_run - 1) * 0.20, 0.0, 0.72)
+	var lamp_energy: float = (CLASSIC_ENERGY_BY_RUN if classic else LAMP_ENERGY_BY_RUN)[clampi(WorldState.current_run - 1, 0, 2)]
 	var off_tex: Texture2D = load(SCONCE_DIR + style + ".png")
 	var lit_tex: Texture2D = load(SCONCE_DIR + style + "_lit.png")
 	var broken_tex: Texture2D = load(SCONCE_DIR + style + "_broken.png")
@@ -324,14 +328,19 @@ func setup(floor_num: int, window_sides: Array = ["left", "right"], style: Strin
 		# Behaviour: mostly steady, some gently flicker, some BLINK (a failing tube).
 		var roll: float = rng.randf()
 		var mode: String = "steady"
-		if roll < 0.22:
+		if classic:
+			mode = "blink" if roll < 0.22 else ("flicker" if roll < 0.55 else "steady")
+		elif roll < 0.24:
 			mode = "blink"
-		elif roll < 0.55:
+		elif roll < 0.54:
 			mode = "flicker"
+		elif roll < 0.78:
+			mode = "stutter"                     # steady for a while, then a burst of rapid on-offs (round 50h)
 		_lamps.append({
 			"light": lamp, "glow": glow, "base": lamp_energy, "mode": mode,
 			"phase": rng.randf() * TAU, "speed": rng.randf_range(6.0, 12.0),
 			"blink_t": rng.randf_range(1.5, 4.0), "on": true,
+			"dip": 0.0, "stut": 0, "stut_t": 1.0 + float((i * 7) % 6),      # (NOT from `rng`: drawing here would shift the seeded sequence of every later lamp)
 		})
 	# Stairwell windows: natural light in from both stair shafts, plus a slanting sunbeam shaft. The DOWN stair's window is the
 	# wide three-light one (owner round 31j — "bring more light to that area"): a stronger, broader pool and a shaft per side.
@@ -373,7 +382,30 @@ func _add_window_beam(pos: Vector2, length_scale: float = 1.0) -> void:
 	beam.setup(pos, length_scale)
 
 
+# THE BROWNOUT (owner 2026-11-29: "more flickering, more gloom"): every so often the whole floor's power sags - every working lamp falls to a fifth, then comes back guttering.
+const BROWNOUT_EVERY := Vector2(14.0, 38.0)      # seconds between sags
+const BROWNOUT_LENGTH := Vector2(0.4, 1.0)       # how long one lasts
+var _brown_t: float = randf_range(8.0, 24.0)
+var _brown_len: float = 0.0
+var _brown_total: float = 1.0
+
+
+func brownout_factor() -> float:
+	if _brown_len <= 0.0:
+		return 1.0
+	var u: float = 1.0 - _brown_len / maxf(_brown_total, 0.01)                   # 0 at the sag, 1 as it comes back
+	return clampf(0.2 + 0.8 * u * u + randf_range(-0.12, 0.12) * (1.0 - u), 0.05, 1.0)
+
+
 func _process(delta: float) -> void:
+	_brown_t -= delta
+	if _brown_len > 0.0:
+		_brown_len -= delta
+	elif _brown_t <= 0.0:
+		_brown_total = randf_range(BROWNOUT_LENGTH.x, BROWNOUT_LENGTH.y)
+		_brown_len = _brown_total
+		_brown_t = randf_range(BROWNOUT_EVERY.x, BROWNOUT_EVERY.y)
+	var brown: float = 1.0 if classic else brownout_factor()
 	for e in _lamps:
 		var lt: PointLight2D = e["light"]
 		if not is_instance_valid(lt):
@@ -382,7 +414,30 @@ func _process(delta: float) -> void:
 		match e["mode"]:
 			"flicker":
 				e["phase"] += delta * e["speed"]
-				energy = e["base"] * (0.82 + 0.18 * sin(e["phase"]) + randf_range(-0.05, 0.05))
+				e["dip"] -= delta
+				if e["dip"] <= 0.0 and not classic and randf() < 0.9 * delta:    # now and then it just drops (a loose connection)
+					e["dip"] = randf_range(0.04, 0.16)
+				if classic:
+					energy = e["base"] * (0.82 + 0.18 * sin(e["phase"]) + randf_range(-0.05, 0.05))
+				else:
+					energy = e["base"] * (0.58 + 0.30 * sin(e["phase"]) + randf_range(-0.12, 0.12))
+				if e["dip"] > 0.0:
+					energy = e["base"] * 0.12
+			"stutter":
+				e["stut_t"] -= delta
+				if e["stut_t"] <= 0.0:
+					if e["stut"] > 0:
+						e["stut"] -= 1
+						e["on"] = not e["on"]
+						e["stut_t"] = randf_range(0.03, 0.10)
+						if e["stut"] == 0:
+							e["on"] = true
+							e["stut_t"] = randf_range(2.0, 7.0)
+					else:
+						e["stut"] = 2 * randi_range(2, 4)                          # an even number: it ends ON
+						e["on"] = false
+						e["stut_t"] = randf_range(0.03, 0.10)
+				energy = e["base"] * (1.0 if e["on"] else 0.05)
 			"blink":
 				e["blink_t"] -= delta
 				if e["blink_t"] <= 0.0:
@@ -390,7 +445,11 @@ func _process(delta: float) -> void:
 					# On for a good while, then a short dark stutter.
 					e["blink_t"] = randf_range(1.5, 4.5) if e["on"] else randf_range(0.05, 0.28)
 				energy = e["base"] * (1.0 if e["on"] else 0.04)
+		energy *= brown
 		lt.energy = energy
+		var dimness: float = 1.0 - clampf(energy / e["base"], 0.0, 1.0)
+		if not classic:
+			lt.color = WARM.lerp(Color(1.0, 0.50, 0.22), dimness * 0.8)            # a bulb on its way out goes orange as it falls
 		if is_instance_valid(e["glow"]):
 			# the shade glows with its lamp; by day (low energy) it still reads as ON
 			e["glow"].modulate.a = clampf(energy / e["base"], 0.0, 1.0)

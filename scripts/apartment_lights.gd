@@ -44,7 +44,7 @@ const POWER_CHANCE := [0.0, 0.72, 0.62]
 const ON_CHANCE := [0.0, 0.55, 0.70]
 const LANTERN_ON := [0.0, 0.45, 0.80]
 # Behaviour mix per run: [steady, flicker, cutout] (tubes turn flicker into blink).
-const MODE_MIX := [[1.0, 0.0, 0.0], [0.62, 0.22, 0.16], [0.30, 0.32, 0.38]]
+const MODE_MIX := [[1.0, 0.0, 0.0], [0.44, 0.28, 0.28], [0.16, 0.34, 0.50]]      # (was [0.62, 0.22, 0.16] / [0.30, 0.32, 0.38]: more of them failing, round 50h)
 
 var _lamps: Array = []
 
@@ -151,7 +151,7 @@ func tick(delta: float) -> void:
 		match e["mode"]:
 			"flicker":
 				e["phase"] += delta * e["speed"]
-				f = 0.80 + 0.14 * sin(e["phase"]) + randf_range(-0.06, 0.06)
+				f = 0.60 + 0.26 * sin(e["phase"]) + randf_range(-0.12, 0.12)
 			"blink":
 				e["t"] -= delta
 				if e["t"] <= 0.0:

@@ -87,6 +87,7 @@ func _build() -> bool:
 	_strip_interactions()
 	lights = Lighting.new()
 	lights.name = "FloorLighting"
+	lights.classic = true                           # the title's lamps are the approved look: the new gloom / stutter / brownouts (round 50h) are for the game's floors
 	add_child(lights)
 	lights.setup(FLOOR, [])                         # no stairwell windows: they are off to either end of the corridor
 	for i in range(DEAD.size()):

@@ -1439,17 +1439,18 @@ func time_subtitle() -> String:
 # MORNING is DAYTIME — near-fully lit, minimal shadow/gloom, the dynamic lighting barely
 # intrudes. The lighting DESIGN only starts doing real work in the AFTERNOON (cool dusk,
 # warm pools begin to matter) and dominates at NIGHT (near-black, only the lights reveal
-# the scene). This staged ramp is the intended arc — don't gloom out the morning.
-const AMBIENT_BASE_BY_RUN := [0.95, 0.42, 0.07]   # morning / afternoon / night: unlit brightness
+# the scene). This staged ramp is the intended arc. (Owner 2026-11-29: "we need more increased gloom and dynamic lighting across the building. More flickering, more gloom" — this
+# REVERSES the old "don't gloom out the morning": the morning and afternoon are darker (night was already near-black and stays at 0.07), so the lamps' pools matter from the first run. Was [0.95, 0.42, 0.07] / depth dim 0.28.)
+const AMBIENT_BASE_BY_RUN := [0.58, 0.32, 0.07]   # morning / afternoon / night: unlit brightness
 # The ambient FILL: morning is a NEUTRAL bright daylight (true colours, no gloom); afternoon
 # and night go cool so the warm lamp pools read as COZY islands against a colder dark
 # ("cozy horror" — safe amber pools, cold gloom between). Night is a deep cool blue.
 const AMBIENT_CAST := [
-	Color(1.00, 0.99, 0.96),   # morning: neutral bright daylight (near-original colours)
+	Color(0.93, 0.95, 0.98),   # morning: overcast, a touch cold (was neutral daylight: 1.00, 0.99, 0.96)
 	Color(0.74, 0.79, 0.96),   # afternoon: cool dusk (lamps warm against it)
 	Color(0.50, 0.60, 1.00),   # night: deep cool blue
 ]
-const AMBIENT_DEPTH_DIM := 0.28   # how much darker the very bottom is than the top
+const AMBIENT_DEPTH_DIM := 0.45   # how much darker the very bottom is than the top (was 0.28)
 
 
 func infection_depth(floor_num: int) -> float:
