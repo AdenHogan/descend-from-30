@@ -290,8 +290,8 @@ def fuzz(c, ph, pulse, walking, fr):
     with NO legs, no eyes — a mouth. Every frame its fur stands differently (it never holds still: it shivers), ragged hanks trail behind it, and the mouth is a
     puckered slit at rest, a gape that works as it flies, and a full scream (teeth, tongue, throat) in the attack frames."""
     import random
-    fur = pal('4a3c52', '2c2236', '140e1c', '8a7c96')
-    tip = pal('a89cae', '786c84', '3a3044', 'd8ccd8')
+    fur = pal('a89a74', '6a6048', '2e2818', 'd8ccaa')
+    tip = pal('d8ccaa', 'a89a74', '5a5038', 'f0e8cc')
     cx, cy = FUZZ_CX, FUZZ_CY
     attack = (not walking) and ph == 0.25
     gape = 1.0 if attack and pulse > 0.3 else (0.45 + 0.35 * pulse if walking else 0.12)
@@ -302,8 +302,8 @@ def fuzz(c, ph, pulse, walking, fr):
         rr = random.Random(900 + k * 31 + fr * 7)
         y0 = cy - 4.0 + k * 2.2
         x1, y1 = cx - 11.0 - rr.uniform(3.0, 8.0), y0 + rr.uniform(-4.0, 6.0) + (3.0 if k > 2 else 0.0)
-        P.limb(c, (cx - 7.0, y0), (x1, y1), 1.4, one('2a1e3a'))
-        P.limb(c, (x1 + 2.0, y1), (x1 - 2.5, y1 + rr.uniform(-2.0, 3.0)), 0.8, one('6a5688'))
+        P.limb(c, (cx - 7.0, y0), (x1, y1), 1.4, one('3a3020'))
+        P.limb(c, (x1 + 2.0, y1), (x1 - 2.5, y1 + rr.uniform(-2.0, 3.0)), 0.8, one('8a7c58'))
     if FUZZ_PART == 'hanks':
         return
     # the body: a heavy round mass, lit from above-left
@@ -319,7 +319,7 @@ def fuzz(c, ph, pulse, walking, fr):
         x0, y0 = cx + r0 * 1.04 * math.cos(ang), cy + r0 * 0.94 * math.sin(ang)
         x1, y1 = x0 + ln * math.cos(ang + bend), y0 + ln * math.sin(ang + bend)
         lit = (math.cos(ang - 3.6) > 0.1)
-        P.limb(c, (x0, y0), (x1, y1), 0.9, one('a89cae') if lit else one('382c44'))
+        P.limb(c, (x0, y0), (x1, y1), 0.9, one('d8ccaa') if lit else one('4a4230'))
     # fur laid over the face of it, in tufts, so the body reads as fur and not a ball
     for i in range(150):
         rr = random.Random(i * 313 + fr * 17)
@@ -328,7 +328,7 @@ def fuzz(c, ph, pulse, walking, fr):
         if tx > cx + 5.2 and abs(ty - cy) < 5.5:
             continue                                                                    # keep the mouth clear
         lit = (tx - cx) * -0.5 + (ty - cy) * -0.7
-        col = one('c8bcc8') if lit > 3.4 else (one('8a7c96') if lit > 0.8 else (one('584a64') if lit > -2.6 else one('241a2e')))
+        col = one('ece2c0') if lit > 3.4 else (one('b8aa84') if lit > 0.8 else (one('7a6e50') if lit > -2.6 else one('342c1c')))
         P.limb(c, (tx, ty), (tx + rr.uniform(-1.8, 0.6), ty + rr.uniform(1.2, 3.4)), 0.8, col)
     # THE MOUTH, on the front: a puckered slit that opens to a scream
     mx, my = cx + 8.2, cy + 0.4
@@ -349,57 +349,81 @@ def fuzz(c, ph, pulse, walking, fr):
 
 # ----------------------------------------------------------------------------------------------------------------------------------------- big
 def bulk(c, ph, pulse, walking, fr):
-    # (owner 2026-11-29: "make the other enemies scarier": it was a magenta and lime elephant with yellow eyes. Now dead liver-grey hide, pus-coloured boils, no eyes — three puckered sores.)
-    hide = pal('7a5668', '4a3446', '24182c', 'a88898')
-    far = pal('4a3446', '2c202c', '181018', '685060')
-    boil = pal('cfc490', '8a8058', '4a4228', 'f0e8bc')
-    bob = 0.9 * math.sin(4 * math.pi * ph) if walking else 0.6 * pulse
-    sq = 0.9 * pulse
-    if ATK is not None:                                                                # an ATTACK: it RISES on its legs (the tell), then SLAMS down onto them with a puff of dust
-        bob = -5.5 * (-ATK) if ATK < 0 else 2.0 * ATK
-        sq = 1.8 * ATK if ATK > 0 else 0.0
-    cy = 30.0 + bob
-    homes = (9.0, 17.0, 26.0, 34.0)
-    for k in (1, 3):
-        f = step(ph + 0.5 * (k // 2) + 0.25, homes[k], 5.0 if walking else 0.0, 1.6)
-        P.limb(c, (homes[k], 42.0 + bob), (f[0], f[1] - 1), 6.6, far, near=False)
-    blob(c, 21.0, cy, 16.0 + sq, 15.2 - sq * 0.5, hide)                                # the sack: it heaves
-    blob(c, 20.0, cy + 8.4, 13.2 + sq, 6.2, hide, wet=False)
-    glow(c, 17.0, cy + 2.0, 3.0 + 1.2 * pulse, (200, 50, 70, 255))                     # something alive inside it
-    spots = ((12.0, 19.0, 3.2), (20.0, 15.4, 3.8), (28.0, 18.4, 3.0), (7.6, 27.0, 2.6), (15.6, 23.6, 2.2), (25.0, 25.0, 2.4), (31.0, 13.0 + 8.0, 1.8))
-    burst = (fr // 2) % len(spots) if not walking else (fr // 3) % len(spots)          # one of them goes, in turn
-    stage = fr % 2 if not walking else fr % 3
-    for i, (x, y, r) in enumerate(spots):
-        k = math.sin(2 * math.pi * (fr / 6.0 if not walking else ph * 2.0) + i * 1.7)
-        if i == burst and stage >= 1:                                                  # ...burst: a wet red crater, and what was in it in the air
-            blob(c, x, y + bob, r * 0.9, r * 0.7, one('5a0a2a'), wet=False)
-            blob(c, x, y + bob, r * 0.5, r * 0.4, one('b02840'), wet=False)
-            splat(c, x, y + bob - 1.0, 0.35 if stage == 1 else 0.9, boil['m'], boil['l'])
-        else:
-            rr = r + 1.2 * k + (1.0 if i == burst else 0.0)                            # the one about to go is the biggest
-            blob(c, x, y + bob, rr, rr, boil)
-    # no mouth (the owner gave the big mouth to the spitter) and no eyes: where a face would be, three puckered sores that weep
-    for i, (x, y, r) in enumerate(((32.0, cy - 1.0, 2.6), (34.6, cy + 4.0, 1.9), (29.6, cy + 4.6, 1.6))):
-        blob(c, x, y, r + 0.7, r + 0.4, one('2a1424'), wet=False)
-        blob(c, x, y, r, r * 0.7, one('7a1a30'), wet=False)
-        blob(c, x, y + 0.3, r * 0.5, r * 0.35, one('1a0610'), wet=False)
-    for i, x in enumerate((28.0, 32.0, 36.0)):                                         # three heavy arms under them, never still
-        w = math.sin(2 * math.pi * (ph * 2 if walking else fr / 6.0) + i * 1.6)
-        P.limb(c, (x, cy + 8.6), (x + 1.6 * w, cy + 13.0), 2.6, hide)
-        P.limb(c, (x + 1.6 * w, cy + 13.0), (x + 3.0 * w + 1.0, cy + 16.6), 1.9, hide)
-    for k in (0, 2):
-        f = step(ph + 0.5 * (k // 2), homes[k], 5.0 if walking else 0.0, 1.8)
-        P.limb(c, (homes[k], 42.0 + bob), (f[0], f[1] - 1), 7.6, hide)
-        c.rect(f[0] - 3, f[1], f[0] + 3, f[1], P.rgb('240a3c'))
-    if ATK is not None and ATK > 0.5:                                                  # the slam's dust, thrown out along the floor either side
-        for dx, rr in ((-5.0, 3.2), (-9.0, 2.2), (43.0, 3.4), (47.0, 2.2)):
-            blob(c, 21.0 + dx - 4.0, G - 1.2, rr, 1.5, pal('c8b8d8', '9888b0', '5a4a78', 'f0e8ff'), wet=False)
+    """THE BIG ONE: THE DEEP (owner 2026-11-29: first "a diseased elephant", then "a big cow... think of these words: abyssal horror"). Something from the bottom of the sea, on land: a towering lightless mantle, a wide
+    horizontal maw of long needle teeth, a glowing LURE hanging over it on a stalk, pale spots of cold light along its flank, and no legs — thick tentacles it drags itself on. Attack = the lure whips up and back (the
+    tell), the jaw unhinges as the whole mass lunges, the front tentacles thrown forward."""
+    mantle = pal('2e3650', '1a2034', '0a0e1a', '6070a0')
+    tent = pal('262e48', '161c2e', '080c16', '4a5a82')
+    tent_f = pal('161c2e', '0c101c', '04060c', '2e3a58')
+    fang = pal('f0ecd8', 'b8b29a', '5a5640', 'ffffff')
+    cold = (150, 232, 255, 255)
+    bob = 0.7 * math.sin(4 * math.pi * ph) if walking else 0.7 * pulse
+    gape = 0.16 + 0.10 * pulse
+    lure = (35.0, 11.0)
+    if ATK is not None:
+        bob = -3.0 * (-ATK) if ATK < 0 else 2.0 * ATK
+        gape = 0.04 if ATK < 0 else 0.5 + 0.5 * ATK
+        lure = (26.0 + 8.0 * ATK, 6.0 + 14.0 * ATK) if ATK > 0 else (27.0 + 8.0 * (1.0 + ATK), 6.0 + 5.0 * (1.0 + ATK))     # up and back, then down in front of the mouth
+    cy = 31.0 + bob
+    t = (ph if walking else fr / 6.0)
+    # the tentacles: a heap of them under the mantle, rear ones trailing and heaving, the two front ones doing the pulling
+    for i, x0 in enumerate((6.0, 10.0, 14.0, 18.0, 22.0)):
+        w = math.sin(2 * math.pi * (t * (2.0 if walking else 1.0) + i * 0.21))
+        tip = (x0 - 3.0 + 1.6 * w, G - 0.5)
+        mid = (x0 - 1.0 - 2.0 * abs(w), G - 8.0 - 2.0 * w)
+        P.limb(c, (x0 + 2.0, cy + 14.0), mid, 5.0 - 0.4 * i * 0.3, tent_f, near=False)
+        P.limb(c, mid, tip, 3.0, tent_f, near=False)
+    for k, (x0, hx) in enumerate(((28.0, 36.0), (23.0, 31.0))):                          # the front two: planted, hauling
+        rest = step(ph + 0.5 * k, hx, 8.0 if walking else 0.0, 4.0)
+        f = rest
+        if ATK is not None:                                                              # thrown forward on the strike, drawn in on the wind-up
+            tgt = (rest[0] - 5.0, G - 12.0) if ATK < 0 else (rest[0] + 8.0, G - 4.0 - 5.0 * k)
+            w_ = abs(ATK)
+            f = (rest[0] + (tgt[0] - rest[0]) * w_, rest[1] + (tgt[1] - rest[1]) * w_)
+        leg(c, (x0, cy + 13.0), (f[0], f[1] - 1), -3.0, 6.4, 3.6, tent if k == 0 else tent_f, near=(k == 0))
+    blob(c, 19.0, cy + 12.0, 13.0, 6.0, mantle, wet=False)                               # where the tentacles join it
+    blob(c, 19.0, cy, 13.6 + 0.5 * pulse, 17.0 - 0.4 * pulse, mantle)                    # the mantle: tall, bulging, leaning into its mouth
+    blob(c, 25.0, cy - 6.0, 8.0, 9.0, mantle, wet=False)
+    for i in range(8):                                                                    # the cold lights along its flank: some steady, some going out and coming back
+        x, y = 8.0 + (i % 4) * 4.4, cy - 9.0 + (i // 4) * 9.0 + 2.0 * math.sin(i * 1.9)
+        lit = (fr + i * 2) % 6 != 0
+        if lit:
+            blob(c, x, y, 0.9, 0.9, one('cdf4ff'), wet=False)
+            glow(c, x, y, 1.6, cold)
+    # the stalk and the LURE
+    sx, sy = 24.0, cy - 15.0
+    mid = ((sx + lure[0]) * 0.5, min(sy, lure[1]) - 5.0)
+    P.limb(c, (sx, sy), mid, 1.6, tent)
+    P.limb(c, mid, lure, 1.1, tent)
+    glow(c, lure[0], lure[1] + 1.4, 3.6 + 0.8 * pulse, cold)
+    blob(c, lure[0], lure[1] + 1.4, 1.9, 1.9, one('e8fcff'), wet=False)
+    # THE MAW: a wide horizontal slit that parts, needle teeth hanging from the upper jaw and rising from the lower
+    mx, my = 31.0, cy + 2.0
+    gh = 1.4 + 9.5 * gape
+    blob(c, mx, my, 8.6, gh + 1.0, one('1a2238'), wet=False)                              # the jaws' rims
+    blob(c, mx + 0.2, my, 7.8, gh, one('0c0408'), wet=False)                              # the throat
+    if gape > 0.4:
+        blob(c, mx + 1.0, my + gh * 0.3, 5.0, gh * 0.5, pal('5a1428', '38081a', '1a0410', '8a2a44'), wet=False)
+    # needle teeth: few, crooked, none the same — they hang from the upper jaw and rise from the lower, slanting in toward the throat
+    for q in range(7):
+        u = (q + 0.5 + 0.28 * math.sin(q * 3.7)) / 7.0
+        x = mx - 7.0 + 14.0 * u
+        arch = (1.0 - (2.0 * u - 1.0) ** 2) ** 0.5
+        ln = 3.2 + 3.2 * abs(math.sin(q * 2.3 + 0.6)) + 2.4 * gape
+        lean = 0.9 * math.sin(q * 1.7)
+        P.limb(c, (x, my - gh * arch * 0.92), (x + lean + 0.8, my - gh * arch * 0.92 + ln), 1.2, one('f0ecd8'))
+        xl = x + 0.9 + 0.5 * math.sin(q * 2.9)
+        P.limb(c, (xl, my + gh * arch * 0.92), (xl - lean + 0.6, my + gh * arch * 0.92 - ln * (0.7 + 0.3 * math.sin(q * 1.3))), 1.1, one('d8d4bc'))
+    drip(c, mx - 3.0, my + gh + 1.4, t + 0.3, (70, 90, 130, 255), (200, 220, 255, 255), length=6.0)   # it never stops running
+    if ATK is not None and ATK > 0.5:                                                    # the lunge throws the water it carries out along the floor
+        for dx, rr in ((-3.0, 3.0), (-8.0, 2.2), (40.0, 2.6)):
+            blob(c, 20.0 + dx, G - 1.2, rr, 1.5, pal('9ac0e0', '6a90b8', '3a5878', 'e0f4ff'), wet=False)
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------- longarm
 def reach(c, ph, pulse, walking, fr):
-    skin = pal('8a9a84', '55664e', '2a3428', 'c0ccb0')
-    far = pal('55664e', '34423a', '1a2420', '8a9a84')
+    skin = pal('a0a050', '6a6a30', '34361a', 'd8d890')
+    far = pal('6a6a30', '444620', '222410', '9a9a4c')
     bob = 0.9 * math.sin(4 * math.pi * ph) if walking else 0.7 * pulse
     bx, by = 21.0, 20.0 + bob
     homes = (8.0, 16.0, 27.0, 35.0)
@@ -438,7 +462,7 @@ def reach(c, ph, pulse, walking, fr):
         blob(c, elbows[k][0], elbows[k][1] + bob, 2.3, 2.3, skin)
     for f in feet:
         for d in (-2.2, 0.0, 2.2):
-            P.limb(c, (f[0], f[1] - 1.0), (f[0] + d * (2.2 if (ATK is not None and ATK > 0.5) else 1.0), f[1] + 0.6), 1.1, one('1a2420'))
+            P.limb(c, (f[0], f[1] - 1.0), (f[0] + d * (2.2 if (ATK is not None and ATK > 0.5) else 1.0), f[1] + 0.6), 1.1, one('222410'))
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------- spitter
