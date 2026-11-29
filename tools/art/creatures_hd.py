@@ -9,8 +9,8 @@ import math
 
 import people as P
 
-SHADOW = {'standard': (36, 20, 60), 'big': (34, 22, 110), 'longarm': (10, 54, 84), 'spitter': (56, 12, 92), 'crawler': (96, 12, 84), 'flyer': (46, 32, 118)}
-LIGHT = {'standard': (222, 210, 180), 'big': (255, 236, 160), 'longarm': (206, 255, 206), 'spitter': (214, 255, 126), 'crawler': (255, 206, 214), 'flyer': (232, 214, 255)}
+SHADOW = {'standard': (36, 20, 60), 'big': (40, 26, 56), 'longarm': (24, 40, 44), 'spitter': (40, 16, 56), 'crawler': (70, 18, 40), 'flyer': (34, 26, 56)}
+LIGHT = {'standard': (222, 210, 180), 'big': (214, 196, 200), 'longarm': (206, 214, 198), 'spitter': (214, 255, 126), 'crawler': (232, 176, 184), 'flyer': (206, 198, 216)}
 RIM = {'standard': (150, 214, 255), 'big': (170, 200, 255), 'longarm': (160, 255, 230), 'spitter': (150, 255, 200), 'crawler': (190, 220, 255), 'flyer': (180, 210, 255)}
 
 

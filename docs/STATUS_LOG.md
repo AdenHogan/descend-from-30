@@ -2662,3 +2662,15 @@ round at the bottom, above the "Not started" line. An entry marked SUPERSEDED is
 - Why the pack capture "refused": not a bug. The floor-20 capture spawned a monster next to the player and it was killing them (`is_dying`), so `pack_blocked_reason` correctly said "not in play". Capture the pack in the hallway: `newgame,healthy,scene:res://scenes/hallway.tscn,w:60,haspack,pack:-1,rec:30:3,pack:x,rec:36:4`. `scene_capture` now prints the refusal reason.
 - Seen in game: pack kneel / open / stand-up (reads: leaning reach to the bag, a little stiff); stairs_up, stairs_down, grab, listen strips play (playanim). Not seen: the stair pan itself (the strips only).
 - Verified: full suite (89) before the monster regeneration; after it: enemy*, flyer, breach, flat_follow, softlock, opening, title, building_floors, wording and the art audits, 0 bad. Not re-run: the other suites.
+
+## Round 50e (2026-11-29): the other five enemies made grim, and each attacks differently
+- Owner: "make the other enemies scarier too absolutely... ensure their attacks are varied". All in `tools/art/creatures.py` (+ SHADOW/LIGHT in `creatures_hd.py`, `GOO` blood colours): no candy colours, no cartoon eyes.
+  - crawler: livid raw meat, pus-yellow blisters, a seam of teeth along its front. ATTACK = a LUNGE-BITE: it crouches, the front rears up and the seam splits into a toothed maw at the strike.
+  - big: dead liver-grey hide, pus boils, NO eyes (three weeping sores). ATTACK = rise and SLAM with dust (unchanged choreography, new look).
+  - longarm: grey-green corpse skin, no eyes, dull red. ATTACK = a STAB: the front arms cock high over its back, then one drives forward and down.
+  - spitter: dark fur, milky blind eyes. ATTACK = a SPIT: the throat fills through the wind-up, the strike hurls a long stream of acid.
+  - flyer: darker fur, dark mouth. ATTACK = a COIL then a SCREAM (mouth shut and drawn in, then a gape wider than its face), rocking back and flinging forward.
+  - standard (round 50d): an overhead HOOK swipe. So six kinds, six distinct attacks.
+- Seen in the running game: longarm and spitter attacking (good), big and the other two at the edge of frame. Not seen: a real fight with the new attacks (timing is unchanged from round 50c: the strike frame still ends on the script's timer).
+- A full spin of the flyer about its feet line swung it out of the cell (clipped), so it rocks instead; a true spin needs a body-centre pivot in `_xform`.
+- Verified: anim_consistency 0 hard / 0 soft; enemy*, flyer, breach, flat_follow, softlock, opening, title, building_floors, wording, molotov, gun_combat, can_throw + the art audits, 0 bad. Not run: the other suites.
