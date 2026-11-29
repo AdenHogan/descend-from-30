@@ -280,6 +280,10 @@ def ooze(c, ph, pulse, walking, fr):
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------- flyer
+FUZZ_PART = None          # None = the whole flyer; 'body' = the ball and its mouth only; 'hanks' = the trailing hanks only (the attack SPINS the body about its own centre and lets the hanks trail, unrotated)
+FUZZ_CX, FUZZ_CY = 21.0, 46.0
+
+
 def fuzz(c, ph, pulse, walking, fr):
     """THE FLYER (owner 2026-11-17, of a house-fly with stiff legs: "so rigid, especially around the legs… more horrific. No legs, always airborne, seemingly
     random movements, violent, furry, fuzzy. When it approaches the player its maw opens up, screams, spins violently toward the player"): a ball of matted fur
@@ -288,18 +292,20 @@ def fuzz(c, ph, pulse, walking, fr):
     import random
     fur = pal('4a3c52', '2c2236', '140e1c', '8a7c96')
     tip = pal('a89cae', '786c84', '3a3044', 'd8ccd8')
-    cx, cy = 21.0, 46.0
+    cx, cy = FUZZ_CX, FUZZ_CY
     attack = (not walking) and ph == 0.25
     gape = 1.0 if attack and pulse > 0.3 else (0.45 + 0.35 * pulse if walking else 0.12)
     if ATK is not None:                                                                # the attack: it draws in on itself, shut (the tell), then the mouth opens to a scream wider than the body's face
         gape = 0.06 if ATK < 0 else 0.7 + 0.55 * ATK
     # trailing hanks behind (to the LEFT: it faces right), writhing differently every frame
-    for k in range(5):
+    for k in range(5 if FUZZ_PART != 'body' else 0):
         rr = random.Random(900 + k * 31 + fr * 7)
         y0 = cy - 4.0 + k * 2.2
         x1, y1 = cx - 11.0 - rr.uniform(3.0, 8.0), y0 + rr.uniform(-4.0, 6.0) + (3.0 if k > 2 else 0.0)
         P.limb(c, (cx - 7.0, y0), (x1, y1), 1.4, one('2a1e3a'))
         P.limb(c, (x1 + 2.0, y1), (x1 - 2.5, y1 + rr.uniform(-2.0, 3.0)), 0.8, one('6a5688'))
+    if FUZZ_PART == 'hanks':
+        return
     # the body: a heavy round mass, lit from above-left
     swell = 0.7 * pulse
     blob(c, cx, cy, 9.6 + swell, 8.8 + swell, fur)
@@ -603,6 +609,47 @@ def _pool(size, foot, name, radius):
     return im
 
 
+# THE FLYER'S SPIN (owner 2026-11-29: "let's get it working, within the confine of the frame. The sprite animation should be clean and precise"). The ball and its mouth turn about THEIR OWN CENTRE; the hanks are a
+# second layer that does not turn (they trail); the whole thing lifts a few px through the lunge so a full turn fits in the cell; it winds up counter-clockwise (the tell), then unwinds one clean turn clockwise
+# onto the scream frame (the strike frame is exactly upright, mouth to the target), with two fainter ghosts behind it while it is fast. Frame 4 is the strike, as for every kind.
+FLYER_SPIN = (-12.0, -40.0, -80.0, 160.0, 360.0, 372.0, 362.0, 360.0, 360.0, 360.0)   # degrees, clockwise (the _xform convention)
+FLYER_LIFT = (2.0, 5.0, 8.0, 9.0, 9.0, 6.0, 3.0, 1.0, 0.0, 0.0)                      # design px the body rises (it hovers: nothing is standing on anything)
+FLYER_GHOSTS = {3: ((-55.0, 110), (-110.0, 55)), 4: ((-38.0, 80),)}                  # (degrees behind, alpha) trails while the turn is fast
+
+
+def _spin_about(im, pivot, deg, dx=0.0, dy=0.0, alpha=1.0):
+    """`im` turned `deg` degrees clockwise about `pivot` and moved (dx, dy): nearest-neighbour, so it stays a pixel drawing."""
+    out = im.rotate(-deg, resample=Image.NEAREST, center=pivot, translate=(dx, dy))
+    if alpha < 1.0:
+        r, g, b, a = out.split()
+        out = Image.merge('RGBA', (r, g, b, a.point(lambda v: int(v * alpha))))
+    return out
+
+
+def _flyer_spin(i, place, pulse, k, ox, shift_px):
+    global ATK, FUZZ_PART
+    layers = {}
+    for part in ('body', 'hanks'):
+        c = P.Cel()
+        ATK, FUZZ_PART = ATK_PHASE[i], part
+        try:
+            KINDS['flyer'](c, 0.25, pulse, False, 3 + i)
+        finally:
+            ATK, FUZZ_PART = None, None
+        HD.grade(c.im, 'flyer')
+        P._outline(c, (26, 14, 34), 0.8)
+        HD.rim(c.im, 'flyer')
+        layers[part] = place(c.im)
+    pivot = (FUZZ_CX * k + ox, FUZZ_CY * k)
+    lift = -FLYER_LIFT[i] * k
+    out = Image.new('RGBA', layers['body'].size, (0, 0, 0, 0))
+    out.alpha_composite(_spin_about(layers['hanks'], pivot, 0.0, shift_px, lift))
+    for behind, alpha in FLYER_GHOSTS.get(i, ()):
+        out.alpha_composite(_spin_about(layers['body'], pivot, FLYER_SPIN[i] + behind, shift_px, lift, alpha / 255.0))
+    out.alpha_composite(_spin_about(layers['body'], pivot, FLYER_SPIN[i], shift_px, lift))
+    return out
+
+
 def build(name):
     """-> (list of (anim, [images]) in sheet order, cell (w, h)) for one monster, centred on a wide cell."""
     k = SCALE[name]
@@ -627,6 +674,9 @@ def build(name):
         sqs = ((1.00, 1.00), (1.02, 0.97), (1.04, 0.95), (1.12, 0.96), (1.20, 0.92), (1.14, 0.95), (1.06, 0.98), (1.02, 1.0), (1.0, 1.0), (1.0, 1.0))
         attack = []
         for i in range(10):
+            if name == 'flyer':
+                attack.append(_flyer_spin(i, place, pulses[i], k, ox, shifts[i] * k))
+                continue
             c = P.Cel()
             global ATK
             ATK = ATK_PHASE[i]
@@ -637,8 +687,7 @@ def build(name):
             HD.grade(c.im, name)
             P._outline(c, (26, 14, 34), 0.8)
             HD.rim(c.im, name)
-            spin = (0.0, -5.0, -10.0, -5.0, 0.0, 9.0, 15.0, 9.0, 3.0, 0.0)[i] if name == 'flyer' else 0.0      # the flyer rocks back as it coils and flings forward as it screams (a full spin about the feet line swung it out of the cell)
-            attack.append(_xform(place(c.im), foot, dx=shifts[i] * k, sx=sqs[i][0], sy=sqs[i][1], rot=spin))
+            attack.append(_xform(place(c.im), foot, dx=shifts[i] * k, sx=sqs[i][0], sy=sqs[i][1]))
         # the hit: thrown back, squashed, flashing white, then it rights itself
         hit = []
         for i, (dx, sy, fl) in enumerate(((-3.0, 0.90, 0.55), (-5.0, 0.84, 0.32), (-3.0, 0.92, 0.10), (-1.0, 0.97, 0.0))):

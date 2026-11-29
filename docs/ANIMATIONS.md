@@ -127,7 +127,7 @@ NOT built for the players yet (the game falls back to the nearest pose): kneelin
 | crawler | Hit | 4 | 154x110 | 8 | yes | 110 | ok |
 | crawler | Idle | 6 | 154x110 | 6 | yes | 110 | ok |
 | crawler | Walk | 12 | 154x110 | 9 | yes | 110 | ok |
-| flyer | Attack | 10 | 154x110 | 12 | no | 110 | ok |
+| flyer | Attack | 10 | 154x110 | 12 | no | 100-110 | ok |
 | flyer | Dead_Dead | 1 | 154x110 | 1 | yes | 110 | ok |
 | flyer | Death | 12 | 154x110 | 10 | no | 110 | ok |
 | flyer | Hit | 4 | 154x110 | 8 | yes | 110 | ok |
