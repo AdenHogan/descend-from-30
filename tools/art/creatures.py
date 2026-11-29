@@ -133,6 +133,10 @@ def veins(c, pts, col):
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------ standard
+ATK = None          # the Attack animation's phase for the frame being drawn: -1 = fully wound up, 0 = at rest, +1 = the strike's peak (None outside an attack). Read by the kinds with their own choreography.
+ATK_PHASE = [-0.35, -0.70, -1.00, 0.20, 1.00, 0.80, 0.55, 0.35, 0.15, 0.00]      # frame 0..9 of the Attack strip (the strike frame is 4: see ATTACK_STRIKE)
+
+
 def husk(c, ph, pulse, walking, fr):
     flesh = pal('e0566e', 'a02458', '561040', 'ff9c8c')
     far = pal('a02458', '6a1648', '3c0c34', 'c84a6a')
@@ -177,11 +181,20 @@ def husk(c, ph, pulse, walking, fr):
     leg(c, (18.5, hy), (f_near[0], f_near[1] - 1), 3.6, 5.0, 3.8, flesh)
     for f in (f_far, f_near):
         c.rect(f[0] - 1, f[1], f[0] + 3, f[1], P.rgb('2a0a22'))
-    P.limb(c, (19.0, 24.0 + bob), (22.0 - sway, 33.0 + bob), 3.8, flesh)
-    P.limb(c, (22.0 - sway, 33.0 + bob), (27.0 - sway, 41.0 + bob), 2.8, flesh)
-    blob(c, 22.0 - sway, 33.0 + bob, 2.1, 2.1, flesh, wet=False)
-    P.limb(c, (27.0 - sway, 41.0 + bob), (30.4 - sway, 44.0 + bob), 1.7, one('2a0a22'))
-    P.limb(c, (30.4 - sway, 44.0 + bob), (28.4 - sway, 47.0 + bob), 1.2, one('2a0a22'))
+    # the near arm: at rest it hangs; in an ATTACK it is drawn back over the shoulder (the tell) and then flung forward and down, the hook reaching
+    rest = ((22.0 - sway, 33.0), (27.0 - sway, 41.0), (30.4 - sway, 44.0), (28.4 - sway, 47.0))
+    back = ((14.5, 24.0), (10.5, 16.0), (8.5, 12.5), (11.0, 10.5))
+    fwd = ((28.5, 28.5), (37.0, 35.0), (41.0, 38.5), (42.5, 42.5))
+    if ATK is None:
+        pts = rest
+    else:
+        tgt, a = (fwd, ATK) if ATK > 0 else (back, -ATK)
+        pts = tuple((r[0] + (t[0] - r[0]) * a, r[1] + (t[1] - r[1]) * a) for r, t in zip(rest, tgt))
+    P.limb(c, (19.0, 24.0 + bob), (pts[0][0], pts[0][1] + bob), 3.8, flesh)
+    P.limb(c, (pts[0][0], pts[0][1] + bob), (pts[1][0], pts[1][1] + bob), 2.8, flesh)
+    blob(c, pts[0][0], pts[0][1] + bob, 2.1, 2.1, flesh, wet=False)
+    P.limb(c, (pts[1][0], pts[1][1] + bob), (pts[2][0], pts[2][1] + bob), 1.7, one('2a0a22'))
+    P.limb(c, (pts[2][0], pts[2][1] + bob), (pts[3][0], pts[3][1] + bob), 1.2, one('2a0a22'))
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------- crawler
@@ -314,6 +327,9 @@ def bulk(c, ph, pulse, walking, fr):
     boil = pal('dcf43a', '8eb01c', '4a6a10', 'fbffb8')
     bob = 0.9 * math.sin(4 * math.pi * ph) if walking else 0.6 * pulse
     sq = 0.9 * pulse
+    if ATK is not None:                                                                # an ATTACK: it RISES on its legs (the tell), then SLAMS down onto them with a puff of dust
+        bob = -5.5 * (-ATK) if ATK < 0 else 2.0 * ATK
+        sq = 1.8 * ATK if ATK > 0 else 0.0
     cy = 30.0 + bob
     homes = (9.0, 17.0, 26.0, 34.0)
     for k in (1, 3):
@@ -350,6 +366,9 @@ def bulk(c, ph, pulse, walking, fr):
         f = step(ph + 0.5 * (k // 2), homes[k], 5.0 if walking else 0.0, 1.8)
         P.limb(c, (homes[k], 42.0 + bob), (f[0], f[1] - 1), 7.6, hide)
         c.rect(f[0] - 3, f[1], f[0] + 3, f[1], P.rgb('240a3c'))
+    if ATK is not None and ATK > 0.5:                                                  # the slam's dust, thrown out along the floor either side
+        for dx, rr in ((-5.0, 3.2), (-9.0, 2.2), (43.0, 3.4), (47.0, 2.2)):
+            blob(c, 21.0 + dx - 4.0, G - 1.2, rr, 1.5, pal('c8b8d8', '9888b0', '5a4a78', 'f0e8ff'), wet=False)
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------- longarm
@@ -580,10 +599,12 @@ def build(name):
         attack = []
         for i in range(10):
             c = P.Cel()
-            if name == 'standard':
+            global ATK
+            ATK = ATK_PHASE[i]
+            try:
                 KINDS[name](c, 0.25, pulses[i], False, 3 + i)
-            else:
-                KINDS[name](c, 0.25, pulses[i], False, 3 + i)
+            finally:
+                ATK = None
             HD.grade(c.im, name)
             P._outline(c, (26, 14, 34), 0.8)
             HD.rim(c.im, name)
@@ -629,6 +650,21 @@ def build(name):
 
 REGEN = '--regen' in sys.argv
 
+# WHEN THE HIT LANDS (owner 2026-11-29: "we need to look at enemy attacks"). The enemy scripts deliver the blow when the attack state's timer runs out (standard / long arm / crawler / spitter 0.8 s,
+# the big 1.2 s) — but the Attack art peaked at frame 4 (~0.4 s) and was back to its recovery frames by the time the blow landed, so the strike was seen 0.4 s BEFORE it hurt. Now the Attack's per-frame
+# durations are set from those timer values: a slow WIND-UP (the tell), a short lunge, the STRIKE frame on screen as the blow lands, then the recovery.
+ATTACK_STRIKE = {'standard': 0.8, 'big': 1.2, 'longarm': 0.8, 'spitter': 0.8, 'crawler': 0.8, 'flyer': 0.7}
+STRIKE_FRAME = 4                      # the frame of the Attack drawing where the lunge peaks (`shifts` in build)
+
+
+def attack_durations(kind, n=10, fps=12.0):
+    """Per-frame durations (in frame units at `fps`) so the strike frame ENDS exactly when the script's timer delivers the blow."""
+    T = ATTACK_STRIKE[kind]
+    strike, lunge, rec = 0.09, 0.09, 0.07
+    wind = max(0.1, T - strike - lunge) / float(STRIKE_FRAME - 1)          # frames 0..2 share the wind-up
+    secs = [wind] * (STRIKE_FRAME - 1) + [lunge, strike] + [rec] * (n - STRIKE_FRAME - 1)
+    return [s * fps for s in secs]
+
 
 def write_all():
     """One PNG STRIP per animation per monster: assets/monsters/<kind>/<Anim>.png (Idle, Walk, Attack, Hit, Death, Dead_Dead), frames left to right (owner 2026-11-25: "a sprite sheet for each
@@ -662,8 +698,8 @@ def write_all():
             for c in range(n):
                 sid = 'a_%s_%s_%d' % (name, an, c)
                 sub += ['[sub_resource type="AtlasTexture" id="%s"]' % sid, 'atlas = ExtResource("s_%s")' % an, 'region = Rect2(%d, 0, %d, %d)' % (c * cw, cw, ch), '']
-                fl.append('{\n"duration": 1.0,\n"texture": SubResource("%s")\n}' % sid)
-            body.append('{\n"frames": [%s],\n"loop": %s,\n"name": &"%s",\n"speed": %.1f\n}' % (', '.join(fl), 'true' if loop else 'false', an, fps))
+                fl.append('{\n"duration": %.3f,\n"texture": SubResource("%s")\n}' % (attack_durations(name)[c] if an == 'Attack' and c < 10 else 1.0, sid))
+            body.append('{\n"frames": [%s],\n"loop": %s,\n"name": &"%s",\n"speed": %.1f\n}' % (', '.join(fl), 'true' if (loop and an != 'Attack') else 'false', an, fps))
         res += sub + ['[resource]', 'animations = [%s]' % ', '.join(body), '']
         with open(os.path.join(OUT, name + '_frames.tres'), 'w') as fh:
             fh.write('\n'.join(res))

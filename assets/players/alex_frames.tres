@@ -23,6 +23,12 @@
 [ext_resource type="Texture2D" path="res://assets/players/alex/gun_run.png" id="s_gun_run"]
 [ext_resource type="Texture2D" path="res://assets/players/alex/gun_shoot.png" id="s_gun_shoot"]
 [ext_resource type="Texture2D" path="res://assets/players/alex/throw.png" id="s_throw"]
+[ext_resource type="Texture2D" path="res://assets/players/alex/pack_kneel.png" id="s_pack_kneel"]
+[ext_resource type="Texture2D" path="res://assets/players/alex/pack_open.png" id="s_pack_open"]
+[ext_resource type="Texture2D" path="res://assets/players/alex/stairs_up.png" id="s_stairs_up"]
+[ext_resource type="Texture2D" path="res://assets/players/alex/stairs_down.png" id="s_stairs_down"]
+[ext_resource type="Texture2D" path="res://assets/players/alex/grab.png" id="s_grab"]
+[ext_resource type="Texture2D" path="res://assets/players/alex/listen.png" id="s_listen"]
 [ext_resource type="Texture2D" path="res://assets/players/alex/torch_idle.png" id="s_torch_idle"]
 [ext_resource type="Texture2D" path="res://assets/players/alex/torch_walk.png" id="s_torch_walk"]
 [ext_resource type="Texture2D" path="res://assets/players/alex/torch_run.png" id="s_torch_run"]
@@ -996,6 +1002,170 @@ region = Rect2(432, 0, 108, 108)
 atlas = ExtResource("s_torch_run")
 region = Rect2(540, 0, 108, 108)
 
+[sub_resource type="AtlasTexture" id="p_alex_pack_kneel_0"]
+atlas = ExtResource("s_pack_kneel")
+region = Rect2(0, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_pack_kneel_1"]
+atlas = ExtResource("s_pack_kneel")
+region = Rect2(108, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_pack_kneel_2"]
+atlas = ExtResource("s_pack_kneel")
+region = Rect2(216, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_pack_kneel_3"]
+atlas = ExtResource("s_pack_kneel")
+region = Rect2(324, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_pack_kneel_4"]
+atlas = ExtResource("s_pack_kneel")
+region = Rect2(432, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_pack_kneel_5"]
+atlas = ExtResource("s_pack_kneel")
+region = Rect2(540, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_pack_kneel_6"]
+atlas = ExtResource("s_pack_kneel")
+region = Rect2(648, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_pack_open_0"]
+atlas = ExtResource("s_pack_open")
+region = Rect2(0, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_pack_open_1"]
+atlas = ExtResource("s_pack_open")
+region = Rect2(108, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_pack_open_2"]
+atlas = ExtResource("s_pack_open")
+region = Rect2(216, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_pack_open_3"]
+atlas = ExtResource("s_pack_open")
+region = Rect2(324, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_up_0"]
+atlas = ExtResource("s_stairs_up")
+region = Rect2(0, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_up_1"]
+atlas = ExtResource("s_stairs_up")
+region = Rect2(108, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_up_2"]
+atlas = ExtResource("s_stairs_up")
+region = Rect2(216, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_up_3"]
+atlas = ExtResource("s_stairs_up")
+region = Rect2(324, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_up_4"]
+atlas = ExtResource("s_stairs_up")
+region = Rect2(432, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_up_5"]
+atlas = ExtResource("s_stairs_up")
+region = Rect2(540, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_up_6"]
+atlas = ExtResource("s_stairs_up")
+region = Rect2(648, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_up_7"]
+atlas = ExtResource("s_stairs_up")
+region = Rect2(756, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_down_0"]
+atlas = ExtResource("s_stairs_down")
+region = Rect2(0, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_down_1"]
+atlas = ExtResource("s_stairs_down")
+region = Rect2(108, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_down_2"]
+atlas = ExtResource("s_stairs_down")
+region = Rect2(216, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_down_3"]
+atlas = ExtResource("s_stairs_down")
+region = Rect2(324, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_down_4"]
+atlas = ExtResource("s_stairs_down")
+region = Rect2(432, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_down_5"]
+atlas = ExtResource("s_stairs_down")
+region = Rect2(540, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_down_6"]
+atlas = ExtResource("s_stairs_down")
+region = Rect2(648, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_stairs_down_7"]
+atlas = ExtResource("s_stairs_down")
+region = Rect2(756, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_grab_0"]
+atlas = ExtResource("s_grab")
+region = Rect2(0, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_grab_1"]
+atlas = ExtResource("s_grab")
+region = Rect2(108, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_grab_2"]
+atlas = ExtResource("s_grab")
+region = Rect2(216, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_grab_3"]
+atlas = ExtResource("s_grab")
+region = Rect2(324, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_grab_4"]
+atlas = ExtResource("s_grab")
+region = Rect2(432, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_grab_5"]
+atlas = ExtResource("s_grab")
+region = Rect2(540, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_grab_6"]
+atlas = ExtResource("s_grab")
+region = Rect2(648, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_grab_7"]
+atlas = ExtResource("s_grab")
+region = Rect2(756, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_listen_0"]
+atlas = ExtResource("s_listen")
+region = Rect2(0, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_listen_1"]
+atlas = ExtResource("s_listen")
+region = Rect2(108, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_listen_2"]
+atlas = ExtResource("s_listen")
+region = Rect2(216, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_listen_3"]
+atlas = ExtResource("s_listen")
+region = Rect2(324, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_listen_4"]
+atlas = ExtResource("s_listen")
+region = Rect2(432, 0, 108, 108)
+
+[sub_resource type="AtlasTexture" id="p_alex_listen_5"]
+atlas = ExtResource("s_listen")
+region = Rect2(540, 0, 108, 108)
+
 [resource]
 animations = [{
 "frames": [{
@@ -1623,29 +1793,6 @@ animations = [{
 "loop": true,
 "name": &"sword_run",
 "speed": 30.00
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("p_alex_idle_0")
-}, {
-"duration": 1.0,
-"texture": SubResource("p_alex_idle_1")
-}, {
-"duration": 1.0,
-"texture": SubResource("p_alex_idle_2")
-}, {
-"duration": 1.0,
-"texture": SubResource("p_alex_idle_3")
-}, {
-"duration": 1.0,
-"texture": SubResource("p_alex_idle_4")
-}, {
-"duration": 1.0,
-"texture": SubResource("p_alex_idle_5")
-}],
-"loop": true,
-"name": &"grab",
-"speed": 2.00
 }, {
 "frames": [{
 "duration": 1.0,
@@ -2289,4 +2436,157 @@ animations = [{
 "loop": true,
 "name": &"torch_run",
 "speed": 30.00
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("p_alex_pack_kneel_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_pack_kneel_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_pack_kneel_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_pack_kneel_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_pack_kneel_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_pack_kneel_5")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_pack_kneel_6")
+}],
+"loop": false,
+"name": &"pack_kneel",
+"speed": 8.00
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("p_alex_pack_open_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_pack_open_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_pack_open_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_pack_open_3")
+}],
+"loop": true,
+"name": &"pack_open",
+"speed": 6.00
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_up_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_up_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_up_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_up_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_up_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_up_5")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_up_6")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_up_7")
+}],
+"loop": true,
+"name": &"stairs_up",
+"speed": 16.00
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_down_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_down_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_down_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_down_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_down_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_down_5")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_down_6")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_stairs_down_7")
+}],
+"loop": true,
+"name": &"stairs_down",
+"speed": 16.00
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("p_alex_grab_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_grab_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_grab_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_grab_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_grab_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_grab_5")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_grab_6")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_grab_7")
+}],
+"loop": true,
+"name": &"grab",
+"speed": 8.00
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("p_alex_listen_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_listen_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_listen_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_listen_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_listen_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("p_alex_listen_5")
+}],
+"loop": true,
+"name": &"listen",
+"speed": 3.00
 }]

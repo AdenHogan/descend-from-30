@@ -484,7 +484,7 @@ func _descend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vecto
 		_clear_shred(sprite)
 
 	# (4) The last visible steps down the lower flight to the arrival spot.
-	_play_walk(sprite, 0.0)
+	_play_walk(sprite, 0.0, "down")
 	var flight2 := _stagger_y(player, player.global_position.y, dest_y)
 	await flight2.finished
 	_play_idle(sprite)
@@ -632,7 +632,7 @@ func _ascend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector
 	#     and vanished them a few steps up, which is the bug this removes. The
 	#     dematerialising happens in beat (2), as they cross behind the grey.
 	_clear_shred(sprite)
-	_play_walk(sprite, 0.0)
+	_play_walk(sprite, 0.0, "up")
 	var flight1 := _stagger_y(player, stand_y, turn_y)
 	await flight1.finished
 	if not is_instance_valid(player) or not is_instance_valid(pan_cam):
@@ -671,7 +671,7 @@ func _ascend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector
 	#     the player is drawn: they are still far below the cut, so a release
 	#     cannot be seen. Releasing them later snapped the sprite back to full
 	#     width in front of the scene.
-	_play_walk(sprite, 0.0)
+	_play_walk(sprite, 0.0, "up")
 	_set_shred(sprite, cut_y, 1.0)
 	if sprite != null:
 		var grow := create_tween()
@@ -689,7 +689,7 @@ func _ascend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector
 	#     on the spot; doing it during the step reads as walking out of the
 	#     stairwell. By the time they land nothing is clipped, so taking the
 	#     shader off is invisible.
-	_play_walk(sprite, 0.0)
+	_play_walk(sprite, 0.0, "down")
 	var arrive_t: float = maxf(_climb_time(absf(dest_y - line_center)), UP_ARRIVE_REVEAL)
 	if _shred_mat != null:
 		var reveal := create_tween()
@@ -714,14 +714,15 @@ func _fade_enemy_sfx(to_db: float, dur: float) -> void:
 		AudioServer.get_bus_volume_db(idx), to_db, dur)
 
 
-func _play_walk(sprite: Node, dir: float) -> void:
+func _play_walk(sprite: Node, dir: float, mode: String = "") -> void:
 	# The pan owns the body (is_cutscene), so the normal movement code is not
 	# driving animation — play it explicitly, or the player slides/appears
 	# without ever looking like they walked.
 	if sprite == null or not is_instance_valid(sprite):
 		return
 	sprite.flip_h = dir < 0.0
-	sprite.play("walk")
+	# `mode` "up" / "down": the climb or the descent of a flight has its own legs (knees lifted / careful steps), else the walk
+	sprite.play(PlayerRig.stairs_anim(sprite, mode) if mode != "" else "walk")
 
 
 func _play_idle(sprite: Node) -> void:

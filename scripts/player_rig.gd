@@ -70,6 +70,16 @@ static func throw_anim(spr: AnimatedSprite2D) -> String:
 	return "katana_attack_continuous"
 
 
+## The pack's own kneel (scrubbed by how far into the kneel the player is) and its rummage, the reach into a shelf, the ear-cupping listen, and the climb / descent of a flight of stairs.
+static func has(spr: AnimatedSprite2D, anim: String) -> bool:
+	return spr != null and spr.sprite_frames != null and spr.sprite_frames.has_animation(anim)
+
+
+static func stairs_anim(spr: AnimatedSprite2D, mode: String) -> String:
+	var n := "stairs_" + mode
+	return n if has(spr, n) else "walk"
+
+
 ## The weapon-held animation for a melee weapon type and a state ("idle" / "walk" / "run"): its own (hold_<type>_<state>), else the old shared katana_* one.
 static func hold_anim(spr: AnimatedSprite2D, weapon_type: String, state: String) -> String:
 	var n := "hold_%s_%s" % [weapon_type, state]

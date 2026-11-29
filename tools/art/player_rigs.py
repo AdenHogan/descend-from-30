@@ -314,6 +314,80 @@ _THROW = [(0.00, (40, 80, 30, 70, 0, 0.0, 0.0, 4, -4)), (0.26, (190, 50, 40, 70,
           (0.62, (100, 10, 28, 60, 0, 3.0, 2.0, 22, -14)), (0.78, (62, 12, 18, 50, 0, 3.6, 2.6, 26, -16)), (1.00, (40, 80, 30, 70, 0, 0.0, 0.0, 4, -4))]
 
 
+# ---- the unbuilt animations (owner 2026-11-29: "continue with the animations for opening pack, stairs, and climbing, grab etc.") ---------------------------------------------------
+def pack_kneel(i, n):
+    """From the crouch DOWN onto one knee with the near hand reaching to the bag on the floor beside the feet (the bag sits ~24 px ahead): frame 0 is the crouch, the last is the kneel. The game SCRUBS this
+    by how far into the kneel it is (player._pack_pose), so it runs forward as the bag opens and BACKWARD as the player stands."""
+    t = i / float(n - 1)
+    pose = P.idle_pose(0)
+    pose = dict(pose[0] if isinstance(pose, tuple) else pose)
+    reach = lerp(6.9, 5.0, t)
+    pose.update(n_leg=_ik_leg(lerp(4.6, 5.4, t), reach), f_leg=(lerp(-8.0, 52.0, t), lerp(16.0, 128.0, t)), spine=lerp(30, 40, t), lean=lerp(0.0, 0.6, t), head_pitch=0.8,
+                head_dx=lerp(0.8, 1.2, t), n_arm=(lerp(40, 88, t), lerp(74, 18, t)), f_arm=(lerp(-16, 38, t), lerp(56, 64, t)), breath=0, n_roll=None, f_roll='toe', nod=0)
+    return pose, None
+
+
+def pack_open(i, n):
+    """Kneeling at the open bag, the hand rummaging in it: the reach rocks a few degrees, the head tips toward it, the back rises and falls."""
+    ph = 2.0 * math.pi * i / float(n)
+    pose = dict(pack_kneel(n - 1, n)[0])
+    pose.update(n_arm=(88 + 6.0 * math.sin(ph), 18 + 9.0 * math.cos(ph)), nod=0.5 * math.sin(ph), breath=0.4 * math.sin(ph + 1.0), head_dy=0.5)
+    return pose, None
+
+
+def stairs(mode):
+    """Going UP or DOWN a flight: climbing = the knees lift high, the body pitched into the stairs and the near hand on the rail; descending = shorter, careful steps, the body a touch back, the arms out a little for balance. (The pan moves the figure; these set what the legs do.)"""
+    up = (mode == 'up')
+
+    def f(i, n):
+        u = i / float(n)
+        s = (12.0 if up else 9.0) / P.K
+        lift = (8.5 if up else 4.5) / P.K
+        hip = 8.2 if up else 8.6
+        h = hip + (0.7 if up else 0.4) * math.cos(4.0 * math.pi * (u - 0.25))
+        pose = dict(P.idle_pose(0)[0] if isinstance(P.idle_pose(0), tuple) else P.idle_pose(0))
+
+        def foot(v):
+            v %= 1.0
+            if v < 0.5:
+                return s / 2.0 - s * (v / 0.5), 0.0
+            w = (v - 0.5) / 0.5
+            e = w * w * (3.0 - 2.0 * w)
+            return -s / 2.0 + s * e, lift * math.sin(math.pi * w)
+        for key, v in (('n', u), ('f', u + 0.5)):
+            x, y = foot(v)
+            pose[key + '_leg'] = _ik_leg(x, h - y)
+        arm = 16.0 * math.cos(2.0 * math.pi * u)
+        if up:
+            pose.update(n_arm=(58 + 3.0 * math.sin(2.0 * math.pi * u), 38), f_arm=(-arm, 52), spine=14, lean=1.2)
+        else:
+            pose.update(n_arm=(-arm - 10, 40), f_arm=(arm + 18, 46), spine=-2, lean=-0.4)
+        pose.update(head_pitch=0.8, nod=0, breath=-0.8 * (0.45 if up else 0.25) * math.cos(4.0 * math.pi * (u - 0.25)))
+        return pose, None
+    return f
+
+
+def grab(i, n):
+    """Reaching out and down to a shelf and back: the near arm goes forward and low, the back bends a little, the other hand steadies on the knee; a rummage in the middle."""
+    t = i / float(n - 1)
+    k = math.sin(math.pi * t)
+    pose = P.idle_pose(0)
+    pose = dict(pose[0] if isinstance(pose, tuple) else pose)
+    pose.update(n_arm=(lerp(20, 96, k), lerp(30, 14, k) + 5.0 * math.sin(6.0 * math.pi * t) * k), f_arm=(lerp(-6, 30, k), lerp(8, 60, k)), spine=lerp(2, 24, k), lean=lerp(0.0, 1.0, k),
+                n_leg=_ik_leg(lerp(0.0, 3.0, k), lerp(10.4, 9.0, k)), f_leg=_ik_leg(lerp(0.0, -2.0, k), lerp(10.4, 9.6, k)), head_pitch=0.8, nod=0.6 * k, breath=0)
+    return pose, None
+
+
+def listen_pose(i, n):
+    """Listening at a door or down a stairwell: held still, the body leaned toward the sound, one hand cupped behind the ear, the head tipped; it breathes slowly."""
+    ph = 2.0 * math.pi * i / float(n)
+    pose = P.idle_pose(0)
+    pose = dict(pose[0] if isinstance(pose, tuple) else pose)
+    pose.update(n_arm=(150 + 2.0 * math.sin(ph), 112), f_arm=(-4, 8), spine=14, lean=1.6, head_pitch=0.8, head_dx=0.8, head_dy=0.5, nod=0.4 * math.sin(ph),
+                breath=0.3 * math.sin(ph), n_leg=_ik_leg(2.0, 9.6), f_leg=_ik_leg(-2.0, 9.8))
+    return pose, None
+
+
 def shove(i, n):
     t = i / float(n - 1)
     a, b, lean, dx, fl, bl = keys([(0.0, (50, 70, 50, 70, 0.0, 0.0, 4, -4)), (0.25, (30, 100, 30, 100, -2.5, -1.5, 6, -8)), (0.45, (98, 2, 94, 4, 4.5, 3.5, 28, -22)),
@@ -365,7 +439,7 @@ SOURCES = {   # key: (builder(i, n, item?) , frames)
     'hurt': (hurt, 4), 'death': ('death', 10), 'hide_inside': (hide_inside, 6), 'hide_in': (hide_in, 6), 'hide_behind': (hide_behind, 6), 'hide_flat': (hide_flat, 6),
     'hide_dark': (hide_dark, 6), 'roll': ('roll', 7), 'air_spin': ('roll', 6),
     'gun_idle': (aim, 2), 'gun_walk': (aim_walk, 8), 'gun_run': (aim_run, 6), 'gun_shoot': (shoot, 10),
-    'throw': ('swing', 8, None, _THROW), 'torch_idle': (torch_hold('idle'), 6), 'torch_walk': (torch_hold('walk'), 8), 'torch_run': (torch_hold('run'), 6),
+    'throw': ('swing', 8, None, _THROW), 'pack_kneel': (pack_kneel, 7), 'pack_open': (pack_open, 4), 'stairs_up': (stairs('up'), 8), 'stairs_down': (stairs('down'), 8), 'grab': (grab, 8), 'listen': (listen_pose, 6), 'torch_idle': (torch_hold('idle'), 6), 'torch_walk': (torch_hold('walk'), 8), 'torch_run': (torch_hold('run'), 6),
 }
 for _kind in ('bat', 'sword', 'knife'):                                      # the weapon HELD, standing / walking / running (owner 2026-11-25 check: these played the empty-handed idle)
     SOURCES['hold_%s_idle' % _kind] = (hold(_kind, 'idle'), 6)
@@ -377,7 +451,7 @@ ALIAS = {
     'push': 'shove', 'punch_jab': 'shove', 'punch': 'shove', 'punch_cross': 'shove',
     'katana_attack_continuous': 'swing_bat', 'sword_attack': 'swing_sword', 'sword_stab': 'swing_knife',
     'swing_bat': 'swing_bat', 'swing_sword': 'swing_sword', 'swing_knife': 'swing_knife',
-    'katana_idle': 'idle', 'sword_idle': 'idle', 'katana_walk': 'walk', 'katana_run': 'run', 'sword_run': 'run', 'grab': 'idle',
+    'katana_idle': 'idle', 'sword_idle': 'idle', 'katana_walk': 'walk', 'katana_run': 'run', 'sword_run': 'run',
     'roll': 'roll', 'air_spin': 'air_spin',
     'hide_inside': 'hide_inside', 'hide_in': 'hide_in', 'hide_behind': 'hide_behind', 'hide_flat': 'hide_flat', 'hide_dark': 'hide_dark',
     'gun_idle': 'gun_idle', 'gun_walk': 'gun_walk', 'gun_run': 'gun_run', 'gun_shoot': 'gun_shoot', 'run_aim': 'gun_walk', 'run_shooting': 'gun_run',
@@ -385,7 +459,7 @@ ALIAS = {
 for _kind in ('bat', 'sword', 'knife'):
     for _m in ('idle', 'walk', 'run'):
         ALIAS['hold_%s_%s' % (_kind, _m)] = 'hold_%s_%s' % (_kind, _m)
-for _a in ('throw', 'torch_idle', 'torch_walk', 'torch_run'):
+for _a in ('throw', 'torch_idle', 'torch_walk', 'torch_run', 'pack_kneel', 'pack_open', 'stairs_up', 'stairs_down', 'grab', 'listen'):
     ALIAS[_a] = _a
 OLD_GUN = {'gun_idle': (1, 8.0, True), 'gun_walk': (8, 8.0, True), 'gun_run': (8, 14.0, True), 'gun_shoot': (10, 16.0, False)}
 
@@ -554,6 +628,14 @@ def write_all():
                 speed = n / GAITS[CYCLE_KEYS[key]]['T']                              # a gait's cycle time is its own (feet that do not slide)
             if an == 'throw':
                 speed = n / 0.5                                                      # the throw takes the half second the script's cooldown allows
+            if an in ('stairs_up', 'stairs_down'):
+                speed = n / 0.5
+            if an == 'pack_open':
+                speed = 6.0
+            if an == 'grab':
+                speed = 8.0
+            if an == 'listen':
+                speed = 3.0
             fl = []
             for c in range(n):
                 sid = 'p_%s_%s_%d' % (name, key, c)
@@ -562,7 +644,7 @@ def write_all():
                     subs += ['[sub_resource type="AtlasTexture" id="%s"]' % sid, 'atlas = ExtResource("s_%s")' % key,
                              'region = Rect2(%d, 0, %d, %d)' % (c * CELL[0], CELL[0], CELL[1]), '']
                 fl.append('{\n"duration": 1.0,\n"texture": SubResource("%s")\n}' % sid)
-            loop = False if an in ('death', 'gun_shoot', 'throw') else olp
+            loop = False if an in ('death', 'gun_shoot', 'throw', 'pack_kneel') else (True if an in ('pack_open', 'stairs_up', 'stairs_down', 'grab', 'listen') else olp)
             anims.append('{\n"frames": [%s],\n"loop": %s,\n"name": &"%s",\n"speed": %.2f\n}' % (', '.join(fl), 'true' if loop else 'false', an, speed))
         res += subs + ['[resource]', 'animations = [%s]' % ', '.join(anims), '']
         with open(os.path.join(OUT, name + '_frames.tres'), 'w') as fh:

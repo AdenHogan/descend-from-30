@@ -4,7 +4,7 @@
   "crouch_idle": "crouch_idle",
   "crouch_walk": "crouch_walk",
   "death": "death",
-  "grab": "idle",
+  "grab": "grab",
   "gun_idle": "gun_idle",
   "gun_run": "gun_run",
   "gun_shoot": "gun_shoot",
@@ -29,6 +29,9 @@
   "katana_idle": "idle",
   "katana_run": "run",
   "katana_walk": "walk",
+  "listen": "listen",
+  "pack_kneel": "pack_kneel",
+  "pack_open": "pack_open",
   "punch": "shove",
   "punch_cross": "shove",
   "punch_jab": "shove",
@@ -37,6 +40,8 @@
   "run": "run",
   "run_aim": "gun_walk",
   "run_shooting": "gun_run",
+  "stairs_down": "stairs_down",
+  "stairs_up": "stairs_up",
   "swing_bat": "swing_bat",
   "swing_knife": "swing_knife",
   "swing_sword": "swing_sword",
@@ -106,6 +111,7 @@
     "crouch_idle": "res://assets/players/alex/crouch_idle.png",
     "crouch_walk": "res://assets/players/alex/crouch_walk.png",
     "death": "res://assets/players/alex/death.png",
+    "grab": "res://assets/players/alex/grab.png",
     "gun_idle": "res://assets/players/alex/gun_idle.png",
     "gun_run": "res://assets/players/alex/gun_run.png",
     "gun_shoot": "res://assets/players/alex/gun_shoot.png",
@@ -126,9 +132,14 @@
     "hold_sword_walk": "res://assets/players/alex/hold_sword_walk.png",
     "hurt": "res://assets/players/alex/hurt.png",
     "idle": "res://assets/players/alex/idle.png",
+    "listen": "res://assets/players/alex/listen.png",
+    "pack_kneel": "res://assets/players/alex/pack_kneel.png",
+    "pack_open": "res://assets/players/alex/pack_open.png",
     "roll": "res://assets/players/alex/roll.png",
     "run": "res://assets/players/alex/run.png",
     "shove": "res://assets/players/alex/shove.png",
+    "stairs_down": "res://assets/players/alex/stairs_down.png",
+    "stairs_up": "res://assets/players/alex/stairs_up.png",
     "swing_bat": "res://assets/players/alex/swing_bat.png",
     "swing_knife": "res://assets/players/alex/swing_knife.png",
     "swing_sword": "res://assets/players/alex/swing_sword.png",
@@ -155,6 +166,10 @@
      10,
      10
     ],
+    "grab": [
+     27,
+     8
+    ],
     "gun_idle": [
      18,
      2
@@ -192,39 +207,39 @@
      6
     ],
     "hold_bat_idle": [
-     26,
-     6
-    ],
-    "hold_bat_run": [
-     28,
-     6
-    ],
-    "hold_bat_walk": [
-     27,
-     8
-    ],
-    "hold_knife_idle": [
      32,
      6
     ],
-    "hold_knife_run": [
+    "hold_bat_run": [
      34,
      6
     ],
-    "hold_knife_walk": [
+    "hold_bat_walk": [
      33,
      8
     ],
+    "hold_knife_idle": [
+     38,
+     6
+    ],
+    "hold_knife_run": [
+     40,
+     6
+    ],
+    "hold_knife_walk": [
+     39,
+     8
+    ],
     "hold_sword_idle": [
-     29,
+     35,
      6
     ],
     "hold_sword_run": [
-     31,
+     37,
      6
     ],
     "hold_sword_walk": [
-     30,
+     36,
      8
     ],
     "hurt": [
@@ -234,6 +249,18 @@
     "idle": [
      0,
      6
+    ],
+    "listen": [
+     28,
+     6
+    ],
+    "pack_kneel": [
+     23,
+     7
+    ],
+    "pack_open": [
+     24,
+     4
     ],
     "roll": [
      16,
@@ -246,6 +273,14 @@
     "shove": [
      5,
      10
+    ],
+    "stairs_down": [
+     26,
+     8
+    ],
+    "stairs_up": [
+     25,
+     8
     ],
     "swing_bat": [
      6,
@@ -264,15 +299,15 @@
      8
     ],
     "torch_idle": [
-     23,
+     29,
      6
     ],
     "torch_run": [
-     25,
+     31,
      6
     ],
     "torch_walk": [
-     24,
+     30,
      8
     ],
     "walk": [
@@ -291,6 +326,7 @@
     "crouch_idle": "res://assets/players/amina/crouch_idle.png",
     "crouch_walk": "res://assets/players/amina/crouch_walk.png",
     "death": "res://assets/players/amina/death.png",
+    "grab": "res://assets/players/amina/grab.png",
     "gun_idle": "res://assets/players/amina/gun_idle.png",
     "gun_run": "res://assets/players/amina/gun_run.png",
     "gun_shoot": "res://assets/players/amina/gun_shoot.png",
@@ -311,9 +347,14 @@
     "hold_sword_walk": "res://assets/players/amina/hold_sword_walk.png",
     "hurt": "res://assets/players/amina/hurt.png",
     "idle": "res://assets/players/amina/idle.png",
+    "listen": "res://assets/players/amina/listen.png",
+    "pack_kneel": "res://assets/players/amina/pack_kneel.png",
+    "pack_open": "res://assets/players/amina/pack_open.png",
     "roll": "res://assets/players/amina/roll.png",
     "run": "res://assets/players/amina/run.png",
     "shove": "res://assets/players/amina/shove.png",
+    "stairs_down": "res://assets/players/amina/stairs_down.png",
+    "stairs_up": "res://assets/players/amina/stairs_up.png",
     "swing_bat": "res://assets/players/amina/swing_bat.png",
     "swing_knife": "res://assets/players/amina/swing_knife.png",
     "swing_sword": "res://assets/players/amina/swing_sword.png",
@@ -340,6 +381,10 @@
      10,
      10
     ],
+    "grab": [
+     27,
+     8
+    ],
     "gun_idle": [
      18,
      2
@@ -377,39 +422,39 @@
      6
     ],
     "hold_bat_idle": [
-     26,
-     6
-    ],
-    "hold_bat_run": [
-     28,
-     6
-    ],
-    "hold_bat_walk": [
-     27,
-     8
-    ],
-    "hold_knife_idle": [
      32,
      6
     ],
-    "hold_knife_run": [
+    "hold_bat_run": [
      34,
      6
     ],
-    "hold_knife_walk": [
+    "hold_bat_walk": [
      33,
      8
     ],
+    "hold_knife_idle": [
+     38,
+     6
+    ],
+    "hold_knife_run": [
+     40,
+     6
+    ],
+    "hold_knife_walk": [
+     39,
+     8
+    ],
     "hold_sword_idle": [
-     29,
+     35,
      6
     ],
     "hold_sword_run": [
-     31,
+     37,
      6
     ],
     "hold_sword_walk": [
-     30,
+     36,
      8
     ],
     "hurt": [
@@ -419,6 +464,18 @@
     "idle": [
      0,
      6
+    ],
+    "listen": [
+     28,
+     6
+    ],
+    "pack_kneel": [
+     23,
+     7
+    ],
+    "pack_open": [
+     24,
+     4
     ],
     "roll": [
      16,
@@ -431,6 +488,14 @@
     "shove": [
      5,
      10
+    ],
+    "stairs_down": [
+     26,
+     8
+    ],
+    "stairs_up": [
+     25,
+     8
     ],
     "swing_bat": [
      6,
@@ -449,15 +514,15 @@
      8
     ],
     "torch_idle": [
-     23,
+     29,
      6
     ],
     "torch_run": [
-     25,
+     31,
      6
     ],
     "torch_walk": [
-     24,
+     30,
      8
     ],
     "walk": [
@@ -476,6 +541,7 @@
     "crouch_idle": "res://assets/players/joe/crouch_idle.png",
     "crouch_walk": "res://assets/players/joe/crouch_walk.png",
     "death": "res://assets/players/joe/death.png",
+    "grab": "res://assets/players/joe/grab.png",
     "gun_idle": "res://assets/players/joe/gun_idle.png",
     "gun_run": "res://assets/players/joe/gun_run.png",
     "gun_shoot": "res://assets/players/joe/gun_shoot.png",
@@ -496,9 +562,14 @@
     "hold_sword_walk": "res://assets/players/joe/hold_sword_walk.png",
     "hurt": "res://assets/players/joe/hurt.png",
     "idle": "res://assets/players/joe/idle.png",
+    "listen": "res://assets/players/joe/listen.png",
+    "pack_kneel": "res://assets/players/joe/pack_kneel.png",
+    "pack_open": "res://assets/players/joe/pack_open.png",
     "roll": "res://assets/players/joe/roll.png",
     "run": "res://assets/players/joe/run.png",
     "shove": "res://assets/players/joe/shove.png",
+    "stairs_down": "res://assets/players/joe/stairs_down.png",
+    "stairs_up": "res://assets/players/joe/stairs_up.png",
     "swing_bat": "res://assets/players/joe/swing_bat.png",
     "swing_knife": "res://assets/players/joe/swing_knife.png",
     "swing_sword": "res://assets/players/joe/swing_sword.png",
@@ -525,6 +596,10 @@
      10,
      10
     ],
+    "grab": [
+     27,
+     8
+    ],
     "gun_idle": [
      18,
      2
@@ -562,39 +637,39 @@
      6
     ],
     "hold_bat_idle": [
-     26,
-     6
-    ],
-    "hold_bat_run": [
-     28,
-     6
-    ],
-    "hold_bat_walk": [
-     27,
-     8
-    ],
-    "hold_knife_idle": [
      32,
      6
     ],
-    "hold_knife_run": [
+    "hold_bat_run": [
      34,
      6
     ],
-    "hold_knife_walk": [
+    "hold_bat_walk": [
      33,
      8
     ],
+    "hold_knife_idle": [
+     38,
+     6
+    ],
+    "hold_knife_run": [
+     40,
+     6
+    ],
+    "hold_knife_walk": [
+     39,
+     8
+    ],
     "hold_sword_idle": [
-     29,
+     35,
      6
     ],
     "hold_sword_run": [
-     31,
+     37,
      6
     ],
     "hold_sword_walk": [
-     30,
+     36,
      8
     ],
     "hurt": [
@@ -604,6 +679,18 @@
     "idle": [
      0,
      6
+    ],
+    "listen": [
+     28,
+     6
+    ],
+    "pack_kneel": [
+     23,
+     7
+    ],
+    "pack_open": [
+     24,
+     4
     ],
     "roll": [
      16,
@@ -616,6 +703,14 @@
     "shove": [
      5,
      10
+    ],
+    "stairs_down": [
+     26,
+     8
+    ],
+    "stairs_up": [
+     25,
+     8
     ],
     "swing_bat": [
      6,
@@ -634,15 +729,15 @@
      8
     ],
     "torch_idle": [
-     23,
+     29,
      6
     ],
     "torch_run": [
-     25,
+     31,
      6
     ],
     "torch_walk": [
-     24,
+     30,
      8
     ],
     "walk": [
@@ -661,6 +756,7 @@
     "crouch_idle": "res://assets/players/vivianne/crouch_idle.png",
     "crouch_walk": "res://assets/players/vivianne/crouch_walk.png",
     "death": "res://assets/players/vivianne/death.png",
+    "grab": "res://assets/players/vivianne/grab.png",
     "gun_idle": "res://assets/players/vivianne/gun_idle.png",
     "gun_run": "res://assets/players/vivianne/gun_run.png",
     "gun_shoot": "res://assets/players/vivianne/gun_shoot.png",
@@ -681,9 +777,14 @@
     "hold_sword_walk": "res://assets/players/vivianne/hold_sword_walk.png",
     "hurt": "res://assets/players/vivianne/hurt.png",
     "idle": "res://assets/players/vivianne/idle.png",
+    "listen": "res://assets/players/vivianne/listen.png",
+    "pack_kneel": "res://assets/players/vivianne/pack_kneel.png",
+    "pack_open": "res://assets/players/vivianne/pack_open.png",
     "roll": "res://assets/players/vivianne/roll.png",
     "run": "res://assets/players/vivianne/run.png",
     "shove": "res://assets/players/vivianne/shove.png",
+    "stairs_down": "res://assets/players/vivianne/stairs_down.png",
+    "stairs_up": "res://assets/players/vivianne/stairs_up.png",
     "swing_bat": "res://assets/players/vivianne/swing_bat.png",
     "swing_knife": "res://assets/players/vivianne/swing_knife.png",
     "swing_sword": "res://assets/players/vivianne/swing_sword.png",
@@ -710,6 +811,10 @@
      10,
      10
     ],
+    "grab": [
+     27,
+     8
+    ],
     "gun_idle": [
      18,
      2
@@ -747,39 +852,39 @@
      6
     ],
     "hold_bat_idle": [
-     26,
-     6
-    ],
-    "hold_bat_run": [
-     28,
-     6
-    ],
-    "hold_bat_walk": [
-     27,
-     8
-    ],
-    "hold_knife_idle": [
      32,
      6
     ],
-    "hold_knife_run": [
+    "hold_bat_run": [
      34,
      6
     ],
-    "hold_knife_walk": [
+    "hold_bat_walk": [
      33,
      8
     ],
+    "hold_knife_idle": [
+     38,
+     6
+    ],
+    "hold_knife_run": [
+     40,
+     6
+    ],
+    "hold_knife_walk": [
+     39,
+     8
+    ],
     "hold_sword_idle": [
-     29,
+     35,
      6
     ],
     "hold_sword_run": [
-     31,
+     37,
      6
     ],
     "hold_sword_walk": [
-     30,
+     36,
      8
     ],
     "hurt": [
@@ -789,6 +894,18 @@
     "idle": [
      0,
      6
+    ],
+    "listen": [
+     28,
+     6
+    ],
+    "pack_kneel": [
+     23,
+     7
+    ],
+    "pack_open": [
+     24,
+     4
     ],
     "roll": [
      16,
@@ -801,6 +918,14 @@
     "shove": [
      5,
      10
+    ],
+    "stairs_down": [
+     26,
+     8
+    ],
+    "stairs_up": [
+     25,
+     8
     ],
     "swing_bat": [
      6,
@@ -819,15 +944,15 @@
      8
     ],
     "torch_idle": [
-     23,
+     29,
      6
     ],
     "torch_run": [
-     25,
+     31,
      6
     ],
     "torch_walk": [
-     24,
+     30,
      8
     ],
     "walk": [

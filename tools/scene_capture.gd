@@ -383,6 +383,10 @@ func _do(step: String) -> void:
 			# apt:<id> — make that the current apartment (then `scene:res://scenes/room.tscn` opens it)
 			WorldState.current_apartment_id = p[1]
 			await _frames(1)
+		"haspack":
+			# haspack — the player owns the backpack (it is an in-world item since round 27), so the pack steps work
+			WorldState.has_backpack = true
+			await _frames(1)
 		"healthy":
 			# healthy — clear any dying state (a capture spawn can start with it carried over) BEFORE the scene that spawns the player
 			WorldState.is_dying = false

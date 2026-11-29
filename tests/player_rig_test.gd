@@ -61,6 +61,16 @@ func _ready() -> void:
 			for st in ["idle", "walk", "run"]:
 				hold_ok = hold_ok and frames.has_animation("hold_%s_%s" % [t, st]) and PlayerRig.hold_anim(spr, t, st) == "hold_%s_%s" % [t, st]
 		check(hold_ok, "%s: every melee weapon has its own held idle / walk / run" % character)
+		# the pack kneel (scrubbed) + rummage, the reach into a shelf, the ear-cupping listen, and the stairs each have their own strips
+		var own_ok := true
+		var own_why := ""
+		for nm in ["pack_kneel", "pack_open", "grab", "listen", "stairs_up", "stairs_down"]:
+			if not frames.has_animation(nm) or frames.get_frame_count(nm) < 4:
+				own_ok = false
+				own_why += " " + nm
+		check(own_ok, "%s: the pack, grab, listen and stairs animations exist (%s missing)" % [character, own_why.strip_edges()])
+		check(PlayerRig.stairs_anim(spr, "up") == "stairs_up" and PlayerRig.stairs_anim(spr, "down") == "stairs_down", "%s: the stair pan asks for the climb / descent strips" % character)
+		check(not frames.get_animation_loop("pack_kneel") and frames.get_animation_loop("pack_open"), "%s: the kneel is a one-way scrub, the open pack loops" % character)
 		# the torch held out and the overhand throw have their own strips, and the player script asks for them
 		var torch_ok := true
 		for st in ["idle", "walk", "run"]:

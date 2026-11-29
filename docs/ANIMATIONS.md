@@ -12,6 +12,7 @@ Contact sheets (all strips of a character stacked, a floor line under each cell)
 | `crouch_idle` | 6 | 3.0 | 2.00 | yes | 61-61 | 108 | 0 | ok |
 | `crouch_walk` | 6 | 20.0 | 0.30 | yes | 62-62 | 108 | 4 | ok |
 | `death` | 10 | 7.0 | 1.43 | no | 13-65 | 108 | 14 | ok |
+| `grab` | 8 | 8.0 | 1.00 | yes | 64-67 | 108 | 12 | ok |
 | `gun_idle` | 2 | 4.0 | 0.50 | yes | 67-67 | 108 | 0 | ok |
 | `gun_run` | 6 | 30.0 | 0.20 | yes | 62-64 | 105-108 | 5 | ok |
 | `gun_shoot` | 10 | 16.0 | 0.62 | no | 67-67 | 108 | 6 | ok |
@@ -31,10 +32,15 @@ Contact sheets (all strips of a character stacked, a floor line under each cell)
 | `hold_sword_run` | 6 | 30.0 | 0.20 | yes | 65-66 | 105-108 | 5 | ok |
 | `hold_sword_walk` | 8 | 30.0 | 0.27 | yes | 66-69 | 108 | 4 | ok |
 | `hurt` | 4 | 8.0 | 0.50 | yes | 65-65 | 108 | 6 | ok |
-| `idle` | 6 | 2.0 | 3.00 | yes | 65-67 | 108 | 2 | ok |
+| `idle` | 6 | 4.8 | 1.25 | yes | 65-67 | 108 | 2 | ok |
+| `listen` | 6 | 3.0 | 2.00 | yes | 65-65 | 108 | 0 | ok |
+| `pack_kneel` | 7 | 8.0 | 0.88 | no | 58-62 | 108 | 6 | ok |
+| `pack_open` | 4 | 6.0 | 0.67 | yes | 56-58 | 108 | 0 | ok |
 | `roll` | 7 | 9.0 | 0.78 | yes | 29-50 | 76-101 | 21 | ok |
 | `run` | 6 | 30.0 | 0.20 | yes | 62-64 | 105-108 | 8 | ok |
 | `shove` | 10 | 11.2 | 0.89 | yes | 67-67 | 108 | 18 | ok |
+| `stairs_down` | 8 | 16.0 | 0.50 | yes | 65-67 | 108 | 3 | ok |
+| `stairs_up` | 8 | 16.0 | 0.50 | yes | 64-65 | 108 | 2 | ok |
 | `swing_bat` | 9 | 9.0 | 1.00 | yes | 67-74 | 108 | 30 | ok |
 | `swing_knife` | 9 | 8.0 | 1.12 | yes | 67-67 | 108 | 17 | ok |
 | `swing_sword` | 9 | 8.0 | 1.12 | yes | 67-80 | 108 | 34 | ok |
@@ -52,7 +58,7 @@ The game plays these NAMES (`animated_sprite.play(name)`); several names share a
 | `crouch_idle` | `crouch_idle` |  |
 | `crouch_walk` | `crouch_walk` |  |
 | `death` | `death` |  |
-| `grab` | `idle` | PLACEHOLDER: uses the idle pose (no own drawing yet) |
+| `grab` | `grab` | PLACEHOLDER: uses the idle pose (no own drawing yet) |
 | `gun_idle` | `gun_idle` |  |
 | `gun_run` | `gun_run` |  |
 | `gun_shoot` | `gun_shoot` |  |
@@ -77,6 +83,9 @@ The game plays these NAMES (`animated_sprite.play(name)`); several names share a
 | `katana_idle` | `idle` | PLACEHOLDER: uses the idle pose (no own drawing yet) |
 | `katana_run` | `run` | shares the walk / run legs |
 | `katana_walk` | `walk` | shares the walk / run legs |
+| `listen` | `listen` |  |
+| `pack_kneel` | `pack_kneel` |  |
+| `pack_open` | `pack_open` |  |
 | `punch` | `shove` |  |
 | `punch_cross` | `shove` |  |
 | `punch_jab` | `shove` |  |
@@ -85,6 +94,8 @@ The game plays these NAMES (`animated_sprite.play(name)`); several names share a
 | `run` | `run` |  |
 | `run_aim` | `gun_walk` |  |
 | `run_shooting` | `gun_run` |  |
+| `stairs_down` | `stairs_down` |  |
+| `stairs_up` | `stairs_up` |  |
 | `swing_bat` | `swing_bat` |  |
 | `swing_knife` | `swing_knife` |  |
 | `swing_sword` | `swing_sword` |  |
@@ -104,37 +115,37 @@ NOT built for the players yet (the game falls back to the nearest pose): kneelin
 
 | kind | anim | frames | cell | fps | loop | feet row | check |
 |---|---|---|---|---|---|---|---|
-| big | Attack | 10 | 196x116 | 12 | yes | 116 | ok |
+| big | Attack | 10 | 196x116 | 12 | no | 116 | ok |
 | big | Dead_Dead | 1 | 196x116 | 1 | yes | 116 | ok |
 | big | Death | 12 | 196x116 | 10 | no | 116 | ok |
 | big | Hit | 4 | 196x116 | 8 | yes | 116 | ok |
 | big | Idle | 6 | 196x116 | 6 | yes | 116 | ok |
 | big | Walk | 12 | 196x116 | 9 | yes | 116 | ok |
-| crawler | Attack | 10 | 154x110 | 12 | yes | 110 | ok |
+| crawler | Attack | 10 | 154x110 | 12 | no | 110 | ok |
 | crawler | Dead_Dead | 1 | 154x110 | 1 | yes | 110 | ok |
 | crawler | Death | 12 | 154x110 | 10 | no | 110 | ok |
 | crawler | Hit | 4 | 154x110 | 8 | yes | 110 | ok |
 | crawler | Idle | 6 | 154x110 | 6 | yes | 110 | ok |
 | crawler | Walk | 12 | 154x110 | 9 | yes | 110 | ok |
-| flyer | Attack | 10 | 154x110 | 12 | yes | 110 | ok |
+| flyer | Attack | 10 | 154x110 | 12 | no | 110 | ok |
 | flyer | Dead_Dead | 1 | 154x110 | 1 | yes | 110 | ok |
 | flyer | Death | 12 | 154x110 | 10 | no | 110 | ok |
 | flyer | Hit | 4 | 154x110 | 8 | yes | 110 | ok |
 | flyer | Idle | 6 | 154x110 | 6 | yes | 110 | ok |
 | flyer | Walk | 12 | 154x110 | 9 | yes | 110 | ok |
-| longarm | Attack | 10 | 100x72 | 12 | yes | 72 | ok |
+| longarm | Attack | 10 | 100x72 | 12 | no | 72 | ok |
 | longarm | Dead_Dead | 1 | 100x72 | 1 | yes | 72 | ok |
 | longarm | Death | 12 | 100x72 | 10 | no | 72 | ok |
 | longarm | Hit | 4 | 100x72 | 8 | yes | 72 | ok |
 | longarm | Idle | 6 | 100x72 | 6 | yes | 72 | ok |
 | longarm | Walk | 12 | 100x72 | 9 | yes | 72 | ok |
-| spitter | Attack | 10 | 162x116 | 12 | yes | 116 | ok |
+| spitter | Attack | 10 | 162x116 | 12 | no | 116 | ok |
 | spitter | Dead_Dead | 1 | 162x116 | 1 | yes | 116 | ok |
 | spitter | Death | 12 | 162x116 | 10 | no | 116 | ok |
 | spitter | Hit | 4 | 162x116 | 8 | yes | 116 | ok |
 | spitter | Idle | 6 | 162x116 | 6 | yes | 116 | ok |
 | spitter | Walk | 12 | 162x116 | 9 | yes | 116 | ok |
-| standard | Attack | 10 | 162x116 | 12 | yes | 116 | ok |
+| standard | Attack | 10 | 162x116 | 12 | no | 116 | ok |
 | standard | Dead_Dead | 1 | 162x116 | 1 | yes | 116 | ok |
 | standard | Death | 12 | 162x116 | 10 | no | 116 | ok |
 | standard | Hit | 4 | 162x116 | 8 | yes | 116 | ok |

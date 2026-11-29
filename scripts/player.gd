@@ -538,6 +538,8 @@ func _physics_process(delta: float) -> void:
 			animated_sprite.play("crouch_idle")
 		else:
 			animated_sprite.play("crouch_walk")
+	elif WorldState.loot_open and direction == 0 and PlayerRig.has(animated_sprite, "grab"):
+		animated_sprite.play("grab")                  # searching a shelf / a drawer: the hand reaches in and rummages
 	elif is_pushing:
 		animated_sprite.play("punch_jab")
 		velocity.x = 0
@@ -1558,7 +1560,7 @@ func begin_pack() -> bool:
 	_pack_feet_dy = maxf(feet_position().y - animated_sprite.global_position.y, 0.0)
 	pack_phase = "kneel"
 	pack_timer = PACK_KNEEL_TIME
-	animated_sprite.play("crouch_idle")
+	_pack_pose()
 	_pack_prop = HELD_PACK.new()
 	_pack_prop.direction = -1.0 if animated_sprite.flip_h else 1.0
 	# The bag opens from ANYWHERE the player can stand — up at set-back furniture or out on the balcony too (owner round 36d:
@@ -1630,7 +1632,6 @@ func _pack_tick(delta: float) -> void:
 	_clear_move_target()
 	velocity.x = 0.0
 	_move_locked()
-	animated_sprite.play("crouch_idle")
 	if pack_phase != "stand" and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right") \
 			or (Input.is_action_just_pressed("interact") and not _pad_is_choosing_in_pack() and not _press_opened_the_pack()) \
 			or Input.is_action_just_pressed("mode_toggle") or Input.is_action_just_pressed("crouch_toggle") \
@@ -1655,6 +1656,24 @@ func _pack_tick(delta: float) -> void:
 			_pack_lean(clampf(pack_timer / _pack_stand_total, 0.0, 1.0) * _pack_k_at_stand)
 			if pack_timer <= 0.0:
 				_pack_finish()
+	if pack_phase != "":
+		_pack_pose()
+
+
+## At the pack the player is drawn by their own strips when the sprite has them: the kneel is SCRUBBED by how far into the kneel they are (so it runs forward as the bag opens and backward as they
+## stand, whatever interrupts it), the open pack is a looping rummage; a sprite without them keeps the crouch.
+func _pack_pose() -> void:
+	if not (PlayerRig.has(animated_sprite, "pack_kneel") and PlayerRig.has(animated_sprite, "pack_open")):
+		animated_sprite.play("crouch_idle")
+		return
+	if pack_phase == "open":
+		if animated_sprite.animation != "pack_open" or not animated_sprite.is_playing():
+			animated_sprite.play("pack_open")
+		return
+	if animated_sprite.animation != "pack_kneel":
+		animated_sprite.animation = "pack_kneel"
+	animated_sprite.pause()
+	animated_sprite.frame = int(round(_pack_k * float(animated_sprite.sprite_frames.get_frame_count("pack_kneel") - 1)))
 
 
 func start_listen(source_pos: Vector2, report: Dictionary) -> void:
@@ -1669,9 +1688,8 @@ func start_listen(source_pos: Vector2, report: Dictionary) -> void:
 	if str(report.get("fire_line", "")) != "":
 		listen_report_line += "\n" + str(report["fire_line"])   # a fire below is heard through the floor too
 	velocity.x = 0
-	# Placeholder stance until the ear-cupping/lean-over animation exists
-	# (art task — see docs/SOUND_STEALTH.md).
-	animated_sprite.play("crouch_idle")
+	# The ear-cupping lean (its own strip); a sprite without one keeps the crouch.
+	animated_sprite.play("listen" if PlayerRig.has(animated_sprite, "listen") else "crouch_idle")
 	HUD.listen_overlay.begin(source_pos, report)
 	_roll_listen_ambush()
 

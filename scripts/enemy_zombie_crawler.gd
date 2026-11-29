@@ -26,6 +26,8 @@ var _hump_written := 0.0
 
 
 func _hump() -> void:
+	if animated_sprite != null and animated_sprite.animation == "Walk" and animated_sprite.speed_scale != 1.0 and wall_mode == "":
+		animated_sprite.speed_scale = 1.0                              # (back from a quick pounce bite)
 	if wall_mode == "" and pounce == "" and not is_dead and animated_sprite != null and animated_sprite.animation == "Walk":
 		if _hump_base <= 0.0 or absf(SPEED - _hump_written) > 0.01:
 			_hump_base = SPEED                 # (first frame, or something - a revenant's boost - changed it)
@@ -88,6 +90,7 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 					state_timer = POUNCE_BITE_WIND
 					_crowd_bonus = 0.0
 					animated_sprite.play("Attack")
+					animated_sprite.speed_scale = 0.8 / POUNCE_BITE_WIND          # the Attack art is timed for a 0.8 s blow: this bite lands in 0.25 s, so it plays that much faster
 					velocity.x = 0.0
 			return true
 	# not pouncing: start one?
