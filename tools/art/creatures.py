@@ -138,9 +138,11 @@ ATK_PHASE = [-0.35, -0.70, -1.00, 0.20, 1.00, 0.80, 0.55, 0.35, 0.15, 0.00]     
 
 
 def husk(c, ph, pulse, walking, fr):
-    flesh = pal('e0566e', 'a02458', '561040', 'ff9c8c')
-    far = pal('a02458', '6a1648', '3c0c34', 'c84a6a')
-    sac = pal('f6d848', 'd08a1e', '8a4a14', 'fff6b0')
+    # (owner 2026-11-29: "the basic enemy looks like Mr Blobby... scarier, perhaps remove the eyes, more horrific": it was candy pink with yellow spots and big yellow eyes. Now: grey, bruised, dead flesh,
+    # dark necrotic growths where the bright sacs were, NO eyes, a dark mouth with bone-yellow teeth, veins across the trunk.)
+    flesh = pal('76666c', '4c3a4a', '241826', 'a09088')
+    far = pal('5c4654', '3a2a3c', '1c1424', '7c6a6c')
+    sac = pal('6a5468', '3c2c46', '1c1426', '9c8498')
     q = ph if walking else 0.25
     bob = 1.0 if (walking and (ph % 0.5) < 0.12) else 0.4 * pulse
     sq = 0.5 * pulse                                                                  # it swells and sinks as it breathes
@@ -159,25 +161,29 @@ def husk(c, ph, pulse, walking, fr):
     blob(c, 20.5, 31.0 + bob, 7.6 + sq, 10.8 - sq * 0.6, flesh)
     blob(c, 22.5, 21.6 + bob, 6.8 + sq * 0.5, 5.4, flesh)
     blob(c, 17.0, 20.2 + bob, 3.4, 2.8, flesh, wet=False)                              # the stump
-    blob(c, 17.0, 19.0 + bob, 2.2, 1.2, one('7a0c2c'), wet=False)
-    c.raw(int(17.0 * K), int((18.6 + bob) * K), (255, 150, 160, 255))
+    blob(c, 17.0, 19.0 + bob, 2.2, 1.2, one('5a0a1a'), wet=False)
+    c.raw(int(17.0 * K), int((18.6 + bob) * K), (176, 44, 60, 255))
+    # veins, dark and thick enough to be shapes, running over the shoulder and down the back of the trunk
+    veins(c, [(21.0, 20.6 + bob), (19.4, 25.0 + bob), (20.8, 29.0 + bob), (18.6, 34.0 + bob), (19.6, 39.0 + bob)], '3a1626')
+    veins(c, [(24.6, 21.4 + bob), (23.0, 24.6 + bob), (24.2, 27.4 + bob)], '4a1c30')
+    veins(c, [(16.4, 29.0 + bob), (14.6, 33.0 + bob)], '3a1626')
     # the mouth: it runs from the collar to the belly and it never quite shuts. Wide on the breath, strings across it, a tongue that comes out
     gap = 2.4 + 1.5 * (0.5 + 0.5 * pulse)
-    blob(c, 25.4, 31.0 + bob, gap + 0.8, 8.2, one('ff7a8a'), wet=False)                # the lips
-    blob(c, 25.4, 31.0 + bob, gap, 7.6, one('24061a'), wet=False)
-    blob(c, 25.6, 32.0 + bob, gap * 0.55, 5.4, pal('c81e3c', '8a0c2c', '500820', 'ff5a6a'), wet=False)
-    teeth(c, [(25.4 - gap + 0.2, y + bob) for y in (24.6, 26.6, 28.6, 30.6, 32.6, 34.6, 36.6)] + [(25.4 + gap - 0.8, y + bob) for y in (25.6, 27.6, 29.6, 31.6, 33.6, 35.6)])
+    blob(c, 25.4, 31.0 + bob, gap + 0.8, 8.2, one('6a3040'), wet=False)                # the lips: dead, split
+    blob(c, 25.4, 31.0 + bob, gap, 7.6, one('14040e'), wet=False)
+    blob(c, 25.6, 32.0 + bob, gap * 0.55, 5.4, pal('7a1428', '4a0a1c', '22040e', 'b02c40'), wet=False)
+    BONE = (214, 200, 160, 255)
+    # teeth that are not a row: uneven in height and gap, some missing, one long
+    teeth(c, [(25.4 - gap + 0.2 + 0.4 * ((i * 5) % 3 - 1), y + bob) for i, y in enumerate((24.6, 26.4, 29.0, 30.8, 33.6, 36.2)) if i != 3] + [(25.4 + gap - 0.8, y + bob) for i, y in enumerate((25.4, 28.0, 29.8, 32.6, 35.4)) if i != 1], BONE)
+    teeth(c, [(25.4 + gap - 1.8, 33.6 + bob)], BONE)
     if pulse > 0.2 or walking:                                                         # the tongue
         tl = 5.0 + 3.0 * max(0.0, pulse)
         tx = 26.0 + tl * 0.8
         ty = 31.0 + bob + 2.0 * math.sin(2 * math.pi * (ph * 2 if walking else fr / 6.0))
-        P.limb(c, (25.6, 31.4 + bob), (tx, ty), 1.9, pal('ff5a7a', 'c81e4a', '8a0c2c', 'ffb0b8'))
-        P.limb(c, (tx, ty), (tx + 2.4, ty + 1.8), 1.1, one('ff9aa8'))
-    for i, (x, y) in enumerate(((20.6, 19.6), (23.6, 18.6))):                          # two eyes on the shoulder, big enough to be eyes
-        if (fr + i * 3) % 6 != 0:
-            blob(c, x, y + bob, 1.5, 1.5, pal('ffde3c', 'e0902a', 'a05a1a', 'fff6b0'), wet=False)
-            c.put(x, y + bob, (20, 6, 20, 255))
-    drip(c, 25.4, 38.6 + bob, (fr / 6.0 if not walking else ph * 2), P.rgb('ff8a9a'), WHITE)
+        P.limb(c, (25.6, 31.4 + bob), (tx, ty), 1.9, pal('7a2a3c', '4a1426', '22060e', 'a8505c'))
+        P.limb(c, (tx, ty), (tx + 2.4, ty + 1.8), 1.1, one('8a3a4a'))
+    # (no eyes: it does not look at anything)
+    drip(c, 25.4, 38.6 + bob, (fr / 6.0 if not walking else ph * 2), P.rgb('a0243a'), (214, 170, 160, 255))
     leg(c, (18.5, hy), (f_near[0], f_near[1] - 1), 3.6, 5.0, 3.8, flesh)
     for f in (f_far, f_near):
         c.rect(f[0] - 1, f[1], f[0] + 3, f[1], P.rgb('2a0a22'))
@@ -511,7 +517,7 @@ from contextlib import contextmanager
 from PIL import Image, ImageDraw
 
 SCALE = {'standard': 2.0, 'crawler': 1.9, 'flyer': 1.9, 'big': 2.0, 'longarm': 1.25, 'spitter': 2.0}   # (watched in the game: the louse at 2.0 was 130 px long, the reach at 1.5 filled the corridor's height)
-GOO = {'standard': ('ff4a6a', '9a1c40', '4a0c2a'), 'crawler': ('e2788c', 'a83052', '4a0e26'), 'flyer': ('a894c8', '5a466e', '1a1026'), 'big': ('e060d0', '7a2a8a', '38104e'),
+GOO = {'standard': ('b02840', '6a1028', '2a0612'), 'crawler': ('e2788c', 'a83052', '4a0e26'), 'flyer': ('a894c8', '5a466e', '1a1026'), 'big': ('e060d0', '7a2a8a', '38104e'),
        'longarm': ('ff9a40', 'b8501e', '5a2410'), 'spitter': ('a4ff2a', '3ab81e', '167a2a')}
 ANIMS = (('Idle', 6, 6.0, True), ('Walk', 12, 9.0, True), ('Attack', 10, 12.0, True), ('Hit', 4, 8.0, True), ('Death', 12, 10.0, False), ('Dead_Dead', 1, 1.0, True))
 OUT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'monsters'))

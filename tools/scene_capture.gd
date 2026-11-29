@@ -166,7 +166,9 @@ func _do(step: String) -> void:
 					pl.end_pack(false)
 			else:
 				if not w.is_open:
-					w.toggle()
+					var ok: bool = w.toggle()
+					if not ok:    # say WHY the pack refused (no backpack / not in play / busy / the wheel's own reason), so a capture never silently shows nothing
+						print("scene_capture: pack refused: player=%s %s | wheel: %s | has_backpack=%s" % [str(pl), str(pl.pack_blocked_reason()) if pl != null else "-", str(w.blocked_reason()), str(WorldState.has_backpack)])
 					for _i in 30:
 						await get_tree().process_frame
 				var k := int(p[1])
