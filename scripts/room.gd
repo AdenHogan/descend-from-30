@@ -2843,6 +2843,82 @@ func _is_player_facing_anchor(anchor: Node) -> bool:
 	return false
 
 
+# THE DEAD STAY INSIDE THE WALLS (owner 2026-12-02: "there are enemies trapped behind the walls"). An enemy's collision shape is about 20 px wide but its DRAWING is 80-200 px wide, so one standing against an end wall
+# had up to 60 px of its body drawn inside the wall (found by tools/enemy_wall_probe.tscn: 0 bodies in solids, but dozens of sprites 24-62 px past a wall). Each physics tick every living enemy in the flat is kept
+# where its VISIBLE pixels (measured once per kind from its Idle / Walk / Attack frames, not the empty cell) stay between the two walls' feet.
+var _dead_extents: Dictionary = {}
+
+
+func _physics_process(_delta: float) -> void:
+	process_physics_priority = 100        # AFTER the enemies' own physics each tick (the default 0 runs before them, so a body that stepped into the wall undid the clamp)
+	_contain_the_dead()
+
+
+## (left, right) of a kind's visible pixels from the CENTRE of its cell, in texture px (cached per scene).
+func _visible_extents(z: Node) -> Vector2:
+	var key: String = z.scene_file_path
+	if _dead_extents.has(key):
+		return _dead_extents[key]
+	var spr = z.get_node_or_null("AnimatedSprite2D")
+	var l := 0.0
+	var r := 0.0
+	if spr != null and spr.sprite_frames != null:
+		for anim in ["Idle", "Walk", "Attack"]:                 # (the attack art is the widest: a raised arm, a lure, a lunge)
+			if not spr.sprite_frames.has_animation(anim):
+				continue
+			for i in range(spr.sprite_frames.get_frame_count(anim)):
+				var tex = spr.sprite_frames.get_frame_texture(anim, i)
+				var img: Image = tex.get_image() if tex != null else null
+				if img == null or img.is_empty():
+					continue
+				var used: Rect2i = img.get_used_rect()
+				if used.size.x <= 0:
+					continue
+				var half: float = float(img.get_width()) * 0.5
+				l = maxf(l, half - float(used.position.x))
+				r = maxf(r, float(used.end.x) - half)
+	var out := Vector2(l, r)
+	_dead_extents[key] = out
+	return out
+
+
+func _contain_the_dead() -> void:
+	if wall_foot_right <= wall_foot_left + 100.0:
+		return
+	for z in get_tree().get_nodes_in_group("zombie"):
+		if not is_instance_valid(z) or not (z is CharacterBody2D) or not is_ancestor_of(z):
+			continue
+		if z.get("is_dead") == true or z.collision_layer & 1 == 0 or str(z.get("wall_mode")) in ["wall", "ceiling"]:
+			continue
+		var spr = z.get_node_or_null("AnimatedSprite2D")
+		if spr == null:
+			continue
+		var ext: Vector2 = _visible_extents(z)
+		if ext.x + ext.y <= 0.0:
+			continue
+		var s: float = absf(spr.global_scale.x)
+		var centre_off: float = spr.global_position.x - z.global_position.x
+		var left_reach: float = (ext.y if spr.flip_h else ext.x) * s - centre_off          # how far the visible body reaches left / right of the origin (a flip mirrors it)
+		var right_reach: float = (ext.x if spr.flip_h else ext.y) * s + centre_off
+		var lo: float = wall_foot_left + maxf(left_reach, 0.0)
+		var hi: float = wall_foot_right - maxf(right_reach, 0.0)
+		if hi <= lo + 20.0:
+			continue
+		var x: float = z.global_position.x
+		if not z.has_meta("_in_flat"):                    # one coming in through the front door (a follower, a breach entrant) starts IN the doorway, in the wall: it is let walk in; it is contained from the first moment it stands inside
+			if x >= lo and x <= hi:
+				z.set_meta("_in_flat", true)
+			continue
+		if x < lo:
+			z.global_position.x = lo
+			if z.velocity.x < 0.0:
+				z.velocity.x = 0.0
+		elif x > hi:
+			z.global_position.x = hi
+			if z.velocity.x > 0.0:
+				z.velocity.x = 0.0
+
+
 func _process(_delta: float) -> void:
 	_breach_music_tick(_delta)
 	_entrants_tick(_delta)

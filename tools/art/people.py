@@ -612,6 +612,11 @@ def draw(p, pose, item=None):
     c = Cel()
     # ---- the head: ROUND, bigger than the shoulders are wide. Hair is one dome that wraps the top and the back; the face is a soft oval set into
     # its front; two dark eyes high on it. No corners anywhere.
+    # THE HEAD IS DRAWN ONCE, IN ONE PLACE (owner 2026-12-02: "the faces are awful and look melty and confused... they keep changing... like clay-face"). Design pixels are 1.5 drawn pixels, so a head drawn at a different design
+    # position each frame was rasterised a different way each frame (the oval, the hair and the eyes each rounding on their own), and the features slid against the skull. Now the head layer is ALWAYS drawn at
+    # HEAD_HOME (the detail pass runs on it there) and is laid on the body at a whole-pixel offset: the SAME pixels every frame, moved, never redrawn.
+    hcx_act, hcy_act = hcx, hcy
+    hcx, hcy = HEAD_HOME
     hx, hy = hcx - 0.5, hcy - 0.5
     face = lambda x, y: ((x + 0.5 - hx - 1.9) / 4.7) ** 2 + ((y + 0.5 - hy - 1.5) / 5.3) ** 2 <= 1.0
     skull = lambda x, y: ((x + 0.5 - hx) / 6.6) ** 2 + ((y + 0.5 - hy) / 7.0) ** 2 <= 1.0
@@ -794,7 +799,17 @@ def draw(p, pose, item=None):
                  gape=MOODS.get(pose.get('mood') or 'calm', {}).get('face', {}).get('mouth') == 'o')
     else:
         _outline(c)
-    body_.im.alpha_composite(c.im)
+        if p.get('hd'):
+            import people_hd as HD
+            HD.polish(c.im, {'head': (float(hcx), float(hcy))}, pose, p)               # the face, brows, nose, mouth, hair light: on the head layer, at HEAD_HOME
+            HD.flyaway(c.im, {'head': (float(hcx), float(hcy))}, p)
+    ox_, oy_ = int(round(hcx_act * K)) - int(round(hcx * K)), int(round(hcy_act * K)) - int(round(hcy * K))
+    if not hd:
+        placed = Image.new('RGBA', c.im.size, (0, 0, 0, 0))                          # the head, shifted by whole pixels (PIL's alpha_composite takes no negative offset)
+        placed.alpha_composite(c.im, (max(ox_, 0), max(oy_, 0)), (max(-ox_, 0), max(-oy_, 0)))
+        body_.im.alpha_composite(placed)
+    else:
+        body_.im.alpha_composite(c.im)
     c = Cel()                                                                       # ...and so is the near arm: a limb with a line round it, not a stripe on the coat
     # ---- the near arm, over everything: its shadow on the body first, then the sleeve along its two bones, the cuff, the fist — and what it holds
     sn, en, hn = j['shoulder_n'], j['elbow_n'], j['hand_n']
@@ -831,8 +846,7 @@ def draw(p, pose, item=None):
     c = body_
     _outline(c)
     if p.get('hd'):
-        import people_hd as HD                                                       # the DETAIL pass for the players (tools/art/people_hd.py)
-        HD.polish(c.im, j, pose, p)
+        import people_hd as HD                                                       # the DETAIL pass for the players (tools/art/people_hd.py); the face's own pass ran on the head layer
         HD.details(c.im, j, pose, p)
         HD.clothing(c.im, j, pose, p)
         HD.swap_palette(c.im, p)
@@ -841,6 +855,7 @@ def draw(p, pose, item=None):
 
 
 # ---- the cycles: ANGLES for the skeleton ---------------------------------------------------------------------------------------------------------
+HEAD_HOME = (23, 17)                # where the head layer is always DRAWN (design px); `draw` lays it on the body at a whole-pixel offset
 WALK_N = 12                        # frames in a stride (two steps). It was 8: the passing pose and the push-off each fell between frames
 
 

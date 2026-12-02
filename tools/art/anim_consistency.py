@@ -130,6 +130,32 @@ def main():
             stray = used - base
             if len(stray) > 0.45 * max(1, len(used)):
                 soft.append('colours: %s %s uses %d of %d colours the idle / walk / run never do (a stale strip?)' % (who, key, len(stray), len(used)))
+    # ---- face: the face must be the SAME PIXELS in every frame of a walk / run (owner 2026-12-02: "the faces are melty... like clay-face"); only a blink may change it
+    for who in pj['players']:
+        for key in ('walk', 'run', 'gun_walk', 'torch_walk', 'hold_bat_walk'):
+            if key not in pj['players'][who]['files']:
+                continue
+            frs = strip_frames(os.path.join(PL, who, key + '.png'), cell)
+            crops = []
+            for f in frs:
+                a_ = f[..., 3] > 0
+                ys = np.nonzero(a_.any(axis=1))[0]
+                top = int(ys.min())
+                row = a_[top + 2]
+                xs = np.nonzero(row)[0]
+                # the face block: 20 columns x 22 rows below the crown, registered on the crown's pixel row and the head's right-hand edge at the eyes
+                eye = np.argwhere((f[..., 0] == 26) & (f[..., 1] == 18) & (f[..., 2] == 34) & (f[..., 3] > 0))
+                eye = eye[(eye[:, 0] > top) & (eye[:, 0] < top + 24)]
+                if len(eye) == 0:
+                    crops.append(None)
+                    continue
+                ey, ex = int(eye[:, 0].min()), int(eye[:, 1].min())
+                crops.append(f[ey - 6:ey + 10, ex - 4:ex + 14].copy())
+            ok = [c_ for c_ in crops if c_ is not None and c_.shape[0] == 16]
+            if len(ok) >= 2:
+                worst = max(diff(ok[0], c_) for c_ in ok[1:])
+                if worst > 40:
+                    soft.append('face: %s %s: the face differs between frames by up to %.0f (it should be the same pixels each frame)' % (who, key, worst))
     # ---- the strike (enemies)
     timers = {'standard': 0.8, 'longarm': 0.8, 'spitter': 0.8, 'crawler': 0.8, 'big': 1.2}
     for kind, want in timers.items():
@@ -151,7 +177,7 @@ def main():
         print('HARD', h)
     for s in soft[:40]:
         print('soft', s)
-    return 1 if hard else 0
+    return 1 if (hard or (soft and '--check' in sys.argv)) else 0
 
 
 if __name__ == '__main__':

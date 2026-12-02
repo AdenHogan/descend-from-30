@@ -235,12 +235,19 @@ def clothing(im, j, pose, p):
                 y = int((sy + oy0) * K) + t * 2 + k
                 if on_cloth(x, y):
                     px[x, y] = _t(P._mix(px[x, y][:3], g['dd'], 0.35)) + (255,)
-    # ---- flyaway hairs: two pixels of the hair colour standing off the crown
+    # (the flyaway hairs are `flyaway`, on the head layer: they ride the head, not the torso)
+
+
+def flyaway(im, j, p):
+    """Two pixels of the hair colour standing off the crown, on the HEAD layer (so they are the same pixels in every frame)."""
+    K = P.K
+    px = im.load()
+    W, H = im.size
     hair = P.tones(p['hair'], 0.74, 1.24)
     hx, hy = j['head']
     top = int((hy - 0.5 - 7.2) * K)
     cx = int((hx - 0.5) * K)
     for dx, dy in ((-2, 0), (1, -1)):
         x, y = cx + dx, top + dy
-        if 0 <= x < W and 0 <= y < H and px[x, y][3] == 0 and px[x, y + 1][3] and _t(px[x, y + 1][:3]) in {_t(hair[k]) for k in ('m', 'd', 'l')}:
+        if 0 <= x < W and 0 <= y + 1 < H and px[x, y][3] == 0 and px[x, y + 1][3] and _t(px[x, y + 1][:3]) in {_t(hair[k]) for k in ('m', 'd', 'l')}:
             px[x, y] = _t(hair['d']) + (255,)

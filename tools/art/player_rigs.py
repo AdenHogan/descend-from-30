@@ -117,7 +117,9 @@ def _ik_leg(dx, drop):
     return (math.degrees(theta + a), math.degrees(a + b))
 
 
-GAIT_BOB = {'walk': 0.45, 'run': -0.5, 'crouch_walk': 0.2}      # the hips' rise at mid-stance (design px; negative = they sink as the leg takes the weight, as in a run)
+GAIT_BOB = {'walk': 1.2, 'run': -0.5, 'crouch_walk': 0.2}       # the hips' rise at mid-stance (design px; negative = they sink as the leg takes the weight, as in a run). The WALK's was 0.45 on a hip held at 8.1: the legs (11.2 long) were bent 85 degrees
+# at every passing pose and straight only at the heel strike: a permanent crouch-waddle (owner 2026-12-02: "they walk like they have a physical disability, or MJ in Thriller"). Now the hip is 9.6 and rises 1.2 over the planted foot: straight legs at the strike, a soft knee at the pass.
+GAIT_HEAD = {'walk': 0.45, 'run': -0.5, 'crouch_walk': 0.2}      # what the head's counter-movement is sized from (kept at the old values so the head still rides level as the hips rise and fall)
 
 
 def gait_legs(name, i, n=None):
@@ -128,7 +130,7 @@ def gait_legs(name, i, n=None):
     s = g['stride'] / P.K
     duty = g['duty']
     run_ = duty < 0.5
-    hip = {'walk': 8.1, 'run': 7.4, 'crouch_walk': 7.0}[name]
+    hip = {'walk': 9.6, 'run': 7.4, 'crouch_walk': 7.0}[name]
     bob = GAIT_BOB[name]
     lift = {'walk': 3.4, 'run': 6.5, 'crouch_walk': 2.2}[name] / P.K
     h = hip + bob * math.cos(4.0 * math.pi * (u - duty / 2.0))
@@ -165,10 +167,10 @@ def gait_body(name, i, n=None):
     elif name == 'crouch_walk':
         amp, elbow, spine, lean = 9.0, 62.0, 22.0, 0.0
     else:
-        amp, elbow, spine, lean = 26.0, 62.0, 6.0, 0.6
+        amp, elbow, spine, lean = 30.0, 34.0, 5.0, 0.5            # arms that SWING (30 degrees) with a soft elbow (the old 62 held the forearms out in front like a sleepwalker)
     arm = amp * math.cos(two * (u - 0.07))
     # the whole upper body BOBS with the hips (owner 2026-11-25: the movement felt sloppy / floaty): the head was locked rigid, 0 px of movement through a whole walk
-    breath = -1.1 * GAIT_BOB[name] * math.cos(4.0 * math.pi * (u - g['duty'] / 2.0))
+    breath = -1.1 * GAIT_HEAD[name] * math.cos(4.0 * math.pi * (u - g['duty'] / 2.0))
     body = dict(n_arm=(-arm, elbow + 14.0 * max(0.0, arm / amp)), f_arm=(arm, elbow + 14.0 * max(0.0, -arm / amp)), spine=spine, lean=lean, breath=breath,
                 twist=(1.0 if name != 'crouch_walk' else 0.5) * math.cos(two * u), head_pitch=0.8, hem_swing=-1.2 * math.cos(two * u))
     if name == 'crouch_walk':

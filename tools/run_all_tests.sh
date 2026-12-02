@@ -124,6 +124,14 @@ else
 	echo "FAIL   home logic — see tools/art/home_logic.py (a piece outside its kind's rooms, a floor piece with no reason, a stale docs/HOME_LOGIC.md: python3 tools/art/home_logic.py --write)"; head -8 "$LOG_DIR/_home.log"
 	bad=$((bad + 1))
 fi
+# ANIMATION CONSISTENCY (owner 2026-11-29 / 12-02): every name a script plays exists in every sprite, the four players have the same strips, no loop pops, the FACE is the same pixels in every frame of a walk / run,
+# every enemy's strike frame lands when its script's timer does (tools/art/anim_consistency.py; docs/ANIMATION_CONSISTENCY.md).
+if python3 tools/art/anim_consistency.py --check >"$LOG_DIR/_animcons.log" 2>&1; then
+	echo "ok     animation consistency ($(head -1 "$LOG_DIR/_animcons.log"))"
+else
+	echo "FAIL   animation consistency — see docs/ANIMATION_CONSISTENCY.md"; head -8 "$LOG_DIR/_animcons.log"
+	bad=$((bad + 1))
+fi
 # THE LOGO (owner round 48): assets/logo/* (png @1x / @4x, svg, ico) and docs/logo/logo_sheet.png are exactly what tools/art/logo.py draws, the four transparent
 # logo files really are transparent, the icon is 64 x 64, and the print's tones stay oxblood (never a comic red).
 if python3 tools/art/logo.py --check >"$LOG_DIR/_logo.log" 2>&1; then
