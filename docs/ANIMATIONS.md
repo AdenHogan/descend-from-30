@@ -8,47 +8,53 @@ Contact sheets (all strips of a character stacked, a floor line under each cell)
 
 | key | frames | fps | cycle s | loop | figure h px | feet row | drift | check |
 |---|---|---|---|---|---|---|---|---|
-| `air_spin` | 6 | 9.0 | 0.67 | yes | 27-46 | 77-101 | 20 | ok |
-| `crouch_idle` | 6 | 3.0 | 2.00 | yes | 61-61 | 108 | 0 | ok |
-| `crouch_walk` | 6 | 20.0 | 0.30 | yes | 63-63 | 108 | 4 | ok |
+| `air_spin` | 6 | 9.0 | 0.67 | yes | 29-42 | 76-101 | 20 | ok |
+| `crouch_idle` | 6 | 3.0 | 2.00 | yes | 59-59 | 108 | 0 | ok |
+| `crouch_walk` | 6 | 20.0 | 0.30 | yes | 59-59 | 108 | 4 | ok |
 | `death` | 10 | 7.0 | 1.43 | no | 13-65 | 108 | 14 | ok |
-| `grab` | 8 | 8.0 | 1.00 | yes | 64-67 | 108 | 11 | ok |
+| `grab` | 8 | 8.0 | 1.00 | yes | 63-65 | 108 | 11 | ok |
 | `gun_idle` | 2 | 4.0 | 0.50 | yes | 67-67 | 108 | 0 | ok |
-| `gun_run` | 6 | 30.0 | 0.20 | yes | 62-64 | 105-108 | 5 | ok |
+| `gun_run` | 6 | 30.0 | 0.20 | yes | 61-61 | 105-108 | 5 | ok |
 | `gun_shoot` | 10 | 16.0 | 0.62 | no | 67-67 | 108 | 6 | ok |
-| `gun_walk` | 8 | 30.0 | 0.27 | yes | 65-67 | 108 | 4 | ok |
-| `hide_behind` | 6 | 8.0 | 0.75 | yes | 65-65 | 108 | 0 | ok |
-| `hide_dark` | 6 | 8.0 | 0.75 | yes | 58-59 | 108 | 0 | ok |
+| `gun_walk` | 8 | 30.0 | 0.27 | yes | 64-65 | 108 | 4 | ok |
+| `hide_behind` | 6 | 8.0 | 0.75 | yes | 61-61 | 108 | 0 | ok |
+| `hide_dark` | 6 | 8.0 | 0.75 | yes | 52-53 | 108 | 0 | ok |
 | `hide_flat` | 6 | 8.0 | 0.75 | yes | 65-67 | 108 | 0 | ok |
-| `hide_in` | 6 | 8.0 | 0.75 | yes | 58-59 | 108 | 0 | ok |
+| `hide_in` | 6 | 8.0 | 0.75 | yes | 52-53 | 108 | 0 | ok |
 | `hide_inside` | 6 | 8.0 | 0.75 | yes | 64-65 | 108 | 0 | ok |
-| `hold_bat_idle` | 6 | 8.0 | 0.75 | yes | 65-67 | 108 | 0 | ok |
-| `hold_bat_run` | 6 | 30.0 | 0.20 | yes | 62-64 | 105-108 | 5 | ok |
-| `hold_bat_walk` | 8 | 30.0 | 0.27 | yes | 65-67 | 108 | 4 | ok |
-| `hold_knife_idle` | 6 | 8.0 | 0.75 | yes | 65-67 | 108 | 0 | ok |
-| `hold_knife_run` | 6 | 30.0 | 0.20 | yes | 62-64 | 105-108 | 6 | ok |
-| `hold_knife_walk` | 8 | 30.0 | 0.27 | yes | 65-67 | 108 | 4 | ok |
-| `hold_sword_idle` | 6 | 8.0 | 0.75 | yes | 68-71 | 108 | 1 | ok |
-| `hold_sword_run` | 6 | 30.0 | 0.20 | yes | 65-66 | 105-108 | 5 | ok |
-| `hold_sword_walk` | 8 | 30.0 | 0.27 | yes | 68-71 | 108 | 4 | ok |
+| `hold_bat_idle` | 6 | 8.0 | 0.75 | yes | 72-73 | 108 | 0 | ok |
+| `hold_bat_run` | 6 | 30.0 | 0.20 | yes | 65-66 | 105-108 | 4 | ok |
+| `hold_bat_walk` | 8 | 30.0 | 0.27 | yes | 68-71 | 108 | 4 | ok |
+| `hold_knife_idle` | 6 | 8.0 | 0.75 | yes | 67-67 | 108 | 0 | ok |
+| `hold_knife_run` | 6 | 30.0 | 0.20 | yes | 59-61 | 105-108 | 6 | ok |
+| `hold_knife_walk` | 8 | 30.0 | 0.27 | yes | 64-65 | 108 | 4 | ok |
+| `hold_sword_idle` | 6 | 8.0 | 0.75 | yes | 69-71 | 108 | 0 | ok |
+| `hold_sword_run` | 6 | 30.0 | 0.20 | yes | 63-63 | 105-108 | 5 | ok |
+| `hold_sword_walk` | 8 | 30.0 | 0.27 | yes | 66-69 | 108 | 4 | ok |
 | `hurt` | 4 | 8.0 | 0.50 | yes | 65-65 | 108 | 6 | ok |
-| `idle` | 6 | 4.8 | 1.25 | yes | 65-67 | 108 | 1 | ok |
-| `listen` | 6 | 3.0 | 2.00 | yes | 65-65 | 108 | 0 | ok |
-| `pack_kneel` | 7 | 8.0 | 0.88 | no | 58-63 | 108 | 6 | ok |
-| `pack_open` | 4 | 6.0 | 0.67 | yes | 57-58 | 108 | 0 | ok |
-| `roll` | 7 | 9.0 | 0.78 | yes | 29-50 | 76-101 | 21 | ok |
-| `run` | 6 | 30.0 | 0.20 | yes | 62-64 | 105-108 | 8 | ok |
-| `shove` | 10 | 11.2 | 0.89 | yes | 67-67 | 108 | 18 | ok |
-| `stairs_down` | 8 | 16.0 | 0.50 | yes | 65-67 | 108 | 3 | ok |
-| `stairs_up` | 8 | 16.0 | 0.50 | yes | 64-65 | 108 | 2 | ok |
-| `swing_bat` | 9 | 9.0 | 1.00 | yes | 67-74 | 108 | 30 | ok |
-| `swing_knife` | 9 | 8.0 | 1.12 | yes | 67-67 | 108 | 17 | ok |
-| `swing_sword` | 9 | 8.0 | 1.12 | yes | 67-80 | 108 | 34 | ok |
+| `idle` | 6 | 4.8 | 1.25 | yes | 67-67 | 108 | 0 | ok |
+| `listen` | 6 | 3.0 | 2.00 | yes | 64-64 | 108 | 0 | ok |
+| `pack_kneel` | 7 | 8.0 | 0.88 | no | 52-63 | 108 | 6 | ok |
+| `pack_open` | 4 | 6.0 | 0.67 | yes | 51-52 | 108 | 0 | ok |
+| `roll` | 7 | 9.0 | 0.78 | yes | 29-47 | 76-101 | 22 | ok |
+| `run` | 6 | 30.0 | 0.20 | yes | 59-61 | 105-108 | 8 | ok |
+| `shove` | 10 | 11.2 | 0.89 | yes | 65-67 | 108 | 18 | ok |
+| `stairs_down` | 8 | 16.0 | 0.50 | yes | 63-64 | 108 | 3 | ok |
+| `stairs_up` | 8 | 16.0 | 0.50 | yes | 59-64 | 108 | 2 | ok |
+| `swing_bat` | 9 | 9.0 | 1.00 | yes | 65-79 | 108 | 38 | frame 5 touches the cell edge (clipped) |
+| `swing_knife` | 9 | 8.0 | 1.12 | yes | 65-67 | 108 | 17 | ok |
+| `swing_sword` | 9 | 8.0 | 1.12 | yes | 65-77 | 108 | 36 | ok |
 | `throw` | 8 | 16.0 | 0.50 | no | 67-67 | 108 | 18 | ok |
-| `torch_idle` | 6 | 8.0 | 0.75 | yes | 65-67 | 108 | 0 | ok |
-| `torch_run` | 6 | 30.0 | 0.20 | yes | 62-64 | 105-108 | 5 | ok |
-| `torch_walk` | 8 | 30.0 | 0.27 | yes | 65-67 | 108 | 4 | ok |
-| `walk` | 8 | 30.0 | 0.27 | yes | 65-67 | 108 | 7 | ok |
+| `torch_idle` | 6 | 8.0 | 0.75 | yes | 67-67 | 108 | 0 | ok |
+| `torch_run` | 6 | 30.0 | 0.20 | yes | 59-61 | 105-108 | 5 | ok |
+| `torch_walk` | 8 | 30.0 | 0.27 | yes | 64-65 | 108 | 4 | ok |
+| `walk` | 8 | 30.0 | 0.27 | yes | 64-65 | 108 | 7 | ok |
+
+vivianne `swing_bat`: frame 5 touches the cell edge (clipped)
+
+alex `swing_bat`: frame 5 touches the cell edge (clipped)
+
+amina `swing_bat`: frame 5 touches the cell edge (clipped)
 
 The game plays these NAMES (`animated_sprite.play(name)`); several names share a strip until they get their own:
 

@@ -467,68 +467,78 @@ def reach(c, ph, pulse, walking, fr):
 
 # ------------------------------------------------------------------------------------------------------------------------------------- spitter
 def gullet(c, ph, pulse, walking, fr):
-    """THE SPITTER: a hunched heap of matted fur that is mostly MOUTH (owner: "I don't like that… thing on its head. Notice how monster 3 has that
-    giant gaping mouth. I think we should swap that, so the spitter has the giant mouth where the attack comes from. Also there's too much pixel
-    design that looks unclear and sloppy"). Few shapes, each big enough to read: the heap, a skirt of six heavy clumps, one raw bald patch, three
-    eyes, four black legs — and the mouth: a ring of teeth as wide as its front, green welling up in the throat, and what it spits leaving it."""
-    fur = pal('3c2e3a', '241a2a', '120c18', '6e5c80')
-    raw = pal('a8485a', '70283c', '3a1022', 'd08a90')
-    acid = pal('a4ff2a', '3ab81e', '167a2a', 'f4ffb0')
+    """THE SPITTER: THE TICK (owner 2026-12-02: "spitter and regular look way too similar in style... they don't look like horror creatures out of Lovecraft, they feel like silly aliens... the big green glob is massive,
+    way too big... googly eyes"). Nothing like the husk now: no eyes at all and no big mouth. A bloated, glossy, mottled SAC of a body on six thin jointed legs, bristling with wiry hairs, warts along its back, and a long rubbery
+    SIPHON that curves up and forward from its front to a small puckered tip. The acid is a small pale bladder you can see swelling under the skin at the siphon's root. ATTACK = the siphon rears back and up and the bladder swells
+    (the tell), then it whips forward and down and the tip throws a thin stream."""
+    skin = pal('3e3250', '261e34', '120c1c', '78668e')
+    far = pal('241c30', '160f20', '0a0610', '4a3c5c')
+    wart = pal('6a5a78', '423650', '221a2c', '9c8ab0')
+    acid = pal('a8e840', '5aa020', '2a5a10', 'e4ffa0')
+    tube = pal('7a4a5e', '502838', '28101c', 'b07890')
     t = (fr / 6.0) if not walking else ph * 2.0
-    bob = 0.9 * math.sin(4 * math.pi * ph) if walking else 0.5 * pulse
-    sw = 1.6 * math.sin(2 * math.pi * t)
-    cx, cy = 18.0, 30.0 + bob
-    homes = (10.0, 15.0, 21.0, 26.0)
-    for k in (1, 3):
-        f = step(ph + (0.5 if k == 1 else 0.0), homes[k], 6.0 if walking else 0.0, 2.4)
-        leg(c, (homes[k], 41.0 + bob), (f[0], f[1]), -2.6, 2.2, 1.6, one('120c18'), near=False)
-    blob(c, cx, cy, 11.4 + 0.5 * pulse, 12.2 - 0.4 * pulse, fur, wet=False)            # the heap
-    blob(c, cx - 3.0, cy - 7.4, 7.8, 6.0, fur, wet=False)                              # its hump
-    for (x, y) in ((cx - 7.0, cy - 9.6), (cx - 2.0, cy - 11.4), (cx - 9.6, cy - 3.0)):  # three strokes of sheen: the fur is slick
-        P.limb(c, (x, y), (x + 3.0, y + 1.0), 1.5, one('6e5c80'))
-    blob(c, cx - 6.4, cy + 2.6, 2.8, 2.2, raw)                                         # one raw patch where the fur has come away
-    for i in range(6):                                                                 # the skirt: six heavy clumps, swinging out of step
-        x = cx - 9.6 + i * 3.6
-        ln = 5.0 + 2.0 * abs(math.sin(i * 2.1))
-        s_ = sw * (0.5 + 0.5 * math.sin(i * 1.7))
-        y0 = cy + 8.6 + 2.2 * math.sin(math.pi * i / 5.0)
-        P.limb(c, (x, y0), (x + s_ * 0.5, y0 + ln * 0.6), 3.4, fur)
-        P.limb(c, (x + s_ * 0.5, y0 + ln * 0.6), (x + s_, y0 + ln), 2.0, one('120c18'))
-    for i in range(3):                                                                 # and three off its back
-        y = cy - 3.0 + i * 4.4
-        P.limb(c, (cx - 10.8, y), (cx - 13.6 - 0.4 * sw, y + 3.4), 2.2, fur)
-    # THE MOUTH: it opens as it fills, and the spit comes from here
-    fill = 0.5 + 0.5 * math.sin(2 * math.pi * t - 1.2)
-    if ATK is not None:                                                                # the SPIT: the throat fills and swells through the wind-up, the strike hurls it out in a long stream
-        fill = 0.35 + 0.65 * (-ATK) if ATK < 0 else 1.0
-    mx, my = cx + 7.6, cy + 1.6
-    mr = 5.2 + 1.6 * fill + (1.6 * ATK if (ATK is not None and ATK > 0) else 0.0)
-    blob(c, mx, my, mr + 1.1, mr + 1.5, raw, wet=False)                                # the lips: raw, turned out
-    blob(c, mx + 0.3, my, mr, mr + 0.4, one('1a0614'), wet=False)                      # the dark
-    blob(c, mx + 0.6, my + 0.8, mr * 0.62, mr * 0.66, pal('8a1030', '5a0a28', '3a0620', 'c8284a'), wet=False)   # the throat
-    blob(c, mx + 0.8, my + 1.2 + 0.6 * (1.0 - fill), mr * 0.2 + mr * 0.38 * fill, mr * 0.2 + mr * 0.36 * fill, acid)   # green coming up it
-    n = 10
-    teeth(c, [(mx + 0.3 + (mr - 0.9) * math.cos(a), my + (mr - 0.5) * math.sin(a)) for a in [i * 2.0 * math.pi / n + 0.3 for i in range(n)]])
-    if ATK is not None and ATK > 0:                                                    # the stream: nine drops flung out in a long flat arc, thinning as they go
-        for i in range(9):
-            u = i / 8.0
-            blob(c, mx + mr + 1.2 + 4.6 * i * (0.5 + 0.5 * ATK), my - 1.4 + 3.2 * u * u, max(0.7, 1.9 - 1.1 * u), max(0.7, 1.9 - 1.1 * u), acid, wet=(i < 2))
-    elif fill > 0.72:                                                                  # full: it spits — fat drops in an arc, out of the mouth
-        for i in range(4):
-            blob(c, mx + mr + 1.6 + 2.6 * i, my - 1.0 + 0.4 * i * i, 1.5 - 0.2 * i, 1.5 - 0.2 * i, acid, wet=(i == 0))
-    drip(c, mx + 1.0, my + mr + 1.0, t + 0.3, acid['m'], acid['l'], length=5.0)        # and it never stops running from the bottom lip
-    # three eyes over the mouth, different sizes, not open together
-    for i, (x, y, r) in enumerate(((cx + 3.0, cy - 7.4, 1.9), (cx + 7.4, cy - 8.2, 1.4), (cx - 0.6, cy - 4.6, 1.2))):
-        if (fr + i * 2) % 6 == 0:
-            blob(c, x, y, r + 0.5, 0.8, one('120c18'), wet=False)
-        else:
-            blob(c, x, y, r + 0.6, r + 0.6, one('120c18'), wet=False)
-            blob(c, x, y, r, r, pal('e4e0d0', 'b0a898', '6a6458', 'ffffff'), wet=False)         # blind: milky, no pupil to look with, a single pinprick off to one side
-            c.put(x + 0.5 * r, y + 0.3 * r, (26, 8, 20, 255))
-    for k in (0, 2):
-        f = step(ph + (0.0 if k == 0 else 0.5), homes[k], 6.0 if walking else 0.0, 2.6)
-        leg(c, (homes[k], 41.0 + bob), (f[0], f[1]), -3.0, 2.6, 1.8, one('1e1424'))
-        c.rect(f[0] - 1, f[1], f[0] + 2, f[1], P.rgb('0a0610'))
+    a_ = ATK
+    wind = (-a_ if a_ < 0 else 0.0) if a_ is not None else 0.0
+    strike = (a_ if a_ > 0 else 0.0) if a_ is not None else 0.0
+    bob = 0.7 * math.sin(4 * math.pi * ph) if walking else 0.5 * pulse
+    if a_ is not None:
+        bob = 1.6 * wind if a_ < 0 else -0.8 * strike                                  # it sinks onto its legs to rear, rises as it lashes
+    cx, cy = 17.0, 34.0 + bob
+    sw = math.sin(2 * math.pi * t)
+    # the legs: six, thin, jointed the wrong way (the knee up over the back), three a side; the far three darker
+    for k, (hx, home, ph_off) in enumerate(((9.0, 4.0, 0.0), (15.0, 12.0, 0.5), (21.0, 20.0, 0.25))):
+        f = step(ph + ph_off + 0.25, home + 1.0, 6.0 if walking else 0.0, 3.0)
+        leg(c, (hx + 1.0, cy + 8.0), (f[0] - 2.0, f[1]), -4.5, 1.6, 1.1, far, near=False)
+    # the body: a sac, heavier behind, tilted; a seam of lighter skin down its flank and wet warts
+    blob(c, cx - 1.0, cy + 1.0, 11.6 + 0.4 * pulse, 9.6 - 0.3 * pulse, skin)
+    blob(c, cx + 7.0, cy - 0.5, 6.4, 6.4, skin, wet=False)
+    for (x, y, r) in ((cx - 6.0, cy - 7.0, 1.5), (cx - 1.0, cy - 8.6, 1.2), (cx + 4.0, cy - 7.4, 1.4), (cx - 8.6, cy - 1.0, 1.1), (cx - 3.0, cy + 6.4, 1.2)):
+        blob(c, x, y, r, r, wart, wet=False)
+    for i in range(12):                                                                # wiry bristles standing off the back and the flank, each its own length and lean
+        ang = math.pi * (1.02 + 0.075 * i)
+        x0, y0 = cx - 1.0 + 11.2 * math.cos(ang), cy + 1.0 + 9.4 * math.sin(ang)
+        ln = 2.2 + 1.8 * abs(math.sin(i * 2.3))
+        P.limb(c, (x0, y0), (x0 + ln * math.cos(ang + 0.35 * math.sin(i * 1.7)), y0 + ln * math.sin(ang + 0.35 * math.sin(i * 1.7))), 0.7, one('120c1c'))
+    # the bladder: a pale acid bulge under the skin on the sac's front, swelling (small: you see it through the skin, it is not a thing on top of it)
+    fill = 0.35 + 0.25 * math.sin(2 * math.pi * t - 1.2)
+    if a_ is not None:
+        fill = 0.35 + 0.65 * wind if a_ < 0 else 1.0 - 0.6 * strike
+    br = 1.5 + 1.3 * fill
+    blob(c, cx + 6.5, cy - 0.5, br, br * 0.85, pal('7ab838', '4a7a1c', '264a0e', 'c4f070'), wet=True)
+    # the SIPHON: short, thick and HOOKED like a gooseneck: from the front of the sac up, over, and down to a small puckered tip
+    base = (cx + 9.0, cy - 3.5)
+    if a_ is None:
+        top = (cx + 12.5 + 0.8 * sw, cy - 13.5)
+        tip = (cx + 19.0 + 1.2 * sw, cy - 7.0 + 0.8 * math.sin(2 * math.pi * t + 1.0))
+    elif a_ < 0:
+        top = (cx + 8.0 - 2.0 * wind, cy - 15.0 - 2.0 * wind)                          # rears back and up
+        tip = (cx + 11.0 - 4.0 * wind, cy - 8.0 - 6.0 * wind)
+    else:
+        top = (cx + 15.0 + 3.0 * strike, cy - 9.0 + 4.0 * strike)                      # whips forward and down
+        tip = (cx + 22.0 + 7.0 * strike, cy - 2.0 + 6.0 * strike)
+    q1 = (base[0] + 1.6, (base[1] + top[1]) * 0.5)
+    segs = (base, q1, top, ((top[0] + tip[0]) * 0.5 + 1.2, (top[1] + tip[1]) * 0.5 - 0.6), tip)
+    for i in range(4):
+        P.limb(c, segs[i], segs[i + 1], 4.0 - 0.7 * i, tube)
+    for i in (1, 2, 3):                                                                # rings along it, like a hose
+        px_, py_ = segs[i]
+        blob(c, px_, py_, 1.0, 1.0, pal('3a1c2a', '24101a', '100608', '7a4458'), wet=False)
+    gape = 0.7 + 1.0 * strike
+    blob(c, tip[0], tip[1], 2.0 + 0.4 * gape, 2.0 + 0.4 * gape, pal('9a5a70', '5a2e40', '2a1020', 'd08aa0'), wet=False)     # the puckered tip: small
+    blob(c, tip[0] + 0.3, tip[1] + 0.1, 1.0 + 0.5 * gape, 1.0 + 0.5 * gape, one('14040a'), wet=False)
+    for q in range(6):
+        an = 2.0 * math.pi * q / 6.0
+        c.put(tip[0] + (2.2 + 0.3 * gape) * math.cos(an), tip[1] + (2.2 + 0.3 * gape) * math.sin(an), (222, 206, 168, 255))
+    if strike > 0.0:                                                                   # a thin stream, drops thinning as they go
+        for i in range(1, 7):
+            u = i / 6.0
+            blob(c, tip[0] + 2.2 * i * (0.6 + 0.4 * strike), tip[1] + 1.0 * i + 0.25 * i * i, max(0.5, 1.2 - 0.6 * u), max(0.5, 1.2 - 0.6 * u), acid, wet=(i < 2))
+    else:
+        drip(c, tip[0], tip[1] + 2.0, t + 0.3, acid['m'], acid['l'], length=4.0)
+    for k, (hx, home, ph_off) in enumerate(((7.0, 2.0, 0.5), (13.0, 9.0, 0.0), (19.0, 16.0, 0.75))):       # the near legs
+        f = step(ph + ph_off + 0.25, home + 1.0, 6.0 if walking else 0.0, 3.0)
+        leg(c, (hx + 1.0, cy + 8.6), (f[0] - 2.0, f[1]), -4.5, 1.9, 1.3, skin, near=False)
+        c.rect(f[0] - 3, f[1], f[0] - 1, f[1], P.rgb('0a0610'))
 
 
 KINDS = {'standard': husk, 'crawler': ooze, 'flyer': fuzz, 'big': bulk, 'longarm': reach, 'spitter': gullet}

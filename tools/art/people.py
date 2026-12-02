@@ -276,7 +276,7 @@ def skeleton(pose, p=None):
     back = BONES['spine'] * (0.6 + 0.4 * tall)
     sx = hip[0] + lean + back * math.sin(bend)
     stand = ANKLE_Y - (BONES['thigh'] + BONES['shin']) * tall                     # where the hips are standing straight
-    sh_y = (stand + 0.4 * (hipy - stand)) - back * math.cos(bend) + g.get('breath', 0)   # the shoulders take only 40 % of the hips' rise and fall: the coat absorbs the rest, so the head rides level
+    sh_y = (stand + p.get('follow', 0.4) * (hipy - stand)) - back * math.cos(bend) + g.get('breath', 0)   # the shoulders take only 40 % of the hips' rise and fall: the coat absorbs the rest, so the head rides level
     j['hip'] = (hip[0], hipy)
     j['neck'] = (sx + 0.5, sh_y - 1.0)
     hb = bend * (1.0 - g.get('head_pitch', 0.0))                      # the head lifts against the spine's bend (a crouching person keeps their eyes up)
@@ -292,12 +292,14 @@ def skeleton(pose, p=None):
 # ---- what a hand can hold: drawn at the hand joint, the grip in the fist ----------------------------------------------------------------------
 def _hammer(c, hx, hy):
     wood, steel = tones('8a6238'), tones('8e939c')
-    c.rect(hx, hy - 8, hx + 1, hy + 2, wood['m'])
-    c.rect(hx, hy - 8, hx, hy + 2, wood['d'])
-    c.rect(hx - 2, hy - 11, hx + 4, hy - 9, steel['m'])
-    c.rect(hx - 2, hy - 11, hx + 4, hy - 11, steel['ll'])
-    c.rect(hx - 2, hy - 9, hx + 4, hy - 9, steel['dd'])
-    c.rect(hx - 2, hy - 11, hx - 2, hy - 9, steel['d'])
+    # (owner 2026-12-02: "the attack swings just swipe the air, never get close to an enemy": a hammer / bat is a LONG-handled thing now, 18 design px of handle where there were 10, so a straight arm
+    # and a lunge put its head where the game's 65 px weapon range says an enemy can be)
+    c.rect(hx, hy - 16, hx + 1, hy + 2, wood['m'])
+    c.rect(hx, hy - 16, hx, hy + 2, wood['d'])
+    c.rect(hx - 2, hy - 19, hx + 4, hy - 17, steel['m'])
+    c.rect(hx - 2, hy - 19, hx + 4, hy - 19, steel['ll'])
+    c.rect(hx - 2, hy - 17, hx + 4, hy - 17, steel['dd'])
+    c.rect(hx - 2, hy - 19, hx - 2, hy - 17, steel['d'])
 
 
 def _torch(c, hx, hy):

@@ -65,6 +65,7 @@ def run(i, n):
 
 
 CREEP = 8.6                                      # how far the hip stands above the ankle in the creep (leg is 11.2 long: knees bent ~65 degrees)
+PLAYERS = [dict({k: v for k, v in p.items() if k != 'hd'}, follow=1.0) for p in P.PLAYERS]    # (owner 2026-12-02: his reference's manner - plain two-eyed faces, flat tones - not the detail pass's anime eyes and glossy hair; `follow` 1.0: the shoulders, and so the head, take ALL of the hips' rise and fall: ONE body)
 THIGH = P.BONES['thigh']
 SHIN = P.BONES['shin']
 
@@ -92,7 +93,7 @@ def plant(a1, reach):
 # body's speed, a swing foot arcs forward, and a two-bone IK (`_ik_leg`) bends the leg to meet each ankle target; the cycle time is set from the speed (T = stride / (speed x duty)).
 GAITS = {   # name: dict(speed px/s the drawn feet are right for, cycle seconds, stride px, duty (share of the cycle a foot is down), frames)
     # (cycle times land on whole frame ticks at 60 Hz: 30 fps = 2 ticks a frame, 20 fps = 3, so no frame is shown longer than its neighbour)
-    'walk': dict(speed=150.0, T=8 / 30.0, stride=22.0, duty=0.56, n=8),
+    'walk': dict(speed=150.0, T=8 / 30.0, stride=18.0, duty=0.56, n=8),            # (stride 18, not 22: legs 11.2 long cannot make a 22 px stride without a 2.4 px hip bounce; the game plays it 1.25x faster to keep the feet planted)
     'run': dict(speed=300.0, T=6 / 30.0, stride=25.0, duty=0.38, n=6),
     'crouch_walk': dict(speed=60.0, T=6 / 20.0, stride=11.0, duty=0.62, n=6),
 }
@@ -117,9 +118,9 @@ def _ik_leg(dx, drop):
     return (math.degrees(theta + a), math.degrees(a + b))
 
 
-GAIT_BOB = {'walk': 1.2, 'run': -0.5, 'crouch_walk': 0.2}       # the hips' rise at mid-stance (design px; negative = they sink as the leg takes the weight, as in a run). The WALK's was 0.45 on a hip held at 8.1: the legs (11.2 long) were bent 85 degrees
+GAIT_BOB = {'walk': 0.6, 'run': -0.5, 'crouch_walk': 0.2}       # the hips' rise at mid-stance (design px; negative = they sink as the leg takes the weight, as in a run). The WALK's was 0.45 on a hip held at 8.1: the legs (11.2 long) were bent 85 degrees
 # at every passing pose and straight only at the heel strike: a permanent crouch-waddle (owner 2026-12-02: "they walk like they have a physical disability, or MJ in Thriller"). Now the hip is 9.6 and rises 1.2 over the planted foot: straight legs at the strike, a soft knee at the pass.
-GAIT_HEAD = {'walk': 0.45, 'run': -0.5, 'crouch_walk': 0.2}      # what the head's counter-movement is sized from (kept at the old values so the head still rides level as the hips rise and fall)
+GAIT_HEAD = {'walk': 0.0, 'run': 0.0, 'crouch_walk': 0.0}      # what the head's counter-movement is sized from (kept at the old values so the head still rides level as the hips rise and fall)
 
 
 def gait_legs(name, i, n=None):
@@ -130,7 +131,7 @@ def gait_legs(name, i, n=None):
     s = g['stride'] / P.K
     duty = g['duty']
     run_ = duty < 0.5
-    hip = {'walk': 9.6, 'run': 7.4, 'crouch_walk': 7.0}[name]
+    hip = {'walk': 9.9, 'run': 7.6, 'crouch_walk': 7.0}[name]
     bob = GAIT_BOB[name]
     lift = {'walk': 3.4, 'run': 6.5, 'crouch_walk': 2.2}[name] / P.K
     h = hip + bob * math.cos(4.0 * math.pi * (u - duty / 2.0))
@@ -163,16 +164,16 @@ def gait_body(name, i, n=None):
     u = i / float(n)
     two = 2.0 * math.pi
     if name == 'run':
-        amp, elbow, spine, lean = 38.0, 92.0, 13.0, 1.4
+        amp, elbow, spine, lean = 42.0, 88.0, 17.0, 1.7
     elif name == 'crouch_walk':
-        amp, elbow, spine, lean = 9.0, 62.0, 22.0, 0.0
+        amp, elbow, spine, lean = 9.0, 62.0, 16.0, 0.8
     else:
-        amp, elbow, spine, lean = 30.0, 34.0, 5.0, 0.5            # arms that SWING (30 degrees) with a soft elbow (the old 62 held the forearms out in front like a sleepwalker)
+        amp, elbow, spine, lean = 26.0, 34.0, 4.0, 0.4            # arms that SWING (30 degrees) with a soft elbow (the old 62 held the forearms out in front like a sleepwalker)
     arm = amp * math.cos(two * (u - 0.07))
     # the whole upper body BOBS with the hips (owner 2026-11-25: the movement felt sloppy / floaty): the head was locked rigid, 0 px of movement through a whole walk
     breath = -1.1 * GAIT_HEAD[name] * math.cos(4.0 * math.pi * (u - g['duty'] / 2.0))
     body = dict(n_arm=(-arm, elbow + 14.0 * max(0.0, arm / amp)), f_arm=(arm, elbow + 14.0 * max(0.0, -arm / amp)), spine=spine, lean=lean, breath=breath,
-                twist=(1.0 if name != 'crouch_walk' else 0.5) * math.cos(two * u), head_pitch=0.8, hem_swing=-1.2 * math.cos(two * u))
+                twist=(0.7 if name != 'crouch_walk' else 0.4) * math.cos(two * u), head_pitch=0.8)
     if name == 'crouch_walk':
         body.update(head_dy=0.0, head_dx=0.4)
     return body
@@ -188,12 +189,13 @@ def gait(name, i, n=None):
 
 
 def idle(i, n):
-    """Standing, but not still: the weight settles from one leg to the other, the arms hang a little out of step, the head turns a hair, and it breathes."""
+    """Standing, and BREATHING, nothing else: both legs the same height (no hip pitch), the arms hanging with a little give, the chest rising a third of a pixel, the head still on the shoulders. (It used to
+    shift its weight with one knee bending 3 degrees more than the other, which dropped and lifted the hips each frame: a body that looked warped.)"""
     ph = 2.0 * math.pi * i / float(n)
     pose = P.idle_pose(i)
-    sh = math.sin(ph)
-    pose.update(n_leg=(3.0 * sh, 3.0 - 2.0 * sh), f_leg=(-3.0 * sh, 3.0 + 2.0 * sh), n_arm=(-4.0 + 3.0 * sh, 8.0 + 2.0 * math.cos(ph)), f_arm=(-2.0 - 3.0 * sh, 10.0),
-                lean=0.2 + 0.25 * sh, head_dx=0.4 * math.sin(ph * 0.5))
+    pose = dict(pose[0] if isinstance(pose, tuple) else pose)
+    pose.update(n_leg=(1.5, 1.5), f_leg=(-1.5, 1.5), n_arm=(-3.0 + 1.0 * math.sin(ph), 9.0), f_arm=(-2.0 - 1.0 * math.sin(ph), 10.0), lean=0.2, head_dx=0.0, nod=0.0,
+                breath=0.45 * (0.5 - 0.5 * math.cos(ph)), twist=0.0, hem_swing=0.0)
     return pose, None
 
 
@@ -208,7 +210,7 @@ def crouch(i, n):
     reach = 6.9 + 0.12 * math.sin(ph)
     pose = P.idle_pose(0)
     pose = pose[0] if isinstance(pose, tuple) else pose
-    pose.update(n_leg=_ik_leg(4.6, reach), f_leg=_ik_leg(-3.2, reach), spine=30, lean=0.0, head_pitch=0.8, head_dy=-0.5, head_dx=0.8, n_arm=(40, 74), f_arm=(-16, 56),
+    pose.update(n_leg=_ik_leg(4.6, reach), f_leg=_ik_leg(-3.2, reach), spine=18, lean=1.2, head_pitch=0.8, head_dy=-0.5, head_dx=0.8, n_arm=(40, 74), f_arm=(-16, 56),
                 breath=0, n_roll=None, f_roll='toe', nod=0)
     return pose, None
 
@@ -270,17 +272,19 @@ def _swing(table):
 
 
 # (t, (near shoulder, near elbow, far shoulder, far elbow, item rotation, lean, dx, front-leg angle, back-leg angle))
-_BAT = [(0.00, (60, 70, 55, 75, 0, 0.0, 0.0, 4, -4)), (0.18, (150, 40, 140, 50, -60, -1.5, -1.0, 6, -8)), (0.34, (205, 25, 195, 35, -118, -2.5, -1.5, 8, -10)),
-        (0.50, (95, 15, 90, 20, 60, 3.5, 2.5, 26, -18)), (0.60, (35, 8, 30, 10, 105, 4.5, 3.5, 28, -20)), (0.80, (30, 30, 30, 30, 40, 2.0, 2.0, 16, -10)),
-        (1.00, (60, 70, 55, 75, 0, 0.0, 0.0, 4, -4))]
+# The IMPACT key (t 0.58) has both arms STRAIGHT OUT (shoulder 88, elbow 3) with the weapon level and the body thrown 6 design px forward: the measured forward reach at the strike was 40 px against the game's 65 px
+# bat range (a swing that swiped the air, owner 2026-12-02); it is now ~70.
+_BAT = [(0.00, (60, 70, 55, 75, -30, 0.0, 0.0, 4, -4)), (0.18, (150, 40, 140, 50, -75, -1.5, -1.0, 6, -8)), (0.34, (205, 25, 195, 35, -125, -2.5, -1.5, 8, -10)),
+        (0.48, (125, 12, 115, 18, 15, 3.0, 3.0, 24, -16)), (0.58, (88, 3, 86, 6, 90, 5.0, 2.8, 30, -20)), (0.70, (72, 10, 70, 12, 100, 4.0, 2.4, 28, -18)),
+        (0.85, (50, 40, 48, 45, 40, 2.0, 2.0, 16, -10)), (1.00, (60, 70, 55, 75, -30, 0.0, 0.0, 4, -4))]
 _SWORD = [(0.00, (60, 70, 50, 80, 0, 0.0, 0.0, 4, -4)), (0.20, (175, 30, 120, 40, -75, -2.0, -1.0, 6, -8)), (0.38, (205, 20, 130, 30, -125, -2.8, -1.5, 8, -10)),
-          (0.52, (110, 12, 70, 20, 25, 3.0, 2.5, 24, -16)), (0.64, (60, 6, 40, 10, 100, 4.0, 3.2, 28, -20)), (0.82, (40, 30, 30, 40, 60, 2.0, 1.5, 16, -10)),
+          (0.50, (118, 10, 70, 20, 20, 3.0, 3.5, 24, -16)), (0.60, (88, 4, 50, 10, 92, 5.0, 4.2, 30, -20)), (0.82, (40, 30, 30, 40, 60, 2.0, 1.5, 16, -10)),
           (1.00, (60, 70, 50, 80, 0, 0.0, 0.0, 4, -4))]
 _KNIFE = [(0.00, (60, 80, 50, 85, 60, 0.0, 0.0, 4, -4)), (0.25, (35, 100, 40, 95, 40, -1.5, -1.0, 4, -6)), (0.45, (92, 6, 80, 12, 92, 3.5, 3.0, 26, -18)),
           (0.65, (92, 6, 80, 12, 92, 4.0, 3.5, 28, -20)), (0.85, (60, 60, 55, 70, 70, 1.5, 1.0, 14, -8)), (1.00, (60, 80, 50, 85, 60, 0.0, 0.0, 4, -4))]
 
 
-READY = {'bat': ((60, 70), (55, 75), 0, 'hammer'), 'sword': ((60, 70), (50, 80), 0, 'sword'), 'knife': ((60, 80), (50, 85), 60, 'knife')}      # the swing tables' own first pose
+READY = {'bat': ((60, 70), (55, 75), -30, 'hammer'), 'sword': ((60, 70), (50, 80), 0, 'sword'), 'knife': ((60, 80), (50, 85), 60, 'knife')}      # the swing tables' own first pose
 
 
 def hold(kind, mode):
@@ -600,7 +604,7 @@ def write_all():
     os.makedirs(OUT, exist_ok=True)
     old = old_timing()
     meta = {}
-    for player in P.PLAYERS:
+    for player in PLAYERS:
         name = player['name']
         src = frames_for(player)
         sdir = os.path.join(OUT, name)
@@ -666,7 +670,7 @@ def self_check():
     for an in old:
         if an not in ALIAS:
             errs.append('the game plays "%s" and there is no pose mapped to it' % an)
-    for player in P.PLAYERS:
+    for player in PLAYERS:
         src = frames_for(player)
         for key, frs in src.items():
             for i, im in enumerate(frs):
@@ -677,7 +681,7 @@ def self_check():
                 if any(px[x, 0][3] for x in range(im.width)) or any(px[0, y][3] or px[im.width - 1, y][3] for y in range(im.height)):
                     errs.append('%s %s %d: touches the edge of its cell' % (player['name'], key, i))
     # FEET DO NOT SLIDE: while a foot is down it moves back relative to the hip by exactly the ground the body covers in that frame
-    joe = P.PLAYERS[0]
+    joe = PLAYERS[0]
     for name, g in GAITS.items():
         n = g['n']
         dt = g['T'] / n
