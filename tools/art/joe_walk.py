@@ -13,7 +13,7 @@ TEMPLATE = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__
 COL = {'torso': [(196, 100, 35), (223, 113, 38)], 'legA': [(209, 204, 96), (251, 242, 54)], 'legB': [(206, 80, 80), (172, 50, 50)], 'arm_n': [(106, 190, 48)], 'arm_f': [(149, 23, 153)]}
 TOP, FOOT = 34, 44          # Joe's first leg row; his two boot rows are 44-45
 PAD = 7                     # columns added each side of the 18-wide grid for the stride
-STRIDE = 1.0                # template x offsets are used 1:1 (Joe's legs are the template's length)
+STRIDE = 0.8                # template x offsets are used 1:1 (Joe's legs are the template's length)
 HAND = 0.30                 # the arm swing as a fraction of the template's (a three-quarter view)
 CX = 9                      # the hips' centre column in the unpadded grid
 
@@ -57,20 +57,33 @@ def interp(d, y):
             return d[a] * (1 - t) + d[b] * t
 
 
+KEEP = 36                   # rows above this are the BASE's own (pelvis, crotch, seat: owner 2026-12-03 "he loses his crotch and ass of the jeans"); the swing is applied from here down
+BASE_COL = {'A': 5, 'B': 11}      # the standing legs' first column (the base grid, unpadded)
+
+
+def _smooth(prof, y0, y1, u):
+    """The measured leg reduced to three points (hip, knee, foot) joined by straight lines: the template's one-pixel jitter row to row would make Joe's legs wobble."""
+    a, k, b = interp(prof, y0), interp(prof, y0 + 0.5 * (y1 - y0)), interp(prof, y1)
+    return a + (k - a) * (u / 0.5) if u <= 0.5 else k + (b - k) * ((u - 0.5) / 0.5)
+
+
 def leg_cells(prof, kind):
-    """{row: (col, text)} for one measured leg (template x offsets by row). Facing LEFT (the grid is flipped later): the template's +x (forward) is Joe's -x."""
+    """{row: (col, text)} for the part of one leg BELOW the hips, facing LEFT (the grid is flipped later): the template's +x (forward) is Joe's -x. The swing is the template's x offset at each depth MINUS its offset at
+    the hip, so it is zero where the leg meets the base's pelvis and grows to the foot."""
     ys = sorted(prof)
     y0, y1 = ys[0], ys[-1]
     lift = max(0, min(3, 39 - y1))                           # the foot is raised where the template's leg ends above its floor row
     last = FOOT - 1 - lift                                   # last shaft row
     out = {}
-    span = max(1, last - TOP)
-    for r in range(TOP, last + 1):
-        u = (r - TOP) / float(span)
-        off = interp(prof, y0 + u * (y1 - y0)) * STRIDE
-        out[r] = (int(round(PAD + CX - 1 - off)) , 'fdd')
-    off = interp(prof, y1) * STRIDE
-    fx = int(round(PAD + CX - 1 - off))
+    span = max(1, last - (KEEP - 1))
+    hip = interp(prof, y0)
+    x0 = PAD + BASE_COL[kind]
+    for r in range(KEEP, last + 1):
+        u = (r - (KEEP - 1)) / float(span)
+        d = (_smooth(prof, y0, y1, u) - hip) * STRIDE
+        out[r] = (int(round(x0 - d)), 'fdd')
+    d = (_smooth(prof, y0, y1, 1.0) - hip) * STRIDE
+    fx = int(round(x0 - d))
     t1, t2 = ('lllll', 'llll') if kind == 'A' else ('llll', 'lll')
     out[last + 1] = (fx - 2, t1)
     out[last + 2] = (fx - 2, t2)
@@ -82,7 +95,7 @@ def pose(base, f, bob_n):
     rows = S.sink(base, bob_n) if bob_n else list(base)
     g = [list(pad + r + pad) for r in rows]
     W = len(g[0])
-    for r in range(TOP, len(g)):
+    for r in range(KEEP, len(g)):
         g[r] = ['.'] * W
     for kind, key in (('B', 'legB'), ('A', 'legA')):                   # A (the near leg) is drawn last
         for r, (c, txt) in leg_cells(f[key], kind).items():
@@ -99,7 +112,7 @@ def walk_grids():
     hi = min(tops)
     out = []
     for f, t in zip(fr, tops):
-        out.append(pose(base, f, (t - hi)))                           # the template's torso rows: 18 highest -> 0 px sunk, 19 -> 1, 20 -> 2
+        out.append(pose(base, f, min(1, t - hi)))                           # the template's torso rows: 18 highest -> 0 px sunk, 19 -> 1, 20 -> 2
     return out
 
 
