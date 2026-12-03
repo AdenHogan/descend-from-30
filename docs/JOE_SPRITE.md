@@ -75,3 +75,9 @@ Every character is on the original template sprite. Joe's hand-drawn SHEETS play
 ## The parts rig (round 50l)
 `tools/art/joe_rig.py` cuts the agreed Joe into 17 numbered PARTS (1 hair, 2 face, 3 eyes, 4 neck, 5 collar, 6 torso/knit, 7 arm-L, 8 hand-L, 9 arm-R, 10 hand-R, 11 lower coat, 12 belt, 13 seat, 14 leg-L, 15 leg-R, 16 foot-L, 17 foot-R; L/R = the PICTURE's left/right).
 `docs/art_reference/joe_rig_parts.png` is the labelled sheet. A frame = moves of whole parts: `python3 tools/art/joe_rig.py frame out.png "7:2,0 8:2,0" [hidden parts]` (part:dx,dy; +x right, +y down). Parts move whole and land on top in the draw order (`DEFAULT_ORDER`); nothing is clipped. Composing with no moves is asserted to equal the original.
+- **The base is the agreed Joe, untouched** (`orig_rows()`; the sheet asserts the parts add back up to it). What the rig does to it is two short, explicit lists:
+  - `NEUTRAL = {10: (-1, 3)}` — the neutral POSE: hand-R (10) sits 3 rows lower and 1 left of where the agreed Joe has it (it was too high for the arm's length), so it hangs at hand-L's level. Every frame starts from this.
+  - `EXTRAS = [(part, row, col, letter)]` — pixels a part GAINS, in base coordinates (they move with the part, and may sit on a cell another part uses in the base). Today: (9, 24, 16) so the sleeve's right edge runs down to meet the lowered hand
+    (without it a one-pixel notch cut the sleeve off above the hand, owner 2026-12-03); (9, 27, 15) and (9, 28, 15), which sit under the hand and only show if it is moved away or hidden. With the hand hidden, the sleeve therefore ends one pixel
+    lower on its right than the agreed Joe does — say so if a frame wants it back.
+- `check_joints()` (run by the sheet) fails if an arm stops short of its hand — the cell above each hand's top row must be its own arm's. It is checked on the neutral pose only (a frame may move a hand away on purpose).

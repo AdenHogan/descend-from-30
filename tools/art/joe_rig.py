@@ -14,16 +14,18 @@ COLOURS = {1: (232, 190, 70), 2: (255, 150, 170), 3: (30, 30, 30), 4: (190, 130,
 DEFAULT_ORDER = [13, 14, 15, 16, 17, 11, 6, 12, 5, 9, 10, 7, 8, 4, 2, 3, 1]
 
 
-SLEEVE_EXTENSION = [(27, 15), (28, 15)]       # the picture-right sleeve ran down only 1 cell wide beside the hem; with the hand lowered it needs the same 2 cells it has above, so it meets the hand
+# What the rig ADDS to the agreed Joe, as (part, row, col, letter) in BASE coordinates: each extra belongs to its part, so it moves with it, and it may sit on a cell another part also uses in
+# the base (the base grid itself is the agreed Joe, untouched). They exist so the picture-right sleeve (9) still MEETS the hand (10) once the neutral pose has lowered the hand 3 rows and 1 left:
+#   (9, 24, 16)  the bulge's right edge (col 16, rows 19-23) runs one row further, down to the lowered hand's first row (25). In the agreed Joe that cell is the hand's own pixel; it moves away with the hand
+#                and, without this, leaves a one-pixel notch that cuts the sleeve off above the hand (owner 2026-12-03). Under the hand when the hand is NOT moved, so it never shows there.
+#   (9, 27, 15), (9, 28, 15)  the sleeve ran down only 1 cell wide beside the hem; these two sit UNDER the hand in the neutral pose and only show if the hand is moved away or hidden
+EXTRAS = [(9, 24, 16, 'g'), (9, 27, 15, 'g'), (9, 28, 15, 'g')]
 
 
 def orig_rows():
+    """The agreed Joe, picture orientation (right-facing), exactly as drawn: no additions."""
     J.use_palette('portrait')
-    rows = [list(r[::-1]) for r in J.refined()]
-    for r, c in SLEEVE_EXTENSION:
-        if rows[r][c] == '.':
-            rows[r][c] = 'g'
-    return [''.join(r) for r in rows]
+    return [''.join(r[::-1]) for r in J.refined()]
 
 
 def parts_of(rows):
@@ -88,23 +90,47 @@ def parts_of(rows):
 NEUTRAL = {10: (-1, 3)}
 
 
-def compose(base, moves=None, hidden=(), order=None, pad=0, width=None):
-    """The picture grid with `moves` {part: (dx, dy)} applied. A canvas of the base's width + 2*pad."""
+def placed(base, moves=None, hidden=(), order=None, extras=True):
+    """{(row, col): (part, letter)} for a frame: every part lifted out whole (its base pixels + its EXTRAS), moved by its (dx, dy) (NEUTRAL, then `moves`), and drawn back to front in `order`
+    (a later part wins a shared cell). Cells may fall outside the base grid; the caller crops. The ONE placement both the picture (`compose`) and the flat map (`sheet`) read, so they cannot disagree."""
     moves = {**NEUTRAL, **(moves or {})}
-    m = parts_of(base)
-    H = len(base)
-    W = (width or len(base[0])) + 2 * pad
-    g = [['.'] * W for _ in range(H)]
+    pix = [(p, r, c, base[r][c]) for (r, c), p in parts_of(base).items()]
+    if extras:
+        pix += list(EXTRAS)
+    out = {}
     for p in (order or DEFAULT_ORDER):
         if p in hidden:
             continue
         dx, dy = moves.get(p, (0, 0))
-        for (r, c), q in m.items():
+        for q, r, c, ch in pix:
             if q == p:
-                rr, cc = r + dy, c + dx + pad
-                if 0 <= rr < H and 0 <= cc < W:
-                    g[rr][cc] = base[r][c]
+                out[(r + dy, c + dx)] = (p, ch)
+    return out
+
+
+def compose(base, moves=None, hidden=(), order=None, pad=0, width=None, extras=True):
+    """The picture grid with `moves` {part: (dx, dy)} applied. A canvas of the base's width + 2*pad."""
+    H = len(base)
+    W = (width or len(base[0])) + 2 * pad
+    g = [['.'] * W for _ in range(H)]
+    for (r, c), (p, ch) in placed(base, moves, hidden, order, extras).items():
+        if 0 <= r < H and 0 <= c + pad < W:
+            g[r][c + pad] = ch
     return [''.join(x) for x in g]
+
+
+HANDS = {8: 7, 10: 9}            # hand -> its arm
+
+
+def check_joints(pl):
+    """The arm must MEET its hand: the cell above each hand's top-row pixels is that arm's own (an arm that stops a row short leaves a notch in the silhouette). Run on the neutral pose
+    (a frame may move a hand away on purpose). Returns the list of (hand, row, col) that fail."""
+    bad = []
+    for h, a in HANDS.items():
+        cells = [rc for rc, (p, _) in pl.items() if p == h]
+        top = min(r for r, c in cells)
+        bad += [(h, r, c) for r, c in cells if r == top and pl.get((r - 1, c), (0, ''))[0] != a]
+    return bad
 
 
 def sheet(path):
@@ -112,17 +138,18 @@ def sheet(path):
     m = parts_of(base)
     # every pixel is in exactly one part, and with no moves the composition IS the original
     assert all(base[r][c] == '.' or (r, c) in m for r in range(len(base)) for c in range(len(base[0]))), 'a pixel has no part'
-    assert compose(base, {10: (0, 0)}) == base, 'composing with no moves changed the picture'
+    assert compose(base, {p: (0, 0) for p in PARTS}, extras=False) == base, 'composing with no moves changed the picture'
+    # the extras are only ever ADDITIONS to a part: each lies on a cell that is empty or another part's in the base, or it is one of the part's own
+    assert all(p in PARTS for p, r, c, ch in EXTRAS), 'an extra names a part that does not exist'
+    pl = placed(base)
+    bad = check_joints(pl)
+    assert not bad, 'an arm stops short of its hand (a notch above the hand): %s' % bad
     Sx = 18
     h, w = len(base), len(base[0])
     flat = Image.new('RGBA', (w * Sx, h * Sx), (122, 122, 122, 255))
     px = flat.load()
-    shifted = {}
-    for (r, c), p in sorted(m.items(), key=lambda kv: DEFAULT_ORDER.index(kv[1])):      # back to front, so a part drawn later wins a shared cell (as in compose)
-        dx, dy = NEUTRAL.get(p, (0, 0))
-        shifted[(r + dy, c + dx)] = p
-    shifted_order = {(k): v for k, v in shifted.items()}
-    for (r, c), p in sorted(shifted.items(), key=lambda kv: DEFAULT_ORDER.index(kv[1])):
+    shifted = {rc: p for rc, (p, _) in pl.items() if 0 <= rc[0] < h and 0 <= rc[1] < w}      # the same placement the picture uses
+    for (r, c), p in shifted.items():
         for yy in range(Sx):
             for xx in range(Sx):
                 px[c * Sx + xx, r * Sx + yy] = COLOURS[p] + (255,)
