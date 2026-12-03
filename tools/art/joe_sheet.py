@@ -4,7 +4,7 @@ Builds, from the finished grid (`joe_clean.refined()`), every file an animation 
 
   native_left.png    18 x 46, exactly as drawn (facing LEFT, like the reference)        <- hand this to an outside pixel-animation service
   native_right.png   18 x 46, mirrored to face RIGHT (the game's own facing; it flips for left)
-  cell.png           108 x 108: the still in the GAME'S cell (x2, nearest-neighbour; hips on the centre column 54, the lowest foot pixel on the bottom row 107, transparent)
+  cell.png           108 x 108: the still in the GAME'S cell (x1.5, nearest-neighbour: 69 px tall, the current Joe is 67; hips on the centre column 54, the lowest foot pixel on the bottom row 107, transparent)
   idle_native.png    the idle strip at native size (8 frames of 18 x 46, facing right)
   idle.png           the idle strip in game cells (8 frames of 108 x 108)
   idle_preview.png   the idle strip enlarged on grey for a look (not a game asset)
@@ -13,7 +13,7 @@ Builds, from the finished grid (`joe_clean.refined()`), every file an animation 
 
     python3 tools/art/joe_sheet.py            writes assets/players/joe_v2/ (NOT the files the game loads: assets/players/joe/)
 
-THE IDLE (first try): the head, torso and hem sink ONE native pixel (2 px in the cell) over the fixed pelvis and legs for the exhale and come back for the inhale; the blink is the eyes' top row
+THE IDLE (first try): the head, torso and hem sink ONE native pixel (1-2 px in the cell) over the fixed pelvis and legs for the exhale and come back for the inhale; the blink is the eyes' top row
 closing (a thin line) on one frame. The cycle is 8 frames: 4 up (the last blinks), 4 down."""
 import json
 import os
@@ -27,7 +27,8 @@ import joe_clean as J
 
 OUT = os.path.abspath(os.path.join(HERE, '..', '..', 'assets', 'players', 'joe_v2'))
 CELL = 108
-SCALE = 2
+SCALE = 1.5            # (owner 2026-12-03: "we can't have it bigger, it's already kind of big in game"): the current in-game Joe is 67 px tall in the cell; x1.5 makes this one 69 (x2 made it 92). x1.5 is how the
+                       # rest of the game's art is drawn too (the old rig draws a design pixel at 1.5 px: blocks alternate 1 and 2 px wide). `python3 tools/art/joe_sheet.py` always writes x1.5.
 LEGS_MID = 9.5            # native x (pixel edges) of the middle of the two legs: it lands on the cell's hip column
 HIP_COL = 54
 EYE_TOP_ROW = 5           # the top row of the two black eye blocks (cols 4-5 and 8-9): a blink makes it skin
@@ -55,10 +56,10 @@ def flip(im):
 def to_cell(im_right):
     """The native frame (facing right) in the game's 108 x 108 cell."""
     w, h = im_right.size
-    big = im_right.resize((w * SCALE, h * SCALE), Image.NEAREST)
+    big = im_right.resize((int(round(w * SCALE)), int(round(h * SCALE))), Image.NEAREST)
     cell = blank(CELL, CELL)
     ox = int(round(HIP_COL - (w - LEGS_MID) * SCALE))        # the mirrored leg midpoint lands on the hip column
-    oy = CELL - h * SCALE                                    # the lowest row of the boots is the cell's bottom row
+    oy = CELL - big.height                                   # the lowest row of the boots is the cell's bottom row
     cell.alpha_composite(big, (ox, oy))
     return cell
 

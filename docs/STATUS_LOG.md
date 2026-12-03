@@ -2723,7 +2723,7 @@ a blocky crotch, a slight diagonal at both hips), over many rounds of the owner'
   crotch marks, the hand's shadow cell), the two legs identical, two one-pixel notches beside the neck (jaw -> collar; left on purpose).
 - **Sprite sheet** (`tools/art/joe_sheet.py` -> `assets/players/joe_v2/`, documented in `docs/JOE_SPRITE.md`): native left / right, the 108 x 108 game cell (x2, hips on column 54, boots on row 107), a first 8-frame IDLE
   (up x3, up + blink, down x4: the head / torso / hem sink one native pixel over fixed legs; the blink is the eyes' top row closing), a palette file and a timing file.
-- **The game does NOT use it yet** (`assets/players/joe/` untouched). **Measured: at x2 the new Joe is 92 px tall in the cell, the current Joe 67 px (37 % taller)**: the collision shape, camera and door / enemy proportions
-  were tuned to 67, so the size is the owner's decision before anything is wired in; x1 is too small, x1.5 matches the height but gives uneven pixels.
+- **The game does NOT use it yet** (`assets/players/joe/` untouched). **Size (owner: "we can't have it bigger, it's already kind of big in game"):** measured, at x2 the new Joe was 92 px tall in the cell against the current Joe's 67 (37 % taller), so the sheet
+  is written at **x1.5: 69 px tall (the old is 67)**, at the cost of pixel blocks that alternate 1 and 2 px (as the rest of the game's art does). It is wider (27 px against 21: the coat and both arms show).
 - `docs/art_reference/` now has a `.gdignore` (the owner-facing review images are not game assets).
 - Verified: `player_rig_test` and `anim_consistency` still pass (the new files are not referenced by any script). NOT run: the full gate (no runtime script changed).

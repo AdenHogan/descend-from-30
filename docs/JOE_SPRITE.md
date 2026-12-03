@@ -12,7 +12,7 @@ edited it himself, then it was cleaned pixel by pixel (see `tools/art/joe_clean.
 |---|---|---|
 | `native_left.png` | 18 x 46, **facing left**, exactly as drawn | an outside pixel-animation service |
 | `native_right.png` | 18 x 46, mirrored to **face right** (the game's own facing; the engine flips for left) | the same |
-| `cell.png` | 108 x 108 game cell: x2, nearest-neighbour, hips on column 54, lowest boot pixel on row 107 | the game |
+| `cell.png` | 108 x 108 game cell: **x1.5**, nearest-neighbour, hips on column 54, lowest boot pixel on row 107 (69 px tall) | the game |
 | `idle_native.png` | 8-frame idle strip at native size (8 x 18 x 46), facing right | an outside service / Aseprite |
 | `idle.png` | 8-frame idle strip in game cells (864 x 108) | the game |
 | `idle_preview.png` | the idle strip on grey | a look only |
@@ -23,7 +23,7 @@ edited it himself, then it was cleaned pixel by pixel (see `tools/art/joe_clean.
 
 - **Native size 18 x 46**, one pixel = one pixel (no anti-aliasing, no sub-pixel moves, no blur): everything is whole pixels.
 - **20 colours** only (`palette.hex`); shading is *flat tone steps in big clusters* (a lit side to the right, a shade to the left, one deep tone underneath), never gradients or noise.
-- **Anchors:** hips on the centre column (native pelvis centre 9.5 -> cell column 54 after x2), the lowest boot pixel on the last row. Feet must not move in an idle.
+- **Anchors:** hips on the centre column (native pelvis centre 9.5 -> cell column 54 after x1.5), the lowest boot pixel on the last row. Feet must not move in an idle.
 - **No outline.** Edges are made by the tones themselves (the dark far sleeve, the dark hem underside, the belt).
 - **The face** is two black 2 x 2 eye blocks and a pale stripe; no brows, no nose, no mouth (a blink is the top row of each eye block becoming skin).
 - The drawing is of Joe *facing left*; the game wants *facing right* (`native_right.png`).
@@ -35,9 +35,10 @@ and legs, the belt and the hem's flare overlapping the top of the jeans; *blink*
 
 ## What is NOT done / decisions for the owner
 
-1. **Size.** At x2 the new Joe is **92 px tall in the cell; the current in-game Joe is 67 px** (measured), so the new sprite is 37 % taller than the player is now. The collision shape, the camera and the
-   enemy / door proportions were all tuned to 67. x1 (46 px) is too small; x1.5 (69 px) matches the old height but gives uneven pixel blocks. x2 is the clean choice and probably wants the player's collision
-   and sprite offsets rechecked; it is also closer to the enemies' size (about 100 px).
+1. **Size (decided by the owner, 2026-12-03: "we can't have it bigger, it's already kind of big in game").** The sheet is written at **x1.5**: the sprite is **69 px tall in the cell; the current in-game Joe is 67 px**
+   (measured), so the height is unchanged to within 2 px. (x2 would have been 92 px, 37 % taller; x1 is 46 px, too small.) The trade: x1.5 is a non-integer scale, so the pixel blocks alternate 1 and 2 px wide
+   (a few fine details such as the leg highlights are a hair uneven) — the same way the rest of the game's art is drawn (the old rig draws a design pixel at 1.5 px). It is also **wider**: 27 px against the old 21,
+   because the coat and both arms are visible; the collision shape is separate from the sprite, but it is worth a look in the game.
 2. **Not wired into the game.** `assets/players/joe/idle.png` (what the game loads) is untouched, so nothing in-game changed. Wiring only the idle in would put a 92 px hand-drawn Joe's idle next to the
    old 67 px procedural Joe's walk: every animation (walk, run, crouch, swings, hurt, death...) needs drawing in this style first.
 3. **Only Joe**, only standing and idle. The other three characters would be variants of this build (their own hair, skin and clothes).
