@@ -38,7 +38,7 @@ CLEANUP = [
 # his hips were a one-row bridge with a flat-topped three-pixel notch under it, and a hip that stepped in on the left only. A clean BLOCKY crotch steps: the pelvis is two full rows (cols 4-13), a single dark seam pixel at the centre of the second,
 # the legs part at a ONE-pixel gap (row 34, with the dark inner edges), then the full three-pixel gap from row 35 on. His leg columns (5-7 and 11-13) and widths are untouched.
 CROTCH = {
-    32: "....fffffffddd....",
+    32: "....fffffffdddd...",                   # one blue pixel added at the top right of the pelvis (col 14): the right hip steps in a pixel to the leg (col 13), the mirror of the left, not a straight edge up the leg
     33: ".....fffqqfddd....",                     # TWO dark pixels (cols 8-9) in a straight row, directly above the gap; the pelvis's lower-left pixel (col 4) is gone so the left hip steps down one pixel a row (diagonal), not in a two-row plateau
     34: ".....fdq..qfdd....",                     # the bottom-left dark pixel (col 7: one left of its old col 8) and the bottom-right (col 10), level with each other; the one-pixel gap is col 9; the mid-blue pixel that sat at col 8 (right of the left dark mark) is REMOVED (owner: it looked out of place), so the gap is cols 8-9 and the two dark marks above sit exactly over it
 }
