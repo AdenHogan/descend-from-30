@@ -453,7 +453,7 @@ func _drawn_feet(player, base_scale_y: float) -> float:
 	# origin at full size) shrunk with the sprite.
 	var f: float = player.animated_sprite.scale.y / base_scale_y
 	var half: float = BalconyGeo.PLAYER_FEET_OFF
-	if PlayerRig.key_for(WorldState.current_character()) != "" and player.animated_sprite.sprite_frames.has_animation("idle"):
+	if PlayerRig.use_character_art and PlayerRig.key_for(WorldState.current_character()) != "" and player.animated_sprite.sprite_frames.has_animation("idle"):
 		# the new character sprites (scripts/player_rig.gd): the cell's bottom edge is the feet, 1 px over the collision line — the drawn feet in the collision convention
 		half = float(player.animated_sprite.sprite_frames.get_frame_texture("idle", 0).get_height()) * 0.5 + 1.0
 	return player.global_position.y + player.animated_sprite.position.y + half * f
