@@ -12,7 +12,7 @@ rows = list(REF['rows'])
 PAL = {k: tuple(v) for k, v in REF['pal'].items()}
 PAL['.'] = None
 # Joe: dark-blond hair (his portrait: golden brown, swept, a lighter top), light warm skin
-PAL.update({'K': (156, 162, 170), 'Q': (106, 112, 124), 'R': (196, 202, 208), 'H': (136, 98, 52), 'G': (186, 140, 78), 'Y': (226, 184, 112),
+PAL.update({'n': (176, 140, 114), 'B': (70, 50, 40), 'Z': (214, 176, 80), 'K': (156, 162, 170), 'Q': (106, 112, 124), 'R': (196, 202, 208), 'H': (136, 98, 52), 'G': (186, 140, 78), 'Y': (226, 184, 112),
             'j': (240, 216, 190), 'm': (212, 176, 148),
             # jeans: dark on the left, mid, light on the right, the darkest at the waistband
             'W': (38, 54, 96), 'U': (56, 82, 134), 'V': (86, 120, 178), 'T': (118, 154, 208)})
@@ -97,32 +97,73 @@ body = [''.join('j' if ch == 'j' and r >= 26 else ch for ch in row) for r, row i
 
 
 
-COAT_ROWS = {   # rows 11-34, hand-written column by column (20 wide, facing left like the reference). Letters: a coat, f its fold shade, d the deep shade / far sleeve, c the hem's brown, K / Q / R the pale grey undershirt (mid / shade / rib), m / j skin shade / light, U / W the jeans
-    11: ".....QKRKQ..........",
-    12: "...ffQKRKQff.aaa....",
-    13: "..dafQKRKQfaaaaaa...",
-    14: "..ddafQKQfaaaaaaaa..",
-    15: "..daafQKQfaaafafaaa.",
-    16: "..daafQKQfaaafafaaa.",
-    17: "..daafQRQfaaafafaaa.",
-    18: "..ddafQKQfaaafafaaa.",
-    19: "..ddafQKQfaaafafaaa.",
-    20: "..ddaafQfaaaafafaaa.",
-    21: "..ddfaafdaaaafafaa..",
-    22: ".dddfaafaaaaafafaa..",
-    23: ".dddfaafaaaaafafaa..",
-    24: ".dddfaafdaaaafafaa..",
-    25: "mddcfaafafffffafaa..",
-    26: "mddccfafafaaffafaa..",
-    27: "mmdccfafdaffafccc...",
-    28: "mmddcccfcccccfcccc..",
-    29: "..dddcccccccccc.jjm.",
-    30: "...ddccccccccccjjjm.",
-    31: "...dccccccccccccjjm.",
-    32: "...dccfcccfcccfcmm..",
-    33: "....dddddddddddd....",
-    34: "....UWUUWWWWUUW.....",
-}
+def _build_coat_rows():
+    """Rows 10-34 of the open coat, written as explicit pieces per row so the silhouette is under control. Facing left like the reference. Letters: a coat, f its fold / inner-edge shade, d deep shade / far sleeve, c the hem's brown,
+    K / Q / R the pale grey undershirt (mid / shade / rib), m / n / j skin (shade / deep shade under the jaw / light), B belt, Z buckle, U / W jeans."""
+    rows = {}
+    rows[10] = ".....mmmmmm........."                                   # the jaw
+    rows[11] = "......nnnn.........."                                   # the NECK: bare skin, four wide, shadowed under the jaw
+    rows[12] = "....ffmmmmff........"                                   # ...with the coat's collar standing either side of it (and no shoulder block behind: that was the hump)
+    rows[13] = "...ffQKKKKQff......."                                   # the shirt's neckband at the base of the neck, the shoulders just starting (both sides at the same height)
+    rows[14] = "..ddafQKKQfaaaaa...."                                   # the shoulders slope away from the neck, the far side and the near side alike
+    top = {15: "..daafQKQfaaafafaaa.", 16: "..daafQKQfaaafafaaa.", 17: "..daafQRQfaaafafaaa.", 18: "..ddafQKQfaaafafaa..", 19: "..ddafQKQfaaafafaa..", 20: "..ddafQKQfaaafafaa.."}
+    rows.update(top)
+    far = {21: '..dd', 22: '.ddd', 23: '.ddd', 24: '.ddd', 25: 'mddc', 26: 'mddc', 27: 'mmdc', 28: 'mmdd', 29: '..dd', 30: '...d', 31: '...d', 32: '...d', 33: '....'}
+    for r in range(21, 34):
+        row = ['.'] * 20
+        for i, ch in enumerate(far[r]):
+            row[i] = ch
+        row[4] = 'f' if 22 <= r <= 28 else 'a'                        # the front panel of the coat, its outer shade
+        row[5] = 'f'                                                 # the inner edge of the left lapel / front
+        for c, ch in zip(range(6, 10), 'QKKQ'):
+            row[c] = ch                                              # the undershirt, open all the way down, a column wider than at the chest (the coat flares)
+        if r in (24, 28):
+            row[7] = 'R'
+        row[10] = 'f'                                                # the inner edge of the right front
+        row[11] = row[12] = 'a'
+        row[13] = 'f'                                                # the near sleeve's inner edge
+        if r <= 26:
+            row[14], row[15], row[16] = 'a', 'f', 'a'                # the sleeve, its crease
+        elif r in (27, 28):
+            row[14] = row[15] = row[16] = 'c'                        # the cuff
+        rows[r] = ''.join(row)
+    # the pocket flap on the right front with the fold it throws
+    for r, cols in ((24, (11, 12)), (25, (11, 12)), (26, (11,))):
+        row = list(rows[r])
+        for c in cols:
+            row[c] = 'f'
+        rows[r] = ''.join(row)
+    # the hem: each front panel has its own band with a gap between them (the shirt shows through), the underside a shade darker
+    for r in (29, 30, 31, 32):
+        row = list(rows[r])
+        row[4] = row[5] = 'c'
+        for c in range(10, 14):
+            row[c] = 'c'
+        for c, ch in zip(range(6, 10), 'QKKQ'):
+            row[c] = ch
+        rows[r] = ''.join(row)
+    row = list(rows[33])
+    row[4] = row[5] = 'd'
+    for c in range(10, 14):
+        row[c] = 'd'
+    for c, ch in zip(range(6, 10), 'QKKQ'):
+        row[c] = ch
+    rows[33] = ''.join(row)
+    # the hand (thumb forward, fingers shaded) under the cuff
+    for r, hand in ((29, ".jjm"), (30, "jjjm"), (31, ".jjm"), (32, ".mm.")):
+        row = list(rows[r])
+        for i, ch in enumerate(hand):
+            if ch != '.':
+                row[15 + i] = ch
+        rows[r] = ''.join(row)
+    # the belt with its buckle (the shirt is tucked in), jeans below
+    rows[34] = "....BBBZZBBBBB......"
+    for r, v in rows.items():
+        assert len(v) == 20, (r, len(v), v)
+    return rows
+
+
+COAT_ROWS = _build_coat_rows()
 
 
 def coat_version(base):
