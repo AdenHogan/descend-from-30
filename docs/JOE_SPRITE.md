@@ -71,3 +71,7 @@ turns the flag off (it is about the procedural rig). Capture steps: `handjoe:off
 
 ## In the game (round 50l)
 Every character is on the original template sprite. Joe's hand-drawn SHEETS play as an overlay (`scripts/hand_drawn_overlay.gd`) for the animations drawn so far — **idle only**; walk, run, crouch, swings, hurt and death still show the template. Add each new animation as a strip in `assets/players/joe_v2/` and a line in `HandDrawnOverlay.joe_frames()`.
+
+## The parts rig (round 50l)
+`tools/art/joe_rig.py` cuts the agreed Joe into 17 numbered PARTS (1 hair, 2 face, 3 eyes, 4 neck, 5 collar, 6 torso/knit, 7 arm-L, 8 hand-L, 9 arm-R, 10 hand-R, 11 lower coat, 12 belt, 13 seat, 14 leg-L, 15 leg-R, 16 foot-L, 17 foot-R; L/R = the PICTURE's left/right).
+`docs/art_reference/joe_rig_parts.png` is the labelled sheet. A frame = moves of whole parts: `python3 tools/art/joe_rig.py frame out.png "7:2,0 8:2,0" [hidden parts]` (part:dx,dy; +x right, +y down). Parts move whole and land on top in the draw order (`DEFAULT_ORDER`); nothing is clipped. Composing with no moves is asserted to equal the original.
