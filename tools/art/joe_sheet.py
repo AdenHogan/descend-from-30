@@ -27,7 +27,7 @@ import joe_clean as J
 
 OUT = os.path.abspath(os.path.join(HERE, '..', '..', 'assets', 'players', 'joe_v2'))
 CELL = 108
-SCALE = 1.5            # (owner 2026-12-03: "we can't have it bigger, it's already kind of big in game"): the current in-game Joe is 67 px tall in the cell; x1.5 makes this one 69 (x2 made it 92). x1.5 is how the
+SCALE = 1.75           # (owner 2026-12-03, from the phone: 1.5 made Joe look like a child beside the doors; his head top should reach the top of the flat-number plate -> about 80 px tall. 2.0 (92 px) was too tall.)
                        # rest of the game's art is drawn too (the old rig draws a design pixel at 1.5 px: blocks alternate 1 and 2 px wide). `python3 tools/art/joe_sheet.py` always writes x1.5.
 LEGS_MID = 9.5            # native x (pixel edges) of the middle of the two legs: it lands on the cell's hip column
 HIP_COL = 54
