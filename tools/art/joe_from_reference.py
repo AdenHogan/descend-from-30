@@ -185,6 +185,14 @@ def coat_version(base):
         row = (row.rstrip('.') + '.' * 20)[:20]           # (trailing dots are padding)
         assert len(row.rstrip('.')) <= 20 and len(row) == 20, (r, row)
         g[r] = row
+    # PROPORTIONS (owner 2026-12-03: "the legs have gotten a little short... a rectangle walking on tiny baby legs: stretch the legs up and reduce the torso, proportionally correct"): the coat's torso was 22 rows
+    # (13-34) and the legs 10 (jeans 8 + shoes 2); the reference has a ~20-row torso and 13-row legs. Three rows come out of the middle of the torso (rows 18-20, the repeated chest rows) and three go into the
+    # legs (the straight shin), so the figure is the same height with the legs a third longer: torso 19, legs 13, as in the template.
+    h = len(g)
+    g = g[:18] + g[21:]
+    shin = 36                                              # a straight run of the lower leg (it was row 39 before the cut)
+    g = g[:shin] + [g[shin]] * 3 + g[shin:]
+    assert len(g) == h, (len(g), h)
     return g
 
 
