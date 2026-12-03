@@ -9,20 +9,29 @@ TOP = 34      # first leg row; rows 32-33 are the pelvis and stay as drawn
 FOOT = 44     # the two boot rows
 
 
-def leg_rows(kind, dx, lift):
-    """Rows 34..45 for one leg as {row: (col_start, text)}; kind 'A' (near leg, cols 5-7, toe at 3) or 'B' (cols 11-13)."""
+# per-row x offsets (rows 34..43; negative = forward = left) and how far the leg is lifted. A real knee: the swinging leg's thigh goes forward, the shin comes back under it.
+REACH = ([0, 0, -1, -1, -1, -1, -2, -2, -2, -2], 0)       # heel strike, leg straight out in front
+FWD = ([0, 0, 0, -1, -1, -1, -1, -1, -1, -1], 0)          # weight taking over, a little ahead
+MID = ([0] * 10, 0)                                        # standing straight under the hip
+PUSH = ([0, 0, 0, 0, 1, 1, 1, 1, 1, 1], 1)                # pushing off behind, heel rising
+TRAIL = ([0, 0, 0, 1, 1, 1, 2, 2, 2, 2], 0)               # trailing, toe still down
+SWING = ([0, -1, -2, -2, -2, -2, -1, -1, 0, 0], 2)         # passing: knee forward, foot tucked up under it
+SWREACH = ([0, -1, -1, -1, -2, -2, -2, -2, -2, -2], 1)    # swinging out to the next heel strike
+
+
+def leg_rows(kind, pose_, _unused=None):
+    """Rows 34..45 for one leg: {row: (col_start, text)}; 'A' = near leg (cols 5-7, toe at the left), 'B' = far leg (cols 11-13). The foot hangs from the shaft's LAST row, so it can never float off it."""
+    offs, lift = pose_
     x0 = 5 if kind == 'A' else 11
-    body_end = FOOT - 1 - lift                         # last shaft row
+    last = FOOT - 1 - lift
     out = {}
-    span = max(1, body_end - TOP + 1)
-    for r in range(TOP, body_end + 1):
-        sh = int(round(dx * (r - TOP + 1) / (span + 1)))
-        out[r] = (x0 + sh, 'fdd')
-    sh = dx
-    fx = x0 - 2 + sh if kind == 'A' else x0 + sh - 1
+    for r in range(TOP, last + 1):
+        out[r] = (x0 + offs[r - TOP], 'fdd')
+    ox = offs[last - TOP]
+    fx = x0 + ox - 2 if kind == 'A' else x0 + ox - 1
     t1, t2 = ('lllll', 'llll') if kind == 'A' else ('lll', 'lll')
-    out[FOOT - lift] = (fx, t1)
-    out[FOOT + 1 - lift] = (fx, t2)
+    out[last + 1] = (fx, t1)
+    out[last + 2] = (fx, t2)
     return out
 
 
@@ -31,8 +40,8 @@ def pose(base, a, b, bob):
     g = [list(r) for r in rows]
     for r in range(TOP, len(g)):
         g[r] = ['.'] * len(g[0])
-    for kind, (dx, lift) in (('B', b), ('A', a)):         # the near leg (A) is drawn last
-        for r, (c, txt) in leg_rows(kind, dx, lift).items():
+    for kind, lp in (('B', b), ('A', a)):                  # the near leg (A) is drawn last
+        for r, (c, txt) in leg_rows(kind, lp).items():
             for i, ch in enumerate(txt):
                 if 0 <= c + i < len(g[r]):
                     g[r][c + i] = ch
@@ -42,14 +51,14 @@ def pose(base, a, b, bob):
 def walk_grids():
     base = J.refined()
     #            leg A (dx, lift)  leg B (dx, lift)  bob
-    seq = [((-2, 0), (2, 0), True),      # contact: A reaches forward (left), B trails
-           ((-1, 0), (1, 1), True),      # down: weight on A, B's heel lifts
-           ((0, 0), (-1, 2), False),     # passing: B swings through
-           ((1, 0), (-2, 1), False),     # up: A pushes back, B reaches
-           ((2, 0), (-2, 0), True),      # contact, other foot
-           ((1, 1), (-1, 0), True),
-           ((-1, 2), (0, 0), False),
-           ((-2, 1), (1, 0), False)]
+    seq = [(REACH, TRAIL, True),            # contact: the near leg's heel strikes, the far leg trails
+           (FWD, PUSH, True),               # down: weight over the near leg, the far heel rising
+           (MID, SWING, False),             # passing: the far knee swings through
+           (PUSH, SWREACH, False),          # up: near leg pushes off, the far leg reaches
+           (TRAIL, REACH, True),            # contact, other foot
+           (PUSH, FWD, True),
+           (SWING, MID, False),
+           (SWREACH, PUSH, False)]
     return [pose(base, a, b, bob) for a, b, bob in seq]
 
 
