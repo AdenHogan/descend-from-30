@@ -130,8 +130,8 @@ def _build_coat_rows():
             row[14] = 'f'
             row[15], row[16] = 'a', 'a'
             row[17] = 'f' if 22 <= r <= 26 else 'a'                  # a soft shade down the back edge from the elbow
-            if r in (27, 28):
-                row[15] = row[16] = row[17] = 'c'                    # the cuff: the sleeve's own width, directly above the hand
+            if r == 28:
+                row[15] = row[16] = row[17] = 'f'                    # the cuff: ONE thin shade line at the wrist, not a dark block (the brown block over the hand read as a bleed)
         rows[r] = ''.join(row)
     # the pocket flap on the right front with the fold it throws
     for r, cols in ((25, (11, 12)),):                                 # the pocket: one clean dark mouth line on the right front
@@ -147,14 +147,14 @@ def _build_coat_rows():
     for r in (29, 30, 31, 32):
         row = list(rows[r])
         row[4] = row[5] = 'c'
-        for c in range(10, 14):
+        for c in range(10, 13):                                       # (cols 10-12 only: col 13 stays clear, so the hem's brown never touches the hand)
             row[c] = 'c'
         for c, ch in zip(range(6, 10), 'QKKQ'):
             row[c] = ch
         rows[r] = ''.join(row)
     row = list(rows[33])
     row[4] = row[5] = 'd'
-    for c in range(10, 14):
+    for c in range(10, 13):
         row[c] = 'd'
     for c, ch in zip(range(6, 10), 'QKKQ'):
         row[c] = ch
