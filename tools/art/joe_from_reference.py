@@ -193,6 +193,18 @@ def coat_version(base):
     shin = 36                                              # a straight run of the lower leg (it was row 39 before the cut)
     g = g[:shin] + [g[shin]] * 3 + g[shin:]
     assert len(g) == h, (len(g), h)
+    # THE CROTCH (owner 2026-12-03: "legs that end in belt: put some crotch in there"): under the belt the jeans are one piece for three rows (the hips, a centre seam), the legs part at a single-pixel
+    # crotch point whose inner edges are shaded dark, and the gap widens to the stance below it.
+    crotch = {
+        32: "....UUUUUWUUUV......",
+        33: "....UUUUUWUUVV......",
+        34: ".....UUUUWUUUV......",
+        35: ".....UUVW.WUVV......",
+        36: ".....UVV...UVV......",
+    }
+    for r, v in crotch.items():
+        assert len(v) == 20, (r, len(v), v)
+        g[r] = v
     return g
 
 
