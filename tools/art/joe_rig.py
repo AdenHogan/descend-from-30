@@ -54,7 +54,7 @@ def parts_of(rows):
                 elif c <= er:
                     p = 6
                 else:
-                    p = 9 if (ch == 'g' and r <= 29) else 11
+                    p = 11                          # the dark edge of the coat running down beside the hem is the COAT, not the sleeve
             elif r == 31:
                 p = 12
             elif r <= 33:
