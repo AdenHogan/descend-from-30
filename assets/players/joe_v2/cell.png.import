@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://po6b0axqr2cd"
-path="res://.godot/imported/breach_door_ingame.png-00d74ec3ce84aa127adb22bd0f62119d.ctex"
+uid="uid://cb43vfk64dp5q"
+path="res://.godot/imported/cell.png-391a53729f8c2ebc5a6058fc04c97876.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/art_reference/breach_door_ingame.png"
-dest_files=["res://.godot/imported/breach_door_ingame.png-00d74ec3ce84aa127adb22bd0f62119d.ctex"]
+source_file="res://assets/players/joe_v2/cell.png"
+dest_files=["res://.godot/imported/cell.png-391a53729f8c2ebc5a6058fc04c97876.ctex"]
 
 [params]
 

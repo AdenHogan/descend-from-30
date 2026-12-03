@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c7yxpgsh1g4d8"
-path="res://.godot/imported/stairwell.png-4dcbb2ae8ee5d8b0a3295bab639711a9.ctex"
+uid="uid://bvralo052vtat"
+path="res://.godot/imported/idle.png-dbdc0e1b21508d5b5c13ef20ef6ca276.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/art_reference/stairwell.png"
-dest_files=["res://.godot/imported/stairwell.png-4dcbb2ae8ee5d8b0a3295bab639711a9.ctex"]
+source_file="res://assets/players/joe_v2/idle.png"
+dest_files=["res://.godot/imported/idle.png-dbdc0e1b21508d5b5c13ef20ef6ca276.ctex"]
 
 [params]
 

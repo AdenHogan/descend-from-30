@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://coqfgp12uqwhh"
-path="res://.godot/imported/scavenge_node_preview.png-91b649a2f9b45fe04673b8c98a240100.ctex"
+uid="uid://cpb8y027dqv3n"
+path="res://.godot/imported/idle_preview.png-ff874f7ed184008339c12028b9cf43cd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/art_reference/scavenge_node_preview.png"
-dest_files=["res://.godot/imported/scavenge_node_preview.png-91b649a2f9b45fe04673b8c98a240100.ctex"]
+source_file="res://assets/players/joe_v2/idle_preview.png"
+dest_files=["res://.godot/imported/idle_preview.png-ff874f7ed184008339c12028b9cf43cd.ctex"]
 
 [params]
 

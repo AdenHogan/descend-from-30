@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://det7yscnejjnn"
-path="res://.godot/imported/health_stages.png-529a2249ac24f674cbd185aac9073160.ctex"
+uid="uid://bcddblxj2j534"
+path="res://.godot/imported/native_left.png-6ddf30324cb4f49aef95385ba9381485.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/art_reference/health_stages.png"
-dest_files=["res://.godot/imported/health_stages.png-529a2249ac24f674cbd185aac9073160.ctex"]
+source_file="res://assets/players/joe_v2/native_left.png"
+dest_files=["res://.godot/imported/native_left.png-6ddf30324cb4f49aef95385ba9381485.ctex"]
 
 [params]
 

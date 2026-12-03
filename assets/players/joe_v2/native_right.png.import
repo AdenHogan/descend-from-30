@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ghwrtocvy078"
-path="res://.godot/imported/foreground_dead.png-d90985ee7b03d1d643ee1f81f706b3c9.ctex"
+uid="uid://b44s1ks8jj1t"
+path="res://.godot/imported/native_right.png-e2ffdedc1410bb86e696066aa7b12a71.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/art_reference/foreground_dead.png"
-dest_files=["res://.godot/imported/foreground_dead.png-d90985ee7b03d1d643ee1f81f706b3c9.ctex"]
+source_file="res://assets/players/joe_v2/native_right.png"
+dest_files=["res://.godot/imported/native_right.png-e2ffdedc1410bb86e696066aa7b12a71.ctex"]
 
 [params]
 

@@ -2713,3 +2713,17 @@ Owner, over several messages: the crouch "looks like the player has a massive as
 - **Hand-authored frames, a PROTOTYPE** (`tools/art/hand_amina.py`, not used by the game): one standing frame of Amina as an explicit 22 x 40 pixel map in the reference's construction, shown to the owner next to the reference. Awaiting his word on the look before drawing the walk / crouch / run / swings and the other three as variants (the strip loader writes a strip only if missing unless `--regen`, so hand-drawn strips slot in).
 - **Not done:** the run still needs work (the owner: "Forrest Gump with leg braces"); the players still wear the old rig's silhouette (tracksuit-like Vivianne); the other enemies' attacks / looks beyond the spitter; the walk is still a quick scurry at 150 px/s on 11.2 px legs.
 - Verified: 28 targeted suites (player_rig, pack, backpack, torch, roll, stair, stealth, motion, character, depth_move, enemy*, flyer, opening, title, attack_input, gun_combat, can_throw, softlock, breach and the art audits); `pack_test` failed once inside that parallel run and passed three times on its own and through the gate runner (a flake under load). NOT run: the full gate (no runtime script changed in this round).
+
+## Round 50k (2026-12-03): Joe in the owner's reference style — the first hand-authored sprite
+After the procedural rigs were rejected (twice, see 50i / 50j), the owner's own reference image (a 20 x 45 native pixel grid, 13 colours) was extracted exactly and EDITED rather than redrawn: Joe's hair and skin from his portrait,
+a slimmer torso, jeans shaded by the reference's own leg logic, then a coat (open to a belt, a pale grey undershirt, lapels, a pocket, a stepped sleeve line, a real hand, a hem over the belt that flares past the hips,
+a blocky crotch, a slight diagonal at both hips), over many rounds of the owner's pixel-level notes. The owner then made his own edit (read back exactly: `tools/art/joe_owner_edit.json`) and it was cleaned pixel by pixel
+(`tools/art/joe_clean.py`: four stray / inconsistent pixels, the crotch, the hem, the hand's gap; every change is listed with its reason).
+- **Quality check** (run on the final grid): 18 x 46, exactly the 20 palette colours (all used), ONE connected piece (506 px), no enclosed transparent holes, every isolated pixel intentional (buttons, belt sides, highlights,
+  crotch marks, the hand's shadow cell), the two legs identical, two one-pixel notches beside the neck (jaw -> collar; left on purpose).
+- **Sprite sheet** (`tools/art/joe_sheet.py` -> `assets/players/joe_v2/`, documented in `docs/JOE_SPRITE.md`): native left / right, the 108 x 108 game cell (x2, hips on column 54, boots on row 107), a first 8-frame IDLE
+  (up x3, up + blink, down x4: the head / torso / hem sink one native pixel over fixed legs; the blink is the eyes' top row closing), a palette file and a timing file.
+- **The game does NOT use it yet** (`assets/players/joe/` untouched). **Measured: at x2 the new Joe is 92 px tall in the cell, the current Joe 67 px (37 % taller)**: the collision shape, camera and door / enemy proportions
+  were tuned to 67, so the size is the owner's decision before anything is wired in; x1 is too small, x1.5 matches the height but gives uneven pixels.
+- `docs/art_reference/` now has a `.gdignore` (the owner-facing review images are not game assets).
+- Verified: `player_rig_test` and `anim_consistency` still pass (the new files are not referenced by any script). NOT run: the full gate (no runtime script changed).

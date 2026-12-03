@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djpb8um2mbqx5"
-path="res://.godot/imported/fixtures.png-7037330e3d6a360fc44d70c1097dcf27.ctex"
+uid="uid://yh2qq0vfhhse"
+path="res://.godot/imported/idle_native.png-98b0569980ea42fca746f9dfa7e17002.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/art_reference/fixtures.png"
-dest_files=["res://.godot/imported/fixtures.png-7037330e3d6a360fc44d70c1097dcf27.ctex"]
+source_file="res://assets/players/joe_v2/idle_native.png"
+dest_files=["res://.godot/imported/idle_native.png-98b0569980ea42fca746f9dfa7e17002.ctex"]
 
 [params]
 

@@ -1,0 +1,34 @@
+{
+ "frames": [
+  "up",
+  "up",
+  "up",
+  "up_blink",
+  "down",
+  "down",
+  "down",
+  "down"
+ ],
+ "native_size": [
+  18,
+  46
+ ],
+ "cell": [
+  108,
+  108
+ ],
+ "scale": 2,
+ "hip_column": 54,
+ "facing": "right",
+ "suggested_ms": [
+  330,
+  330,
+  330,
+  130,
+  330,
+  330,
+  330,
+  330
+ ],
+ "note": "up = standing; down = head, torso and hem one native pixel lower over fixed legs; up_blink = the eyes closed to a line. 8 frames, ~2.4 s per cycle."
+}
