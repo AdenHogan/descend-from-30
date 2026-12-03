@@ -2727,3 +2727,6 @@ a blocky crotch, a slight diagonal at both hips), over many rounds of the owner'
   is written at **x1.5: 69 px tall (the old is 67)**, at the cost of pixel blocks that alternate 1 and 2 px (as the rest of the game's art does). It is wider (27 px against 21: the coat and both arms show).
 - `docs/art_reference/` now has a `.gdignore` (the owner-facing review images are not game assets).
 - Verified: `player_rig_test` and `anim_consistency` still pass (the new files are not referenced by any script). NOT run: the full gate (no runtime script changed).
+- **Colours** (owner: "adjust the colours"): the sheet is now written in Joe's PORTRAIT colours (`joe_clean.PALETTES['portrait']`: an olive-brown coat, a warm brown knit, a brown hem band; sampled from his AI temp portrait), the same pixels
+  and shading as the approved mustard / grey test version (`joe_sheet.py reference` still writes that). Checked in the real corridor with the new `newjoe` capture step: the olive coat contrasts with the dark wood and the tan / red doors,
+  where the mustard one nearly matched the tan doors. Hair, skin, jeans, belt and boots unchanged.

@@ -11,7 +11,7 @@ Builds, from the finished grid (`joe_clean.refined()`), every file an animation 
   palette.hex        the 20 colours, one hex per line, in the grid's letter order
   idle.json          the frame order and suggested timing
 
-    python3 tools/art/joe_sheet.py            writes assets/players/joe_v2/ (NOT the files the game loads: assets/players/joe/)
+    python3 tools/art/joe_sheet.py [portrait|reference]   writes assets/players/joe_v2/ (NOT the files the game loads: assets/players/joe/); default = Joe's portrait colours
 
 THE IDLE (first try): the head, torso and hem sink ONE native pixel (1-2 px in the cell) over the fixed pelvis and legs for the exhale and come back for the inhale; the blink is the eyes' top row
 closing (a thin line) on one frame. The cycle is 8 frames: 4 up (the last blinks), 4 down."""
@@ -105,7 +105,8 @@ def strip(frames, w, h):
     return s
 
 
-def write_all():
+def write_all(palette='portrait'):
+    J.use_palette(palette)                                   # 'portrait' (Joe's real colours: the default) or 'reference' (the mustard / grey test colours)
     os.makedirs(OUT, exist_ok=True)
     rows = J.refined()
     nl = native(rows)
@@ -136,5 +137,5 @@ def write_all():
 
 
 if __name__ == '__main__':
-    out, n = write_all()
+    out, n = write_all(sys.argv[1] if len(sys.argv) > 1 else 'portrait')
     print("wrote %d idle frames and the stills to %s" % (n, out))

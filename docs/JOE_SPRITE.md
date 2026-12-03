@@ -19,6 +19,22 @@ edited it himself, then it was cleaned pixel by pixel (see `tools/art/joe_clean.
 | `palette.hex` | the 20 colours, one hex per line (grid-letter order a-t) | any pixel tool |
 | `idle.json` | frame order + suggested timing | the engine / a tool |
 
+## Colours (owner 2026-12-03: "adjust the colours")
+
+The sheet is now in **Joe's real colours from his AI temp portrait** (`assets/Health_Bar/blond_man - 1 - Healthy.png`: an olive-brown jacket over a warm brown knit); the mustard coat and grey undershirt were the reference's colours, kept
+for the test and still available (`python3 tools/art/joe_sheet.py reference`). ONLY the coat and the undershirt changed: every pixel and every shading step is the same.
+
+| tone | was (reference) | now (portrait) |
+|---|---|---|
+| coat | `bd955d` mustard | `76683a` olive |
+| coat folds / lapels / seams | `9c6d49` | `584c2a` |
+| deep: far sleeve, hem underside | `6b522e` | `3c321c` |
+| hem band | `7d4a36` | `5c4028` warm brown |
+| undershirt | `9ca2aa` grey | `885838` knit brown |
+| undershirt shade / rib light | `6a707c` / `c4cad0` | `643e28` / `ac7c56` |
+
+In the corridor the olive coat stands out against the dark wood panelling and the tan and red doors (the mustard one nearly matched the tan doors).
+
 ## The spec an animator must keep
 
 - **Native size 18 x 46**, one pixel = one pixel (no anti-aliasing, no sub-pixel moves, no blur): everything is whole pixels.

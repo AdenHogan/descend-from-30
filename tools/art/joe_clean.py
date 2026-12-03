@@ -16,6 +16,26 @@ PAL = {k: tuple(v) for k, v in SRC['pal'].items()}
 PAL['.'] = None
 ROWS = list(SRC['rows'])
 
+# PALETTES. `reference` is the owner's edit exactly (the reference's mustard coat, a grey undershirt). `portrait` is Joe's real colours from his AI temp portrait (assets/Health_Bar/blond_man - 1 - Healthy.png): an olive-brown
+# jacket (sampled #685828, lights #988858, lining #382818) over a warm brown knit (#885838, shade #784828). ONLY the coat and the undershirt change; every pixel and every shading step is the same, the hair, skin, jeans,
+# belt, buckle and boots are untouched (owner 2026-12-03: "It looks fantastic. Yes. Adjust the colours").
+PORTRAIT_OVERRIDES = {
+    'a': (118, 104, 58),     # the coat: olive (was the reference's mustard 190,149,93)
+    'b': (88, 76, 42),       # its folds, lapels, seams, pocket, outer edge shade
+    'g': (60, 50, 28),       # the deep tone: the far sleeve, the hem's underside, the shadow behind the hand
+    'j': (92, 64, 40),       # the hem band: a warm brown (the lining's colour), distinct from the olive above and the deep tone below
+    'h': (136, 88, 56),      # the undershirt: the knit's brown (was grey 156,162,170)
+    'e': (100, 62, 40),      # its shade
+    'r': (172, 124, 86),     # its rib / button highlights
+}
+PALETTES = {'reference': dict(PAL), 'portrait': {**PAL, **{k: v for k, v in PORTRAIT_OVERRIDES.items()}}}
+
+
+def use_palette(name):
+    """Switch the module's palette (`render` and the sheet writer read it)."""
+    PAL.clear()
+    PAL.update(PALETTES[name])
+
 # (row, col, new letter, why)
 CLEANUP = [
     (31, 14, '.', "a coat-fold pixel hanging off the end of the belt (the thin brown sliver right of the hem)"),
