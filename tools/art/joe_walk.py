@@ -57,6 +57,7 @@ def interp(d, y):
             return d[a] * (1 - t) + d[b] * t
 
 
+SEAT_TOP, SEAT_BOT = 34, 37     # the jeans' seat: solid between the legs, crotch point on the last row
 KEEP = 36                   # rows above this are the BASE's own (pelvis, crotch, seat: owner 2026-12-03 "he loses his crotch and ass of the jeans"); the swing is applied from here down
 BASE_COL = {'A': 5, 'B': 11}      # the standing legs' first column (the base grid, unpadded)
 
@@ -108,6 +109,20 @@ def pose(base, f, bob_n):
             for i, ch in enumerate(txt):
                 if 0 <= c + i < W:
                     g[r][c + i] = ch
+    # THE SEAT AND CROTCH (owner 2026-12-03: "no ass or crotch, it's still just leg straight to body"): rows SEAT_TOP..SEAT_BOT are filled solid between the legs' outer edges (the jeans' seat), and the crotch's point is the shade
+    # 'q' on the row below, between the legs: they diverge from there.
+    for r in range(SEAT_TOP, SEAT_BOT + 1):
+        cols = [c for c in range(W) if g[r][c] in 'fdq']
+        if cols:
+            for c in range(min(cols), max(cols) + 1):
+                if g[r][c] == '.':
+                    g[r][c] = 'd' if c > (min(cols) + max(cols)) // 2 else 'f'
+    r = SEAT_BOT
+    cols = [c for c in range(W) if g[r][c] in 'fdq']
+    if cols:
+        mid = (min(cols) + max(cols)) // 2
+        for c in (mid - 1, mid, mid + 1):
+            g[r][c] = 'q'
     return [''.join(r) for r in g]
 
 
