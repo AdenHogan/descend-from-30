@@ -11,6 +11,11 @@ extends RefCounted
 const EnemyFeet := preload("res://scripts/enemy_feet.gd")
 const DIR := "res://assets/players/"
 const KEYS := {"blond_man": "joe", "blond_woman": "vivianne", "bald_man": "alex", "dark_woman": "amina"}
+## THE HAND-DRAWN JOE, UNDER TEST (owner 2026-12-03: "let's test it"): Joe's art is the new hand-drawn sprite in assets/players/joe_v2/ (tools/art/joe_sheet.py, docs/JOE_SPRITE.md): the 8-frame idle plays, and EVERY OTHER
+## animation keeps its name, loop flag, speed and exact DURATION but shows the new standing frame (no walk / swing / hurt art has been drawn yet), so no timer or animation_finished wait changes. Set this to false to
+## go back to the procedural Joe; the tests that assert on the procedural rig turn it off themselves.
+static var hand_drawn_joe: bool = true
+const HAND_DRAWN_DIR := "res://assets/players/joe_v2/"
 
 
 static func key_for(character: String) -> String:
@@ -28,6 +33,8 @@ static func apply(player: Node, spr: AnimatedSprite2D, character: String) -> boo
 	var frames: SpriteFrames = load(DIR + key + "_frames.tres")
 	if frames == null:
 		return false
+	if hand_drawn_joe and key == "joe":
+		frames = _hand_drawn_joe_frames(frames)
 	var cell := Vector2(float(meta["cell"][0]), float(meta["cell"][1]))
 	spr.sprite_frames = frames
 	spr.scale = Vector2.ONE
@@ -36,6 +43,32 @@ static func apply(player: Node, spr: AnimatedSprite2D, character: String) -> boo
 	spr.position = Vector2(0.0, EnemyFeet.collision_bottom(player) - EnemyFeet.PLAYER_DRAWN_ABOVE_COLLISION - cell.y * 0.5)
 	spr.play("idle")
 	return true
+
+
+## Joe's SpriteFrames from the hand-drawn sheet, with the procedural Joe's animation NAMES, loop flags, speeds and total durations kept (every other animation repeats the standing frame once per old frame, so counts and durations match).
+static func _hand_drawn_joe_frames(old: SpriteFrames) -> SpriteFrames:
+	var idle_tex: Texture2D = load(HAND_DRAWN_DIR + "idle.png")
+	var still_tex: Texture2D = load(HAND_DRAWN_DIR + "cell.png")
+	if idle_tex == null or still_tex == null:
+		return old                                              # (never a dead end: no new art, the old Joe)
+	var sf := SpriteFrames.new()
+	if sf.has_animation("default"):
+		sf.remove_animation("default")
+	for anim in old.get_animation_names():
+		sf.add_animation(anim)
+		sf.set_animation_loop(anim, old.get_animation_loop(anim))
+		sf.set_animation_speed(anim, old.get_animation_speed(anim))
+		if anim == "idle":
+			sf.set_animation_speed(anim, 3.0)                   # 3 fps: a frame is 333 ms, the blink frame (x0.4) 133 ms; the cycle is ~2.4 s
+			for i in range(8):
+				var at := AtlasTexture.new()
+				at.atlas = idle_tex
+				at.region = Rect2(i * 108, 0, 108, 108)
+				sf.add_frame(anim, at, 0.4 if i == 3 else 1.0)
+		else:                                                   # the standing frame once per old frame: the same frame COUNT (scripts and tests read count / speed) and the same total duration
+			for i in range(maxi(old.get_frame_count(anim), 1)):
+				sf.add_frame(anim, still_tex, old.get_frame_duration(anim, i) if old.get_frame_count(anim) > 0 else 1.0)
+	return sf
 
 
 static var _gait_speed: Dictionary = {}

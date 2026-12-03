@@ -457,6 +457,10 @@ func _do(step: String) -> void:
 				spr_n.sprite_frames = sf_n
 				spr_n.play("idle")
 			await _frames(1)
+		"handjoe":
+			# handjoe:<on|off> — switch PlayerRig.hand_drawn_joe (the hand-drawn Joe, on by default) BEFORE the scene that spawns the player, to compare it with the procedural Joe in the same sequence
+			PlayerRig.hand_drawn_joe = not (p.size() > 1 and p[1] == "off")
+			await _frames(1)
 		"hideplayer":
 			# hideplayer — the player's sprite is not drawn (to lay a mock-up of another figure over the real scene)
 			var pl_h = _player()

@@ -23,6 +23,7 @@ func check(cond: bool, label: String) -> void:
 
 
 func _ready() -> void:
+	PlayerRig.hand_drawn_joe = false                         # this suite is about the PROCEDURAL rig; tests/hand_drawn_joe_test.gd covers the hand-drawn Joe
 	print("=== player rig test ===")
 	var old_frames: SpriteFrames = (load("res://scenes/player.tscn").instantiate() as Node).get_node("AnimatedSprite2D").sprite_frames
 	for character in ["blond_man", "blond_woman", "bald_man", "dark_woman"]:

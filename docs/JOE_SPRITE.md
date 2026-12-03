@@ -49,13 +49,22 @@ In the corridor the olive coat stands out against the dark wood panelling and th
 8 frames, suggested 330 ms each (130 ms for the blink) = ~2.4 s a cycle: `up, up, up, up_blink, down, down, down, down`. *Down* = the head, torso and hem sink ONE native pixel (2 px in the cell) over the fixed pelvis
 and legs, the belt and the hem's flare overlapping the top of the jeans; *blink* = the eyes' top row closes to skin, leaving a thin line. Subtle on purpose ("a slight move up and down with blinking").
 
+## In the game (owner 2026-12-03: "let's test it")
+
+`PlayerRig.hand_drawn_joe` (`scripts/player_rig.gd`, **true by default**) builds Joe's SpriteFrames from this sheet when the game loads him: the 8-frame idle plays, and every OTHER animation keeps the procedural Joe's name, loop flag, speed,
+frame count and per-frame durations but shows the standing frame (no walk / run / crouch / swing / hurt / death art is drawn yet), so no script timer or `animation_finished` wait changes. Joe is the opening character of a
+new game with the tutorial on. Set the flag to `false` to get the procedural Joe back. Tested by `tests/hand_drawn_joe_test.gd` (names, counts, loops, speeds, durations, the same feet line, the other three untouched); `player_rig_test`
+turns the flag off (it is about the procedural rig). Capture steps: `handjoe:off|on`, `newjoe`.
+
+**Seen in the real game** (xvfb captures, the hallway): the scale matches the old Joe, the feet are on the carpet line, the olive coat reads against the wood and the doors, the idle bobs and blinks, and he flips to face left when walking left (real key input).
+**He slides when he walks** and his swings / hurt / death do not animate: that is the standing frame by design until those frames exist.
+
 ## What is NOT done / decisions for the owner
 
 1. **Size (decided by the owner, 2026-12-03: "we can't have it bigger, it's already kind of big in game").** The sheet is written at **x1.5**: the sprite is **69 px tall in the cell; the current in-game Joe is 67 px**
    (measured), so the height is unchanged to within 2 px. (x2 would have been 92 px, 37 % taller; x1 is 46 px, too small.) The trade: x1.5 is a non-integer scale, so the pixel blocks alternate 1 and 2 px wide
    (a few fine details such as the leg highlights are a hair uneven) — the same way the rest of the game's art is drawn (the old rig draws a design pixel at 1.5 px). It is also **wider**: 27 px against the old 21,
    because the coat and both arms are visible; the collision shape is separate from the sprite, but it is worth a look in the game.
-2. **Not wired into the game.** `assets/players/joe/idle.png` (what the game loads) is untouched, so nothing in-game changed. Wiring only the idle in would put a 92 px hand-drawn Joe's idle next to the
-   old 67 px procedural Joe's walk: every animation (walk, run, crouch, swings, hurt, death...) needs drawing in this style first.
+2. **Wired in as a test, not finished.** See above: only the idle is hand-drawn; every other animation shows the standing frame. Every animation (walk, run, crouch, swings, hurt, death...) needs drawing in this style.
 3. **Only Joe**, only standing and idle. The other three characters would be variants of this build (their own hair, skin and clothes).
 4. The far hand, the leg flare at the left boot and the left boot being wider than the right come straight from the reference and were left as drawn.
