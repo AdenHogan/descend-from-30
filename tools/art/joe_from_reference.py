@@ -25,8 +25,8 @@ def pad(s, n=20):
 # ---- the head: short swept hair (the reference's long hair removed), the SAME face: white-ish stripe flanked by two black block eyes at the same place
 HEAD = [
     "....HGGGGG..........",
-    "...HGGYYYGGG........",
-    "...HGYYYYYYGGG......",
+    "...HGGGYYGGG.......",
+    "...HGGYYYGGGG......",
     "...HGGjjGGGGYY......",
     "...HGGjjGGGGYY......",
     "...HlljjllGGYYY.....",
@@ -105,15 +105,16 @@ def _build_coat_rows():
     rows[11] = "......nnnn.........."                                   # the NECK: bare skin, four wide, shadowed under the jaw
     rows[12] = "....ffmmmmff........"                                   # ...with the coat's collar standing either side of it (and no shoulder block behind: that was the hump)
     rows[13] = "...ffQKKKKQff......."                                   # the shirt's neckband at the base of the neck, the shoulders just starting (both sides at the same height)
-    rows[14] = "..ddafQKKQfaaaaa...."                                   # the shoulders slope away from the neck, the far side and the near side alike
-    top = {15: "..daafQKQfaaafafaaa.", 16: "..daafQKQfaaafafaaa.", 17: "..daafQRQfaaafafaaa.", 18: "..ddafQKQfaaafafaa..", 19: "..ddafQKQfaaafafaa..", 20: "..ddafQKQfaaafafaa.."}
+    rows[14] = "..ddafQKKQfaaaaaa..."                                   # the shoulders slope away from the neck, the far side and the near side alike
+    # the near sleeve: four wide from the shoulder to the cuff, its inner edge shaded where it meets the coat, NO crease lines down it (they read as a brown spike)
+    top = {15: "..daafQKQfaaafaaaa..", 16: "..daafQKQfaaafaaaa..", 17: "..daafQRQfaaafaaaa..", 18: "..ddafQKQfaaafaaaa..", 19: "..ddafQKQfaaafaaaa..", 20: "..ddafQKQfaaafaaaa.."}
     rows.update(top)
     far = {21: '..dd', 22: '.ddd', 23: '.ddd', 24: '.ddd', 25: 'mddc', 26: 'mddc', 27: 'mmdc', 28: 'mmdd', 29: '..dd', 30: '...d', 31: '...d', 32: '...d', 33: '....'}
     for r in range(21, 34):
         row = ['.'] * 20
         for i, ch in enumerate(far[r]):
             row[i] = ch
-        row[4] = 'f' if 22 <= r <= 28 else 'a'                        # the front panel of the coat, its outer shade
+        row[4] = 'f' if 27 <= r <= 28 else 'a'                        # the front panel of the coat: coat colour, a little shade only where it meets the hem
         row[5] = 'f'                                                 # the inner edge of the left lapel / front
         for c, ch in zip(range(6, 10), 'QKKQ'):
             row[c] = ch                                              # the undershirt, open all the way down, a column wider than at the chest (the coat flares)
@@ -123,15 +124,19 @@ def _build_coat_rows():
         row[11] = row[12] = 'a'
         row[13] = 'f'                                                # the near sleeve's inner edge
         if r <= 26:
-            row[14], row[15], row[16] = 'a', 'f', 'a'                # the sleeve, its crease
+            row[14], row[15], row[16], row[17] = 'a', 'a', 'a', ('f' if r >= 22 else 'a')     # the sleeve, four wide; a soft shade down its back edge from the elbow (roundness, not a crease)
         elif r in (27, 28):
-            row[14] = row[15] = row[16] = 'c'                        # the cuff
+            row[14] = row[15] = row[16] = row[17] = 'c'              # the cuff: the sleeve's own width, directly above the hand
         rows[r] = ''.join(row)
     # the pocket flap on the right front with the fold it throws
-    for r, cols in ((24, (11, 12)), (25, (11, 12)), (26, (11,))):
+    for r, cols in ((25, (11, 12)),):                                 # the pocket: one clean dark mouth line on the right front
         row = list(rows[r])
         for c in cols:
             row[c] = 'f'
+        rows[r] = ''.join(row)
+    for r in (24, 26):                                                 # (and nothing round it: the old cluster read as a stain)
+        row = list(rows[r])
+        row[11] = row[12] = 'a'
         rows[r] = ''.join(row)
     # the hem: each front panel has its own band with a gap between them (the shirt shows through), the underside a shade darker
     for r in (29, 30, 31, 32):
@@ -150,11 +155,11 @@ def _build_coat_rows():
         row[c] = ch
     rows[33] = ''.join(row)
     # the hand (thumb forward, fingers shaded) under the cuff
-    for r, hand in ((29, ".jjm"), (30, "jjjm"), (31, ".jjm"), (32, ".mm.")):
+    for r, hand in ((29, ".jjm"), (30, "jjjm"), (31, ".jjm"), (32, ".mm.")):          # hangs from the cuff (cols 14-17): the thumb forward (left), the fingers shaded on the far side
         row = list(rows[r])
         for i, ch in enumerate(hand):
             if ch != '.':
-                row[15 + i] = ch
+                row[14 + i] = ch
         rows[r] = ''.join(row)
     # the belt with its buckle (the shirt is tucked in), jeans below
     rows[34] = "....BBBZZBBBBB......"
