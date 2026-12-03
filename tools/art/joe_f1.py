@@ -34,7 +34,7 @@ def build(foot_forward):
     for r in range(26, 30):
         for c in range(P + 0, P + 4):
             g[r][c] = '.'
-    for r in range(12, 32):
+    for r in range(12, 36):                   # rows 12-31 the coat + belt, rows 32-35 the jeans' seat and crotch (they hang from the belt: they go with it); the legs from row 36 stay
         row = g[r]
         for c in range(len(row) - 2, -1, -1):
             row[c + 1] = row[c]
