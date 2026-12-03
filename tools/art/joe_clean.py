@@ -45,6 +45,11 @@ CROTCH = {
 # (owner 2026-12-03: "bottom left should go one pixel to the left; the top should now be two, above and in between the bottom left and right dark blues. Don't make them angled: it makes the shading look like a dick." The
 # marks are a level arch now - two over, one either side beneath - never a diagonal V.)
 
+# BEHIND THE HAND (owner 2026-12-03: "behind the hand there is a grey space... a bite taken out of the jacket. Fill that in. There is still a clear boundary: the arm, hand and jacket are not connected, so shade accordingly"): the three
+# empty cells in col 14 above and below the thumb take the hem's DARK underside tone, so the jacket runs on behind the hand, in the hand's shadow, and the skin against it keeps the boundary clear.
+BEHIND_HAND = [(26, 14), (28, 14), (29, 14)]
+
+
 # THE HEM OVER THE BELT (owner 2026-12-03: "I would like the hem of the jacket to go over the belt a bit. It looks tucked in with how on the belt it is"): the two front panels' brown hem runs one row further down,
 # over the belt's ends, with its dark underside on the belt's row; the belt shows only between the panels (cols 6-9, where the shirt is), the buckle in the middle.
 HEM_OVER_BELT = {
@@ -59,6 +64,9 @@ def refined():
     for r, v in list(CROTCH.items()) + list(HEM_OVER_BELT.items()):
         assert len(v) == len(g[r]), (r, len(v), len(g[r]))
         g[r] = v
+    for r, c in BEHIND_HAND:
+        assert g[r][c] == '.', (r, c, g[r][c])
+        g[r] = g[r][:c] + 'g' + g[r][c + 1:]
     return g
 
 
