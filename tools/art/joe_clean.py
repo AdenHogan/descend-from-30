@@ -48,9 +48,10 @@ CROTCH = {
 # THE HEM OVER THE BELT (owner 2026-12-03: "I would like the hem of the jacket to go over the belt a bit. It looks tucked in with how on the belt it is"): the two front panels' brown hem runs one row further down,
 # over the belt's ends, with its dark underside on the belt's row; the belt shows only between the panels (cols 6-9, where the shirt is), the buckle in the middle.
 HEM_OVER_BELT = {
-    30: "....jjehhejjjj....",
-    31: "....ggossogggg....",
+    30: "...jjjehhejjjjj...",                  # the hem FLARES one pixel past the hips on both sides (cols 3 and 14; the hips and belt are cols 4-13), so the jacket hangs OUTSIDE the jeans, not into them
+    31: "...gggossoggggg...",
 }
+# (owner 2026-12-03: "have the bottom left and right hems of the jacket stick out a little. It still looks like the jacket is tucked into the jeans")
 
 
 def refined():
