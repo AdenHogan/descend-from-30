@@ -105,9 +105,9 @@ def _build_coat_rows():
     rows[11] = "......nnnn.........."                                   # the NECK: bare skin, four wide, shadowed under the jaw
     rows[12] = "....ffmmmmff........"                                   # ...with the coat's collar standing either side of it (and no shoulder block behind: that was the hump)
     rows[13] = "...ffQKKKKQff......."                                   # the shirt's neckband at the base of the neck, the shoulders just starting (both sides at the same height)
-    rows[14] = "..ddafQKKQfaaaaaa..."                                   # the shoulders slope away from the neck, the far side and the near side alike
+    rows[14] = "..ddafQKKQfaaaaa...."                                   # the shoulders slope away from the neck, the far side and the near side alike
     # the near sleeve: four wide from the shoulder to the cuff, its inner edge shaded where it meets the coat, NO crease lines down it (they read as a brown spike)
-    top = {15: "..daafQKQfaaafaaaa..", 16: "..daafQKQfaaafaaaa..", 17: "..daafQRQfaaafaaaa..", 18: "..ddafQKQfaaafaaaa..", 19: "..ddafQKQfaaafaaaa..", 20: "..ddafQKQfaaafaaaa.."}
+    top = {15: "..daafQKQfaaafaaa...", 16: "..daafQKQfaaafaaa...", 17: "..daafQRQfaaafaaa...", 18: "..ddafQKQfaaafaaa...", 19: "..ddafQKQfaaafaaa...", 20: "..ddafQKQfaaafaaa..."}
     rows.update(top)
     far = {21: '..dd', 22: '.ddd', 23: '.ddd', 24: '.ddd', 25: 'mddc', 26: 'mddc', 27: 'mmdc', 28: 'mmdd', 29: '..dd', 30: '...d', 31: '...d', 32: '...d', 33: '....'}
     for r in range(21, 34):
@@ -122,11 +122,16 @@ def _build_coat_rows():
             row[7] = 'R'
         row[10] = 'f'                                                # the inner edge of the right front
         row[11] = row[12] = 'a'
-        row[13] = 'f'                                                # the near sleeve's inner edge
-        if r <= 26:
-            row[14], row[15], row[16], row[17] = 'a', 'a', 'a', ('f' if r >= 22 else 'a')     # the sleeve, four wide; a soft shade down its back edge from the elbow (roundness, not a crease)
-        elif r in (27, 28):
-            row[14] = row[15] = row[16] = row[17] = 'c'              # the cuff: the sleeve's own width, directly above the hand
+        # the near sleeve (owner 2026-12-03: "too bulky... the separation line is one straight line: make it go down a few pixels, then one to the right, like the template"): three wide, its inner edge
+        # (the dark line between arm and torso) running down at col 13 through row 20 and STEPPING one column right at row 21 (as the reference's does), the outer edge stepping with it, so the arm is a slim 3 px
+        # that angles back a little as it hangs: clearly slimmer than the far arm.
+        if r <= 28:
+            row[13] = 'a'
+            row[14] = 'f'
+            row[15], row[16] = 'a', 'a'
+            row[17] = 'f' if 22 <= r <= 26 else 'a'                  # a soft shade down the back edge from the elbow
+            if r in (27, 28):
+                row[15] = row[16] = row[17] = 'c'                    # the cuff: the sleeve's own width, directly above the hand
         rows[r] = ''.join(row)
     # the pocket flap on the right front with the fold it throws
     for r, cols in ((25, (11, 12)),):                                 # the pocket: one clean dark mouth line on the right front
