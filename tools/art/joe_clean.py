@@ -39,8 +39,8 @@ CLEANUP = [
 # the legs part at a ONE-pixel gap (row 34, with the dark inner edges), then the full three-pixel gap from row 35 on. His leg columns (5-7 and 11-13) and widths are untouched.
 CROTCH = {
     32: "....fffffffddd....",
-    33: "....ffffqqfddd....",                     # TWO dark pixels (cols 8-9) in a straight row, directly above and between the two below
-    34: ".....fdqf.qfdd....",                     # the bottom-left dark pixel (col 7: one left of its old col 8) and the bottom-right (col 10), level with each other; the one-pixel gap is col 9; the pixel at col 8 is the leg's MID tone (the highlight tone there was a bright speck between the dark marks)
+    33: ".....fffqqfddd....",                     # TWO dark pixels (cols 8-9) in a straight row, directly above the gap; the pelvis's lower-left pixel (col 4) is gone so the left hip steps down one pixel a row (diagonal), not in a two-row plateau
+    34: ".....fdq..qfdd....",                     # the bottom-left dark pixel (col 7: one left of its old col 8) and the bottom-right (col 10), level with each other; the one-pixel gap is col 9; the mid-blue pixel that sat at col 8 (right of the left dark mark) is REMOVED (owner: it looked out of place), so the gap is cols 8-9 and the two dark marks above sit exactly over it
 }
 # (owner 2026-12-03: "bottom left should go one pixel to the left; the top should now be two, above and in between the bottom left and right dark blues. Don't make them angled: it makes the shading look like a dick." The
 # marks are a level arch now - two over, one either side beneath - never a diagonal V.)
