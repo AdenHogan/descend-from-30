@@ -14,7 +14,7 @@ COLOURS = {1: (232, 190, 70), 2: (255, 150, 170), 3: (30, 30, 30), 4: (190, 130,
 DEFAULT_ORDER = [13, 14, 15, 16, 17, 11, 6, 12, 5, 9, 10, 7, 8, 4, 2, 3, 1]
 
 
-SLEEVE_EXTENSION = [(27, 15), (28, 15), (29, 15)]       # the picture-right sleeve ran down only 1 cell wide beside the hem; with the hand lowered it needs the same 2 cells it has above, so it meets the hand
+SLEEVE_EXTENSION = [(27, 15), (28, 15)]       # the picture-right sleeve ran down only 1 cell wide beside the hem; with the hand lowered it needs the same 2 cells it has above, so it meets the hand
 
 
 def orig_rows():
@@ -63,7 +63,7 @@ def parts_of(rows):
                 elif c <= er:
                     p = 6
                 else:
-                    p = 9 if ch == 'g' else 11        # the dark strip down beside the hem stays with the sleeve (grey there opens a point at the far edge)
+                    p = 9 if (ch == 'g' and c >= 15) else 11   # beside the hem only the outermost cell is sleeve; the cell inside it is the coat
             elif r == 31:
                 p = 12
             elif r <= 33:
@@ -85,7 +85,7 @@ def parts_of(rows):
 
 
 # the neutral pose of the rig: the agreed Joe with HAND-R lowered to the other hand's level (owner 2026-12-03: it sat too high for the length of the arm; "where this arrow is pointing")
-NEUTRAL = {10: (0, 4)}
+NEUTRAL = {10: (-1, 3)}
 
 
 def compose(base, moves=None, hidden=(), order=None, pad=0, width=None):
@@ -118,7 +118,7 @@ def sheet(path):
     flat = Image.new('RGBA', (w * Sx, h * Sx), (122, 122, 122, 255))
     px = flat.load()
     shifted = {}
-    for (r, c), p in m.items():
+    for (r, c), p in sorted(m.items(), key=lambda kv: DEFAULT_ORDER.index(kv[1])):      # back to front, so a part drawn later wins a shared cell (as in compose)
         dx, dy = NEUTRAL.get(p, (0, 0))
         shifted[(r + dy, c + dx)] = p
     shifted_order = {(k): v for k, v in shifted.items()}
