@@ -30,7 +30,9 @@ def parts_of(rows):
                 continue
             if r <= 9:
                 p = 3 if ch == 'l' else (1 if ch in 'cmn' else 2)
-            elif r <= 11:
+            elif r == 10:
+                p = 2                                       # the chin (the top row under the face) is the FACE, not the neck
+            elif r == 11:
                 p = 4
             elif r == 12:
                 p = 5 if ch == 'b' else 4
@@ -46,7 +48,7 @@ def parts_of(rows):
                 elif c <= er + 2:
                     p = 11                                  # ...and the same on the picture's right (2 cells)
                 else:
-                    p = 10 if ch == 'i' else (11 if r == 25 else 9)      # the arm stops one row higher: its bottom row (25) is the coat
+                    p = 10 if ch == 'i' else 9
             elif r <= 30:
                 firstj = min((i for i, x in enumerate(row) if x == 'j'), default=el)
                 if c < el:
@@ -54,7 +56,7 @@ def parts_of(rows):
                 elif c <= er:
                     p = 6
                 else:
-                    p = 11                          # the dark edge of the coat running down beside the hem is the COAT, not the sleeve
+                    p = 9 if ch == 'g' else 11        # the dark strip down beside the hem stays with the sleeve (grey there opens a point at the far edge)
             elif r == 31:
                 p = 12
             elif r <= 33:
@@ -69,12 +71,19 @@ def parts_of(rows):
             else:
                 p = 16 if c <= 7 else 17
             out[(r, c)] = p
+    for r in {r for (r, c), p in out.items() if p == 9}:
+        inner = min(c for (rr, c), p in out.items() if rr == r and p == 9)
+        out[(r, inner)] = 11                        # shave one line down the inner side of the sleeve: the coat
     return out
+
+
+# the neutral pose of the rig: the agreed Joe with HAND-R lowered to the other hand's level (owner 2026-12-03: it sat too high for the length of the arm; "where this arrow is pointing")
+NEUTRAL = {10: (0, 4)}
 
 
 def compose(base, moves=None, hidden=(), order=None, pad=0, width=None):
     """The picture grid with `moves` {part: (dx, dy)} applied. A canvas of the base's width + 2*pad."""
-    moves = moves or {}
+    moves = {**NEUTRAL, **(moves or {})}
     m = parts_of(base)
     H = len(base)
     W = (width or len(base[0])) + 2 * pad
@@ -96,16 +105,21 @@ def sheet(path):
     m = parts_of(base)
     # every pixel is in exactly one part, and with no moves the composition IS the original
     assert all(base[r][c] == '.' or (r, c) in m for r in range(len(base)) for c in range(len(base[0]))), 'a pixel has no part'
-    assert compose(base) == base, 'composing with no moves changed the picture'
+    assert compose(base, {10: (0, 0)}) == base, 'composing with no moves changed the picture'
     Sx = 18
     h, w = len(base), len(base[0])
     flat = Image.new('RGBA', (w * Sx, h * Sx), (122, 122, 122, 255))
     px = flat.load()
+    shifted = {}
     for (r, c), p in m.items():
+        dx, dy = NEUTRAL.get(p, (0, 0))
+        shifted[(r + dy, c + dx)] = p
+    shifted_order = {(k): v for k, v in shifted.items()}
+    for (r, c), p in sorted(shifted.items(), key=lambda kv: DEFAULT_ORDER.index(kv[1])):
         for yy in range(Sx):
             for xx in range(Sx):
                 px[c * Sx + xx, r * Sx + yy] = COLOURS[p] + (255,)
-    real = S.native(base).resize((w * Sx, h * Sx), Image.NEAREST)
+    real = S.native(compose(base)).resize((w * Sx, h * Sx), Image.NEAREST)
     realbg = Image.new('RGBA', real.size, (122, 122, 122, 255)); realbg.alpha_composite(real)
     dr = ImageDraw.Draw(flat)
     try:
@@ -113,7 +127,7 @@ def sheet(path):
     except TypeError:
         f = ImageFont.load_default()
     for p in PARTS:
-        cells = [(r, c) for (r, c), q in m.items() if q == p]
+        cells = [(r, c) for (r, c), q in shifted.items() if q == p]
         # the number goes on the cell nearest the part's centre
         cr = sum(r for r, c in cells) / len(cells); cc = sum(c for r, c in cells) / len(cells)
         r0, c0 = min(cells, key=lambda t: (t[0] - cr) ** 2 + (t[1] - cc) ** 2)
