@@ -61,6 +61,10 @@ KEEP = 36                   # rows above this are the BASE's own (pelvis, crotch
 BASE_COL = {'A': 5, 'B': 11}      # the standing legs' first column (the base grid, unpadded)
 
 
+def _foot(prof):
+    return prof[max(prof)]
+
+
 def _smooth(prof, y0, y1, u):
     """The measured leg reduced to three points (hip, knee, foot) joined by straight lines: the template's one-pixel jitter row to row would make Joe's legs wobble."""
     a, k, b = interp(prof, y0), interp(prof, y0 + 0.5 * (y1 - y0)), interp(prof, y1)
@@ -97,7 +101,9 @@ def pose(base, f, bob_n):
     W = len(g[0])
     for r in range(KEEP, len(g)):
         g[r] = ['.'] * W
-    for kind, key in (('B', 'legB'), ('A', 'legA')):                   # A (the near leg) is drawn last
+    fwd = 'legA' if _foot(f['legA']) >= _foot(f['legB']) else 'legB'      # the leg reaching further FORWARD this frame (template +x) takes Joe's forward side (A, the left column of the left-facing grid); the other takes the back side
+    back = 'legB' if fwd == 'legA' else 'legA'
+    for kind, key in (('B', back), ('A', fwd)):                         # A (the near leg) is drawn last
         for r, (c, txt) in leg_cells(f[key], kind).items():
             for i, ch in enumerate(txt):
                 if 0 <= c + i < W:
