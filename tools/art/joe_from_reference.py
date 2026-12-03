@@ -96,6 +96,75 @@ body[42] = body[42].replace('U', 'W')
 body = [''.join('j' if ch == 'j' and r >= 26 else ch for ch in row) for r, row in enumerate(body)]
 
 
+
+def coat_version(base):
+    """The same Joe with the top turned into a COAT and the gut gone (owner 2026-12-03: "remove some of that gut weight and turn the top into a coat"): a straight body 10 px wide (the jumper's belly curve out), a stand collar and
+    lapels, a front seam with a row of buttons, a pocket flap on the near side, slimmer sleeves, a straight hem two rows longer than the jumper's; the legs lose those two rows."""
+    g = [list(r) for r in base]
+    W_ = len(g[0])
+
+    def put(r, c, ch):
+        if 0 <= c < W_:
+            g[r][c] = ch
+
+    for r in range(12, 34):                                    # clear the old jumper body, keep the head above and the jeans below
+        g[r] = ['.'] * W_
+    # neck and the stand collar
+    for c in (6, 7, 8):
+        put(12, c, 'm')
+        put(13, c, 'm') if c in (7, 8) else None
+    put(12, 5, 'f'); put(12, 9, 'f'); put(13, 5, 'f'); put(13, 6, 'f'); put(13, 9, 'f'); put(13, 10, 'f')
+    # shoulders and the body: rows 13-33, cols 4-13 (10 wide), the far sleeve at the left, the near sleeve at the right
+    for r in range(13, 34):
+        for c in range(4, 14):
+            put(r, c, 'a')
+    put(13, 4, 'd'); put(13, 5, 'f')
+    for c in range(11, 15):
+        put(12, c, 'a')                                        # the near shoulder rises to meet the sleeve
+    # far sleeve (dark, behind): cols 2-3 from the shoulder, widening a little, ending in the far hand
+    for r in range(13, 27):
+        put(r, 3, 'd'); put(r, 2, 'd') if r >= 15 else None
+    put(27, 2, 'd'); put(27, 3, 'd')
+    put(26, 1, 'm'); put(27, 1, 'm'); put(28, 1, 'm'); put(27, 0, 'm')
+    # near sleeve: cols 14-17, an edge line at col 14, a cuff, the near hand
+    for r in range(13, 28):
+        for c in range(14, 18):
+            put(r, c, 'a')
+        put(r, 14, 'f') if r >= 15 else None
+    put(14, 18, 'a')
+    for c in range(14, 18):
+        put(27, c, 'c'); put(28, c, 'c')
+    for r in (29, 30, 31):
+        for c in (15, 16, 17):
+            put(r, c, 'j')
+    put(31, 15, '.')
+    # lapels (diagonals from the collar to the chest), the front seam, the buttons
+    for i, (r, c) in enumerate(((14, 6), (15, 7), (16, 7), (17, 8))):
+        put(r, c, 'f')
+    for i, (r, c) in enumerate(((14, 9), (15, 9), (16, 8))):
+        put(r, c, 'f')
+    for r in range(18, 34):
+        put(r, 7, 'f')                                         # the front seam
+    for r in (19, 22, 25, 28):
+        put(r, 8, 'd')                                         # buttons
+    # the pocket flap on the near side
+    for c in (10, 11, 12, 13):
+        put(25, c, 'f')
+    put(26, 10, 'f'); put(26, 13, 'f')
+    # the hem: a straight band of the hem's brown, two rows, with the underside a shade darker
+    for c in range(4, 14):
+        put(32, c, 'c'); put(33, c, 'c')
+    for c in range(4, 14, 3):
+        put(33, c, 'd')
+    for c in range(4, 14):                                     # the jeans' waist under the hem, so the legs join
+        g[34][c] = 'W'
+    for c in (5, 6, 11, 12):
+        g[34][c] = 'U'
+    out = [''.join(r) for r in g]
+    # the legs lose two rows to the longer coat: shift the jeans' band (rows 31-33 were the jumper's skirt) up out of sight
+    return out
+
+
 def render(rows, scale=8, bg=(122, 122, 122)):
     h, w = len(rows), len(rows[0])
     im = Image.new('RGB', (w * scale, h * scale), bg)
@@ -115,8 +184,10 @@ if __name__ == '__main__':
     out = sys.argv[2]
     ref = render(rows)
     joe = render(body)
-    sheet = Image.new('RGB', (ref.width * 2 + 40, ref.height), (122, 122, 122))
+    joe_coat = render(coat_version(body))
+    sheet = Image.new('RGB', (ref.width * 3 + 80, ref.height), (122, 122, 122))
     sheet.paste(ref, (0, 0))
     sheet.paste(joe, (ref.width + 40, 0))
+    sheet.paste(joe_coat, (ref.width * 2 + 80, 0))
     sheet.save(out)
     print("\n".join("%2d %s" % (i, s) for i, s in enumerate(body)))
