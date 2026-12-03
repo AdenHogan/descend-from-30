@@ -12,7 +12,7 @@ rows = list(REF['rows'])
 PAL = {k: tuple(v) for k, v in REF['pal'].items()}
 PAL['.'] = None
 # Joe: dark-blond hair (his portrait: golden brown, swept, a lighter top), light warm skin
-PAL.update({'H': (136, 98, 52), 'G': (186, 140, 78), 'Y': (226, 184, 112),
+PAL.update({'K': (156, 162, 170), 'Q': (106, 112, 124), 'R': (196, 202, 208), 'H': (136, 98, 52), 'G': (186, 140, 78), 'Y': (226, 184, 112),
             'j': (240, 216, 190), 'm': (212, 176, 148),
             # jeans: dark on the left, mid, light on the right, the darkest at the waistband
             'W': (38, 54, 96), 'U': (56, 82, 134), 'V': (86, 120, 178), 'T': (118, 154, 208)})
@@ -97,72 +97,44 @@ body = [''.join('j' if ch == 'j' and r >= 26 else ch for ch in row) for r, row i
 
 
 
+COAT_ROWS = {   # rows 11-34, hand-written column by column (20 wide, facing left like the reference). Letters: a coat, f its fold shade, d the deep shade / far sleeve, c the hem's brown, K / Q / R the pale grey undershirt (mid / shade / rib), m / j skin shade / light, U / W the jeans
+    11: ".....QKRKQ..........",
+    12: "...ffQKRKQff.aaa....",
+    13: "..dafQKRKQfaaaaaa...",
+    14: "..ddafQKQfaaaaaaaa..",
+    15: "..daafQKQfaaafafaaa.",
+    16: "..daafQKQfaaafafaaa.",
+    17: "..daafQRQfaaafafaaa.",
+    18: "..ddafQKQfaaafafaaa.",
+    19: "..ddafQKQfaaafafaaa.",
+    20: "..ddaafQfaaaafafaaa.",
+    21: "..ddfaafdaaaafafaa..",
+    22: ".dddfaafaaaaafafaa..",
+    23: ".dddfaafaaaaafafaa..",
+    24: ".dddfaafdaaaafafaa..",
+    25: "mddcfaafafffffafaa..",
+    26: "mddccfafafaaffafaa..",
+    27: "mmdccfafdaffafccc...",
+    28: "mmddcccfcccccfcccc..",
+    29: "..dddcccccccccc.jjm.",
+    30: "...ddccccccccccjjjm.",
+    31: "...dccccccccccccjjm.",
+    32: "...dccfcccfcccfcmm..",
+    33: "....dddddddddddd....",
+    34: "....UWUUWWWWUUW.....",
+}
+
+
 def coat_version(base):
-    """The same Joe with the top turned into a COAT and the gut gone (owner 2026-12-03: "remove some of that gut weight and turn the top into a coat"): a straight body 10 px wide (the jumper's belly curve out), a stand collar and
-    lapels, a front seam with a row of buttons, a pocket flap on the near side, slimmer sleeves, a straight hem two rows longer than the jumper's; the legs lose those two rows."""
-    g = [list(r) for r in base]
-    W_ = len(g[0])
-
-    def put(r, c, ch):
-        if 0 <= c < W_:
-            g[r][c] = ch
-
-    for r in range(12, 34):                                    # clear the old jumper body, keep the head above and the jeans below
-        g[r] = ['.'] * W_
-    # neck and the stand collar
-    for c in (6, 7, 8):
-        put(12, c, 'm')
-        put(13, c, 'm') if c in (7, 8) else None
-    put(12, 5, 'f'); put(12, 9, 'f'); put(13, 5, 'f'); put(13, 6, 'f'); put(13, 9, 'f'); put(13, 10, 'f')
-    # shoulders and the body: rows 13-33, cols 4-13 (10 wide), the far sleeve at the left, the near sleeve at the right
-    for r in range(13, 34):
-        for c in range(4, 14):
-            put(r, c, 'a')
-    put(13, 4, 'd'); put(13, 5, 'f')
-    for c in range(11, 15):
-        put(12, c, 'a')                                        # the near shoulder rises to meet the sleeve
-    # far sleeve (dark, behind): cols 2-3 from the shoulder, widening a little, ending in the far hand
-    for r in range(13, 27):
-        put(r, 3, 'd'); put(r, 2, 'd') if r >= 15 else None
-    put(27, 2, 'd'); put(27, 3, 'd')
-    put(26, 1, 'm'); put(27, 1, 'm'); put(28, 1, 'm'); put(27, 0, 'm')
-    # near sleeve: cols 14-17, an edge line at col 14, a cuff, the near hand
-    for r in range(13, 28):
-        for c in range(14, 18):
-            put(r, c, 'a')
-        put(r, 14, 'f') if r >= 15 else None
-    put(14, 18, 'a')
-    for c in range(14, 18):
-        put(27, c, 'c'); put(28, c, 'c')
-    for r in (29, 30, 31):
-        for c in (15, 16, 17):
-            put(r, c, 'j')
-    put(31, 15, '.')
-    # lapels (diagonals from the collar to the chest), the front seam, the buttons
-    for i, (r, c) in enumerate(((14, 6), (15, 7), (16, 7), (17, 8))):
-        put(r, c, 'f')
-    for i, (r, c) in enumerate(((14, 9), (15, 9), (16, 8))):
-        put(r, c, 'f')
-    for r in range(18, 34):
-        put(r, 7, 'f')                                         # the front seam
-    for r in (19, 22, 25, 28):
-        put(r, 8, 'd')                                         # buttons
-    # the pocket flap on the near side
-    for c in (10, 11, 12, 13):
-        put(25, c, 'f')
-    put(26, 10, 'f'); put(26, 13, 'f')
-    # the hem: a straight band of the hem's brown, two rows, with the underside a shade darker
-    for c in range(4, 14):
-        put(32, c, 'c'); put(33, c, 'c')
-    for c in range(4, 14, 3):
-        put(33, c, 'd')
-    for c in range(4, 14):                                     # the jeans' waist under the hem, so the legs join
-        g[34][c] = 'W'
-    for c in (5, 6, 11, 12):
-        g[34][c] = 'U'
-    out = [''.join(r) for r in g]
-    # the legs lose two rows to the longer coat: shift the jeans' band (rows 31-33 were the jumper's skirt) up out of sight
-    return out
+    """The same Joe in a COAT, hand-drawn row by row on the reference's own construction rather than flattened into a rectangle (owner 2026-12-03: "it's literally a straight line with no correct curvature... the right hand is three
+    strange pixels... no under-shirt colouring at the collar... bland compared to the correct shadows of the left images"): a ribbed brown turtleneck (Joe's portrait) showing under a stand collar and lapels, a front opening that
+    closes with buttons below the chest, a narrow waist, a pocket flap with its fold, a cuff and a real hand (thumb forward, fingers shaded), a flared hem with its underside in shadow, the jeans' waist under it."""
+    g = list(base)
+    for r, row in COAT_ROWS.items():
+        row = (row.rstrip('.') + '.' * 20)[:20]           # (trailing dots are padding)
+        assert len(row.rstrip('.')) <= 20 and len(row) == 20, (r, row)
+        g[r] = row
+    return g
 
 
 def render(rows, scale=8, bg=(122, 122, 122)):
