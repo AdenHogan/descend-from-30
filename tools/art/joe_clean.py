@@ -39,16 +39,28 @@ CLEANUP = [
 # the legs part at a ONE-pixel gap (row 34, with the dark inner edges), then the full three-pixel gap from row 35 on. His leg columns (5-7 and 11-13) and widths are untouched.
 CROTCH = {
     32: "....fffffffddd....",
-    33: "....fffffqfddd....",
-    34: ".....fddq.qfdd....",
+    33: "....ffffqqqddd....",                     # the UPPER shade is a three-pixel bar (cols 8-10) over the gap, not a single pixel
+    34: ".....fddd.qfdd....",                     # the lower-left dark pixel (it was at col 8, beside the gap) moves LEFT into the thigh (see CROTCH_LOWER_LEFT)
+}
+CROTCH_LOWER_LEFT = 5        # the owner: "two to three pixels to the left" of col 8: col 6 (two: an isolated dark speck inside the thigh) or col 5 (three: it sits on the leg's own dark outer column, so it reads as that edge darkening toward the hip). Three is the default; `refined(6)` gives two.
+
+# THE HEM OVER THE BELT (owner 2026-12-03: "I would like the hem of the jacket to go over the belt a bit. It looks tucked in with how on the belt it is"): the two front panels' brown hem runs one row further down,
+# over the belt's ends, with its dark underside on the belt's row; the belt shows only between the panels (cols 6-9, where the shirt is), the buckle in the middle.
+HEM_OVER_BELT = {
+    30: "....jjehhejjjj....",
+    31: "....ggossogggg....",
 }
 
 
-def refined():
+def refined(lower_left=None):
     g = cleaned()
-    for r, v in CROTCH.items():
+    for r, v in list(CROTCH.items()) + list(HEM_OVER_BELT.items()):
         assert len(v) == len(g[r]), (r, len(v), len(g[r]))
         g[r] = v
+    c = CROTCH_LOWER_LEFT if lower_left is None else lower_left
+    row = list(g[34])
+    row[c] = 'q'
+    g[34] = ''.join(row)
     return g
 
 
