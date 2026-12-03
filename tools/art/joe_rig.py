@@ -46,7 +46,7 @@ def parts_of(rows):
                 elif c <= er + 2:
                     p = 11                                  # ...and the same on the picture's right (2 cells)
                 else:
-                    p = 10 if ch == 'i' else 9
+                    p = 10 if ch == 'i' else (11 if r == 25 else 9)      # the arm stops one row higher: its bottom row (25) is the coat
             elif r <= 30:
                 firstj = min((i for i, x in enumerate(row) if x == 'j'), default=el)
                 if c < el:
