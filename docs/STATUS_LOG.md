@@ -2734,3 +2734,10 @@ a blocky crotch, a slight diagonal at both hips), over many rounds of the owner'
   count and per-frame durations but shows the standing frame (no walk / swing / hurt art yet), so no timer or wait changes. New `tests/hand_drawn_joe_test.gd` (14 checks); `player_rig_test` sets the flag off (it tests the procedural rig).
   Verified: the FULL gate, 91 suites, 0 bad. Seen in the real game: scale matches, feet on the carpet line, the olive coat reads, the idle bobs and blinks, he flips when walking left (real key input); he slides when walking. New capture steps `handjoe:on|off` and `newjoe`.
   Not investigated: a washed-out face in one capture frame while standing at a door (looks like the door interaction's timing, not the sprite).
+
+### Round 50l (2026-12-03) — every character back on the template; Joe's hand-drawn idle SHEET plays over it
+- Owner: "return all characters to their temporary asset… piecemeal, animations one by one, Joe first"; and "this should not be a code-made situation… we want sprite sheets that run their sprite animation, so we can meticulously check what does and doesn't work."
+- `PlayerRig.use_character_art` (default **false**) switches the four procedural rigs OFF: `apply()` returns false and the template sprite (48×48 cells, scale 2) is untouched for everyone. The rigs stay on disk; `player_rig_test` turns the flag on.
+- `scripts/hand_drawn_overlay.gd`: a child AnimatedSprite2D playing a real sheet (`assets/players/joe_v2/idle.png`, 8 frames) while the player's main sprite is on a name the sheet HAS (today only `idle`); the main sprite goes invisible via `self_modulate.a` for exactly that. Mirrors flip, tint (hit flash), depth scale, position. No generated frames. Next animation = add its strip to `HandDrawnOverlay.joe_frames()`.
+- Joe only (`PlayerRig.hand_drawn_joe`); other characters stay on the plain template until their sheets exist.
+- Tests: `hand_drawn_joe_test` rewritten for the overlay; `player_rig_test` + `hand_drawn_joe_test` pass (0 bad). Engine capture confirms the hand-drawn idle shows in the hallway.

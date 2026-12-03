@@ -68,3 +68,6 @@ turns the flag off (it is about the procedural rig). Capture steps: `handjoe:off
 2. **Wired in as a test, not finished.** See above: only the idle is hand-drawn; every other animation shows the standing frame. Every animation (walk, run, crouch, swings, hurt, death...) needs drawing in this style.
 3. **Only Joe**, only standing and idle. The other three characters would be variants of this build (their own hair, skin and clothes).
 4. The far hand, the leg flare at the left boot and the left boot being wider than the right come straight from the reference and were left as drawn.
+
+## In the game (round 50l)
+Every character is on the original template sprite. Joe's hand-drawn SHEETS play as an overlay (`scripts/hand_drawn_overlay.gd`) for the animations drawn so far — **idle only**; walk, run, crouch, swings, hurt and death still show the template. Add each new animation as a strip in `assets/players/joe_v2/` and a line in `HandDrawnOverlay.joe_frames()`.

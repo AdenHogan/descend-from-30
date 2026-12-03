@@ -23,7 +23,8 @@ func check(cond: bool, label: String) -> void:
 
 
 func _ready() -> void:
-	PlayerRig.hand_drawn_joe = false                         # this suite is about the PROCEDURAL rig; tests/hand_drawn_joe_test.gd covers the hand-drawn Joe
+	PlayerRig.use_character_art = true                       # this suite is about the PROCEDURAL rigs, which are switched off in the game (owner 2026-12-03); the template + hand-drawn overlay is tests/hand_drawn_joe_test.gd
+	PlayerRig.hand_drawn_joe = false
 	print("=== player rig test ===")
 	var old_frames: SpriteFrames = (load("res://scenes/player.tscn").instantiate() as Node).get_node("AnimatedSprite2D").sprite_frames
 	for character in ["blond_man", "blond_woman", "bald_man", "dark_woman"]:
