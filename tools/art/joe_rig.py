@@ -7,7 +7,7 @@ import joe_clean as J, joe_sheet as S
 from PIL import Image, ImageDraw, ImageFont
 
 PARTS = {1: 'HAIR', 2: 'FACE', 3: 'EYES', 4: 'NECK', 5: 'COLLAR', 6: 'TORSO (brown knit)', 7: 'ARM-L (picture left)', 8: 'HAND-L', 9: 'ARM-R (picture right)',
-         10: 'HAND-R', 11: 'LOWER COAT', 12: 'BELT', 13: 'SEAT (pelvis)', 14: 'LEG-L', 15: 'LEG-R', 16: 'FOOT-L', 17: 'FOOT-R'}
+         10: 'HAND-R', 11: 'COAT (front + hem)', 12: 'BELT', 13: 'SEAT (pelvis)', 14: 'LEG-L', 15: 'LEG-R', 16: 'FOOT-L', 17: 'FOOT-R'}
 COLOURS = {1: (232, 190, 70), 2: (255, 150, 170), 3: (30, 30, 30), 4: (190, 130, 90), 5: (150, 90, 200), 6: (230, 120, 40), 7: (100, 200, 60), 8: (250, 240, 60), 9: (40, 130, 230),
            10: (240, 60, 60), 11: (150, 150, 150), 12: (255, 215, 0), 13: (200, 60, 160), 14: (70, 220, 220), 15: (30, 100, 160), 16: (255, 255, 255), 17: (120, 80, 40)}
 # back to front: what is later is drawn over what is earlier
@@ -37,10 +37,14 @@ def parts_of(rows):
             elif r == 13:
                 p = 5 if ch == 'b' else 6
             elif r <= 25:
-                if c < el:
-                    p = 7
+                if c < el - 4:
+                    p = 7                                   # the sleeve: everything outside the armhole seam
+                elif c < el:
+                    p = 11                                  # the coat's front panel beside the knit (the 4 cells inside the seam)
                 elif c <= er:
                     p = 6
+                elif c <= er + 2:
+                    p = 11                                  # ...and the same on the picture's right (2 cells)
                 else:
                     p = 10 if ch == 'i' else 9
             elif r <= 30:
