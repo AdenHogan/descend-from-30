@@ -39,10 +39,11 @@ CLEANUP = [
 # the legs part at a ONE-pixel gap (row 34, with the dark inner edges), then the full three-pixel gap from row 35 on. His leg columns (5-7 and 11-13) and widths are untouched.
 CROTCH = {
     32: "....fffffffddd....",
-    33: "....ffffqqqddd....",                     # the UPPER shade is a three-pixel bar (cols 8-10) over the gap, not a single pixel
-    34: ".....fddd.qfdd....",                     # the lower-left dark pixel (it was at col 8, beside the gap) moves LEFT into the thigh (see CROTCH_LOWER_LEFT)
+    33: "....ffffqqfddd....",                     # TWO dark pixels (cols 8-9) in a straight row, directly above and between the two below
+    34: ".....fdqf.qfdd....",                     # the bottom-left dark pixel (col 7: one left of its old col 8) and the bottom-right (col 10), level with each other; the one-pixel gap is col 9; the pixel at col 8 is the leg's MID tone (the highlight tone there was a bright speck between the dark marks)
 }
-CROTCH_LOWER_LEFT = 5        # the owner: "two to three pixels to the left" of col 8: col 6 (two: an isolated dark speck inside the thigh) or col 5 (three: it sits on the leg's own dark outer column, so it reads as that edge darkening toward the hip). Three is the default; `refined(6)` gives two.
+# (owner 2026-12-03: "bottom left should go one pixel to the left; the top should now be two, above and in between the bottom left and right dark blues. Don't make them angled: it makes the shading look like a dick." The
+# marks are a level arch now - two over, one either side beneath - never a diagonal V.)
 
 # THE HEM OVER THE BELT (owner 2026-12-03: "I would like the hem of the jacket to go over the belt a bit. It looks tucked in with how on the belt it is"): the two front panels' brown hem runs one row further down,
 # over the belt's ends, with its dark underside on the belt's row; the belt shows only between the panels (cols 6-9, where the shirt is), the buckle in the middle.
@@ -52,15 +53,11 @@ HEM_OVER_BELT = {
 }
 
 
-def refined(lower_left=None):
+def refined():
     g = cleaned()
     for r, v in list(CROTCH.items()) + list(HEM_OVER_BELT.items()):
         assert len(v) == len(g[r]), (r, len(v), len(g[r]))
         g[r] = v
-    c = CROTCH_LOWER_LEFT if lower_left is None else lower_left
-    row = list(g[34])
-    row[c] = 'q'
-    g[34] = ''.join(row)
     return g
 
 
