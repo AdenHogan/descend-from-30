@@ -439,6 +439,24 @@ func _do(step: String) -> void:
 		"who":
 			print("character: %s (run %d)" % [WorldState.current_character(), WorldState.current_run])
 			await _frames(1)
+		"newjoe":
+			# newjoe[:<dir>] — swap the player's "idle" for the 8-frame idle strip of the hand-drawn Joe (assets/players/joe_v2/idle.png, 108 px cells) so it can be looked at in the real scene beside the old art; `newjoe:off` leaves it
+			var pl_n = _player()
+			if pl_n != null and not (p.size() > 1 and p[1] == "off"):
+				var spr_n: AnimatedSprite2D = pl_n.get_node("AnimatedSprite2D")
+				var sf_n: SpriteFrames = spr_n.sprite_frames.duplicate()
+				sf_n.clear("idle")
+				var atlas_n: Texture2D = load("res://assets/players/joe_v2/idle.png")
+				for i_n in range(8):
+					var at_n := AtlasTexture.new()
+					at_n.atlas = atlas_n
+					at_n.region = Rect2(i_n * 108, 0, 108, 108)
+					sf_n.add_frame("idle", at_n, 1.0 if i_n != 3 else 0.4)
+				sf_n.set_animation_speed("idle", 3.0)
+				sf_n.set_animation_loop("idle", true)
+				spr_n.sprite_frames = sf_n
+				spr_n.play("idle")
+			await _frames(1)
 		"hideplayer":
 			# hideplayer — the player's sprite is not drawn (to lay a mock-up of another figure over the real scene)
 			var pl_h = _player()
