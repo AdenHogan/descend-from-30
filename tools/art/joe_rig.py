@@ -14,9 +14,16 @@ COLOURS = {1: (232, 190, 70), 2: (255, 150, 170), 3: (30, 30, 30), 4: (190, 130,
 DEFAULT_ORDER = [13, 14, 15, 16, 17, 11, 6, 12, 5, 9, 10, 7, 8, 4, 2, 3, 1]
 
 
+SLEEVE_EXTENSION = [(27, 15), (28, 15), (29, 15)]       # the picture-right sleeve ran down only 1 cell wide beside the hem; with the hand lowered it needs the same 2 cells it has above, so it meets the hand
+
+
 def orig_rows():
     J.use_palette('portrait')
-    return [r[::-1] for r in J.refined()]
+    rows = [list(r[::-1]) for r in J.refined()]
+    for r, c in SLEEVE_EXTENSION:
+        if rows[r][c] == '.':
+            rows[r][c] = 'g'
+    return [''.join(r) for r in rows]
 
 
 def parts_of(rows):
@@ -71,7 +78,7 @@ def parts_of(rows):
             else:
                 p = 16 if c <= 7 else 17
             out[(r, c)] = p
-    for r in {r for (r, c), p in out.items() if p == 9}:
+    for r in {r for (r, c), p in out.items() if p == 9 and r <= 25}:
         inner = min(c for (rr, c), p in out.items() if rr == r and p == 9)
         out[(r, inner)] = 11                        # shave one line down the inner side of the sleeve: the coat
     return out
