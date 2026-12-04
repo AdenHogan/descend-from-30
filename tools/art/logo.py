@@ -608,8 +608,8 @@ def check_outline(files, img=None, info=None):
     f = lay['hand_scale'] / info['scale'] * k                                       # output px per print px
     reach = float(ndi.distance_transform_edt(~(core > 127))[inked].max())            # how far the ring runs from the red print, in print px
     ring_final = reach * f
-    if not (8.0 <= ring_final <= 16.0):
-        bad.append('the outline is %.1f px wide in the 2400 px logo (slightly thick: 8 .. 16)' % ring_final)
+    if not (14.0 <= ring_final <= 24.0):
+        bad.append('the outline is %.1f px wide in the 2400 px logo (a line of the design, not a rim and not a sticker: 14 .. 24)' % ring_final)
     # the heel's drip tips (what the title lets fall) must lie on ink with clear air below the ring
     d = json.loads(files['assets/logo/logo_drips.json'])
     full = np.asarray(Image.open(io.BytesIO(files['assets/logo/logo_full_dark.png'])).convert('RGBA'))

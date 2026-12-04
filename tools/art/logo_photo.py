@@ -60,10 +60,11 @@ LOOK = dict(
 DRIPS = [(0.05, 300, 29, 'taper'), (0.075, 440, 28, 'falling'), (0.095, 250, 25, 'blunt'), (0.50, 230, 31, 'bead'), (0.625, 120, 26, 'oval')]
 
 # THE BLACK OUTLINE (owner 2026-12-03: "I'd like a black outline around the hand. I think that would help make the logo pop a little more, like a slightly thick pure black outline that just traces
-# around the hand"). A ring of PURE BLACK (0, 0, 0) at full opacity round the whole print - the hand AND its drips - OUTLINE print px wide. The print is shown at 0.605 px per print px in the 2400 px
-# logo, so 20 print px is ~12 px there and ~2.2 px on the title screen (the logo is drawn at 0.185 there): "slightly thick" without turning the hand into a sticker. It is the print's own outer edge
-# (a distance from the silhouette, anti-aliased), so it follows every finger and drip; the LAYOUT does not see it (the words, the 30 and the red print stay exactly where they were: `info['core']`).
-OUTLINE = 20
+# around the hand"; owner 2026-12-04, seeing it on the title: "maybe a little thicker on that black line, so it's a bit more stylised and distinct as an outline that's part of the design").
+# A ring of PURE BLACK (0, 0, 0) at full opacity round the whole print - the hand AND its drips - OUTLINE print px wide. The print is shown at 0.605 px per print px in the 2400 px logo, so 32 print px
+# is ~19 px there and ~3.6 px on the title screen (the logo is drawn at 0.185 there; it was 20 -> ~12 px -> ~2.2 px, which read as a thin rim rather than a line of the design). It is the print's own
+# outer edge (a distance from the silhouette, anti-aliased), so it follows every finger and drip; the LAYOUT does not see it (the words, the 30 and the red print stay exactly where they were: `info['core']`).
+OUTLINE = 32
 OUTLINE_RGB = (0, 0, 0)
 # the drips the title animates (docs/logo/README.md "The drips"): the two that hang in free air under the heel (the thumb's three run down behind the lettering)
 TIP_STYLES = ('bead', 'oval')
