@@ -287,6 +287,20 @@ func _test_spitter_spits() -> void:
 	check(after > before, "a spit projectile is launched on the attack beat (%d -> %d)" % [before, after])
 	var proj = _first_spit(holder)
 	if proj != null:
+		# THE GLOB IS SMALLER THAN THE THING THAT SPAT IT (owner 2026-12-03, a screenshot of one wider than its spitter: "this green glob is way too big"): what the player SEES of it
+		# (the opaque pixels of its frame x its global scale) against what they see of the spitter (its Idle frame) — it was 95 % of the spitter's width, now under half.
+		var gtex: Texture2D = proj._sprite.sprite_frames.get_frame_texture("fly", 0)
+		var gimg: Image = gtex.get_image()
+		var gused: Rect2i = gimg.get_used_rect()
+		var gscale: Vector2 = proj._sprite.get_global_transform().get_scale()
+		var stex: Texture2D = sp.animated_sprite.sprite_frames.get_frame_texture("Idle", 0)
+		var sused: Rect2i = stex.get_image().get_used_rect()
+		var sscale: Vector2 = sp.animated_sprite.get_global_transform().get_scale()
+		var gw: float = float(gused.size.x) * absf(gscale.x)
+		var gh: float = float(gused.size.y) * absf(gscale.y)
+		var sw: float = float(sused.size.x) * absf(sscale.x)
+		var sh: float = float(sused.size.y) * absf(sscale.y)
+		check(gw <= sw * 0.6 and gh <= sh * 0.4, "the glob is %.0f x %.0f px on screen against the spitter's %.0f x %.0f (at most 60 %% of its width, 40 %% of its height)" % [gw, gh, sw, sh])
 		var x0: float = proj.global_position.x
 		for i in range(8):
 			await get_tree().process_frame

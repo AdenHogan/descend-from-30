@@ -8,6 +8,10 @@ extends Node2D
 
 const SHEET := preload("res://assets/monsters/spit.png")       # tools/art/creatures.py write_spit (was the bought SpittingZombie - Projectile sheet)
 const FRAME := 64
+# The glob is drawn at its own size (owner 2026-12-03, a screenshot of one bigger than the spitter that spat it: "this green glob is way too big, it needs reducing"). The sheet is drawn at the
+# monsters' own scale (tools/art/creatures.py write_spit, K = 2, as every creature is); it was shown at x2 on top of that — the stale scale of the OLD small sheet — so it flew at ~76 x 36 px against
+# the spitter's 80 wide. x1: ~38 x 18.
+const DRAW_SCALE := 1.0
 const SPEED := 260.0
 const MAX_DIST := 360.0
 const HIT_RADIUS := 30.0
@@ -41,7 +45,7 @@ func _ready() -> void:
 		at.region = Rect2(i * FRAME, 0, FRAME, FRAME)
 		frames.add_frame("fly", at)
 	_sprite.sprite_frames = frames
-	_sprite.scale = Vector2(2, 2)
+	_sprite.scale = Vector2(DRAW_SCALE, DRAW_SCALE)
 	_sprite.flip_h = _dir < 0.0
 	add_child(_sprite)
 	_sprite.play("fly")
