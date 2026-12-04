@@ -3,7 +3,7 @@
 The first asset in the owner's reference style (the "squat, soft, simple" look of the Reddit reference, *not* the procedural rig). It was built by editing the reference's own pixel grid, then the owner
 edited it himself, then it was cleaned pixel by pixel (see `tools/art/joe_clean.py`: every change from his edit is listed there with its reason).
 
-**Source of truth:** `tools/art/joe_owner_edit.json` (his edit, an exact 18 x 46 grid + 20-colour palette) + `tools/art/joe_clean.py` (the audited cleanup, crotch, hem and hand fixes -> `refined()`).
+**Source of truth:** `tools/art/joe_owner_edit.json` (his edit, an exact 18 x 46 grid + 20-colour palette) + `tools/art/joe_clean.py` (the audited cleanup, crotch, hem, hand and sleeve-edge fixes -> `refined()`).
 `tools/art/joe_sheet.py` turns that grid into the files below. Never hand-edit the PNGs: change the grid and regenerate.
 
 ## Files (`assets/players/joe_v2/` — NOT the strips the game loads, which are still `assets/players/joe/`)
@@ -81,3 +81,11 @@ Every character is on the original template sprite. Joe's hand-drawn SHEETS play
     (without it a one-pixel notch cut the sleeve off above the hand, owner 2026-12-03); (9, 27, 15) and (9, 28, 15), which sit under the hand and only show if it is moved away or hidden. With the hand hidden, the sleeve therefore ends one pixel
     lower on its right than the agreed Joe does — say so if a frame wants it back.
 - `check_joints()` (run by the sheet) fails if an arm stops short of its hand — the cell above each hand's top row must be its own arm's. It is checked on the neutral pose only (a frame may move a hand away on purpose).
+
+## The coat beside the left arm (round 50m)
+Owner 2026-12-03: "improve the colouring on that left arm for the original joe image, just so the dark shadow between the jacket and the arm aren't so apparent". Joe's own left arm is the PICTURE's right one (rig part 9, "blue 9" on the parts sheet).
+Down the coat's edge beside its sleeve ran a one-pixel column of the sleeve's near-black, unbroken from the shoulder to the hem (picture column 14, rows 18-29 - the pixels the rig calls part 11, lower coat), so the lit olive jacket met a hard dark line.
+`joe_clean.COAT_BESIDE_SLEEVE` (12 cells, asserted to be that near-black before it recolours it) gives them the coat's OWN colours: the fold shade `b` on rows 18-25 (the jacket now steps lit olive -> shade -> sleeve) and the hem band's brown `j` on rows 26-29.
+**The sleeve itself (part 9) is not touched** - the dark mass beside the jacket is two columns wide where it was three. If it still reads too dark, the next step is the sleeve's own colour (say so).
+Regenerated from the grid: `assets/players/joe_v2/` (the idle strip, the stills: 12 base cells; 42 px of the 108 px cell, 336 of the strip), `docs/art_reference/joe_native.png` / `joe_x16.png` / `joe_rig_parts.png`, and the snapshots of the two hand-made walk
+frames in `tools/art/joe_walk_frames.json` (the same 12 cells in `orig`, `f1` and `f2`, so a frame built from them keeps the colouring; `orig` is asserted to equal the agreed Joe). The palette and `idle.json` are unchanged. In the game only the idle overlay shows it.

@@ -79,6 +79,13 @@ HEM_OVER_BELT = {
 # (owner 2026-12-03: "have the bottom left and right hems of the jacket stick out a little. It still looks like the jacket is tucked into the jeans")
 
 
+# THE COAT BESIDE THE LEFT ARM (owner 2026-12-03: "improve the colouring on that left arm for the original joe image, just so the dark shadow between the jacket and the arm aren't so apparent"). The arm is the far sleeve
+# (blue 9 in tools/art/joe_rig.py, Joe's own left; cols 1-2 of this grid). Down the coat's edge beside it ran a one-pixel column of the sleeve's deep near-black, unbroken from the shoulder to the hem (col 3 here, rows 18-29;
+# the pixels the rig calls COAT, not arm), so the lit olive jacket met a hard dark line with the sleeve beside it. It now takes the COAT's own colours: the fold shade `b` beside the sleeve (rows 18-25, so the jacket steps
+# lit olive -> shade -> deep sleeve instead of olive -> deep), and the hem band's brown `j` beside the hem (rows 26-29, where the hem continues one column further, as it already does on row 30). 12 pixels; the sleeve itself is untouched.
+COAT_BESIDE_SLEEVE = [(r, 3, 'b') for r in range(18, 26)] + [(r, 3, 'j') for r in range(26, 30)]
+
+
 def refined():
     g = cleaned()
     for r, v in list(CROTCH.items()) + list(HEM_OVER_BELT.items()):
@@ -87,6 +94,9 @@ def refined():
     for r, c in BEHIND_HAND:
         assert g[r][c] == '.', (r, c, g[r][c])
         g[r] = g[r][:c] + 'g' + g[r][c + 1:]
+    for r, c, ch in COAT_BESIDE_SLEEVE:
+        assert g[r][c] == 'g', (r, c, g[r][c])                  # it can only recolour the near-black it was written for
+        g[r] = g[r][:c] + ch + g[r][c + 1:]
     return g
 
 
