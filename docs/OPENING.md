@@ -92,6 +92,7 @@ seed + run while it builds and puts the player's back (so it is the same every l
 
 **PLAY** does not change scene: `title_screen._open_profiles` adds `profile_select.tscn` with `embedded = true` to the `Profiles` layer — its backdrop becomes a see-through veil, the menu + logo step aside, and Back / Esc
 (`back_requested`) close it with the hall still running. The profile scene on its own is unchanged (opaque; Back reloads the title). `tests/title_test.gd` locks all of it.
+**The logo's drips (round 50m, owner: "maybe make the blood drip from the hand too, just to see how it looks"):** the two drips that hang in free air under the heel let a drop swell, fall about 35 px and fade, each on its own beat (`scripts/title_drips.gd`, the `Menu/Logo/Drips` child that `title_screen._ready` makes; `TitleDrips.ENABLED = false` takes them off). They hide with the menu, so they are not there behind the profile screen. Detail in docs/logo/README.md "The drips"; `title_test` locks the path (clear air, clear of the buttons) and the beats.
 **Not done / owner's call:** the look and the moan are checked under xvfb frames only; the hall is one corridor (floor 22) — other sections / floors, a second camera angle, doors that open on a dark flat, dust in the lamp light and a distant door slam are easy additions; the shamblers walk the one lane (there is no depth to a side-on corridor);
 the Gemini painting (`assets/Descend From 30 - Placeholder Title Screen.png`) is left in the repo, unreferenced.
 

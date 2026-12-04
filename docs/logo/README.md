@@ -23,7 +23,8 @@ FROM and **tucks in UNDER DESCEND** by `TIP_REACH` 0.25 of the 30's height (owne
 the thumb side — two run down BEHIND THE M of FROM — and two from the heel; **no two end alike** (a tapering run, a bead on a neck, a falling droplet, a blunt lip, the original oval:
 the owner noticed that identical ovals on every drip read as a stamp).
 **A pure black outline traces the whole print** — the hand and its drips (owner 2026-12-03, "something has been bothering me about the title… a slightly thick pure black outline that just
-traces around the hand… would help make the logo pop"): see "The outline" below.
+traces around the hand… would help make the logo pop"): see "The outline" below. **On the title the two drips that hang in free air let a drop fall** (owner 2026-12-03, "maybe make the
+blood drip from the hand too, just to see how it looks… one or two of those drip a little"): see "The drips" below.
 
 **The type** (owner round 48m): **DESCEND FROM is Aldrich** (SIL OFL, Matthew Desmond: a squared, slightly technical capital with a strong M) and **the 30 is Barlow Condensed Bold**
 (SIL OFL: its round 0 cannot be mistaken for the O of FROM, which Aldrich's squared 0 was). Barlow alone was "a bit like the Last of Us"; the other faces tried (Orbitron, Michroma, Archivo
@@ -81,6 +82,25 @@ every file that carries the print (the full logos, the hand layer, `mark_handpri
 data the title's falling drops read; the picture itself is the source, so the data cannot disagree with what is drawn).
 On near-black grounds it is quiet (black on near-black: the title's shade column and dark hall); it shows against anything lighter — a lamp's pool on a wall, paper, a store page — which is what it is for.
 
+## The drips (owner 2026-12-03)
+
+"Maybe make the blood drip from the hand too, just to see how it looks, the droplets you made I mean, if we can have one or two of those drip a little."
+The title (only the title: the opening's card shows the still layers) animates the **two drips that hang in free air under the heel** — the `bead` (0.50 across the print) and the `oval` (0.625); the
+thumb's three run down behind the lettering, where a falling drop would cross the words. Each lets a **drop swell at its foot** (2.0 s, from a speck), **let go and fall about 190 logo px** (35 px on the
+title; 0.62 s, accelerating, stretching as it speeds) **fading out** as it goes, then waits 3 .. 7.5 s and does it again. The two begin on different beats (the first swell at 0.5 .. 1.5 s and at 4 .. 5 s)
+and each draws its waits from its own seeded rng, so they never drip together and the title drips the same way every time it comes up.
+- **Data:** `assets/logo/logo_drips.json`, written by `logo.py` (`drips_json`) from the picture itself via `logo_photo.drip_tips` (a window round each drip's start, its lowest inked pixel, its foot's
+  half-width), so it cannot disagree with what is drawn: `image` (the picture's size; the script refuses data for another size), `ring` (the outline's width in the picture), `tones` (`body` =
+  `LOOK['drip_colour']`, `edge` = `DRIP_EDGE`, `band` = `DRIP_BAND`, `ink` = `OUTLINE_RGB`: a drop is the SAME blood as the drip it hangs from) and `drips` [{style, x, y, r}] in `logo_full_dark.png`'s pixels.
+- **The drop:** `scripts/title_drips.gd`, a child (`Menu/Logo/Drips`) made by `title_screen.gd`'s `_ready`, so it hides with the menu and scales with the picture. A teardrop 0.8 of the foot's width
+  (`DROP_R`) drawn at runtime into a mip-mapped texture (4 x 4 sub-samples; about 30 ms for both, once, when the title is built): body, pooled darker edge, lit band, inside a black outline 0.7 of the
+  hand's (`RING_SHARE`). The dials are consts at the top of the script (`WAIT_MIN/MAX`, `FIRST_MIN/SPREAD`, `GROW`, `FALL`, `FALL_PX`, `DROP_R`, `RING_SHARE`).
+- **Off switch:** `TitleDrips.ENABLED = false` (one const at the top of `scripts/title_drips.gd`): no node is made and the title is what it was before the drips.
+- **Tests:** `title_test` (the node exists exactly when `ENABLED`; each tip is on the print's blood; each drop's whole path is clear air — never across the lettering, another drip or the menu; the two beats
+  differ; a drop begins a speck and has faded when its fall ends, never rises above its foot or falls past `FALL_PX`; it is drawn as blood inside pure black; hidden with the menu it neither runs nor
+  draws) and `logo.py --check` ("The gate" below: the data cannot go stale).
+- **Seen in engine captures only** (headless cannot see a drawn drop; round 50m's captures of the live title, 30 fps, show the swell, the let-go and the fade over the hall): the look is the owner's to judge.
+
 ## Colours
 
 Cream `#eee6d6` · night ink `#18101c` · the hand runs from `#b42622` (thin) to `#5c0a10` (thick), strikes of blood `#8e1a1c` / `#621016`; the wordmark's flat 30 is the print's own mid tone
@@ -93,6 +113,8 @@ Cream `#eee6d6` · night ink `#18101c` · the hand runs from `#b42622` (thin) to
 - **Clear space**: 10 % of the 30's height on every side (the files already carry it).
 - Do not stretch it or re-set the words in another font. The two faces' licences (`assets/fonts/logo/OFL.txt` Barlow, `OFL-Aldrich.txt`) travel with the fonts.
 - The **black outline stays**: do not recolour it, thin it or leave it off (a hand without it is the look the owner moved on from); on near-black grounds it is quiet by design.
+- The title's **drips are a try-out** ("just to see how it looks"): `TitleDrips.ENABLED = false` takes them off. If the print or the layout changes, run `logo.py` so `logo_drips.json` follows the picture
+  (the gate fails on stale data) and a drop's path stays in clear air (`title_test` measures it).
 - The studio credit lockup ("Mammoth Games") is not drawn yet.
 - The **context rule** (CLAUDE.md "Context") holds: no cause, authority or preparation is named or drawn; the print is a *reaction*, the same bloody handprint the opening's cold open already shows.
 
@@ -103,6 +125,9 @@ Cream `#eee6d6` · night ink `#18101c` · the hand runs from `#b42622` (thin) to
 left-aligned under it, DESCEND's first letter on the same line as the buttons' text (x 51; `title_test` measures it from the texture's pixels) — drawn LINEAR + MIPMAPPED (`texture_filter = 4`; the
 PNG's import has `mipmaps/generate=true` — the project default is nearest, which would shred a 2400 px image shrunk 5x), above a soft dark shade column (`Menu/Root/LeftShade`) so it reads over the
 live hallway behind it (docs/OPENING.md "The title"). `title_test` locks it. **The menu is set in Aldrich** (round 48n; round 48i made it Barlow Condensed to match the 30, the owner then asked for it to match DESCEND FROM): Play / Settings / Exit, 34 px, 2 px glyph spacing, the first letter on the same line as DESCEND's (x 51).
+
+**The handprint's drips (round 50m):** `Menu/Logo/Drips` is made by `title_screen.gd` from `TitleDrips` (`scripts/title_drips.gd`) when `TitleDrips.ENABLED`; see "The drips". It is a child of the Logo sprite, so
+it hides with the menu (the profile screen over the hall) and its drops are in the logo's own pixels; a falling drop stays about 35 px under the heel, in clear air, nowhere near the buttons.
 
 **The opening's title (round 48n, owner: "no background just the text and hand, fade in text first, then fade in the hand behind it"):** `scripts/opening_exterior.gd`'s `Title` is the two layers above (hand behind, a soft shadow made from the lettering's own shape, then the lettering) at 600 px wide over the sky at the top of the climb — see docs/OPENING.md "The opening's title".
 

@@ -9,7 +9,7 @@ extends Node2D
 # no slot had a run.
 #
 # Layout lives in scenes/title_screen.tscn; this script only wires presses.
-# Node contract: Menu/Root/Buttons/{Play,Settings,Exit}Button, Menu/Logo, Hall (scripts/title_hall.gd), Profiles (a CanvasLayer).
+# Node contract: Menu/Root/Buttons/{Play,Settings,Exit}Button, Menu/Logo (+ its Drips child, made here), Hall (scripts/title_hall.gd), Profiles (a CanvasLayer).
 #
 # THE LIVE HALL (owner round 48g): the title lives INSIDE the building — a dark corridor with blinking sconces, blood on the walls and the dead
 # shambling (scripts/title_hall.gd), the logo and the three buttons in a column on the left. PLAY does not change scene: it lays the profile
@@ -17,6 +17,7 @@ extends Node2D
 # Back closes it again; picking a slot goes on to the exterior opening exactly as before (Game.new_game / Game.continue_game).
 
 const PROFILE_SCENE := preload("res://scenes/profile_select.tscn")
+const TitleDrips := preload("res://scripts/title_drips.gd")
 
 var settings_menu: CanvasLayer = null
 var profiles: Control = null
@@ -40,6 +41,15 @@ func _ready() -> void:
 	var play := get_node_or_null("Menu/Root/Buttons/PlayButton")
 	if play != null:
 		play.grab_focus()
+
+	# the handprint's two free-hanging drips let a drop swell, fall and fade now and then (owner 2026-12-03; scripts/title_drips.gd, docs/logo/README.md "The drips").
+	# TitleDrips.ENABLED = false leaves the title exactly as it was.
+	var logo := get_node_or_null("Menu/Logo") as Sprite2D
+	if logo != null and TitleDrips.ENABLED:
+		var drips := TitleDrips.new()
+		drips.name = "Drips"
+		logo.add_child(drips)
+		drips.setup(logo)
 
 
 func _connect(path: String, fn: Callable) -> void:

@@ -260,9 +260,92 @@ func _test_hall(s: Node) -> void:
 	WorldState.master_seed = keep_seed
 	WorldState.current_run = keep_run
 
+	_test_drips(s)
 	await _test_profiles(s)
 	host.remove_child(s)
 	host.free()
+
+
+# THE HANDPRINT'S DRIPS (owner 2026-12-03; scripts/title_drips.gd, docs/logo/README.md "The drips"): the two free-hanging drips let a drop swell, fall and fade - on the logo, where the data says,
+# through clear air (never across the lettering, another drip or the menu), on their own beats, drawn in the print's own blood with a pure black outline.
+func _test_drips(s: Node) -> void:
+	var Drips = preload("res://scripts/title_drips.gd")
+	var logo: Sprite2D = s.get_node("Menu/Logo")
+	var drips = logo.get_node_or_null("Drips")
+	chk((drips != null) == Drips.ENABLED, "the drips are on the Logo exactly when TitleDrips.ENABLED says so (ENABLED %s)" % str(Drips.ENABLED))
+	if drips == null:
+		return
+	chk(drips.get_parent() == logo and drips.is_visible_in_tree(), "…a child of the Logo (they hide with the menu and scale with the picture)")
+	chk(drips.setup(logo), "…set up from assets/logo/logo_drips.json, which describes this very picture")
+	var em: Array = drips.emitters()
+	chk(em.size() == 2, "two drips let a drop go (%d)" % em.size())
+	if em.size() != 2:
+		return
+	# visible, a frame of the clock moves them (setup() just put both back at the start)
+	drips._process(0.1)
+	chk(is_equal_approx(float(em[0]["t"]), 0.1) and is_equal_approx(float(em[1]["t"]), 0.1), "…and the clock moves them while the menu is up")
+	var img: Image = logo.texture.get_image()
+	var bx = s.get_node("Menu/Root/Buttons")
+	var menu_rect := Rect2(Vector2(bx.offset_left, bx.offset_top), Vector2(bx.offset_right - bx.offset_left, bx.offset_bottom - bx.offset_top))
+	var half: Vector2 = logo.texture.get_size() * 0.5
+	for e in em:
+		var tx := int(round(float(e["x"])))
+		var ty := int(round(float(e["y"])))
+		var tip := img.get_pixel(tx, ty - 4)
+		chk(tip.a > 0.9 and tip.r > 0.3 and tip.g < 0.2, "the %s drip's tip (%d, %d) is on the print's blood" % [e["style"], tx, ty])
+		# the drop's whole path is clear air: nothing of the picture (the lettering, another drip, the hand) lies under it below the black ring
+		var sw: Rect2 = drips.swept(e)
+		var first_row := int(ceil(float(e["y"]) + drips.ring() + 3.0))
+		var blocked := 0
+		for yy in range(first_row, mini(int(sw.end.y) + 1, img.get_height())):
+			for xx in range(maxi(0, int(sw.position.x)), mini(int(sw.end.x) + 1, img.get_width()), 2):
+				if img.get_pixel(xx, yy).a > 0.1:
+					blocked += 1
+		chk(blocked == 0, "the %s drop falls through clear air (picture rows %d .. %d, columns %d .. %d: %d inked pixels in the way)" % [e["style"], first_row, mini(int(sw.end.y), img.get_height() - 1), int(sw.position.x), int(sw.end.x), blocked])
+		var on_screen := Rect2(logo.position + (sw.position - half) * logo.scale, sw.size * logo.scale)
+		chk(Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses(on_screen) and not on_screen.intersects(menu_rect), "…and stays on screen and clear of the menu (%s against %s)" % [str(on_screen), str(menu_rect)])
+		# a drop begins as a speck, is full size when it lets go, has gone (faded out) when it has fallen, and never rises above its foot or falls further than FALL_PX
+		var st0: Dictionary = drips.drop_state({"x": e["x"], "y": e["y"], "phase": "grow", "t": 0.0})
+		var st1: Dictionary = drips.drop_state({"x": e["x"], "y": e["y"], "phase": "grow", "t": Drips.GROW})
+		var st2: Dictionary = drips.drop_state({"x": e["x"], "y": e["y"], "phase": "fall", "t": Drips.FALL})
+		chk(float(st0["sx"]) < 0.4 and is_equal_approx(float(st1["sx"]), 1.0), "a drop begins as a speck (x%.2f) and is full size when it lets go (x%.2f)" % [float(st0["sx"]), float(st1["sx"])])
+		var fallen: float = float(st2["top"].y) - (float(e["y"]) + drips.ring() * 0.5)
+		chk(float(st2["alpha"]) <= 0.01 and absf(fallen - Drips.FALL_PX) < 0.5, "…and has fallen %.0f px and faded out (alpha %.2f) when its fall ends - it does not pop" % [fallen, float(st2["alpha"])])
+		# drawn like the print: blood inside a pure black outline
+		var pic: Image = drips.drop_picture(e)
+		var ink := 0
+		var blood := 0
+		for yy in range(pic.get_height()):
+			for xx in range(pic.get_width()):
+				var px := pic.get_pixel(xx, yy)
+				if px.a > 0.95 and px.r < 0.02 and px.g < 0.02 and px.b < 0.02:
+					ink += 1
+				elif px.a > 0.95 and px.r > 0.25 and px.g < 0.2:
+					blood += 1
+		chk(ink >= 20 and blood >= 20, "the %s drop is drawn like the print: blood (%d px) inside a pure black outline (%d px)" % [e["style"], blood, ink])
+	# the beats: a minute of the clock at 30 frames a second
+	var starts := [-1.0, -1.0]
+	var clock := 0.0
+	var worst_up := 0.0
+	var worst_down := 0.0
+	var alpha_ok := true
+	for i in range(60 * 30):
+		drips.step(1.0 / 30.0)
+		clock += 1.0 / 30.0
+		for k in range(2):
+			var e: Dictionary = em[k]
+			if starts[k] < 0.0 and str(e["phase"]) != "wait":
+				starts[k] = clock
+			var st: Dictionary = drips.drop_state(e)
+			var dy: float = float(st["top"].y) - (float(e["y"]) + drips.ring() * 0.5)
+			worst_up = minf(worst_up, dy)
+			worst_down = maxf(worst_down, dy)
+			if float(st["alpha"]) < 0.0 or float(st["alpha"]) > 1.0:
+				alpha_ok = false
+	chk(starts[0] >= 0.0 and starts[1] >= 0.0 and absf(starts[0] - starts[1]) >= 1.0, "the two drips begin on their own beats (first swell at %.1f s and %.1f s)" % [starts[0], starts[1]])
+	chk(int(em[0]["drops"]) >= 4 and int(em[1]["drops"]) >= 4, "each lets go drop after drop (%d and %d in a minute)" % [int(em[0]["drops"]), int(em[1]["drops"])])
+	chk(worst_up >= -0.01 and worst_down <= Drips.FALL_PX + 0.01 and alpha_ok, "a drop never rises above its foot nor falls further than %d px (%.1f .. %.1f), and its alpha stays within 0 .. 1" % [int(Drips.FALL_PX), worst_up, worst_down])
+	drips.setup(logo)                                           # (back to the start: nothing in the live title depends on where the minute left them)
 
 
 # PLAY lays the profile screen over the hall (owner round 48g: "so no longer a black screen behind profiles").
@@ -277,6 +360,11 @@ func _test_profiles(s: Node) -> void:
 	chk(s.profiles.get_parent() == s.get_node("Profiles"), "…on the title's own Profiles layer (the scene does not change)")
 	chk(s.profiles.embedded, "…embedded")
 	chk(not menu.visible, "the menu + logo step aside")
+	var drips = s.get_node_or_null("Menu/Logo/Drips")
+	if drips != null:
+		var t0: float = float(drips.emitters()[0]["t"])
+		drips._process(0.3)
+		chk(not drips.is_visible_in_tree() and float(drips.emitters()[0]["t"]) == t0, "…the handprint's drips with them (hidden, they neither run nor draw)")
 	chk(is_instance_valid(hall) and hall.is_inside_tree(), "the same live hall is still there under it")
 	var veil = s.profiles.get_node("Background")
 	chk(veil.color.a < 0.9 and veil.color.a > 0.2, "the opaque black backdrop is a see-through veil now (alpha %.2f)" % veil.color.a)
