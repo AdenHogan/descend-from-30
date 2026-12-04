@@ -41,6 +41,7 @@ from shapely.ops import unary_union
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import logo_photo
 import logo_print
+import logo_splat
 import logo_text
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -214,7 +215,7 @@ def _left_edge():
     global _EDGE
     if _EDGE is None:
         img, info = the_print()
-        a = info['core'][::4, :] > 40                    # the red print's own alpha: the black ring (logo_photo.OUTLINE) must not move the words or the 30
+        a = info['core'][::4, :] > 40                    # the red print's own alpha: the black underlay (logo_splat) must not move the words or the 30
         rows = np.nonzero(a.any(axis=1))[0]
         _EDGE = (np.stack([a[rows].argmax(axis=1), rows * 4], axis=1).astype(float), info)
     return _EDGE
@@ -589,27 +590,39 @@ def _loudness(c):
     return s * v, v
 
 
+CANVAS_CLEAR = 8                  # logo px of clear canvas the hand layer's ink keeps from its top, right and bottom edges (the splat's closest approach today is 20)
+BLACK_SHARE = (0.12, 0.80)        # the underlay's pure-black area as a share of the red print's: an outline that is really there, and not a sticker (level 2 is 0.31; 1 and 3 are inside it too)
+
+
 def check_outline(files, img=None, info=None):
-    """The black outline (owner 2026-12-03) and the drips' data: [problems]. `img`/`info` default to the real print; a test can hand in a different one."""
+    """The black underlay (owner 2026-12-03 / 2026-12-04, tools/art/logo_splat.py) and the drips' data: [problems]. `img`/`info` default to the real print; a test can hand in a different one."""
     from scipy import ndimage as ndi
     bad = []
     if img is None:
         img, info = the_print()
     core = info['core']
-    inked = img[..., 3] > 127
-    pure = inked & (core == 0) & (img[..., 3] > 250)                                 # the ring proper: past the red print's soft edge, fully opaque
-    if pure.sum() < 20000:
-        bad.append('the print has no black outline (%d ring pixels)' % int(pure.sum()))
+    red = core > 127
+    solid = img[..., 3] > 250
+    pure = solid & (core == 0)                                                       # the underlay proper: past the red print's soft edge, fully opaque
+    if pure.sum() < 150000:
+        bad.append('the print has no black underlay (%d black pixels)' % int(pure.sum()))
     elif img[..., :3][pure].max() != 0:
-        bad.append('the outline is not PURE black (brightest ring pixel %d)' % int(img[..., :3][pure].max()))
-    ring_final = None
-    lay = build_layout()
-    W, H, k, _ox, _oy = _frame(full_bounds(lay), 2400)
-    f = lay['hand_scale'] / info['scale'] * k                                       # output px per print px
-    reach = float(ndi.distance_transform_edt(~(core > 127))[inked].max())            # how far the ring runs from the red print, in print px
-    ring_final = reach * f
-    if not (14.0 <= ring_final <= 24.0):
-        bad.append('the outline is %.1f px wide in the 2400 px logo (a line of the design, not a rim and not a sticker: 14 .. 24)' % ring_final)
+        bad.append('the underlay is not PURE black (brightest pixel %d)' % int(img[..., :3][pure].max()))
+    # the owner's worry (2026-12-04): a hand with no black outline looks bland, so the red print has black ALL the way round it, at least logo_splat.FLOOR print px wide
+    dist = ndi.distance_transform_edt(~red)
+    gaps = int((((dist > 0) & (dist <= logo_splat.FLOOR)) & ~solid).sum())
+    if gaps:
+        bad.append('the red print has no black all the way round it: %d pixels within %d print px of its edge are not solid black' % (gaps, int(logo_splat.FLOOR)))
+    share = float(pure.sum()) / max(1, int(red.sum()))
+    if not (BLACK_SHARE[0] <= share <= BLACK_SHARE[1]):
+        bad.append('the black underlay is %.2f of the red print\'s area (an outline that is really there and not a sticker: %.2f .. %.2f)' % (share, BLACK_SHARE[0], BLACK_SHARE[1]))
+    # it stays on the canvas: the hand layer's ink keeps CANVAS_CLEAR px from its top, right and bottom edges (a splat cut off by the picture's edge would show as a straight line)
+    layer = np.asarray(Image.open(io.BytesIO(files['assets/logo/logo_layer_hand_dark.png'])).convert('RGBA'))[..., 3]
+    ys, xs = np.nonzero(layer > 0)
+    clear = {'top': int(ys.min()), 'right': int(layer.shape[1] - 1 - xs.max()), 'bottom': int(layer.shape[0] - 1 - ys.max())}
+    for side, px in clear.items():
+        if px < CANVAS_CLEAR:
+            bad.append('the black underlay comes within %d px of the logo canvas\'s %s edge (it needs %d)' % (px, side, CANVAS_CLEAR))
     # the heel's drip tips (what the title lets fall) must lie on ink with clear air below the ring
     d = json.loads(files['assets/logo/logo_drips.json'])
     full = np.asarray(Image.open(io.BytesIO(files['assets/logo/logo_full_dark.png'])).convert('RGBA'))

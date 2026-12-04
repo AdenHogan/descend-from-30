@@ -31,6 +31,7 @@ from shapely.geometry import Polygon
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import logo_print as LP
+import logo_splat
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, 'logo_src', 'hand_cut.png')
@@ -60,10 +61,12 @@ LOOK = dict(
 DRIPS = [(0.05, 300, 29, 'taper'), (0.075, 440, 28, 'falling'), (0.095, 250, 25, 'blunt'), (0.50, 230, 31, 'bead'), (0.625, 120, 26, 'oval')]
 
 # THE BLACK OUTLINE (owner 2026-12-03: "I'd like a black outline around the hand. I think that would help make the logo pop a little more, like a slightly thick pure black outline that just traces
-# around the hand"; owner 2026-12-04, seeing it on the title: "maybe a little thicker on that black line, so it's a bit more stylised and distinct as an outline that's part of the design").
-# A ring of PURE BLACK (0, 0, 0) at full opacity round the whole print - the hand AND its drips - OUTLINE print px wide. The print is shown at 0.605 px per print px in the 2400 px logo, so 32 print px
-# is ~19 px there and ~3.6 px on the title screen (the logo is drawn at 0.185 there; it was 20 -> ~12 px -> ~2.2 px, which read as a thin rim rather than a line of the design). It is the print's own
-# outer edge (a distance from the silhouette, anti-aliased), so it follows every finger and drip; the LAYOUT does not see it (the words, the 30 and the red print stay exactly where they were: `info['core']`).
+# around the hand"; 2026-12-04: a little thicker; then, with a reference picture of a blot behind a numeral, "a bit more uneven and stylised ... I just don't want that outline to be a boring outline.
+# Boring is fine, but I'd like something with a little more care").  It is now an INK SPLAT of PURE BLACK (0, 0, 0) at full opacity under the whole print - the hand AND its drips - drawn by
+# tools/art/logo_splat.py (its docstring has the brief, the rules and the three levels).  It is the red print's own edge plus a distance (anti-aliased), so it follows every finger and drip;
+# the LAYOUT does not see it (the words, the 30 and the red print stay exactly where they were: `info['core']`).
+# OUTLINE is the plain keyline ring that stays round the heel's two free drips (print px; ~19 px in the 2400 px logo, ~3.6 px on the title, which is what the title's falling drops are drawn to
+# match: logo_drips.json `ring`) and the width the splat's base falls back to there.
 OUTLINE = 32
 OUTLINE_RGB = (0, 0, 0)
 # the drips the title animates (docs/logo/README.md "The drips"): the two that hang in free air under the heel (the thumb's three run down behind the lettering)
@@ -281,23 +284,6 @@ def stylise(hand, drips=(), seed=7, levels=6, quant_amt=0.7, shade_sigma=9, tone
     return out
 
 
-def add_outline(arr, r=OUTLINE):
-    """The print with a pure-black ring `r` px wide round everything inked. -> (the padded RGBA array, the padding on every side in px). The ring's edge is anti-aliased from the exact distance to the
-    silhouette (alpha >= .5); the print is laid over it, so where the print's own edge is soft it blends into black rather than into the background."""
-    pad = int(math.ceil(r)) + 4
-    a = np.pad(arr, ((pad, pad), (pad, pad), (0, 0)))
-    al = a[..., 3].astype(np.float32) / 255.0
-    dist = ndi.distance_transform_edt(al < 0.5)                      # px outside the silhouette (0 inside it)
-    ring = np.clip(r + 0.5 - dist, 0.0, 1.0)
-    cover = ring + al * (1.0 - ring)                                  # the print over the ring
-    rgb = np.zeros(al.shape + (3,), np.float32)
-    rgb[...] = np.array(OUTLINE_RGB, np.float32)[None, None, :] * (ring * (1.0 - al))[..., None] + a[..., :3].astype(np.float32) * al[..., None]
-    out = np.zeros(a.shape, np.uint8)
-    out[..., :3] = np.clip(rgb / np.maximum(cover, 1e-4)[..., None], 0, 255).astype(np.uint8) * (cover > 0.002)[..., None]
-    out[..., 3] = (np.clip(cover, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
-    return out, pad
-
-
 def drip_tips(arr):
     """Where the heel's drips END, in the print's own pixels (the red print, before the ring): [{style, x, y, r}] - the lowest inked pixel of the drip, the middle of its last rows, and the
     half-width of its foot 20 rows above. Found from the PICTURE (a window round the drip's start x, whatever path its random wander took), so it can never disagree with what is drawn."""
@@ -328,7 +314,7 @@ def print_image():
         drips = [(Wd * fx, L, w, st) for fx, L, w, st in DRIPS]
         core = stylise(hand, drips=drips, **look)
         tips = drip_tips(core)
-        arr, pad = add_outline(core, OUTLINE)
+        arr, pad = logo_splat.splat(core, tips, OUTLINE, OUTLINE_RGB)
         core_a = np.pad(core[..., 3], pad)                                                 # the red print's own alpha: what the LAYOUT measures (the ring must not move the words or the 30)
         for t in tips:
             t['x'] += pad

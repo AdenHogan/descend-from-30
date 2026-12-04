@@ -68,22 +68,28 @@ bigger print needs a higher-resolution cut-out of the photograph.
 **Social platforms crop to their own frames** (the owner's LinkedIn composer showed a square crop that cut off the D and the 0): the logo is 1.65 : 1, so for a feed or a profile post put it on a
 square (1:1) or 1.91 : 1 canvas with a dark margin rather than posting the file as it is.
 
-## The outline (owner 2026-12-03)
+## The outline: an ink splat (owner 2026-12-03 / 2026-12-04, round 50p)
 
-"I'd like a black outline around the hand. I think that would help make the logo pop a little more, like a slightly thick pure black outline that just traces around the hand."
-`logo_photo.add_outline` draws a ring of **pure black `(0, 0, 0)` at full opacity** (`OUTLINE_RGB`) round the whole print — the hand AND its drips — `OUTLINE` = 32 print px wide (20 until 2026-12-04, see below). The print is shown at
-0.605 px per print px in the 2400 px logo, so the ring is **19 px in the logo** and about 3.6 px on the title (drawn at 0.185): a line of the design that reads as drawn, without turning the hand into a sticker (the gate holds it
-to 14 .. 24 px). It is the print's own outer edge — a distance from the silhouette, anti-aliased from the exact distance, the print laid over it — so it follows every finger and every drip, and where the
-print's own rim is soft it blends into black, not into the background.
-**Thicker (owner 2026-12-04).** Seeing it on the title: "maybe a little thicker on that black line, so it's a bit more stylised and distinct as an outline that's part of the design". It was 20 print px (12 px in the logo, about 2.2 px on
-the title: a thin rim rather than a line of the design) and is now 32 (+60 %: about 19 px in the logo, 3.6 px on the title). On the thin free-hanging drips the red core is narrower inside a heavier black sheath, and the title's
-falling drops keep their rim at 0.7 of the hand's (`RING_SHARE`), so they thicken with it. Regenerating changed only the files that carry the print (the full logos, the hand layer, `mark_handprint.png`, the icons, `logo_drips.json`, the sheet): the lettering layer and
-the wordmarks are byte-identical, the canvas is the same 2400 x 1452, the drips' feet (`logo_drips.json`'s x / y / r) did not move, the red print's colour moved by 0.4 - 0.8 of 255 (resampled on a new pixel grid), and nothing inked touches the canvas edge.
-The knob is `logo_photo.OUTLINE`; `check_outline`'s bound (14 .. 24 px) follows it.
-**The layout does not see it.** `info['core']` is the red print's own alpha and every measurement (the words' clearances, the 30 over the palm, the canvas) reads that, so the lettering is exactly where it
-was (`logo_layer_text_dark.png` and the wordmarks are byte-identical), the ring lies in the clear-space margin, and the canvas is the same 2400 x 1452. The print itself is the same print to within half a
-pixel: it is resampled on a slightly different pixel grid now that it carries its ring (mean colour difference 3.9 of 255 over its body; `mark_handprint.png` was 1000 x 1283 without a ring, 1000 x 1276 with the first one and is 1000 x 1272 with the thicker one). The ring is in
-every file that carries the print (the full logos, the hand layer, `mark_handprint.png`, the icon); the wordmarks have no print. `logo_photo.print_image()` returns `info['tips']` too — where the heel's two free drips end — which `logo.py` writes to `logo_drips.json` (`drips_json`: the
+"I'd like a black outline around the hand. I think that would help make the logo pop a little more, like a slightly thick pure black outline that just traces around the hand." (2026-12-03.) A plain ring came first (20 print px, then 32 on
+2026-12-04: "maybe a little thicker on that black line, so it's a bit more stylised and distinct as an outline that's part of the design"). Then they asked for three trials — "a bit more black, one that's more splotchy, and one that's more
+just sort of big as if there sort of spray paint splotchy or whatever underneath it" — and, shown a heavier ring, a ragged-edged splotch and a grainy spray, redirected with a reference (the Left 4 Dead logo's blot behind its 4): "a bit more uneven and
+stylised like the left 4 dead outline around 4. To be clear I am not asking you to just copy that logo, but use it as an inspiring reference". Their last word on it: "I just don't want the hand to look too bland without a sort of black outline and I just
+don't want that outline to be a boring outline. Boring is fine, but I'd like something with a little more care … Oh that's really good." Nothing of the reference is copied: the idea is one solid blot under the subject.
+
+**What is drawn** (`tools/art/logo_splat.py`, called from `logo_photo.print_image()`): ONE solid shape of **pure black `(0, 0, 0)` at full opacity** under the red print — the hand AND its drips — whose weight swings from a keyline to fat swells (the base is 16 .. 72 print px
+thick, about 40 on average, pushed towards the lower right and away from the lettering), with smooth liquid edges (the big shapes are blurred and thresholded again, so lobes join with filleted necks), lobes, spills pulled out to a rounded drop, spikes and flicked drops (the
+level's counts; the number actually placed depends on what fits). It is a pure function of the red print, `SEED` and `LEVEL`, so every run draws the same logo. The print is shown at 0.605 px per print px in the 2400 px logo and 0.185 again on the title: the keyline is never
+thinner than 12 print px (enforced 13: **7 px in the logo, about 1.3 px on the title**), the base averages 24 px in the logo, and the black is 0.31 of the red print's area (504 000 print px against 1 639 000). The ink keeps 20 px or more clear of the canvas edges (right 20, bottom 37,
+top 45 px; the gate asks 8).
+**Three levels, one word** (`LEVEL` in `logo_splat.py`; the owner saw all three on the title and over the opening's sky): `'uneven'` (1: still an outline, thick and thin), **`'splat'` (2: lobes, spills, spikes and drops — the one in the game; the owner said "that's really good" of the set
+without picking a number, so this is the middle one, the closest to the reference while staying a line of the design)**, `'big'` (3: a big blot under the whole hand, the finger gaps filled). To switch: change `LEVEL`, then `python3 tools/art/logo.py` and `godot --headless --import`. All three pass `check_outline`
+(measured on their arrays; only `'splat'` has been through the real pipeline, the gate and the engine since adoption).
+**What it will not do.** The thumb side (the left 22 % of the hand) gets the plain base only — the lettering sits there. The heel's two free drips keep the plain 32 px ring round them and the air below them clear, because the title lets a drop swell and fall straight down from each tip
+(`scripts/title_drips.gd`; `logo_drips.json` did not change). **Where it shows:** the title's wall behind the hand is near-black (about RGB 5, 7, 11), so the black is quiet there by design — it reads where the lamp lights the wall under the hand; over the opening's sky, on the light logo, the icon
+and the press renders it is fully visible.
+**The layout does not see it.** `info['core']` is the red print's own alpha and every measurement (the words' clearances, the 30 over the palm, the canvas) reads that, so the lettering is exactly where it was (`logo_layer_text_dark.png`, the wordmarks and `logo_drips.json` are byte-identical to the
+plain-ring version), the canvas is the same 2400 x 1452, and the underlay lies in the clear-space margin. The underlay is in every file that carries the print (the full logos, the hand layer, `mark_handprint.png` — now 1000 x 1231, it was 1272 with the plain ring and 1283 with none — and the icons); the wordmarks have no print.
+`logo_photo.print_image()` returns `info['tips']` too — where the heel's two free drips end — which `logo.py` writes to `logo_drips.json` (`drips_json`: the
 data the title's falling drops read; the picture itself is the source, so the data cannot disagree with what is drawn).
 On near-black grounds it is quiet (black on near-black: the title's shade column and dark hall); it shows against anything lighter — a lamp's pool on a wall, paper, a store page — which is what it is for.
 
@@ -117,7 +123,7 @@ Cream `#eee6d6` · night ink `#18101c` · the hand runs from `#b42622` (thin) to
 - Keep the **print directly behind the 30** (the hand's middle on the numerals' middle); do not recolour it brighter, flatten it, or clean up the drips.
 - **Clear space**: 10 % of the 30's height on every side (the files already carry it).
 - Do not stretch it or re-set the words in another font. The two faces' licences (`assets/fonts/logo/OFL.txt` Barlow, `OFL-Aldrich.txt`) travel with the fonts.
-- The **black outline stays**: do not recolour it, thin it or leave it off (a hand without it is the look the owner moved on from); on near-black grounds it is quiet by design. It is 32 print px since the owner asked for it a little thicker (2026-12-04): change `logo_photo.OUTLINE` and `check_outline`'s bound together, then run `logo.py`.
+- The **black underlay stays**: do not recolour it, thin it to a plain line or leave it off (a hand without it is the look the owner moved on from, and a plain ring was "boring" to them); on near-black grounds it is quiet by design. The look is `logo_splat.py` (`LEVEL`, `SEED`, the level tables); the gate's bounds (`FLOOR`, `logo.py`'s `BLACK_SHARE` and `CANVAS_CLEAR`) are what a different look must still satisfy — change them together, then run `logo.py`. Changing `PAD` or `SEED` draws a different splat.
 - The title's **drips are a try-out** ("just to see how it looks"): `TitleDrips.ENABLED = false` takes them off. If the print or the layout changes, run `logo.py` so `logo_drips.json` follows the picture
   (the gate fails on stale data) and a drop's path stays in clear air (`title_test` measures it).
 - The studio credit lockup ("Mammoth Games") is not drawn yet.
@@ -144,8 +150,8 @@ place: `title_test`, `opening_test`, `run_bookends_test`, `tutorial_test`.
 Every file present and matching what the tools draw (PNGs within a rounding tolerance: mean diff <= 0.6, <= 0.2 % of pixels off by > 24), none extra, the full logos / wordmarks / mark really
 transparent, a square icon, both typefaces and their licences present, the hand cut-out present; the composition (the print directly behind the 30, rising above it and hanging below it, >= 55 %
 of the numerals over it, DESCEND >= 0.12 and FROM <= 0.30 of the 30's height from the 30, the thumb tucked 0.02 .. 0.30 under DESCEND, the whole logo no wider than 1.75 : 1); the hand in proportion
-(width / height 0.60 .. 0.95) and not widening toward its foot; the blood tones not a cartoon red (saturation x value <= 0.60); **the black outline** (`check_outline`: at least 20 000 ring pixels, every
-one exactly (0, 0, 0), 14 .. 24 px wide in the 2400 px logo); **the drips' data** (`logo_drips.json` describes the logo's own size, lists at least two drips, has the four tones — the ink pure black, the body
+(width / height 0.60 .. 0.95) and not widening toward its foot; the blood tones not a cartoon red (saturation x value <= 0.60); **the black underlay** (`check_outline`: at least 150 000 pixels of it past the red print's edge, every one exactly (0, 0, 0); black ALL the way round the red print, at least `logo_splat.FLOOR` (12) print px wide; its area 0.12 .. 0.80 of the red print's;
+the hand layer's ink at least 8 px from the canvas's top, right and bottom edges); **the drips' data** (`logo_drips.json` describes the logo's own size, lists at least two drips, has the four tones — the ink pure black, the body
 the tone the picture's drip is really drawn in, within 12 — and each tip lies on the print's blood with the black ring under it and clear air below that). A run takes about a minute (the hand is drawn
 once, then the lettering's look). Needs `pip install fonttools shapely scipy scikit-image pillow numpy` in a fresh container.
 
@@ -157,4 +163,4 @@ with black crease lines — "too much… shrivelled like they've been in water t
 Barlow Condensed alone — "a bit like the Last of Us"; Orbitron / Michroma / Archivo Black / DM Serif at their natural width — "spreads things out a bit too much"; Aldrich's own 0 — "looks too much like
 the O in FROM". The look that stands: the owner's own hand, drawn as a print with its real detail; Aldrich words set compact + Barlow's 30; fine worn lettering with a few strikes of blood.
 Round 50m, the owner on the title: "something has been bothering me… I'd like a black outline around the hand… to make the logo pop a little more" — a slightly thick pure black outline now traces the
-hand and its drips, and the layout does not move. Round 50o (2026-12-04), the owner on the title: "maybe a little thicker on that black line, so it's a bit more stylised and distinct as an outline that's part of the design" — 20 -> 32 print px (about 12 -> 19 px in the logo, 2.2 -> 3.6 px on the title).
+hand and its drips, and the layout does not move. Round 50o (2026-12-04), the owner on the title: "maybe a little thicker on that black line, so it's a bit more stylised and distinct as an outline that's part of the design" — 20 -> 32 print px (about 12 -> 19 px in the logo, 2.2 -> 3.6 px on the title). Round 50p (2026-12-04), the owner asked for three trials (more black / splotchy / big and spray-like) and a plain thicker ring, a ragged edge and grainy spray were each not it: a ragged edge read as dirt and a grain as a smudge, and a ring however thick was still "boring". What worked, after the owner's Left 4 Dead reference, was ONE solid smooth-edged blot whose weight swings from a keyline to fat lobes with a few spills and drops — "a little more care" without a noisy edge; the keyline floor, the clear thumb side and the clear air under the free drips are what keep it a line of the design.
