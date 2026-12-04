@@ -1,11 +1,11 @@
 # Handoff — read this first in a new session
 
-**One page. REWRITE it at the end of each session (never append — the log is `docs/STATUS_LOG.md`).** Written 2026-12-03, after round 50l.
+**One page. REWRITE it at the end of each session (never append — the log is `docs/STATUS_LOG.md`).** Written 2026-12-04, after round 50m.
 
 ## Where things stand
 
-- `main` holds everything (last code / art commit when this was written: `478535c5`). Last round: **50l** (2026-12-03) — every character back on the template sprite, Joe's hand-drawn idle plays over it, Joe's walk is being made BY HAND frame by frame; `grep -n "Round 50l" docs/STATUS_LOG.md`.
-- **Full gate: 91 suites, 0 bad, exit 0** (`SUITE_TIMEOUT=900 tools/run_all_tests.sh`, started on `a88c58c7`; the last commit changed only the rig tool, its sheet and a doc, which no suite reads — not re-run on it). Read the gate's `EXIT n` line in its log: a background wrapper's own exit code is just its last command.
+- `main` holds everything (last code / art commit when this was written: `93101d87`, Joe's arm). Last round: **50m** (2026-12-04) — dead bodies keep their size on re-entry, the flyer and the spit glob smaller, a chaser reaches you 4-8 s after the stairs, the logo's black outline, the title's two drips, Joe's coat beside the left sleeve; `grep -n "Round 50m" docs/STATUS_LOG.md`.
+- **Gate:** the FULL gate (92 suites + 17 art / tool gates, 0 bad, exit 0) was run on the body / glob / flyer / follower changes (the last two touch `world_state.gd` / `building_floors.gd`) before they were committed. The three commits after it (logo outline, title drips, Joe's arm) had TARGETED runs only (17 art / tool gates + 4 / 4 / 3 suites, listed in the log) — the full gate was not repeated on `HEAD`. Read the gate's `EXIT n` line in its log: a background wrapper's own exit code is just its last command (and a `( ... ) &` wrapper makes the task "complete" at once).
 - `CLAUDE.md` is rules + pointers only. The log is `docs/STATUS_LOG.md`: **grep it, never read it whole.**
 
 ## The player art in one screen
@@ -13,7 +13,7 @@
 | What | State |
 |---|---|
 | All four characters | back on the ORIGINAL TEMPLATE sprite (`PlayerRig.use_character_art = false`; the four procedural rigs stay on disk, `player_rig_test` switches them on) |
-| Joe, idle | hand-drawn sheet (`assets/players/joe_v2/idle.png`, 8 frames, x1.75) plays as an overlay (`scripts/hand_drawn_overlay.gd`) whenever the template's current animation name has a strip. Owner: "the idle actually looks really good" |
+| Joe, idle | hand-drawn sheet (`assets/players/joe_v2/idle.png`, 8 frames, x1.75) plays as an overlay (`scripts/hand_drawn_overlay.gd`) whenever the template's current animation name has a strip. Owner: "the idle actually looks really good". Round 50m: the near-black column down the coat's edge beside the picture-right sleeve is now the coat's own shade (12 cells, `joe_clean.COAT_BESIDE_SLEEVE`) |
 | Joe, walk | being HAND-MADE: `tools/art/joe_walk_frames.json` = `{orig, f1, f2}`, frames 1 and 2 accepted. **Next: frame 3 (the passing pose), then 4**; frames 5-8 mirror 1-4 (the template's walk is 4 distinct poses). NOT wired into the game. The GENERATED walk (`joe_walk.py`, v1-v7) was rejected seven times; its files `assets/players/joe_v2/walk*.png / .gif / .json` are unreferenced leftovers |
 | Joe's parts rig | `tools/art/joe_rig.py`: 17 numbered parts, sheet `docs/art_reference/joe_rig_parts.png`, `python3 tools/art/joe_rig.py frame out.png "7:2,0 8:2,0" [hidden parts]`. The owner gives notes as part numbers ("move 4 two pixels right"). `docs/JOE_SPRITE.md` |
 | Run, crouch, swings, hurt, death; Vivianne, Alex, Amina | NOT started: one animation at a time, Joe first, then the other three |
@@ -22,7 +22,7 @@
 
 ## How the owner works on a frame (learned the hard way)
 
-- Notes arrive in pixels or as a circled screenshot. **A circled region is the truth.** "Left / right" is ambiguous — the picture's, or Joe's own seen from behind ("your other left"). When unsure, ask or follow the circle; never guess.
+- Notes arrive in pixels or as a circled screenshot. **A circled region is the truth.** "Left / right" is ambiguous — the picture's, or Joe's own seen from behind ("your other left"). When unsure, ask or follow the circle; never guess. (Round 50m read "that left arm" as Joe's own left = the PICTURE's right one, rig part 9, "blue 9"; if the owner meant the other arm, say so and look at that side's edge before editing.)
 - "Move the arm" = move the WHOLE arm + hand as one unclipped piece. Never remove a pixel the owner did not ask to remove ("why have you made half of the hand disappear").
 - Frame 1 stays close to the agreed Joe; the belt, seat and crotch are agreed — the lower body must not drift from the torso ("it looks like a magic trick to cut the man in half"). Never redraw the agreed asset.
 - Always show a candidate NEXT TO the base Joe. Check each change against the owner's note and the reference, not against the previous go.
@@ -34,23 +34,31 @@
 - Furniture must have physical shape, weight, shadow and depth; stealth, hiding, noise and lighting are one system; hiding places reusable as cover later; prompts never overwhelming.
 - Rooms "storied and authored like this was a place someone lived in"; nothing placed "without reason".
 - Use the strong model for "the complicated stuff and art stuff with a fresh pair of eyes", fixing bugs met on the way.
+- The title: "the enemies look pretty fantastic on that title screen now"; the logo wants to "pop" (the black outline); the drips are "just to see how it looks".
 
 ## Waiting on the owner (do not decide these)
 
 1. **Frame 3 notes** (then 4), and the walk's foot timing.
 2. **Enemies "still aren't scary enough"** (title-screen screenshot). The size half was a bug (the title used old 62 px art) and is fixed. For the rest: **change the look first, or the attacks?** Not answered.
-3. Carried over from the 2026-11-12 handoff, **not re-checked since**: rooms with nowhere to hide (a hide piece in living room 100 %, bathroom 60 %, bedroom 40 %, study 10 %, dining room 0 %, kitchen 0 %; reliable doorways need a planner rule that re-lays every room); the baked story rooms (breach, burnt, the dead, tutorial flats, the gun-cabinet lodge) are one picture with nothing to hide behind; the balance package A-F (`BALANCE_AUDIT_2026-11-04.md`); ambush from hiding; the furniture / module-width eyeball pass; a wetroom with no basin (7-12 of 40 plans).
+3. **Round 50m try-outs, judged by them in the game:** the logo's black outline (quiet on the title's near-black, pops on lighter grounds) and the title's drips (`TitleDrips.ENABLED = false` in `scripts/title_drips.gd` takes them off; they were shown as a GIF from engine captures); Joe's arm (12 pixels — if the dark still reads too much, the next step is the sleeve's own colour); the stair follower's 4-8 s window and its moan (first guesses, unheard — `WorldState.STAIR_FOLLOW_MIN/MAX_DELAY`).
+4. Carried over from the 2026-11-12 handoff, **not re-checked since**: rooms with nowhere to hide (a hide piece in living room 100 %, bathroom 60 %, bedroom 40 %, study 10 %, dining room 0 %, kitchen 0 %; reliable doorways need a planner rule that re-lays every room); the baked story rooms (breach, burnt, the dead, tutorial flats, the gun-cabinet lodge) are one picture with nothing to hide behind; the balance package A-F (`BALANCE_AUDIT_2026-11-04.md`); ambush from hiding; the furniture / module-width eyeball pass; a wetroom with no basin (7-12 of 40 plans).
 
 ## Owed (small, mine)
 
 - A test that hiding beside the FRONT door can never touch the flat's exit trigger (~4 px of margin).
-- Joe at x1.75 and the title's monsters have been judged from captures only; nothing in 49s / 49t (shade, torch, darkness) has been seen on a real monitor; no bot sweep since the descent ramp; night difficulty without a torch is unmeasured.
+- Re-laid bodies: a recorded kill is only `standard` or `big`, so a crawler's / spitter's / flyer's body comes back as the standard husk, and no body keeps its facing (`scripts/corpse_sprite.gd`). Worth a record field if the owner notices.
+- The chaser still blinks out at the stairwell the moment you take the stairs (captured and hidden at once); only its arrival was delayed.
+- Joe at x1.75, the title's monsters, the drips and the outline have been judged from captures only; nothing in 49s / 49t (shade, torch, darkness) has been seen on a real monitor; no bot sweep since the descent ramp; night difficulty without a torch is unmeasured.
 - The OPEN rows in `docs/BUG_LEDGER.md`.
 
 ## Gotchas
 
+- **Stale display scales are a bug class.** The monsters are 116 px cells at scene scale 1; a hard-coded x2 / x3 left from the old small art made the bodies (x3), the spit glob (x2) and — as art, not code — the flyer too big. When art is regenerated at a new cell size, grep the scripts that show it for `scale = Vector2(`. Bodies are laid ONLY by `CorpseSprite.lay` (`corpse_scale_test` fails a builder that hard-codes a scale).
 - `S.native(...)` (`joe_sheet`) needs `J.use_palette('portrait')` first, or it renders in the REFERENCE palette.
-- A pixel a part must own on a cell another part also uses is an EXTRA in `joe_rig.py`, never an edit of the base grid (the base must stay the agreed Joe — the sheet asserts it).
+- A pixel a part must own on a cell another part also uses is an EXTRA in `joe_rig.py`, never an edit of the base grid (the base must stay the agreed Joe — the sheet asserts it). A recolour of the agreed Joe goes in `joe_clean.py` (asserted before it recolours), then regenerate: `joe_sheet.write_all('portrait')`, the `docs/art_reference` exports, `joe_rig.sheet(...)`, and the same cells in `joe_walk_frames.json`.
+- The logo: `python3 tools/art/logo.py` regenerates `assets/logo` + `docs/logo` incl. `logo_drips.json` (about a minute); `--check` is in the gate. The outline is NOT in `info['core']` (the layout reads the red print only) — keep it that way.
+- Animation captures: `XDG_DATA_HOME=... xvfb-run -a -s "-screen 0 1152x648x24" godot --rendering-driver opengl3 --fixed-fps 30 res://tools/scene_capture.tscn -- --out=DIR --steps="scene:res://scenes/title_screen.tscn,w:3,rec:270:2"` (exact simulated time; `--headless` hangs on `frame_post_draw`).
+- Headless runs end with "ObjectDB instances leaked" / "N resources still in use" on many suites (a pure-HEAD `title_test` too): noise, not a failure; a `SCRIPT ERROR` / `Parse Error` is.
 - A test that checks the procedural rig's geometry must require `PlayerRig.use_character_art` (`balcony_test` found out).
 - Older, still true as far as known: a flat's root is a Node2D at (-1, -1) though `room.gd` says `extends Node` (tests read `global_position`); `[interact]` is polled twice a frame, so make an `Input.action_press` in a process frame and `InteractArbiter.claim()` spends a press; `GradientTexture2D.get_image()` is empty until rendered; a "this bad thing is refused" test must assert the REASON.
 - Fresh container: `python3 -m pip install --break-system-packages --ignore-installed pillow fonttools shapely scipy scikit-image` before any art check; `tools/art/corridor_decals.py` deletes the decals' `.import` files (restore with `git checkout`); run godot with its own `XDG_DATA_HOME`; one godot at a time; `SUITE_TIMEOUT=900` for the full gate.
