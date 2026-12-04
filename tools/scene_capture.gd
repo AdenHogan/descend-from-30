@@ -18,6 +18,7 @@ extends Node
 #   a:<action>       tap an input action (interact, attack, push, move_up ...)
 #   hold:<action>:<n> hold an action for n frames (screenshots every 10)
 #   x:<px>           teleport the player to x (keeping its current floor line)
+#   chaser:<dx>[:clear]  a standard enemy <dx> px from the player (negative = left), already chasing it (look at a chase / the stairs it follows through); `clear` sends every other enemy away first
 #   near:<anchor>    stand the player beside that scavenge node (in reach of it)
 #   go:<px>          walk the player to x (click-to-move target) and wait until arrived
 #   floor:<n> run:<n> set WorldState.current_floor / current_run
@@ -128,6 +129,23 @@ func _do(step: String) -> void:
 			if pl != null:
 				pl.global_position.x = float(p[1])     # keep the scene's own floor line (rooms ≠ corridor)
 			await _frames(1)
+		"chaser":
+			# chaser:<dx>[:clear] — a standard enemy <dx> px from the player (negative = to its left), already on its heels: for looking at a chase and at the stairs it follows you through.
+			# `clear` first sends every other enemy of the scene away (so nothing else crowds the picture or holds a stairwell shut)
+			var pl = _player()
+			var scn = get_tree().current_scene
+			if p.size() > 2 and p[2] == "clear":
+				for other in get_tree().get_nodes_in_group("zombie"):
+					other.queue_free()
+				await _frames(2)
+			if pl != null and scn != null:
+				var z = load("res://scenes/enemy_zombie_standard.tscn").instantiate()
+				z.spawn_key = "capture:chaser"
+				scn.add_child(z)
+				z.global_position = Vector2(pl.global_position.x + float(p[1]), 370.0)
+				z.alert_timer = 99999.0
+				z.state = "chase"
+			await _frames(2)
 		"near":
 			# near:<anchor name> — stand the player beside that scavenge node (in reach, the scene's own floor line)
 			var pl = _player()

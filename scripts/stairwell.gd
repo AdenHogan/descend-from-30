@@ -418,7 +418,7 @@ func _capture_follower(target_floor: int) -> void:
 	# and mark the seed slot as "left" (skipped by _spawn_zombies / _spawn_stair_enemies).
 	WorldState.zombie_positions.erase(best.spawn_key)
 	WorldState.followed_away[best.spawn_key] = true
-	best.begin_follow()                 # parks the SAME node on root, frozen, out of groups
+	best.begin_follow(global_position.x)    # parks the SAME node on root, frozen, out of groups - and not hidden: it is seen shambling at these steps and going dark in the shaft (not blinking out while you are still on screen)
 	WorldState.follower_node = best
 
 

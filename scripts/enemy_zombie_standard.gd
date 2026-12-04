@@ -231,12 +231,21 @@ var left_floor: bool = false
 var _in_transit: bool = false
 
 
-func begin_follow() -> void:
+# The chaser's last steps (round 50q: it used to blink out of existence the moment you took the stairs, with you still on screen): see begin_follow's `run_to_x`.
+const FOLLOW_RUN_FADE := 0.25          # seconds it takes to go dark as it steps into the shaft
+var _follow_run: Tween = null
+
+
+func begin_follow(run_to_x: float = NAN) -> void:
 	# Take this live node OUT of the current floor and park it on the SceneTree root so it
 	# survives the scene teardown (both the pan's adopt and a fade's change_scene). Frozen,
-	# hidden, and out of every group so nothing on the old floor touches it in transit.
+	# and out of every group so nothing on the old floor touches it in transit - and HIDDEN,
+	# unless `run_to_x` (the stairwell's x) says where it is going: then it is seen to keep
+	# shambling at the steps while you go down and to go dark in the shaft (`_start_follow_run`).
 	if follow_origin == "":
 		follow_origin = spawn_key
+	var seen: bool = is_visible_in_tree()
+	var at: Vector2 = global_position
 	follow_due = -1.0                 # (a fresh capture: the floor it arrives on rolls how long it takes)
 	is_follower = true
 	left_floor = true
@@ -255,12 +264,48 @@ func begin_follow() -> void:
 	if p != null and p != root:
 		p.remove_child(self)          # _exit_tree fires; left_floor makes it skip recording
 		root.add_child(self)          # parked on root — survives the scene change
+		global_position = at          # (it keeps standing where it was: a visible run starts from here)
+	if seen and not is_nan(run_to_x):
+		_start_follow_run(run_to_x)
+
+
+## Keep walking at the stairwell (face it, Walk at the cadence its speed makes), then go dark in the shaft. It is still FROZEN and in no group (nothing can see, hit or be bitten by it): only its sprite and x move.
+## It ends however the trip does: it gets there, or whatever ends its stay on the tree root (the arrival floor re-homing it, a new game freeing it) - `tree_exiting` - and so it can never be left standing visible.
+func _start_follow_run(to_x: float) -> void:
+	end_follow_run()
+	visible = true
+	var dist: float = absf(to_x - global_position.x)
+	if animated_sprite != null:
+		animated_sprite.flip_h = to_x < global_position.x
+		if dist > 1.0:
+			animated_sprite.play("Walk")
+			animated_sprite.speed_scale = clampf(SPEED / WALK_DESIGN_SPEED, 0.3, 2.4)
+	_follow_run = create_tween()
+	if dist > 1.0:
+		_follow_run.tween_property(self, "global_position:x", to_x, dist / maxf(SPEED, 1.0))
+	if animated_sprite != null:
+		_follow_run.tween_property(animated_sprite, "modulate:a", 0.0, FOLLOW_RUN_FADE)
+	_follow_run.tween_callback(end_follow_run)
+	if not tree_exiting.is_connected(end_follow_run):
+		tree_exiting.connect(end_follow_run, CONNECT_ONE_SHOT)
+
+
+## The chaser's last steps are over: out of sight again, as a parked follower is until `end_follow_transit` lets it out of the arrival stairwell. Safe to call at any time.
+func end_follow_run() -> void:
+	if _follow_run != null and _follow_run.is_valid():
+		_follow_run.kill()
+	_follow_run = null
+	if _in_transit:
+		visible = false
+		if animated_sprite != null:
+			animated_sprite.modulate.a = 1.0
 
 
 func end_follow_transit() -> void:
 	# Back onto a live floor: un-freeze, re-join the groups, refresh the player ref (a fade
 	# built a brand-new player instance). The caller has already reparented us into the
 	# floor and will position + re-enter stairwell mode (emerge).
+	end_follow_run()                   # (its stair walk, if it was still going, is over)
 	_in_transit = false
 	follow_due = -1.0                  # (it has arrived: nothing is pending any more)
 	left_floor = false

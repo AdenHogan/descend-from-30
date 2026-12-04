@@ -35,6 +35,7 @@ func _ready() -> void:
 	await _test_stair_enemy_return_grounded()
 	await _test_stair_enemy_one_staircase()
 	await _test_follower_same_node()
+	await _test_follower_runs_into_stairwell()
 	await _test_follower_left_pending()
 	await _test_follower_delay_roll()
 	await _test_follower_resident()
@@ -591,6 +592,69 @@ func _test_follower_same_node() -> void:
 	bf2.queue_free()
 	await get_tree().process_frame
 	WorldState.followed_away.clear()
+
+
+func _test_follower_runs_into_stairwell() -> void:
+	# Round 50q (the owner offered it: "the chaser still blinks out at the stairwell the moment you take the stairs"): a captured chaser is NOT hidden at once. It stays exactly where it was - frozen, in no group, not solid, so
+	# nothing can see, hit or be bitten by it - and keeps walking at the stairwell (facing it) while the pan carries you down, goes dark in the shaft, and is out of sight for good the moment its stay on the tree root ends:
+	# the arrival floor re-homing it, or the trip simply ending. Every other caller (no stairwell given) still hides it at once.
+	print("[cross-floor follower - seen going into the stairwell]")
+	var scene = load("res://scenes/enemy_zombie_standard.tscn")
+	var z = scene.instantiate()
+	z.spawn_key = "runtest:a"
+	add_child(z)
+	await get_tree().process_frame
+	z.global_position = Vector2(400.0, 370.0)
+	var start: Vector2 = z.global_position
+	z.begin_follow(480.0)                                  # the stairwell is 80 px to its right
+	check(z.get_parent() == get_tree().root, "parked on the tree root, as always")
+	check(z.visible and z.is_visible_in_tree(), "...but NOT hidden: it is still seen")
+	check(not z.is_in_group("zombie") and not z.is_in_group("stair_enemy") and not z.is_physics_processing() and not z.get_collision_layer_value(1),
+		"...frozen, in no group and not solid (nothing can see, hit or be bitten by it)")
+	check(z.global_position.is_equal_approx(start), "it stays where it was (%s)" % str(z.global_position))
+	check(z.animated_sprite.animation == "Walk" and not z.animated_sprite.flip_h, "it walks, facing the stairs (right)")
+	check(z._follow_run != null and z._follow_run.is_valid(), "its walk is running")
+	await get_tree().create_timer(0.5).timeout
+	check(z.visible and z.global_position.x > start.x + 4.0 and z.global_position.x < 480.0,
+		"half a second on it has stepped towards the stairs and is still seen (x %.1f of 400 -> 480)" % z.global_position.x)
+	# the arrival floor takes it off the tree root (what building_floors._spawn_follower does): the walk ends there and then, out of sight
+	get_tree().root.remove_child(z)
+	check(z._follow_run == null and not z.visible and is_equal_approx(z.animated_sprite.modulate.a, 1.0),
+		"re-homed mid-walk: the walk is over, it is out of sight and its sprite is back to full colour")
+	add_child(z)
+	z.end_follow_transit()                                 # (the later emerge: it is a live zombie again)
+	check(z.visible and z.is_in_group("zombie") and z.is_physics_processing(), "...and the emerge still brings it back as a live zombie")
+	z.queue_free()
+	# the trip ending on its own: a short walk, then dark - never left standing there
+	var z2 = scene.instantiate()
+	z2.spawn_key = "runtest:b"
+	add_child(z2)
+	await get_tree().process_frame
+	z2.global_position = Vector2(400.0, 370.0)
+	z2.begin_follow(386.0)                                 # 14 px to its left
+	check(z2.visible and z2.animated_sprite.flip_h, "a second one, going the other way, is seen facing left")
+	await get_tree().create_timer(0.9).timeout
+	check(not z2.visible and z2._follow_run == null and is_equal_approx(z2.animated_sprite.modulate.a, 1.0) and z2.get_parent() == get_tree().root,
+		"it went dark at the steps by itself and is parked out of sight (not left standing on the tree root)")
+	z2.queue_free()
+	# every other caller: no stairwell given -> hidden at once, as before; and one that was not seen is not made visible
+	var z3 = scene.instantiate()
+	z3.spawn_key = "runtest:c"
+	add_child(z3)
+	await get_tree().process_frame
+	z3.begin_follow()
+	check(not z3.visible and z3._follow_run == null, "no stairwell given: hidden at once, no walk")
+	var z4 = scene.instantiate()
+	z4.spawn_key = "runtest:d"
+	add_child(z4)
+	await get_tree().process_frame
+	z4.visible = false
+	z4.begin_follow(500.0)
+	check(not z4.visible and z4._follow_run == null, "one that was not on screen is not made visible by it")
+	z3.queue_free()
+	z4.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 
 func _test_follower_left_pending() -> void:
