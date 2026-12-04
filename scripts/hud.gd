@@ -113,9 +113,7 @@ const CURRENCY_ROW = 34.0
 const PACK_BTN_W = 64.0
 const PACK_BTN_H = 96.0
 const INK := Color(0.075, 0.07, 0.085, 1.0)
-const PANEL_EDGE := Color(0.29, 0.275, 0.32, 1.0)
 const AMBER := Color(0.89, 0.647, 0.247, 1.0)
-const TEXT_DIM := Color(0.64, 0.61, 0.53, 1.0)
 const HEALTH_HINTS := ["Steady", "Walking it off", "Hurting", "Bleeding", "Barely standing", "Dying"]
 
 var name_label: Label = null
@@ -701,10 +699,6 @@ func _bubble_layout(sz: Vector2, speaker_at: Vector2, me: Control, also_avoid: A
 		r.position.y = others[hit].position.y - r.size.y - DIALOGUE_GAP
 	r.position.y = clampf(r.position.y, 8.0, SCREEN_H - sz.y - 8.0)
 	return {"rect": r, "tip": tip, "tailed": tip != Vector2.INF and absf(r.position.y - home) <= BUBBLE_TAILED_SLACK}
-
-
-func _bubble_rect(sz: Vector2, speaker_at: Vector2, me: Control, also_avoid: Array) -> Rect2:
-	return _bubble_layout(sz, speaker_at, me, also_avoid)["rect"]
 
 
 ## Hang a bubble's tail on its bottom edge, pointing at the head the layout found - or hide it (stacked up out of reach, no speaker).
@@ -1922,11 +1916,6 @@ func _setup_portrait_button() -> void:
 	portrait.mouse_entered.connect(func(): _set_portrait_hover(true))
 	portrait.mouse_exited.connect(func(): _set_portrait_hover(false))
 	portrait.gui_input.connect(_on_portrait_gui_input)
-
-
-func _stage_colour(stage: int) -> Color:
-	return [Color(0.62, 0.86, 0.55), Color(0.85, 0.85, 0.5), Color(0.93, 0.72, 0.4),
-		Color(0.94, 0.55, 0.32), Color(0.92, 0.36, 0.3), Color(0.9, 0.25, 0.25)][clampi(stage, 0, 5)]
 
 
 func _set_portrait_hover(hovered: bool) -> void:

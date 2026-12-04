@@ -175,7 +175,7 @@ real failure in this codebase.
    touches the shared core (`world_state.gd`, `player.gd`, `hud.gd`, `settings_manager.gd`, `building_floors.gd`, `room.gd`), when the
    owner asks, or when a targeted run failed in a way that suggests wider damage. ALWAYS say in the report which suites were run and which
    were NOT (reporting rule 1 applies — an unrun suite is "not checked", never "fine"). A suite that prints a `SCRIPT ERROR`/`Parse Error` is
-   a failure even if it says "ALL PASSED". Never chain `git commit` after a test loop in one command (a failure was once pushed that way).
+   a failure even if it says "ALL PASSED"; so is one that ends with an exit-leak line (`ObjectDB instances leaked at exit` / `N resources still in use at exit` — the gate's `NOISE`, rule 8). Never chain `git commit` after a test loop in one command (a failure was once pushed that way).
 2. **No silent passes.** A check must be able to FAIL. When renaming/removing a method, grep
    `tests/` and `tools/` too (a renamed `_open()` left a check "passing" on a script error). When
    adding an item to a spawn/loot pool, grep tests for that pool's allowed list (a new scrap bag
@@ -194,6 +194,12 @@ real failure in this codebase.
    screen); a UI must never show an empty choice (an empty boon offer).
 7. **Real player data is sacred.** Any `user://` file goes through `WorldState.data_dir()`, so
    test and tool runs use `user://test_sandbox/` and can never delete saves or keybinds.
+8. **Exit noise is a failure (owner 2026-12-04: "clean up this exit noise").** Godot 4.6 leaks the whole stack of a coroutine that is still pending when the game quits or its node is
+   freed — a `SceneTreeTimer`, the scripts and sounds its locals hold — and prints it as `ObjectDB instances leaked at exit`. So a fire-and-forget delay is
+   `get_tree().create_timer(t).timeout.connect(method)`, never `await …timeout` followed by the method (`enemy_zombie_standard._vanish_later`), and a function that waits a frame for its own tail
+   splits there with `process_frame.connect(tail, CONNECT_ONE_SHOT)` (`room._after_modules_ready` → `_build_modules_after_frame`). A test frees what it builds, `await`s every coroutine it calls (an un-awaited
+   test function never ran its checks), and waits a PROCESS frame (not only physics frames) before freeing a flat. `await` is fine when the wait always completes first.
+   The gate fails a suite that ends with a leak line (`noise_lines` in `tools/run_all_tests.sh`, with its own self-test); run one with `godot --headless --verbose res://tests/x.tscn` to see what leaked.
 
 ## Consistency and logic (owner round 47h: "consistency and logic are essential rules for us to follow")
 

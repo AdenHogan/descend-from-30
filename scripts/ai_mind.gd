@@ -79,11 +79,3 @@ static func nearest(me: Node, nodes: Array, max_gap: float) -> Node2D:
 static func facing(from_x: float, to_x: float, keep: float = 1.0) -> float:
 	var d := to_x - from_x
 	return keep if absf(d) < 0.5 else signf(d)
-
-
-## Moves `x` toward `target` by at most `step` without overshooting; returns the new x.
-static func step_toward(x: float, target: float, step: float) -> float:
-	var d := target - x
-	if absf(d) <= step:
-		return target
-	return x + signf(d) * step

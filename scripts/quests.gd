@@ -33,7 +33,6 @@ const GUN_PRESETS := {
 	# Ethel's revolver (quest 001): five of six bullets, the same sort of tough gun.
 	"revolver": {"item": "004", "perks": ["R_gun", "G_durable"], "level": 3, "rounds": 5},
 }
-const MERCHANT_FLOORS_CLEAR := true            # corridor quests keep off a merchant's floor
 const FIRE_CLEARANCE := 3                      # a quest's floor keeps this far from any seeded fire origin …
 const FIRE_CLEARANCE_STEPS := [3, 2, 1]        # … relaxing in these steps when that leaves no floor (never below 1: two floors clear)
 const POSTS := {"left": 335.0, "right": 1005.0}

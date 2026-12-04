@@ -409,10 +409,6 @@ func _has_removal_tool() -> bool:
 	return d.get("is_weapon", false) or d.get("is_tool", false) or d.get("can_force_lock", false)
 
 
-func _get_removal_duration() -> float:
-	return BARRICADE_TIME_TOOL if _has_removal_tool() else BARRICADE_TIME_BARE
-
-
 func _get_prompt_text() -> String:
 	if is_maintenance:
 		return "Maintenance  [{interact}] Enter"

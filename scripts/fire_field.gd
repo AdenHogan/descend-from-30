@@ -488,7 +488,6 @@ func _sync_smoke() -> void:
 # Drawn 1:1 from our own strips. Beds are tapered CLUMPS (each fades to nothing at both ends) laid overlapping along the
 # burning span, so the carpet is continuous yet no sprite is ever cropped or cut by a cell edge; single tongues rise from
 # it; a blaze climbs the walls. Everything is drawn through FireArt (unshaded — a fire is its own light).
-const SMOKE_FRAMES := 6
 const SMOKE_FPS := 8.0
 const CHAR_COL := Color(0.09, 0.08, 0.08)
 const FIRE_LAYER := preload("res://scripts/fire_layer.gd")
@@ -524,23 +523,6 @@ func _hash01(a: float) -> float:
 	return fmod(absf(sin(a * 12.9898) * 43758.5453), 1.0)
 
 
-
-
-# Patchy fire: real fire clumps — some here, some there — never a solid unbroken
-# line. A low-frequency seeded mask turns the bed on/off in runs ~PATCH_CLUMP wide;
-# a different `salt` per layer means the front bed, back bed and tall flames gap in
-# DIFFERENT places, so the whole thing reads as scattered clumps of fire.
-const PATCH_CLUMP := 92.0
-
-
-func _patch_on(x: float, salt: float, carve: float = 0.0) -> bool:
-	# A run-1 LIGHT outbreak carves up HARDER (more gaps) so it reads as a scattered
-	# breakout, not a lengthy strip; a full BLAZE is denser. `carve` adds extra gaps
-	# for a layer that wants to be broken up more (the depth/back bed).
-	var thresh := (0.46 if stage < STAGE_BLAZE else 0.36) + carve
-	return _hash01(floori(x / PATCH_CLUMP) * 3.17 + salt + float(floor_num) * 0.7) > thresh
-
-
 # Door x's (same on every floor — apartment01..05); the depth/back bed skips a band
 # around each so it never runs straight across a doorway (beside a door is fine).
 const DOOR_AVOID_HALF := 36.0
@@ -551,27 +533,6 @@ const DOOR_AVOID_HALF := 36.0
 # flame never even touches the wall face, let alone overlaps it.
 const BORDER_L := 138.0
 const BORDER_R := 1214.0
-
-
-func _draw_clipped(canvas: CanvasItem, tex: Texture2D, dst: Rect2, src: Rect2, col: Color) -> void:
-	# Draw a texture region CLIPPED to the building borders, so no pixel of fire crosses the
-	# blue lines. Fully out of bounds → nothing; partly out → the dst is trimmed and the src
-	# trimmed proportionally so the sprite is cropped, not squashed.
-	if tex == null or dst.size.x <= 0.0:
-		return
-	var l: float = dst.position.x
-	var r: float = dst.position.x + dst.size.x
-	if r <= BORDER_L or l >= BORDER_R:
-		return
-	var nl: float = maxf(l, BORDER_L)
-	var nr: float = minf(r, BORDER_R)
-	if nr <= nl:
-		return
-	var fl: float = (nl - l) / dst.size.x
-	var fr: float = (nr - l) / dst.size.x
-	var ndst := Rect2(nl, dst.position.y, nr - nl, dst.size.y)
-	var nsrc := Rect2(src.position.x + fl * src.size.x, src.position.y, (fr - fl) * src.size.x, src.size.y)
-	canvas.draw_texture_rect_region(tex, ndst, nsrc, col)
 
 
 func _near_door(x: float) -> bool:
@@ -599,7 +560,7 @@ func _cell_kind(cx: float) -> int:
 	# The GAP cells are the ONLY place GLOBS (tall flames / scatter bits) may rise — "globs
 	# can generate anywhere the tile set is not actively visible" — so a glob never stacks
 	# on top of a rendered tile. DOOR cells are forced to GAP so no tile bed runs across a
-	# doorway; globs also skip doors (see `_is_glob_cell`), keeping doorways clear.
+	# doorway; globs also skip doors (`tongue_spots` tests `_near_door` itself), keeping doorways clear.
 	if _near_door(cx):
 		return 2
 	var clump := floori(cx / (CELL_W * 2.0))
@@ -612,14 +573,6 @@ func _cell_kind(cx: float) -> int:
 	elif h < 0.66:
 		return 0
 	return 2
-
-
-func _is_glob_cell(cx: float) -> bool:
-	# A GAP cell that isn't a doorway — the free space where globs may rise (tiles aren't
-	# visible here, and we keep globs off doors so entrances stay clear).
-	return _cell_kind(cx) == 2 and not _near_door(cx)
-
-
 
 
 # --- the floor fire, drawn from our own strips (FireArt) ------------------------------------------------------------

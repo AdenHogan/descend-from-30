@@ -468,8 +468,7 @@ func _test_live_kinds() -> void:
 	var glow_seen := {}
 	for run in [1, 2, 3]:
 		WorldState.current_run = run
-		var gl: Node2D = mk.call("lava", 0, 6, 10, 20.0)
-		add_child(gl)
+		var gl: Node2D = mk.call("lava", 0, 6, 10, 20.0)      # (mk already parents it)
 		var light := gl.get_node_or_null("LavaGlow") as PointLight2D
 		var mat := gl.material as CanvasItemMaterial
 		glow_seen[run] = {"light": light != null, "unshaded": mat != null and mat.light_mode == CanvasItemMaterial.LIGHT_MODE_UNSHADED,

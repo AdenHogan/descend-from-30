@@ -240,25 +240,7 @@ static func stroke_width(s: String, h: float) -> float:
 	return w * u
 
 
-## Draws `s` as strokes with ROUND ends (a clean sign face, not a pixel font); `pos.x` is the ink's left.
-static func draw_stroke_text(ci: CanvasItem, pos: Vector2, s: String, h: float, col: Color, w: float,
-		caps: bool = true) -> void:
-	var u := h / 10.0
-	var x := pos.x
-	for ch in s:
-		var sp := _glyph_span(ch)
-		for pts in _stroke_polys(ch):
-			var tp := PackedVector2Array()
-			for p in pts:
-				tp.append(Vector2(x + (p.x - sp.x) * u, pos.y + p.y * u))
-			ci.draw_polyline(tp, col, w, true)
-			if caps:
-				ci.draw_circle(tp[0], w * 0.5, col)
-				ci.draw_circle(tp[tp.size() - 1], w * 0.5, col)
-		x += (sp.y - sp.x + INK_GAP) * u
-
-
-const NUM_SS := 8.0                   # texels per world px in a number's texture (camera zoom ~2.8, + mipmaps)
+const NUM_SS := 8.0                  # texels per world px in a number's texture (camera zoom ~2.8, + mipmaps)
 const NUM_PAD := 2.0                  # world px of margin round the ink in that texture
 static var _num_tex := {}
 
@@ -319,7 +301,7 @@ static func number_origin(num: String, r: Rect2) -> Vector2:
 	return Vector2(c.x - stroke_width(num, SIGN_NUM_H) / 2.0, c.y - SIGN_NUM_H / 2.0 - 0.3)
 
 
-## The drawn ink's x extent (min, max) of `s` set at `pos` — the stroke centres, as draw_stroke_text lays them.
+## The drawn ink's x extent (min, max) of `s` set at `pos` — the stroke centres, laid out as `number_texture` lays them.
 static func ink_extent(pos: Vector2, s: String, h: float) -> Vector2:
 	var u := h / 10.0
 	var x := pos.x

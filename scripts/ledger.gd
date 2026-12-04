@@ -27,8 +27,6 @@ const TAPE := Color(0.82, 0.74, 0.50, 0.78)
 const DESK := Color(0.05, 0.035, 0.028)
 const BLUE_INK := Color(0.16, 0.30, 0.50)
 const RED_INK := Color(0.54, 0.15, 0.12)
-const GOLD_INK := Color(0.50, 0.34, 0.07)
-const GREEN_INK := Color(0.20, 0.38, 0.20)
 
 const FONT_HEAD := "res://assets/fonts/logo/BarlowCondensed-Bold.ttf"
 const FONT_BODY := "res://assets/fonts/ledger/Barlow-Regular.ttf"

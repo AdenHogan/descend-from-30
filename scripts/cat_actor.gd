@@ -220,6 +220,6 @@ func _vanish() -> void:
 	if s is AudioStream:
 		voice.stream = s
 		voice.play()
-	# the voice must outlive the sprite for a moment: free once the sound has played
-	await get_tree().create_timer(1.2).timeout
-	queue_free()
+	# the voice must outlive the sprite for a moment: free once the sound has played (a plain connection,
+	# not `await …timeout`: a coroutine still waiting at quit leaks the timer and the sound its locals hold)
+	get_tree().create_timer(1.2).timeout.connect(queue_free)

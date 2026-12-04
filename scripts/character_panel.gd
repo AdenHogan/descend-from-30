@@ -652,15 +652,6 @@ func _chronicle_bbcode() -> String:
 	return out
 
 
-func _prettify(cid: String) -> String:
-	var parts := cid.split("_", false)
-	var o := ""
-	for p in parts:
-		if p.length() > 0:
-			o += p.substr(0, 1).to_upper() + p.substr(1) + " "
-	return o.strip_edges()
-
-
 func _on_dim_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		close()

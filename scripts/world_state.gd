@@ -776,7 +776,6 @@ const DEV_HAZARD_FIRE2 := 3       # fire lv2: origin BLAZE + both neighbours LIG
 const DEV_HAZARD_FIRE3 := 4       # fire lv3: origin CHARRED + neighbours BLAZE + two-out LIGHT
 const DEV_HAZARD_COUNT := 5
 const DEV_HAZARD_NAMES := ["off", "barricades", "fire lv1", "fire lv2", "fire lv3"]
-const DEV_HAZARD_UNBUILT := []   # barricades AND fire are all built now
 var dev_hazard_mode: int = DEV_HAZARD_NONE
 # Debug aid (not a hazard): force a stairwell enemy on every stairwell, for testing the
 # stair-enemy behaviour. Session-only, reset by new_game.
@@ -6320,10 +6319,6 @@ func roll_zombie_loot(pos: Vector2, floor_num: int, scene_path: String = "") -> 
 # ============================================================
 # SAVE / LOAD
 # ============================================================
-
-# Legacy single-save path, kept only so an existing pre-profile save is not
-# orphaned; everything now goes through slot_save_path().
-const SAVE_PATH = "user://savegame.json"
 
 func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 	# Snapshot live zombie state in the current scene so reloading can't be used

@@ -41,7 +41,6 @@ const BP_CLUSTER := 40             # nodes this close share a spot (room.gd BACK
 const FRONT_NODE_MIN_Y := 66       # a node higher than this is out of reach from the walking lane (pixlib.FRONT_NODE_MIN_Y)
 const WANT_TRIES := 4              # how many spots a recipe's `want` tag is tried at before the room carries on without it
 const NODE_MIN_Y := 46             # no node higher than this at all: from the step-up plane (player origin y 82) a node more than ~44 px away in a straight line cannot be searched, and the window sits above
-const PLANE_ORIGIN_Y := 82         # the player's origin (module-local y) while stepped up at a set-back piece — room.gd back_spot_groups
 const WINDOW_INSET := ModuleGeo.WINDOW_INSET           # room.MODULE_WINDOW_INSET
 const WINDOW_HALF_W := 22
 const WINDOW_Y0 := 10
@@ -1053,13 +1052,6 @@ static func _has_any_must(tags: Array, must: Array) -> bool:
 		if String(m) in tags:
 			return true
 	return false
-
-
-static func _all_tags(st: Dictionary, tags: Array) -> bool:
-	for t in tags:
-		if not _has_tag(st, String(t)):
-			return false
-	return true
 
 
 ## A piece that needs company (a desk wants its chair): place the companion beside it or take the piece back out.

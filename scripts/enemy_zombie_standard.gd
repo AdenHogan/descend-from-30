@@ -9,6 +9,7 @@ const EnemyFeet = preload("res://scripts/enemy_feet.gd")
 const ENEMY_CROWD := preload("res://scripts/enemy_crowd.gd")
 const CROWD_BACKOFF_SLACK := 6.0   # px inside my crowd spot before I shuffle back
 const CROWD_BACKOFF_SPEED := 0.5   # × my speed while shuffling back
+const CORPSE_LINGER := 300.0    # seconds a body lies in the world before it goes (a re-entry re-lays it from the kill record)
 var _crowd_bonus: float = 0.0      # extra reach my crowd rank gave the attack in progress
 var SPEED := 40.0
 var DETECTION_RANGE := 100.0
@@ -890,22 +891,6 @@ func make_way() -> void:
 	_make_passable_to_player()
 
 
-func receive_kick(duration: float) -> void:
-	# A contextual PUSH alternative for enemies a shove-back doesn't suit (the Crawler:
-	# too low to the ground to stumble). Instead of knockback it ROOTS the enemy in place,
-	# stunned, for `duration` — the same rooted "hit" state, just with no velocity. Still
-	# passable so the player can slip past, and any hit still works normally.
-	if stair_mode:
-		_exit_stairwell_mode()
-	if is_dead or state == "knockdown":
-		return
-	velocity.x = 0.0
-	state = "hit"
-	state_timer = duration
-	if animated_sprite != null:
-		animated_sprite.play("Hit")
-	_make_passable_to_player()
-
 func tutorial_release() -> void:
 	# room.gd releases the frozen neighbour into its slow approach.
 	tutorial_frozen = false
@@ -1132,8 +1117,7 @@ func _die() -> void:
 		_drop_key()
 		await animated_sprite.animation_finished
 		animated_sprite.pause()
-		await get_tree().create_timer(300).timeout
-		queue_free()
+		_vanish_later()
 		return
 
 	# Tutorial corridor zombie: guaranteed cash instead of the random roll.
@@ -1141,8 +1125,7 @@ func _die() -> void:
 		_drop_tutorial_cash()
 		await animated_sprite.animation_finished
 		animated_sprite.pause()
-		await get_tree().create_timer(300).timeout
-		queue_free()
+		_vanish_later()
 		return
 
 # Roll for loot drop — 18% chance, consumables only. REGISTERED at the rested floor position (not the
@@ -1161,8 +1144,16 @@ func _die() -> void:
  
 	await animated_sprite.animation_finished
 	animated_sprite.pause()
-	await get_tree().create_timer(300).timeout
-	queue_free()
+	_vanish_later()
+
+
+## A body lies where it fell for CORPSE_LINGER seconds, then goes. A plain signal connection, NOT
+## `await …timeout`: a coroutine still waiting on a SceneTreeTimer when the game quits leaks that
+## timer (and everything its locals hold) — Godot prints it as "ObjectDB instances leaked at exit".
+## The connection dies with the body, exactly as the old coroutine did.
+func _vanish_later() -> void:
+	get_tree().create_timer(CORPSE_LINGER).timeout.connect(queue_free)
+
 
 func _drop_tutorial_cash() -> void:
 	# Register the drop (for persistence) AND spawn the visible pickup now —

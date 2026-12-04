@@ -13,7 +13,6 @@ class_name FireArt
 const DIR := "res://assets/fire/"
 const META_PATH := "res://assets/fire/fire_meta.json"
 const FPS := 10.0
-const STAGE_NAMES := ["light", "blaze"]
 
 static var _cache: Dictionary = {}
 static var _meta: Dictionary = {}

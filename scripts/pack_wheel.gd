@@ -346,7 +346,6 @@ func _slot_inst(k: int):
 
 
 const LOCKED_SLOT := -1                 # the ring's marker for the slot a pack upgrade opens
-const MAX_RING_SLOTS := WorldState.SLOT_CAP   # the most a pack holds (WorldState.get_inventory_slots caps at it)
 const LOCKED_SHOWN_UP_TO := 6           # the locked marker hints at the 6th slot (Deep Pockets) only — a 7th (Pack Mule) is a surprise
 
 

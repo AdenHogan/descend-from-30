@@ -110,6 +110,7 @@ const HIT_FLASH_DURATION = 0.5
 var is_dying = false
 var dying_timer = 0.0
 const DYING_TIME = 8.0
+const DEATH_BEAT = 2.0   # seconds the death animation plays before the game-over screen
 # The jet's reach, wave by wave: [seconds after the spray starts, px AHEAD of the nozzle]. Each wave
 # douses from EXTINGUISH_BEHIND behind the player to that far ahead — the fire is beaten back from
 # the nozzle outward. Total = the old single blast (radius 130 centred 45 ahead: 85 behind, 175 ahead).
@@ -2862,8 +2863,12 @@ func _die() -> void:
 	WorldState.is_dying = false
 	WorldState.dying_timer = 0.0
 	animated_sprite.play("death")
-	print("Player died")
-	await get_tree().create_timer(2.0).timeout
+	# The death animation plays out, then the game-over screen. A plain connection, NOT `await …timeout`:
+	# a coroutine still waiting on a SceneTreeTimer at quit leaks that timer ("ObjectDB instances leaked").
+	get_tree().create_timer(DEATH_BEAT).timeout.connect(_after_death_beat)
+
+
+func _after_death_beat() -> void:
 	Game.game_over()
 
 

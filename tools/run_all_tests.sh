@@ -1,6 +1,6 @@
 #!/bin/bash
 # THE pre-commit gate (CLAUDE.md "Robustness rules"). Runs every suite in tests/ ONE AT A TIME and
-# fails if ANY suite exits non-zero OR prints a SCRIPT ERROR / Parse Error, or docs/blueprints/ is stale — a suite can report
+# fails if ANY suite exits non-zero OR prints a SCRIPT ERROR / Parse Error OR ends with an exit-leak line (NOISE, below), or docs/blueprints/ is stale — a suite can report
 # "ALL PASSED" while a check silently errored out (merchant_smoke_test called a renamed method and
 # its check "passed" without running). Usage:
 #   tools/run_all_tests.sh              # every suite
@@ -16,6 +16,15 @@ fi
 godot --headless --import >"$LOG_DIR/_import.log" 2>&1 || { echo "IMPORT FAILED (see $LOG_DIR/_import.log)"; exit 1; }
 bad=0
 count=0
+# EXIT NOISE (owner 2026-12-04: "clean up this exit noise"): a suite that ends with Godot's "ObjectDB instances leaked at exit" / "N resources still in use at exit" / an RID leak, or an engine
+# "already has a parent" error, has LEAKED something or built its fixture wrongly — it is not a clean pass. `noise_lines LOGFILE` prints those lines (nothing = clean). The usual causes
+# (CLAUDE.md "Exit noise"): a coroutine still waiting on a timer / frame when the game quits or its node is freed (use a signal connection for a fire-and-forget delay), a node a test built and never freed.
+noise_lines() { grep -E "leaked at exit|resources still in use at exit|already has a parent" "$1" | head -4; }
+printf 'WARNING: ObjectDB instances leaked at exit (run with --verbose for details).\nERROR: 2 resources still in use at exit.\nERROR: Can'"'"'t add child, already has a parent.\n' >"$LOG_DIR/_noise_selftest.log"
+if [ "$(noise_lines "$LOG_DIR/_noise_selftest.log" | wc -l)" -ne 3 ]; then
+	echo "FAIL   exit-noise check cannot see a leak line (noise_lines in tools/run_all_tests.sh) — it would pass a leaking suite"
+	bad=$((bad + 1))
+fi
 # The LOCKED room-module blueprints (docs/blueprints/, the artists' template) must match the rooms as
 # built — regenerated in memory, compared pixel for pixel, and no back-plane spot may be blocked.
 if python3 tools/gen_module_blueprint.py --check >"$LOG_DIR/_blueprints.log" 2>&1; then
@@ -165,6 +174,10 @@ for t in tests/*.tscn; do
 	elif grep -qE "SCRIPT ERROR|Parse Error" "$log"; then
 		echo "ERROR  $n (passed, but a script error fired — a check may not have run)"
 		grep -E -A2 "SCRIPT ERROR|Parse Error" "$log" | head -6
+		bad=$((bad + 1))
+	elif [ -n "$(noise_lines "$log")" ]; then
+		echo "NOISE  $n (passed, but it ended with a leak / engine-error line — run it with --verbose to see what leaked)"
+		noise_lines "$log"
 		bad=$((bad + 1))
 	else
 		echo "ok     $n"

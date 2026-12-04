@@ -22,9 +22,7 @@ extends RefCounted
 const SLOTS := ["kb1", "kb2", "pad1", "pad2"]
 const SLOT_TITLES := {"kb1": "Keyboard / Mouse", "kb2": "Alternate", "pad1": "Gamepad", "pad2": "Gamepad alt"}
 
-# Menu order. `touch` = the label on the on-screen button (touch_overlay.gd lays them out).
-const GROUPS := ["Movement", "Combat", "Interact", "Items", "Menus"]
-
+# Menu order (the settings menu starts a new heading whenever "group" changes). `touch` = the label on the on-screen button (touch_overlay.gd lays them out).
 const ACTIONS := [
 	{"id": "move_left", "label": "Move left", "group": "Movement", "kb": ["k:A", "k:Left"], "pad": ["a:0-", ""], "dead": 0.25},
 	{"id": "move_right", "label": "Move right", "group": "Movement", "kb": ["k:D", "k:Right"], "pad": ["a:0+", ""], "dead": 0.25},

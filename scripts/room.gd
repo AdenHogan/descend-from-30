@@ -99,8 +99,7 @@ const ModuleGeo = preload("res://scripts/module_geo.gd")
 const MODULE_WIDTH = ModuleGeo.WIDTH                  # (docs/MODULE_WIDTH.md: ModuleGeo is the one source)
 const LEFT_WALL_X = ModuleGeo.LEFT_WALL_X
 var _arrived_by_balcony: bool = false   # the player came down a balcony, not through the front door (set in _ready before spawn_source is cleared)
-const ARRIVAL_X_LEFT := 140.0           # where the player stands on arrival (the two `player.position.x =` lines in _ready)
-const ARRIVAL_X_RIGHT := 810.0          # (of a three-room flat at 240 px modules — `_arrival_x_right()` is the one the code asks)
+const ARRIVAL_X_LEFT := 140.0           # where the player stands on arrival at the left-hand door (the right-hand one is `_arrival_x_right()`: it follows the flat's width)
 const ARRIVAL_PLAYER_HALF := 13.0       # the player's capsule half-width
 const ARRIVAL_MARGIN := 14.0            # + clear air between them and a body stepped off the arrival point
 # Wall-window placement inside a module. Y sits the whole window ON THE WALLPAPER band of the
@@ -1719,7 +1718,14 @@ func _after_modules_ready() -> void:
 			and not WorldState.tutorial_f29_weapon_granted:
 		_seed_tutorial_f29_weapon()
 
-	await get_tree().process_frame
+	# The rest waits one frame (the anchors are only scripted by then). A one-shot CONNECTION, not `await`: a
+	# coroutine still pending when its flat is freed leaks its stack and the scripts it holds ("resources still
+	# in use at exit" — every test that freed a flat inside its first frame printed it); a connection dies with the room.
+	get_tree().process_frame.connect(_build_modules_after_frame, CONNECT_ONE_SHOT)
+
+
+## What `_build_modules` leaves for one frame later: collect the live anchors, then lay the dead, the drops and the player's own body.
+func _build_modules_after_frame() -> void:
 	WorldState.interaction_handled = false
 
 	for module in get_tree().get_nodes_in_group("room_module"):
@@ -1734,6 +1740,7 @@ func _after_modules_ready() -> void:
 	# A character who died INSIDE this apartment leaves a recoverable body here (step 7).
 	WorldState.spawn_player_corpse_into(self, WorldState.current_floor,
 		_own_scene_path(), WorldState.current_apartment_id)
+
 
 func _cabinet_module() -> Node:
 	for m in get_children():

@@ -23,7 +23,7 @@ func _ready() -> void:
 	_test_inventory_moves()
 	_test_player_gun_setup()
 	_test_zombie_alert()
-	_test_melee_plane_reach()
+	await _test_melee_plane_reach()      # a coroutine: un-awaited, its checks never ran before the quit below (and its stack leaked at exit)
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
 

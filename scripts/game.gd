@@ -71,6 +71,42 @@ func _ready() -> void:
 	_music_tick_msec = Time.get_ticks_msec()
 
 
+# THE EXIT NOISE (owner: "clean up this exit noise"). A sound still playing when the tree comes down leaves its playback alive in the audio server: the audio THREAD frees a stopped playback a few mixes after
+# the stop, and the process was gone before it did - so every quit printed "ObjectDB instances leaked at exit" + "N resources still in use" (the music's decoder, any sound mid-play), headless test runs included.
+# `_exit_tree` stops every player that still holds a playback and gives the mixer those few mixes, bounded: a driver that never mixes cannot hold a quit up.
+const EXIT_MIXES := 3               # mixes the audio thread is given to let go of the stopped playbacks (2 was enough on every run measured; 3 for margin)
+const EXIT_WAIT_MSEC := 1000        # ... and the longest a quit waits for them (a busy machine mixes late; a mixer that never runs cannot hold a quit up past this)
+
+
+func _exit_tree() -> void:
+	if _stop_every_player(get_tree().root) > 0:
+		_let_the_mixer_catch_up()
+
+
+## Stop every audio player under `n` that still holds a playback (a player that has already left the tree reads `playing == false` but keeps it); how many there were.
+func _stop_every_player(n: Node) -> int:
+	var stopped := 0
+	if (n is AudioStreamPlayer or n is AudioStreamPlayer2D or n is AudioStreamPlayer3D) and n.has_stream_playback():
+		n.stop()
+		stopped += 1
+	for c in n.get_children():
+		stopped += _stop_every_player(c)
+	return stopped
+
+
+## Wait (at most EXIT_WAIT_MSEC) until the audio thread has run EXIT_MIXES mixes: the time since the last mix falls each time one has just run.
+func _let_the_mixer_catch_up() -> void:
+	var mixes := 0
+	var last := AudioServer.get_time_since_last_mix()
+	var start := Time.get_ticks_msec()
+	while mixes < EXIT_MIXES and Time.get_ticks_msec() - start < EXIT_WAIT_MSEC:
+		OS.delay_msec(2)
+		var now := AudioServer.get_time_since_last_mix()
+		if now < last:
+			mixes += 1
+		last = now
+
+
 func _make_music_player(node_name: String, mood: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.name = node_name

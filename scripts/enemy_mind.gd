@@ -24,7 +24,6 @@ const ARRIVE := 18.0                # close enough to the noise / last-seen spot
 const SPREAD_RANGE := 170.0         # the dead this near a lunge turn toward it
 const SPREAD_COOLDOWN := 4.0
 const SIGHT_STICKY := 30.0          # a current prey stays prey unless something is this much nearer
-const NO_MIND_STATES := ["hit", "recovering", "knockdown", "attack", "distracted", "dead"]
 
 
 static func tell(e: Node, kind: String, hold: float = 1.1) -> void:
