@@ -2775,37 +2775,10 @@ func _spawn_corpses(floor_num: int, apt_id: String = "") -> void:
 	var corpse_positions = WorldState.get_corpse_positions_for_floor(floor_num, scene_path, apt_id)
 	if corpse_positions.is_empty():
 		return
-	# Corpse visuals are type-aware: standard zombies have a looping "Dead_Dead"
-	# frame; the big zombie has no Dead_Dead, so its corpse shows the final frame
-	# of its "Death" animation, paused.
-	var std_instance = preload("res://scenes/enemy_zombie_standard.tscn").instantiate()
-	var std_frames = std_instance.get_node("AnimatedSprite2D").sprite_frames
-	var std_feet: float = EnemyFeet.collision_bottom(std_instance)     # collision-bottom below the origin (the body's feet row)
-	std_instance.queue_free()
-	var big_instance = preload("res://scenes/enemy_zombie_big.tscn").instantiate()
-	var big_frames = big_instance.get_node("AnimatedSprite2D").sprite_frames
-	var big_feet: float = EnemyFeet.collision_bottom(big_instance)
-	big_instance.queue_free()
+	# One way to lay a body, shared with the corridors, the hallway and the lobby: it is the size of the thing that died (read off its own scene) and lies where it lay — its drawn feet on the
+	# player's row, as a living enemy's sprite is lifted (EnemyFeet), then CorpseDepth draws it in front of a player level with it (corpse_sprite.gd; a hard-coded x3 here once made every re-entered body three times as big).
 	for entry in corpse_positions:
-		var corpse = AnimatedSprite2D.new()
-		corpse.scale = Vector2(3, 3)
-		if entry["type"] == "big":
-			corpse.sprite_frames = big_frames
-			corpse.animation = "Death"
-			corpse.frame = big_frames.get_frame_count("Death") - 1
-		else:
-			corpse.sprite_frames = std_frames
-			corpse.animation = "Dead_Dead"
-			corpse.autoplay = "Dead_Dead"
-		# Lie where the live body lay: the same drawn row a living enemy's sprite is lifted to (EnemyFeet — the big one's static
-		# sprite sat 4 px lower than the body that died). No further shift: CorpseDepth sorts it by its feet row (in front of a player level with it).
-		var feet_below: float = big_feet if entry["type"] == "big" else std_feet
-		var lift: float = roundf(EnemyFeet.drawn_bottom(corpse) - (feet_below - EnemyFeet.PLAYER_DRAWN_ABOVE_COLLISION))
-		corpse.global_position = entry["pos"] - Vector2(0.0, lift)
-		corpse.set_meta("feet_y", float(entry["pos"].y) + feet_below)
-		corpse.add_to_group("room_corpse")
-		corpse.z_index = 0
-		add_child(corpse)
+		CorpseSprite.lay(self, str(entry["type"]), entry["pos"])
 
 
 # An anchor that's already been searched but still holds an item is known loot —

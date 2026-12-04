@@ -155,7 +155,7 @@ func _test_static_corpses() -> void:
 	check(bodies.size() == 2, "both recorded kills lie in the flat (%d)" % bodies.size())
 	var want: float = RoomScript.ROOM_FEET_Y - EnemyFeet.PLAYER_DRAWN_ABOVE_COLLISION
 	for c in bodies:
-		var bottom: float = EnemyFeet.drawn_bottom(c)      # (the corpse IS the sprite: its position is already in it)
+		var bottom: float = EnemyFeet.drawn_bottom(c) + (c.global_position.y - c.position.y)      # (the corpse IS the sprite: its position is already in it; + the flat's own offset, so this is the GLOBAL row the player's feet are measured on — a body laid in it lies on the row of the one that fell, tests/corpse_scale_test.gd)
 		var kind: String = "big" if c.sprite_frames.has_animation("Death") and not c.sprite_frames.has_animation("Dead_Dead") else "standard"
 		check(absf(bottom - (want + CD.DROP)) < 0.6, "%s: drawn bottom %.1f = the lane row %.0f + DROP %.0f" % [kind, bottom, want, CD.DROP])
 	await _frames(4)
