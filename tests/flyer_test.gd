@@ -6,6 +6,8 @@ extends Node
 #   • the corridor spawner can pick it (WorldState.enemy_type_for) and maps it to its scene; the player's swing asks `can_be_meleed`.
 # Run: godot --headless res://tests/flyer_test.tscn
 
+const EnemyFeet := preload("res://scripts/enemy_feet.gd")
+
 var failures: int = 0
 
 
@@ -15,6 +17,13 @@ func check(cond: bool, label: String) -> void:
 	else:
 		failures += 1
 		print("  FAIL  ", label)
+
+
+## What the player SEES of one frame: its opaque pixels x the sprite's global scale.
+func _seen_size(spr: AnimatedSprite2D, anim: String, frame: int) -> Vector2:
+	var used: Rect2i = spr.sprite_frames.get_frame_texture(anim, frame).get_image().get_used_rect()
+	var sc: Vector2 = spr.get_global_transform().get_scale()
+	return Vector2(float(used.size.x) * absf(sc.x), float(used.size.y) * absf(sc.y))
 
 
 func _ready() -> void:
@@ -31,6 +40,19 @@ func _ready() -> void:
 	await get_tree().process_frame
 	check(f.is_in_group("flyer") and f.is_in_group("zombie") and not f.is_in_group("crawler"), "it is a flyer and a zombie-group enemy, not a crawler")
 	check(f.max_hp < std.max_hp, "fragile: %d hp against a standard's %d" % [f.max_hp, std.max_hp])
+	# THE FLYER IS HALF THE SIZE IT WAS (owner 2026-12-03, playtest: "the flying enemy is crazy big. I think reduce the size by half... it really dominated the screen"). What the player SEES of the ball (the
+	# opaque pixels of its Idle frame, and of the widest frame of its scream, x the sprite's global scale) against a standing zombie's height: it was 74 / 87 px wide against the zombie's 84 tall, now ~38 / ~43.
+	var fspr: AnimatedSprite2D = f.get_node("AnimatedSprite2D")
+	var idle_seen: Vector2 = _seen_size(fspr, "Idle", 0)
+	var scream_seen: Vector2 = _seen_size(fspr, "Attack", 4)
+	var zombie_seen: Vector2 = _seen_size(std.get_node("AnimatedSprite2D"), "Idle", 0)
+	check(idle_seen.x <= zombie_seen.y * 0.55 and scream_seen.x <= zombie_seen.y * 0.65,
+		"the ball is %.0f px wide (%.0f screaming) against a standing zombie's %.0f tall: at most 55 %% (65 %% screaming)" % [idle_seen.x, scream_seen.x, zombie_seen.y])
+	# …and it still hovers on the same footing: lying on the floor its lowest drawn row is on the player's line (the lift measures it, whatever the cell size), so the hover's height is the air under it
+	var cbox: CollisionShape2D = f.get_node("CollisionShape2D")
+	var at_rest: float = EnemyFeet.drawn_bottom(fspr) + f.height()
+	var line: float = EnemyFeet.collision_bottom(f) - EnemyFeet.PLAYER_DRAWN_ABOVE_COLLISION
+	check(absf(at_rest - line) < 0.6 and cbox != null, "on the floor its drawn feet are on the player's row (%.1f vs %.1f)" % [at_rest, line])
 	var cs: CollisionShape2D = f.get_node("CollisionShape2D")
 	var shape_y: float = cs.position.y
 	f._twitch = Vector2.ZERO

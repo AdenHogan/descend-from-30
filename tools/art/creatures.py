@@ -579,7 +579,10 @@ from contextlib import contextmanager
 
 from PIL import Image, ImageDraw
 
-SCALE = {'standard': 2.0, 'crawler': 1.9, 'flyer': 1.9, 'big': 2.0, 'longarm': 1.25, 'spitter': 2.0}   # (watched in the game: the louse at 2.0 was 130 px long, the reach at 1.5 filled the corridor's height)
+# (watched in the game: the louse at 2.0 was 130 px long, the reach at 1.5 filled the corridor's height; the fuzz at 1.9 was 74 x 53 px (87 x 74 screaming) and "dominated the screen" — owner 2026-12-03: "the flying enemy is crazy big. I think
+# reduce the size by half": 0.97 is half, with the cell's height kept EVEN (56) so its centred sprite sits on whole pixels. Nothing else changes with it: the scene keeps its sprite at the origin and EnemyFeet lifts the drawn feet to the player's line
+# by measurement, so the hover's `_h` is still the air under the body.)
+SCALE = {'standard': 2.0, 'crawler': 1.9, 'flyer': 0.97, 'big': 2.0, 'longarm': 1.25, 'spitter': 2.0}
 GOO = {'standard': ('b02840', '6a1028', '2a0612'), 'crawler': ('a83a4c', '5a1a28', '240810'), 'flyer': ('8a7c96', '4a3e58', '1a1026'), 'big': ('8a6a78', '4a3446', '24182c'),
        'longarm': ('a05a5a', '6a2a30', '2a1014'), 'spitter': ('a4ff2a', '3ab81e', '167a2a')}
 ANIMS = (('Idle', 6, 6.0, True), ('Walk', 12, 9.0, True), ('Attack', 10, 12.0, True), ('Hit', 4, 8.0, True), ('Death', 12, 10.0, False), ('Dead_Dead', 1, 1.0, True))
