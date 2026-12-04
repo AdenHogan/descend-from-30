@@ -59,6 +59,19 @@ LOOK = dict(
 # two along the heel; no two end alike.
 DRIPS = [(0.05, 300, 29, 'taper'), (0.075, 440, 28, 'falling'), (0.095, 250, 25, 'blunt'), (0.50, 230, 31, 'bead'), (0.625, 120, 26, 'oval')]
 
+# THE BLACK OUTLINE (owner 2026-12-03: "I'd like a black outline around the hand. I think that would help make the logo pop a little more, like a slightly thick pure black outline that just traces
+# around the hand"). A ring of PURE BLACK (0, 0, 0) at full opacity round the whole print - the hand AND its drips - OUTLINE print px wide. The print is shown at 0.605 px per print px in the 2400 px
+# logo, so 20 print px is ~12 px there and ~2.2 px on the title screen (the logo is drawn at 0.185 there): "slightly thick" without turning the hand into a sticker. It is the print's own outer edge
+# (a distance from the silhouette, anti-aliased), so it follows every finger and drip; the LAYOUT does not see it (the words, the 30 and the red print stay exactly where they were: `info['core']`).
+OUTLINE = 20
+OUTLINE_RGB = (0, 0, 0)
+# the drips the title animates (docs/logo/README.md "The drips"): the two that hang in free air under the heel (the thumb's three run down behind the lettering)
+TIP_STYLES = ('bead', 'oval')
+# the drips are cel-shaded (stylise): a mid body (LOOK['drip_colour']), a darker pooled edge, one light band down the lit side. Named here so the title's falling drops (logo_drips.json -> scripts/title_drips.gd)
+# are drawn in exactly the same three tones: a drop is the same blood as the drip it hangs from.
+DRIP_EDGE = (66, 7, 13)
+DRIP_BAND = (176, 36, 32)
+
 _HAND = None
 _PRINT = None
 _SHAPE = None
@@ -255,15 +268,52 @@ def stylise(hand, drips=(), seed=7, levels=6, quant_amt=0.7, shade_sigma=9, tone
     core = ndi.binary_erosion(dm, iterations=4)
     edge_band = (dm & ~core).astype(np.float32)
     edge_band = ndi.gaussian_filter(edge_band, 0.8)
-    ucol = ucol * (1 - edge_band[..., None] * 0.9) + np.array((66, 7, 13), np.float32)[None, None, :] * (edge_band[..., None] * 0.9)
+    ucol = ucol * (1 - edge_band[..., None] * 0.9) + np.array(DRIP_EDGE, np.float32)[None, None, :] * (edge_band[..., None] * 0.9)
     band = ndi.gaussian_filter((ndi.binary_dilation(shn_a > 0.5, iterations=2) & core).astype(np.float32), 0.8)
-    ucol = ucol * (1 - band[..., None]) + np.array((176, 36, 32), np.float32)[None, None, :] * band[..., None]
+    ucol = ucol * (1 - band[..., None]) + np.array(DRIP_BAND, np.float32)[None, None, :] * band[..., None]
     under = dmask * 0.97
     Aout = alpha + under * (1 - alpha)
     col = (colour * alpha[..., None] + ucol * (under * (1 - alpha))[..., None]) / np.maximum(Aout, 1e-4)[..., None]
     out = np.zeros((H, W, 4), np.uint8)
     out[..., :3] = np.clip(col, 0, 255).astype(np.uint8)
     out[..., 3] = (np.clip(Aout, 0, 1) * 255).astype(np.uint8)
+    return out
+
+
+def add_outline(arr, r=OUTLINE):
+    """The print with a pure-black ring `r` px wide round everything inked. -> (the padded RGBA array, the padding on every side in px). The ring's edge is anti-aliased from the exact distance to the
+    silhouette (alpha >= .5); the print is laid over it, so where the print's own edge is soft it blends into black rather than into the background."""
+    pad = int(math.ceil(r)) + 4
+    a = np.pad(arr, ((pad, pad), (pad, pad), (0, 0)))
+    al = a[..., 3].astype(np.float32) / 255.0
+    dist = ndi.distance_transform_edt(al < 0.5)                      # px outside the silhouette (0 inside it)
+    ring = np.clip(r + 0.5 - dist, 0.0, 1.0)
+    cover = ring + al * (1.0 - ring)                                  # the print over the ring
+    rgb = np.zeros(al.shape + (3,), np.float32)
+    rgb[...] = np.array(OUTLINE_RGB, np.float32)[None, None, :] * (ring * (1.0 - al))[..., None] + a[..., :3].astype(np.float32) * al[..., None]
+    out = np.zeros(a.shape, np.uint8)
+    out[..., :3] = np.clip(rgb / np.maximum(cover, 1e-4)[..., None], 0, 255).astype(np.uint8) * (cover > 0.002)[..., None]
+    out[..., 3] = (np.clip(cover, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
+    return out, pad
+
+
+def drip_tips(arr):
+    """Where the heel's drips END, in the print's own pixels (the red print, before the ring): [{style, x, y, r}] - the lowest inked pixel of the drip, the middle of its last rows, and the
+    half-width of its foot 20 rows above. Found from the PICTURE (a window round the drip's start x, whatever path its random wander took), so it can never disagree with what is drawn."""
+    wd = arr.shape[1]
+    a = arr[..., 3]
+    out = []
+    for fx, _length, w0, style in DRIPS:
+        if style not in TIP_STYLES:
+            continue
+        x0 = wd * fx
+        lo, hi = max(0, int(x0 - 3 * w0)), min(wd, int(x0 + 3 * w0))
+        win = a[:, lo:hi] > 100
+        rows = np.nonzero(win.any(axis=1))[0]
+        y = int(rows.max())
+        xs = np.nonzero(win[max(0, y - 6):y + 1].any(axis=0))[0]
+        foot = np.nonzero(win[y - 20])[0]
+        out.append({'style': style, 'x': float(lo + xs.mean()), 'y': float(y), 'r': float((foot.max() - foot.min()) / 2.0)})
     return out
 
 
@@ -275,8 +325,14 @@ def print_image():
         Wd = hand.width
         look = dict(LOOK)
         drips = [(Wd * fx, L, w, st) for fx, L, w, st in DRIPS]
-        arr = stylise(hand, drips=drips, **look)
-        _PRINT = (arr, {'scale': UNIT, 'ox': 0.0, 'oy': 0.0, 'w': arr.shape[1], 'h': arr.shape[0]})
+        core = stylise(hand, drips=drips, **look)
+        tips = drip_tips(core)
+        arr, pad = add_outline(core, OUTLINE)
+        core_a = np.pad(core[..., 3], pad)                                                 # the red print's own alpha: what the LAYOUT measures (the ring must not move the words or the 30)
+        for t in tips:
+            t['x'] += pad
+            t['y'] += pad
+        _PRINT = (arr, {'scale': UNIT, 'ox': float(pad), 'oy': float(pad), 'w': arr.shape[1], 'h': arr.shape[0], 'core': core_a, 'tips': tips, 'outline': OUTLINE})
     return _PRINT
 
 
@@ -300,7 +356,7 @@ def print_scaled(f):
     out = np.zeros(a_s.shape + (4,), np.uint8)
     out[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
     out[..., 3] = (a_s * 255).astype(np.uint8)
-    return out, {'scale': UNIT * f, 'ox': 0.0, 'oy': 0.0, 'w': out.shape[1], 'h': out.shape[0]}
+    return out, {'scale': UNIT * f, 'ox': info['ox'] * f, 'oy': info['oy'] * f, 'w': out.shape[1], 'h': out.shape[0]}
 
 
 if __name__ == '__main__':

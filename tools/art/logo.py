@@ -25,6 +25,7 @@ the paper.  The WORDMARK alone (no print, a pure vector: SVG + PNG) sets the 30 
 The context rule (CLAUDE.md "Context") holds: nothing names or implies a cause, an authority or any preparation; the print is a REACTION.
 """
 import io
+import json
 import os
 import struct
 import sys
@@ -213,7 +214,7 @@ def _left_edge():
     global _EDGE
     if _EDGE is None:
         img, info = the_print()
-        a = img[::4, :, 3] > 40
+        a = info['core'][::4, :] > 40                    # the red print's own alpha: the black ring (logo_photo.OUTLINE) must not move the words or the 30
         rows = np.nonzero(a.any(axis=1))[0]
         _EDGE = (np.stack([a[rows].argmax(axis=1), rows * 4], axis=1).astype(float), info)
     return _EDGE
@@ -270,7 +271,7 @@ def print_rect(lay):
     u = lay['hand_scale'] / info['scale']                                            # units per print pixel
     hx, hy = lay['hand_origin']
     ix0, iy0 = hx - info['ox'] * u, hy - info['oy'] * u
-    ys, xs = np.nonzero(img[..., 3] > 6)
+    ys, xs = np.nonzero(info['core'] > 6)                # (the red print: the canvas and the layout are exactly what they were before the ring; the ring lies in the margin)
     return ((ix0 + xs.min() * u, iy0 + ys.min() * u, ix0 + (xs.max() + 1) * u, iy0 + (ys.max() + 1) * u),
             (ix0, iy0, ix0 + info['w'] * u, iy0 + info['h'] * u))
 
@@ -478,6 +479,23 @@ def _small(im, w):
     return im.resize((w, int(round(im.height * w / im.width))), Image.LANCZOS)
 
 
+def drips_json(width_px=2400):
+    """The heel's drip tips in the pixels of the full logo (`logo_full_dark.png`, `width_px` wide): where the title screen lets a drop swell and fall (scripts/title_drips.gd). Each tip is the bottom of
+    the RED drip (the black ring runs `ring` px further): {style, x, y, r} with r the half-width of its foot. Worked out from the picture by logo_photo.drip_tips, so it cannot disagree with it.
+    `tones` are the drips' own three tones and the outline's black (logo_photo.LOOK / DRIP_EDGE / DRIP_BAND / OUTLINE_RGB): the title draws its falling drops in them."""
+    lay = build_layout()
+    W, H, k, ox, oy = _frame(full_bounds(lay), width_px)
+    img, info = the_print()
+    u = lay['hand_scale'] / info['scale']
+    hx, hy = lay['hand_origin']
+    f = u * k                                                                          # output px per print px
+    x0, y0 = (hx - info['ox'] * u - ox) * k, (hy - info['oy'] * u - oy) * k            # where the print's pixel (0, 0) lands
+    tips = [{'style': t['style'], 'x': round(x0 + t['x'] * f, 1), 'y': round(y0 + t['y'] * f, 1), 'r': round(t['r'] * f, 1)} for t in info['tips']]
+    rows = ',\n'.join('  ' + json.dumps(t) for t in tips)
+    tones = json.dumps({'body': list(logo_photo.LOOK['drip_colour']), 'edge': list(logo_photo.DRIP_EDGE), 'band': list(logo_photo.DRIP_BAND), 'ink': list(logo_photo.OUTLINE_RGB)})
+    return ('{"image": [%d, %d], "ring": %.1f,\n "tones": %s,\n "drips": [\n%s\n ]}\n' % (W, H, info['outline'] * f, tones, rows)).encode()
+
+
 def all_outputs():
     """-> {relative path: bytes} of every generated file."""
     files = {}
@@ -496,6 +514,7 @@ def all_outputs():
         files['assets/logo/logo_wordmark_%s_600.png' % theme] = _png(render_wordmark(theme, 600))
         files['assets/logo/logo_wordmark_%s.svg' % theme] = svg_wordmark(theme)
     files['assets/logo/mark_handprint.png'] = _png(render_mark(1000))
+    files['assets/logo/logo_drips.json'] = drips_json(2400)
     files['assets/logo/icon.png'] = _png(render_icon(512))
     files['assets/logo/icon_1024.png'] = _png(render_icon(1024))
     files['assets/logo/icon.ico'] = ico_bytes([(n, _png(render_icon(n))) for n in (16, 32, 48, 64, 128, 256)])
@@ -570,9 +589,69 @@ def _loudness(c):
     return s * v, v
 
 
+def check_outline(files, img=None, info=None):
+    """The black outline (owner 2026-12-03) and the drips' data: [problems]. `img`/`info` default to the real print; a test can hand in a different one."""
+    from scipy import ndimage as ndi
+    bad = []
+    if img is None:
+        img, info = the_print()
+    core = info['core']
+    inked = img[..., 3] > 127
+    pure = inked & (core == 0) & (img[..., 3] > 250)                                 # the ring proper: past the red print's soft edge, fully opaque
+    if pure.sum() < 20000:
+        bad.append('the print has no black outline (%d ring pixels)' % int(pure.sum()))
+    elif img[..., :3][pure].max() != 0:
+        bad.append('the outline is not PURE black (brightest ring pixel %d)' % int(img[..., :3][pure].max()))
+    ring_final = None
+    lay = build_layout()
+    W, H, k, _ox, _oy = _frame(full_bounds(lay), 2400)
+    f = lay['hand_scale'] / info['scale'] * k                                       # output px per print px
+    reach = float(ndi.distance_transform_edt(~(core > 127))[inked].max())            # how far the ring runs from the red print, in print px
+    ring_final = reach * f
+    if not (8.0 <= ring_final <= 16.0):
+        bad.append('the outline is %.1f px wide in the 2400 px logo (slightly thick: 8 .. 16)' % ring_final)
+    # the heel's drip tips (what the title lets fall) must lie on ink with clear air below the ring
+    d = json.loads(files['assets/logo/logo_drips.json'])
+    full = np.asarray(Image.open(io.BytesIO(files['assets/logo/logo_full_dark.png'])).convert('RGBA'))
+    if [d['image'][0], d['image'][1]] != [full.shape[1], full.shape[0]]:
+        bad.append('logo_drips.json describes a %s picture, the logo is %d x %d' % (d['image'], full.shape[1], full.shape[0]))
+    if len(d['drips']) < 2:
+        bad.append('logo_drips.json lists %d drips (the title animates two)' % len(d['drips']))
+    tones = d.get('tones', {})
+    for key in ('body', 'edge', 'band', 'ink'):
+        v = tones.get(key)
+        if not (isinstance(v, list) and len(v) == 3 and all(isinstance(c, int) and 0 <= c <= 255 for c in v)):
+            bad.append('logo_drips.json has no %s tone (3 ints, 0 .. 255)' % key)
+    if tones.get('ink') != [0, 0, 0]:
+        bad.append('the ink tone of the drops is %s, not pure black' % tones.get('ink'))
+    for t in d['drips']:
+        x, y = int(round(t['x'])), int(round(t['y']))
+        under = int(round(y + d['ring'] + 8))
+        if not (0 <= x < full.shape[1] and 4 <= y and under < full.shape[0]):
+            bad.append('a %s drip tip (%d, %d) lies outside the logo' % (t['style'], x, y))
+            continue
+        if full[y - 4, x, 3] < 200:
+            bad.append('the %s drip tip (%d, %d) is not on ink' % (t['style'], x, y))
+        if full[int(round(y + d['ring'] * 0.5)), x, 3] < 200:
+            bad.append('the %s drip has no black ring under its tip' % t['style'])
+        if full[under, x, 3] > 20:
+            bad.append('the %s drip tip (%d, %d) has no clear air under its ring' % (t['style'], x, y))
+        # the drop the title lets fall is drawn in the tone the drip itself is drawn in: the picture's drip body (the middle tone of its foot) against the data's
+        r = int(round(t['r']))
+        win = full[max(0, y - 30):max(1, y - 2), max(0, x - r):x + r + 1]
+        red = win[(win[..., 3] > 250) & (win[..., 0] > 60)][:, :3].astype(int)
+        body = tones.get('body')
+        if len(red) < 20 or not (isinstance(body, list) and len(body) == 3):
+            bad.append('the %s drip has no red body to measure its tone on' % t['style'])
+        elif int(np.abs(np.median(red, axis=0) - np.array(body)).max()) > 12:
+            bad.append('the %s drip is drawn in %s but logo_drips.json gives the title %s for its drops' % (t['style'], np.median(red, axis=0).astype(int).tolist(), body))
+    return bad
+
+
 def check():
     bad = []
     files = all_outputs()
+    bad += check_outline(files)
     for rel, data in files.items():
         p = os.path.join(ROOT, rel)
         if not os.path.exists(p):
