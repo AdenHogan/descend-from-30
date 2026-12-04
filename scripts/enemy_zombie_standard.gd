@@ -223,6 +223,9 @@ var is_follower: bool = false
 # The seed slot this enemy ORIGINALLY spawned in (set on its first follow, kept through a chain),
 # so its resident key on each floor it lands on is unique — see building_floors._follower_res_key.
 var follow_origin: String = ""
+# Seconds before this parked follower reaches the floor you are on (owner 2026-12-03: "that following up stairs should be a bit slower to occur so you think you're safe and then it comes.
+# Not immediately"). -1 = not rolled yet (the floor it arrives on rolls it, WorldState.stair_follow_delay); it counts down on a live floor, and what is left of it travels with the node.
+var follow_due: float = -1.0
 var left_floor: bool = false
 var _in_transit: bool = false
 
@@ -233,6 +236,7 @@ func begin_follow() -> void:
 	# hidden, and out of every group so nothing on the old floor touches it in transit.
 	if follow_origin == "":
 		follow_origin = spawn_key
+	follow_due = -1.0                 # (a fresh capture: the floor it arrives on rolls how long it takes)
 	is_follower = true
 	left_floor = true
 	_in_transit = true
@@ -257,6 +261,7 @@ func end_follow_transit() -> void:
 	# built a brand-new player instance). The caller has already reparented us into the
 	# floor and will position + re-enter stairwell mode (emerge).
 	_in_transit = false
+	follow_due = -1.0                  # (it has arrived: nothing is pending any more)
 	left_floor = false
 	visible = true
 	set_physics_process(true)

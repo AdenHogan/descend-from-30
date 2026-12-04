@@ -65,9 +65,14 @@ func _exit_tree() -> void:
 		var floor_num: int = _built_floor if _built_floor >= 0 else (setup_floor if setup_floor >= 0 else WorldState.current_floor)
 		WorldState.set_fire_cells(floor_num, _fire_field.export_state(), _fire_field.stage)
 		_note_fire_scars(floor_num)
+	_leave_pending_follower()
 
 
 var _built_floor: int = -1             # the floor THIS scene built (for _exit_tree save)
+# The cross-floor follower that has REACHED this floor but is still on its way to you (see `_spawn_follower`): {node, floor, left, up, x} - the same enemy node, parked HERE (hidden, frozen, in no group)
+# until its `follow_due` runs out, when `_emerge_follower` lets it out of the stairwell you arrived by. Empty = none waiting.
+var _follower_wait: Dictionary = {}
+const FOLLOW_EMERGE_FADE := 0.6          # an UP flight is visible, so a follower fades out of the dark on the steps rather than appearing there (a flat's follower fades in the same way)
 var _stair_backdrop_built: bool = false  # true if the passive backdrop already spawned this floor's stair enemies (go_live wakes them instead of re-spawning)
 
 
@@ -542,8 +547,10 @@ func _follower_res_key(floor_num: int, origin: String = "") -> String:
 func _spawn_follower(floor_num: int) -> void:
 	# Two ways a follower appears on this floor:
 	#   1. It CHASED the player down the stairs — the SAME node, parked on root in transit
-	#      (WorldState.follower_node). Re-home it, emerging from the ARRIVAL stairwell, and
-	#      it keeps chasing (locked on). This is the "one connected building" feature.
+	#      (WorldState.follower_node). Re-home it HERE, but it is still on its way: it waits, frozen and hidden, for
+	#      `follow_due` seconds of this floor's time (WorldState.stair_follow_delay: "so you think you're safe and then it
+	#      comes. Not immediately" — owner 2026-12-03), then `_emerge_follower` lets it out of the ARRIVAL stairwell,
+	#      locked on (the "one connected building" feature).
 	#   2. It was already RESIDENT here and the player left/returned by a non-stair route
 	#      (apartment/elevator): restore it from memory as an ordinary floor zombie.
 	# Both persist under _follower_res_key so the enemy is remembered floor-to-floor.
@@ -562,22 +569,16 @@ func _spawn_follower(floor_num: int) -> void:
 				break
 		var shaft_x: float = t.global_position.x if t != null else (188.0 if arrived_left else 1162.0)
 		var is_up: bool = _stair_art_box(arrived_left).get("is_up", false)
-		var cut_y: float = STAIR_STAND_Y + STAIR_DOWN_CUT_DROP
-		var rest_y: float = (STAIR_STAND_Y - 42.0) if is_up else (cut_y + 42.0)
-		# Re-home THE SAME node into this floor (it was parked on the tree root).
+		# Re-home THE SAME node into this floor (it was parked on the tree root). It stays inert (`_in_transit`: hidden, frozen,
+		# out of every group, so nothing on this floor sees or touches it) and is freed WITH the floor if it is never let out.
 		var p = z.get_parent()
 		if p != null:
 			p.remove_child(z)
 		add_child(z)
-		z.end_follow_transit()                 # un-freeze, re-group, refresh player ref
 		z.spawn_key = res_key                  # resident here now (persists via memory)
-		z.global_position = Vector2(shaft_x, rest_y)
-		z.enter_stairwell_mode(rest_y, STAIR_STAND_Y, STAIR_BOB_AMP, cut_y, arrived_left, is_up, STAIR_OPENING_TOP)
-		z.alert_timer = 99999.0                # locked on — it chose to follow you
-		z._stair_react_timer = 0.0             # emerge NOW (right after you)
-		z._stair_phase = "rise"
-		if WorldState.follower_streak >= 3:
-			HUD.show_feedback("It's still on you — %d floors and counting." % WorldState.follower_streak)
+		z.global_position = Vector2(shaft_x, STAIR_STAND_Y)
+		z.follow_due = WorldState.stair_follow_delay(floor_num, str(z.follow_origin))
+		_follower_wait = {"node": z, "floor": floor_num, "left": arrived_left, "up": is_up, "x": shaft_x}
 		return
 
 	# No live node in transit — restore a resident follower if one is remembered here and
@@ -604,6 +605,63 @@ func _spawn_follower(floor_num: int) -> void:
 		r._make_passable_to_player()
 
 
+## The follower on its way to you (`_spawn_follower`): its delay counts down only while this floor is the one you are ON and you are free to walk it (not dying, not mid-stairs), then it comes out of the stairwell.
+func _tick_follower(delta: float, player: Node) -> void:
+	if _follower_wait.is_empty():
+		return
+	var z = _follower_wait.get("node")
+	if z == null or not is_instance_valid(z):
+		_follower_wait = {}
+		return
+	if _built_floor != WorldState.current_floor or player.get("is_dead") == true or player.get("is_dying") == true or player.get("is_cutscene") == true:
+		return
+	z.follow_due -= delta
+	if z.follow_due <= 0.0:
+		_emerge_follower()
+
+
+## Its time is up: out of the stairwell it followed you to, locked on - what `_spawn_follower` used to do the instant you arrived (owner 2026-12-03: "so you think you're safe and then it comes").
+func _emerge_follower() -> void:
+	var wait: Dictionary = _follower_wait
+	_follower_wait = {}
+	var z = wait.get("node")
+	if z == null or not is_instance_valid(z):
+		return
+	var is_up: bool = bool(wait.get("up", false))
+	var cut_y: float = STAIR_STAND_Y + STAIR_DOWN_CUT_DROP
+	var rest_y: float = (STAIR_STAND_Y - 42.0) if is_up else (cut_y + 42.0)
+	z.end_follow_transit()                 # un-freeze, re-group, refresh player ref
+	z.global_position = Vector2(float(wait["x"]), rest_y)
+	z.enter_stairwell_mode(rest_y, STAIR_STAND_Y, STAIR_BOB_AMP, cut_y, bool(wait["left"]), is_up, STAIR_OPENING_TOP)
+	z.alert_timer = 99999.0                # locked on — it chose to follow you
+	z._stair_react_timer = 0.0             # (its delay is spent: out it comes)
+	z._stair_phase = "rise"
+	var spr = z.get_node_or_null("AnimatedSprite2D")
+	if is_up and spr != null:
+		spr.modulate.a = 0.0
+		create_tween().tween_property(spr, "modulate:a", 1.0, FOLLOW_EMERGE_FADE)
+	var moan = z.get("moan_player")        # the tell: a moan from the stairwell (the riser's own, a notch lower), so you hear it arrive
+	if moan != null and is_instance_valid(moan):
+		moan.stream = z.MOAN_STREAMS.pick_random()
+		moan.pitch_scale = float(z.voice_pitch) * 0.8
+		moan.play()
+	if WorldState.follower_streak >= 3:
+		HUD.show_feedback("It's still on you — %d floors and counting." % WorldState.follower_streak)
+
+
+## You left this floor before the follower's time was up (any way: stairs, a door, the lift, dying): it is not lost - it is a resident of this floor, standing at the stairwell it was coming out of,
+## remembered under its own key and restored by `_spawn_follower` (its second way) when you come back.
+func _leave_pending_follower() -> void:
+	if _follower_wait.is_empty():
+		return
+	var wait: Dictionary = _follower_wait
+	_follower_wait = {}
+	var z = wait.get("node")
+	if z == null or not is_instance_valid(z) or not is_instance_valid(WorldState):
+		return
+	WorldState.record_zombie(z, Vector2(float(wait["x"]), STAIR_STAND_Y))       # (its own _exit_tree skips recording while it is a follower in transit: this is the record)
+
+
 # How close (px) to a horde stairwell the first-approach warning fires. The
 # "primed" gate means it only fires on an actual approach FROM a distance, not
 # when you spawn straight onto a horde stairwell (you can already see that one).
@@ -614,6 +672,7 @@ func _process(delta: float) -> void:
 	var player = get_node_or_null("Player")
 	if player == null:
 		return
+	_tick_follower(delta, player)
 	var floor_num: int = setup_floor if setup_floor >= 0 else WorldState.current_floor
 	# Horde approach warning (first time, from a distance).
 	for target in _horde_warn_targets:

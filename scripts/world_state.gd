@@ -4240,6 +4240,19 @@ var follower_node: Node = null
 var follower_streak: int = 0
 var followed_away: Dictionary = {}
 
+# THE STAIR FOLLOWER'S DELAY (owner 2026-12-03, a playtest: "when going upstairs or down, the enemy disappears off screen… it is scripted to follow you up, which incidentally happens far too quickly.
+# That following up stairs should be a bit slower to occur so you think you're safe and then it comes. Not immediately"). A chaser on your heels when you take the stairs still comes with you (the same
+# node, above), but it reaches the floor you arrive on only after this many seconds OF THAT FLOOR'S TIME: long enough to walk off believing you left it behind, short enough that it is still a chase.
+# One roll per (floor, slot, run) on a fixed seed - the same answer on every reload (building_floors `_spawn_follower` rolls it, `_tick_follower` counts it down).
+const STAIR_FOLLOW_MIN_DELAY := 4.0
+const STAIR_FOLLOW_MAX_DELAY := 8.0
+
+
+func stair_follow_delay(floor_num: int, origin: String) -> float:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(master_seed) + "stairfollow" + str(floor_num) + origin + str(current_run))
+	return rng.randf_range(STAIR_FOLLOW_MIN_DELAY, STAIR_FOLLOW_MAX_DELAY)
+
 # How much stamina you have LEFT after wrenching a barricade open — a small
 # exhausted floor (fraction of max), never a refresh. Tune the drain here.
 const PRY_EXHAUST_FRACTION := 0.1
@@ -4414,7 +4427,8 @@ func get_zombie_positions(count: int, rng: RandomNumberGenerator, min_x: float, 
 # pan-backdrop scenery zombies are skipped so they can't overwrite real memory
 # with their seeded pose. Position-only memory already existed for manual saves
 # + apartments; this generalises it to every floor transition and every scene.
-func record_zombie(z: Node) -> void:
+## `at`: remember it standing THERE instead of where it is (a stair follower that never got out, building_floors `_leave_pending_follower`: it is hidden, wherever it was parked).
+func record_zombie(z: Node, at: Vector2 = Vector2.INF) -> void:
 	if z == null or not is_instance_valid(z):
 		return
 	if z.is_dead or z.spawn_key == "" or z.is_in_group("pan_scenery"):
@@ -4425,9 +4439,10 @@ func record_zombie(z: Node) -> void:
 	var spr = z.get_node_or_null("AnimatedSprite2D")
 	if spr != null:
 		facing = spr.flip_h
+	var here: Vector2 = z.global_position if at == Vector2.INF else at
 	var rec := {
-		"x": snappedf(z.global_position.x, 1.0),
-		"y": snappedf(z.global_position.y, 1.0),
+		"x": snappedf(here.x, 1.0),
+		"y": snappedf(here.y, 1.0),
 		"facing": facing,
 		"hp": z.current_hp,
 		"alert": z.alert_timer,

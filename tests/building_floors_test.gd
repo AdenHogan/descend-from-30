@@ -35,6 +35,8 @@ func _ready() -> void:
 	await _test_stair_enemy_return_grounded()
 	await _test_stair_enemy_one_staircase()
 	await _test_follower_same_node()
+	await _test_follower_left_pending()
+	await _test_follower_delay_roll()
 	await _test_follower_resident()
 	await _test_follower_unique_keys()
 	_test_followed_away_saved()
@@ -493,11 +495,9 @@ func _test_stair_enemy_spawns() -> void:
 	WorldState.dev_force_stair_enemies = false
 
 
-func _test_follower_same_node() -> void:
-	# Cross-floor follow with the EXACT SAME NODE: a chasing enemy is parked on the tree
-	# root, survives the origin floor being freed, and is re-homed emerging from the
-	# arrival stairwell — same instance id, same hp. No duplicate is left behind.
-	print("[cross-floor follower — exact same node]")
+func _capture_follower_to_floor_13():
+	# The set-up the next tests share: floor 14's first stair enemy chases the player onto the stairs (exactly what stairwell._capture_follower does), the origin floor is
+	# freed, and the player arrives on floor 13. Returns {eid, bf2, pl}: the follower's instance id, the arrival floor (its own clock stopped: a test drives it), its player.
 	WorldState.new_game(); WorldState.tutorial_completed = true; WorldState.is_first_run = false
 	WorldState.dev_force_stair_enemies = true
 	WorldState.current_floor = 14; WorldState.spawn_source = "stair"
@@ -512,7 +512,8 @@ func _test_follower_same_node() -> void:
 		e = z; break
 	check(e != null, "a stair enemy exists to become the follower")
 	if e == null:
-		bf.queue_free(); await get_tree().process_frame; WorldState.dev_force_stair_enemies = false; return
+		bf.queue_free(); await get_tree().process_frame; WorldState.dev_force_stair_enemies = false
+		return {}
 	var eid: int = e.get_instance_id()
 	e.current_hp = 2
 	# Simulate stairwell._capture_follower toward floor 13.
@@ -533,24 +534,139 @@ func _test_follower_same_node() -> void:
 	WorldState.seed_floor_door_states(13)
 	var bf2 = load("res://scenes/building_floors.tscn").instantiate()
 	add_child(bf2)
+	bf2.set_process(false)             # (_ready has built the floor and parked the follower; from here the test is the clock)
 	await get_tree().process_frame
-	var arrived = null
-	for z in get_tree().get_nodes_in_group("stair_enemy"):
-		if z.get_instance_id() == eid:
-			arrived = z; break
-	check(arrived != null, "THE SAME node (same instance id) arrives on the next floor")
+	return {"eid": eid, "bf2": bf2, "pl": bf2.get_node_or_null("Player")}
+
+
+func _test_follower_same_node() -> void:
+	# Cross-floor follow with the EXACT SAME NODE: a chasing enemy is parked on the tree root, survives the origin floor being freed, and is re-homed on the arrival floor - same instance id, same hp.
+	# No duplicate is left behind. It does NOT appear at once (owner 2026-12-03: "so you think you're safe and then it comes. Not immediately"): it waits there, hidden, for WorldState.stair_follow_delay
+	# seconds of that floor's time, then comes out of the stairwell you arrived by, locked on.
+	print("[cross-floor follower - exact same node, arriving after its delay]")
+	var got = await _capture_follower_to_floor_13()
+	if got.is_empty():
+		return
+	var eid: int = got["eid"]
+	var bf2 = got["bf2"]
+	var pl = got["pl"]
+	var arrived = instance_from_id(eid)
+	check(arrived != null and is_instance_valid(arrived), "THE SAME node (same instance id) reaches the next floor")
 	check(WorldState.follower_node == null, "follower_node is consumed on arrival")
-	if arrived != null:
-		check(arrived.get_parent() == bf2, "the same node is re-homed into the new floor scene")
-		check(arrived.current_hp == 2, "it keeps its EXACT hp (2)")
-		check(arrived.is_follower and arrived.alert_timer > 0.0, "arrives as the follower, locked on")
-		for i in range(600):
-			if not arrived.stair_mode: break
-			arrived._stair_tick(1.0 / 60.0)
-		check(absf(arrived.global_position.y - 370.0) < 0.5, "ends GROUNDED on the floor line (%.1f)" % arrived.global_position.y)
+	if arrived == null or not is_instance_valid(arrived) or pl == null:
+		check(false, "the arrival floor has a Player to drive the clock with")
+		bf2.queue_free(); await get_tree().process_frame
+		return
+	check(arrived.get_parent() == bf2, "the same node is re-homed into the new floor scene")
+	check(arrived.current_hp == 2, "it keeps its EXACT hp (2)")
+	# ...but it is not THERE yet: still on its way up the stairs
+	check(not arrived.visible and not arrived.is_in_group("zombie") and not arrived.is_in_group("stair_enemy") and not arrived.is_physics_processing(),
+		"on arrival it is still on its way: hidden, frozen and in no group - nothing on the floor sees it")
+	var roll: float = WorldState.stair_follow_delay(13, str(arrived.follow_origin))
+	check(is_equal_approx(arrived.follow_due, roll) and roll >= WorldState.STAIR_FOLLOW_MIN_DELAY and roll <= WorldState.STAIR_FOLLOW_MAX_DELAY,
+		"it is due in %.1f s (the seeded roll for this floor and slot, %.1f-%.1f)" % [arrived.follow_due, WorldState.STAIR_FOLLOW_MIN_DELAY, WorldState.STAIR_FOLLOW_MAX_DELAY])
+	# the clock: it runs down with the floor's time...
+	bf2._tick_follower(1.0, pl)
+	check(is_equal_approx(arrived.follow_due, roll - 1.0) and not arrived.visible and not bf2._follower_wait.is_empty(),
+		"a second on, it is still coming (%.1f s left) and nothing has appeared" % arrived.follow_due)
+	# ...and stands still while you are on the stairs again, or dying (nothing arrives mid-pan on a floor that is being left)
+	for state in ["is_cutscene", "is_dying", "is_dead"]:
+		pl.set(state, true)
+		bf2._tick_follower(100.0, pl)
+		check(is_equal_approx(arrived.follow_due, roll - 1.0) and not bf2._follower_wait.is_empty(), "its clock does not run while the player is %s" % state)
+		pl.set(state, false)
+	WorldState.current_floor = 12                        # (a floor you are leaving: the stairs have already changed the current floor)
+	bf2._tick_follower(100.0, pl)
+	check(is_equal_approx(arrived.follow_due, roll - 1.0) and not bf2._follower_wait.is_empty(), "...nor on a floor that is no longer the one you are on")
+	WorldState.current_floor = 13
+	# then it comes out of the stairwell, locked on
+	bf2._tick_follower(WorldState.STAIR_FOLLOW_MAX_DELAY, pl)
+	check(bf2._follower_wait.is_empty() and arrived.visible and arrived.is_in_group("stair_enemy") and arrived.stair_mode,
+		"when its time is up it comes out of the stairwell (visible, in the stair group, on the steps)")
+	check(arrived.is_follower and arrived.alert_timer > 0.0 and arrived.current_hp == 2, "...as the follower, locked on, as hurt as it was")
+	for i in range(600):
+		if not arrived.stair_mode: break
+		arrived._stair_tick(1.0 / 60.0)
+	check(absf(arrived.global_position.y - 370.0) < 0.5, "ends GROUNDED on the floor line (%.1f)" % arrived.global_position.y)
 	bf2.queue_free()
 	await get_tree().process_frame
 	WorldState.followed_away.clear()
+
+
+func _test_follower_left_pending() -> void:
+	# You leave the floor before the follower's time is up (any way at all): it is not lost and nothing is left parked on the tree root. It stands at the stairwell it was coming out of, a resident of THAT
+	# floor, remembered under its own key, and is there (grounded, an ordinary floor zombie) when you come back.
+	print("[cross-floor follower - left before it came]")
+	var got = await _capture_follower_to_floor_13()
+	if got.is_empty():
+		return
+	var eid: int = got["eid"]
+	var bf2 = got["bf2"]
+	var pl = got["pl"]
+	var arrived = instance_from_id(eid)
+	if arrived == null or not is_instance_valid(arrived) or pl == null:
+		check(false, "the arrival floor has the follower and a Player")
+		bf2.queue_free(); await get_tree().process_frame
+		return
+	var res_key: String = str(arrived.spawn_key)
+	var shaft_x: float = float(bf2._follower_wait["x"])
+	bf2._tick_follower(1.0, pl)                          # (nowhere near enough)
+	check(not bf2._follower_wait.is_empty(), "set-up: it is still on its way")
+	bf2.queue_free()
+	await get_tree().process_frame
+	check(res_key.begins_with("followerR:13:"), "it lives under its own resident key on floor 13 (%s)" % res_key)
+	check(WorldState.zombie_positions.has(res_key), "it was left behind as a resident of the floor it was coming to")
+	var rec: Dictionary = WorldState.zombie_positions.get(res_key, {})
+	check(absf(float(rec.get("x", -1.0)) - shaft_x) < 1.0 and absf(float(rec.get("y", -1.0)) - 370.0) < 0.5 and int(rec.get("hp", -1)) == 2,
+		"...standing at the stairwell it was coming out of, on the floor line, as hurt as it was (%s)" % str(rec))
+	check(WorldState.followed_away.size() == 1, "its origin slot stays empty on the floor it left (no copy)")
+	check(not is_instance_valid(instance_from_id(eid)), "the parked node went with its floor: nothing is left on the tree root")
+	# back on the floor (by any route): it is there, standing, an ordinary floor zombie
+	WorldState.spawn_source = "stair"
+	WorldState.seed_floor_door_states(13)
+	var bf3 = load("res://scenes/building_floors.tscn").instantiate()
+	add_child(bf3)
+	bf3.set_process(false)
+	await get_tree().process_frame
+	var back = null
+	for z in get_tree().get_nodes_in_group("stair_enemy"):
+		if bf3.is_ancestor_of(z) and z.spawn_key == res_key:
+			back = z; break
+	check(back != null, "when you come back it is there")
+	if back != null:
+		check(back.current_hp == 2 and not back.stair_mode and absf(back.global_position.y - 370.0) < 0.5 and absf(back.global_position.x - shaft_x) < 1.0,
+			"...standing at the stairwell, as hurt as it was (hp %d, y %.1f, x %.1f)" % [back.current_hp, back.global_position.y, back.global_position.x])
+	bf3.queue_free()
+	await get_tree().process_frame
+	WorldState.zombie_positions.clear()
+	WorldState.followed_away.clear()
+
+
+func _test_follower_delay_roll() -> void:
+	# The delay is a seeded roll: fixed for a (floor, slot, run), spread across the range, and long enough to be a pause you can feel (the old arrival was immediate:
+	# no wait at all, it started rising the moment you landed - owner 2026-12-03: "far too quickly").
+	print("[cross-floor follower - the delay roll]")
+	WorldState.new_game()
+	var lo := 1.0e9
+	var hi := -1.0e9
+	var distinct := {}
+	var stable := true
+	for f in range(1, 30):
+		for o in ["14:380:370", "14:700:370", "9:300:370", "29:1000:370"]:
+			var d: float = WorldState.stair_follow_delay(f, o)
+			stable = stable and d == WorldState.stair_follow_delay(f, o)
+			lo = minf(lo, d)
+			hi = maxf(hi, d)
+			distinct[snappedf(d, 0.01)] = true
+	check(stable, "the same floor and slot always roll the same delay (a reload cannot re-roll it)")
+	check(lo >= WorldState.STAIR_FOLLOW_MIN_DELAY and hi <= WorldState.STAIR_FOLLOW_MAX_DELAY, "every roll is inside %.0f-%.0f s (%.2f .. %.2f)" % [WorldState.STAIR_FOLLOW_MIN_DELAY, WorldState.STAIR_FOLLOW_MAX_DELAY, lo, hi])
+	check(distinct.size() > 60, "they are spread across the range, not one number (%d distinct of 116)" % distinct.size())
+	check(WorldState.STAIR_FOLLOW_MIN_DELAY >= 3.0, "even the shortest is a pause you can feel (%.1f s): you get to think you are safe" % WorldState.STAIR_FOLLOW_MIN_DELAY)
+	var run1: float = WorldState.stair_follow_delay(14, "14:380:370")
+	WorldState.current_run = 2
+	var run2: float = WorldState.stair_follow_delay(14, "14:380:370")
+	WorldState.current_run = 1
+	check(run1 != run2, "a new run rolls it afresh (%.2f vs %.2f)" % [run1, run2])
 
 
 func _test_follower_resident() -> void:
