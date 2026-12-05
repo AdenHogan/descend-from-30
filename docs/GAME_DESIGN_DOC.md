@@ -187,7 +187,8 @@ The original GDD described one zombie and "other types introduced later". Now:
 | Big | Heavy; cannot be stunned; passable after a push. Corridor bosses (runs 2–3) are tougher Bigs that drop fat loot. |
 | Crawler | Low, slow, fragile, double damage; **pounces**; "crawler nests" cling to walls/ceilings and drop. |
 | Long Arm | Reach threat. **The Stretched** (round 50s, placeholder art; the owner's pick): a pale, hairless, wet, baby-faced thing pulled gaunt and far too tall, with a chopping two-armed strike. Look: `docs/ENEMY_MOVEMENT.md`. |
-| Spitter | Ranged, **kites**; crouching dodges the spit. |
+| Spitter | Ranged, **kites**; crouching dodges the spit. **Redesign in concept (round 50t, nothing wired): reptilian** (the owner rejected the Gullet; theme "more reptilian") - three options, the Basilisk / the Frill / the Gila, see `docs/ENEMY_MOVEMENT.md`. |
+| Flyer | Hangs at head height, screams, spins at you. **Redesign in concept (round 50t, nothing wired): the Seam** (the owner's pick; theme *dimensional boundary failure*) - a black drop with a rift of coloured light down its middle that parts and shrieks near the player. Proposal: it is a light source, and the torch is its weapon (`docs/TORCH_AND_DARK.md`, "The Seam as a light source"). |
 
 - **Mix, not density:** per-(floor band × run) tables; the infestation **migrates upward** over the arc; LOW floors =
   the swarm, MID = bruisers, HIGH = ranged. A **run-opening grace** keeps floors 29–27 gentle every run: the TOUGH types are thinned there (`RUN_OPENING_EASE`) and, since round 41, the HEADCOUNT is capped too (at most 2 / 2 / 3 corridor dead on 29 / 28 / 27, and no stair enemies on 29–28, at most 1 on 27 — `OPENING_COUNT_CAP`, `OPENING_STAIR_CAP`).

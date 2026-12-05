@@ -90,9 +90,10 @@ def section(title, rows, z, out_path, footer):
     PAD, LAB, HEADH = 14, 250, 58
     cut = [(lab, note, cropped(cells, z)) for lab, note, cells in rows]
     colw = [max(r[2][i].width for r in cut) + PAD * 2 for i in range(4)]
-    rowh = [max(c.height for c in r[2]) + PAD * 2 + 6 for r in cut]
+    dd_ = ImageDraw.Draw(Image.new('RGBA', (1, 1)))
+    rowh = [max(max(c.height for c in r[2]) + PAD * 2 + 6, 40 + 17 * len(wrap(dd_, r[1], F_R(13), LAB - 28)) + 16) for r in cut]       # (a row is at least as tall as its own note)
     W = LAB + sum(colw) + 6
-    foot_lines = wrap(ImageDraw.Draw(Image.new('RGBA', (1, 1))), footer, F_R(12), W - 28)
+    foot_lines = wrap(dd_, footer, F_R(12), W - 28)
     H = HEADH + sum(rowh) + 18 + 16 * len(foot_lines)
     out = Image.new('RGBA', (W, H), WALL)
     d = ImageDraw.Draw(out)

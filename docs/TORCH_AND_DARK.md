@@ -119,8 +119,44 @@ winning).
 - **Ambush from hiding** (the This War of Mine backstab): not built.
 - **Light on the dead**: a dead thing standing in darkness is as easy for the *player's swing* to hit as ever; light changes what the dead see, not what
   the player can do.
-- **The dead do not react to the beam itself** (a torch shone on one does nothing special); the beam only makes the *holder* easier to see.
+- **The dead do not react to the beam itself** (a torch shone on one does nothing special); the beam only makes the *holder* easier to see. (Proposed for
+  the Seam alone, which would be hurt by it: section 9, nothing built.)
 - Survivors, residents and the merchant ignore light altogether.
 - No torch art in the hands; the click is the existing switch sound.
 - The flat-follower and breach-entrant rules are unchanged, so a follower that walks into a dark flat locked on to you still knows where you are until
   you hide.
+
+## 9. The Seam as a light source, and the torch as its weapon (PROPOSAL, round 50t — NOTHING built, every number a first guess)
+
+The owner (2026-12-05), of the Seam (the new flyer; art in `tools/art/enemy_concepts_b.py`, sheets `concept_seam*.png`): in a dark hallway or room it
+"would potentially be the only light source, and could affect a player using stealth in the dark", and "we could actually use the flashlight as a weapon
+against the Seam. Shining a light on it could be a very damaging move, more than just a normal melee or gun shot."
+
+**What the code would already do** (read off `light_sense.gd` and `building_floors.gd` this round; NOT run against a Seam): `LightSense.lights(root)`
+gathers every `PointLight2D` under the scene root and `contribution()` adds energy x colour x the cookie's texel, a light that is off or hidden adding
+nothing and one whose cookie reaches under `MIN_REACH` (26 px) counting as a marker. Flyers are spawned into the floor scene (`"zombie_flyer"` in
+`building_floors.gd`), so a round-cookie `PointLight2D` child on a Seam is counted with no change to `LightSense` or `Stealth`: where its light falls a
+spot reads LIT, so the dead's sight there goes back to x1.0 (section 4) and a dark hide there breaks (section 5, `DarkSpot.BREAK_LEVEL`).
+
+**The proposal**
+
+1. **The light.** A `PointLight2D` on the flyer, the round cookie the lamps use, its colour cycling with the art (ice, violet, mint, white-hot; a lap
+   about every 1.5 s) and flickering with the bolts. Closed: small and dim (energy ~0.35 over ~90 px — enough to light the bay it drifts through and to
+   be seen coming in the dark). Open for the shriek: swelling to ~1.2 over ~170 px. Dying: one white flash (the "flash" frame of the death strip), then
+   the slash it leaves keeps a smaller light for as long as it hangs.
+2. **Stealth, for free.** In a dark flat the Seam is the brightest thing in the room. It lights the player and the furniture they crouch behind, and it
+   ends a dark hide (a light over 0.30 for 0.35 s). A Seam drifting past a hiding place is something the player SEES coming on the wall. Open question:
+   should the Seam itself be fooled by a hide? (It has no eyes in the art.) First guess: no — it hunts by the same sight and noise rules as the rest.
+3. **The torch as its weapon.** While the player's lit beam covers a Seam (a cone test on the beam's own geometry: inside the reach `TORCH_SCALE` draws and
+   the beam's half-angle of the facing) it takes damage over time and the rift closes against the light (the wind-up frames played backwards: the tell
+   that it works). First guess: a second of full beam does about what three melee hits do — it has about 0.4 of a standard's health today
+   (`enemy_zombie_flyer.gd` line 50), so about a second in the beam kills it — and a lit beam on a Seam drains the battery at x3 so the choice has a
+   price. It works in daylight too: the damage does not read the ambient. It is the only kind that reacts to the beam, so the torch gains a second job
+   and a reason to carry a battery down.
+4. **No cause.** Nothing the player reads (codex line, tooltip, journal) says what the Seam is or why the light hurts it (context rule 4).
+
+**Before it ships:** the flicker, the lightning and the white-out frame are a photosensitivity risk and `settings_manager.gd` has no reduce-flashing
+option today (grepped) — add one, and keep the flicker under three changes a second without it. The only look anyone has seen is the round-50t mock-up
+(`concept_seam_light.png`: the real Seam frames and Joe, lit by an ADDED radial light over a real corridor capture darkened to night — a composite, not the
+engine; the falloff and the colours are guesses). Nothing in the game has been lit by a Seam, and the beam and the night's grade are unseen on a real
+monitor (section 8). The flinch pose is not drawn. The Seam's own death hazard (about six seconds of slash) is a first guess like the rest.
