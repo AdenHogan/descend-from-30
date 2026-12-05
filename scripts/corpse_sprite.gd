@@ -17,14 +17,15 @@ const EnemyFeet := preload("res://scripts/enemy_feet.gd")
 const SCENES := {
 	"standard": "res://scenes/enemy_zombie_standard.tscn",
 	"big": "res://scenes/enemy_zombie_big.tscn",
+	"flyer": "res://scenes/enemy_zombie_flyer.tscn",     # round 50u: the Seam leaves its own mark (a scorch and a hairline of light), not a husk
 }
 
-static var _kinds: Dictionary = {}     # "standard" | "big" -> {"frames": SpriteFrames, "scale": Vector2, "feet": float}
+static var _kinds: Dictionary = {}     # a SCENES key -> {"frames": SpriteFrames, "scale": Vector2, "feet": float, "material": Material (null for a body drawn lit like any other)}
 
 
-## "big" or "standard": the body a recorded kill's `type` lays (a kill is recorded as one of these two; every other creature that extends the standard one dies "standard").
+## The body a recorded kill's `type` lays: its own scene's kind where it has one ("big", "flyer"); every other creature that extends the standard one is recorded, and lies, "standard".
 static func kind_of(type: String) -> String:
-	return "big" if type == "big" else "standard"
+	return type if SCENES.has(type) else "standard"
 
 
 static func _kind(type: String) -> Dictionary:
@@ -32,7 +33,7 @@ static func _kind(type: String) -> Dictionary:
 	if not _kinds.has(k):
 		var inst: Node = (load(SCENES[k]) as PackedScene).instantiate()
 		var spr := inst.get_node("AnimatedSprite2D") as AnimatedSprite2D
-		_kinds[k] = {"frames": spr.sprite_frames, "scale": spr.scale, "feet": EnemyFeet.collision_bottom(inst)}
+		_kinds[k] = {"frames": spr.sprite_frames, "scale": spr.scale, "feet": EnemyFeet.collision_bottom(inst), "material": spr.material}
 		inst.free()
 	return _kinds[k]
 
@@ -47,13 +48,14 @@ static func feet(type: String) -> float:
 	return float(_kind(type)["feet"])
 
 
-## A sprite in the pose a recorded kill lies in, at the creature's own size, NOT yet placed. A standard body is the looping one-frame "Dead_Dead"; the big one has none, so it is the last frame of its
-## "Death", paused.
+## A sprite in the pose a recorded kill lies in, at the creature's own size, NOT yet placed. A standard body (and the Seam's mark) is the looping one-frame "Dead_Dead"; the big one has none, so it is the last
+## frame of its "Death", paused. It is drawn with the material its living sprite has (the Seam's is unshaded: it is light, so a mark of it glows in a dark corridor as it did when it fell).
 static func make(type: String) -> AnimatedSprite2D:
 	var info := _kind(type)
 	var frames: SpriteFrames = info["frames"]
 	var c := AnimatedSprite2D.new()
 	c.scale = info["scale"]
+	c.material = info["material"]
 	c.sprite_frames = frames
 	if kind_of(type) == "big":
 		c.animation = "Death"

@@ -1,0 +1,51 @@
+{
+ "cell": [
+  60,
+  72
+ ],
+ "centre": [
+  30.0,
+  36.0
+ ],
+ "fade_width_px": [
+  5.1,
+  4.2,
+  3.3,
+  2.4,
+  1.65,
+  0.9
+ ],
+ "form": [
+  {
+   "len_frac": 0.3,
+   "width_px": 1.35
+  },
+  {
+   "len_frac": 0.58,
+   "width_px": 3.0
+  },
+  {
+   "len_frac": 0.84,
+   "width_px": 4.8
+  },
+  {
+   "len_frac": 1.0,
+   "width_px": 5.7
+  }
+ ],
+ "fps": {
+  "Fade": 5.0,
+  "Form": 10.0,
+  "Slash": 6.0
+ },
+ "frames": {
+  "Fade": 6,
+  "Form": 4,
+  "Slash": 6
+ },
+ "generated_by": "tools/art/creatures.py (write_slash); do not hand-edit",
+ "glow_px": 4.0,
+ "len_px": 39.0,
+ "loop_width_px": 5.7,
+ "scale": 1.5
+}

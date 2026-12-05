@@ -9,183 +9,183 @@
 
 [sub_resource type="AtlasTexture" id="a_flyer_Idle_0"]
 atlas = ExtResource("s_Idle")
-region = Rect2(0, 0, 78, 56)
+region = Rect2(0, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Idle_1"]
 atlas = ExtResource("s_Idle")
-region = Rect2(78, 0, 78, 56)
+region = Rect2(136, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Idle_2"]
 atlas = ExtResource("s_Idle")
-region = Rect2(156, 0, 78, 56)
+region = Rect2(272, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Idle_3"]
 atlas = ExtResource("s_Idle")
-region = Rect2(234, 0, 78, 56)
+region = Rect2(408, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Idle_4"]
 atlas = ExtResource("s_Idle")
-region = Rect2(312, 0, 78, 56)
+region = Rect2(544, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Idle_5"]
 atlas = ExtResource("s_Idle")
-region = Rect2(390, 0, 78, 56)
+region = Rect2(680, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Walk_0"]
 atlas = ExtResource("s_Walk")
-region = Rect2(0, 0, 78, 56)
+region = Rect2(0, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Walk_1"]
 atlas = ExtResource("s_Walk")
-region = Rect2(78, 0, 78, 56)
+region = Rect2(136, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Walk_2"]
 atlas = ExtResource("s_Walk")
-region = Rect2(156, 0, 78, 56)
+region = Rect2(272, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Walk_3"]
 atlas = ExtResource("s_Walk")
-region = Rect2(234, 0, 78, 56)
+region = Rect2(408, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Walk_4"]
 atlas = ExtResource("s_Walk")
-region = Rect2(312, 0, 78, 56)
+region = Rect2(544, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Walk_5"]
 atlas = ExtResource("s_Walk")
-region = Rect2(390, 0, 78, 56)
+region = Rect2(680, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Walk_6"]
 atlas = ExtResource("s_Walk")
-region = Rect2(468, 0, 78, 56)
+region = Rect2(816, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Walk_7"]
 atlas = ExtResource("s_Walk")
-region = Rect2(546, 0, 78, 56)
+region = Rect2(952, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Walk_8"]
 atlas = ExtResource("s_Walk")
-region = Rect2(624, 0, 78, 56)
+region = Rect2(1088, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Walk_9"]
 atlas = ExtResource("s_Walk")
-region = Rect2(702, 0, 78, 56)
+region = Rect2(1224, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Walk_10"]
 atlas = ExtResource("s_Walk")
-region = Rect2(780, 0, 78, 56)
+region = Rect2(1360, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Walk_11"]
 atlas = ExtResource("s_Walk")
-region = Rect2(858, 0, 78, 56)
+region = Rect2(1496, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Attack_0"]
 atlas = ExtResource("s_Attack")
-region = Rect2(0, 0, 78, 56)
+region = Rect2(0, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Attack_1"]
 atlas = ExtResource("s_Attack")
-region = Rect2(78, 0, 78, 56)
+region = Rect2(136, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Attack_2"]
 atlas = ExtResource("s_Attack")
-region = Rect2(156, 0, 78, 56)
+region = Rect2(272, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Attack_3"]
 atlas = ExtResource("s_Attack")
-region = Rect2(234, 0, 78, 56)
+region = Rect2(408, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Attack_4"]
 atlas = ExtResource("s_Attack")
-region = Rect2(312, 0, 78, 56)
+region = Rect2(544, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Attack_5"]
 atlas = ExtResource("s_Attack")
-region = Rect2(390, 0, 78, 56)
+region = Rect2(680, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Attack_6"]
 atlas = ExtResource("s_Attack")
-region = Rect2(468, 0, 78, 56)
+region = Rect2(816, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Attack_7"]
 atlas = ExtResource("s_Attack")
-region = Rect2(546, 0, 78, 56)
+region = Rect2(952, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Attack_8"]
 atlas = ExtResource("s_Attack")
-region = Rect2(624, 0, 78, 56)
+region = Rect2(1088, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Attack_9"]
 atlas = ExtResource("s_Attack")
-region = Rect2(702, 0, 78, 56)
+region = Rect2(1224, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Hit_0"]
 atlas = ExtResource("s_Hit")
-region = Rect2(0, 0, 78, 56)
+region = Rect2(0, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Hit_1"]
 atlas = ExtResource("s_Hit")
-region = Rect2(78, 0, 78, 56)
+region = Rect2(136, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Hit_2"]
 atlas = ExtResource("s_Hit")
-region = Rect2(156, 0, 78, 56)
+region = Rect2(272, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Hit_3"]
 atlas = ExtResource("s_Hit")
-region = Rect2(234, 0, 78, 56)
+region = Rect2(408, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Death_0"]
 atlas = ExtResource("s_Death")
-region = Rect2(0, 0, 78, 56)
+region = Rect2(0, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Death_1"]
 atlas = ExtResource("s_Death")
-region = Rect2(78, 0, 78, 56)
+region = Rect2(136, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Death_2"]
 atlas = ExtResource("s_Death")
-region = Rect2(156, 0, 78, 56)
+region = Rect2(272, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Death_3"]
 atlas = ExtResource("s_Death")
-region = Rect2(234, 0, 78, 56)
+region = Rect2(408, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Death_4"]
 atlas = ExtResource("s_Death")
-region = Rect2(312, 0, 78, 56)
+region = Rect2(544, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Death_5"]
 atlas = ExtResource("s_Death")
-region = Rect2(390, 0, 78, 56)
+region = Rect2(680, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Death_6"]
 atlas = ExtResource("s_Death")
-region = Rect2(468, 0, 78, 56)
+region = Rect2(816, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Death_7"]
 atlas = ExtResource("s_Death")
-region = Rect2(546, 0, 78, 56)
+region = Rect2(952, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Death_8"]
 atlas = ExtResource("s_Death")
-region = Rect2(624, 0, 78, 56)
+region = Rect2(1088, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Death_9"]
 atlas = ExtResource("s_Death")
-region = Rect2(702, 0, 78, 56)
+region = Rect2(1224, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Death_10"]
 atlas = ExtResource("s_Death")
-region = Rect2(780, 0, 78, 56)
+region = Rect2(1360, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Death_11"]
 atlas = ExtResource("s_Death")
-region = Rect2(858, 0, 78, 56)
+region = Rect2(1496, 0, 136, 76)
 
 [sub_resource type="AtlasTexture" id="a_flyer_Dead_Dead_0"]
 atlas = ExtResource("s_Dead_Dead")
-region = Rect2(0, 0, 78, 56)
+region = Rect2(0, 0, 136, 76)
 
 [resource]
 animations = [{

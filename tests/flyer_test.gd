@@ -19,11 +19,31 @@ func check(cond: bool, label: String) -> void:
 		print("  FAIL  ", label)
 
 
+const DARK := 110.0 / 255.0         # a pixel whose brightest channel is below this is BODY (the Seam's mass is near-black); brighter is LIGHT (the rift, its rays, its rings)
+
+
 ## What the player SEES of one frame: its opaque pixels x the sprite's global scale.
 func _seen_size(spr: AnimatedSprite2D, anim: String, frame: int) -> Vector2:
 	var used: Rect2i = spr.sprite_frames.get_frame_texture(anim, frame).get_image().get_used_rect()
 	var sc: Vector2 = spr.get_global_transform().get_scale()
 	return Vector2(float(used.size.x) * absf(sc.x), float(used.size.y) * absf(sc.y))
+
+
+## What the player sees of the Seam's MASS in one frame: the width and height of its dark pixels only (the light it throws about does not count as size), x the sprite's global scale.
+func _mass_size(spr: AnimatedSprite2D, anim: String, frame: int) -> Vector2:
+	var img: Image = spr.sprite_frames.get_frame_texture(anim, frame).get_image()
+	var lo := Vector2i(img.get_width(), img.get_height())
+	var hi := Vector2i(-1, -1)
+	for y in range(img.get_height()):
+		for x in range(img.get_width()):
+			var c: Color = img.get_pixel(x, y)
+			if c.a > 0.5 and maxf(c.r, maxf(c.g, c.b)) < DARK:
+				lo = Vector2i(mini(lo.x, x), mini(lo.y, y))
+				hi = Vector2i(maxi(hi.x, x), maxi(hi.y, y))
+	if hi.x < 0:
+		return Vector2.ZERO
+	var sc: Vector2 = spr.get_global_transform().get_scale()
+	return Vector2(float(hi.x - lo.x + 1) * absf(sc.x), float(hi.y - lo.y + 1) * absf(sc.y))
 
 
 func _ready() -> void:
@@ -40,19 +60,28 @@ func _ready() -> void:
 	await get_tree().process_frame
 	check(f.is_in_group("flyer") and f.is_in_group("zombie") and not f.is_in_group("crawler"), "it is a flyer and a zombie-group enemy, not a crawler")
 	check(f.max_hp < std.max_hp, "fragile: %d hp against a standard's %d" % [f.max_hp, std.max_hp])
-	# THE FLYER IS HALF THE SIZE IT WAS (owner 2026-12-03, playtest: "the flying enemy is crazy big. I think reduce the size by half... it really dominated the screen"). What the player SEES of the ball (the
-	# opaque pixels of its Idle frame, and of the widest frame of its scream, x the sprite's global scale) against a standing zombie's height: it was 74 / 87 px wide against the zombie's 84 tall, now ~38 / ~43.
+	# THE FLYER STAYS SMALL (owner 2026-12-03, playtest: "the flying enemy is crazy big. I think reduce the size by half... it really dominated the screen"; kept through the Seam redraw, round 50u). What the player SEES
+	# of its MASS (the dark pixels of its Idle frame, and of the widest frame of its shriek, x the sprite's global scale) against a standing zombie's height: the old ball was 74 / 87 px wide against the zombie's 84 tall;
+	# the Seam's mass is ~29 / ~37. The LIGHT it throws about (rays and rings at the shriek) is not mass, but it is held too: it may not take the screen either.
 	var fspr: AnimatedSprite2D = f.get_node("AnimatedSprite2D")
+	var idle_mass: Vector2 = _mass_size(fspr, "Idle", 0)
+	var scream_mass: Vector2 = _mass_size(fspr, "Attack", 4)
 	var idle_seen: Vector2 = _seen_size(fspr, "Idle", 0)
 	var scream_seen: Vector2 = _seen_size(fspr, "Attack", 4)
 	var zombie_seen: Vector2 = _seen_size(std.get_node("AnimatedSprite2D"), "Idle", 0)
-	check(idle_seen.x <= zombie_seen.y * 0.55 and scream_seen.x <= zombie_seen.y * 0.65,
-		"the ball is %.0f px wide (%.0f screaming) against a standing zombie's %.0f tall: at most 55 %% (65 %% screaming)" % [idle_seen.x, scream_seen.x, zombie_seen.y])
+	check(idle_mass.x > 0.0 and idle_mass.x <= zombie_seen.y * 0.55 and scream_mass.x <= zombie_seen.y * 0.65,
+		"the Seam's mass is %.0f px wide (%.0f shrieking) against a standing zombie's %.0f tall: at most 55 %% (65 %% shrieking)" % [idle_mass.x, scream_mass.x, zombie_seen.y])
+	check(idle_seen.x <= zombie_seen.y * 0.55 and scream_seen.x <= zombie_seen.y * 1.25 and scream_seen.y <= zombie_seen.y,
+		"…and with its light it is %.0f px wide (%.0f x %.0f shrieking): never wider than 125 %% of that zombie, never taller" % [idle_seen.x, scream_seen.x, scream_seen.y])
 	# …and it still hovers on the same footing: lying on the floor its lowest drawn row is on the player's line (the lift measures it, whatever the cell size), so the hover's height is the air under it
 	var cbox: CollisionShape2D = f.get_node("CollisionShape2D")
 	var at_rest: float = EnemyFeet.drawn_bottom(fspr) + f.height()
 	var line: float = EnemyFeet.collision_bottom(f) - EnemyFeet.PLAYER_DRAWN_ABOVE_COLLISION
 	check(absf(at_rest - line) < 0.6 and cbox != null, "on the floor its drawn feet are on the player's row (%.1f vs %.1f)" % [at_rest, line])
+	# …and what stops a player and takes a bite is the MASS, not the light thrown about it: the box is about as wide as the dark body (it was a 56 px box round a 74 px ball; the Seam's mass is ~29 px)
+	var box := cbox.shape as RectangleShape2D if cbox != null else null
+	check(box != null and box.size.x >= idle_mass.x and box.size.x <= idle_mass.x + 16.0,
+		"its collision box is %.0f px wide: its mass (%.0f px) and a little, not its light (%.0f px with the rays)" % [box.size.x if box != null else -1.0, idle_mass.x, idle_seen.x])
 	var cs: CollisionShape2D = f.get_node("CollisionShape2D")
 	var shape_y: float = cs.position.y
 	f._twitch = Vector2.ZERO
@@ -85,19 +114,21 @@ func _ready() -> void:
 	f._h = 24.0
 	f._deliver_attack(0.0)
 	check(pl.hits == 2, "...and bitten when it dives")
-	# the dive: scream, then spin, then a bite where it lands, then a cooldown
+	# the dive: shriek, then the lunge (held wide open on the strike frame — it no longer spins), then a bite where it lands, then a cooldown
 	pl.is_crouching = false
 	pl.global_position = f.global_position + Vector2(150.0, 0.0)
 	f._dive_cd = 0.0
-	check(f._ai_override(150.0, 150.0, 220.0) and f.dive == "scream", "inside DIVE_RANGE it stops and SCREAMS first (the tell)")
-	check(spr.animation == "Attack", "...with its maw open (the Attack frames)")
+	check(f._ai_override(150.0, 150.0, 220.0) and f.dive == "scream", "inside DIVE_RANGE it stops and SHRIEKS first (the tell)")
+	check(spr.animation == "Attack", "...with its rift opening (the Attack frames)")
 	f._dive_t = 0.0
-	check(f._ai_override(150.0, 150.0, 220.0) and f.dive == "spin", "...then spins at the player")
+	check(f._ai_override(150.0, 150.0, 220.0) and f.dive == "spin", "...then lunges at the player")
+	check(spr.animation == "Attack" and spr.frame == f.STRIKE_FRAME and not spr.is_playing(), "...held wide open on the strike frame (frame %d, paused)" % spr.frame)
+	check(spr.rotation == 0.0, "...without turning over (it does not spin any more)")
 	var hits0: int = pl.hits
-	spr.rotation = 0.0
 	f._dive_t = 0.5
 	f._ai_override(10.0, 10.0, 220.0)
-	check(f.dive == "" and pl.hits == hits0 + 1 and spr.rotation == 0.0 and f._dive_cd > 1.0, "...bites where it lands, stops whirling and cools down")
+	check(f.dive == "" and pl.hits == hits0 + 1 and spr.rotation == 0.0 and f._dive_cd > 1.0, "...bites where it lands, and cools down")
+	check(spr.animation == "Attack" and spr.frame == f.STRIKE_FRAME and spr.is_playing(), "...and the rift closes on from the strike frame (the Attack plays on, it does not restart)")
 	f._dive_cd = 0.0
 	f.hurt_timer = 0.5
 	check(not f._ai_override(150.0, 150.0, 220.0) and f.dive == "", "a hurt one does not dive")

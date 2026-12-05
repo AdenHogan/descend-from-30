@@ -1,0 +1,135 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/monsters/flyer/Form.png" id="s_Form"]
+[ext_resource type="Texture2D" path="res://assets/monsters/flyer/Slash.png" id="s_Slash"]
+[ext_resource type="Texture2D" path="res://assets/monsters/flyer/Fade.png" id="s_Fade"]
+
+[sub_resource type="AtlasTexture" id="a_slash_Form_0"]
+atlas = ExtResource("s_Form")
+region = Rect2(0, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Form_1"]
+atlas = ExtResource("s_Form")
+region = Rect2(60, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Form_2"]
+atlas = ExtResource("s_Form")
+region = Rect2(120, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Form_3"]
+atlas = ExtResource("s_Form")
+region = Rect2(180, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Slash_0"]
+atlas = ExtResource("s_Slash")
+region = Rect2(0, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Slash_1"]
+atlas = ExtResource("s_Slash")
+region = Rect2(60, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Slash_2"]
+atlas = ExtResource("s_Slash")
+region = Rect2(120, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Slash_3"]
+atlas = ExtResource("s_Slash")
+region = Rect2(180, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Slash_4"]
+atlas = ExtResource("s_Slash")
+region = Rect2(240, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Slash_5"]
+atlas = ExtResource("s_Slash")
+region = Rect2(300, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Fade_0"]
+atlas = ExtResource("s_Fade")
+region = Rect2(0, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Fade_1"]
+atlas = ExtResource("s_Fade")
+region = Rect2(60, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Fade_2"]
+atlas = ExtResource("s_Fade")
+region = Rect2(120, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Fade_3"]
+atlas = ExtResource("s_Fade")
+region = Rect2(180, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Fade_4"]
+atlas = ExtResource("s_Fade")
+region = Rect2(240, 0, 60, 72)
+
+[sub_resource type="AtlasTexture" id="a_slash_Fade_5"]
+atlas = ExtResource("s_Fade")
+region = Rect2(300, 0, 60, 72)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_slash_Form_0")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_slash_Form_1")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_slash_Form_2")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_slash_Form_3")
+}],
+"loop": false,
+"name": &"Form",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_slash_Slash_0")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_slash_Slash_1")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_slash_Slash_2")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_slash_Slash_3")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_slash_Slash_4")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_slash_Slash_5")
+}],
+"loop": true,
+"name": &"Slash",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_slash_Fade_0")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_slash_Fade_1")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_slash_Fade_2")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_slash_Fade_3")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_slash_Fade_4")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_slash_Fade_5")
+}],
+"loop": false,
+"name": &"Fade",
+"speed": 5.0
+}]

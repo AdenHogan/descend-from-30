@@ -9,10 +9,10 @@ import math
 
 import people as P
 
-SHADOW = {'standard': (36, 20, 60), 'big': (10, 16, 44), 'longarm': (100, 56, 116), 'spitter': (40, 16, 56), 'crawler': (70, 18, 40), 'flyer': (60, 48, 20)}
-LIGHT = {'standard': (222, 210, 180), 'big': (170, 214, 246), 'longarm': (255, 240, 232), 'spitter': (214, 255, 126), 'crawler': (232, 176, 184), 'flyer': (240, 228, 188)}
-MOTTLE = {'longarm': 0.4}                                                         # how strong the skin's speckle is (default 1.0): the long arm's skin is thin, smooth and wet
-RIM = {'standard': (150, 214, 255), 'big': (170, 200, 255), 'longarm': (176, 212, 255), 'spitter': (150, 255, 200), 'crawler': (190, 220, 255), 'flyer': (180, 210, 255)}
+SHADOW = {'standard': (36, 20, 60), 'big': (10, 16, 44), 'longarm': (100, 56, 116), 'spitter': (40, 16, 56), 'crawler': (70, 18, 40), 'flyer': (22, 8, 56)}
+LIGHT = {'standard': (222, 210, 180), 'big': (170, 214, 246), 'longarm': (255, 240, 232), 'spitter': (214, 255, 126), 'crawler': (232, 176, 184), 'flyer': (236, 214, 255)}
+MOTTLE = {'longarm': 0.4, 'flyer': 0.15}                                                         # how strong the skin's speckle is (default 1.0): the long arm's skin is thin, smooth and wet
+RIM = {'standard': (150, 214, 255), 'big': (170, 200, 255), 'longarm': (176, 212, 255), 'spitter': (150, 255, 200), 'crawler': (190, 220, 255), 'flyer': (150, 210, 255)}
 
 
 def _lum(c):

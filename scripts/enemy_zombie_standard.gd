@@ -145,6 +145,8 @@ var hp_floor: int = -1
 var max_hp: int = 3
 var current_hp: int = 3
 var is_dead: bool = false
+var corpse_kind: String = "standard"   # what a kill of this body is RECORDED as (CorpseSprite.kind_of lays it again on re-entry): every kind that has no body art of its own dies "standard"
+var hurt_blink: bool = true            # false = the art carries its own hurt flash (the Seam's Hit strip); EnemyHurt.blink leaves it alone
 # The corridor walking line this zombie spawned on (stair enemies re-ground onto it).
 var base_walk_y: float = 0.0
 # THE BALCONY PLANE (scripts/enemy_plane.gd): which line I'm on in an apartment. I only fight what
@@ -1152,7 +1154,7 @@ func _die() -> void:
 			"floor": WorldState.current_floor,
 			"scene": WorldState.world_scene_of(self),   # the floor it's IN, not current_scene
 			"apartment_id": WorldState.current_apartment_id,
-			"type": "standard"
+			"type": corpse_kind
 		}
 
 	# Tutorial neighbour yields the 3002 key on death (its scripted reward);

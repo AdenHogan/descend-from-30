@@ -119,44 +119,69 @@ winning).
 - **Ambush from hiding** (the This War of Mine backstab): not built.
 - **Light on the dead**: a dead thing standing in darkness is as easy for the *player's swing* to hit as ever; light changes what the dead see, not what
   the player can do.
-- **The dead do not react to the beam itself** (a torch shone on one does nothing special); the beam only makes the *holder* easier to see. (Proposed for
-  the Seam alone, which would be hurt by it: section 9, nothing built.)
+- **The dead do not react to the beam itself** (a torch shone on one does nothing special); the beam only makes the *holder* easier to see. The one
+  exception is the Seam, which the beam burns (section 9, round 50u).
 - Survivors, residents and the merchant ignore light altogether.
 - No torch art in the hands; the click is the existing switch sound.
 - The flat-follower and breach-entrant rules are unchanged, so a follower that walks into a dark flat locked on to you still knows where you are until
   you hide.
 
-## 9. The Seam as a light source, and the torch as its weapon (PROPOSAL, round 50t — NOTHING built, every number a first guess)
+## 9. The Seam as a light source, and the torch as its weapon (BUILT v1, round 50u; every number a first guess, the LOOK seen in engine captures only)
 
-The owner (2026-12-05), of the Seam (the new flyer; art in `tools/art/enemy_concepts_b.py`, sheets `concept_seam*.png`): in a dark hallway or room it
-"would potentially be the only light source, and could affect a player using stealth in the dark", and "we could actually use the flashlight as a weapon
-against the Seam. Shining a light on it could be a very damaging move, more than just a normal melee or gun shot."
+The owner (2026-12-05), of the Seam (the new flyer; art `tools/art/creatures_seam.py`): in a dark hallway or room it "would potentially be the only light
+source, and could affect a player using stealth in the dark"; "we could actually use the flashlight as a weapon against the Seam. Shining a light on it
+could be a very damaging move, more than just a normal melee or gun shot"; and, of its death, "maybe explodes on death which gives the player an additional
+hazard to watch for". Scope, the owner's answer: everything, the torch damage included. Code: `scripts/enemy_zombie_flyer.gd`, `scripts/seam_slash.gd`
+(+ `scenes/seam_slash.tscn`), `LightSense.cookie_at`, `Player.torch_beam()` / `torch_burn()`, `SettingsManager.reduce_flashing`; suite `tests/seam_test.tscn`.
 
-**What the code would already do** (read off `light_sense.gd` and `building_floors.gd` this round; NOT run against a Seam): `LightSense.lights(root)`
-gathers every `PointLight2D` under the scene root and `contribution()` adds energy x colour x the cookie's texel, a light that is off or hidden adding
-nothing and one whose cookie reaches under `MIN_REACH` (26 px) counting as a marker. Flyers are spawned into the floor scene (`"zombie_flyer"` in
-`building_floors.gd`), so a round-cookie `PointLight2D` child on a Seam is counted with no change to `LightSense` or `Stealth`: where its light falls a
-spot reads LIT, so the dead's sight there goes back to x1.0 (section 4) and a dark hide there breaks (section 5, `DarkSpot.BREAK_LEVEL`).
+**1. Its light.** A `PointLight2D` ("SeamLight", the round cookie every lamp, fire and window fill uses) sits on the drawn body. `LightSense` / `Stealth` count it
+like any lamp, with no change to `Stealth` (`LightSense` gained `cookie_at`, a light's SHAPE without its energy: `contribution` is the same product, built
+from it). Closed: energy 0.35 over ~90 px. Shrieking: 1.2 over ~170 px, swelling and settling over 0.7 s each way (a step of the light is never more than 0.35
+of `LightSense` level between two 0.05 s samples). Its colour goes once round ice -> lilac -> mint in 2.4 s (`SeamSlash.LIGHT_LAP`, one cycle for the Seam
+and its slash), each Seam on its own phase; the biggest change in 120 steps of it is 0.03. The sprite is UNSHADED (`CanvasItemMaterial` `light_mode = 1`, set
+in the scene): it is the light, so the night's grade does not dim it, and `CorpseSprite` lays its mark with the same material. A dead Seam is not a light,
+except for the burst of its death (+1.3 energy fading over 0.8 s, reach x1.25 at the peak).
 
-**The proposal**
+Measured (`seam_test`, a night corridor with its lights out, `Stealth.light_on` 0.04 = in the dark): a closed Seam 46 px from the player lifts it to 0.14;
+shrieking it is at least `LightSense.LIT` (no longer in the dark) and the dead's sight is back to x1.00 (section 4). Alone in a night probe: closed 0.23 at
+40 px and 0.07 at 150 px (the night's own level: it does not reach that far); shrieking 0.83 at 40 px and 0.19 at 150 px.
 
-1. **The light.** A `PointLight2D` on the flyer, the round cookie the lamps use, its colour cycling with the art (ice, violet, mint, white-hot; a lap
-   about every 1.5 s) and flickering with the bolts. Closed: small and dim (energy ~0.35 over ~90 px — enough to light the bay it drifts through and to
-   be seen coming in the dark). Open for the shriek: swelling to ~1.2 over ~170 px. Dying: one white flash (the "flash" frame of the death strip), then
-   the slash it leaves keeps a smaller light for as long as it hangs.
-2. **Stealth, for free.** In a dark flat the Seam is the brightest thing in the room. It lights the player and the furniture they crouch behind, and it
-   ends a dark hide (a light over 0.30 for 0.35 s). A Seam drifting past a hiding place is something the player SEES coming on the wall. Open question:
-   should the Seam itself be fooled by a hide? (It has no eyes in the art.) First guess: no — it hunts by the same sight and noise rules as the rest.
-3. **The torch as its weapon.** While the player's lit beam covers a Seam (a cone test on the beam's own geometry: inside the reach `TORCH_SCALE` draws and
-   the beam's half-angle of the facing) it takes damage over time and the rift closes against the light (the wind-up frames played backwards: the tell
-   that it works). First guess: a second of full beam does about what three melee hits do — it has about 0.4 of a standard's health today
-   (`enemy_zombie_flyer.gd` line 50), so about a second in the beam kills it — and a lit beam on a Seam drains the battery at x3 so the choice has a
-   price. It works in daylight too: the damage does not read the ambient. It is the only kind that reacts to the beam, so the torch gains a second job
-   and a reason to carry a battery down.
-4. **No cause.** Nothing the player reads (codex line, tooltip, journal) says what the Seam is or why the light hurts it (context rule 4).
+**2. The torch is its weapon.** While the lit beam's own cookie covers the Seam's body (`LightSense.cookie_at(beam, body) >= BEAM_MIN` 0.12: the cone's SHAPE,
+not its strength, so it works by day, when the beam is hardly a light at all - 0.19 at 110 px in the morning) it takes `BEAM_DAMAGE` 2 every `BEAM_TICK`
+0.45 s (a normal blow is 1) with a flinch each time (the Hit strip), its dive is broken, and none starts while the beam is on it. The battery runs
+`TORCH_DRAIN_X` 3 times as fast for as long as the beam is on it (measured: 2.8 s of charge for one real second, 1.0 s with it off). The Seam has 40 % of a
+standard's health, 1-3 hp across the building, so the beam kills it in one or two ticks (0.45-0.9 s). Nothing happens behind the holder, with the holder facing
+away, beyond the beam's reach, with the Seam hanging far above the cone, or with the torch out or flat. The geometry has one gap worth knowing: the cone is
+narrow at the lens, so a Seam at its usual height rides above the beam when it is closer than about 55 px - the beam works from arm's length outwards (an
+estimate from the cone's geometry; not measured by a test).
 
-**Before it ships:** the flicker, the lightning and the white-out frame are a photosensitivity risk and `settings_manager.gd` has no reduce-flashing
-option today (grepped) — add one, and keep the flicker under three changes a second without it. The only look anyone has seen is the round-50t mock-up
-(`concept_seam_light.png`: the real Seam frames and Joe, lit by an ADDED radial light over a real corridor capture darkened to night — a composite, not the
-engine; the falloff and the colours are guesses). Nothing in the game has been lit by a Seam, and the beam and the night's grade are unseen on a real
-monitor (section 8). The flinch pose is not drawn. The Seam's own death hazard (about six seconds of slash) is a first guess like the rest.
+**3. Its death.** It does not fall. It splits and goes up in light where it hung (the Death strip, in the air), the burst lights the bay, and 0.25 s later the
+rift is left TORN OPEN as a SLASH of light (`seam_slash.gd`): it tears open (0.4 s), stands crackling (4.5 s), then thins and breaks up (1.2 s, the tell that it
+is nearly gone) - 6.1 s in all - 39 px long and 5.7 px wide standing, its own light (0.8 over ~110 px, the same colours). Every length, width and frame count it
+uses is READ from `data/seam_slash.json`, written by `tools/art/creatures.py` with the strips, so what is drawn and what hurts are the same figures
+(`seam_test` measures the strips against them). It burns on the fire's own terms (`WorldState.FIRE_BURN_INTERVAL` 2.2 s of standing in it without a break, half
+a health stage a tick via `Player.receive_burn`; walking across it costs nothing, a sprint takes none, a roll lands nothing, a crouched player passes under
+one that hangs high), only INSIDE what is drawn (the slash's width plus half its glow plus the player's half-width), and the hurt shrinks with the Fade strip (its
+last two frames hurt nothing). Left standing in it for its whole life a player pays about one health stage. What lies on the floor afterwards is a scorch and
+a hairline of dim light (`Dead_Dead`), recorded as the `"flyer"` kind and laid again on re-entry at the size and the row it lay (a live body and a laid one
+agree to within half a pixel, `seam_test`).
+
+**4. Reduce flashing** (`SettingsManager.reduce_flashing`; "Reduce flashing lights" in the options; saved with them and kept by "reset to defaults", since it
+is an accessibility need, not a preference): the Seam's colours go round 2.5x slower (a lap takes 6 s), its slash's standing crackle runs at half speed, and
+the burst of its death is capped at 0.6x (1.13 against 1.65 at the peak: still a light). Tearing open, thinning and the slash's lifetime do not change. The
+light the Seam throws on the world only ever ramps; what crackles frame to frame is the small drawing itself, at the animation's own rate (Idle 6 fps, Walk
+9 fps x the surge, up to ~16). No flash rate has been measured against any guideline, and nothing else in the game reads the option yet.
+
+**5. No cause.** Nothing the player reads (codex line, tooltip, journal) says what the Seam is or why light hurts it (context rule 4); the enemies are "the
+things".
+
+**Seen** (engine captures under xvfb, `tools/scene_capture.tscn`, seed 7, floor 12 at night with `lightsout`; the two new capture steps are `chaser:<dx>:clear:flyer` and `torch:<on|off>`):
+a Seam coming into a dark bay lights only its own neighbourhood while it is closed (the corridor stays dark enough for the "Darkness [E] Hide" prompt to stay on offer) and plainly
+lights the walls, doors and posters of the whole bay while it shrieks, tinted by whichever of its colours it is at (the prompt goes); with the torch on and the Seam 140 px off, it was
+burned at about half a second - its first tick; a floor-12 Seam has 1-2 hp by the formula - and went up in a white burst, its drop split into two dark wedges with bolts between them, a thin colour-fringed crack of light stood
+where it had hung for about six seconds (tinting the wall green, then lilac, as its hue went round) and broke up at the end, and a flat violet scorch with a few glints lay on the floor
+under it. Not seen: a real monitor, any sound, the reduce-flashing variant, a Seam at the other hover heights in play.
+
+**Not known / not built:** how any of it LOOKS on a real monitor; the shriek is the standard moan pitched up 1.35x and its death burst and its slash have no
+sound of their own; no drawn "closing against the light" pose (the flinch is the Hit strip); the Seam itself is not fooled by a hide (it hunts by the
+same sight and noise rules as the rest: the proposal's first guess, kept); whether the beam is too strong or too weak against a real Seam in play.

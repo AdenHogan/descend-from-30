@@ -76,6 +76,14 @@ static func _image(tex: Texture2D) -> Image:
 static func contribution(l: PointLight2D, pos: Vector2) -> float:
 	if l == null or not is_instance_valid(l) or not l.is_inside_tree() or not l.enabled or l.energy <= 0.0 or not l.is_visible_in_tree():
 		return 0.0
+	return l.energy * lum(l.color) * cookie_at(l, pos)
+
+
+## How much of ONE light's cookie falls on world point `pos`, 0..1: the SHAPE and REACH of the light (a torch's cone, a lamp's pool) with none of its energy, colour or the run's strength in it. What a thing that is
+## hurt by the beam itself asks (the Seam, scripts/enemy_zombie_flyer.gd): a beam burns by day as it does by night. 0 outside the cookie, for a light that is off, and for a marker light.
+static func cookie_at(l: PointLight2D, pos: Vector2) -> float:
+	if l == null or not is_instance_valid(l) or not l.is_inside_tree() or not l.enabled or not l.is_visible_in_tree():
+		return 0.0
 	var tex: Texture2D = l.texture
 	if tex == null:
 		return 0.0
@@ -88,7 +96,7 @@ static func contribution(l: PointLight2D, pos: Vector2) -> float:
 	if uv.x < 0.0 or uv.y < 0.0 or uv.x >= size.x or uv.y >= size.y:
 		return 0.0
 	var px: Color = texel(tex, uv)
-	return l.energy * lum(l.color) * lum(px) * px.a
+	return lum(px) * px.a
 
 
 ## The cookie's colour at texel `uv`. A GradientTexture2D (the round cookie every lamp, fire and window fill uses) is read from its gradient and fill — the engine

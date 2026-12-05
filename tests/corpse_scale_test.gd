@@ -109,7 +109,7 @@ func _floor(floor_n: int, holder: Node = null, passive: bool = false) -> Node:
 
 func _test_helper() -> void:
 	print("[the helper reads the creature's own scene: nothing is a number of its own]")
-	for t in ["standard", "big", "something_else"]:
+	for t in ["standard", "big", "flyer", "something_else"]:
 		var kind: String = CorpseSprite.kind_of(t)
 		var inst: Node = load(CorpseSprite.SCENES[kind]).instantiate()
 		var want: Vector2 = (inst.get_node("AnimatedSprite2D") as AnimatedSprite2D).scale
@@ -120,8 +120,17 @@ func _test_helper() -> void:
 		var is_big: bool = kind == "big"
 		check((made.animation == "Death") == is_big and (made.animation == "Dead_Dead") == not is_big, "%s lies in the right pose (%s)" % [t, made.animation])
 		made.free()
-	check(CorpseSprite.kind_of("big") == "big" and CorpseSprite.kind_of("standard") == "standard" and CorpseSprite.kind_of("crawler") == "standard",
-		"a recorded kill lays a big body or a standard one — nothing else")
+	check(CorpseSprite.kind_of("big") == "big" and CorpseSprite.kind_of("standard") == "standard" and CorpseSprite.kind_of("flyer") == "flyer" and CorpseSprite.kind_of("crawler") == "standard",
+		"a recorded kill lays a big body, the Seam's mark or a standard one — nothing else")
+	# round 50u: a mark is drawn with the material its living sprite has — the Seam's is UNSHADED (light does not take the night's grade), every other body is lit like the room
+	var fm := CorpseSprite.make("flyer")
+	var sm := CorpseSprite.make("standard")
+	var bm := CorpseSprite.make("big")
+	check(fm.material is CanvasItemMaterial and (fm.material as CanvasItemMaterial).light_mode == CanvasItemMaterial.LIGHT_MODE_UNSHADED, "the Seam's mark is laid unshaded, as it fell")
+	check(sm.material == null and bm.material == null, "…and a standard or a big body keeps the room's light, as before")
+	fm.free()
+	sm.free()
+	bm.free()
 
 
 # --- a corridor: a thing dies live, the floor is rebuilt, the body is the same ----------------------------------------

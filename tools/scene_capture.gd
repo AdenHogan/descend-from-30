@@ -18,7 +18,7 @@ extends Node
 #   a:<action>       tap an input action (interact, attack, push, move_up ...)
 #   hold:<action>:<n> hold an action for n frames (screenshots every 10)
 #   x:<px>           teleport the player to x (keeping its current floor line)
-#   chaser:<dx>[:clear][:<kind>]  an enemy <dx> px from the player (negative = left; a standard unless a kind is named: crawler, big, longarm, spitter), already chasing it (look at a chase / the stairs it follows through); `clear` sends every other enemy away first
+#   chaser:<dx>[:clear][:<kind>]  an enemy <dx> px from the player (negative = left; a standard unless a kind is named: crawler, big, longarm, spitter, flyer), already chasing it (look at a chase / the stairs it follows through); `clear` sends every other enemy away first
 #   near:<anchor>    stand the player beside that scavenge node (in reach of it)
 #   go:<px>          walk the player to x (click-to-move target) and wait until arrived
 #   floor:<n> run:<n> set WorldState.current_floor / current_run
@@ -51,6 +51,7 @@ extends Node
 #   people[:<x0>:<x1>[:<size>[:<neighbours|players|dead>]]]  spawn the look-test neighbours (assets/people) walking about on the player's feet line
 #   anchors          print the scavenge nodes of the current scene (name + screen position)
 #   flats:<room>     print the current floor's flats that hold that room type;  spots  print the scene's hiding places;  hidein:<piece|way>  hide the player in the first one of that kind
+#   torch:<on|off>   (a torch is given if the pack has none) switch the player's torch on / off - its beam, in the real scene (spawn a Seam AFTER `lightsout`: that step puts out every light that is not the player's, a Seam's too)
 #   lightsout        put out every light of the scene but the player's own;  face:<left|right>  turn the player;  use:<slot>  use an inventory slot (the torch: on / off)
 #   eval:<method>    call a no-arg method on the current scene
 #   call:<group>:<method>[:<arg>]  call a method on the first node in a group (e.g. modal_panel)
@@ -134,13 +135,13 @@ func _do(step: String) -> void:
 			# `clear` first sends every other enemy of the scene away (so nothing else crowds the picture or holds a stairwell shut)
 			var pl = _player()
 			var scn = get_tree().current_scene
-			var kind := "standard"                  # chaser:<dx>[:clear][:<kind>] — any of standard / crawler / big / longarm / spitter (their spawn origins as building_floors places them)
+			var kind := "standard"                  # chaser:<dx>[:clear][:<kind>] — any of standard / crawler / big / longarm / spitter / flyer (their spawn origins as building_floors places them)
 			for extra in p.slice(2):
 				if extra == "clear":
 					for other in get_tree().get_nodes_in_group("zombie"):
 						other.queue_free()
 					await _frames(2)
-				elif ["standard", "crawler", "big", "longarm", "spitter"].has(extra):
+				elif ["standard", "crawler", "big", "longarm", "spitter", "flyer"].has(extra):
 					kind = extra
 			if pl != null and scn != null:
 				var z = load("res://scenes/enemy_zombie_%s.tscn" % kind).instantiate()
@@ -567,6 +568,26 @@ func _do(step: String) -> void:
 			if pl5 != null and p.size() > 1:
 				pl5.use_item(int(p[1]))
 			await _frames(1)
+		"torch":
+			# torch:<on|off> — a charged torch in the pack if there is none (one is given), then switch it on / off: its beam, in the real scene
+			var plt = get_tree().get_first_node_in_group("player")
+			if plt != null and p.size() > 1:
+				var tslot := -1
+				for ti_i in WorldState.inventory.size():
+					var tit = WorldState.inventory[ti_i]
+					if tit != null and tit.item_id == "015":
+						tslot = ti_i
+						break
+				if tslot < 0:
+					var tnew := ItemInstance.new()
+					tnew.setup("015")
+					tnew.charge = 80.0
+					WorldState.inventory.append(tnew)
+					tslot = WorldState.inventory.size() - 1
+					HUD.refresh_inventory()
+				if (p[1] == "on") != plt.torch_lit():
+					plt.use_item(tslot)
+			await _frames(3)
 		"eval":
 			var sc = get_tree().current_scene
 			if sc != null and sc.has_method(p[1]):

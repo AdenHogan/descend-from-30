@@ -22,6 +22,8 @@ static var _shader: Shader = null
 
 
 static func blink(e: Node, duration: float) -> void:
+	if e.get("hurt_blink") == false:
+		return                 # (a kind whose art carries its own flash: the Seam's unshaded sprite must keep its material)
 	var spr = e.get("animated_sprite")
 	if spr == null or not is_instance_valid(spr):
 		return

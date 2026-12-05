@@ -8,8 +8,9 @@ Nothing here names or explains what they are (CLAUDE.md "Context" 4): they are b
                              the belly; a cluster of small eyes on one shoulder; two arms that end in hooks; sacs on its back that swell.
     crawler    THE BLOB      a heap of wet pink lobes with no face and no front: every lobe swells and sinks out of step, blisters rise on them and
                              burst, and it humps along the floor on a wave of flowing.
-    flyer      THE FUZZ      a ball of matted lilac-grey fur with no legs and no eyes — a mouth: a slit at rest, a gape in flight, a scream when it dives
-                             (it HOVERS and darts: scripts/enemy_zombie_flyer.gd).
+    flyer      THE SEAM      a heavy black drop with a rift of colour-cycling light down its middle: lightning flashes off it, nothing orbits it, and near you the rift parts wider and it shrieks
+                             (it HOVERS and lunges: scripts/enemy_zombie_flyer.gd; it is a real light, the torch burns it, and where it dies the rift hangs in the air as a slash of light —
+                             the drawing is tools/art/creatures_seam.py, the slash's strips are write_slash below). It replaced THE FUZZ (round 50u).
     big        THE BULK      a sack as wide as the corridor allows on four pillars of leg. No head: a ring of teeth at the front, boils that
                              rise and sink across its back, a fringe of small arms hanging under the mouth.
     longarm    THE STRETCHED a naked, hairless, wet thing, nearly a person and nearly a baby: skin so thin it shows its veins, ribs and spine, a huge smooth head with
@@ -22,6 +23,7 @@ import sys
 
 import people as P
 import creatures_hd as HD
+import creatures_seam as SM
 
 G = P.ANKLE_Y + 3            # the ground row, in design pixels
 K = P.K
@@ -295,71 +297,11 @@ def ooze(c, ph, pulse, walking, fr):
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------- flyer
-FUZZ_PART = None          # None = the whole flyer; 'body' = the ball and its mouth only; 'hanks' = the trailing hanks only (the attack SPINS the body about its own centre and lets the hanks trail, unrotated)
-FUZZ_CX, FUZZ_CY = 21.0, 46.0
+# THE SEAM (round 50u; owner 2026-12-05: "For our flyer, I really like the Seam"): a heavy black drop with a rift of colour-cycling light down its middle. The drawing is tools/art/creatures_seam.py; this is the wrapper the
+# pipeline calls. Its body goes through the usual passes, its LIGHT is laid on AFTER them (GLOW, below): an outline round a spark would be a dark halo.
+def seam(c, ph, pulse, walking, fr):
+    SM.body(c, ph, pulse, walking, fr, ATK)
 
-
-def fuzz(c, ph, pulse, walking, fr):
-    """THE FLYER (owner 2026-11-17, of a house-fly with stiff legs: "so rigid, especially around the legs… more horrific. No legs, always airborne, seemingly
-    random movements, violent, furry, fuzzy. When it approaches the player its maw opens up, screams, spins violently toward the player"): a ball of matted fur
-    with NO legs, no eyes — a mouth. Every frame its fur stands differently (it never holds still: it shivers), ragged hanks trail behind it, and the mouth is a
-    puckered slit at rest, a gape that works as it flies, and a full scream (teeth, tongue, throat) in the attack frames."""
-    import random
-    fur = pal('a89a74', '6a6048', '2e2818', 'd8ccaa')
-    tip = pal('d8ccaa', 'a89a74', '5a5038', 'f0e8cc')
-    cx, cy = FUZZ_CX, FUZZ_CY
-    attack = (not walking) and ph == 0.25
-    gape = 1.0 if attack and pulse > 0.3 else (0.45 + 0.35 * pulse if walking else 0.12)
-    if ATK is not None:                                                                # the attack: it draws in on itself, shut (the tell), then the mouth opens to a scream wider than the body's face
-        gape = 0.06 if ATK < 0 else 0.7 + 0.55 * ATK
-    # trailing hanks behind (to the LEFT: it faces right), writhing differently every frame
-    for k in range(5 if FUZZ_PART != 'body' else 0):
-        rr = random.Random(900 + k * 31 + fr * 7)
-        y0 = cy - 4.0 + k * 2.2
-        x1, y1 = cx - 11.0 - rr.uniform(3.0, 8.0), y0 + rr.uniform(-4.0, 6.0) + (3.0 if k > 2 else 0.0)
-        P.limb(c, (cx - 7.0, y0), (x1, y1), 1.4, one('3a3020'))
-        P.limb(c, (x1 + 2.0, y1), (x1 - 2.5, y1 + rr.uniform(-2.0, 3.0)), 0.8, one('8a7c58'))
-    if FUZZ_PART == 'hanks':
-        return
-    # the body: a heavy round mass, lit from above-left
-    swell = 0.7 * pulse
-    blob(c, cx, cy, 9.6 + swell, 8.8 + swell, fur)
-    # the fur: hundreds of strands in effect — spikes all round the rim, long, short, bent, new every frame
-    for i in range(86):
-        ang = 2.0 * math.pi * i / 86.0
-        rr = random.Random(i * 7919 + fr * 104729 + int(ph * 100))
-        ln = rr.uniform(2.0, 6.4) * (1.0 + 0.3 * abs(pulse)) * (0.6 if i % 2 else 1.0)
-        bend = rr.uniform(-0.9, 0.9)
-        r0 = 8.0 + swell + rr.uniform(0.0, 1.2)
-        x0, y0 = cx + r0 * 1.04 * math.cos(ang), cy + r0 * 0.94 * math.sin(ang)
-        x1, y1 = x0 + ln * math.cos(ang + bend), y0 + ln * math.sin(ang + bend)
-        lit = (math.cos(ang - 3.6) > 0.1)
-        P.limb(c, (x0, y0), (x1, y1), 0.9, one('d8ccaa') if lit else one('4a4230'))
-    # fur laid over the face of it, in tufts, so the body reads as fur and not a ball
-    for i in range(150):
-        rr = random.Random(i * 313 + fr * 17)
-        ang, rad = rr.uniform(0.0, 2.0 * math.pi), 8.4 * math.sqrt(rr.random())
-        tx, ty = cx + rad * math.cos(ang), cy + rad * 0.95 * math.sin(ang)
-        if tx > cx + 5.2 and abs(ty - cy) < 5.5:
-            continue                                                                    # keep the mouth clear
-        lit = (tx - cx) * -0.5 + (ty - cy) * -0.7
-        col = one('ece2c0') if lit > 3.4 else (one('b8aa84') if lit > 0.8 else (one('7a6e50') if lit > -2.6 else one('342c1c')))
-        P.limb(c, (tx, ty), (tx + rr.uniform(-1.8, 0.6), ty + rr.uniform(1.2, 3.4)), 0.8, col)
-    # THE MOUTH, on the front: a puckered slit that opens to a scream
-    mx, my = cx + 8.2, cy + 0.4
-    rx, ry = 1.0 + 3.6 * gape, 2.2 + 4.2 * gape
-    blob(c, mx, my, rx + 1.3, ry + 1.2, pal('8a2a40', '5a1428', '2a0614', 'c05468'))   # the wet rim of it
-    blob(c, mx + 0.3, my, rx, ry, one('2a0610'))                                       # the throat
-    if gape > 0.6:
-        blob(c, mx - 0.6, my + ry * 0.35, rx * 0.7, ry * 0.4, pal('a8384e', '6a1c30', '3a0a1c', 'd06478'), wet=False)   # a tongue
-    nt = (10 if gape > 1.0 else 7) if gape > 0.6 else 4
-    for q in range(nt):                                                                  # teeth round the rim, uneven
-        ang = 2.0 * math.pi * (q + 0.5) / nt
-        rr = random.Random(q * 53 + fr)
-        px, py = mx + (rx + 0.6) * math.cos(ang), my + (ry + 0.6) * math.sin(ang)
-        P.limb(c, (px, py), (px - 1.8 * math.cos(ang), py - 1.8 * math.sin(ang) * (0.8 + 0.3 * rr.random())), 0.7, one('d8cca4'))
-    if gape > 0.6:
-        drip(c, mx - 0.4, my + ry + 1.2, fr / 6.0 + 0.3, one('b0304a')['m'], WHITE, length=4.0)
 
 
 # ----------------------------------------------------------------------------------------------------------------------------------------- big
@@ -675,7 +617,8 @@ def gullet(c, ph, pulse, walking, fr):
         c.rect(f[0] - 3, f[1], f[0] - 1, f[1], P.rgb('0a0610'))
 
 
-KINDS = {'standard': husk, 'crawler': ooze, 'flyer': fuzz, 'big': bulk, 'longarm': stretch, 'spitter': gullet}
+KINDS = {'standard': husk, 'crawler': ooze, 'flyer': seam, 'big': bulk, 'longarm': stretch, 'spitter': gullet}
+GLOW = {'flyer': lambda c, walking, fr: SM.glow(c, ATK, walking, fr)}      # kinds that are LIGHT: their light is laid on AFTER the grade / outline / rim passes (on empty pixels only)
 
 
 def frames(name, kind):
@@ -692,6 +635,9 @@ def frames(name, kind):
         HD.grade(c.im, name)                                 # the refinement pass: hue-shifted shadows and lights, a mottle (tools/art/creatures_hd.py)
         P._outline(c, (26, 14, 34), 0.8)                     # the things keep their hard line: it is the people who are soft
         HD.rim(c.im, name)                                   # ...and a cool rim light inside it, a hot specular on each mass
+        if name in GLOW:                                     # the kinds that are light: laid after the passes, on empty pixels only (an outline round a spark would be a dark halo)
+            c.px = c.im.load()
+            GLOW[name](c, kind == 'walk', i)
         out.append((c.im, {}))
     return out
 
@@ -713,17 +659,17 @@ from contextlib import contextmanager
 
 from PIL import Image, ImageDraw
 
-# (watched in the game: the louse at 2.0 was 130 px long, the reach at 1.5 filled the corridor's height; the fuzz at 1.9 was 74 x 53 px (87 x 74 screaming) and "dominated the screen" — owner 2026-12-03: "the flying enemy is crazy big. I think
-# reduce the size by half": 0.97 is half, with the cell's height kept EVEN (56) so its centred sprite sits on whole pixels. Nothing else changes with it: the scene keeps its sprite at the origin and EnemyFeet lifts the drawn feet to the player's line
-# by measurement, so the hover's `_h` is still the air under the body.)
-SCALE = {'standard': 2.0, 'crawler': 1.9, 'flyer': 0.97, 'big': 2.0, 'longarm': 2.0, 'spitter': 2.0}
+# (watched in the game: the louse at 2.0 was 130 px long, the reach at 1.5 filled the corridor's height; the old fuzz at 1.9 was 74 x 53 px (87 x 74 screaming) and "dominated the screen" — owner 2026-12-03: "the flying enemy is crazy big. I think
+# reduce the size by half". The Seam's own SCALE (1.5, creatures_seam.py) keeps that: its mass is ~29 x 41 px, ~37 wide shrieking. Nothing else changes with it: the scene keeps its sprite at the origin and EnemyFeet lifts the drawn feet to the player's
+# line by measurement (Idle frame 0's lowest pixel: the falling bead), so the hover's `_h` is the air under that pixel — see scripts/enemy_zombie_flyer.gd MASS_DROP.)
+SCALE = {'standard': 2.0, 'crawler': 1.9, 'flyer': SM.SCALE, 'big': 2.0, 'longarm': 2.0, 'spitter': 2.0}
 GOO = {'standard': ('b02840', '6a1028', '2a0612'), 'crawler': ('a83a4c', '5a1a28', '240810'), 'flyer': ('8a7c96', '4a3e58', '1a1026'), 'big': ('8a6a78', '4a3446', '24182c'),
        'longarm': ('8a2a34', '4c1218', '200608'), 'spitter': ('a4ff2a', '3ab81e', '167a2a')}
 ANIMS = (('Idle', 6, 6.0, True), ('Walk', 12, 9.0, True), ('Attack', 10, 12.0, True), ('Hit', 4, 8.0, True), ('Death', 12, 10.0, False), ('Dead_Dead', 1, 1.0, True))
 # PER-KIND FEEL (a kind only appears here if its drawing needs something the shared transforms below do not give it; every other kind takes the defaults, bit for bit):
-CANVAS_W = {'longarm': STR_CANVAS_W}                 # design columns of the drawn canvas where the shipped 46 are too narrow (the Stretched's strike reach, its raised arms)
-CANVAS_H = {'longarm': STR_CANVAS_H}                 # ...and design rows where the shipped 58 are too few (the raised arms stand above its head; the feet stay on the bottom row)
-CELL_WIDE = {'big': 1.7, 'longarm': 1.7}             # the cell's width as a multiple of its height (default 1.4): what the DEATH spreads to (the big's was clipped at 1.4; a 108 px figure falling backward needs more)
+CANVAS_W = {'longarm': STR_CANVAS_W, 'flyer': SM.CANVAS_W}                 # design columns of the drawn canvas where the shipped 46 are too narrow (the Stretched's strike reach, its raised arms)
+CANVAS_H = {'longarm': STR_CANVAS_H, 'flyer': SM.CANVAS_H}                 # ...and design rows where the shipped 58 are too few (the raised arms stand above its head; the feet stay on the bottom row)
+CELL_WIDE = {'big': 1.7, 'longarm': 1.7, 'flyer': SM.CELL_WIDE}             # the cell's width as a multiple of its height (default 1.4): what the DEATH spreads to (the big's was clipped at 1.4; a 108 px figure falling backward needs more)
 ATTACK_FEEL = {'longarm': {'lunge': 0.4, 'squash': 0.0}}   # the attack's forward shift and its widen / squash, scaled: a tall thin figure does not lunge or squash like a blob - it lengthens, and the drawing already leans and swings
 HIT_FEEL = {'longarm': {'squash': 0.35, 'rock': 2.0}}      # the hit's squash and its rock about the feet, scaled: it is knocked back like a tall thing, not squashed like a blob
 DEATH_FEEL = {'longarm': {'dx': 5.0, 'sx': 0.12, 'sy': 0.25}}   # the death's backward slide, its widening and its compression (the default is 9, 0.25 and 0.45): a long body lies long
@@ -787,55 +733,17 @@ def _pool(size, foot, name, radius):
     return im
 
 
-# THE FLYER'S SPIN (owner 2026-11-29: "let's get it working, within the confine of the frame. The sprite animation should be clean and precise"). The ball and its mouth turn about THEIR OWN CENTRE; the hanks are a
-# second layer that does not turn (they trail); the whole thing lifts a few px through the lunge so a full turn fits in the cell; it winds up counter-clockwise (the tell), then unwinds one clean turn clockwise
-# onto the scream frame (the strike frame is exactly upright, mouth to the target), with two fainter ghosts behind it while it is fast. Frame 4 is the strike, as for every kind.
-FLYER_SPIN = (-12.0, -40.0, -80.0, 160.0, 360.0, 372.0, 362.0, 360.0, 360.0, 360.0)   # degrees, clockwise (the _xform convention)
-FLYER_LIFT = (2.0, 5.0, 8.0, 9.0, 9.0, 6.0, 3.0, 1.0, 0.0, 0.0)                      # design px the body rises (it hovers: nothing is standing on anything)
-FLYER_GHOSTS = {3: ((-55.0, 110), (-110.0, 55)), 4: ((-38.0, 80),)}                  # (degrees behind, alpha) trails while the turn is fast
-
-
-def _spin_about(im, pivot, deg, dx=0.0, dy=0.0, alpha=1.0):
-    """`im` turned `deg` degrees clockwise about `pivot` and moved (dx, dy): nearest-neighbour, so it stays a pixel drawing."""
-    out = im.rotate(-deg, resample=Image.NEAREST, center=pivot, translate=(dx, dy))
-    if alpha < 1.0:
-        r, g, b, a = out.split()
-        out = Image.merge('RGBA', (r, g, b, a.point(lambda v: int(v * alpha))))
-    return out
-
-
-def _flyer_spin(i, place, pulse, k, ox, shift_px):
-    global ATK, FUZZ_PART
-    layers = {}
-    for part in ('body', 'hanks'):
-        c = P.Cel()
-        ATK, FUZZ_PART = ATK_PHASE[i], part
-        try:
-            KINDS['flyer'](c, 0.25, pulse, False, 3 + i)
-        finally:
-            ATK, FUZZ_PART = None, None
-        HD.grade(c.im, 'flyer')
-        P._outline(c, (26, 14, 34), 0.8)
-        HD.rim(c.im, 'flyer')
-        layers[part] = place(c.im)
-    pivot = (FUZZ_CX * k + ox, FUZZ_CY * k)
-    lift = -FLYER_LIFT[i] * k
-    out = Image.new('RGBA', layers['body'].size, (0, 0, 0, 0))
-    out.alpha_composite(_spin_about(layers['hanks'], pivot, 0.0, shift_px, lift))
-    for behind, alpha in FLYER_GHOSTS.get(i, ()):
-        out.alpha_composite(_spin_about(layers['body'], pivot, FLYER_SPIN[i] + behind, shift_px, lift, alpha / 255.0))
-    out.alpha_composite(_spin_about(layers['body'], pivot, FLYER_SPIN[i], shift_px, lift))
-    return out
-
-
 def build(name):
     """-> (list of (anim, [images]) in sheet order, cell (w, h)) for one monster, centred on a wide cell."""
+    global ATK
     k = SCALE[name]
     with at_scale(k, CANVAS_W.get(name), CANVAS_H.get(name)):
         base = {kind: [im for im, _ in frames(name, kind)] for kind in ('idle', 'walk')}
         cw, ch = P.CW, P.CH
         bs = [im.getbbox() for im in base['idle'] + base['walk']]
         cx = (min(b[0] for b in bs) + max(b[2] for b in bs)) / 2.0
+        if name == 'flyer':
+            cx = SM.SEAM_CX * k                                              # (the Seam centres on its body: the bolts and glints that flash off it are random and would drag a bbox centre about)
         wide = int(ch * CELL_WIDE.get(name, 1.4)) // 2 * 2                 # (the big's death spreads wider than the others': it was clipped at the cell edge)
         ox = int(round(wide / 2.0 - cx))
         foot = (wide / 2.0, ch - 1.0)
@@ -852,11 +760,7 @@ def build(name):
         sqs = ((1.00, 1.00), (1.02, 0.97), (1.04, 0.95), (1.12, 0.96), (1.20, 0.92), (1.14, 0.95), (1.06, 0.98), (1.02, 1.0), (1.0, 1.0), (1.0, 1.0))
         attack = []
         for i in range(10):
-            if name == 'flyer':
-                attack.append(_flyer_spin(i, place, pulses[i], k, ox, shifts[i] * k))
-                continue
             c = P.Cel()
-            global ATK
             ATK = ATK_PHASE[i]
             try:
                 KINDS[name](c, 0.25, pulses[i], False, 3 + i)
@@ -865,6 +769,15 @@ def build(name):
             HD.grade(c.im, name)
             P._outline(c, (26, 14, 34), 0.8)
             HD.rim(c.im, name)
+            if name in GLOW:                                                 # the Seam: the rift opens and it shrieks IN PLACE (no lunge, no squash: the lunge is the game's, the strike frame is held there)
+                c.px = c.im.load()
+                ATK = ATK_PHASE[i]
+                try:
+                    GLOW[name](c, False, 3 + i)
+                finally:
+                    ATK = None
+                attack.append(place(c.im))
+                continue
             fe = ATTACK_FEEL.get(name)
             if fe is None:
                 attack.append(_xform(place(c.im), foot, dx=shifts[i] * k, sx=sqs[i][0], sy=sqs[i][1]))
@@ -880,6 +793,25 @@ def build(name):
             hit.append(_flash(_xform(src, foot, dx=dx * k, sx=1.0 + (1.0 - sy) * 0.6, sy=sy, rot=-4.0 * (1.0 - i / 3.0) * rock), fl) if fl else
                        _xform(src, foot, dx=dx * k, sy=sy, rot=-2.0 * rock))
         # the death: it rocks, goes over backward, hits the floor, and what is in it comes out
+        if name == 'flyer':                                                        # ...the Seam does none of that: it splits, goes up in light and comes apart in the AIR (the hazard it leaves is its own strips: write_slash)
+            death = []
+            for i in range(12):
+                c = P.Cel()
+                SM.death_body(c, i)
+                HD.grade(c.im, name)
+                P._outline(c, (26, 14, 34), 0.8)
+                HD.rim(c.im, name)
+                c.px = c.im.load()
+                SM.death_glow(c, i)
+                death.append(place(c.im))
+            c = P.Cel()                                                            # Dead_Dead: what lies on the floor (a scorch, two scraps, a hairline of dim light)
+            SM.corpse(c)
+            HD.grade(c.im, name)
+            P._outline(c, (26, 14, 34), 0.8)
+            HD.rim(c.im, name)
+            c.px = c.im.load()
+            SM.corpse_glow(c)
+            return [('Idle', idle), ('Walk', walk), ('Attack', attack), ('Hit', hit), ('Death', death), ('Dead_Dead', [place(c.im)])], (wide, ch)
         death = []
         for i in range(12):
             t = i / 11.0
@@ -888,16 +820,6 @@ def build(name):
             pool = _pool((wide, ch), foot, name, (4.0 + 24.0 * max(0.0, t - 0.25) ** 0.7) * k)
             if name == 'crawler':                                                      # the heap does not fall: it slumps, flattens and spreads where it was
                 body = _xform(src, foot, dx=-1.0 * k * e, sx=1.0 + 0.45 * e, sy=1.0 - 0.82 * e * e)
-            elif False:                                                                # (the old legged flyer rolled onto its back)
-                bb = src.getbbox()
-                if t < 0.35:
-                    body = _xform(src, foot, dx=-2.0 * k * e, rot=-22.0 * (e / _ease(0.35)))
-                else:
-                    u = _ease((t - 0.35) / 0.65)
-                    flipped = src.crop(bb).transpose(Image.FLIP_TOP_BOTTOM)
-                    flipped = flipped.resize((flipped.width, max(2, int(flipped.height * (1.0 - 0.35 * u)))), Image.NEAREST)
-                    body = Image.new('RGBA', (wide, ch), (0, 0, 0, 0))
-                    body.alpha_composite(flipped, (bb[0], ch - flipped.height))
             else:
                 df = DEATH_FEEL.get(name, {'dx': 9.0, 'sx': 0.25, 'sy': 0.45})
                 body = _xform(src, foot, dx=-df['dx'] * k * e, sx=1.0 + df['sx'] * e, sy=1.0 - df['sy'] * e * e, rot=-84.0 * e)
@@ -973,6 +895,58 @@ def write_all():
     return meta
 
 
+def write_slash():
+    """THE SEAM'S SLASH, the hazard it leaves where it died (a node of its own: scenes/seam_slash.tscn): three strips in `assets/monsters/flyer/` - Form (the rift tears open from the burst), Slash (it stands, crackling; loops)
+    and Fade (it thins and breaks up: the tell that it is nearly gone) - a SpriteFrames, `assets/monsters/seam_slash_frames.tres`, and the numbers the game reads (the slash's drawn length and width at each frame, the
+    cell) in `data/seam_slash.json`, so what the player sees and what hurts them are the same figures. All light: no body, no outline, laid directly."""
+    k = SM.SCALE
+    kdir = os.path.join(OUT, 'flyer')
+    os.makedirs(kdir, exist_ok=True)
+    strips = (('Form', 'form', len(SM.SLASH_FORM), 10.0, False), ('Slash', 'loop', SM.SLASH_LOOP, 6.0, True), ('Fade', 'fade', len(SM.SLASH_FADE), 5.0, False))
+    with at_scale(k, SM.SLASH_W, SM.SLASH_H):
+        cw, ch = P.CW, P.CH
+        for (an, kind, n, _fps, _loop) in strips:
+            path = os.path.join(kdir, an + '.png')
+            if REGEN or not os.path.exists(path):
+                strip = Image.new('RGBA', (n * cw, ch), (0, 0, 0, 0))
+                for i in range(n):
+                    c = P.Cel()
+                    SM.slash_glow(c, kind, i)
+                    strip.alpha_composite(c.im, (i * cw, 0))
+                strip.save(path)
+    res = ['[gd_resource type="SpriteFrames" format=3]', '']
+    for (an, _kind, _n, _fps, _loop) in strips:
+        res.append('[ext_resource type="Texture2D" path="res://assets/monsters/flyer/%s.png" id="s_%s"]' % (an, an))
+    res.append('')
+    sub, body = [], []
+    for (an, _kind, n, fps, loop) in strips:
+        with Image.open(os.path.join(kdir, an + '.png')) as im:
+            n = max(1, im.width // cw)
+        fl = []
+        for c in range(n):
+            sid = 'a_slash_%s_%d' % (an, c)
+            sub += ['[sub_resource type="AtlasTexture" id="%s"]' % sid, 'atlas = ExtResource("s_%s")' % an, 'region = Rect2(%d, 0, %d, %d)' % (c * cw, cw, ch), '']
+            fl.append('{\n"duration": 1.000,\n"texture": SubResource("%s")\n}' % sid)
+        body.append('{\n"frames": [%s],\n"loop": %s,\n"name": &"%s",\n"speed": %.1f\n}' % (', '.join(fl), 'true' if loop else 'false', an, fps))
+    res += sub + ['[resource]', 'animations = [%s]' % ', '.join(body), '']
+    with open(os.path.join(OUT, 'seam_slash_frames.tres'), 'w') as fh:
+        fh.write('\n'.join(res))
+    meta = {'generated_by': 'tools/art/creatures.py (write_slash); do not hand-edit',
+            'cell': [cw, ch], 'scale': k, 'centre': [cw / 2.0, ch / 2.0],
+            'len_px': round(SM.SLASH_LEN * k, 2),
+            'glow_px': 4.0,                                                                   # the dithered glow reaches this far beyond the bright edge
+            'form': [{'len_frac': f, 'width_px': round(w * k, 2)} for f, w in SM.SLASH_FORM],
+            'loop_width_px': round(SM.SLASH_FORM[-1][1] * k, 2),
+            'fade_width_px': [round(w * k, 2) for w in SM.SLASH_FADE],
+            'fps': {'Form': 10.0, 'Slash': 6.0, 'Fade': 5.0},
+            'frames': {'Form': len(SM.SLASH_FORM), 'Slash': SM.SLASH_LOOP, 'Fade': len(SM.SLASH_FADE)}}
+    data_dir = os.path.abspath(os.path.join(OUT, '..', '..', 'data'))
+    with open(os.path.join(data_dir, 'seam_slash.json'), 'w') as fh:
+        json.dump(meta, fh, indent=1, sort_keys=True)
+        fh.write('\n')
+    return meta
+
+
 def write_spit():
     """The spitter's shot: a fat blob of green with a bright core and drops trailing off it, six frames of 64 x 64 (the old sheet's size), flying right."""
     acid = pal('a4ff2a', '3ab81e', '167a2a', 'f4ffb0')
@@ -1022,6 +996,7 @@ def write_opening_things():
 if __name__ == '__main__':
     m = write_all()
     write_spit()
+    write_slash()
     print('opening things cell', write_opening_things())
     for k, v in m.items():
         print(k, v['cell'], v['scale'])

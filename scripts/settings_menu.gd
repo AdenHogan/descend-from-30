@@ -20,6 +20,7 @@ var bind_buttons: Dictionary = {}      # "action:slot" -> Button
 var note_label: Label = null
 var pad_style_pick: OptionButton = null
 var touch_pick: OptionButton = null
+var flash_check: CheckBox = null
 var first_focus: Control = null
 var pad_override = null                # tests only: an axis event stands in for the pad
 const AXIS_CAPTURE := 0.6
@@ -85,6 +86,11 @@ func _build() -> void:
 		touch_pick.add_item(t)
 	touch_pick.item_selected.connect(func(i: int): SettingsManager.set_touch_mode(["auto", "on", "off"][i]))
 	opts.add_child(touch_pick)
+	flash_check = CheckBox.new()                       # round 50u: the Seam's colours go round slower, its slash animates at half speed, its death flash is capped
+	flash_check.text = "Reduce flashing lights"
+	flash_check.tooltip_text = "Slows the colours of the glowing things and softens their flashes."
+	flash_check.toggled.connect(func(on: bool): SettingsManager.set_reduce_flashing(on))
+	opts.add_child(flash_check)
 	vbox.add_child(HSeparator.new())
 
 	# --- column heads ----------------------------------------------------------------------------
@@ -267,6 +273,8 @@ func _refresh_labels() -> void:
 		pad_style_pick.select(["auto", "xbox", "playstation", "nintendo"].find(SettingsManager.pad_style_setting))
 	if touch_pick != null:
 		touch_pick.select(["auto", "on", "off"].find(SettingsManager.touch_mode))
+	if flash_check != null:
+		flash_check.set_pressed_no_signal(SettingsManager.reduce_flashing)
 
 
 func _on_reset() -> void:

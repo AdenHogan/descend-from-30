@@ -9,30 +9,61 @@ blisters popping, pink almost flesh-like blobbiness, as it grimly grossly moves 
 |---|---|---|---|
 | standard | `enemy_zombie_standard.gd` | the husk | upright shamble |
 | crawler | `enemy_zombie_crawler.gd` | **the blob** — a low heap of wet pink lobes, no face, no front | the heap flows: a wave runs through it, it humps forward; lobes swell and sink out of step; blisters rise, burst and spit; the old pounce / wall-nest rules are unchanged |
-| flyer | `enemy_zombie_flyer.gd` (NEW) | the fuzz — matted lilac fur, no legs, no eyes, a mouth | hangs at head height, bobs, is kicked about by random twitches, lurches in surges; inside 190 px it stops, SCREAMS (maw open), then SPINS at you and bites where it lands; see below. **Redesign pending (round 50t, concept sheets only, NOTHING wired): THE SEAM, chosen.** The owner's theme is *dimensional boundary failure*; of the three options they picked the Seam (a black drop with a rift down its middle) and asked for the things flying round it to go: it is the LIGHT now — colour-cycling light and bolts of lightning flash off it, and near the player the rift parts wider and it shrieks (the rings). Idle 29 x 46 px (the shipped flyer is 35 x 25). On death the rift tears open where it died and hangs as a slash of light (a hazard, ~6 s, a first guess). PROPOSAL (not built; `docs/TORCH_AND_DARK.md` "The Seam as a light source"): it carries a real light, so in a dark room it is the only one and the stealth code would see it, and the torch beam is its weapon. The Gap and the Shards are rejected (their code stays in `enemy_concepts_b.py` as history). Art: `tools/art/enemy_concepts_b.py` |
+| flyer | `enemy_zombie_flyer.gd` | **the Seam** (round 50u, BUILT v1; the owner's pick of the three concepts, theme *dimensional boundary failure*) — a heavy black drop with a rift of colour-cycling light down its middle; no limbs, no eyes, nothing orbiting it | hangs a little under head height, bobs, is kicked about by random twitches, lurches in surges; inside 190 px it stops and SHRIEKS (the rift parts, the rings spread), then LUNGES held wide open and bites where it lands; it is a real LIGHT (the stealth code reads it), the TORCH BEAM burns it, and it dies in the air and leaves a SLASH of light that burns for ~6 s; see below. Art: `tools/art/creatures_seam.py` |
 | big | `enemy_zombie_big.gd` | the bulk | heavy four-legged lumber |
 | longarm | `enemy_zombie_longarm.gd` | **the stretched** (round 50s; PLACEHOLDER art, the owner's brief: *a deformed human, nothing like the other three; pale and baby-faced, the Alien Resurrection Newborn as MOOD only*) — a pale, hairless, wet-skinned thing pulled gaunt and far too tall: a long neck, a big bald domed head with a human eye and a mouth too wide, ribs under thin skin, veins showing blue, two splits across the belly, a tail stub, clawed hands that hang to the floor; ~107 px against Joe's 80 | an ordinary shamble on a long stride (drawn stride 12 design px = `WALK_DESIGN_SPEED` 36); the strike is a chop — both arms rise over its head (the tell), the near one comes down and forward, the hand ending 69 px in front of it (`ATTACK_RANGE` 62) |
 | spitter | `enemy_zombie_spitter.gd` | the heap (the shipped art: a spiked ball on spider legs with a hose for a mouth). **Redesign pending (round 50t, concept sheets only, NOTHING wired): round three, REPTILIAN.** The Gullet is rejected (the first, the bloom, read as phallic; round two, the Lantern and the Pouch, "aren't great") and the owner's new theme is "more reptilian". Three animals, each with a real head and the acid as a light under the skin that swells before it spits, thrown from an open jaw: **A the Basilisk** (long, low, olive, four splayed legs, a pouch under the chin; 135 x 42 px), **B the Frill** (upright on two thick legs with a long tail, a fan of skin behind the head that lights when it rears; 104 x 71), **C the Gila** (squat, black and orange, beaded, a ringed tail, the jaw swollen into a gland; 105 x 38) against the shipped spitter's 78 x 78 (Joe is 80); a wired one would need a new collision capsule and its own feet row. Art: `tools/art/enemy_concepts_c.py` (the Gullet's code stays in `enemy_concepts_b.py` as history) | stands and spits |
 
-## The flyer
+## The flyer — the Seam (round 50u; BUILT v1, the LOOK and the FEEL seen in engine captures only)
 
-- Height `HOVER_BASE` 44 px ± `HOVER_AMP` 16 px on a bob of `HOVER_RATE` 2.3 rad/s, plus TWITCHES (a random kick every 0.25-0.9 s that decays) and a sideways wobble, so its height and position are never the same twice.
-  The SPRITE is lifted and thrown about; the collision box stays on the floor, because every feet measurement reads it (`EnemyFeet`, the shadow, the plane checks).
+Owner, 2026-12-05, choosing it from the three concepts: "For our flyer, I really like the Seam. I think the things flying around it aren't needed. Instead, we can have bits of light or lightning flash from it, and when it gets close to
+player it opens that vertical slice in the middle, become wider and shriek. And it will be full of bright colour and light, this can play with our dynamic lighting." And: "maybe explodes on death which gives the player an additional
+hazard to watch for"; "we could actually use the flashlight as a weapon against the Seam". A heavy black teardrop (`tools/art/creatures_seam.py`) cut by a rift of colour-cycling light; bolts and glints flash off it, a bead of light falls
+from its point; the rift parts and rings spread when it shrieks. Mass ~29 x 41 px (37 wide shrieking; Joe is 80 tall), in a 136 x 76 cell at scale 1.5 — `tests/flyer_test` holds it under 55 % (65 % shrieking) of a standing zombie's height
+and its light under 125 %.
+
+- **Height**: `HOVER_BASE` 35 px ± `HOVER_AMP` 16 px on a bob of `HOVER_RATE` 2.3 rad/s, plus TWITCHES (a random kick every 0.25-0.9 s that decays) and a sideways wobble, so its height and position are never the same twice.
+  Heights are of the sprite's LOWEST drawn pixel (what `EnemyFeet` lifts: the falling bead of Idle frame 0), which hangs `MASS_DROP` 9 px under the mass: 35 / 41 / 29 are the old ball's 44 / 50 / 38 less 9, so the mass sits where the ball's
+  underside did. The SPRITE is lifted and thrown about; the collision box stays on the floor, because every feet measurement reads it (`EnemyFeet`, the shadow, the plane checks).
 - **SURGES**: `SPEED` is rewritten every frame (0.25-1.75 x 56), so it lurches in bursts and stalls.
-- **THE DIVE**: inside `DIVE_RANGE` 190 px (and outside its bite reach) it stops and SCREAMS for 0.7 s (the tell: the Attack frames, a pitched-down moan), then spins at you at 340 px/s for 0.55 s
-  (the sprite whirls 20 rad/s) and bites where it lands. 3.4 s cooldown; a hit, a shove or death ends it.
-- **Melee**: `can_be_meleed()` is true only while it is at or below `MELEE_MAX_H` 50 px. `player._do_melee_attack` skips a target that answers false. A bullet always lands.
-- **Its bite**: a standing player is always in reach; a crouching one (or a rolling one — the roll sets `is_crouching`) is bitten only while it is below `CROUCH_STRIKE_H` 38 px.
+- **THE DIVE**: inside `DIVE_RANGE` 190 px (and outside its bite reach) it stops and SHRIEKS for 0.7 s (the tell: the Attack frames, the rift opening; the standard moan pitched up to 1.35 — a placeholder, no shriek is recorded), then
+  LUNGES at you at 340 px/s for 0.55 s, held wide open on the strike frame (it does NOT spin any more), and bites where it lands; the rift then closes (the Attack plays on from the strike frame). 3.4 s cooldown; a hit, a shove, the torch or
+  death ends it. The state names `"scream"` / `"spin"` are kept (`"spin"` is the lunge).
+- **Melee**: `can_be_meleed()` is true only while it is at or below `MELEE_MAX_H` 41 px. `player._do_melee_attack` skips a target that answers false. A bullet always lands.
+- **Its bite**: a standing player is always in reach; a crouching one (or a rolling one — the roll sets `is_crouching`) is bitten only while it is below `CROUCH_STRIKE_H` 29 px.
 - **Passing**: solid to a standing player, passable (a collision exception) to a crouching one — crouch and go under.
-- Fragile (40 % of a standard's health), senses from 220 px.
+- **Its box**: 40 x 40 (it was 56 x 40: the old ball's bulk), the same bottom, so the feet are unchanged. The player's swing is measured to the collision EDGE (`player._zombie_body_radius`) and its own bite from the box's half-width
+  (`_attack_reach`): both reaches to a Seam are 8 px shorter measured from its middle than they were to the ball.
+- Fragile (40 % of a standard's health: 1-3 hp), senses from 220 px.
+- **ITS LIGHT** (`SeamLight`, a real `PointLight2D` on the soft round cookie, counted by `LightSense` like any lamp: it gained `cookie_at` for the torch's reach test, `Stealth` is untouched): closed, a dim cold glow (energy 0.35, reach ~90 px) that lights its own bay; shrieking, the bay (1.2, ~170 px),
+  swelling over 0.7 s and settling over 0.7 s — never a jump. Its colour goes round ice -> lilac -> mint once in `LIGHT_LAP` 2.4 s (the same `hue_at` the slash uses). The sprite is UNSHADED (a `CanvasItemMaterial` in the scene): it is the
+  light, so the night's grade does not dim it. A dead one is not a light. In a night corridor with its lights out a Seam 46 px from the player lights them (`Stealth.light_on`), and shrieking it puts them out of the dark: the dead see them as
+  far as in a lit corridor (`tests/seam_test` `light`). `docs/TORCH_AND_DARK.md` section 9.
+- **THE TORCH IS ITS WEAPON**: while the lit beam's own cookie covers its body (`LightSense.cookie_at` >= `BEAM_MIN` 0.12: the cone's shape, NOT its strength, so it works by day) it takes `BEAM_DAMAGE` 2 every `BEAM_TICK` 0.45 s
+  (a normal blow is 1: `receive_damage(2, "light")`, a flinch each time, the dive broken, and none starts into a torch), and the battery runs `TORCH_DRAIN_X` 3 times as fast (`Player.torch_burn`). Facing away, out of the torch's reach, hanging
+  far above its cone, or the torch off: nothing. Nothing else reacts to the beam.
+- **ITS DEATH**: it does not fall. It splits, goes up in light and comes apart in the AIR where it hung (the Death strip; `z_index` 1 until a world scene's corpse sorter layers it like any body), the burst lights the bay (+1.3 for 0.8 s), and 0.25 s in a **SLASH**
+  is left where its body was (`scripts/seam_slash.gd`): it tears open (0.4 s), stands crackling (4.5 s), then THINS and BREAKS UP (1.2 s: the tell that it is nearly gone) — ~6.1 s, its own strips (`Form` / `Slash` / `Fade`) and light. It burns on
+  the FIRE'S OWN NUMBERS (`WorldState.FIRE_BURN_INTERVAL` 2.2 s of staying in it, half a stage a tick; sprinting through takes none; a roll lands nothing; walking across costs nothing): only INSIDE what is drawn — the player's capsule
+  against the slash's real length (39 px) and width in that frame (`data/seam_slash.json`, written by `creatures.py` with the strips, so what is drawn and what hurts are the same figures; its last two Fade frames hurt nothing), a crouched body
+  passes under one that hangs high. When the Death strip ends its mark — a scorch on the floor and a hairline of dim light (`Dead_Dead`) — fades in under it, drawn `CorpseDepth.DROP` 4 px low like every body (the flyer rewrites its sprite's place every frame, so `_apply_height` carries the drop itself once it is down: without it a re-laid mark sat 4 px
+  lower than the one that fell); the kill is recorded as the `"flyer"` kind (`corpse_kind`), so `CorpseSprite` lays that mark again, unshaded, where it lay.
+- **REDUCE FLASHING** (`SettingsManager.reduce_flashing`, the check box in the settings menu, saved): its colours go round 2.5 x slower, the burst of its death is capped at 0.6 x, and the slash's standing crackle runs at half speed (the lifetime
+  is the same). Either way the LIGHT only ramps (its colour never steps); what crackles frame to frame is the small drawing at its own rate (Idle 6 fps, Walk 9 fps x the surge, ~16 at the top). No flash rate has been
+  measured against any guideline.
 - **Where**: corridors only. `WorldState.enemy_type_for` turns `FLYER_SHARE` (0.4) of the crawler slots into `zombie_flyer` (seeded, so a pan backdrop and its live commit agree). Breach rooms,
   revenants and the like still lay blobs (`room.gd` maps `crawler`).
+- **Looked at for CLAUDE.md rule 10** (round 50u: 1x contact sheets of EVERY frame of Idle / Walk / Attack / Hit / Death / Dead_Dead and of the slash's Form / Slash / Fade, then 3x of Idle 0, Attack 2 and 4, Death 3 and Hit 2): the mass is a
+  rounded dark-violet drop about as wide as it is tall (~29 x 40 px), nothing upright of one width ending in a cap or an opening, no pink anywhere (ice / lilac / mint light on dark violet), the rift is a jagged bolt of light and not a slit with
+  lips, the shriek is a burst of arcs and rays round the mass, the death is a white orb that splits the drop into two dark wedges and scatters, the slash is a thin jagged crack of light. The one thing for the owner's eye: a 1-3 px dashed
+  bead of light hangs under the drop's point in Idle / Walk (it was in the concept the owner chose).
 
 ## Not done / owner's call
 
-- No playtest: the bob rate, the heights, the 0.4 share and the speed are first guesses.
+- No playtest: the bob rate, the heights, the 0.4 share and the speed are first guesses; so are the Seam's light numbers, the beam's damage and drain, the slash's length and the shriek's pitch (a placeholder: no shriek is recorded).
 - The collision box is on the floor, so a standing player is stopped by an invisible block under the flyer when it is high; the alternative is raising the box (every feet measurement would then need a flyer exception).
-- Art is placeholder. The blob's Hit / Attack / Death are derived from the same drawing (squash, drive forward, slump and spread).
+- Art is placeholder for the blob (its Hit / Attack / Death are derived from the same drawing: squash, drive forward, slump and spread); the Seam's drawing is the owner's pick, its Hit is the idle frames flashed white.
+- The Seam's flinch under the beam is the Hit strip; no drawn "closing against the light" pose.
 
 ## The dive roll (player; owner 2026-11-17 — BUILT v1, the FEEL unplayed)
 
@@ -60,7 +91,7 @@ Fix: `enemy_zombie_standard._sync_walk_cadence` (and the same in `enemy_zombie_b
 | longarm | 38 | 19 (drawn stride 5 -> 10) | 2.0x | long, wide arm-strides |
 | spitter | 30 | 18 | 1.67x | slow stalk, stops to spit |
 | crawler (blob) | 26 mean | own rate | - | no feet: it HUMPS - speed follows its drawn wave (`_hump`: 0.25-1.75 x, mean 1), then pounces |
-| flyer | 56 base | 56 | 0.3-2.4x | surges, twitches, scream + spin dive; fur shivers faster in a surge |
+| flyer | 56 base | 56 | 0.3-2.4x | surges, twitches, shriek + lunge dive; its lightning crackles faster in a surge |
 
 `tests/enemy_cadence_test` pins the cadence band for every kind and the blob's hump (mean = its old crawl speed).
 

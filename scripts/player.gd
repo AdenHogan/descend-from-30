@@ -2427,6 +2427,17 @@ func torch_lit() -> bool:
 	return torch_on and _torch_light != null and is_instance_valid(_torch_light) and _torch_light.visible
 
 
+## The torch's beam while it is lit (what burns a Seam: scripts/enemy_zombie_flyer.gd asks for it), else null.
+func torch_beam() -> PointLight2D:
+	return _torch_light if torch_lit() else null
+
+
+## The beam on a thing that burns drains the battery faster: `seconds` of charge, taken now (a battery that runs out is noticed by the next `_torch_tick`, which puts the torch out and says so).
+func torch_burn(seconds: float) -> void:
+	if torch_on and _torch_inst != null:
+		_torch_inst.charge = maxf(0.0, _torch_inst.charge - maxf(0.0, seconds))
+
+
 ## Switch the torch in hand on or off. A dead torch takes a carried battery by itself (one press: swap it and light it); with none it says so. Returns whether it is now lit.
 func toggle_torch() -> bool:
 	var inst := torch_in_hand()

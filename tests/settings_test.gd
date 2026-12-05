@@ -25,6 +25,8 @@ func _ready() -> void:
 	_test_reset()
 	_test_labels()
 	_test_pause_settings_lifecycle()
+	await _test_reduce_flashing()
+	SettingsManager.reduce_flashing = false
 	SettingsManager.reset_defaults()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
@@ -88,6 +90,46 @@ func _test_labels() -> void:
 	var keyev = InputEventKey.new()
 	keyev.physical_keycode = KEY_R
 	check(SettingsManager.event_label(keyev) == "R", "key label works")
+
+
+## Round 50u: the "reduce flashing lights" option (read by the Seam and its slash): off by default, saved, restored on load, a garbage value loads as off, and putting the BINDINGS back never turns it off.
+func _test_reduce_flashing() -> void:
+	print("[reduce flashing]")
+	SettingsManager.reduce_flashing = false
+	SettingsManager.reset_defaults()
+	check(SettingsManager.reduce_flashing == false, "it is off by default")
+	SettingsManager.set_reduce_flashing(true)
+	var cfg := ConfigFile.new()
+	check(cfg.load(SettingsManager._save_path()) == OK and cfg.get_value("options", "reduce_flashing", false) == true, "turning it on writes it to the settings file")
+	SettingsManager.reduce_flashing = false
+	SettingsManager._load()
+	check(SettingsManager.reduce_flashing == true, "…and a reload restores it")
+	SettingsManager.reset_defaults()
+	check(SettingsManager.reduce_flashing == true and FileAccess.file_exists(SettingsManager._save_path()), "putting the bindings back keeps it, in memory and on disk")
+	SettingsManager.reduce_flashing = false
+	SettingsManager._load()
+	check(SettingsManager.reduce_flashing == true, "…so it is still on after a restart")
+	var junk := ConfigFile.new()
+	junk.set_value("meta", "version", 2)
+	junk.set_value("options", "reduce_flashing", "maybe")
+	junk.save(SettingsManager._save_path())
+	SettingsManager.reduce_flashing = true
+	SettingsManager._load()
+	check(SettingsManager.reduce_flashing == false, "a garbage value in the file loads as off")
+	# the menu's own check box shows and sets it
+	var menu = load("res://scripts/settings_menu.gd").new()
+	add_child(menu)
+	check(menu.flash_check != null and menu.flash_check.button_pressed == false, "the menu has the check box, off")
+	menu.flash_check.toggled.emit(true)
+	check(SettingsManager.reduce_flashing == true, "ticking it in the menu turns the option on")
+	SettingsManager.reduce_flashing = false
+	menu._refresh_labels()
+	check(menu.flash_check.button_pressed == false, "…and the menu follows the option when it changes elsewhere")
+	menu.queue_free()
+	await get_tree().process_frame
+	SettingsManager.reduce_flashing = false
+	SettingsManager.reset_defaults()
+	check(not FileAccess.file_exists(SettingsManager._save_path()), "switched off, a reset leaves no file behind")
 
 
 func _test_pause_settings_lifecycle() -> void:
