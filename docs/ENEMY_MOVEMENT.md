@@ -11,7 +11,7 @@ blisters popping, pink almost flesh-like blobbiness, as it grimly grossly moves 
 | crawler | `enemy_zombie_crawler.gd` | **the blob** — a low heap of wet pink lobes, no face, no front | the heap flows: a wave runs through it, it humps forward; lobes swell and sink out of step; blisters rise, burst and spit; the old pounce / wall-nest rules are unchanged |
 | flyer | `enemy_zombie_flyer.gd` (NEW) | the fuzz — matted lilac fur, no legs, no eyes, a mouth | hangs at head height, bobs, is kicked about by random twitches, lurches in surges; inside 190 px it stops, SCREAMS (maw open), then SPINS at you and bites where it lands; see below |
 | big | `enemy_zombie_big.gd` | the bulk | heavy four-legged lumber |
-| longarm | `enemy_zombie_longarm.gd` | the reach | tall, on four long arms |
+| longarm | `enemy_zombie_longarm.gd` | **the stretched** (round 50s; PLACEHOLDER art, the owner's brief: *a deformed human, nothing like the other three; pale and baby-faced, the Alien Resurrection Newborn as MOOD only*) — a pale, hairless, wet-skinned thing pulled gaunt and far too tall: a long neck, a big bald domed head with a human eye and a mouth too wide, ribs under thin skin, veins showing blue, two splits across the belly, a tail stub, clawed hands that hang to the floor; ~107 px against Joe's 80 | an ordinary shamble on a long stride (drawn stride 12 design px = `WALK_DESIGN_SPEED` 36); the strike is a chop — both arms rise over its head (the tell), the near one comes down and forward, the hand ending 69 px in front of it (`ATTACK_RANGE` 62) |
 | spitter | `enemy_zombie_spitter.gd` | the heap | stands and spits |
 
 ## The flyer

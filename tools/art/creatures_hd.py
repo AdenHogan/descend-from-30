@@ -9,9 +9,10 @@ import math
 
 import people as P
 
-SHADOW = {'standard': (36, 20, 60), 'big': (10, 16, 44), 'longarm': (50, 50, 10), 'spitter': (40, 16, 56), 'crawler': (70, 18, 40), 'flyer': (60, 48, 20)}
-LIGHT = {'standard': (222, 210, 180), 'big': (170, 214, 246), 'longarm': (232, 232, 150), 'spitter': (214, 255, 126), 'crawler': (232, 176, 184), 'flyer': (240, 228, 188)}
-RIM = {'standard': (150, 214, 255), 'big': (170, 200, 255), 'longarm': (160, 255, 230), 'spitter': (150, 255, 200), 'crawler': (190, 220, 255), 'flyer': (180, 210, 255)}
+SHADOW = {'standard': (36, 20, 60), 'big': (10, 16, 44), 'longarm': (100, 56, 116), 'spitter': (40, 16, 56), 'crawler': (70, 18, 40), 'flyer': (60, 48, 20)}
+LIGHT = {'standard': (222, 210, 180), 'big': (170, 214, 246), 'longarm': (255, 240, 232), 'spitter': (214, 255, 126), 'crawler': (232, 176, 184), 'flyer': (240, 228, 188)}
+MOTTLE = {'longarm': 0.4}                                                         # how strong the skin's speckle is (default 1.0): the long arm's skin is thin, smooth and wet
+RIM = {'standard': (150, 214, 255), 'big': (170, 200, 255), 'longarm': (176, 212, 255), 'spitter': (150, 255, 200), 'crawler': (190, 220, 255), 'flyer': (180, 210, 255)}
 
 
 def _lum(c):
@@ -22,6 +23,7 @@ def grade(im, kind):
     px = im.load()
     W, H = im.size
     sh, li = SHADOW[kind], LIGHT[kind]
+    mot = MOTTLE.get(kind, 1.0)
     for y in range(H):
         for x in range(W):
             r, g, b, a = px[x, y]
@@ -36,9 +38,9 @@ def grade(im, kind):
             if h > 0.0:
                 col = P._mix(col, li, 0.42 * h)
             if 0.20 < L < 0.66 and (x * 3 + y * 5) % 7 == 0:           # the mottle: a darker speck on the mid-tones (a skin, not a plastic)
-                col = P._mix(col, sh, 0.42)
+                col = P._mix(col, sh, 0.42 * mot)
             elif 0.40 < L < 0.80 and (x * 5 + y * 3) % 13 == 0:        # ...and a lighter one, so it is not just dark spots
-                col = P._mix(col, li, 0.30)
+                col = P._mix(col, li, 0.30 * mot)
             px[x, y] = tuple(int(v) for v in col) + (a,)
 
 

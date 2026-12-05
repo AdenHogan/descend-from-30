@@ -2,7 +2,7 @@
 """Concept art for the three weak enemies (owner 2026-12-04, after the side-by-side: the standard, the crawler and THE DEEP are the best; the flyer, the spitter and the long-arm are the weakest - "the flyer
 just seems like any menace", the spitter and the long-arm are "more of those insectlike long legged" designs, which the Deep already masters; each wants ONE wrong, specific, horrific feature and a silhouette
 none of the others has).  Six options, two per enemy, drawn with the SAME generator as the shipped monsters (tools/art/creatures.py helpers, the grade / outline / rim passes), so what a sheet shows is what
-would ship.  A PREVIEW ONLY: nothing here is wired into creatures.py, KINDS, SCALE, GOO or the enemy scenes (precedent: big_concepts.py).
+would ship.  A PREVIEW ONLY (the Stretched aside, see below): nothing here is wired into creatures.py, KINDS, SCALE, GOO or the enemy scenes (precedent: big_concepts.py).
 
     python3 tools/art/enemy_concept_sheets.py OUT_DIR      ->  concept_flyer / concept_spitter / concept_longarm .png (shipped vs A vs B, idle / walk / wind-up / strike), concept_cast.png, concept_silhouettes.png
 
@@ -16,6 +16,9 @@ would ship.  A PREVIEW ONLY: nothing here is wired into creatures.py, KINDS, SCA
 Every `kind(c, ph, pulse, walking, fr)` reads the global `C.ATK` (-1 wound up .. 0 rest .. +1 the strike) exactly as the shipped kinds do; `render(...)` draws one pose on a canvas that can be made WIDER than the
 shipped 46-column design grid (`wd`) for a long reach or a stream of spit.  Wiring a winner in later also touches SCALE / GOO / ATTACK_STRIKE in creatures.py, the enemy scene's collision and hover, enemy_variety_test
 and the animation audits.
+
+ROUND 50s: the owner chose THE STRETCHED (2026-12-05) and it is WIRED IN as the shipped long-arm (`creatures.stretch`; `stretched` below is an alias of it, so a sheet draws the real thing). ONE ARM, THE SWARM, THE LEECH and
+THE SWALLOWED were rejected ("too much like a Resident Evil tyrant", "too vague", "a sperm meme", "the Gullet instead") and stay here as history only; THE GULLET is being iterated (mutation and body horror).
 """
 import math
 import os
@@ -29,9 +32,9 @@ import people as P
 from creatures import blob, leg, step, veins, pal, one, glow, drip, teeth, G
 
 # --- the hue passes the concept kinds are graded with (shadow / light / rim), the same idea as creatures_hd's tables
-HD.SHADOW.update({'swarm': (24, 14, 44), 'leech': (70, 30, 64), 'gullet': (50, 40, 30), 'swallowed': (40, 52, 30), 'onearm': (30, 48, 56), 'stretched': (44, 40, 66)})
-HD.LIGHT.update({'swarm': (190, 170, 220), 'leech': (255, 226, 214), 'gullet': (236, 224, 160), 'swallowed': (230, 240, 170), 'onearm': (200, 226, 214), 'stretched': (226, 220, 236)})
-HD.RIM.update({'swarm': (150, 190, 255), 'leech': (190, 220, 255), 'gullet': (170, 255, 190), 'swallowed': (180, 255, 190), 'onearm': (170, 230, 255), 'stretched': (180, 200, 255)})
+HD.SHADOW.update({'swarm': (24, 14, 44), 'leech': (70, 30, 64), 'gullet': (50, 40, 30), 'swallowed': (40, 52, 30), 'onearm': (30, 48, 56)})
+HD.LIGHT.update({'swarm': (190, 170, 220), 'leech': (255, 226, 214), 'gullet': (236, 224, 160), 'swallowed': (230, 240, 170), 'onearm': (200, 226, 214)})
+HD.RIM.update({'swarm': (150, 190, 255), 'leech': (190, 220, 255), 'gullet': (170, 255, 190), 'swallowed': (180, 255, 190), 'onearm': (170, 230, 255)})
 
 
 def lerp(a, b, t):
@@ -223,9 +226,7 @@ def leech(c, ph, pulse, walking, fr):
 
 # =================================================================================================================================================================== render
 def render(fn, key, k, atk=None, walking=False, ph=0.0, fr=1, wd=None):
-    with C.at_scale(k):
-        if wd:
-            P.CW = int(wd * k)                                                     # a wider canvas for the long reaches and the spit (at_scale puts it back)
+    with C.at_scale(k, wd or C.CANVAS_W.get(key), C.CANVAS_H.get(key)):          # a wider canvas for the long reaches and the spit; the shipped kinds' own canvas (the Stretched's) too
         c = P.Cel()
         C.ATK = atk
         try:
@@ -520,69 +521,8 @@ def one_arm(c, ph, pulse, walking, fr):
 
 
 # =================================================================================================================================================================== LONG-ARM B: THE STRETCHED
-STR_SKIN = pal('b8b8c8', '82809a', '484660', 'e4e4f2')          # pale, cold, stretched tight
-STR_FAR = pal('82809a', '5a5870', '2c2a3c', 'aaa8be')
-STR_SHIRT = pal('7a8aa8', '4e5c78', '28303e', 'a8b8d0')        # a blue shirt, now far too short
-STR_TROUSER = pal('544e58', '363240', '1a1822', '7c7684')
-
-
-def stretched(c, ph, pulse, walking, fr):
-    a = C.ATK
-    t = (ph if walking else fr / 6.0)
-    wind, strike = phase(a)
-    sw = math.sin(2 * math.pi * t) if a is None else 0.0
-    bob = 0.7 * math.sin(4 * math.pi * ph) if walking else 0.3 * pulse
-    lean = 2.0 * strike - 3.0 * wind
-    hipx, hipy = 17.0, 38.0 + bob
-    shx, shy = hipx + 0.5 + lean + 0.4 * sw, 22.0 + bob + 1.5 * wind
-    S = (shx + 1.0, shy + 1.0)
-
-    def arm(far_):
-        ph_ = 0.5 if far_ else 0.0
-        swing = math.sin(2 * math.pi * (ph + ph_)) if walking else 0.0
-        S_ = (S[0] - (3.0 if far_ else 0.0), S[1])
-        E = key3(a, wind, strike, (S_[0] + 2.0 + 1.5 * swing + 0.8 * sw, S_[1] + 14.0), (S_[0] - 9.0, S_[1] - 10.0), (S_[0] + 12.0, S_[1] + 0.0)) if not far_ else \
-            key3(a, wind, strike, (S_[0] + 2.0 - 1.5 * swing, S_[1] + 14.0), (S_[0] - 8.0, S_[1] - 9.0), (S_[0] - 6.0, S_[1] + 12.0))
-        W = key3(a, wind, strike, (S_[0] + 3.0 + 2.5 * swing + 1.2 * sw, S_[1] + 26.5), (S_[0] - 4.0, S_[1] - 22.0), (S_[0] + 22.0, S_[1] + 17.0)) if not far_ else \
-            key3(a, wind, strike, (S_[0] + 3.0 - 2.5 * swing, S_[1] + 26.5), (S_[0] - 3.0, S_[1] - 20.0), (S_[0] - 4.0, S_[1] + 24.0))
-        tone = STR_FAR if far_ else STR_SKIN
-        P.limb2(c, S_, E, W, 3.3, 2.5, tone, near=not far_)
-        P.limb(c, S_, (S_[0] + (E[0] - S_[0]) * 0.92, S_[1] + (E[1] - S_[1]) * 0.92), 3.9, STR_SHIRT if not far_ else pal('4e5c78', '34405a', '1c2230', '7a8aa8'), near=not far_)      # the sleeve ends at the elbow
-        d = (W[0] - E[0], W[1] - E[1])
-        ln_ = math.hypot(*d) or 1.0
-        d = (d[0] / ln_, d[1] / ln_)
-        hc = (W[0] + d[0] * 1.6, W[1] + d[1] * 1.6)
-        blob(c, hc[0], hc[1], 2.0, 2.0, tone, wet=False)
-        for k in (-1.4, -0.45, 0.45, 1.4):                                                      # long, loose fingers
-            P.limb(c, (hc[0] + k, hc[1]), (hc[0] + k * 1.5 + d[0] * 2.0, hc[1] + d[1] * 3.6 + 0.4), 1.0, tone, near=not far_)
-    arm(True)
-    for far_ in (True, False):
-        f = step(ph + (0.5 if far_ else 0.0) + 0.25, hipx + (4.0 if far_ else -3.0), 11.0 if walking else 0.0, 4.0)
-        hip = (hipx + (1.0 if far_ else -1.0), hipy)
-        knee = (hip[0] + 0.5 * (f[0] - hip[0]) + 3.2, (hip[1] + f[1]) * 0.5 + 1.0)
-        ankle = (f[0], f[1] - 1.0)
-        P.limb2(c, hip, knee, ankle, 4.6, 3.0, STR_FAR if far_ else STR_SKIN, near=not far_)
-        kn = (knee[0] + (ankle[0] - knee[0]) * 0.32, knee[1] + (ankle[1] - knee[1]) * 0.32)      # the trousers end above the ankle
-        P.limb2(c, hip, knee, kn, 4.6, 3.9, pal('3c3844', '28242e', '14121a', '5a5464') if far_ else STR_TROUSER, near=not far_)
-        c.rect(f[0] - 1, f[1] - 1, f[0] + 3, f[1], (60, 56, 70, 255))
-    P.limb(c, (hipx, hipy - 1.0), (shx, shy + 2.0), 6.4, STR_SKIN)                              # the long bare middle
-    blob(c, hipx, hipy - 0.6, 3.9, 3.0, STR_TROUSER, wet=False)
-    blob(c, shx - 0.3, shy + 4.4, 4.3, 5.6, STR_SHIRT, wet=False, keep=lambda x, y: y < shy + 8.4)      # the shirt stops above the navel
-    for q in range(5):                                                                          # the spine, standing out along the back
-        u = q / 4.0
-        dot(c, lerp((hipx - 4.4, hipy - 3.0), (shx - 4.4, shy + 2.0), u)[0], lerp((hipx - 4.4, hipy - 3.0), (shx - 4.4, shy + 2.0), u)[1], STR_SKIN['l'], 1)
-    # the neck: far too long, curving forward to a small head
-    nb = (shx + 0.5, shy - 2.0)
-    hd = (shx + 3.2 + 1.2 * sw + 3.0 * strike - 3.0 * wind, 8.5 + 0.8 * bob - 2.0 * wind)
-    npts = [bez3(nb, (shx + 0.3, shy - 8.0), (hd[0] - 1.5, hd[1] + 6.5), hd, i / 8.0) for i in range(9)]
-    for i in range(8):
-        P.limb(c, npts[i], npts[i + 1], 3.6 - 0.4 * (i / 8.0), STR_SKIN)
-    blob(c, hd[0], hd[1], 3.1, 4.9, STR_SKIN)                                                   # a long, narrow head
-    mo = 0.5 + 1.2 * strike + 0.6 * wind
-    blob(c, hd[0] + 3.0, hd[1] + 0.2, 0.9, 1.1, STR_SKIN, wet=False)                             # a nose
-    blob(c, hd[0] + 1.6, hd[1] + 2.3, 1.1 + 0.2 * mo, 1.3 + 0.8 * mo, one('1c0a18'), wet=False)  # a mouth open in a silent scream, with a chin under it
-    dot(c, hd[0] + 1.4, hd[1] - 1.6, (28, 22, 40, 255), 2)                                       # one dark socket
-    arm(False)
+# (WIRED IN, round 50s: owner 2026-12-05 "the stretched is an interesting one... let's begin work with that". It is the shipped long-arm now - `creatures.stretch` - so the sheet draws THAT, not a copy of it.)
+stretched = C.stretch
 
 
 # =================================================================================================================================================================== register
@@ -590,5 +530,5 @@ CONCEPTS.extend([
     ('SPITTER A  THE GULLET', gullet_a, 'gullet', 2.0, 72),
     ('SPITTER B  THE SWALLOWED', swallowed, 'swallowed', 2.0, 72),
     ('LONGARM A  ONE ARM', one_arm, 'onearm', 2.0, 66),
-    ('LONGARM B  THE STRETCHED', stretched, 'stretched', 2.0, 62),
+    ('LONGARM B  THE STRETCHED', stretched, 'longarm', 2.0, None),
 ])

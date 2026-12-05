@@ -12,8 +12,8 @@ Nothing here names or explains what they are (CLAUDE.md "Context" 4): they are b
                              (it HOVERS and darts: scripts/enemy_zombie_flyer.gd).
     big        THE BULK      a sack as wide as the corridor allows on four pillars of leg. No head: a ring of teeth at the front, boils that
                              rise and sink across its back, a fringe of small arms hanging under the mouth.
-    longarm    THE REACH     a small body carried high on four arms twice its height, elbows above its back; a round sucking mouth underneath;
-                             two withered legs that never touch the ground.
+    longarm    THE STRETCHED a naked, hairless, wet thing, nearly a person and nearly a baby: skin so thin it shows its veins, ribs and spine, a huge smooth head with
+                             a small wide wrong face, arms to the floor ending in long taloned fingers, a bony stub of a tail (owner 2026-12-05; it replaced the four-armed THE REACH).
     spitter    THE HEAP      a hunched mass of matted fur with no head: raw bald patches, eyes of different sizes that open where they like, a beard
                              of pale tentacles, thin black legs under its skirts, and one puckered tube out of its back that fills with green and spits.
 """
@@ -130,6 +130,21 @@ def veins(c, pts, col):
     """(Hair-thin lines across a body read as scratches: a vein is drawn thick enough to be a shape, or not at all.)"""
     for (a, b) in zip(pts[:-1], pts[1:]):
         P.limb(c, a, b, 1.3, one(col))
+
+
+def dot(c, x, y, col, n=2):
+    """An n x n block of DRAWN pixels at design (x, y): a knuckle, a tooth, a bead."""
+    X, Y = int(round(x * K)), int(round(y * K))
+    for dy in range(n):
+        for dx in range(n):
+            c.raw(X + dx, Y + dy, col)
+
+
+def bez3(p0, p1, p2, p3, t):
+    """A point on a cubic bezier (a neck that curves)."""
+    u = 1.0 - t
+    return (u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+            u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1])
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------ standard
@@ -421,48 +436,167 @@ def bulk(c, ph, pulse, walking, fr):
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------- longarm
-def reach(c, ph, pulse, walking, fr):
-    skin = pal('a0a050', '6a6a30', '34361a', 'd8d890')
-    far = pal('6a6a30', '444620', '222410', '9a9a4c')
-    bob = 0.9 * math.sin(4 * math.pi * ph) if walking else 0.7 * pulse
-    bx, by = 21.0, 20.0 + bob
-    homes = (8.0, 16.0, 27.0, 35.0)
-    feet = [step(ph + (0.0, 0.5, 0.25, 0.75)[k], homes[k], 10.0 if walking else 0.0, 4.0) for k in range(4)]   # stride 10 x 1.25: right for ~19 px/s (WALK_DESIGN_SPEED)
-    elbows = [(8.0, 7.0), (14.0, 9.0), (29.0, 9.0), (35.0, 7.0)]
-    if ATK is not None:                                                                # the STAB: the front arms are cocked high over its back (the tell), then one drives forward and down in a line
-        for k, lag in ((2, 1.0), (3, 0.7)):
-            a_ = ATK * lag
-            tgt_e, tgt_f = (((24.0, 3.0), (17.0, 1.5)) if a_ < 0 else ((38.0, 17.0), (52.0, 30.0)))
-            w = abs(a_)
-            elbows[k] = (elbows[k][0] + (tgt_e[0] - elbows[k][0]) * w, elbows[k][1] + (tgt_e[1] - elbows[k][1]) * w)
-            feet[k] = (feet[k][0] + (tgt_f[0] - feet[k][0]) * w, feet[k][1] + (tgt_f[1] - feet[k][1]) * w)
-    for k in (1, 3):
-        P.limb(c, (bx + (-2 if k < 2 else 2), by - 2.0), (elbows[k][0], elbows[k][1] + bob), 2.8, far, near=False)
-        P.limb(c, (elbows[k][0], elbows[k][1] + bob), (feet[k][0], feet[k][1]), 2.1, far, near=False)
-    for i, x in enumerate((19.0, 22.0)):                                               # withered legs, kicking at nothing
-        sw = 1.8 * math.sin(2 * math.pi * (ph if walking else fr / 6.0) + i * 2.0)
-        P.limb(c, (x, by + 5.0), (x + sw, by + 12.0), 1.9, far)
-        P.limb(c, (x + sw, by + 12.0), (x + sw + 1.6, by + 16.0), 1.3, far)
-    beat = 1.0 if fr % 3 == 0 else (0.5 if fr % 3 == 1 else 0.0)                       # a heart, and you can see it
-    blob(c, bx, by, 6.4 + 0.5 * beat, 7.0 + 0.6 * beat, skin)
-    blob(c, bx - 1.0, by - 4.6, 4.6, 2.8, skin)
-    glow(c, bx - 1.2, by + 0.6, 2.2 + 1.2 * beat, (190, 40, 50, 255))
-    veins(c, [(bx - 1.2, by + 0.6), (bx - 4.4, by - 2.0), (bx - 5.4, by + 2.0)], '8a2030')
-    veins(c, [(bx - 1.2, by + 0.6), (bx + 1.4, by - 3.0), (bx + 4.0, by - 2.0)], '8a2030')
-    mr = 2.6 + 0.9 * pulse
-    blob(c, bx + 3.2, by + 3.6, mr + 0.8, mr + 0.8, one('7a2a40'), wet=False)
-    blob(c, bx + 3.2, by + 3.6, mr, mr, one('1e0618'), wet=False)
-    rot = fr * 0.5
-    teeth(c, [(bx + 3.2 + (mr - 0.5) * math.cos(a + rot), by + 3.6 + (mr - 0.5) * math.sin(a + rot)) for a in [i * math.pi / 4.0 for i in range(8)]], (214, 200, 160, 255))
-    # (no eyes)
-    drip(c, bx + 3.2, by + 6.4, fr / 6.0 if not walking else ph * 2, P.rgb('b04a60'), WHITE, length=14.0)   # a long rope of it, all the way down
-    for k in (0, 2):
-        P.limb(c, (bx + (-3 if k < 2 else 3), by - 1.0), (elbows[k][0], elbows[k][1] + bob), 3.2, skin)
-        P.limb(c, (elbows[k][0], elbows[k][1] + bob), (feet[k][0], feet[k][1]), 2.5, skin)
-        blob(c, elbows[k][0], elbows[k][1] + bob, 2.3, 2.3, skin)
-    for f in feet:
-        for d in (-2.2, 0.0, 2.2):
-            P.limb(c, (f[0], f[1] - 1.0), (f[0] + d * (2.2 if (ATK is not None and ATK > 0.5) else 1.0), f[1] + 0.6), 1.1, one('222410'))
+# THE STRETCHED (owner 2026-12-05: "I'm thinking something like that weird baby human looking alien in Alien Resurrection" - "it still needs change in colour and style"): a naked, hairless, WET thing that is
+# nearly a person and nearly a baby - skin so thin it is pink-white and see-through (veins in blue, the ribs, the spine and every joint showing), a huge smooth head on a thin stalk of neck with a small, wide,
+# wrong face (deep-set glossy eyes, a snub of a nose, a mouth that opens far too wide), a body pulled gaunt, arms that hang to the floor and end in long fingers with dark talons, and a bony stub of a tail.
+# 105 px against Joe's 80. (First built as a pale grey-blue clothed figure with a long neck and a small head; the owner asked for the colour and the style to change.) It replaced the olive four-armed THE REACH
+# (an insect on stilts, which the Deep already owned). The long arm's job is unchanged: the long reach.
+NB_SKIN = pal('ecc4be', 'bf8aa6', '6a4680', 'fff0e8')           # pink-white flesh, violet shadows, a warm-white light: thin and wet
+NB_FAR = pal('c69cae', '926c8e', '4e3868', 'e2c0c8')
+NB_BONE = pal('f2ead2', 'd2c4a8', '8a7c70', 'fffaf0')           # what shows through where the skin is thinnest: knuckles, knees, ribs, the spine
+NB_VEIN = (84, 98, 196, 255)                                     # blue veins under the skin...
+NB_VEIN_R = (158, 60, 118, 255)                                  # ...and a few that are red
+NB_ROSE = (222, 132, 152, 255)                                   # the flush at the ends: fingertips, toes, nose
+NB_ROSE_D = (170, 86, 118, 255)
+NB_MOUTH = (84, 12, 44, 255)
+NB_GUM = (206, 98, 126, 255)
+NB_TOOTH = (250, 244, 226, 255)
+NB_EYE = (12, 8, 22, 255)
+NB_SOCKET = (100, 60, 116, 255)
+NB_CLAW = (46, 30, 54, 255)
+NB_SPLIT = (120, 24, 56, 255)                                    # a split in the skin...
+NB_LIP = (238, 156, 176, 255)                                    # ...and its raw, wet edge
+STR_CANVAS_W = 56                                                # design columns: the strike's reach and the wind-up's raised arms need more than the shipped 46 columns (build() centres the figure in its cell)
+STR_CANVAS_H = 64                                                # design rows: the raised arms of the wind-up stand above the head (the feet stay on the bottom row: `Y0` below is the headroom)
+STR_STRIDE = 12.0                                                # the drawn stride: 2 x 12 x 2.0 / 1.33 s = 36 px/s is what WALK_DESIGN_SPEED in scripts/enemy_zombie_longarm.gd must say
+# An arm is (upper-arm angle, forearm angle, upper-arm length, forearm length), the angles in degrees: 0 = straight down, + = forward, 180 = straight up. The near arm chops (up over its head, then forward and DOWN,
+# longer than it hangs - the pull); the far one follows it up and is flung back as the near one lands. The strike's hand ends ~67 px in front of the sprite's centre: the long arm's ATTACK_RANGE (62) is that reach.
+STR_ARM_NEAR = {'rest': (8.0, 12.0, 13.0, 12.0), 'wind': (222.0, 157.0, 13.0, 12.5), 'mid': (160.0, 100.0, 12.5, 14.5), 'strike': (80.0, 55.0, 11.5, 14.2)}
+STR_ARM_FAR = {'rest': (-6.0, -2.0, 12.5, 11.5), 'wind': (222.0, 155.0, 11.5, 11.5), 'mid': (214.0, 130.0, 12.0, 12.5), 'strike': (-30.0, 8.0, 12.8, 11.8)}
+
+
+def _mix(p, q, u):
+    return tuple(a + (b - a) * u for a, b in zip(p, q))
+
+
+def stretch(c, ph, pulse, walking, fr):
+    a = ATK
+    i = (fr - 3) if a is not None else None                      # the Attack strip's frame: frames() / build() draw frame i with fr = 3 + i
+    wind = max(0.0, -a) if a is not None else 0.0
+    strike = max(0.0, a) if a is not None else 0.0
+    if i == 3:
+        strike = 0.55                                            # the arm is over the top: the body is already falling into the blow
+    Y0 = P.CH / K - 1.0 - G                                      # the headroom above the shipped 58-row grid: everything below is written for that grid and shifted down by it
+    t = ph if walking else fr / 6.0
+    sw = math.sin(2 * math.pi * t) if a is None else 0.0         # the slow sway of something too heavy-headed for its own legs
+    bob = 0.7 * math.sin(4 * math.pi * ph) if walking else 0.3 * pulse
+    fold = 3.0 + 3.5 * strike - 3.0 * wind + (1.0 if walking else 0.0)      # how far the shoulders hang forward of the hips: a stalking stoop; it rears up to cock the blow and folds into it
+    hipx, hipy = 19.0, 39.0 + Y0 + bob
+    shx, shy = hipx + fold + 0.4 * sw, 23.0 + Y0 + bob + 1.2 * wind
+    S = (shx + 0.8, shy + 1.2)
+
+    def vein(p, q, bow=0.8, col=NB_VEIN):                        # a vein under the skin: two short lines with a bend in them
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        ln_ = math.hypot(dx, dy) or 1.0
+        m = ((p[0] + q[0]) * 0.5 - dy / ln_ * bow, (p[1] + q[1]) * 0.5 + dx / ln_ * bow)
+        P.limb(c, p, m, 0.35, one(col))
+        P.limb(c, m, q, 0.35, one(col))
+
+    def arm(far_):
+        tab = STR_ARM_FAR if far_ else STR_ARM_NEAR
+        S_ = (S[0] - (2.6 if far_ else 0.0), S[1])
+        if a is None:
+            swing = math.sin(2 * math.pi * (ph + (0.5 if far_ else 0.0))) if walking else 0.0
+            th, fo, la, lf = tab['rest']
+            th, fo = th + 5.0 * swing + 3.0 * sw * (-1.0 if far_ else 1.0), fo + 7.0 * swing + 4.0 * sw * (-1.0 if far_ else 1.0)       # (idle: the two arms sway out of step, like weights on strings)
+        elif i == 3:
+            th, fo, la, lf = tab['mid']
+        else:
+            th, fo, la, lf = _mix(tab['rest'], tab['wind'], wind) if a < 0 else _mix(tab['rest'], tab['strike'], strike)
+        E = (S_[0] + la * math.sin(math.radians(th)), S_[1] + la * math.cos(math.radians(th)))
+        W = (E[0] + lf * math.sin(math.radians(fo)), E[1] + lf * math.cos(math.radians(fo)))
+        tone = NB_FAR if far_ else NB_SKIN
+        P.limb2(c, S_, E, W, 3.0, 2.0, tone, near=not far_)
+        if not far_:
+            vein((S_[0] + (E[0] - S_[0]) * 0.15, S_[1] + (E[1] - S_[1]) * 0.15), (S_[0] + (E[0] - S_[0]) * 0.85, S_[1] + (E[1] - S_[1]) * 0.85), 0.5)
+            vein((E[0] + (W[0] - E[0]) * 0.2, E[1] + (W[1] - E[1]) * 0.2), (E[0] + (W[0] - E[0]) * 0.9, E[1] + (W[1] - E[1]) * 0.9), -0.5, NB_VEIN_R)
+        blob(c, E[0], E[1], 1.2, 1.2, NB_BONE, wet=False)                                                              # the elbow: all bone
+        d = (math.sin(math.radians(fo)), math.cos(math.radians(fo)))
+        perp = (-d[1], d[0])
+        hc = (W[0] + d[0] * 1.5, W[1] + d[1] * 1.5)
+        blob(c, hc[0], hc[1], 1.8, 1.8, tone, wet=False)                                                               # the palm
+        blob(c, hc[0] + d[0] * 0.8, hc[1] + d[1] * 0.8, 1.0, 1.0, one(NB_ROSE), wet=False)                             # flushed at the knuckles
+        for k, ln_ in ((-1.4, 3.8), (-0.45, 4.8), (0.45, 4.8), (1.4, 4.0)):                                            # long fingers, never quite still, each with a dark talon
+            ln_ *= 1.0 + 0.10 * math.sin(4 * math.pi * t + k * 2.0 + (1.5 if far_ else 0.0)) if a is None else 1.0
+            base = (hc[0] + perp[0] * k, hc[1] + perp[1] * k)
+            tip = (base[0] + d[0] * ln_ + perp[0] * k * 0.5, base[1] + d[1] * ln_ + perp[1] * k * 0.5)
+            P.limb(c, base, tip, 0.9, tone, near=not far_)
+            dot(c, tip[0] - 0.5, tip[1] - 0.5, NB_ROSE_D, 2)
+            P.limb(c, tip, (tip[0] + d[0] * 1.7, tip[1] + d[1] * 1.7), 0.5, one(NB_CLAW))
+
+    # the tail: a bony stub, a few knuckles of spine that never finished, swinging a beat behind the body
+    tw = math.sin(2 * math.pi * t - 0.9)
+    tl = [(hipx - 2.6, hipy - 0.4), (hipx - 5.6 - 0.8 * tw, hipy + 3.4), (hipx - 6.6 - 1.8 * tw, hipy + 8.2)]
+    P.limb2(c, tl[0], tl[1], tl[2], 2.2, 0.9, NB_FAR, near=False)
+    for q_ in (0.45, 0.75, 1.0):
+        dot(c, tl[0][0] + (tl[2][0] - tl[0][0]) * q_ - 0.5, tl[0][1] + (tl[2][1] - tl[0][1]) * q_ - 0.5, NB_BONE['m'], 2)
+    arm(True)
+    for far_ in (True, False):                                   # the legs: thin, knobbly, bent, ending in long bare feet
+        f = step(ph + (0.5 if far_ else 0.0) + 0.25, hipx + (4.0 if far_ else -2.0) + 0.5 * sw, STR_STRIDE if walking else 0.0, 4.5 if walking else 0.0)
+        f = (f[0], f[1] + Y0 + 0.5)                                                                                     # (+0.5: the planted foot's lowest row is the cell's last row, as every other kind's is: the dead body is laid on the same ground row)
+        hip = (hipx + (1.0 if far_ else -1.0), hipy)
+        knee = (hip[0] + 0.5 * (f[0] - hip[0]) + 3.6, (hip[1] + f[1]) * 0.5 + 0.6)
+        ankle = (f[0], f[1] - 1.0)
+        tone = NB_FAR if far_ else NB_SKIN
+        P.limb2(c, hip, knee, ankle, 3.8, 2.2, tone, near=not far_)
+        if not far_:
+            vein((hip[0] + (knee[0] - hip[0]) * 0.2, hip[1] + (knee[1] - hip[1]) * 0.25), (knee[0] - 0.4, knee[1] - 0.6), 0.5)
+        blob(c, knee[0], knee[1], 1.4, 1.4, NB_BONE, wet=False)                                                         # the knee: all bone
+        P.limb(c, (ankle[0] - 0.6, f[1] - 0.9), (f[0] + 4.8, f[1] - 0.2), 1.9, tone, near=not far_)                      # a long bare foot...
+        for tx in (3.2, 4.4, 5.6):                                                                                      # ...with long toes, flushed at the tips
+            dot(c, f[0] + tx, f[1] - 0.8, NB_ROSE_D, 2)
+    P.limb(c, (hipx, hipy - 1.0), (shx - 0.4, shy + 3.0), 4.4, NB_SKIN)                                                # the body: pulled gaunt
+    blob(c, hipx, hipy - 0.6, 3.5, 2.8, NB_SKIN)                                                                       # the hips
+    blob(c, shx - 0.5, shy + 3.8, 4.1, 5.4, NB_SKIN)                                                                   # the ribcage
+    cx_ = shx - 0.5                                                                                                    # (the ribs: a dark line with a lit one under it, so they stand out like relief)
+    for q, ry_ in enumerate((shy + 2.2, shy + 4.6, shy + 7.0)):
+        x1, x0 = cx_ + 2.8 - 0.3 * q, cx_ - 2.4
+        P.limb(c, (x1, ry_), (x0, ry_ + 1.8), 0.6, one((92, 52, 112, 255)))
+        P.limb(c, (x1 - 0.2, ry_ + 1.0), (x0 + 0.3, ry_ + 2.7), 0.4, one(NB_SKIN['ll']))
+    P.limb(c, (shx - 0.6, shy - 0.4), (shx + 3.0, shy + 0.4), 0.5, one(NB_SKIN['l']))                                  # a collarbone
+    for y_, ax, bx, ay, by_ in ((shy + 10.2, -2.0, 1.4, 0.0, 0.6), (shy + 11.8, -0.8, 2.2, 0.3, -0.3)):              # the skin has split: two wet slits across the belly
+        x_ = hipx + (shx - hipx) * ((hipy - y_) / (hipy - shy))
+        P.limb(c, (x_ + ax, y_ + ay), (x_ + bx, y_ + by_), 0.55, one(NB_SPLIT))
+        P.limb(c, (x_ + ax + 0.5, y_ + ay + 0.9), (x_ + bx - 0.3, y_ + by_ + 0.9), 0.35, one(NB_LIP))
+    vein((cx_ + 1.2, shy + 1.0), (cx_ - 0.4, shy + 8.4), 0.9)
+    for q in range(6):                                                                                                 # the spine stands out along the back, a bone at a time
+        u = q / 5.0
+        kx, ky = (hipx - 3.4) + ((shx - 4.8) - (hipx - 3.4)) * u, (hipy - 2.0) + ((shy + 0.4) - (hipy - 2.0)) * u
+        dot(c, kx, ky + 0.6, NB_BONE['d'], 2)
+        dot(c, kx, ky, NB_BONE['m'], 2)
+        dot(c, kx + 0.5, ky - 0.3, NB_BONE['l'], 1)
+    # the head: huge and smooth, hanging forward on a thin stalk of neck
+    mo = 0.3 + 1.3 * strike + 0.8 * wind                                                                                # how far the mouth is open
+    hd = (shx + 4.8 + 1.8 * sw + 3.0 * strike - 3.6 * wind + (1.4 if walking else 0.0), 10.4 + Y0 + 0.8 * bob - 2.4 * wind + 1.6 * strike + (0.5 * math.sin(2 * math.pi * t + 0.8) if a is None else 0.0))
+    nb = (shx + 0.4, shy - 1.2)
+    ha = (hd[0] - 1.8, hd[1] + 5.0)
+    npts = [bez3(nb, (shx + 0.6, shy - 5.0), (ha[0] - 1.0, ha[1] + 2.8), ha, q / 7.0) for q in range(8)]
+    for q in range(7):
+        P.limb(c, npts[q], npts[q + 1], 3.0 + 0.6 * (q / 7.0), NB_SKIN)
+    for q in range(1, 6):                                                                                               # the cords of the neck stand out
+        P.limb(c, (npts[q][0] + 0.7, npts[q][1]), (npts[q + 1][0] + 0.7, npts[q + 1][1]), 0.5, one(NB_SKIN['d']))
+    jx, jy = hd[0] + 2.2 + 0.2 * mo, hd[1] + 5.0 + 1.3 * mo
+    blob(c, jx, jy, 2.0, 1.7, NB_SKIN, wet=False)                                                                       # the jaw, dropped as it opens
+    blob(c, hd[0], hd[1], 4.8, 6.0, NB_SKIN)                                                                            # the skull: big, smooth, bald
+    blob(c, hd[0] + 2.2, hd[1] + 3.2, 2.7, 2.4, NB_SKIN, wet=False)                                                     # a plump cheek
+    vein((hd[0] - 2.8, hd[1] - 4.0), (hd[0] + 0.6, hd[1] - 1.4), 0.9)                                                  # veins across the dome
+    vein((hd[0] - 3.6, hd[1] - 0.6), (hd[0] - 0.8, hd[1] + 1.6), -0.8)
+    vein((hd[0] - 1.2, hd[1] - 5.0), (hd[0] + 2.2, hd[1] - 3.8), 0.5, NB_VEIN_R)
+    ex, ey = hd[0] + 2.6, hd[1] + 0.9
+    blob(c, ex, ey, 2.1, 1.9, one(NB_SOCKET), wet=False)                                                                # the eye socket, deep-set
+    blob(c, ex + 0.1, ey, 1.55, 1.4, one((246, 236, 240, 255)), wet=False)                                              # the white of a human eye...
+    blob(c, ex + 0.75, ey + 0.1, 0.95, 1.05, one(NB_EYE), wet=False)                                                    # ...with a big dark iris, looking straight at you
+    dot(c, ex + 0.3, ey - 0.5, (255, 255, 255, 255), 1)
+    P.limb(c, (hd[0] + 1.2, hd[1] - 0.8), (hd[0] + 4.4, hd[1] - 0.6), 0.5, one(NB_SKIN['dd']))                          # the brow
+    blob(c, hd[0] + 4.8, hd[1] + 2.6, 0.95, 0.8, one(NB_ROSE), wet=False)                                               # a snub of a nose
+    dot(c, hd[0] + 5.0, hd[1] + 2.6, NB_ROSE_D, 1)
+    my = hd[1] + 4.4 + 0.45 * mo
+    blob(c, hd[0] + 3.0, my, 2.4 + 0.3 * mo, 0.55 + 0.95 * mo, one(NB_MOUTH), wet=False)                                # a mouth far too wide: a notch in the profile, a gape when it screams
+    for tx in (1.0, 2.0, 3.0, 4.0):                                                                                     # small teeth, in two rows
+        dot(c, hd[0] + tx, my - 0.5 - 0.95 * mo, NB_TOOTH, 2)
+        if mo > 1.0:
+            dot(c, hd[0] + tx + 0.3, my + 0.5 * mo, NB_TOOTH, 2)
+    arm(False)
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------- spitter
@@ -541,7 +675,7 @@ def gullet(c, ph, pulse, walking, fr):
         c.rect(f[0] - 3, f[1], f[0] - 1, f[1], P.rgb('0a0610'))
 
 
-KINDS = {'standard': husk, 'crawler': ooze, 'flyer': fuzz, 'big': bulk, 'longarm': reach, 'spitter': gullet}
+KINDS = {'standard': husk, 'crawler': ooze, 'flyer': fuzz, 'big': bulk, 'longarm': stretch, 'spitter': gullet}
 
 
 def frames(name, kind):
@@ -582,19 +716,26 @@ from PIL import Image, ImageDraw
 # (watched in the game: the louse at 2.0 was 130 px long, the reach at 1.5 filled the corridor's height; the fuzz at 1.9 was 74 x 53 px (87 x 74 screaming) and "dominated the screen" — owner 2026-12-03: "the flying enemy is crazy big. I think
 # reduce the size by half": 0.97 is half, with the cell's height kept EVEN (56) so its centred sprite sits on whole pixels. Nothing else changes with it: the scene keeps its sprite at the origin and EnemyFeet lifts the drawn feet to the player's line
 # by measurement, so the hover's `_h` is still the air under the body.)
-SCALE = {'standard': 2.0, 'crawler': 1.9, 'flyer': 0.97, 'big': 2.0, 'longarm': 1.25, 'spitter': 2.0}
+SCALE = {'standard': 2.0, 'crawler': 1.9, 'flyer': 0.97, 'big': 2.0, 'longarm': 2.0, 'spitter': 2.0}
 GOO = {'standard': ('b02840', '6a1028', '2a0612'), 'crawler': ('a83a4c', '5a1a28', '240810'), 'flyer': ('8a7c96', '4a3e58', '1a1026'), 'big': ('8a6a78', '4a3446', '24182c'),
-       'longarm': ('a05a5a', '6a2a30', '2a1014'), 'spitter': ('a4ff2a', '3ab81e', '167a2a')}
+       'longarm': ('8a2a34', '4c1218', '200608'), 'spitter': ('a4ff2a', '3ab81e', '167a2a')}
 ANIMS = (('Idle', 6, 6.0, True), ('Walk', 12, 9.0, True), ('Attack', 10, 12.0, True), ('Hit', 4, 8.0, True), ('Death', 12, 10.0, False), ('Dead_Dead', 1, 1.0, True))
+# PER-KIND FEEL (a kind only appears here if its drawing needs something the shared transforms below do not give it; every other kind takes the defaults, bit for bit):
+CANVAS_W = {'longarm': STR_CANVAS_W}                 # design columns of the drawn canvas where the shipped 46 are too narrow (the Stretched's strike reach, its raised arms)
+CANVAS_H = {'longarm': STR_CANVAS_H}                 # ...and design rows where the shipped 58 are too few (the raised arms stand above its head; the feet stay on the bottom row)
+CELL_WIDE = {'big': 1.7, 'longarm': 1.7}             # the cell's width as a multiple of its height (default 1.4): what the DEATH spreads to (the big's was clipped at 1.4; a 108 px figure falling backward needs more)
+ATTACK_FEEL = {'longarm': {'lunge': 0.4, 'squash': 0.0}}   # the attack's forward shift and its widen / squash, scaled: a tall thin figure does not lunge or squash like a blob - it lengthens, and the drawing already leans and swings
+HIT_FEEL = {'longarm': {'squash': 0.35, 'rock': 2.0}}      # the hit's squash and its rock about the feet, scaled: it is knocked back like a tall thing, not squashed like a blob
+DEATH_FEEL = {'longarm': {'dx': 5.0, 'sx': 0.12, 'sy': 0.25}}   # the death's backward slide, its widening and its compression (the default is 9, 0.25 and 0.45): a long body lies long
 OUT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'monsters'))
 
 
 @contextmanager
-def at_scale(k):
-    """Draw at scale `k` (the people's module and this one both read it)."""
+def at_scale(k, wd=None, ht=None):
+    """Draw at scale `k` (the people's module and this one both read it), on a canvas `wd` columns wide / `ht` rows tall (design px) where the shipped grid is too small."""
     global K
     old = (P.K, P.CW, P.CH, K)
-    P.K, P.CW, P.CH, K = k, int(P.W * k), int(P.H * k), k
+    P.K, P.CW, P.CH, K = k, int((P.W if wd is None else wd) * k), int((P.H if ht is None else ht) * k), k
     try:
         yield
     finally:
@@ -690,12 +831,12 @@ def _flyer_spin(i, place, pulse, k, ox, shift_px):
 def build(name):
     """-> (list of (anim, [images]) in sheet order, cell (w, h)) for one monster, centred on a wide cell."""
     k = SCALE[name]
-    with at_scale(k):
+    with at_scale(k, CANVAS_W.get(name), CANVAS_H.get(name)):
         base = {kind: [im for im, _ in frames(name, kind)] for kind in ('idle', 'walk')}
         cw, ch = P.CW, P.CH
         bs = [im.getbbox() for im in base['idle'] + base['walk']]
         cx = (min(b[0] for b in bs) + max(b[2] for b in bs)) / 2.0
-        wide = int(ch * (1.7 if name == 'big' else 1.4)) // 2 * 2         # (the big's death spreads wider than the others': it was clipped at the cell edge)
+        wide = int(ch * CELL_WIDE.get(name, 1.4)) // 2 * 2                 # (the big's death spreads wider than the others': it was clipped at the cell edge)
         ox = int(round(wide / 2.0 - cx))
         foot = (wide / 2.0, ch - 1.0)
 
@@ -724,13 +865,20 @@ def build(name):
             HD.grade(c.im, name)
             P._outline(c, (26, 14, 34), 0.8)
             HD.rim(c.im, name)
-            attack.append(_xform(place(c.im), foot, dx=shifts[i] * k, sx=sqs[i][0], sy=sqs[i][1]))
+            fe = ATTACK_FEEL.get(name)
+            if fe is None:
+                attack.append(_xform(place(c.im), foot, dx=shifts[i] * k, sx=sqs[i][0], sy=sqs[i][1]))
+            else:
+                attack.append(_xform(place(c.im), foot, dx=shifts[i] * k * fe['lunge'], sx=1.0 + (sqs[i][0] - 1.0) * fe['squash'], sy=1.0 + (sqs[i][1] - 1.0) * fe['squash']))
         # the hit: thrown back, squashed, flashing white, then it rights itself
         hit = []
         for i, (dx, sy, fl) in enumerate(((-3.0, 0.90, 0.55), (-5.0, 0.84, 0.32), (-3.0, 0.92, 0.10), (-1.0, 0.97, 0.0))):
             src = idle[(i + 1) % 6]
-            hit.append(_flash(_xform(src, foot, dx=dx * k, sx=1.0 + (1.0 - sy) * 0.6, sy=sy, rot=-4.0 * (1.0 - i / 3.0)), fl) if fl else
-                       _xform(src, foot, dx=dx * k, sy=sy, rot=-2.0))
+            rock = 1.0
+            if name in HIT_FEEL:
+                sy, rock = 1.0 - (1.0 - sy) * HIT_FEEL[name]['squash'], HIT_FEEL[name]['rock']
+            hit.append(_flash(_xform(src, foot, dx=dx * k, sx=1.0 + (1.0 - sy) * 0.6, sy=sy, rot=-4.0 * (1.0 - i / 3.0) * rock), fl) if fl else
+                       _xform(src, foot, dx=dx * k, sy=sy, rot=-2.0 * rock))
         # the death: it rocks, goes over backward, hits the floor, and what is in it comes out
         death = []
         for i in range(12):
@@ -750,10 +898,9 @@ def build(name):
                     flipped = flipped.resize((flipped.width, max(2, int(flipped.height * (1.0 - 0.35 * u)))), Image.NEAREST)
                     body = Image.new('RGBA', (wide, ch), (0, 0, 0, 0))
                     body.alpha_composite(flipped, (bb[0], ch - flipped.height))
-            elif name == 'longarm':                                                    # it has no body to fall: its arms give way and it folds up where it stood
-                body = _xform(src, foot, dx=-3.0 * k * e, sx=1.0 + 0.9 * e, sy=1.0 - 0.8 * e * e, rot=-8.0 * e)
             else:
-                body = _xform(src, foot, dx=-9.0 * k * e, sx=1.0 + 0.25 * e, sy=1.0 - 0.45 * e * e, rot=-84.0 * e)
+                df = DEATH_FEEL.get(name, {'dx': 9.0, 'sx': 0.25, 'sy': 0.45})
+                body = _xform(src, foot, dx=-df['dx'] * k * e, sx=1.0 + df['sx'] * e, sy=1.0 - df['sy'] * e * e, rot=-84.0 * e)
             if i == 0:
                 body = _flash(body, 0.35)
             out = Image.new('RGBA', (wide, ch), (0, 0, 0, 0))

@@ -18,7 +18,7 @@ extends Node
 #   a:<action>       tap an input action (interact, attack, push, move_up ...)
 #   hold:<action>:<n> hold an action for n frames (screenshots every 10)
 #   x:<px>           teleport the player to x (keeping its current floor line)
-#   chaser:<dx>[:clear]  a standard enemy <dx> px from the player (negative = left), already chasing it (look at a chase / the stairs it follows through); `clear` sends every other enemy away first
+#   chaser:<dx>[:clear][:<kind>]  an enemy <dx> px from the player (negative = left; a standard unless a kind is named: crawler, big, longarm, spitter), already chasing it (look at a chase / the stairs it follows through); `clear` sends every other enemy away first
 #   near:<anchor>    stand the player beside that scavenge node (in reach of it)
 #   go:<px>          walk the player to x (click-to-move target) and wait until arrived
 #   floor:<n> run:<n> set WorldState.current_floor / current_run
@@ -134,15 +134,19 @@ func _do(step: String) -> void:
 			# `clear` first sends every other enemy of the scene away (so nothing else crowds the picture or holds a stairwell shut)
 			var pl = _player()
 			var scn = get_tree().current_scene
-			if p.size() > 2 and p[2] == "clear":
-				for other in get_tree().get_nodes_in_group("zombie"):
-					other.queue_free()
-				await _frames(2)
+			var kind := "standard"                  # chaser:<dx>[:clear][:<kind>] — any of standard / crawler / big / longarm / spitter (their spawn origins as building_floors places them)
+			for extra in p.slice(2):
+				if extra == "clear":
+					for other in get_tree().get_nodes_in_group("zombie"):
+						other.queue_free()
+					await _frames(2)
+				elif ["standard", "crawler", "big", "longarm", "spitter"].has(extra):
+					kind = extra
 			if pl != null and scn != null:
-				var z = load("res://scenes/enemy_zombie_standard.tscn").instantiate()
+				var z = load("res://scenes/enemy_zombie_%s.tscn" % kind).instantiate()
 				z.spawn_key = "capture:chaser"
 				scn.add_child(z)
-				z.global_position = Vector2(pl.global_position.x + float(p[1]), 370.0)
+				z.global_position = Vector2(pl.global_position.x + float(p[1]), 370.0 if kind == "standard" else 374.0)
 				z.alert_timer = 99999.0
 				z.state = "chase"
 			await _frames(2)

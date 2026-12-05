@@ -186,7 +186,7 @@ The original GDD described one zombie and "other types introduced later". Now:
 | Standard | Slow, pressure in groups. |
 | Big | Heavy; cannot be stunned; passable after a push. Corridor bosses (runs 2–3) are tougher Bigs that drop fat loot. |
 | Crawler | Low, slow, fragile, double damage; **pounces**; "crawler nests" cling to walls/ceilings and drop. |
-| Long Arm | Reach threat. |
+| Long Arm | Reach threat. **The Stretched** (round 50s, placeholder art; the owner's pick): a pale, hairless, wet, baby-faced thing pulled gaunt and far too tall, with a chopping two-armed strike. Look: `docs/ENEMY_MOVEMENT.md`. |
 | Spitter | Ranged, **kites**; crouching dodges the spit. |
 
 - **Mix, not density:** per-(floor band × run) tables; the infestation **migrates upward** over the arc; LOW floors =

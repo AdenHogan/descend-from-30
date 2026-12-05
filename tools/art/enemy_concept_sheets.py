@@ -129,7 +129,7 @@ def roster(out_path, z=2):
     joe = Image.open(R + 'assets/players/joe_v2/idle.png').convert('RGBA').crop((0, 0, 108, 108))
     keep = [('JOE', joe), ('STANDARD', frame('standard', 'Idle', 0)), ('CRAWLER', frame('crawler', 'Idle', 0)), ('THE DEEP', frame('big', 'Idle', 0))]
     rows = [
-        ('NOW', 'as shipped', [('FLYER', frame('flyer', 'Idle', 0)), ('SPITTER', frame('spitter', 'Idle', 0)), ('LONG-ARM', frame('longarm', 'Idle', 0))]),
+        ('NOW', 'as shipped', [('FLYER', frame('flyer', 'Idle', 0)), ('SPITTER', frame('spitter', 'Idle', 0)), ('STRETCHED (now)', frame('longarm', 'Idle', 0))]),
         ('OPTION A', 'Swarm / Gullet / One Arm', [('SWARM', idle_of(prefix='FLYER A')), ('GULLET', idle_of(prefix='SPITTER A')), ('ONE ARM', idle_of(prefix='LONGARM A'))]),
         ('OPTION B', 'Leech / Swallowed / Stretched', [('LEECH', idle_of(prefix='FLYER B')), ('SWALLOWED', idle_of(prefix='SPITTER B')), ('STRETCHED', idle_of(prefix='LONGARM B'))]),
     ]
@@ -167,7 +167,7 @@ def roster(out_path, z=2):
 
 def silhouettes(out_path, z=2):
     items = [('STANDARD', frame('standard', 'Idle', 0)), ('CRAWLER', frame('crawler', 'Idle', 0)), ('THE DEEP', frame('big', 'Idle', 0)),
-             ('FLYER now', frame('flyer', 'Idle', 0)), ('SPITTER now', frame('spitter', 'Idle', 0)), ('LONG-ARM now', frame('longarm', 'Idle', 0)),
+             ('FLYER now', frame('flyer', 'Idle', 0)), ('SPITTER now', frame('spitter', 'Idle', 0)), ('STRETCHED (now)', frame('longarm', 'Idle', 0)),
              ('SWARM', idle_of(prefix='FLYER A')), ('GULLET', idle_of(prefix='SPITTER A')), ('ONE ARM', idle_of(prefix='LONGARM A')),
              ('LEECH', idle_of(prefix='FLYER B')), ('SWALLOWED', idle_of(prefix='SPITTER B')), ('STRETCHED', idle_of(prefix='LONGARM B'))]
     cut = []
@@ -218,10 +218,9 @@ if __name__ == '__main__':
         ('A   THE GULLET', 'a stooped figure with a huge see-through throat. You watch the acid climb it before the spit.', concept_cells('SPITTER A')),
         ('B   THE SWALLOWED', 'a bloated glassy sack on stumpy legs. Something that used to be a person is half-dissolved inside it, still screaming.', concept_cells('SPITTER B')),
     ], 2, OUT + 'concept_spitter.png', foot(2))
-    section('LONG-ARM  -  three ways', [
-        ('NOW', 'the shipped one: an olive tripod on four long arms.', shipped_cells('longarm')),
-        ('A   ONE ARM', 'short and wasted, with one enormous arm that is plainly somebody else\'s: stitched on, raw red, a spade of bone for a hand.', concept_cells('LONGARM A')),
-        ('B   THE STRETCHED', 'a person pulled far too tall: a long neck, a small screaming head, arms to the floor, clothes now far too short.', concept_cells('LONGARM B')),
-    ], 2, OUT + 'concept_longarm.png', foot(2, ' Both options are bigger than the shipped long-arm (the Stretched stands about 108 px: Joe is 80).'))
+    section('LONG-ARM  -  the Stretched, chosen', [
+        ('NOW', 'THE STRETCHED, the shipped long-arm since round 50s: a pale, wet, hairless, baby-faced thing pulled gaunt and far too tall - a long neck, ribs under thin skin, claws that hang to the floor.', shipped_cells('longarm')),
+        ('REJECTED   ONE ARM', 'short and wasted, with one enormous arm that is plainly somebody else\'s: stitched on, raw red, a spade of bone for a hand.', concept_cells('LONGARM A')),
+    ], 2, OUT + 'concept_longarm.png', foot(2, ' The Stretched stands about 107 px: Joe is 80.'))
     roster(OUT + 'concept_cast.png')
     silhouettes(OUT + 'concept_silhouettes.png')
