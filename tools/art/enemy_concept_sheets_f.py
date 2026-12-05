@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""The concept sheets, part 6 (see enemy_concepts_f.py): THE SPITTER, round five - a plant bulb, rooted (big) and on spider legs (small) - against the shipped one, the colour change, the burst's arc
+"""The concept sheets, part 6 (see enemy_concepts_f.py): THE SPITTER, round five - the plant: THE BULB, rooted (big), and THE POD, on spider legs (small) - against the shipped one, the colour change, the burst's arc
 against the corridor, and the whole cast at one scale with them in it.
 
     python3 tools/art/enemy_concept_sheets_f.py OUT_DIR [bulb|flush|burst|cast|ab|gif|all]
         ->  concept_plant.png, concept_plant_flush.png, concept_plant_burst.png, concept_plant_cast.png, concept_plant_ab.png, plant_big.gif, plant_small.gif
 
-The design is the owner's pick of both: B (the pod: ivory husk, a closed bud) asleep, turning into A (the bulb: plum skin, green leaves, lit acid) when it fires ("combine A and B, when a bulb and pod fire
+The design is the owner's pick of both: B (ivory husk, a closed bud) asleep, turning into A (plum skin, green leaves, lit acid) when it fires ("combine A and B, when a bulb and pod fire
 at the enemy, have them change colour to the A model").  `ab` draws the two as first offered, for reference.
+Names (the owner, 2026-12-05): THE BULB is the big rooted one and THE POD the small walking one; 'A' and 'B' are the two first colourways.
 
 Round 50z (the owner's answers): the big one is rooted and CANNOT be passed or pushed; fire does double damage (and the big one has extra health); its burst is FOUR bigger globs of mucus that leave a green
 residue on the floor; both sizes stay ivory except when they attack; the small one's level glob leaves above a crouching player's head.
@@ -30,7 +31,7 @@ NOTE_BIG = ("Asleep: a garlic-like husk bulb, ivory streaked with wine, a closed
             "notices you; only when it ATTACKS does plum flood over the husk, the sheaths turn leaf green and the cracks light, before the bud splits and four heavy globs of mucus are lobbed up. Spent, it drains back.")
 NOTE_SMALL = ("The same plant on six longer woody legs, the roots it pulled from the floor dragging behind, the bud turned forward. Ivory while it walks. It rears back as the colour floods in, then the bud snaps "
               "level and ONE glob is spat straight ahead, over a crouching head.")
-AB_LABELS = {'bulb_big': 'A   THE BULB  -  big, rooted', 'bulb_small': 'A   THE BULB  -  small, walking', 'pod_big': 'B   THE POD  -  big, rooted', 'pod_small': 'B   THE POD  -  small, walking'}
+AB_LABELS = {'bulb_big': 'A   plum, open flower  -  big, rooted', 'bulb_small': 'A   plum, open flower  -  small, walking', 'pod_big': 'B   ivory husk, shut bud  -  big, rooted', 'pod_small': 'B   ivory husk, shut bud  -  small, walking'}
 AB_NOTES = {
     'bulb_big': "A bulb the colour of a bruise, rooted in the floor with its roots lifting the tiles, vines wound round it. It opens into a flower: green petals round a bowl of boiling acid. No face. "
                 "It swells and pulls its petals shut, then the crown flings open and four globs are lobbed up and out.",
@@ -116,8 +117,8 @@ def bulb_sheet(out):
                 'thin tail, nothing between the small one\'s legs, nothing pink, no pair of round dark marks. The glow in the bud is a post-pass of the preview (in the game, a small lamp like the Seam\'s).'
                 % ((sh[0], sh[1]) + sb + ss_ + (round(2 * 6.0 * K_s), round(2 * 3.4 * K_s), round(h1), round(h1 - rg), round(F.HEAD_CROUCH), round(F.HEAD_STAND), round(h0),
                                                   -round(xs[0]), -round(xs[1]), round(xs[2]), round(xs[3]), max(l[1] for l in land), round(max(l[2] for l in land)), CEIL, up_lo, up_hi)))
-        S1.section('SPITTER  -  round five (a plant: no face; a pod that turns bulb when it fires)',
-                   [('NOW', 'the shipped one: a spiked ball on spider legs with a hose for a mouth.', shipped), ('THE BULB  -  big, rooted', NOTE_BIG, cb), ('THE BULB  -  small, walking', NOTE_SMALL, cs_)], 2,
+        S1.section('SPITTER  -  round five (THE BULB and THE POD: a plant with no face, ivory until it attacks)',
+                   [('NOW', 'the shipped one: a spiked ball on spider legs with a hose for a mouth.', shipped), ('THE BULB  -  big, rooted', NOTE_BIG, cb), ('THE POD  -  small, walking', NOTE_SMALL, cs_)], 2,
                    os.path.join(out, 'concept_plant.png'), foot)
 
 
@@ -152,7 +153,7 @@ def flush_sheet(out_path):
     H = HEAD + sum(max(i.height for i in ims) + 2 * PAD + 22 for ims in strips)
     im = Image.new('RGBA', (W, H), S1.WALL)
     d = ImageDraw.Draw(im)
-    d.text((14, 10), 'THE COLOUR CHANGE  -  asleep as the pod, armed as the bulb', font=S1.F_B(20), fill=S1.HEAD)
+    d.text((14, 10), 'THE COLOUR CHANGE  -  an ivory husk until it attacks, plum with a lit flower when it does', font=S1.F_B(20), fill=S1.HEAD)
     d.text((14, 38), 'ivory until it attacks: the wind-up in six frames - asleep, then the plum floods in over the husk, the sheaths turn from dry olive to leaf green and the cracks light up; the last frame is the strike (spent: the colour holds, the bud is open)',
            font=S1.F_R(12), fill=S1.DIM)
     y = HEAD
@@ -258,7 +259,7 @@ def burst_sheet(out_path, z=2):
         h1 = (gy - ry) * K
         rg = 3.4 * K
         strike = F.render_f(fn, key, k, F.A_RELEASE, False, 0.25, 5, wd, ht, 0.0)
-        im, x0, floor_y = panel(760, -150, 'THE BULB, small  -  one level glob (the shipped spit: %d px/s, gone after %d px), over a crouching head' % (F.SPIT_SPEED, F.SPIT_RANGE),
+        im, x0, floor_y = panel(760, -150, 'THE POD  -  one level glob (the shipped spit: %d px/s, gone after %d px), over a crouching head' % (F.SPIT_SPEED, F.SPIT_RANGE),
                                 'it leaves the bud %d px above the floor and its lowest edge is %d px up; a crouching head reaches %d px, a standing one %d; one glob every 0.1 s, drawn at its real size' % (
                                     round(h1), round(h1 - rg), round(F.HEAD_CROUCH), round(F.HEAD_STAND)), z, ceil=False)
         d = ImageDraw.Draw(im)
@@ -293,13 +294,13 @@ def burst_sheet(out_path, z=2):
 def cast_sheet(out_path, z=2):
     """The cast as it stands (the Seam is the shipped flyer, the Stretched the shipped long-arm) with the plant on the end, asleep and armed."""
     joe = Image.open(S1.R + 'assets/players/joe_v2/idle.png').convert('RGBA').crop((0, 0, 108, 108))
-    items = [('JOE', joe, 0, False), ('STANDARD', S1.frame('standard', 'Idle', 0), 0, False), ('CRAWLER', S1.frame('crawler', 'Idle', 0), 0, False),
+    items = [('JOE', joe, 0, False), ('THE SERVANT', S1.frame('standard', 'Idle', 0), 0, False), ('THE BLOATED', S1.frame('crawler', 'Idle', 0), 0, False),
              ('THE DEEP', S1.frame('big', 'Idle', 0), 0, False), ('THE STRETCHED', S1.frame('longarm', 'Idle', 0), 0, False),
              ('SPITTER now', S1.frame('spitter', 'Idle', 0), 0, False), ('THE SEAM', S1.frame('flyer', 'Idle', 0), 30, False)]
     with armed(True):
         F.VINES[0] = False                                                                           # the wall vines are scenery: the cast shows the creature
         try:
-            for (p, lab) in ((BIG, 'BULB big'), (SMALL, 'BULB small')):
+            for (p, lab) in ((BIG, 'THE BULB'), (SMALL, 'THE POD')):
                 (nm, fn, key, k, wd, ht) = p
                 items.append((lab + ' (asleep)', F.render_f(fn, key, k, None, False, 0.0, 1, wd, ht), 0, True))
                 items.append((lab + ' (armed)', F.render_f(fn, key, k, -1.0, False, 0.25, 4, wd, ht), 0, True))

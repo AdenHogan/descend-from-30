@@ -65,7 +65,7 @@ def reach(key):
 def cast_sheet(out_path, z=2):
     """The cast as it stands (the Seam is the shipped flyer, the Stretched the shipped long-arm) with the two new cord creatures on the end."""
     joe = Image.open(S1.R + 'assets/players/joe_v2/idle.png').convert('RGBA').crop((0, 0, 108, 108))
-    items = [('JOE', joe, 0, False), ('STANDARD', S1.frame('standard', 'Idle', 0), 0, False), ('CRAWLER', S1.frame('crawler', 'Idle', 0), 0, False),
+    items = [('JOE', joe, 0, False), ('THE SERVANT', S1.frame('standard', 'Idle', 0), 0, False), ('THE BLOATED', S1.frame('crawler', 'Idle', 0), 0, False),
              ('THE DEEP', S1.frame('big', 'Idle', 0), 0, False), ('THE STRETCHED', S1.frame('longarm', 'Idle', 0), 0, False),
              ('SPITTER now', S1.frame('spitter', 'Idle', 0), 0, False), ('THE SEAM', S1.frame('flyer', 'Idle', 0), 30, False)]
     for (nm, fn, key, k, wd, ht) in E.TANGLES:

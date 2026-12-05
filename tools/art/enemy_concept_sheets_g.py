@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The concept sheets, part 7 (see enemy_concepts_g.py): THE KNOT AND BRAID - the two cord creatures of round 50w made one - against them and the shipped long-arm.
+"""The concept sheets, part 7 (see enemy_concepts_g.py): THE CHIMERA (the owner's name for it) - the Knot and the Braid, the two cord creatures of round 50w, made one - against them and the shipped long-arm.
 
     python3 tools/art/enemy_concept_sheets_g.py OUT_DIR [board|attack|cast|gif|all]   ->  concept_tangle_c.png, concept_tangle_c_attack.png, concept_tangle_c_cast.png, tangle_cross.gif
 
@@ -16,9 +16,9 @@ import enemy_concepts_e as E
 import enemy_concepts_g as G
 from PIL import Image, ImageDraw
 
-LABEL_C = 'C   KNOT AND BRAID'
+LABEL_C = 'C   THE CHIMERA'
 COLS = ('idle', 'walk', 'wind-up', 'strike   (C: the RED lash)', '(C: then the WHITE lash)')
-NOTE_C = ("The Knot's HEAP of fat oxblood coils with the Braid's ivory CABLE growing out of the middle of it (its strands wound round the same hot heart, a near coil lying over its base). NO CLAWS: every cord thins to a plain "
+NOTE_C = ("THE CHIMERA is the owner's name for the Knot and the Braid made one. The Knot's HEAP of fat oxblood coils with the Braid's ivory CABLE growing out of the middle of it (its strands wound round the same hot heart, a near coil lying over its base). NO CLAWS: every cord thins to a plain "
           "whip-point. Two lashes in order: both are cocked back for the wind-up, the RED tendril snaps out low and straight, and while it draws back the WHITE cable stretches forward and its longest whip comes over the top in an arc "
           "(the two shorter white ones trail behind it).")
 
@@ -96,13 +96,13 @@ def board(out):
             'The red lash is LOW and STRAIGHT, the white one comes OVER THE TOP: two heights, so a player has two different things to dodge. '
             'Open: the colours, the size and reach, whether the white should be the only whip that strikes (as drawn) or all three, and how long the gap between the two lashes is (no timing is set: the GIF just plays 90 ms a frame).'
             % ((sizes['now'][0], sizes['now'][1]) + sizes['knot'] + sizes['braid'] + sizes['c'] + (reach_at(G.A_RED), reach_at(G.A_WHITE))))
-    section_n('LONG-ARM  -  A the Knot, B the Braid, and C: the two made one', rows, 2, os.path.join(out, 'concept_tangle_c.png'), foot)
+    section_n('LONG-ARM  -  A the Knot, B the Braid, and C THE CHIMERA: the two made one', rows, 2, os.path.join(out, 'concept_tangle_c.png'), foot)
 
 
 def cast_sheet(out_path, z=2):
     """The cast as it stands (the Seam is the shipped flyer, the Stretched the shipped long-arm) with the three cord creatures on the end: A, B and C."""
     joe = Image.open(S1.R + 'assets/players/joe_v2/idle.png').convert('RGBA').crop((0, 0, 108, 108))
-    items = [('JOE', joe, 0, False), ('STANDARD', S1.frame('standard', 'Idle', 0), 0, False), ('CRAWLER', S1.frame('crawler', 'Idle', 0), 0, False),
+    items = [('JOE', joe, 0, False), ('THE SERVANT', S1.frame('standard', 'Idle', 0), 0, False), ('THE BLOATED', S1.frame('crawler', 'Idle', 0), 0, False),
              ('THE DEEP', S1.frame('big', 'Idle', 0), 0, False), ('THE STRETCHED', S1.frame('longarm', 'Idle', 0), 0, False),
              ('SPITTER now', S1.frame('spitter', 'Idle', 0), 0, False), ('THE SEAM', S1.frame('flyer', 'Idle', 0), 30, False)]
     for (nm, fn, key, k, wd, ht) in E.TANGLES + [G.CROSS]:
@@ -149,7 +149,7 @@ def attack_strip(out_path, z=2):
     H = 54 + rows_ * (ch + LABH + PAD) + 34
     out = Image.new('RGBA', (W, H), S1.WALL)
     d = ImageDraw.Draw(out)
-    d.text((14, 10), 'THE ATTACK IN ORDER  -  C, Knot and Braid: a RED tendril first, then a WHITE one', font=S1.F_B(20), fill=S1.HEAD)
+    d.text((14, 10), 'THE ATTACK IN ORDER  -  THE CHIMERA: a RED tendril first, then a WHITE one', font=S1.F_B(20), fill=S1.HEAD)
     for i, (label, im) in enumerate(cell):
         x = PAD + (i % COLS_) * (cw + PAD)
         y = 54 + (i // COLS_) * (ch + LABH + PAD)
