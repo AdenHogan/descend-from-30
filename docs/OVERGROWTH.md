@@ -80,3 +80,4 @@ piece. A proposal to steer (nothing built): **30-21 the Hotel** (normal life, da
 peeling, the first goo in the corners; an enemy variant to match), **12-6 the Green** (this overgrowth), **5-1 the Nest** (growth
 turning to flesh / goo; its own enemy variant). The corridor sections (hotel 21-29 / residential 11-20 / institutional 1-10) and the
 per-band enemy tables (`*_CHANCE` LOW/MID/HIGH) are the hooks.
+**The plant spitter (rounds 50x-50z; concept only, nothing wired) belongs to the growth, not to one band:** the big rooted ones only from floor 12 down, the small walking ones higher up too (rare at the top, commoner lower) - so its range is 12 -> 1, the Green AND the Nest; see `docs/ENEMY_MOVEMENT.md`.

@@ -8,6 +8,9 @@ against the corridor, and the whole cast at one scale with them in it.
 The design is the owner's pick of both: B (the pod: ivory husk, a closed bud) asleep, turning into A (the bulb: plum skin, green leaves, lit acid) when it fires ("combine A and B, when a bulb and pod fire
 at the enemy, have them change colour to the A model").  `ab` draws the two as first offered, for reference.
 
+Round 50z (the owner's answers): the big one is rooted and CANNOT be passed or pushed; fire does double damage (and the big one has extra health); its burst is FOUR bigger globs of mucus that leave a green
+residue on the floor; both sizes stay ivory except when they attack; the small one's level glob leaves above a crouching player's head.
+
 A PREVIEW ONLY: nothing the sheets show is wired into the game.  The GIFs are the point of the round, as the colour change, the burst and the turn to face forward are movements a still cannot show.
 """
 import contextlib
@@ -23,10 +26,10 @@ from PIL import Image, ImageDraw
 S1.POSE_LABELS = ('idle (asleep)', 'alert (big) / walking (small)', 'wind-up (armed)', 'strike (the burst / the spit)')
 BY = dict((p[0], p) for p in F.PLANTS)
 BIG, SMALL = BY['pod_big'], BY['pod_small']                                                          # the combined design is drawn by the pod's functions with F.ARM on
-NOTE_BIG = ("Asleep: a garlic-like husk bulb, ivory streaked with wine, a closed bud of dry olive sheaths on top, cracks dark, vines and roots over the floor it has lifted. No face. It notices you and starts to "
-            "flush; winding up, plum floods over the husk, the sheaths turn leaf green and the cracks light; then the bud splits open and six globs are lobbed up. Spent, it drains back.")
-NOTE_SMALL = ("The same plant on six woody legs, the roots it pulled from the floor dragging behind, the bud turned forward. It rears back as the colour floods in, then the bud snaps level and ONE glob "
-              "is spat straight ahead.")
+NOTE_BIG = ("Asleep: a garlic-like husk bulb, ivory streaked with wine, a closed bud of dry olive sheaths on top, cracks dark, vines and roots over the floor it has lifted. No face. It stays ivory when it "
+            "notices you; only when it ATTACKS does plum flood over the husk, the sheaths turn leaf green and the cracks light, before the bud splits and four heavy globs of mucus are lobbed up. Spent, it drains back.")
+NOTE_SMALL = ("The same plant on six longer woody legs, the roots it pulled from the floor dragging behind, the bud turned forward. Ivory while it walks. It rears back as the colour floods in, then the bud snaps "
+              "level and ONE glob is spat straight ahead, over a crouching head.")
 AB_LABELS = {'bulb_big': 'A   THE BULB  -  big, rooted', 'bulb_small': 'A   THE BULB  -  small, walking', 'pod_big': 'B   THE POD  -  big, rooted', 'pod_small': 'B   THE POD  -  small, walking'}
 AB_NOTES = {
     'bulb_big': "A bulb the colour of a bruise, rooted in the floor with its roots lifting the tiles, vines wound round it. It opens into a flower: green petals round a bowl of boiling acid. No face. "
@@ -34,7 +37,7 @@ AB_NOTES = {
     'bulb_small': "The same bulb turned to face forward and perched on six woody legs, the roots it pulled from the floor dragging behind. The flower is on its front. It rears back, then the crown snaps level "
                   "and ONE glob is spat straight ahead.",
     'pod_big': "A garlic-like bulb: ivory husk streaked with wine, peeling and splitting, and a CLOSED BUD on top made of dry olive sheaths. Same vines and roots. It swells and the bud clenches; "
-               "then the bud splits wide open and six globs are lobbed up in a ring.",
+               "then the bud splits wide open and a ring of globs is lobbed up (first drawn as six acid balls; this picture shows today's four mucus globs).",
     'pod_small': "The same husk bulb on the same six legs, the bud turned forward. The bud clenches, the body rears back, the bud splits open towards you and ONE glob is spat level.",
 }
 
@@ -72,16 +75,15 @@ def body_size(p):
 
 
 def landing(p):
-    """Where each glob of the big plant lands, in px either side of its body centre, how long it is in the air and how high it peaks: the arc `scripts/thrown_can.gd` would fly (gravity 1.44 x 980)."""
+    """Where each glob of the big plant lands, in px either side of its body centre, how long it is in the air and how high it peaks: the arc `scripts/thrown_can.gd` would fly (gravity 1.44 x 980),
+    from the bud's mouth in the first strike frame."""
     (nm, fn, key, k, wd, ht) = p
-    F.render_f(fn, key, k, None, False, 0.0, 1, wd, ht)
-    x, y, gy, K, cx = F.RELEASE[key]
+    x, y, gy, K, cx = F.release_at(fn, key, k, wd, ht)
     h0 = (gy - y) * K
-    fan = F.FAN_A if key == 'bulb' else F.FAN_B
     out = []
-    for (vx, vy, r) in fan:
+    for (vx, vy, r) in F.FAN_B:
         t = (vy + math.sqrt(vy * vy + 2.0 * F.G_DESIGN * h0)) / F.G_DESIGN
-        out.append((vx * t, t, h0 + vy * vy / (2.0 * F.G_DESIGN)))
+        out.append(((x - cx) * K + vx * t, t, h0 + vy * vy / (2.0 * F.G_DESIGN)))
     return h0, out
 
 
@@ -91,27 +93,29 @@ def bulb_sheet(out):
         cb, cs_ = cells(BIG), cells(SMALL)
         sb, ss_ = body_size(BIG), body_size(SMALL)
         h0, land = landing(BIG)
-        up_lo = min(v[1] for v in F.FAN_B)
-        up_hi = max(v[1] for v in F.FAN_B)
+        _, ry, gy_s, K_s, _ = F.release_at(SMALL[1], SMALL[2], SMALL[3], SMALL[4], SMALL[5])
+        h1 = (gy_s - ry) * K_s
+        rg = 3.4 * K_s
         shipped = S1.shipped_cells('spitter')
         sh = idle_size(shipped)
-        lo, hi = min(l[0] for l in land), max(l[0] for l in land)
+        xs = sorted(l[0] for l in land)
+        up_lo = min(v[1] for v in F.FAN_B)
+        up_hi = max(v[1] for v in F.FAN_B)
         foot = ('NOW is the shipped spitter (with its own lunge and squash in the attack frames); the options are the drawn poses only. Unlit, one zoom (x2), so sizes are true to each other. Idle size in pixels '
                 '(width x height; Joe is 80 tall; the big one counted WITHOUT the wall vines behind it, which are scenery): shipped %d x %d, big %d x %d, small %d x %d. '
-                'This is your "combine A and B: when a bulb and pod fire, have them change colour to the A model": it sleeps as the POD (B - ivory husk, a closed bud of dry olive sheaths, the cracks dark) and when it '
-                'fires it becomes the BULB (A - plum skin, leaf-green sheaths, the cracks lit with acid). The colour floods in over the husk as it winds up, holds through the burst and drains back as the bud closes, so '
-                'it is a tell as well as a look: a plum bulb is a loaded one. In the game it would be baked into the wind-up frames, so no shader is needed; the colour-change sheet and the GIFs show it running. '
-                'Drawn from your notes ("don\'t give it a face"; "a larger plant bulb creature that is rooted into the ground that fires out in a quick burst upwards using the same physics as our bottles and cans"; '
-                '"the smaller one is the same design but perched on smaller spider like legs and turned around more so it can fire horizontally"): no eyes, no mouth, no head, nothing that faces you - a plant, with the '
-                'building\'s own vines and leaves (the greens are the Overgrowth palette in growth.py, so a vine on the thing and a vine on the wall are the same vine). As I read "can be gotten past and must be dealt '
-                'with": the big one is rooted and never moves, you can walk past it (as you can the spitter now), but the corridor around it is a hazard you have to cross or clear - a boss you kill or run the gauntlet '
-                'of, not a wall. Its six globs leave the bud %d px above the floor on the thrown can\'s own gravity and come down in a patch from %d px to its left to %d px to its right, after up to %.1f s in the air, so '
-                'the patch can be crossed between volleys. The can\'s own throw (600 up) would hit the corridor ceiling from that height, so the burst uses lower lobs (%d to %d up): see the arc diagram. The small one '
-                'keeps the shipped spit (one level glob, 260 px/s, gone after 360 px). Shape rules (CLAUDE.md, creatures): a bulb rounder and wider than the bud it carries, a bud that is a dome wider than it is tall when '
-                'shut and a wide flower when open (never one tube), no fluid ever drawn leaving a tip (the glob forms in the bud and is thrown as a separate ball), nothing between the small one\'s legs (the roots trail '
-                'from the BACK), nothing pink, no pair of round dark marks. The glow in the acid is a post-pass of the preview (in the game, a small lamp like the Seam\'s, so it shows itself in a dark corridor). '
-                'The size, the number of globs (four to six), the sleeping colour and the small one\'s legs are all open.'
-                % ((sh[0], sh[1]) + sb + ss_ + (round(h0), -round(lo), round(hi), max(l[1] for l in land), up_lo, up_hi)))
+                'YOUR ANSWERS, as drawn: (1) The big one CANNOT be passed or pushed: it is rooted and it blocks the corridor, so it has to be killed (a wired one needs a solid body across the whole walkable width and no push). '
+                '(2) Fire does double damage to both sizes and the big one has extra health on top (so a molotov is the answer to it: they would have to be found and made); nothing about fire is drawn yet. '
+                '(3) Four globs, bigger (about %d px across; the small one\'s glob is about %d), mucus rather than acid: lumpy and yellow-green, with bubbles, a dark fleck of clot, a wet highlight and a string or two hanging '
+                'from the underside. Where they come down they leave a heap of green gloop on the floor (see the burst sheet and the GIF; whether it hurts, or how long it stays, is open). '
+                '(4) Ivory when asleep, idle, alert or walking: the colour changes only when it attacks (the flush sheet shows it). (5) Size as you approved. '
+                '(6) Where it grows: the big ones only from floor 12 down; the small ones higher up, rarely, and more often the further down (nothing is wired; see ENEMY_MOVEMENT.md). '
+                '(7) The small one still spits one level glob (260 px/s, gone after 360 px) but it now stands taller on longer legs, so the glob leaves %d px above the floor and its lowest edge is %d px up: it clears a '
+                'crouching head (%d px) and takes a standing one (%d px). The big one\'s globs leave the bud %d px up on the thrown can\'s own gravity and come down in four heaps at -%d, -%d, +%d and +%d px from its centre, '
+                'after up to %.2f s in the air, the highest peaking %d px above the floor (the corridor\'s headroom is %d px); the lobs are %d to %d px/s up. '
+                'Shape rules (CLAUDE.md, creatures): no face, nothing that faces you, no tube ending in a cap, no fluid ever joins a glob to the bud (a string only grows once the glob is clear of it) and none trails behind as a single '
+                'thin tail, nothing between the small one\'s legs, nothing pink, no pair of round dark marks. The glow in the bud is a post-pass of the preview (in the game, a small lamp like the Seam\'s).'
+                % ((sh[0], sh[1]) + sb + ss_ + (round(2 * 6.0 * K_s), round(2 * 3.4 * K_s), round(h1), round(h1 - rg), round(F.HEAD_CROUCH), round(F.HEAD_STAND), round(h0),
+                                                  -round(xs[0]), -round(xs[1]), round(xs[2]), round(xs[3]), max(l[1] for l in land), round(max(l[2] for l in land)), CEIL, up_lo, up_hi)))
         S1.section('SPITTER  -  round five (a plant: no face; a pod that turns bulb when it fires)',
                    [('NOW', 'the shipped one: a spiked ball on spider legs with a hose for a mouth.', shipped), ('THE BULB  -  big, rooted', NOTE_BIG, cb), ('THE BULB  -  small, walking', NOTE_SMALL, cs_)], 2,
                    os.path.join(out, 'concept_plant.png'), foot)
@@ -149,7 +153,7 @@ def flush_sheet(out_path):
     im = Image.new('RGBA', (W, H), S1.WALL)
     d = ImageDraw.Draw(im)
     d.text((14, 10), 'THE COLOUR CHANGE  -  asleep as the pod, armed as the bulb', font=S1.F_B(20), fill=S1.HEAD)
-    d.text((14, 38), 'the wind-up in six frames: asleep, then the plum floods in over the husk, the sheaths turn from dry olive to leaf green and the cracks light up; the last frame is the strike (spent: the colour holds, the bud is open)',
+    d.text((14, 38), 'ivory until it attacks: the wind-up in six frames - asleep, then the plum floods in over the husk, the sheaths turn from dry olive to leaf green and the cracks light up; the last frame is the strike (spent: the colour holds, the bud is open)',
            font=S1.F_R(12), fill=S1.DIM)
     y = HEAD
     labels = ('asleep', 'wind-up 25%', 'wind-up 50%', 'wind-up 75%', 'wind-up 100%', 'strike')
@@ -210,52 +214,69 @@ def draw_arc(d, x0, floor_y, z, pts, col, r=2, every=1):
         d.ellipse([X - r, Y - r, X + r, Y + r], fill=col)
 
 
+def dashed(d, x0, x1, y, col, dash=10, gap=7, width=2):
+    x = x0
+    while x < x1:
+        d.line([x, y, min(x + dash, x1), y], fill=col, width=width)
+        x += dash + gap
+
+
 def burst_sheet(out_path, z=2):
-    """Where the big plant's globs fly, against the corridor's ceiling, with Joe for size and the can's own throw for comparison; and the small one's level spit."""
+    """Where the big plant's globs fly and where they land (the heaps they leave), against the corridor's ceiling, with Joe for size and the can's own throw for comparison; and the small one's level spit
+    against a crouching and a standing head."""
     joe = Image.open(S1.R + 'assets/players/joe_v2/idle.png').convert('RGBA').crop((0, 0, 108, 108))
     joe = joe.crop(S1.bbox(joe))
     panels = []
     with armed(True):
         (nm, fn, key, k, wd, ht) = BIG
         h0, land = landing(BIG)
-        x, y, gy, K, cx = F.RELEASE[key]
-        spent = F.render_f(fn, key, k, 1.0, False, 0.25, 5, wd, ht, 3.0)                              # the strike pose, its globs already landed (so the arcs are the globs)
-        sub = 'released %d px up; in the air %.2f to %.2f s; the highest lob peaks %d px above the floor (headroom %d px); lands %d px left to %d px right of the body' % (
-            round(h0), min(l[1] for l in land), max(l[1] for l in land), round(max(l[2] for l in land)), CEIL, -round(min(l[0] for l in land)), round(max(l[0] for l in land)))
-        im, x0, floor_y = panel(640, -320, 'THE BULB, big  -  the burst: a ring of six, lobbed up and out', sub, z)
+        rx, ry, gy, K, cx = F.release_at(fn, key, k, wd, ht)
+        spent = F.render_f(fn, key, k, 1.0, False, 0.25, 5, wd, ht, 3.0)                              # the strike pose, its globs long since landed: the heaps they left are in the picture
+        xs = sorted(l[0] for l in land)
+        sub = 'released %d px up; in the air %.2f to %.2f s; the highest peaks %d px above the floor (headroom %d px); the four heaps lie %d and %d px to the left of the body, %d and %d to the right' % (
+            round(h0), min(l[1] for l in land), max(l[1] for l in land), round(max(l[2] for l in land)), CEIL, -round(xs[0]), -round(xs[1]), round(xs[2]), round(xs[3]))
+        im, x0, floor_y = panel(760, -380, 'THE BULB, big  -  the burst: four heavy globs of mucus, lobbed up and out, and the residue they leave', sub, z)
         d = ImageDraw.Draw(im)
         im.alpha_composite(S1.up(spent, z), (int(x0 - cx * K * z), int(floor_y - gy * K * z)))
-        jx = x0 - 240 * z
+        jx = x0 - 290 * z
         im.alpha_composite(S1.up(joe, z), (int(jx - joe.width * z / 2), int(floor_y - joe.height * z)))
         d.text((jx - 40, floor_y + 6), 'JOE (80 px)', font=S1.F_B(12), fill=S1.INK)
         d.text((x0 - 24, floor_y + 6), 'the bulb', font=S1.F_B(12), fill=S1.HEAD)
-        can = [p for p in arc_pts(h0, CAN_SPEED, CAN_UP) if p[1] <= CEIL + 2]                        # a can's own throw from here: it would hit the ceiling
+        ox = (rx - cx) * K                                                                              # the bud's mouth is a hair off the body's centre
+        can = [(ox + p[0], p[1], p[2]) for p in arc_pts(h0, CAN_SPEED, CAN_UP) if p[1] <= CEIL + 2]   # a can's own throw from here: it would hit the ceiling
         draw_arc(d, x0, floor_y, z, can, (226, 220, 206, 255), r=2, every=3)
         d.text((im.width - 392, floor_y - CEIL * z + 24), "a can's own throw (600 up) would hit the ceiling", font=S1.F_R(11), fill=S1.DIM)
-        for (vx, vy, r) in F.FAN_B:                                                                  # the six lobs, on top of everything
-            pts = arc_pts(h0, vx, vy)
-            draw_arc(d, x0, floor_y, z, pts, (176, 255, 96, 255), r=2)
+        for (vx, vy, r) in F.FAN_B:                                                                      # the four lobs, on top of everything
+            pts = [(ox + p[0], p[1], p[2]) for p in arc_pts(h0, vx, vy)]
+            draw_arc(d, x0, floor_y, z, pts, (236, 246, 150, 255), r=2)
             xe = pts[-1][0]
-            d.line([x0 + xe * z - 7, floor_y - 1, x0 + xe * z + 7, floor_y - 1], fill=(176, 255, 96, 255), width=3)
+            d.line([x0 + xe * z - 7, floor_y - 1, x0 + xe * z + 7, floor_y - 1], fill=(236, 246, 150, 255), width=3)
         panels.append(im)
-        # the small one: one level glob, the shipped spit
+        # the small one: one level glob, the shipped spit, over a crouching head
         (nm, fn, key, k, wd, ht) = SMALL
-        strike = F.render_f(fn, key, k, 1.0, False, 0.25, 5, wd, ht, 0.0)
-        F.render_f(fn, key, k, None, False, 0.0, 1, wd, ht)
-        rx, ry, gy, K, cx = F.RELEASE[key]
+        rx, ry, gy, K, cx = F.release_at(fn, key, k, wd, ht)
         h1 = (gy - ry) * K
-        im, x0, floor_y = panel(760, -150, 'THE BULB, small  -  one glob, level (the shipped spit: 260 px/s, gone after 360 px)', 'it leaves the bud %d px above the floor; a dot every 0.1 s' % round(h1), z, ceil=False)
+        rg = 3.4 * K
+        strike = F.render_f(fn, key, k, F.A_RELEASE, False, 0.25, 5, wd, ht, 0.0)
+        im, x0, floor_y = panel(760, -150, 'THE BULB, small  -  one level glob (the shipped spit: %d px/s, gone after %d px), over a crouching head' % (F.SPIT_SPEED, F.SPIT_RANGE),
+                                'it leaves the bud %d px above the floor and its lowest edge is %d px up; a crouching head reaches %d px, a standing one %d; one glob every 0.1 s, drawn at its real size' % (
+                                    round(h1), round(h1 - rg), round(F.HEAD_CROUCH), round(F.HEAD_STAND)), z, ceil=False)
         d = ImageDraw.Draw(im)
         im.alpha_composite(S1.up(strike, z), (int(x0 - cx * K * z), int(floor_y - gy * K * z)))
         sx = x0 + (rx - cx) * K * z
-        for j in range(1, 14):
-            X, Y = sx + 26 * j * z, floor_y - h1 * z
-            d.ellipse([X - 3, Y - 3, X + 3, Y + 3], fill=(176, 255, 96, 255))
-        d.line([sx + 360 * z, floor_y - h1 * z - 16, sx + 360 * z, floor_y - h1 * z + 16], fill=S1.DIM, width=2)
-        d.text((sx + 360 * z - 112, floor_y - h1 * z - 34), '360 px: gone', font=S1.F_R(11), fill=S1.DIM)
         jx = x0 + 430 * z
+        for hh, lab in ((F.HEAD_STAND, 'standing head %d px' % round(F.HEAD_STAND)), (F.HEAD_CROUCH, 'crouching head %d px' % round(F.HEAD_CROUCH))):
+            dashed(d, sx + 20 * z, jx + 170 * z, floor_y - hh * z, (226, 220, 206, 255))
+            d.text((jx + 40 * z, floor_y - hh * z - 16), lab, font=S1.F_R(11), fill=S1.DIM)
+        for j in range(1, 14):
+            X, Y = sx + F.SPIT_SPEED * 0.1 * j * z, floor_y - h1 * z
+            d.ellipse([X - rg * z, Y - rg * z, X + rg * z, Y + rg * z], fill=(176, 255, 96, 255), outline=(12, 50, 14, 255), width=2)
+        d.line([sx + F.SPIT_RANGE * z, floor_y - h1 * z - rg * z - 16, sx + F.SPIT_RANGE * z, floor_y - h1 * z + rg * z + 16], fill=S1.DIM, width=2)
+        d.text((sx + F.SPIT_RANGE * z - 112, floor_y - h1 * z - rg * z - 34), '360 px: gone', font=S1.F_R(11), fill=S1.DIM)
         im.alpha_composite(S1.up(joe, z), (int(jx - joe.width * z / 2), int(floor_y - joe.height * z)))
-        d.text((jx - 40, floor_y + 6), 'JOE (80 px)', font=S1.F_B(12), fill=S1.INK)
+        d.rectangle([jx + 130 * z, floor_y - F.HEAD_CROUCH * z, jx + 160 * z, floor_y], outline=(226, 220, 206, 255), width=2)
+        d.text((jx - 40, floor_y + 6), 'JOE standing (80 px)', font=S1.F_B(12), fill=S1.INK)
+        d.text((jx + 124 * z, floor_y + 6), 'crouching', font=S1.F_B(12), fill=S1.INK)
         panels.append(im)
     W = max(p.width for p in panels)
     H = sum(p.height for p in panels) + 6 * (len(panels) - 1)
@@ -313,9 +334,12 @@ J0 = 8                                                                          
 DT = 0.075                                                                                         # seconds per attack frame (a GIF frame is 90 ms: the arc is a touch slow, which only helps it read)
 
 
+TAIL = 14                                                                                          # the big plant's idle frames after the strike: its heaps stay for the first of them, then fade so the loop can restart
+
+
 def sequence(p):
-    """One loop: 12 of idle (asleep, breathing), 12 of alert / walking (a first flush), then the attack - wind up (the colour floods in), hold, strike, the globs in flight and landing, the bud closing and
-    the colour draining - and a breath of idle."""
+    """One loop: 12 of idle (asleep, breathing), 12 of alert / walking (still ivory), then the attack - wind up (the colour floods in), hold, strike, the globs in flight and landing, the bud closing and the
+    colour draining - and a breath of idle (for the big plant, long enough to see the heaps it left, which then fade only so that the loop can restart: how long they stay in the game is open)."""
     (nm, fn, key, k, wd, ht) = p
     fr = []
     with armed(True):
@@ -324,9 +348,12 @@ def sequence(p):
         for i in range(12):
             fr.append(F.render_f(fn, key, k, None, True, i / 12.0, 1, wd, ht))
         for j, a in enumerate(A_SEQ):
-            fr.append(F.render_f(fn, key, k, a, False, 0.25, 2.0 + 0.5 * j, wd, ht, max(0.0, (j - J0) * DT)))
-        for i in range(4):
-            fr.append(F.render_f(fn, key, k, None, False, 0.0, i / 2.0, wd, ht))
+            fr.append(F.render_f(fn, key, k, a, False, 0.25, 2.0 + 0.5 * j, wd, ht, (j - J0) * DT if j >= J0 else None))
+        big = p is BIG
+        for i in range(TAIL if big else 4):
+            t_fl = (len(A_SEQ) - J0 + i) * DT if big else None
+            fade = 1.0 if i < TAIL - 6 else max(0.0, 1.0 - (i - (TAIL - 7)) / 6.0)
+            fr.append(F.render_f(fn, key, k, None, False, 0.0, i / 2.0, wd, ht, t_fl, None, fade))
     return fr
 
 

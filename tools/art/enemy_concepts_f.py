@@ -37,6 +37,7 @@ import random
 import sys
 
 import numpy as np
+from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import creatures as C
@@ -643,6 +644,8 @@ def chips(c, x, y, spread, n, seed, tone=SLAB):
 GLOBS = []                                                   # (x, y, radius, direction of travel, droplets) in design px: laid on the picture AFTER the grade, like the Tangle's sparks
 FLIGHT = [None]                                              # seconds since the globs left the plant (a preview harness sets it; the sheets' strike pose uses a default)
 G_DESIGN = 1411.0                                            # px / s^2: scripts/thrown_can.gd's GRAVITY_SCALE 1.44 x the engine's 980 (drawn px; divided by K where it is used)
+SPIT_SPEED, SPIT_RANGE = 260.0, 360.0                        # px/s and px: scripts/spit_projectile.gd's SPEED and MAX_DIST (the small one's level glob)
+HEAD_STAND, HEAD_CROUCH = 59.0, 43.0                         # px above the feet: scripts/player.gd's HEAD_HEIGHT_STAND / HEAD_HEIGHT_CROUCH
 
 
 RELEASE = {}                                                 # grade key -> (x, y, floor y, K, body centre x), design px: where the globs leave the plant (set by each drawing function as it is drawn; the arc diagram reads it)
@@ -675,10 +678,11 @@ def _ball(px, W, H, cx, cy, r, rim=(12, 50, 14, 255), glint=True):
             px[x, y] = col + (255,) if len(col) == 3 else col
 
 
-def lay_globs(im, k):
+def lay_globs(im, k, off=0.0):
     px = im.load()
     W, H = im.size
     for (x, y, r, ang, trail) in GLOBS:
+        x += off
         for j in range(trail, 0, -1):                                                 # droplets first: they are behind it
             d = r * (1.25 + 1.05 * j)
             _ball(px, W, H, (x - math.cos(ang) * d) * k, (y - math.sin(ang) * d) * k, max(1.0, r * (0.62 - 0.14 * j)) * k, glint=False)
@@ -691,6 +695,265 @@ def throw(origin, vx, vy, t, k):
     y = origin[1] - vy * t / k + 0.5 * G_DESIGN * t * t / k
     dvx, dvy = vx, -(vy - G_DESIGN * t)
     return x, y, math.atan2(dvy, dvx)
+
+
+def spit(origin, t, k):
+    """Where the small one's glob is `t` seconds after it left the bud: it flies LEVEL at the shipped spit's speed (scripts/spit_projectile.gd has no gravity), unlike the big one's lobs."""
+    return origin[0] + SPIT_SPEED * t / k, origin[1]
+
+
+# ------------------------------------------------------------------------------------------------------------------------------------------------ mucus and the residue it leaves (round 50z)
+# The owner (round 50z) of the big plant's globs: "bigger, mucusey and gross, and potentially leave a green residue on the floor".  A glob is a CLOT: a main ball with lumps round it and a fat lobe behind,
+# merged, darker in the middle and lit at its edges, with bubbles, a dark clot inside, a wet highlight and short drips hanging from its underside.  Coming down it is a puddle on the floor, which stays.
+# NO strand ever joins a glob to the bud, and none trails behind it as one thin tail (a round head and a thin tail reads as the wrong thing, CLAUDE.md rule 10): drips hang DOWN, short, and end in a bead.
+MUCUS = []             # (x, y, radius, seed, seconds in flight, how far it is from the bud 0..1) in design px: the big plant's globs in the air, laid AFTER the grade
+SPLATS = []            # (x, radius, seconds since it landed, seed) in design px: the residue a glob left on the floor
+FADE = [1.0]           # the residue's opacity (a GIF fades it out only so that its loop can restart; how long it stays in the game is open)
+ORIGIN = [None]        # (x, y) where the globs left the bud, design px in the plant's own canvas, fixed at the moment of release by a harness (the body recoils afterwards, the globs do not)
+PAD_X = {'pod': (60.0, 60.0), 'podw': (0.0, 150.0)}  # design px added (left, right) to a plant's canvas so its globs' flight (and the big one's puddles) are inside the picture
+MUCUS_PAL = pal2('9cbc30', '6a8a20', '3e5a12', 'cde65a', 'eef79a')                        # snot green: yellower and duller than the acid, so it reads as mucus
+M_RIM, M_SPEC, M_STAIN = (24, 46, 14), (255, 255, 232), (44, 66, 22)
+M_CLOT, M_CLOT_L = (88, 96, 30), (126, 128, 48)                                           # a dark clot inside it
+M_LIGHT = (0.55, -0.62, 0.56)                                                              # toward the light: up and to the right, as the shipped spit is lit (y grows downward)
+
+
+def _put(px, W, H, x, y, col, a=255):
+    """One pixel, laid over what is there (`a` below 255 blends)."""
+    if not (0 <= x < W and 0 <= y < H) or a <= 0:
+        return
+    col = tuple(col[:3])
+    if a >= 255:
+        px[x, y] = col + (255,)
+        return
+    r0, g0, b0, a0 = px[x, y]
+    fa = a / 255.0
+    fb = (a0 / 255.0) * (1.0 - fa)
+    na = fa + fb
+    px[x, y] = (int((col[0] * fa + r0 * fb) / na), int((col[1] * fa + g0 * fb) / na), int((col[2] * fa + b0 * fb) / na), int(na * 255))
+
+
+def _height(x, y, balls):
+    """A clot's height field: the sum of its balls' hemispheres (each (x, y, along, across, angle): an ellipsoid whose long axis lies along `angle`), so a lump merges into the main body with a soft neck."""
+    h = 0.0
+    for (bx, by, ra, rb, th) in balls:
+        dx, dy = x - bx, y - by
+        u = (dx * math.cos(th) + dy * math.sin(th)) / ra
+        v = (-dx * math.sin(th) + dy * math.cos(th)) / rb
+        q = u * u + v * v
+        if q < 1.0:
+            h += 0.5 * (ra + rb) * math.sqrt(1.0 - q)
+    return h
+
+
+def _glob_balls(cx, cy, r, seed, t):
+    """The balls of one clot (final px): a main body, four lumps of different sizes bunched on one side more than the other (a cauliflower, never an egg) and a heavy lump that hangs low.  They breathe a
+    little with `t`, so it wobbles as it flies."""
+    rnd = random.Random(seed * 131 + 7)
+    th0 = rnd.uniform(0.0, 6.28)
+    balls = [(cx, cy, 0.96 * r, 0.96 * r, 0.0)]
+    for i, (dist, rad, at) in enumerate(((0.84, 0.46, 0.0), (0.76, 0.38, 0.95), (0.90, 0.32, 2.1), (0.70, 0.28, 3.9))):
+        th = th0 + at + rnd.uniform(-0.3, 0.3) + 0.28 * math.sin(5.0 * t + i * 1.9 + seed)
+        rr = rad * r * (1.0 + 0.10 * math.sin(7.0 * t + i + seed))
+        balls.append((cx + math.cos(th) * dist * r, cy + math.sin(th) * dist * r, rr, rr, 0.0))
+    sag = 0.42 * r * (1.0 + 0.07 * math.sin(6.0 * t + seed))
+    balls.append((cx + 0.05 * r, cy + 0.70 * r, sag, sag, 0.0))
+    return balls
+
+
+def _bead(px, W, H, cx, cy, r):
+    """A small drop: a dark rim, the mucus green, a bright dot."""
+    for y in range(int(cy - r - 2), int(cy + r + 3)):
+        for x in range(int(cx - r - 2), int(cx + r + 3)):
+            d = math.hypot(x + 0.5 - cx, y + 0.5 - cy)
+            if d > r + 0.9:
+                continue
+            if d > r:
+                _put(px, W, H, x, y, M_RIM)
+                continue
+            lit = 0.62 * (x + 0.5 - cx) / max(r, 0.5) - 0.72 * (y + 0.5 - cy) / max(r, 0.5)
+            _put(px, W, H, x, y, MUCUS_PAL['ll'] if lit > 0.55 else (MUCUS_PAL['l'] if lit > 0.05 else (MUCUS_PAL['m'] if lit > -0.45 else MUCUS_PAL['d'])))
+
+
+def _mucus(px, W, H, cx, cy, r, seed, t, lead):
+    """One glob of mucus at (cx, cy), radius r (final px).  `lead` (0..1) is how far it has got from the bud: its strings grow with it, so none ever joins it to the bud."""
+    balls = _glob_balls(cx, cy, r, seed, t)
+    thr = 0.26 * r
+    x0, x1 = int(cx - 1.8 * r) - 1, int(cx + 1.8 * r) + 2
+    y0, y1 = int(cy - 1.6 * r) - 1, int(cy + 1.7 * r) + 2
+    hf = {}
+    for y in range(y0 - 1, y1 + 1):
+        for x in range(x0 - 1, x1 + 1):
+            hf[(x, y)] = _height(x + 0.5, y + 0.5, balls)
+    inside = set(p for p, h in hf.items() if h > thr)
+    rnd = random.Random(seed * 17 + 3)
+    bubbles = [(cx + 0.22 * r + 0.5 * math.sin(6.0 * t), cy + 0.34 * r + 0.5 * math.cos(5.0 * t), max(1.8, 0.19 * r)),
+               (cx - 0.40 * r + 0.5 * math.sin(5.0 * t + 1.0), cy - 0.30 * r + 0.5 * math.cos(6.0 * t + 1.0), max(1.3, 0.12 * r))]
+    flecks = [(cx + rnd.uniform(-0.55, -0.25) * r, cy + rnd.uniform(0.10, 0.40) * r, 0.24 * r), (cx + rnd.uniform(0.05, 0.40) * r, cy + rnd.uniform(-0.05, 0.12) * r, 0.14 * r)]      # dark flecks of clot, never in a row
+    order = ('dd', 'd', 'm', 'l', 'll')
+    for (x, y) in inside:
+        h = hf[(x, y)]
+        nx, ny = -(hf[(x + 1, y)] - hf[(x - 1, y)]) * 0.5, -(hf[(x, y + 1)] - hf[(x, y - 1)]) * 0.5
+        nl = math.sqrt(nx * nx + ny * ny + 1.0)
+        lit = (nx * M_LIGHT[0] + ny * M_LIGHT[1] + M_LIGHT[2]) / nl
+        i = 4 if lit >= 0.80 else (3 if lit >= 0.52 else (2 if lit >= 0.18 else (1 if lit >= -0.20 else 0)))
+        if h < 0.42 * r and lit < 0.15:                                                       # the thin edge on the shadow side: light comes through it
+            i = min(4, i + 1)
+        elif h > 0.80 * r and lit < 0.55:                                                      # the thick middle: murkier
+            i = max(0, i - 1)
+        col = MUCUS_PAL[order[i]]
+        px_, py_ = x + 0.5, y + 0.5
+        for (fx_, fy_, fr_) in flecks:
+            if math.hypot(px_ - fx_, py_ - fy_) <= fr_ * (1.0 + 0.3 * math.sin(3.0 * math.atan2(py_ - fy_, px_ - fx_) + seed)):
+                col = M_CLOT_L if lit > 0.25 else M_CLOT
+        for (bx, by, br) in bubbles:
+            d = math.hypot(px_ - bx, py_ - by)
+            if br - 1.0 <= d <= br:
+                col = MUCUS_PAL['ll'] if (px_ - bx) - (py_ - by) > 0 else MUCUS_PAL['dd']
+            elif d < br - 1.0:
+                col = MUCUS_PAL[order[min(4, i + 1)]]
+        for (sx, sy, sa, sb, sth) in ((cx + 0.32 * r, cy - 0.46 * r, 0.22 * r, 0.11 * r, 0.71), (cx + 0.58 * r, cy - 0.14 * r, 0.08 * r, 0.08 * r, 0.0)):
+            u = (px_ - sx) * math.cos(sth) + (py_ - sy) * math.sin(sth)
+            v = -(px_ - sx) * math.sin(sth) + (py_ - sy) * math.cos(sth)
+            if (u / max(sa, 0.6)) ** 2 + (v / max(sb, 0.6)) ** 2 <= 1.0:
+                col = M_SPEC
+        _put(px, W, H, x, y, col)
+    for (x, y) in inside:                                                                      # the dark rim, outside the body
+        for (dx, dy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if (x + dx, y + dy) not in inside:
+                _put(px, W, H, x + dx, y + dy, M_RIM)
+    for i, (off, ln, bead) in enumerate(((-0.34, 1.05, True), (0.30, 0.50, False))):          # two strings hanging from its underside, one long with a bead, one short: not a pair
+        L = ln * r * lead
+        if L < 2.0:
+            continue
+        xc = int(cx + off * r)
+        yb = None
+        for yy in range(int(cy), y1):
+            if (xc, yy) in inside:
+                yb = yy
+            elif yb is not None:
+                break
+        if yb is None:
+            continue
+        n = int(L)
+        for j in range(1, n + 1):
+            xj = xc + int(round(0.7 * math.sin(7.0 * t + j * 0.4 + i)))
+            _put(px, W, H, xj, yb + j, MUCUS_PAL['l'] if j % 3 == 0 else MUCUS_PAL['m'])
+            if bead and j > n - 3:                                                              # the drop swelling at its end
+                _put(px, W, H, xj + 1, yb + j, MUCUS_PAL['d'])
+                _put(px, W, H, xj - 1, yb + j, MUCUS_PAL['ll'] if j == n - 1 else MUCUS_PAL['l'])
+        if bead:
+            _put(px, W, H, xc + int(round(0.7 * math.sin(7.0 * t + (n + 1) * 0.4 + i))), yb + n + 1, M_RIM)
+
+
+def lay_mucus(im, k, off=0.0):
+    px = im.load()
+    W, H = im.size
+    for (x, y, r, seed, t, lead) in MUCUS:
+        _mucus(px, W, H, (x + off) * k, y * k, r * k, seed, t, lead)
+
+
+def _puddle(px, W, H, x0, fy, r, age, seed):
+    """The residue one glob left on the floor (final px; `fy` is the floor row): a stain, a flat wet film with two or three heaps of gloop on it (each lit on its top and its right, with a bright lip), bubbles
+    and a wet streak, drops on the floor round it, and, for the first third of a second, the drops it threw up as it landed.  It spreads in a tenth of a second and then stays."""
+    rnd = random.Random(seed * 53 + 11)
+    s = 0.30 + 0.70 * (1.0 - math.exp(-age / 0.055))
+    A, B = 2.3 * r * s, max(1.6, 0.22 * r * s)
+    cy = fy - B + 0.6
+    phi = rnd.uniform(0.0, 6.28)
+    a255 = int(255 * FADE[0])
+
+    def rho(u):
+        return 1.0 + 0.16 * math.sin(3.1 * math.pi * u + phi) + 0.09 * math.sin(7.3 * math.pi * u + 2.0 * phi) + 0.05 * math.sin(13.0 * math.pi * u)
+
+    for y in range(int(fy - 2.6 * B) - 1, int(fy) + 1):                                         # the stain it leaves under and round it
+        for x in range(int(x0 - 1.5 * A), int(x0 + 1.5 * A) + 1):
+            u, v = (x + 0.5 - x0) / (1.30 * A), (y + 0.5 - (fy - 0.9 * B)) / (1.9 * B)
+            q = u * u + v * v
+            if q <= 1.0:
+                _put(px, W, H, x, y, M_STAIN, int(130 * min(1.0, (1.0 - q) * 2.4) * FADE[0]))
+    body = {}                                                                                    # (x, y) -> (kind, a, b): the film (u, v) or a heap (t, depth)
+    top = {}
+    for y in range(int(cy - B) - 1, int(cy + B) + 2):
+        v = (y + 0.5 - cy) / B
+        if abs(v) > 1.0:
+            continue
+        w = math.sqrt(1.0 - v * v)
+        for x in range(int(x0 - 1.4 * A), int(x0 + 1.4 * A) + 1):
+            u = (x + 0.5 - x0) / A
+            if abs(u) <= rho(u) * w:
+                body[(x, y)] = ('f', u, v)
+                top[x] = min(top.get(x, y), y)
+    heaps = [(-0.46 + rnd.uniform(-0.08, 0.08), 0.24, 0.40), (0.02 + rnd.uniform(-0.08, 0.08), 0.32, 0.62), (0.50 + rnd.uniform(-0.08, 0.08), 0.22, 0.34)] if s > 0.55 else []
+    for (um, wm, hm) in heaps:
+        xm, half, hh = x0 + um * A, wm * A, hm * r * s * 0.9
+        for x in range(int(xm - half), int(xm + half) + 1):
+            t_ = (x + 0.5 - xm) / half
+            if abs(t_) >= 1.0 or x not in top:
+                continue
+            zs = hh * math.sqrt(1.0 - t_ * t_)
+            for y in range(int(top[x] - zs), top[x]):
+                body[(x, y)] = ('h', t_, ((y + 0.5) - (top[x] - zs)) / max(zs, 0.5))
+    bubbles = [(x0 + rnd.uniform(-0.7, 0.7) * A, fy - rnd.uniform(1.5, 1.5 + B), rnd.uniform(1.2, 1.6)) for _ in range(3)] if s > 0.7 else []
+    for (x, y), (kind, p1, p2) in body.items():
+        if kind == 'f':
+            col = MUCUS_PAL['ll'] if p2 < -0.62 else (MUCUS_PAL['l'] if p2 < -0.15 else (MUCUS_PAL['m'] if p2 < 0.42 else MUCUS_PAL['d']))
+            if abs(p1) > 0.80:
+                col = MUCUS_PAL['d'] if col == MUCUS_PAL['m'] else MUCUS_PAL['dd']
+        else:
+            lit = 0.60 * p1 - 0.80 * p2 + 0.45
+            col = MUCUS_PAL['ll'] if lit >= 0.72 else (MUCUS_PAL['l'] if lit >= 0.42 else (MUCUS_PAL['m'] if lit >= 0.0 else (MUCUS_PAL['d'] if lit >= -0.4 else MUCUS_PAL['dd'])))
+        for (bx, by, br) in bubbles:
+            d = math.hypot(x + 0.5 - bx, y + 0.5 - by)
+            if br - 1.0 <= d <= br:
+                col = MUCUS_PAL['ll'] if (x + 0.5 - bx) - (y + 0.5 - by) > 0 else MUCUS_PAL['dd']
+        _put(px, W, H, x, y, col, a255)
+    for (x, y) in body:                                                                          # the rim: dark round the sides and the near edge, a bright lip along every top edge
+        if (x, y - 1) not in body:
+            _put(px, W, H, x, y, MUCUS_PAL['ll'], a255)
+        for (dx, dy) in ((1, 0), (-1, 0), (0, 1)):
+            if (x + dx, y + dy) not in body and y + dy <= fy:
+                _put(px, W, H, x + dx, y + dy, M_RIM, a255)
+        if (x, y - 1) not in body:                                                               # and a dark line above the lip, so a heap stands out from the floor behind it
+            _put(px, W, H, x, y - 1, M_RIM, a255)
+    if heaps:
+        um, wm, hm = heaps[1]
+        xs = int(x0 + um * A + 0.15 * wm * A)
+        for dx in range(0, 3):
+            if (xs + dx, int(top.get(xs + dx, fy)) - 2) in body:
+                _put(px, W, H, xs + dx, int(top.get(xs + dx, fy)) - 2, M_SPEC, a255)
+    if s > 0.5:                                                                                  # drops that landed round it
+        for i in range(4):
+            sg = 1.0 if i % 2 else -1.0
+            xd = int(x0 + sg * A * rnd.uniform(1.18, 1.75))
+            for (dx, dy, tone) in ((-1, 0, M_RIM), (1, 0, M_RIM), (0, 0, MUCUS_PAL['m']), (0, -1, MUCUS_PAL['l']), (-1, -1, M_RIM), (1, -1, M_RIM), (0, -2, M_RIM)):
+                _put(px, W, H, xd + dx, int(fy) - 1 + dy, tone, a255)
+    if age < 0.40:                                                                               # the drops it threw up as it landed: low and wide, never a jet
+        for i in range(6):
+            sg = -1.0 if i % 2 == 0 else 1.0
+            vx = sg * (40.0 + 28.0 * ((seed + i * 3) % 5))
+            vy = 150.0 + 22.0 * ((seed * 2 + i * 5) % 6)
+            h = vy * age - 0.5 * G_DESIGN * age * age
+            if h > 0.4:
+                _bead(px, W, H, x0 + vx * age, fy - B - h, 1.0 + 0.2 * (i % 3))
+
+
+def lay_splats(im, k, off=0.0):
+    px = im.load()
+    W, H = im.size
+    for (x, r, age, seed) in SPLATS:
+        _puddle(px, W, H, (x + off) * k, H - 1.0, r * k, age, seed)
+
+
+def volley(origin, fan, k, gy, t_fl):
+    """The big plant's globs `t_fl` seconds after they left the bud (`origin`, design px): each is a clot of mucus in the air or, once it has come down, the puddle it left on the floor."""
+    h0 = (gy - origin[1]) * k
+    for i, (vx, vy, r_) in enumerate(fan):
+        t_land = (vy + math.sqrt(vy * vy + 2.0 * G_DESIGN * h0)) / G_DESIGN
+        if t_fl < t_land:
+            x, y, _ = throw(origin, vx, vy, t_fl, k)
+            MUCUS.append((x, y, r_, i + 1, t_fl, min(1.0, max(0.0, (math.hypot(x - origin[0], y - origin[1]) - 0.8 * r_) / (1.6 * r_)))))
+        else:
+            SPLATS.append((origin[0] + vx * t_land / k, r_, t_fl - t_land, i + 1))
 
 
 # ============================================================================================================================================================ A: THE BULB (big, rooted)
@@ -956,7 +1219,7 @@ def bulb_a_small(c, ph, pulse, walking, fr):
     RELEASE['bulbw'] = (frame['top'][0] + 3.0, frame['top'][1] - 1.0, gy, K, cx)
     if a is not None and a > 0:
         t_fl = FLIGHT[0] if FLIGHT[0] is not None else 0.14
-        x, y, ang_ = throw(RELEASE['bulbw'], 270.0, 0.0, t_fl, K)
+        x, y = spit(RELEASE['bulbw'], t_fl, K)
         glob(x, y, 3.4, 0.0, 2)
 
 
@@ -989,19 +1252,17 @@ ROOTS_B = (
     (2.35, -0.56, -44.0, 0.5, 8.0, 12.4, 1.4, True), (0.80, -0.54, 46.0, 0.5, 8.0, 12.0, 1.4, True), (1.45, -0.78, 18.0, 1.5, 3.0, 8.0, 1.2, True),
 )
 SLABS_B = ((-58.0, -5.0, 18.0, 10.0, -0.46), (44.0, -5.0, 18.0, 10.0, 0.42))
-FAN_B = tuple((125.0 * math.cos(th), 345.0 + 25.0 * math.sin(th * 2.3), r_) for th, r_ in ((0.30, 3.3), (1.20, 3.6), (2.25, 3.2), (3.35, 3.5), (4.30, 3.3), (5.30, 3.6)))   # a ring of six, up and out, drawn px / s
+FAN_B = ((-262.0, 300.0, 5.6), (-140.0, 395.0, 6.2), (136.0, 388.0, 6.0), (258.0, 306.0, 5.8))      # (vx, vy, radius in design px): FOUR heavy clots of mucus lobbed up and out, an outer flat one and an inner high one each side (drawn px / s)
 
 
 ARM = [True]                                                                          # False draws the husk bulb as first designed (B): never armed, always ivory
 
 
-def arm_of(a, wind, strike, walking):
-    """How far the bulb has turned from a husk (0) to the ARMED bulb (1): ivory to plum, the sheaths green, the cracks lit.  Alert it flushes a little; winding up it floods in; it holds through the spit
-    and fades back as the bud closes."""
-    if not ARM[0]:
+def arm_of(a, wind, strike):
+    """How far the bulb has turned from a husk (0) to the ARMED bulb (1): ivory to plum, the sheaths green, the cracks lit.  It is the ivory husk asleep, idle, alert AND walking (the owner, round 50z:
+    "sleeping, moving, idle, just not attack"); only an attack changes it - winding up it floods in, it holds through the spit and fades back as the bud closes."""
+    if not ARM[0] or a is None:
         return 0.0
-    if a is None:
-        return 0.35 if walking else 0.0
     if a < 0:
         return wind
     return min(1.0, strike / 0.4)
@@ -1015,12 +1276,12 @@ def b_state(ph, pulse, walking, fr):
         close = 1.0
         swell = 1.0 + 0.03 * sw
         squash = 1.0 + 0.012 * sw
-        if walking:
-            o = 0.40 + 0.08 * math.sin(6 * math.pi * ph + 1.0)
-            close = 0.75
-            swell = 1.05 + 0.025 * math.sin(4 * math.pi * ph)
-            squash = 0.985
-            fill = min(1.0, 0.82 + 0.10 * math.sin(4 * math.pi * ph))
+        if walking:                                                                                   # alert: still the ivory husk (cracks dark, no colour), the bud lifting a little and the belly breathing slowly
+            o = 0.30 + 0.04 * math.sin(6 * math.pi * ph + 1.0)
+            close = 0.92
+            swell = 1.04 + 0.02 * math.sin(4 * math.pi * ph)
+            squash = 0.99
+            fill = 0.52 + 0.06 * math.sin(4 * math.pi * ph)
     elif a < 0:
         o = lerp(0.25, 0.10, wind)
         close = 1.0
@@ -1121,7 +1382,7 @@ def husk_flaps(c, frame, wsc, t, only_near=True, tone=(HUSK_D, HUSK_D)):
 
 def pod_b_big(c, ph, pulse, walking, fr):
     a, t, wind, strike, o, close, swell, squash, fill = b_state(ph, pulse, walking, fr)
-    arm = arm_of(a, wind, strike, walking)
+    arm = arm_of(a, wind, strike)
     tones = arm_tones(arm)
     flush = (BULB_A, BULB_A2, 71, 1.01 - 2.02 * arm) if arm > 0.0 else None
     hk = mix_pal(HUSK_D, HUSK_A, arm)
@@ -1180,16 +1441,16 @@ def pod_b_big(c, ph, pulse, walking, fr):
     collar(True)
     roots(True)
     lamp(frame['top'][0], frame['top'][1] - 2.0, 40.0, 0.14 + 0.66 * fill)
-    RELEASE['pod'] = (frame['top'][0], frame['top'][1] - 3.0, gy, K, cx)
-    if a is not None and a > 0:
-        t_fl = FLIGHT[0] if FLIGHT[0] is not None else 0.20
-        for (vx, vy, r_) in FAN_B:
-            x, y, ang = throw(RELEASE['pod'], vx, vy, t_fl, K)
-            glob(x, y, r_, ang, 1)
+    rel = (frame['top'][0], frame['top'][1] - 3.0, gy, K, cx)
+    RELEASE['pod'] = rel
+    if FLIGHT[0] is not None or (a is not None and a > 0):
+        volley(ORIGIN[0] if ORIGIN[0] is not None else rel, FAN_B, K, gy, FLIGHT[0] if FLIGHT[0] is not None else 0.20)
 
 
 # ============================================================================================================================================================ B: THE POD (small, walking)
 U_BW = 0.50
+LIFT_BW = 29.5                                                                       # the body's height above the floor, design px (round 50z: it was 19.5; the spit now leaves ABOVE a crouching player's head)
+LEG_BW = (19.0, 22.0)                                                                # thigh and shin, design px (were 15.5 and 18.5: the legs grew with the body, so it is the same spider)
 TILT_BW = 0.60
 ANG_BW = (0.95, 0.60, 1.40)                                                          # the body's angle from upright: at rest, wound up (reared back), striking (the bud level)
 CLOSE_BEND_W = -1.3
@@ -1232,14 +1493,14 @@ def bw_state(ph, pulse, walking, fr):
 
 def pod_b_small(c, ph, pulse, walking, fr):
     a, t, wind, strike, ang, o, close, swell, rise, stride, fill, bob = bw_state(ph, pulse, walking, fr)
-    arm = arm_of(a, wind, strike, walking)
+    arm = arm_of(a, wind, strike)
     tones = arm_tones(arm)
     flush = (BULB_A, BULB_A2, 71, 1.01 - 2.02 * arm) if arm > 0.0 else None
     hk = mix_pal(HUSK_D, HUSK_A, arm)
     K = C.K
     gy = D.ground()
     cx = 46.0
-    cy = gy - 19.5 - rise - (0.9 * abs(math.sin(2 * math.pi * ph)) if walking and a is None else 0.45 * bob)
+    cy = gy - LIFT_BW - rise - (0.9 * abs(math.sin(2 * math.pi * ph)) if walking and a is None else 0.45 * bob)
     half = HALF_B * U_BW
     del LAMPS[:]
     frame = body_frame(cx, cy, ang, TILT_BW, half, PROF_BW, swell, 1.0, 0.05)
@@ -1251,7 +1512,7 @@ def pod_b_small(c, ph, pulse, walking, fr):
             hip = (cx + hx * 0.85, cy + 9.0)
             q = ph * 1.0 + grp * 0.5
             foot = stride_foot(q, cx + fx, stride, 6.0, gy) if stride else (cx + fx, gy)
-            woody_leg(c, hip, foot, 15.5, 18.5, far, w=3.2 if not far else 2.8, seed=i + 1)
+            woody_leg(c, hip, foot, LEG_BW[0], LEG_BW[1], far, w=3.2 if not far else 2.8, seed=i + 1)
 
     legs(True)
     legs(False)
@@ -1274,27 +1535,54 @@ def pod_b_small(c, ph, pulse, walking, fr):
     wrap_vine(c, frame, -0.80, 0.50, -0.9, 0.9, 1.8, t, 0.0, seed=14, leaf_gap=8.0, leaf_len=6.0, dead=0.25, thorn_gap=7.0)
     paint_bud(c, petals, ztop, True, tones)
     lamp(frame['top'][0], frame['top'][1], 20.0, 0.16 + 0.66 * fill)
-    RELEASE['podw'] = (frame['top'][0] + 3.0, frame['top'][1] - 1.0, gy, K, cx)
+    rel = (frame['top'][0] + 3.0, frame['top'][1] - 1.0, gy, K, cx)
+    RELEASE['podw'] = rel
     if a is not None and a > 0:
         t_fl = FLIGHT[0] if FLIGHT[0] is not None else 0.14
-        x, y, ang_ = throw(RELEASE['podw'], 270.0, 0.0, t_fl, K)
+        x, y = spit(ORIGIN[0] if ORIGIN[0] is not None else rel, t_fl, K)
         glob(x, y, 3.4, 0.0, 2)
 
 
 # ============================================================================================================================================================ the harness
-def render_f(fn, key, k, atk=None, walking=False, ph=0.0, fr=1, wd=150, ht=None, t_fl=None):
+A_RELEASE = 0.45                                             # the strike frame in which the globs leave the bud
+
+
+def release_at(fn, key, k, wd, ht):
+    """(x, y, floor y, K, body centre x), in the padded picture's design px, of the bud's mouth in the first strike frame: where every glob leaves, whichever frame of the strike is drawn (the body recoils
+    after the release, the globs do not)."""
+    render_f(fn, key, k, A_RELEASE, False, 0.25, 5, wd, ht, 0.0, (0.0, 0.0))
+    return RELEASE[key]
+
+
+def render_f(fn, key, k, atk=None, walking=False, ph=0.0, fr=1, wd=150, ht=None, t_fl=None, origin=None, fade=1.0):
+    """One picture of a plant.  `t_fl` is the seconds since its globs left the bud (None: the default instant of a strike pose), `origin` where they left it (design px, the plant's own canvas; left out,
+    it is the bud's mouth at the release, `release_at`) and `fade` the opacity of the residue.  A plant's picture is padded (PAD_X) for its globs' flight."""
+    if origin is None and key in PAD_X and ((atk is not None and atk > 0) or t_fl is not None):
+        rx, ry = release_at(fn, key, k, wd, ht)[:2]
+        origin = (rx - PAD_X[key][0], ry)
     C.CANVAS_W[key], C.CANVAS_H[key] = wd, ht
-    FLIGHT[0] = t_fl
+    FLIGHT[0], ORIGIN[0], FADE[0] = t_fl, origin, fade
     GROUND[0] = D.ground()
-    del LAMPS[:]
-    del GLOBS[:]
+    for lst in (LAMPS, GLOBS, MUCUS, SPLATS):
+        del lst[:]
     try:
         im = X.render(fn, key, k, atk, walking, ph, fr, wd)
         lay_lamps(im, k)
-        lay_globs(im, k)
+        pl, pr = PAD_X.get(key, (0.0, 0.0))
+        if pl or pr:
+            wide = Image.new('RGBA', (im.width + int(round(pl * k)) + int(round(pr * k)), im.height), (0, 0, 0, 0))
+            wide.paste(im, (int(round(pl * k)), 0))
+            im = wide
+            if key in RELEASE:
+                rx, ry, rgy, rk, rcx = RELEASE[key]
+                RELEASE[key] = (rx + pl, ry, rgy, rk, rcx + pl)
+        lay_globs(im, k, pl)
+        lay_mucus(im, k, pl)
+        lay_splats(im, k, pl)
         return im
     finally:
-        FLIGHT[0] = None
+        FLIGHT[0] = ORIGIN[0] = None
+        FADE[0] = 1.0
         GROUND[0] = None
 
 
