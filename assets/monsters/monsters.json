@@ -195,10 +195,10 @@
    ]
   },
   "cell": [
-   216,
-   128
+   364,
+   114
   ],
-  "feet_row": 127,
+  "feet_row": 113,
   "files": {
    "Attack": "res://assets/monsters/longarm/Attack.png",
    "Dead_Dead": "res://assets/monsters/longarm/Dead_Dead.png",
@@ -207,7 +207,7 @@
    "Idle": "res://assets/monsters/longarm/Idle.png",
    "Walk": "res://assets/monsters/longarm/Walk.png"
   },
-  "scale": 2.0
+  "scale": 1.4
  },
  "spitter": {
   "anims": {

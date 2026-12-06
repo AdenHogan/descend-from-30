@@ -13,7 +13,7 @@ blisters popping, pink almost flesh-like blobbiness, as it grimly grossly moves 
 | the **Deep** | large walker | `big` | wired |
 | the **Bloated** | crawler | `crawler` | wired |
 | the **Seam** | flyer | `flyer` | wired (round 50u) |
-| the **Chimera** | distance attacker: the Knot and the Braid made one (round 50y's C) | the `longarm` slot | concept only; the wired placeholder is still the Stretched |
+| the **Chimera** | distance attacker: the Knot and the Braid made one (round 50y's C) | the `longarm` slot | wired (round 51c) |
 | the **Pod** | plant walker (small, on legs) | the `spitter` slot | concept only (rounds 50x-50z) |
 | the **Bulb** | the larger plant (big, rooted) | a new kind | concept only (rounds 50x-50z) |
 
@@ -24,7 +24,7 @@ blisters popping, pink almost flesh-like blobbiness, as it grimly grossly moves 
 | crawler_half | `enemy_zombie_crawler_half.gd` | **the Bloated's half** - the same heap at 0.7 of its size (no face, a round toothed mouth that opens on the strike), two of them from every dead Bloated | the same hump, quicker (62 px/s, its Walk strip at 15 fps); a 0.5 s bite wind-up; a shorter coil and a faster leap; one hit kills it |
 | flyer | `enemy_zombie_flyer.gd` | **the Seam** (round 50u, BUILT v1; the owner's pick of the three concepts, theme *dimensional boundary failure*) — a heavy black drop with a rift of colour-cycling light down its middle; no limbs, no eyes, nothing orbiting it | hangs a little under head height, bobs, is kicked about by random twitches, lurches in surges; inside 190 px it stops and SHRIEKS (the rift parts, the rings spread), then LUNGES held wide open and bites where it lands; it is a real LIGHT (the stealth code reads it), the TORCH BEAM burns it, and it dies in the air and leaves a SLASH of light that burns for ~6 s; see below. Art: `tools/art/creatures_seam.py` |
 | big | `enemy_zombie_big.gd` | **the Deep** (the bulk) | heavy four-legged lumber |
-| longarm | `enemy_zombie_longarm.gd` | **the Chimera** is the owner's name for this slot (round 50y's C, concept only, NOT wired); the wired placeholder is still **the stretched** (round 50s; PLACEHOLDER art, the owner's brief: *a deformed human, nothing like the other three; pale and baby-faced, the Alien Resurrection Newborn as MOOD only*) — a pale, hairless, wet-skinned thing pulled gaunt and far too tall: a long neck, a big bald domed head with a human eye and a mouth too wide, ribs under thin skin, veins showing blue, two splits across the belly, a tail stub, clawed hands that hang to the floor; ~107 px against Joe's 80 | an ordinary shamble on a long stride (drawn stride 12 design px = `WALK_DESIGN_SPEED` 36); the strike is a chop — both arms rise over its head (the tell), the near one comes down and forward, the hand ending 69 px in front of it (`ATTACK_RANGE` 62). **Round 50w: the owner calls this art "not great" and asked for a body of twisting cord with pincers that reach (Edge of Tomorrow, Erebus); two concepts, the Knot (a heap of rope coils) and the Braid (a twisted cable that stretches), are drawn in `tools/art/enemy_concepts_e.py` (sheets: `tools/art/enemy_concept_sheets_e.py`), NOTHING wired and not picked. **Round 50y: the owner asked for the two combined, no claws, a red tendril striking first and then a white; C is drawn in `tools/art/enemy_concepts_g.py` (sheets: `tools/art/enemy_concept_sheets_g.py`): the Knot's heap with the Braid's cable growing out of it, every cord a plain taper, a LOW straight red lash (~110 px) and then a white one OVER THE TOP (~139 px), so a wired one needs a hurt zone at two heights.** If one is built, its strike is three cords lashing about 119 px (Knot) or 155 px (Braid) from the body against this one's 69, so `ATTACK_RANGE`, the hurt zone and the capsule all change, and its ember light is a lamp like the Seam's.** |
+| longarm | `enemy_zombie_longarm.gd` | **the Chimera** (round 51c, BUILT v1; the owner's pick of round 50y's concept C): a low heap of oxblood coils with a pale ribbed cable arched over it, no face, no eyes, no claws, every cord a plain taper; its whips already lie 131 px out when it idles. It REPLACED **the Stretched** (round 50s: a pale, gaunt, baby-faced thing pulled far too tall, a chopping two-armed strike, PLACEHOLDER art, ~107 px, `ATTACK_RANGE` 62; its drawing is still `stretch()` in `tools/art/creatures.py`, unused) | a slow crawl (24 px/s; the drawn stride is 10 design px = `WALK_DESIGN_SPEED` 21) that sees 190 px; from 151 px it begins its COMBO: the RED tendril lashes low and straight (lands 0.77 s in, reaches 151 px), then the WHITE one comes over the top in an arc (lands 1.09 s in, reaches 180 px), 1 damage each, then a 0.24 s pause while the lashes retract - see "The long-arm - the Chimera" below. The concepts it was made from: round 50w (the Knot and the Braid, `tools/art/enemy_concepts_e.py`) and round 50y (C, `tools/art/enemy_concepts_g.py`; sheets `tools/art/enemy_concept_sheets_e.py` / `_g.py`) |
 | spitter | `enemy_zombie_spitter.gd` | **the Pod** (the walker) and **the Bulb** (the big rooted one) are the owner's names for the plant that replaces it (rounds 50x-50z, concept only, NOT wired); the shipped one is the heap (the shipped art: a spiked ball on spider legs with a hose for a mouth). **Redesign pending (rounds 50t-50z, concept sheets only, NOTHING wired). Rounds 50x-50z are the current direction: a PLANT with no face, see "The spitter - the plant" below; what follows is the history.** Rejected so far: the Gullet (the first, the bloom, read as phallic; the Lantern and the Pouch "aren't great"), then the three reptiles of round 50t (the Basilisk, the Frill, the Gila: "too dinosaur like, and not very horror monster"; their code stays in `enemy_concepts_c.py`). **Round 50v, to the owner's brief "violent, otherworldly, and cruel", no animal at all (ALL THREE REJECTED in round 50w: "None of those options work"; the slot is open again):** **A the Weeper** (cruel: a hunched, bruise-coloured thing with a torn grin of small human teeth, its face eaten by its own acid; 57 x 60 px), **B the Ribjaw** (otherworldly: a drowned grey-blue person with no mouth and one human eye whose CHEST is the mouth, the ribs its teeth; 40 x 90, taller than Joe), **C the Dragger** (violent: half a person on two huge arms, ribs torn through the flank with the acid showing between them, the spine trailing; 128 x 61) against the shipped spitter's 78 x 78 (Joe is 80). On all three the acid is a LIGHT in the body that fills before it spits (in the game a small lamp, like the Seam's), thrown from an open jaw (B: an opened chest) in a lobbed arc. A wired one would need a new collision capsule and its own feet row. Art: `tools/art/enemy_concepts_d.py`; sheets: `tools/art/enemy_concept_sheets_d.py` | stands and spits (as shipped). The plant (rounds 50x-50z): the BIG one is rooted, never moves and can NOT be passed or pushed (it has to be killed); it lobs four mucus globs up and out that leave gloop on the floor; the SMALL one walks on six woody legs and spits one level glob above a crouching head |
 
 ## The flyer — the Seam (round 50u; BUILT v1, the LOOK and the FEEL seen in engine captures only)
@@ -70,6 +70,52 @@ and its light under 125 %.
   rounded dark-violet drop about as wide as it is tall (~29 x 40 px), nothing upright of one width ending in a cap or an opening, no pink anywhere (ice / lilac / mint light on dark violet), the rift is a jagged bolt of light and not a slit with
   lips, the shriek is a burst of arcs and rays round the mass, the death is a white orb that splits the drop into two dark wedges and scatters, the slash is a thin jagged crack of light. The one thing for the owner's eye: a 1-3 px dashed
   bead of light hangs under the drop's point in Idle / Walk (it was in the concept the owner chose).
+
+## The long-arm — the Chimera (round 51c; BUILT v1, the LOOK seen in engine captures, the FEEL unplayed)
+
+Owner, 2026-12-06, on the concept they had chosen (round 50y's C): "Wire it all yeah." The brief it answers (rounds 50w / 50y): a body of twisting sinew with no eyes and no mouth and NO CLAWS; the Knot and the Braid made one;
+a RED tendril strikes first and then a WHITE one. It replaced the Stretched in the `longarm` slot (the slot's script, scene, group and spawn rules are unchanged: `enemy_zombie_longarm.gd`, group "longarm", `LONGARM_CHANCE`).
+
+**What it is.** A low heap of oxblood coils (~60 px wide) with a pale ribbed cable arched over it (~70 px up), the cable ending in a splay of plain tapered cords; no face, no eyes, no claws. Two lashes come out of the
+heap, one after the other: a RED tendril that runs low and straight along the floor (quick), then the WHITE one, which rises behind the arch and comes over the top in an arc (slower, longer). At rest its whips already
+lie 131 px out along the floor. It is slow, so its threat is the reach: every swing of it lands from beyond a bat's length, and stepping back ONE step is not safe.
+
+| | the Chimera | notes |
+|---|---|---|
+| health | 5 (the Servant's 3 + 2) | a heap of cords; the Stretched was +1 |
+| speed | 24 px/s | the drawn stride is 10 design px = `WALK_DESIGN_SPEED` 21 (a Servant 40, the Deep 25, the player 150) |
+| sight | 190 px | as far as the white lash reaches, and a little further (a Servant 100) |
+| body | a capsule on the HEAP: radius 30, height 64 | the lashes are not solid; the player's melee is measured to the capsule's edge |
+| the combo begins | when the player is within 151 px (`RED_REACH`) | +8 px on floors 25 and below (the descent ramp, `_reach_bonus`), exactly like every other reach |
+| RED blow | lands 0.77 s into the combo, reaches 151 px | 1 damage (`ATTACK_DAMAGE`; 2 while it burns) |
+| WHITE blow | lands 1.09 s into the combo, reaches 180 px | 1 damage (2 while it burns) |
+| pause after | 0.24 s (`RECOVER_AFTER`) | the two retract frames play out with it standing still: the window a player who dodged both has to hit back in |
+| shove | from the contact reach (the heap's half-width + 13 + 7) | NOT the lashes' length: `strike_reach()` is overridden so the player cannot shove it from 150 px away |
+
+**What you see is what hits.** The reaches are the drawn tips: `RED_TIP` 144 px (Attack frame 4, measured from the heap's centre, which is the cell's centre and the node's origin) and `WHITE_TIP` 173 px (frame 7), plus the
+player's 13 px half-width, minus a 6 px overlap (the last few pixels of a tip are a hairline). The Attack strip's per-frame seconds are `ATTACK_SECS['longarm']` in `tools/art/creatures.py`
+(0.20, 0.20, 0.20, 0.05, 0.12, 0.10, 0.10, 0.12, 0.12, 0.12): frames 0-2 the wind-up (the lashes draw in, the arch rears and splays), 3-4 the red lash flies out and is at full length at 0.77 s, 5-7 the white lash lifts over and is at full
+length at 1.09 s, 8-9 retract (the 0.24 s pause). `tests/chimera_test` reads the tips and the seconds off the real strips and SpriteFrames, so redrawing the creature moves the numbers or fails the test, and
+`tools/art/anim_consistency.py` checks that frame 7 ends at 1.09 s.
+
+**The combo is one attack state.** The base's attack branch runs the whole 1.09 s (`ATTACK_WIND` = `WHITE_BLOW_AT`) and delivers the WHITE blow when it runs out (`_deliver_attack`); the RED blow lands on the way (`_physics_process`,
+checked BEFORE the base so a long frame still lands them in order). A hit that stops the attack stops the rest of the combo and the next combo starts afresh; a survivor in its reach takes ONE blow, at the end (the base's
+`deliver_ally_attack`), not two. A player standing between 151 and 180 px takes the white blow only; beyond 180 px, none. Backing off BEFORE the red lash lands, or rolling through it, is the answer; backing off one step after it is not.
+Crouching does not dodge either lash (the white one comes down at its far end, 37 px above the floor there; the red tip is 25 px up), so there is no ducking rule.
+
+**Art.** `tools/art/creatures.py` kind `chimera` (a lazy adapter to `enemy_concepts_g.cross_c`: the drawing stays in the concept module, one drawing per thing), `chimera_glow` (the embers' post-pass, the `GLOW` hook the Seam
+uses; the glow is BAKED into the strips - it is not a `PointLight2D`, so the stealth code does not read it as a light), grade `cross` (`tools/art/creatures_hd.py`), scale 1.4, cell 364 x 114 centred on the heap (`CHIMERA_CX`: the whips reach out of the
+right half and the strip is mirrored when it faces left), the spill's stride `SPILL_STRIDE` 10 (the concept's walk used 7: the heap slid). Strips: Idle 6, Walk 12, Attack 10, Hit 4, Death 12, Dead_Dead 1
+(`assets/monsters/longarm/`, `longarm_frames.tres`, `monsters.json`).
+
+**Tested.** `tests/chimera_test.tscn` (numbers against the real strips; both blows against a stub player; the shove in a real corridor; a live combo against the real player; backing off between the reaches and beyond the white
+tip; a hit mid-combo that must leave no stale blow), with a control for each guard. `enemy_variety_test` (the longarm's reach row), `crowd_push_test` (the shove reach), `enemy_cadence_test`, `breach_test`,
+`flat_follow_test` and the other suites that spawn a long-arm were run for the wiring (the log entry lists them).
+
+**Judgement calls for the owner** (every number is a first guess): two blows of 1 damage each (a combo that lands both costs 2); the 0.24 s pause rather than none; no crouch rule; speed 24 (it is slow on purpose); sight 190 px;
++2 health; the shove treated as a hand's length; the descent ramp's +8 reach applies to both lashes (on floor 12 the red reach is 159 px and the white 188 px).
+**Not done:** no balance re-measure (fight odds, `docs/NPC_BALANCE.md`, the descent bot: the reach is much longer than the Stretched's 62 px, so these numbers are STALE for the long-arm); no sound of its own (the standard's moan);
+a Chimera recorded dead is re-laid on re-entry as the standard husk (`CorpseSprite` has no long-arm body: the same as the Stretched and the Bloated); no `PointLight2D`.
 
 ## The spitter - the plant (rounds 50x-50z; CONCEPT ONLY, nothing wired)
 

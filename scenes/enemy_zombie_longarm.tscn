@@ -5,8 +5,8 @@
 [ext_resource type="SpriteFrames" path="res://assets/monsters/longarm_frames.tres" id="mon_frames_longarm"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_long"]
-radius = 14.0
-height = 104.0
+radius = 30.0
+height = 64.0
 
 [node name="CharacterBody2D" type="CharacterBody2D" groups=["zombie"]]
 script = ExtResource("1_long")
@@ -17,5 +17,5 @@ sprite_frames = ExtResource("mon_frames_longarm")
 animation = &"Idle"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-position = Vector2(0, -7)
+position = Vector2(0, 13)
 shape = SubResource("CapsuleShape2D_long")

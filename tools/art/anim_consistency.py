@@ -157,7 +157,7 @@ def main():
                 if worst > 40:
                     soft.append('face: %s %s: the face differs between frames by up to %.0f (it should be the same pixels each frame)' % (who, key, worst))
     # ---- the strike (enemies)
-    timers = {'standard': 0.8, 'longarm': 0.8, 'spitter': 0.8, 'crawler': 0.8, 'crawler_half': 0.5, 'big': 1.2}
+    timers = {'standard': 0.8, 'longarm': 0.77, 'spitter': 0.8, 'crawler': 0.8, 'crawler_half': 0.5, 'big': 1.2}
     for kind, want in timers.items():
         an = tres_anims(os.path.join(MO, kind + '_frames.tres')).get('Attack')
         if not an:
@@ -165,6 +165,10 @@ def main():
         t = sum(an['durs'][:5]) / an['speed']                               # the end of frame 4 (the strike frame), in seconds
         if abs(t - want) > 0.06:
             hard.append('strike: %s lands its blow at %.2f s in the script but the strike frame ends at %.2f s' % (kind, want, t))
+        if kind == 'longarm' and len(an['durs']) >= 8:                      # the Chimera's WHITE lash: the second blow, as frame 7 ends
+            t2 = sum(an['durs'][:8]) / an['speed']
+            if abs(t2 - 1.09) > 0.06:
+                hard.append('strike: longarm lands its second blow at 1.09 s in the script but the white lash\'s strike frame ends at %.2f s' % t2)
         if an['loop']:
             soft.append('strike: %s Attack loops (it should play once)' % kind)
     # ---- report

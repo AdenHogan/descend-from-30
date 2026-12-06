@@ -70,10 +70,10 @@ func _test_reach_matches_strike() -> void:
 	p.global_position = Vector2(600, 386)
 	WorldState.is_scavenge_mode = false
 	p.animated_sprite.flip_h = false
-	var la = _spawn(bf, LONGARM, 666.0)             # 66 away: inside its 62-reach strike (+ margin), far outside a plain 40 px shove
+	var la = _spawn(bf, LONGARM, 666.0)             # 66 away: the capsule's edge (radius 30) is 36 px off, inside a plain 40 px shove
 	await get_tree().physics_frame
 	la.set_physics_process(false)
-	check(la.strike_reach() >= 60.0, "a long-arm strikes from 60+ px (%.0f)" % la.strike_reach())
+	check(la.strike_reach() >= 50.0 and la.strike_reach() < 100.0, "a Chimera is shoved from its contact reach (%.0f), NOT from the 150 px its lashes strike from (round 51c: strike_reach is overridden)" % la.strike_reach())
 	check(p.push_target() == la, "…so the shove reaches it")
 	la.global_position.x = 740.0
 	check(p.push_target() == null, "a body far outside its own strike reach is still out of range")

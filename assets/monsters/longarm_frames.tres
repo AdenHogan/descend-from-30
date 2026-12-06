@@ -9,183 +9,183 @@
 
 [sub_resource type="AtlasTexture" id="a_longarm_Idle_0"]
 atlas = ExtResource("s_Idle")
-region = Rect2(0, 0, 216, 128)
+region = Rect2(0, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Idle_1"]
 atlas = ExtResource("s_Idle")
-region = Rect2(216, 0, 216, 128)
+region = Rect2(364, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Idle_2"]
 atlas = ExtResource("s_Idle")
-region = Rect2(432, 0, 216, 128)
+region = Rect2(728, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Idle_3"]
 atlas = ExtResource("s_Idle")
-region = Rect2(648, 0, 216, 128)
+region = Rect2(1092, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Idle_4"]
 atlas = ExtResource("s_Idle")
-region = Rect2(864, 0, 216, 128)
+region = Rect2(1456, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Idle_5"]
 atlas = ExtResource("s_Idle")
-region = Rect2(1080, 0, 216, 128)
+region = Rect2(1820, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Walk_0"]
 atlas = ExtResource("s_Walk")
-region = Rect2(0, 0, 216, 128)
+region = Rect2(0, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Walk_1"]
 atlas = ExtResource("s_Walk")
-region = Rect2(216, 0, 216, 128)
+region = Rect2(364, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Walk_2"]
 atlas = ExtResource("s_Walk")
-region = Rect2(432, 0, 216, 128)
+region = Rect2(728, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Walk_3"]
 atlas = ExtResource("s_Walk")
-region = Rect2(648, 0, 216, 128)
+region = Rect2(1092, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Walk_4"]
 atlas = ExtResource("s_Walk")
-region = Rect2(864, 0, 216, 128)
+region = Rect2(1456, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Walk_5"]
 atlas = ExtResource("s_Walk")
-region = Rect2(1080, 0, 216, 128)
+region = Rect2(1820, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Walk_6"]
 atlas = ExtResource("s_Walk")
-region = Rect2(1296, 0, 216, 128)
+region = Rect2(2184, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Walk_7"]
 atlas = ExtResource("s_Walk")
-region = Rect2(1512, 0, 216, 128)
+region = Rect2(2548, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Walk_8"]
 atlas = ExtResource("s_Walk")
-region = Rect2(1728, 0, 216, 128)
+region = Rect2(2912, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Walk_9"]
 atlas = ExtResource("s_Walk")
-region = Rect2(1944, 0, 216, 128)
+region = Rect2(3276, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Walk_10"]
 atlas = ExtResource("s_Walk")
-region = Rect2(2160, 0, 216, 128)
+region = Rect2(3640, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Walk_11"]
 atlas = ExtResource("s_Walk")
-region = Rect2(2376, 0, 216, 128)
+region = Rect2(4004, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Attack_0"]
 atlas = ExtResource("s_Attack")
-region = Rect2(0, 0, 216, 128)
+region = Rect2(0, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Attack_1"]
 atlas = ExtResource("s_Attack")
-region = Rect2(216, 0, 216, 128)
+region = Rect2(364, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Attack_2"]
 atlas = ExtResource("s_Attack")
-region = Rect2(432, 0, 216, 128)
+region = Rect2(728, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Attack_3"]
 atlas = ExtResource("s_Attack")
-region = Rect2(648, 0, 216, 128)
+region = Rect2(1092, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Attack_4"]
 atlas = ExtResource("s_Attack")
-region = Rect2(864, 0, 216, 128)
+region = Rect2(1456, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Attack_5"]
 atlas = ExtResource("s_Attack")
-region = Rect2(1080, 0, 216, 128)
+region = Rect2(1820, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Attack_6"]
 atlas = ExtResource("s_Attack")
-region = Rect2(1296, 0, 216, 128)
+region = Rect2(2184, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Attack_7"]
 atlas = ExtResource("s_Attack")
-region = Rect2(1512, 0, 216, 128)
+region = Rect2(2548, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Attack_8"]
 atlas = ExtResource("s_Attack")
-region = Rect2(1728, 0, 216, 128)
+region = Rect2(2912, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Attack_9"]
 atlas = ExtResource("s_Attack")
-region = Rect2(1944, 0, 216, 128)
+region = Rect2(3276, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Hit_0"]
 atlas = ExtResource("s_Hit")
-region = Rect2(0, 0, 216, 128)
+region = Rect2(0, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Hit_1"]
 atlas = ExtResource("s_Hit")
-region = Rect2(216, 0, 216, 128)
+region = Rect2(364, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Hit_2"]
 atlas = ExtResource("s_Hit")
-region = Rect2(432, 0, 216, 128)
+region = Rect2(728, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Hit_3"]
 atlas = ExtResource("s_Hit")
-region = Rect2(648, 0, 216, 128)
+region = Rect2(1092, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Death_0"]
 atlas = ExtResource("s_Death")
-region = Rect2(0, 0, 216, 128)
+region = Rect2(0, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Death_1"]
 atlas = ExtResource("s_Death")
-region = Rect2(216, 0, 216, 128)
+region = Rect2(364, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Death_2"]
 atlas = ExtResource("s_Death")
-region = Rect2(432, 0, 216, 128)
+region = Rect2(728, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Death_3"]
 atlas = ExtResource("s_Death")
-region = Rect2(648, 0, 216, 128)
+region = Rect2(1092, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Death_4"]
 atlas = ExtResource("s_Death")
-region = Rect2(864, 0, 216, 128)
+region = Rect2(1456, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Death_5"]
 atlas = ExtResource("s_Death")
-region = Rect2(1080, 0, 216, 128)
+region = Rect2(1820, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Death_6"]
 atlas = ExtResource("s_Death")
-region = Rect2(1296, 0, 216, 128)
+region = Rect2(2184, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Death_7"]
 atlas = ExtResource("s_Death")
-region = Rect2(1512, 0, 216, 128)
+region = Rect2(2548, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Death_8"]
 atlas = ExtResource("s_Death")
-region = Rect2(1728, 0, 216, 128)
+region = Rect2(2912, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Death_9"]
 atlas = ExtResource("s_Death")
-region = Rect2(1944, 0, 216, 128)
+region = Rect2(3276, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Death_10"]
 atlas = ExtResource("s_Death")
-region = Rect2(2160, 0, 216, 128)
+region = Rect2(3640, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Death_11"]
 atlas = ExtResource("s_Death")
-region = Rect2(2376, 0, 216, 128)
+region = Rect2(4004, 0, 364, 114)
 
 [sub_resource type="AtlasTexture" id="a_longarm_Dead_Dead_0"]
 atlas = ExtResource("s_Dead_Dead")
-region = Rect2(0, 0, 216, 128)
+region = Rect2(0, 0, 364, 114)
 
 [resource]
 animations = [{
@@ -254,34 +254,34 @@ animations = [{
 "speed": 9.0
 }, {
 "frames": [{
-"duration": 2.480,
+"duration": 2.400,
 "texture": SubResource("a_longarm_Attack_0")
 }, {
-"duration": 2.480,
+"duration": 2.400,
 "texture": SubResource("a_longarm_Attack_1")
 }, {
-"duration": 2.480,
+"duration": 2.400,
 "texture": SubResource("a_longarm_Attack_2")
 }, {
-"duration": 1.080,
+"duration": 0.600,
 "texture": SubResource("a_longarm_Attack_3")
 }, {
-"duration": 1.080,
+"duration": 1.440,
 "texture": SubResource("a_longarm_Attack_4")
 }, {
-"duration": 0.840,
+"duration": 1.200,
 "texture": SubResource("a_longarm_Attack_5")
 }, {
-"duration": 0.840,
+"duration": 1.200,
 "texture": SubResource("a_longarm_Attack_6")
 }, {
-"duration": 0.840,
+"duration": 1.440,
 "texture": SubResource("a_longarm_Attack_7")
 }, {
-"duration": 0.840,
+"duration": 1.440,
 "texture": SubResource("a_longarm_Attack_8")
 }, {
-"duration": 0.840,
+"duration": 1.440,
 "texture": SubResource("a_longarm_Attack_9")
 }],
 "loop": false,

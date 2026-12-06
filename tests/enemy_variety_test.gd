@@ -704,7 +704,7 @@ func _test_enemy_reach() -> void:
 	#                    floor 30  29    28     27    26     25   (the old reach, +8 at the end)
 	var want := {
 		"standard": [30.0, 30.0, 32.0, 34.0, 36.0, 38.0],
-		"longarm": [62.0, 62.0, 64.0, 66.0, 68.0, 70.0],
+		"longarm": [151.0, 151.0, 153.0, 155.0, 157.0, 159.0],      # the Chimera (round 51c): its red lash's reach, 144 px of drawn lash + the player's 13 - 6 (the Stretched it replaced: 62)
 		"crawler": [60.0, 60.0, 62.0, 64.0, 66.0, 68.0],
 		"big": [55.0, 55.0, 57.0, 59.0, 61.0, 63.0],
 	}

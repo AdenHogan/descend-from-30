@@ -35,10 +35,7 @@ from creatures import blob
 bez3 = X.bez3
 strand, spline, project, make_pile, ember = E.strand, E.spline, E.project, E.make_pile, E.ember
 
-HD.SHADOW.update({'cross': (50, 20, 42)})
-HD.LIGHT.update({'cross': (255, 226, 184)})
-HD.RIM.update({'cross': (255, 160, 94)})
-HD.MOTTLE.update({'cross': 0.06})
+# (the Chimera's grade tones - HD.SHADOW / LIGHT / RIM / MOTTLE['cross'] - live in creatures_hd.py with every other kind's: the game's strips are graded with the same numbers)
 
 RED3 = (E.SIN_A, E.SIN_A_MID, E.SIN_A_FAR)
 WHITE3 = (E.SIN_B, E.SIN_B_MID, E.SIN_B_FAR)
@@ -91,6 +88,7 @@ REDS = (                                                     # the heap's tendri
     dict(root=(-13.0, -1.0), rest=((-24, -8), (-34, -2), (-44, -9)), cock=((-24, -10), (-34, -16), (-44, -8)), ext=((-24, -8), (-36, -2), (-50, -8)), w=4.2, ph=0.9, z=-0.4, frayed=False),
 )
 SPILL = ((-13.0, -1.0, 0.0), (-5.0, 7.0, 0.5), (6.0, 1.0, 0.25), (14.0, 6.0, 0.75))        # the heap's feet: root x on the heap (R / 17 units), the foot's offset from it, gait phase
+SPILL_STRIDE = 10.0                                                                         # how far a foot steps in a walk (design px): 2 x 10 x 1.4 / 1.33 s = 21 px/s is the speed the drawn walk is right for (scripts/enemy_zombie_longarm.gd WALK_DESIGN_SPEED); it was 7 until round 51c
 SPEC_C = dict(period=7.0, cords=make_pile(1, 4, HEAP_R, flat=0.9, w=5.8, lie=0.6), R0=8.4, sw=5.2, pitch=34.0, bandp=11.0)
 
 
@@ -260,7 +258,7 @@ def cross_c(c, ph, pulse, walking, fr):
     def draw_spill(root, fdx, gp, near):
         r0 = (hx + root * u, hy + 7.0 * u)
         if walking:
-            f = C.step(ph + gp + 0.25, hx + (root + fdx) * u, 7.0, 4.5)
+            f = C.step(ph + gp + 0.25, hx + (root + fdx) * u, SPILL_STRIDE, 4.5)
             fx, fy = f[0], f[1] + (gy - C.G)
         else:
             fx, fy = hx + (root + fdx) * u + (0.7 * math.sin(2 * math.pi * t + gp * 6.0) if a is None else 0.0), gy - 1.3

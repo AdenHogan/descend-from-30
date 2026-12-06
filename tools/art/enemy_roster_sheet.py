@@ -4,9 +4,9 @@
     python3 tools/art/enemy_roster_sheet.py OUT_DIR [--bg=light|grey|dark]        ->  OUT_DIR/enemy_roster.png   (the default, light; the others add the colour to the name)
 
 One row, one scale (x2 on every sprite's own pixels, so the sizes are true to each other), feet on one invisible line, Joe at the left for size, a flat background and nothing else: each kind's name
-and role are the owner's words (CLAUDE.md, Context rule 5). The Servant, the Deep, the Bloated and the Seam are the shipped art (the first frame of each Idle strip); the Chimera, the Pod and the Bulb
+and role are the owner's words (CLAUDE.md, Context rule 5). The Servant, the Deep, the Bloated and the Seam are the shipped art (the first frame of each Idle strip); the Chimera (wired in round 51c from this same drawing), the Pod and the Bulb
 are the concept renderers' idle poses (the Pod and the Bulb ivory, as they are until they attack; the Bulb without the wall vines behind it, which are scenery). A PREVIEW ONLY: nothing the sheet
-shows is wired into the game beyond the four shipped kinds.
+shows is wired into the game beyond the five shipped kinds.
 
 The text is ARIAL. The font files are Microsoft's and are NOT in the repository: put Arial.TTF and Arialbd.TTF in a folder and point ARIAL_DIR at it (or install them where the system looks:
 msttcorefonts, a Mac / Windows font folder). Without them the sheet falls back to Liberation Sans and SAYS SO on the console and in the file name's report line.
@@ -111,8 +111,8 @@ def sheet(out_path, theme='light'):
         d.text((cx, base + 14), name, font=f_name, fill=c_name, anchor='ma')
         d.text((cx, base + 42), role, font=f_role, fill=c_small, anchor='ma')
         x += sw + (GAP_JOE if i == 0 else GAP)
-    foot = ('In the game: the Servant, the Deep, the Bloated and the Seam. Concept art, not in the game yet: the Chimera, the Pod and the Bulb '
-            '(the Stretched and the old spitter stand in for the Chimera and the Pod).')
+    foot = ('In the game: the Servant, the Deep, the Bloated, the Seam and the Chimera. Concept art, not in the game yet: the Pod and the Bulb '
+            '(the old spitter stands in for the Pod).')
     d.text((PAD, H - FOOT_H + 22), foot, font=f_foot, fill=c_small)
     out.convert('RGB').save(out_path)
     print('FONT: %s' % (('Arial (%s)' % os.path.basename(bold)) if is_arial else 'Arial NOT FOUND, fell back to Liberation Sans (set ARIAL_DIR)'))

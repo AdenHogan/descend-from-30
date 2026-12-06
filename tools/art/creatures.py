@@ -26,6 +26,9 @@ import people as P
 import creatures_hd as HD
 import creatures_seam as SM
 
+if __name__ == '__main__':      # the concept drawings the shipped kinds are built from (enemy_concepts_g / _f) say `import creatures as C`: run as a script, that must be THIS module (its ATK, K, G), not a second copy of the file
+    sys.modules.setdefault('creatures', sys.modules['__main__'])
+
 G = P.ANKLE_Y + 3            # the ground row, in design pixels
 K = P.K
 WHITE = (255, 250, 236, 255)
@@ -153,6 +156,7 @@ def bez3(p0, p1, p2, p3, t):
 # ------------------------------------------------------------------------------------------------------------------------------------ standard
 ATK = None          # the Attack animation's phase for the frame being drawn: -1 = fully wound up, 0 = at rest, +1 = the strike's peak (None outside an attack). Read by the kinds with their own choreography.
 ATK_PHASE = [-0.35, -0.70, -1.00, 0.20, 1.00, 0.80, 0.55, 0.35, 0.15, 0.00]      # frame 0..9 of the Attack strip (the strike frame is 4: see ATTACK_STRIKE)
+ATK_PHASES = {'longarm': [-0.40, -0.75, -1.00, 0.15, 0.45, 0.95, 1.20, 1.50, 1.95, 2.40]}      # a kind with its own clock (the Chimera's combo: cocked, the RED lash out at frame 4, the WHITE one out at frame 7: enemy_concepts_g.lash)
 
 
 def husk(c, ph, pulse, walking, fr):
@@ -637,8 +641,37 @@ def gullet(c, ph, pulse, walking, fr):
         c.rect(f[0] - 3, f[1], f[0] - 1, f[1], P.rgb('0a0610'))
 
 
-KINDS = {'standard': husk, 'crawler': ooze, 'crawler_half': ooze_half, 'flyer': seam, 'big': bulk, 'longarm': stretch, 'spitter': gullet}
-GLOW = {'flyer': lambda c, walking, fr: SM.glow(c, ATK, walking, fr)}      # kinds that are LIGHT: their light is laid on AFTER the grade / outline / rim passes (on empty pixels only)
+# THE CHIMERA (round 51c; owner 2026-12-06: "Wire it all yeah"): the long-arm slot's final creature - the Knot and the Braid made one. The DRAWING stays where the owner saw it (`enemy_concepts_g.cross_c`: one drawing
+# per thing - the concept sheets, the roster sheet and these strips call the same function); this module only builds its strips. It is imported on first use: the concept modules say `import creatures as C`.
+CHIMERA_CX = 60.0               # the heap's centre column in that drawing (design px): the cell is centred on THE HEAP (not on the whole figure's bbox), so the node's origin is the heap the player hits and the whips reach out of the
+#                                 cell's right half (flipped: the left)
+
+
+def chimera(c, ph, pulse, walking, fr):
+    import enemy_concepts_d as D
+    import enemy_concepts_e as E
+    import enemy_concepts_g as G
+    del D.GLOWS[:]                                          # the drawing notes its light sources and sparks as it goes: this frame's only
+    del E.EMBERS[:]
+    G.cross_c(c, ph, pulse, walking, fr)
+
+
+def chimera_glow(c, walking, fr):
+    """Laid after the grade / outline / rim passes (what `enemy_concepts_e.render_e` does): the heart's ember light on the cords, then the sparks that drift off it."""
+    import enemy_concepts_d as D
+    import enemy_concepts_e as E
+    old = D.LIGHT_TINT
+    D.LIGHT_TINT = E.EMBER
+    try:
+        D.post_glow(c.im, K)
+        E.lay_embers(c.im, K)
+    finally:
+        D.LIGHT_TINT = old
+
+
+KINDS = {'standard': husk, 'crawler': ooze, 'crawler_half': ooze_half, 'flyer': seam, 'big': bulk, 'longarm': chimera, 'spitter': gullet}
+GLOW = {'flyer': lambda c, walking, fr: SM.glow(c, ATK, walking, fr), 'longarm': chimera_glow}      # kinds that are LIGHT: their light is laid on AFTER the grade / outline / rim passes (on empty pixels only)
+GRADE_OF = {'longarm': 'cross'}                         # the tone table a kind is graded with when it is not its own name (creatures_hd.py; the Stretched's 'longarm' tones stay for its concept sheets)
 
 
 def frames(name, kind):
@@ -652,9 +685,9 @@ def frames(name, kind):
             KINDS[name](c, i / float(n), math.sin(2 * math.pi * i / float(n) * 2.0), True, i)
         else:
             KINDS[name](c, 0.0, math.sin(2 * math.pi * i / 6.0), False, i)
-        HD.grade(c.im, name)                                 # the refinement pass: hue-shifted shadows and lights, a mottle (tools/art/creatures_hd.py)
+        HD.grade(c.im, GRADE_OF.get(name, name))             # the refinement pass: hue-shifted shadows and lights, a mottle (tools/art/creatures_hd.py)
         P._outline(c, (26, 14, 34), 0.8)                     # the things keep their hard line: it is the people who are soft
-        HD.rim(c.im, name)                                   # ...and a cool rim light inside it, a hot specular on each mass
+        HD.rim(c.im, GRADE_OF.get(name, name))               # ...and a cool rim light inside it, a hot specular on each mass
         if name in GLOW:                                     # the kinds that are light: laid after the passes, on empty pixels only (an outline round a spark would be a dark halo)
             c.px = c.im.load()
             GLOW[name](c, kind == 'walk', i)
@@ -682,20 +715,19 @@ from PIL import Image, ImageDraw
 # (watched in the game: the louse at 2.0 was 130 px long, the reach at 1.5 filled the corridor's height; the old fuzz at 1.9 was 74 x 53 px (87 x 74 screaming) and "dominated the screen" — owner 2026-12-03: "the flying enemy is crazy big. I think
 # reduce the size by half". The Seam's own SCALE (1.5, creatures_seam.py) keeps that: its mass is ~29 x 41 px, ~37 wide shrieking. Nothing else changes with it: the scene keeps its sprite at the origin and EnemyFeet lifts the drawn feet to the player's
 # line by measurement (Idle frame 0's lowest pixel: the falling bead), so the hover's `_h` is the air under that pixel — see scripts/enemy_zombie_flyer.gd MASS_DROP.)
-SCALE = {'standard': 2.0, 'crawler': 1.9, 'crawler_half': 1.9, 'flyer': SM.SCALE, 'big': 2.0, 'longarm': 2.0, 'spitter': 2.0}      # (a half is drawn at the Bloated's own pixel size: the heap is what is smaller)
+SCALE = {'standard': 2.0, 'crawler': 1.9, 'crawler_half': 1.9, 'flyer': SM.SCALE, 'big': 2.0, 'longarm': 1.4, 'spitter': 2.0}      # (a half is drawn at the Bloated's own pixel size: the heap is what is smaller)
 GOO = {'standard': ('b02840', '6a1028', '2a0612'), 'crawler': ('a83a4c', '5a1a28', '240810'), 'flyer': ('8a7c96', '4a3e58', '1a1026'), 'big': ('8a6a78', '4a3446', '24182c'),
        'longarm': ('8a2a34', '4c1218', '200608'), 'spitter': ('a4ff2a', '3ab81e', '167a2a')}
 GOO['crawler_half'] = GOO['crawler']                  # the same flesh, the same puddle
 ANIMS = (('Idle', 6, 6.0, True), ('Walk', 12, 9.0, True), ('Attack', 10, 12.0, True), ('Hit', 4, 8.0, True), ('Death', 12, 10.0, False), ('Dead_Dead', 1, 1.0, True))
 # PER-KIND FEEL (a kind only appears here if its drawing needs something the shared transforms below do not give it; every other kind takes the defaults, bit for bit):
-CANVAS_W = {'longarm': STR_CANVAS_W, 'flyer': SM.CANVAS_W}                 # design columns of the drawn canvas where the shipped 46 are too narrow (the Stretched's strike reach, its raised arms)
-CANVAS_H = {'longarm': STR_CANVAS_H, 'flyer': SM.CANVAS_H}                 # ...and design rows where the shipped 58 are too few (the raised arms stand above its head; the feet stay on the bottom row)
-CELL_WIDE = {'big': 1.7, 'longarm': 1.7, 'flyer': SM.CELL_WIDE}             # the cell's width as a multiple of its height (default 1.4): what the DEATH spreads to (the big's was clipped at 1.4; a 108 px figure falling backward needs more)
-ATTACK_FEEL = {'longarm': {'lunge': 0.4, 'squash': 0.0},   # the attack's forward shift and its widen / squash, scaled: a tall thin figure does not lunge or squash like a blob - it lengthens, and the drawing already leans and swings
-               'crawler_half': {'lunge': HALF_SIZE, 'squash': 1.0}}   # (a half lunges its own, smaller, length: the shift is in design px, and the heap it drives is 0.7 of the Bloated's)
-POOL_SIZE = {'crawler_half': HALF_SIZE}                     # the puddle a death leaves, as a fraction of the default's radius (a half's is its own size)
-HIT_FEEL = {'longarm': {'squash': 0.35, 'rock': 2.0}}      # the hit's squash and its rock about the feet, scaled: it is knocked back like a tall thing, not squashed like a blob
-DEATH_FEEL = {'longarm': {'dx': 5.0, 'sx': 0.12, 'sy': 0.25}}   # the death's backward slide, its widening and its compression (the default is 9, 0.25 and 0.45): a long body lies long
+CANVAS_W = {'longarm': 200, 'flyer': SM.CANVAS_W}                           # design columns of the drawn canvas where the shipped 46 are too narrow (the Chimera's lashes reach 174 px right of its heap: 200 columns x 1.4)
+CANVAS_H = {'longarm': 82, 'flyer': SM.CANVAS_H}                            # ...and design rows where the shipped 58 are too few (the Chimera's cable arches 70 px up; the feet stay on the bottom row)
+CELL_WIDE = {'big': 1.7, 'longarm': 3.2, 'flyer': SM.CELL_WIDE}             # the cell's width as a multiple of its height (default 1.4): what the DEATH spreads to (the big's was clipped at 1.4; a 108 px figure falling backward needs more)
+ATTACK_FEEL = {'crawler_half': {'lunge': HALF_SIZE, 'squash': 1.0}}   # (a half lunges its own, smaller, length: the shift is in design px, and the heap it drives is 0.7 of the Bloated's)
+POOL_SIZE = {'crawler_half': HALF_SIZE, 'longarm': 1.25}                     # the puddle a death leaves, as a fraction of the default's radius (a half's is its own size)
+HIT_FEEL = {'longarm': {'squash': 1.0, 'rock': 0.4}}       # the hit's squash and its rock about the feet, scaled: a low heap is squashed like a blob and barely rocks (its whips would swing 12 px at the default)
+DEATH_FEEL = {'longarm': {'dx': 3.0, 'sx': 0.30, 'sy': 0.80, 'rot': 0.0}}   # the death's backward slide, its widening, its compression and its fall (the default is 9, 0.25, 0.45 and 84 degrees over): a heap does not topple, it slumps and spreads
 OUT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'monsters'))
 
 
@@ -817,6 +849,8 @@ def build(name):
         cw, ch = P.CW, P.CH
         bs = [im.getbbox() for im in base['idle'] + base['walk']]
         cx = (min(b[0] for b in bs) + max(b[2] for b in bs)) / 2.0
+        if name == 'longarm':
+            cx = CHIMERA_CX * k                                              # (the Chimera centres on its heap: the whips are what swing about, and they would drag a bbox centre with them)
         if name == 'flyer':
             cx = SM.SEAM_CX * k                                              # (the Seam centres on its body: the bolts and glints that flash off it are random and would drag a bbox centre about)
         wide = int(ch * CELL_WIDE.get(name, 1.4)) // 2 * 2                 # (the big's death spreads wider than the others': it was clipped at the cell edge)
@@ -834,19 +868,20 @@ def build(name):
         shifts = (-0.6, -1.4, -2.4, 3.6, 6.4, 5.2, 2.6, 0.8, 0.0, 0.0)           # x design px
         sqs = ((1.00, 1.00), (1.02, 0.97), (1.04, 0.95), (1.12, 0.96), (1.20, 0.92), (1.14, 0.95), (1.06, 0.98), (1.02, 1.0), (1.0, 1.0), (1.0, 1.0))
         attack = []
+        phases = ATK_PHASES.get(name, ATK_PHASE)
         for i in range(10):
             c = P.Cel()
-            ATK = ATK_PHASE[i]
+            ATK = phases[i]
             try:
                 KINDS[name](c, 0.25, pulses[i], False, 3 + i)
             finally:
                 ATK = None
-            HD.grade(c.im, name)
+            HD.grade(c.im, GRADE_OF.get(name, name))
             P._outline(c, (26, 14, 34), 0.8)
-            HD.rim(c.im, name)
+            HD.rim(c.im, GRADE_OF.get(name, name))
             if name in GLOW:                                                 # the Seam: the rift opens and it shrieks IN PLACE (no lunge, no squash: the lunge is the game's, the strike frame is held there)
                 c.px = c.im.load()
-                ATK = ATK_PHASE[i]
+                ATK = phases[i]
                 try:
                     GLOW[name](c, False, 3 + i)
                 finally:
@@ -900,7 +935,7 @@ def build(name):
                 body = _xform(src, foot, dx=-1.0 * k * e, sx=1.0 + 0.45 * e, sy=1.0 - 0.82 * e * e)
             else:
                 df = DEATH_FEEL.get(name, {'dx': 9.0, 'sx': 0.25, 'sy': 0.45})
-                body = _xform(src, foot, dx=-df['dx'] * k * e, sx=1.0 + df['sx'] * e, sy=1.0 - df['sy'] * e * e, rot=-84.0 * e)
+                body = _xform(src, foot, dx=-df['dx'] * k * e, sx=1.0 + df['sx'] * e, sy=1.0 - df['sy'] * e * e, rot=df.get('rot', -84.0) * e)
             if i == 0:
                 body = _flash(body, 0.35)
             out = Image.new('RGBA', (wide, ch), (0, 0, 0, 0))
@@ -916,7 +951,7 @@ REGEN = '--regen' in sys.argv
 # WHEN THE HIT LANDS (owner 2026-11-29: "we need to look at enemy attacks"). The enemy scripts deliver the blow when the attack state's timer runs out (standard / long arm / crawler / spitter 0.8 s,
 # the big 1.2 s) — but the Attack art peaked at frame 4 (~0.4 s) and was back to its recovery frames by the time the blow landed, so the strike was seen 0.4 s BEFORE it hurt. Now the Attack's per-frame
 # durations are set from those timer values: a slow WIND-UP (the tell), a short lunge, the STRIKE frame on screen as the blow lands, then the recovery.
-ATTACK_STRIKE = {'standard': 0.8, 'big': 1.2, 'longarm': 0.8, 'spitter': 0.8, 'crawler': 0.8, 'crawler_half': 0.5, 'flyer': 0.7}      # (the Bloated's half bites in half a second: scripts/enemy_zombie_crawler_half.gd `ATTACK_WIND`)
+ATTACK_STRIKE = {'standard': 0.8, 'big': 1.2, 'longarm': 0.77, 'spitter': 0.8, 'crawler': 0.8, 'crawler_half': 0.5, 'flyer': 0.7}      # (the Bloated's half bites in half a second: scripts/enemy_zombie_crawler_half.gd `ATTACK_WIND`)
 STRIKE_FRAME = 4                      # the frame of the Attack drawing where the lunge peaks (`shifts` in build)
 
 
@@ -924,8 +959,14 @@ WALK_FPS = {'crawler_half': 15.0}      # a kind whose Walk plays at its own rate
 #                                        0.8 s (1.25 pulses a second) instead of 1.33 s, and the surge keeps in step with the strip (scripts/enemy_zombie_crawler.gd `_hump` follows the drawn frame)
 
 
+ATTACK_SECS = {'longarm': (0.20, 0.20, 0.20, 0.05, 0.12, 0.10, 0.10, 0.12, 0.12, 0.12)}      # a kind with TWO blows (the Chimera) sets every frame's seconds: cocked 0.60 s, the RED lash lands as frame 4 ends (0.77 s), the WHITE one as frame 7 ends (1.09 s),
+#                                                                                              then the two recovery frames (scripts/enemy_zombie_longarm.gd RED_BLOW_AT / ATTACK_WIND; tools/art/anim_consistency.py checks both)
+
+
 def attack_durations(kind, n=10, fps=12.0):
     """Per-frame durations (in frame units at `fps`) so the strike frame ENDS exactly when the script's timer delivers the blow."""
+    if kind in ATTACK_SECS:
+        return [s * fps for s in ATTACK_SECS[kind]]
     T = ATTACK_STRIKE[kind]
     strike, lunge, rec = 0.09, 0.09, 0.07
     wind = max(0.1, T - strike - lunge) / float(STRIKE_FRAME - 1)          # frames 0..2 share the wind-up
