@@ -1,12 +1,17 @@
-extends "res://scripts/enemy_zombie_standard.gd"
+extends "res://scripts/enemy_plant.gd"
 
-# The Spitter: hangs back and SPITS. Its ATTACK_RANGE is a long SPIT range, so the
-# base AI halts and plays Attack from afar instead of closing to melee; _deliver_attack
-# is overridden to launch a projectile toward the player rather than strike. Fires on a
-# cooldown so the ~0.8s attack beat doesn't become a firehose (docs/THREE_RUN_ARC.md).
+# THE POD (round 51d; the owner's name for the spitter slot's creature, 2026-12-05): a small walking PLANT - an ivory husk on six woody legs, a shut bud that floods plum and splits open to spit, no face. It hangs back and
+# SPITS. Its ATTACK_RANGE is a long SPIT range, so the base AI halts and plays Attack from afar instead of closing to melee; _deliver_attack is overridden to launch a projectile toward the player rather than strike. Fires
+# on a cooldown so the ~0.8s attack beat doesn't become a firehose (docs/THREE_RUN_ARC.md). What it shares with the big rooted one (fire doubles, shrivel on death) is in enemy_plant.gd; the art is
+# tools/art/creatures.py (the 'spitter' kind, drawn by enemy_concepts_f.pod_b_small); docs/ENEMY_MOVEMENT.md "The spitter - the plant".
 
 const SPIT := preload("res://scripts/spit_projectile.gd")
 const SPIT_COOLDOWN := 1.6
+
+# WHERE THE SPIT LEAVES (the owner: "Horizontal is fine, but it should be higher than the player crouch remember"): the bud's mouth in the Attack strip's frame 4 - the pose the spit leaves in - read off the
+# drawing by tools/art/creatures.py `pod_muzzle` into assets/monsters/monsters.json ("muzzle"); tests/pod_test.gd checks these two against it. It flies level from there: over a crouching head (43 px), into a standing one (59).
+const MUZZLE_DX := 17.1          # px in front of the body's centre
+const MUZZLE_HEIGHT := 53.9      # px above the floor
 
 # KITING (docs/THREE_RUN_ARC.md "spitter kiting"): it holds its range. Close in under KITE_MIN and it
 # backs away (facing you, a little quicker than its advance) until it has KITE_CLEAR of room again —
@@ -34,7 +39,8 @@ func make_breach_leader(key_target: String) -> void:
 
 func _ready() -> void:
 	super()
-	WALK_DESIGN_SPEED = 18.0
+	corpse_kind = "spitter"      # its kill is recorded as its own kind: what lies on the floor is the dry husk, not a person (CorpseSprite)
+	WALK_DESIGN_SPEED = 21.6     # its drawn stride, 9 design px: 2 x 9 x 1.6 / 1.33 s (tools/art/creatures.py: the Pod's Walk is the concept's 12 frames at 9 fps)
 	SPEED = 30.0                 # slow — it doesn't need to reach you
 	DETECTION_RANGE = 320.0
 	ATTACK_RANGE = 300.0         # a SPIT range, NOT a melee reach
@@ -99,12 +105,16 @@ func _deliver_attack(_distance: float) -> void:
 	var proj = SPIT.new()
 	proj.launch(dir)
 	proj.damage = spit_damage
-	# Launch toward the PLAYER'S plane, not the spitter's high mouth: the player rig is much
-	# shorter than the spitter, so a spit fired from mouth height (~28px up) flew clean OVER
-	# the player and could never connect. Fly it level at the player's body so it actually hits.
-	var launch_y: float = player.global_position.y - 8.0 if player != null else global_position.y
-	proj.global_position = Vector2(global_position.x + dir * 22.0, launch_y)
+	# It leaves the bud's mouth (MUZZLE_DX in front of the body, MUZZLE_HEIGHT up) - on the PLAYER'S floor line, not this body's own: a shot is laid out on the plane the player stands on, so a Pod that is
+	# a lane off (a flat's depth, a balcony) still shoots level with them, as it always did (the old shot was fired at the player's body whatever the height of the mouth, or it flew over them and never connected).
+	proj.global_position = Vector2(global_position.x + dir * MUZZLE_DX, _player_feet_y() - MUZZLE_HEIGHT)
 	get_parent().add_child(proj)
+
+
+## The floor line the player stands on: their origin plus the bottom of their collision box (the same measure the enemies' feet use, EnemyFeet).
+func _player_feet_y() -> float:
+	var below: float = EnemyFeet.collision_bottom(player)
+	return player.global_position.y + (below if below > 0.0 else 33.0)
 
 
 ## A spitter only ever spits at the player (its kiting + projectile are built for them) — it ignores survivors.

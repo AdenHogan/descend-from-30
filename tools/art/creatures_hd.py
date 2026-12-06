@@ -9,10 +9,13 @@ import math
 
 import people as P
 
-SHADOW = {'standard': (36, 20, 60), 'big': (10, 16, 44), 'longarm': (100, 56, 116), 'spitter': (40, 16, 56), 'crawler': (70, 18, 40), 'flyer': (22, 8, 56), 'cross': (50, 20, 42)}
-LIGHT = {'standard': (222, 210, 180), 'big': (170, 214, 246), 'longarm': (255, 240, 232), 'spitter': (214, 255, 126), 'crawler': (232, 176, 184), 'flyer': (236, 214, 255), 'cross': (255, 226, 184)}
-MOTTLE = {'longarm': 0.4, 'flyer': 0.15, 'cross': 0.06}                                                         # how strong the skin's speckle is (default 1.0): the long arm's skin is thin, smooth and wet
-RIM = {'standard': (150, 214, 255), 'big': (170, 200, 255), 'longarm': (176, 212, 255), 'spitter': (150, 255, 200), 'crawler': (190, 220, 255), 'flyer': (150, 210, 255), 'cross': (255, 160, 94)}
+SHADOW = {'standard': (36, 20, 60), 'big': (10, 16, 44), 'longarm': (100, 56, 116), 'spitter': (40, 16, 56), 'crawler': (70, 18, 40), 'flyer': (22, 8, 56), 'cross': (50, 20, 42),
+          'bulb': (34, 14, 58), 'bulbw': (34, 14, 58), 'pod': (36, 24, 44), 'podw': (36, 24, 44)}      # (the plants: shadows go to a cold teal-violet, lights to a warm lime)
+LIGHT = {'standard': (222, 210, 180), 'big': (170, 214, 246), 'longarm': (255, 240, 232), 'spitter': (214, 255, 126), 'crawler': (232, 176, 184), 'flyer': (236, 214, 255), 'cross': (255, 226, 184),
+         'bulb': (232, 255, 150), 'bulbw': (232, 255, 150), 'pod': (240, 255, 150), 'podw': (240, 255, 150)}
+MOTTLE = {'longarm': 0.4, 'flyer': 0.15, 'cross': 0.06, 'bulb': 0.10, 'bulbw': 0.10, 'pod': 0.22, 'podw': 0.22}                                                         # how strong the skin's speckle is (default 1.0): the long arm's skin is thin, smooth and wet
+RIM = {'standard': (150, 214, 255), 'big': (170, 200, 255), 'longarm': (176, 212, 255), 'spitter': (150, 255, 200), 'crawler': (190, 220, 255), 'flyer': (150, 210, 255), 'cross': (255, 160, 94),
+       'bulb': (176, 255, 150), 'bulbw': (176, 255, 150), 'pod': (200, 255, 140), 'podw': (200, 255, 140)}
 KIND_OF = {'crawler_half': 'crawler'}              # a kind that is made of another's flesh is graded with its tones (the Bloated's half: the same heap, drawn smaller)
 
 

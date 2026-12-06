@@ -156,7 +156,8 @@ def bez3(p0, p1, p2, p3, t):
 # ------------------------------------------------------------------------------------------------------------------------------------ standard
 ATK = None          # the Attack animation's phase for the frame being drawn: -1 = fully wound up, 0 = at rest, +1 = the strike's peak (None outside an attack). Read by the kinds with their own choreography.
 ATK_PHASE = [-0.35, -0.70, -1.00, 0.20, 1.00, 0.80, 0.55, 0.35, 0.15, 0.00]      # frame 0..9 of the Attack strip (the strike frame is 4: see ATTACK_STRIKE)
-ATK_PHASES = {'longarm': [-0.40, -0.75, -1.00, 0.15, 0.45, 0.95, 1.20, 1.50, 1.95, 2.40]}      # a kind with its own clock (the Chimera's combo: cocked, the RED lash out at frame 4, the WHITE one out at frame 7: enemy_concepts_g.lash)
+ATK_PHASES = {'longarm': [-0.40, -0.75, -1.00, 0.15, 0.45, 0.95, 1.20, 1.50, 1.95, 2.40],      # a kind with its own clock (the Chimera's combo: cocked, the RED lash out at frame 4, the WHITE one out at frame 7: enemy_concepts_g.lash)
+              'spitter': [-0.35, -0.70, -1.00, 0.20, 0.45, 1.00, 0.80, 0.55, 0.30, 0.00]}      # (the Pod: wound up and flooding plum over frames 0-2, the bud splitting at frame 3, frame 4 the pose the spit LEAVES in (0.45, the concept's own release instant: A_RELEASE), then the flower fully open and closing)
 
 
 def husk(c, ph, pulse, walking, fr):
@@ -669,14 +670,54 @@ def chimera_glow(c, walking, fr):
         D.LIGHT_TINT = old
 
 
-KINDS = {'standard': husk, 'crawler': ooze, 'crawler_half': ooze_half, 'flyer': seam, 'big': bulk, 'longarm': chimera, 'spitter': gullet}
-GLOW = {'flyer': lambda c, walking, fr: SM.glow(c, ATK, walking, fr), 'longarm': chimera_glow}      # kinds that are LIGHT: their light is laid on AFTER the grade / outline / rim passes (on empty pixels only)
-GRADE_OF = {'longarm': 'cross'}                         # the tone table a kind is graded with when it is not its own name (creatures_hd.py; the Stretched's 'longarm' tones stay for its concept sheets)
+# THE POD (round 51d; owner 2026-12-06 "Wire it all yeah"): the spitter slot's creature - the small walking plant (an ivory husk on six woody legs, a shut bud that floods plum and splits open to spit). The DRAWING stays where the
+# owner saw it (`enemy_concepts_f.pod_b_small`: one drawing per thing); this module only builds its strips. The spit itself (the glob) is the game's own sprite (`spit_projectile`), so the globs, the mucus and the splats the concept
+# lays on its sheets are NOT laid here. Imported on first use, like the Chimera.
+POD_CX = 46.0                   # the body's centre column in that drawing (design px): the cell is centred on THE BODY, so the node's origin is the body the player hits (the roots it trails behind it would drag a bbox centre back)
 
 
-def frames(name, kind):
+def pod(c, ph, pulse, walking, fr):
+    import enemy_concepts_d as D
+    import enemy_concepts_f as F
+    for lst in (F.LAMPS, F.GLOBS, F.MUCUS, F.SPLATS):      # the drawing notes its lamp (and, in a strike, a glob) as it goes: this frame's only
+        del lst[:]
+    F.FLIGHT[0] = F.ORIGIN[0] = None
+    F.GROUND[0] = D.ground()
+    F.pod_b_small(c, ph, pulse, walking, fr)
+
+
+def pod_glow(c, walking, fr):
+    """Laid after the grade / outline / rim passes: the acid in the bud's bowl lights the body round it (the concept's lamp, baked: the strips are prerendered)."""
+    import enemy_concepts_f as F
+    F.HALO[0] = True
+    F.lay_lamps(c.im, K)
+
+
+def pod_muzzle(ph, atk, fr):
+    """Where the spit leaves the bud in the pose drawn with attack phase `atk`, as (px forward of the body's centre, px above the floor) at the Pod's own scale: the numbers the script reads (monsters.json 'muzzle')."""
+    global ATK
+    k = SCALE['spitter']
+    with at_scale(k, CANVAS_W.get('spitter'), CANVAS_H.get('spitter')):
+        import enemy_concepts_f as F
+        c = P.Cel()
+        ATK = atk
+        try:
+            pod(c, ph, 0.0, False, fr)
+        finally:
+            ATK = None
+        x, y, gy, _k, cx = F.RELEASE['podw']
+        return (x - cx) * k, (gy - y) * k
+
+
+KINDS = {'standard': husk, 'crawler': ooze, 'crawler_half': ooze_half, 'flyer': seam, 'big': bulk, 'longarm': chimera, 'spitter': pod}
+GLOW = {'flyer': lambda c, walking, fr: SM.glow(c, ATK, walking, fr), 'longarm': chimera_glow, 'spitter': pod_glow}      # kinds that are LIGHT: their light is laid on AFTER the grade / outline / rim passes (on empty pixels only)
+GRADE_OF = {'longarm': 'cross', 'spitter': 'podw'}      # the tone table a kind is graded with when it is not its own name (creatures_hd.py; the Stretched's 'longarm' tones stay for its concept sheets, the Gullet's 'spitter' ones for its)
+SHRIVEL = ('spitter',)                                  # the plants: they do not fall over and burst, they dry up and sag (`_wither` / `_shrivel_body` in build)
+
+
+def frames(name, kind, glow=True):
     """-> [(image, {})]: the idle breathes over 6 frames, the walk is the people's 12. Every frame knows its number, so things can happen ONCE in a
-    cycle (a boil goes, a mouthful comes up) rather than only swing back and forth."""
+    cycle (a boil goes, a mouthful comes up) rather than only swing back and forth. `glow=False` leaves the kind's own light off (a plant that is dying has none)."""
     out = []
     n = P.WALK_N if kind == 'walk' else 6
     for i in range(n):
@@ -688,7 +729,7 @@ def frames(name, kind):
         HD.grade(c.im, GRADE_OF.get(name, name))             # the refinement pass: hue-shifted shadows and lights, a mottle (tools/art/creatures_hd.py)
         P._outline(c, (26, 14, 34), 0.8)                     # the things keep their hard line: it is the people who are soft
         HD.rim(c.im, GRADE_OF.get(name, name))               # ...and a cool rim light inside it, a hot specular on each mass
-        if name in GLOW:                                     # the kinds that are light: laid after the passes, on empty pixels only (an outline round a spark would be a dark halo)
+        if name in GLOW and glow:                            # the kinds that are light: laid after the passes, on empty pixels only (an outline round a spark would be a dark halo)
             c.px = c.im.load()
             GLOW[name](c, kind == 'walk', i)
         out.append((c.im, {}))
@@ -715,15 +756,15 @@ from PIL import Image, ImageDraw
 # (watched in the game: the louse at 2.0 was 130 px long, the reach at 1.5 filled the corridor's height; the old fuzz at 1.9 was 74 x 53 px (87 x 74 screaming) and "dominated the screen" — owner 2026-12-03: "the flying enemy is crazy big. I think
 # reduce the size by half". The Seam's own SCALE (1.5, creatures_seam.py) keeps that: its mass is ~29 x 41 px, ~37 wide shrieking. Nothing else changes with it: the scene keeps its sprite at the origin and EnemyFeet lifts the drawn feet to the player's
 # line by measurement (Idle frame 0's lowest pixel: the falling bead), so the hover's `_h` is the air under that pixel — see scripts/enemy_zombie_flyer.gd MASS_DROP.)
-SCALE = {'standard': 2.0, 'crawler': 1.9, 'crawler_half': 1.9, 'flyer': SM.SCALE, 'big': 2.0, 'longarm': 1.4, 'spitter': 2.0}      # (a half is drawn at the Bloated's own pixel size: the heap is what is smaller)
+SCALE = {'standard': 2.0, 'crawler': 1.9, 'crawler_half': 1.9, 'flyer': SM.SCALE, 'big': 2.0, 'longarm': 1.4, 'spitter': 1.6}      # (a half is drawn at the Bloated's own pixel size: the heap is what is smaller; the Pod at the 1.6 the owner saw it at: 102 x 77 px idle)
 GOO = {'standard': ('b02840', '6a1028', '2a0612'), 'crawler': ('a83a4c', '5a1a28', '240810'), 'flyer': ('8a7c96', '4a3e58', '1a1026'), 'big': ('8a6a78', '4a3446', '24182c'),
        'longarm': ('8a2a34', '4c1218', '200608'), 'spitter': ('a4ff2a', '3ab81e', '167a2a')}
 GOO['crawler_half'] = GOO['crawler']                  # the same flesh, the same puddle
 ANIMS = (('Idle', 6, 6.0, True), ('Walk', 12, 9.0, True), ('Attack', 10, 12.0, True), ('Hit', 4, 8.0, True), ('Death', 12, 10.0, False), ('Dead_Dead', 1, 1.0, True))
 # PER-KIND FEEL (a kind only appears here if its drawing needs something the shared transforms below do not give it; every other kind takes the defaults, bit for bit):
-CANVAS_W = {'longarm': 200, 'flyer': SM.CANVAS_W}                           # design columns of the drawn canvas where the shipped 46 are too narrow (the Chimera's lashes reach 174 px right of its heap: 200 columns x 1.4)
-CANVAS_H = {'longarm': 82, 'flyer': SM.CANVAS_H}                            # ...and design rows where the shipped 58 are too few (the Chimera's cable arches 70 px up; the feet stay on the bottom row)
-CELL_WIDE = {'big': 1.7, 'longarm': 3.2, 'flyer': SM.CELL_WIDE}             # the cell's width as a multiple of its height (default 1.4): what the DEATH spreads to (the big's was clipped at 1.4; a 108 px figure falling backward needs more)
+CANVAS_W = {'longarm': 200, 'spitter': 100, 'flyer': SM.CANVAS_W}                           # design columns of the drawn canvas where the shipped 46 are too narrow (the Chimera's lashes reach 174 px right of its heap: 200 columns x 1.4)
+CANVAS_H = {'longarm': 82, 'spitter': 64, 'flyer': SM.CANVAS_H}                            # ...and design rows where the shipped 58 are too few (the Chimera's cable arches 70 px up; the feet stay on the bottom row)
+CELL_WIDE = {'big': 1.7, 'longarm': 3.2, 'spitter': 1.9, 'flyer': SM.CELL_WIDE}             # the cell's width as a multiple of its height (default 1.4): what the DEATH spreads to (the big's was clipped at 1.4; a 108 px figure falling backward needs more)
 ATTACK_FEEL = {'crawler_half': {'lunge': HALF_SIZE, 'squash': 1.0}}   # (a half lunges its own, smaller, length: the shift is in design px, and the heap it drives is 0.7 of the Bloated's)
 POOL_SIZE = {'crawler_half': HALF_SIZE, 'longarm': 1.25}                     # the puddle a death leaves, as a fraction of the default's radius (a half's is its own size)
 HIT_FEEL = {'longarm': {'squash': 1.0, 'rock': 0.4}}       # the hit's squash and its rock about the feet, scaled: a low heap is squashed like a blob and barely rocks (its whips would swing 12 px at the default)
@@ -786,6 +827,40 @@ def _pool(size, foot, name, radius):
         rx, ry = radius * k, max(1.0, radius * 0.16 * k)
         d.ellipse([fx - rx, fy - ry, fx + rx, fy + ry * 0.5], fill=col)
     return im
+
+
+# THE PLANTS SHRIVEL (round 51d; owner 2026-12-05: "defeating a plant enemy, they shrivel up and that's fine. Player can walk past them."): a plant does not fall over and burst, it dries where it stands - the green, the ivory and
+# the plum go out of it toward the tones of a leaf that has died on the vine (the shading stays), and it sags and leans over as its legs give. What is left (Dead_Dead) is a dry husk that blocks nothing.
+WITHER_RAMP = ((0.00, (30, 24, 16)), (0.25, (74, 60, 34)), (0.55, (117, 97, 47)), (0.80, (156, 134, 64)), (1.00, (194, 173, 94)))      # a dead leaf by lightness (tools/art/growth.py DRY, enemy_concepts_f.DEAD)
+
+
+def _wither(im, amount):
+    """Pull every drawn pixel toward the dead-leaf ramp by its own lightness (0 = untouched, 1 = fully dry): the shading stays, the colour of the living plant goes."""
+    px = im.load()
+    out = im.copy()
+    op = out.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            if not a:
+                continue
+            lum = (0.3 * r + 0.59 * g + 0.11 * b) / 255.0
+            for (l0, c0), (l1, c1) in zip(WITHER_RAMP, WITHER_RAMP[1:]):
+                if lum <= l1:
+                    u = (lum - l0) / (l1 - l0)
+                    dry = tuple(c0[i] + (c1[i] - c0[i]) * u for i in range(3))
+                    break
+            else:
+                dry = WITHER_RAMP[-1][1]
+            op[x, y] = (int(r + (dry[0] - r) * amount), int(g + (dry[1] - g) * amount), int(b + (dry[2] - b) * amount), a)
+    return out
+
+
+def _shrivel_frame(src, foot, t, k, sag=0.52, lean=7.0):
+    """Frame of a plant's Death at time `t` (0..1): drying from the first frame, dry by 0.7, sagging onto its legs and leaning over."""
+    e = _ease(t)
+    body = _wither(src, min(1.0, t / 0.7) ** 0.8)
+    return _xform(body, foot, dx=-1.5 * k * e, sx=1.0 + 0.10 * e, sy=1.0 - sag * e * e, rot=lean * e)
 
 
 # THE BLOATED BURSTS (round 51b; owner 2026-12-05: "when it dies it should explode into two smaller, weaker, but faster and more dangerous halves"). Its Death strip is the burst: the heap swells and flashes (the blow),
@@ -851,6 +926,8 @@ def build(name):
         cx = (min(b[0] for b in bs) + max(b[2] for b in bs)) / 2.0
         if name == 'longarm':
             cx = CHIMERA_CX * k                                              # (the Chimera centres on its heap: the whips are what swing about, and they would drag a bbox centre with them)
+        if name == 'spitter':
+            cx = POD_CX * k                                                  # (the Pod centres on its body: the roots it trails behind it would drag a bbox centre back)
         if name == 'flyer':
             cx = SM.SEAM_CX * k                                              # (the Seam centres on its body: the bolts and glints that flash off it are random and would drag a bbox centre about)
         wide = int(ch * CELL_WIDE.get(name, 1.4)) // 2 * 2                 # (the big's death spreads wider than the others': it was clipped at the cell edge)
@@ -922,6 +999,10 @@ def build(name):
             c.px = c.im.load()
             SM.corpse_glow(c)
             return [('Idle', idle), ('Walk', walk), ('Attack', attack), ('Hit', hit), ('Death', death), ('Dead_Dead', [place(c.im)])], (wide, ch)
+        if name in SHRIVEL:                                                            # a plant dries where it stands (no pool, no fall): it has no light as it dies
+            dry = [place(im) for im, _ in frames(name, 'idle', glow=False)]
+            death = [_flash(_shrivel_frame(dry[(i * 2) % 6], foot, i / 11.0, k), 0.35) if i == 0 else _shrivel_frame(dry[(i * 2) % 6], foot, i / 11.0, k) for i in range(12)]
+            return [('Idle', idle), ('Walk', walk), ('Attack', attack), ('Hit', hit), ('Death', death), ('Dead_Dead', [death[-1]])], (wide, ch)
         death = []
         for i in range(12):
             t = i / 11.0
@@ -1015,6 +1096,9 @@ def write_all():
             fh.write('\n'.join(res))
         meta[name] = dict(cell=[cw, ch], scale=SCALE[name], feet_row=ch - 1, anims={an: [r, files[an]] for r, (an, _n, _f, _l) in enumerate(ANIMS)},
                           files={an: 'res://assets/monsters/%s/%s.png' % (name, an) for (an, _n, _f, _l) in ANIMS})
+        if name == 'spitter':                       # where the Pod's spit leaves the bud, in the pose of the attack's frame 4 (px forward of the body's centre, px above the floor): scripts/enemy_zombie_spitter.gd reads it, tests/pod_test.gd checks it
+            mx, mh = pod_muzzle(0.25, ATK_PHASES['spitter'][4], 7)
+            meta[name]['muzzle'] = [round(mx, 1), round(mh, 1)]
     with open(os.path.join(OUT, 'monsters.json'), 'w') as fh:
         json.dump(meta, fh, indent=1, sort_keys=True)
     return meta

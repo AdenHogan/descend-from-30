@@ -89,10 +89,8 @@ SHEATH_B_MID = pal2('463a24', '2c2416', '100a06', '6a5830', '948050')
 SHEATH_B_FAR = pal2('30281a', '1e180e', '0a0704', '4a3c22', '706030')
 # B: the pod
 
-# the grade tables for the new kinds: shadows go to a cold teal-violet, lights to a warm lime, the rim is a pale lime
-for _k, _sh, _li, _rm, _mo in (('bulb', (34, 14, 58), (232, 255, 150), (176, 255, 150), 0.10), ('bulbw', (34, 14, 58), (232, 255, 150), (176, 255, 150), 0.10),
-                               ('pod', (36, 24, 44), (240, 255, 150), (200, 255, 140), 0.22), ('podw', (36, 24, 44), (240, 255, 150), (200, 255, 140), 0.22)):
-    HD.SHADOW[_k], HD.LIGHT[_k], HD.RIM[_k], HD.MOTTLE[_k] = _sh, _li, _rm, _mo
+# the grade tables for the plants ('bulb', 'bulbw', 'pod', 'podw': shadows go to a cold teal-violet, lights to a warm lime, the rim is a pale lime) live in creatures_hd.py since round 51d, where the game's
+# strips are graded from them too (one table, whoever draws the plant)
 
 LIGHT3 = np.array([0.50, -0.78, 0.62])
 LIGHT3 = LIGHT3 / np.linalg.norm(LIGHT3)

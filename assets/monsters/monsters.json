@@ -237,10 +237,10 @@
    ]
   },
   "cell": [
-   162,
-   116
+   192,
+   102
   ],
-  "feet_row": 115,
+  "feet_row": 101,
   "files": {
    "Attack": "res://assets/monsters/spitter/Attack.png",
    "Dead_Dead": "res://assets/monsters/spitter/Dead_Dead.png",
@@ -249,7 +249,11 @@
    "Idle": "res://assets/monsters/spitter/Idle.png",
    "Walk": "res://assets/monsters/spitter/Walk.png"
   },
-  "scale": 2.0
+  "muzzle": [
+   17.1,
+   53.9
+  ],
+  "scale": 1.6
  },
  "standard": {
   "anims": {

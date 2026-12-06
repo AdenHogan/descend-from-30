@@ -9,183 +9,183 @@
 
 [sub_resource type="AtlasTexture" id="a_spitter_Idle_0"]
 atlas = ExtResource("s_Idle")
-region = Rect2(0, 0, 162, 116)
+region = Rect2(0, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Idle_1"]
 atlas = ExtResource("s_Idle")
-region = Rect2(162, 0, 162, 116)
+region = Rect2(192, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Idle_2"]
 atlas = ExtResource("s_Idle")
-region = Rect2(324, 0, 162, 116)
+region = Rect2(384, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Idle_3"]
 atlas = ExtResource("s_Idle")
-region = Rect2(486, 0, 162, 116)
+region = Rect2(576, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Idle_4"]
 atlas = ExtResource("s_Idle")
-region = Rect2(648, 0, 162, 116)
+region = Rect2(768, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Idle_5"]
 atlas = ExtResource("s_Idle")
-region = Rect2(810, 0, 162, 116)
+region = Rect2(960, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Walk_0"]
 atlas = ExtResource("s_Walk")
-region = Rect2(0, 0, 162, 116)
+region = Rect2(0, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Walk_1"]
 atlas = ExtResource("s_Walk")
-region = Rect2(162, 0, 162, 116)
+region = Rect2(192, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Walk_2"]
 atlas = ExtResource("s_Walk")
-region = Rect2(324, 0, 162, 116)
+region = Rect2(384, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Walk_3"]
 atlas = ExtResource("s_Walk")
-region = Rect2(486, 0, 162, 116)
+region = Rect2(576, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Walk_4"]
 atlas = ExtResource("s_Walk")
-region = Rect2(648, 0, 162, 116)
+region = Rect2(768, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Walk_5"]
 atlas = ExtResource("s_Walk")
-region = Rect2(810, 0, 162, 116)
+region = Rect2(960, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Walk_6"]
 atlas = ExtResource("s_Walk")
-region = Rect2(972, 0, 162, 116)
+region = Rect2(1152, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Walk_7"]
 atlas = ExtResource("s_Walk")
-region = Rect2(1134, 0, 162, 116)
+region = Rect2(1344, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Walk_8"]
 atlas = ExtResource("s_Walk")
-region = Rect2(1296, 0, 162, 116)
+region = Rect2(1536, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Walk_9"]
 atlas = ExtResource("s_Walk")
-region = Rect2(1458, 0, 162, 116)
+region = Rect2(1728, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Walk_10"]
 atlas = ExtResource("s_Walk")
-region = Rect2(1620, 0, 162, 116)
+region = Rect2(1920, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Walk_11"]
 atlas = ExtResource("s_Walk")
-region = Rect2(1782, 0, 162, 116)
+region = Rect2(2112, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Attack_0"]
 atlas = ExtResource("s_Attack")
-region = Rect2(0, 0, 162, 116)
+region = Rect2(0, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Attack_1"]
 atlas = ExtResource("s_Attack")
-region = Rect2(162, 0, 162, 116)
+region = Rect2(192, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Attack_2"]
 atlas = ExtResource("s_Attack")
-region = Rect2(324, 0, 162, 116)
+region = Rect2(384, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Attack_3"]
 atlas = ExtResource("s_Attack")
-region = Rect2(486, 0, 162, 116)
+region = Rect2(576, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Attack_4"]
 atlas = ExtResource("s_Attack")
-region = Rect2(648, 0, 162, 116)
+region = Rect2(768, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Attack_5"]
 atlas = ExtResource("s_Attack")
-region = Rect2(810, 0, 162, 116)
+region = Rect2(960, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Attack_6"]
 atlas = ExtResource("s_Attack")
-region = Rect2(972, 0, 162, 116)
+region = Rect2(1152, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Attack_7"]
 atlas = ExtResource("s_Attack")
-region = Rect2(1134, 0, 162, 116)
+region = Rect2(1344, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Attack_8"]
 atlas = ExtResource("s_Attack")
-region = Rect2(1296, 0, 162, 116)
+region = Rect2(1536, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Attack_9"]
 atlas = ExtResource("s_Attack")
-region = Rect2(1458, 0, 162, 116)
+region = Rect2(1728, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Hit_0"]
 atlas = ExtResource("s_Hit")
-region = Rect2(0, 0, 162, 116)
+region = Rect2(0, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Hit_1"]
 atlas = ExtResource("s_Hit")
-region = Rect2(162, 0, 162, 116)
+region = Rect2(192, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Hit_2"]
 atlas = ExtResource("s_Hit")
-region = Rect2(324, 0, 162, 116)
+region = Rect2(384, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Hit_3"]
 atlas = ExtResource("s_Hit")
-region = Rect2(486, 0, 162, 116)
+region = Rect2(576, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Death_0"]
 atlas = ExtResource("s_Death")
-region = Rect2(0, 0, 162, 116)
+region = Rect2(0, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Death_1"]
 atlas = ExtResource("s_Death")
-region = Rect2(162, 0, 162, 116)
+region = Rect2(192, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Death_2"]
 atlas = ExtResource("s_Death")
-region = Rect2(324, 0, 162, 116)
+region = Rect2(384, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Death_3"]
 atlas = ExtResource("s_Death")
-region = Rect2(486, 0, 162, 116)
+region = Rect2(576, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Death_4"]
 atlas = ExtResource("s_Death")
-region = Rect2(648, 0, 162, 116)
+region = Rect2(768, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Death_5"]
 atlas = ExtResource("s_Death")
-region = Rect2(810, 0, 162, 116)
+region = Rect2(960, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Death_6"]
 atlas = ExtResource("s_Death")
-region = Rect2(972, 0, 162, 116)
+region = Rect2(1152, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Death_7"]
 atlas = ExtResource("s_Death")
-region = Rect2(1134, 0, 162, 116)
+region = Rect2(1344, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Death_8"]
 atlas = ExtResource("s_Death")
-region = Rect2(1296, 0, 162, 116)
+region = Rect2(1536, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Death_9"]
 atlas = ExtResource("s_Death")
-region = Rect2(1458, 0, 162, 116)
+region = Rect2(1728, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Death_10"]
 atlas = ExtResource("s_Death")
-region = Rect2(1620, 0, 162, 116)
+region = Rect2(1920, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Death_11"]
 atlas = ExtResource("s_Death")
-region = Rect2(1782, 0, 162, 116)
+region = Rect2(2112, 0, 192, 102)
 
 [sub_resource type="AtlasTexture" id="a_spitter_Dead_Dead_0"]
 atlas = ExtResource("s_Dead_Dead")
-region = Rect2(0, 0, 162, 116)
+region = Rect2(0, 0, 192, 102)
 
 [resource]
 animations = [{
