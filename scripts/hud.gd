@@ -129,6 +129,11 @@ var ident_top: bool = false              # touch: the identity block is top-left
 var ident_frame: Panel = null            # the card behind it (touch layout only)
 
 func _ready() -> void:
+	# The HUD is the LAST node to process each frame (owner round 52: "when walking and prompts are available like hide or search... the text boxes judder and flash almost very quickly").
+	# An autoload sits ahead of the whole scene in the tree, so at the default priority its `_process` ran BEFORE every owner's: a hide / talk pill hung over the player's head was placed at where the
+	# head was a frame AGO (8.4 px behind at a step a tick; when the screen draws faster than the 60 ticks the lag came and went with them = a judder), and a pill an owner had just shown was
+	# drawn for one frame wherever it last stood (the top-left corner, the first time). A later priority puts the placing after every anchor is set (`WORLD_PROMPT_*`, `_update_world_prompt`).
+	process_priority = PROCESS_PRIORITY
 	_layout()
 	_create_cluster()
 	_create_mode_label()
@@ -423,6 +428,7 @@ const WORLD_PROMPT_PAD := Vector2(13, 6)   # padding around the text inside the 
 const WORLD_PROMPT_GAP := 12.0             # screen px the pill floats above its anchor
 const WORLD_PROMPT_STACK_GAP := 3.0        # screen px kept between two pills that would overlap (they stack)
 const PROMPT_MAX_RISE := 12.0              # world px: the highest a pill's anchor may stand above the top of the player's head (owner round 49q: "we really need to stop having text so high")
+const PROCESS_PRIORITY := 1000             # the HUD processes after every node left at the default 0 (see `_ready`: the pills are placed from anchors the owners set in THEIR `_process`)
 var _world_prompts: Dictionary = {}        # owner instance_id -> {panel, label, pos}
 
 
@@ -457,6 +463,10 @@ func show_world_prompt(prompt_owner: Node, text: String, world_pos: Vector2) -> 
 	var e = _world_prompts[id]
 	e["label"].text = SettingsManager.localize(text)
 	e["pos"] = world_pos
+	if not e["panel"].visible:
+		# Shown now, but its position and size are whatever it last had (nothing at all, the top-left corner, the first time): it is unseen until `_update_world_prompt` has placed it
+		# for this frame - which is the same frame, the HUD processing last, unless an owner shows it from a node that runs later still.
+		e["panel"].modulate.a = 0.0
 	e["panel"].visible = true
 
 
@@ -514,7 +524,7 @@ func _update_world_prompt() -> void:
 			+ Vector2(SCREEN_W, SCREEN_H) / 2.0
 		var x: float = clampf(screen.x - pw / 2.0, 6.0, SCREEN_W - pw - 6.0)
 		var y: float = clampf(screen.y - ph - WORLD_PROMPT_GAP, 6.0, SCREEN_H - 6.0 - ph)
-		panel.position = Vector2(x, y)
+		panel.position = Vector2(x, y)      # (`_separate_world_prompts`, next, has the last word: it puts it on whole pixels)
 		shown.append({"id": id, "panel": panel, "sx": screen.x})
 	_separate_world_prompts(shown)
 
@@ -540,7 +550,7 @@ func _separate_world_prompts(shown: Array) -> void:
 		var up := _free_spot(r, placed, true)
 		if up.position.y < 6.0:
 			up = _free_spot(r, placed, false)
-		panel.position = up.position
+		panel.position = Vector2(roundf(up.position.x), roundf(up.position.y))      # whole screen pixels: a pill sliding past on a scrolling camera shimmers at a fraction (its text and its edge would step apart)
 		placed.append(up)
 
 

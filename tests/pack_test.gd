@@ -535,7 +535,8 @@ func _test_full_ring_and_prompts() -> void:
 	var owner_ := Node2D.new()
 	add_child(owner_)
 	HUD.show_world_prompt(owner_, "2805 - Locked  Needs key  [R] Listen", p.global_position + Vector2(0, -60))
-	await get_tree().process_frame
+	await get_tree().process_frame      # (resumes BEFORE this frame's node processing: the HUD, which processes last, has not placed the new pill yet and holds it unseen)
+	await get_tree().process_frame      # …the next resumes after the HUD has run once: the pill is placed and up
 	var pill: Panel = HUD.world_prompt_panel(owner_)
 	check(pill != null and pill.visible and pill.modulate.a > 0.9, "a door pill is up before the pack opens")
 	await _open_pack()
