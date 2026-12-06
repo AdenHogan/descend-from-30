@@ -19,12 +19,13 @@ const SCENES := {
 	"big": "res://scenes/enemy_zombie_big.tscn",
 	"flyer": "res://scenes/enemy_zombie_flyer.tscn",     # round 50u: the Seam leaves its own mark (a scorch and a hairline of light), not a husk
 	"spitter": "res://scenes/enemy_zombie_spitter.tscn",     # round 51d: the Pod leaves its dry husk (the end of its shrivel), not a person
+	"bulb": "res://scenes/enemy_zombie_bulb.tscn",           # round 51e: the Bulb leaves its dry husk too (and it blocks nothing: the body is a floor decal)
 }
 
 static var _kinds: Dictionary = {}     # a SCENES key -> {"frames": SpriteFrames, "scale": Vector2, "feet": float, "material": Material (null for a body drawn lit like any other)}
 
 
-## The body a recorded kill's `type` lays: its own scene's kind where it has one ("big", "flyer", "spitter"); every other creature that extends the standard one is recorded, and lies, "standard".
+## The body a recorded kill's `type` lays: its own scene's kind where it has one ("big", "flyer", "spitter", "bulb"); every other creature that extends the standard one is recorded, and lies, "standard".
 static func kind_of(type: String) -> String:
 	return type if SCENES.has(type) else "standard"
 

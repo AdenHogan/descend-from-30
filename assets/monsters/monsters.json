@@ -41,6 +41,116 @@
   },
   "scale": 2.0
  },
+ "bulb": {
+  "anims": {
+   "Attack": [
+    2,
+    10
+   ],
+   "Dead_Dead": [
+    5,
+    1
+   ],
+   "Death": [
+    4,
+    12
+   ],
+   "Hit": [
+    3,
+    4
+   ],
+   "Idle": [
+    0,
+    6
+   ],
+   "Walk": [
+    1,
+    12
+   ]
+  },
+  "cell": [
+   230,
+   128
+  ],
+  "fan": [
+   [
+    -300.0,
+    300.0
+   ],
+   [
+    -167.0,
+    395.0
+   ],
+   [
+    160.0,
+    388.0
+   ],
+   [
+    286.0,
+    306.0
+   ]
+  ],
+  "feet_row": 127,
+  "files": {
+   "Attack": "res://assets/monsters/bulb/Attack.png",
+   "Dead_Dead": "res://assets/monsters/bulb/Dead_Dead.png",
+   "Death": "res://assets/monsters/bulb/Death.png",
+   "Hit": "res://assets/monsters/bulb/Hit.png",
+   "Idle": "res://assets/monsters/bulb/Idle.png",
+   "Walk": "res://assets/monsters/bulb/Walk.png"
+  },
+  "glob": {
+   "cell": [
+    24,
+    33
+   ],
+   "centre": [
+    11.0,
+    11.0
+   ],
+   "file": "res://assets/monsters/bulb/Glob.png",
+   "fps": 12.0,
+   "frames": 8,
+   "radius": [
+    8.96,
+    9.92,
+    9.6,
+    9.28
+   ],
+   "rows": 4
+  },
+  "gloop": {
+   "ages": [
+    0.02,
+    0.05,
+    0.09,
+    0.16,
+    0.26,
+    0.5
+   ],
+   "cell": [
+    84,
+    29
+   ],
+   "file": "res://assets/monsters/bulb/Gloop.png",
+   "floor": [
+    42.0,
+    28.0
+   ],
+   "half_width": [
+    20.6,
+    22.8,
+    22.1,
+    21.3
+   ],
+   "rows": 4
+  },
+  "muzzle": [
+   3.2,
+   72.7
+  ],
+  "scale": 1.6
+ },
  "crawler": {
   "anims": {
    "Attack": [

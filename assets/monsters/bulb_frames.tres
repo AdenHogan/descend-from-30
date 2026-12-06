@@ -1,0 +1,356 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/monsters/bulb/Idle.png" id="s_Idle"]
+[ext_resource type="Texture2D" path="res://assets/monsters/bulb/Walk.png" id="s_Walk"]
+[ext_resource type="Texture2D" path="res://assets/monsters/bulb/Attack.png" id="s_Attack"]
+[ext_resource type="Texture2D" path="res://assets/monsters/bulb/Hit.png" id="s_Hit"]
+[ext_resource type="Texture2D" path="res://assets/monsters/bulb/Death.png" id="s_Death"]
+[ext_resource type="Texture2D" path="res://assets/monsters/bulb/Dead_Dead.png" id="s_Dead_Dead"]
+
+[sub_resource type="AtlasTexture" id="a_bulb_Idle_0"]
+atlas = ExtResource("s_Idle")
+region = Rect2(0, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Idle_1"]
+atlas = ExtResource("s_Idle")
+region = Rect2(230, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Idle_2"]
+atlas = ExtResource("s_Idle")
+region = Rect2(460, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Idle_3"]
+atlas = ExtResource("s_Idle")
+region = Rect2(690, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Idle_4"]
+atlas = ExtResource("s_Idle")
+region = Rect2(920, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Idle_5"]
+atlas = ExtResource("s_Idle")
+region = Rect2(1150, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Walk_0"]
+atlas = ExtResource("s_Walk")
+region = Rect2(0, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Walk_1"]
+atlas = ExtResource("s_Walk")
+region = Rect2(230, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Walk_2"]
+atlas = ExtResource("s_Walk")
+region = Rect2(460, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Walk_3"]
+atlas = ExtResource("s_Walk")
+region = Rect2(690, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Walk_4"]
+atlas = ExtResource("s_Walk")
+region = Rect2(920, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Walk_5"]
+atlas = ExtResource("s_Walk")
+region = Rect2(1150, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Walk_6"]
+atlas = ExtResource("s_Walk")
+region = Rect2(1380, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Walk_7"]
+atlas = ExtResource("s_Walk")
+region = Rect2(1610, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Walk_8"]
+atlas = ExtResource("s_Walk")
+region = Rect2(1840, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Walk_9"]
+atlas = ExtResource("s_Walk")
+region = Rect2(2070, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Walk_10"]
+atlas = ExtResource("s_Walk")
+region = Rect2(2300, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Walk_11"]
+atlas = ExtResource("s_Walk")
+region = Rect2(2530, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Attack_0"]
+atlas = ExtResource("s_Attack")
+region = Rect2(0, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Attack_1"]
+atlas = ExtResource("s_Attack")
+region = Rect2(230, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Attack_2"]
+atlas = ExtResource("s_Attack")
+region = Rect2(460, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Attack_3"]
+atlas = ExtResource("s_Attack")
+region = Rect2(690, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Attack_4"]
+atlas = ExtResource("s_Attack")
+region = Rect2(920, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Attack_5"]
+atlas = ExtResource("s_Attack")
+region = Rect2(1150, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Attack_6"]
+atlas = ExtResource("s_Attack")
+region = Rect2(1380, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Attack_7"]
+atlas = ExtResource("s_Attack")
+region = Rect2(1610, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Attack_8"]
+atlas = ExtResource("s_Attack")
+region = Rect2(1840, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Attack_9"]
+atlas = ExtResource("s_Attack")
+region = Rect2(2070, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Hit_0"]
+atlas = ExtResource("s_Hit")
+region = Rect2(0, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Hit_1"]
+atlas = ExtResource("s_Hit")
+region = Rect2(230, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Hit_2"]
+atlas = ExtResource("s_Hit")
+region = Rect2(460, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Hit_3"]
+atlas = ExtResource("s_Hit")
+region = Rect2(690, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Death_0"]
+atlas = ExtResource("s_Death")
+region = Rect2(0, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Death_1"]
+atlas = ExtResource("s_Death")
+region = Rect2(230, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Death_2"]
+atlas = ExtResource("s_Death")
+region = Rect2(460, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Death_3"]
+atlas = ExtResource("s_Death")
+region = Rect2(690, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Death_4"]
+atlas = ExtResource("s_Death")
+region = Rect2(920, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Death_5"]
+atlas = ExtResource("s_Death")
+region = Rect2(1150, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Death_6"]
+atlas = ExtResource("s_Death")
+region = Rect2(1380, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Death_7"]
+atlas = ExtResource("s_Death")
+region = Rect2(1610, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Death_8"]
+atlas = ExtResource("s_Death")
+region = Rect2(1840, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Death_9"]
+atlas = ExtResource("s_Death")
+region = Rect2(2070, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Death_10"]
+atlas = ExtResource("s_Death")
+region = Rect2(2300, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Death_11"]
+atlas = ExtResource("s_Death")
+region = Rect2(2530, 0, 230, 128)
+
+[sub_resource type="AtlasTexture" id="a_bulb_Dead_Dead_0"]
+atlas = ExtResource("s_Dead_Dead")
+region = Rect2(0, 0, 230, 128)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_bulb_Idle_0")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Idle_1")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Idle_2")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Idle_3")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Idle_4")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Idle_5")
+}],
+"loop": true,
+"name": &"Idle",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_bulb_Walk_0")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Walk_1")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Walk_2")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Walk_3")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Walk_4")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Walk_5")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Walk_6")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Walk_7")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Walk_8")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Walk_9")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Walk_10")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Walk_11")
+}],
+"loop": true,
+"name": &"Walk",
+"speed": 9.0
+}, {
+"frames": [{
+"duration": 3.280,
+"texture": SubResource("a_bulb_Attack_0")
+}, {
+"duration": 3.280,
+"texture": SubResource("a_bulb_Attack_1")
+}, {
+"duration": 3.280,
+"texture": SubResource("a_bulb_Attack_2")
+}, {
+"duration": 1.080,
+"texture": SubResource("a_bulb_Attack_3")
+}, {
+"duration": 1.080,
+"texture": SubResource("a_bulb_Attack_4")
+}, {
+"duration": 0.840,
+"texture": SubResource("a_bulb_Attack_5")
+}, {
+"duration": 0.840,
+"texture": SubResource("a_bulb_Attack_6")
+}, {
+"duration": 0.840,
+"texture": SubResource("a_bulb_Attack_7")
+}, {
+"duration": 0.840,
+"texture": SubResource("a_bulb_Attack_8")
+}, {
+"duration": 0.840,
+"texture": SubResource("a_bulb_Attack_9")
+}],
+"loop": false,
+"name": &"Attack",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_bulb_Hit_0")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Hit_1")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Hit_2")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Hit_3")
+}],
+"loop": true,
+"name": &"Hit",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_bulb_Death_0")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Death_1")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Death_2")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Death_3")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Death_4")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Death_5")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Death_6")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Death_7")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Death_8")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Death_9")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Death_10")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_bulb_Death_11")
+}],
+"loop": false,
+"name": &"Death",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_bulb_Dead_Dead_0")
+}],
+"loop": true,
+"name": &"Dead_Dead",
+"speed": 1.0
+}]

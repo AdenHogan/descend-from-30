@@ -36,6 +36,7 @@ const ENEMY_SCENES := {
 	"zombie_flyer": preload("res://scenes/enemy_zombie_flyer.tscn"),
 	"zombie_longarm": preload("res://scenes/enemy_zombie_longarm.tscn"),
 	"zombie_spitter": preload("res://scenes/enemy_zombie_spitter.tscn"),
+	"zombie_bulb": preload("res://scenes/enemy_zombie_bulb.tscn"),    # NOT a mix roll: scripts/plant_sites.gd says which floors hold one and where (`_spawn_bulb`)
 }
 # Settled origin Y per type (feet on the 419 floor line — MEASURED, see docs/Y_PLANES.md).
 # Only the standard sits at 370; the big + all three new rigs rest at 374. Used for
@@ -49,6 +50,7 @@ const ENEMY_SETTLED_Y := {
 	"zombie_flyer": 374.0,
 	"zombie_longarm": 374.0,
 	"zombie_spitter": 374.0,
+	"zombie_bulb": 374.0,
 }
 
 
@@ -247,6 +249,7 @@ func _ready() -> void:
 		# in the backdrop too — otherwise a floor first reached via the seamless stair PAN
 		# (which builds passively then go_live's) had no extinguisher until a full _ready.
 		_place_elevator_kit(floor_num)
+		PlantSites.lay_parts(floor_num, scene_file_path)       # a floor held by a Bulb has the parts of a molotov on its floor (once; scripts/plant_sites.gd)
 		_spawn_maintenance_door(floor_num)
 		_spawn_world_drops(floor_num)
 		WorldState.spawn_player_corpse_into(self, floor_num, scene_file_path, "")
@@ -307,6 +310,7 @@ func _ready() -> void:
 	_note_floor_arrival(floor_num)
 	_spawn_corpses(floor_num)
 	_place_elevator_kit(floor_num)
+	PlantSites.lay_parts(floor_num, scene_file_path)           # a floor held by a Bulb has the parts of a molotov on its floor (once; scripts/plant_sites.gd)
 	_spawn_maintenance_door(floor_num)
 	_spawn_world_drops(floor_num)
 	WorldState.spawn_player_corpse_into(self, floor_num, scene_file_path, "")
@@ -1306,6 +1310,8 @@ func _spawn_zombies(floor_num: int, as_scenery: bool) -> void:
 			continue
 		if WorldState.followed_away.has(key):
 			continue   # this one left the floor following the player — don't respawn a copy
+		if not PlantSites.keeps_clear(floor_num, pos.x):
+			continue   # a Bulb stands here (scripts/plant_sites.gd): nothing is born inside it
 		# Enemy VARIETY (docs/THREE_RUN_ARC.md): the escalation table decides this slot's
 		# TYPE — standard / heavy / crawler / long-arm / spitter — by (floor band × run).
 		# Deterministic per position, so a pan backdrop and its live commit pick the SAME type.
@@ -1358,6 +1364,8 @@ func _spawn_zombies(floor_num: int, as_scenery: bool) -> void:
 	# Runs 2/3 may set ONE roaming corridor boss loose on this floor (scrolls in via
 	# the pan backdrop too, so it doesn't pop at the commit).
 	_spawn_corridor_boss(floor_num, as_scenery)
+	# From floor 12 down a floor may be HELD by a Bulb, the rooted plant (scripts/plant_sites.gd).
+	_spawn_bulb(floor_num, as_scenery)
 
 
 var _survivors_built: bool = false     # the survivors are placed once per built floor (a backdrop's, then go_live's, are the same)
@@ -1394,6 +1402,8 @@ func _spawn_corridor_boss(floor_num: int, as_scenery: bool) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(WorldState.master_seed) + "bosspos" + str(floor_num) + str(WorldState.current_run))
 	var bx: float = rng.randf_range(360.0, 1000.0)
+	if not PlantSites.keeps_clear(floor_num, bx):
+		return                            # a Bulb stands there (scripts/plant_sites.gd): the floor's boss is not born inside it
 	var boss = ENEMY_SCENES["zombie_big"].instantiate()
 	boss.is_corridor_boss = true          # set BEFORE add_child so its _ready boosts it
 	boss.global_position = Vector2(bx, BIG_ZOMBIE_SETTLED_Y)   # standing on the line from frame 0
@@ -1407,6 +1417,30 @@ func _spawn_corridor_boss(floor_num: int, as_scenery: bool) -> void:
 		if not restored:
 			boss.global_position.y = BIG_ZOMBIE_SETTLED_Y
 		boss.set_physics_process(false)
+
+
+func _spawn_bulb(floor_num: int, as_scenery: bool) -> void:
+	# THE BULB (round 51e; scripts/plant_sites.gd, docs/ENEMY_MOVEMENT.md "The spitter - the plant"): the rooted plant that holds this floor's corridor, when the floor has one THIS run. Where it stands was decided
+	# and kept the first time anything asked (so a pan backdrop and its live commit agree, and it does not move when the building shifts); its health and its kill are remembered like the boss's (spawn_key
+	# "bulb:floor:run" - killed_zombies, zombie_positions). Frozen scenery in a backdrop; feet on 419 from its own origin (374) from frame 0.
+	var bx: float = PlantSites.bulb_x(floor_num)
+	if bx < 0.0:
+		return
+	var key: String = PlantSites.spawn_key(floor_num)
+	if WorldState.killed_zombies.has(key):
+		return                            # cut down: its husk lies where it stood (_spawn_corpses)
+	var bulb = ENEMY_SCENES["zombie_bulb"].instantiate()
+	bulb.global_position = Vector2(bx, ENEMY_SETTLED_Y["zombie_bulb"])
+	bulb.spawn_key = key
+	bulb.hp_floor = floor_num             # before add_child: its _ready reads it (the Servant's health on this floor, x2 + 6)
+	if as_scenery:
+		bulb.add_to_group("pan_scenery")
+	add_child(bulb)
+	var restored = WorldState.apply_saved_zombie(bulb)
+	if as_scenery:
+		if not restored:
+			bulb.global_position.y = ENEMY_SETTLED_Y["zombie_bulb"]
+		bulb.set_physics_process(false)
 
 
 func _strip_junk() -> void:

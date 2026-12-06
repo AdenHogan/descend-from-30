@@ -528,6 +528,7 @@ func _physics_process(delta: float) -> void:
 	elif is_crouching:
 		current_speed = CROUCH_SPEED
 	current_speed *= WorldState.get_move_speed_mult()
+	current_speed *= GROUND_SLOW.mult()                # a sticky floor (the Bulb's gloop, scripts/gloop.gd) slows a walker; 1.0 anywhere else
 
 	var hide_anim: String = PlayerRig.hide_anim(hide_spot) if hide_spot != null and is_instance_valid(hide_spot) else ""
 	if is_rolling:
@@ -737,6 +738,8 @@ func _update_unjam(wants_move: bool) -> void:
 			for z in get_tree().get_nodes_in_group("zombie"):
 				if not is_instance_valid(z) or not (z is PhysicsBody2D):
 					continue
+				if z.has_method("keeps_player_out") and z.keeps_player_out():
+					continue                      # the Bulb is a wall that has to be KILLED (it never fights a body standing against it): "stuck" against it is not a jam to phase out of
 				if absf(z.global_position.x - global_position.x) <= UNJAM_ADD_RANGE:
 					# Added EVERY stuck frame, not once: a zombie takes the exception off ITSELF when it re-solidifies
 					# (enemy_zombie_standard._try_resolidify / the big one remove the mutual exception once the player is horizontally
@@ -843,6 +846,7 @@ func _get_weapon_damage_type(weapon_type: String) -> String:
 # scripts/enemy_plane.gd). A zombie on the floor under the balcony can't be hit from it, and can't
 # hit back, until one of you steps to the other line.
 const ENEMY_PLANE := preload("res://scripts/enemy_plane.gd")
+const GROUND_SLOW := preload("res://scripts/ground_slow.gd")          # a sticky floor slows walking (round 51e: the Bulb's gloop)
 func _same_plane(zombie: Node) -> bool:
 	return ENEMY_PLANE.same_plane(zombie, self)
 
@@ -2636,6 +2640,8 @@ func _hide_phase() -> void:
 	for z in get_tree().get_nodes_in_group("zombie"):
 		if not is_instance_valid(z) or not (z is PhysicsBody2D):
 			continue
+		if z.has_method("keeps_player_out") and z.keeps_player_out():
+			continue                              # a rooted wall (the Bulb) is not walked through by anyone, hidden or not
 		if absf(z.global_position.x - global_position.x) <= Stealth.PHASE_RANGE:
 			add_collision_exception_with(z)
 			z.add_collision_exception_with(self)

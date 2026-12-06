@@ -96,6 +96,15 @@ var survivor_rule: bool = false
 ## test that walks into a flat with its own enemies about would otherwise meet a follower on a coin flip. Saved; a save made before this
 ## rule inherits `survivor_rule` (the real game's saves have it on), so the owner's existing games get followers too.
 var follow_rule: bool = false
+## THE PLANT RULE (round 51e; scripts/plant_sites.gd): when on (the real New Game turns it on, like `survivor_rule`), a corridor floor from 12 down to 2 may be held by a BULB - the rooted plant that
+## cannot be passed or pushed - with the parts of a molotov lying on the floor for it. Off by default for the same reason as the survivor rule: every test that builds a corridor with its own enemies
+## would otherwise meet one on a coin flip. Saved; a save made before this rule inherits `survivor_rule` (the real game's saves have it on), so the owner's existing games get plants too.
+var plant_rule: bool = false
+## Tests / tools only, never saved, never set by the game: -1 = the plant rule decides, 0 = never a Bulb, 1 = every floor the geometry rules allow (12..2, no haven / husk / boss / survivor) holds one.
+var dev_bulb: int = -1
+## Where each floor's Bulb stands THIS run: "floor:run" -> {"x": float (-1.0 = none here), "parts": bool (its molotov parts are on the floor)}. Decided the first time a floor is built and kept (a rooted plant does
+## not move when the building shifts); cleared by new_game and the time skip. String keys only (JSON). Saved.
+var bulb_sites: Dictionary = {}
 ## This playthrough casts Joe as its FIRST character (the tutorial's). Decided by new_game, saved with the cast.
 var joe_opens: bool = false
 ## THIS run's personal quest: -1 = not begun, else the stage reached (0 = the opening objective). Per-run (reset by
@@ -1257,6 +1266,7 @@ func new_game() -> void:
 	pending_stair_pulls.clear()
 	barricade_keeper_state.clear()
 	elevator_kit_placed.clear()
+	bulb_sites.clear()
 	gun_cabinets.clear()
 	residents.clear()
 	revenants.clear()
@@ -1377,6 +1387,7 @@ func advance_run() -> bool:
 	elevator_powered = false
 	elevator_fuses_loaded = 0
 	elevator_kit_placed.clear()
+	bulb_sites.clear()                 # (the plants of the last run: this run's are decided afresh, keyed by the new run)
 	stair_blocks_cleared.clear()
 	pending_stair_pulls.clear()
 	pending_pry_arrival_floor = -1
@@ -3488,9 +3499,10 @@ func _rolled_floor_zombie_count(floor_num: int) -> int:
 # HEAVY_CHANCE must stay under 1.0 (the remainder is a plain standard).
 # Each type also carries a BAND FLAVOUR so the building doesn't feel the same top to
 # bottom (intelligent spread, not a uniform scale): the heavy and the crawler swarm
-# concentrate DEEP (LOW); the long-arm bruiser owns the MIDDLE; the ranged spitter
-# INVERTS and concentrates UP HIGH — so by night the lower floors read as a melee
-# swarm and the upper floors as a ranged/agile threat. Run 1 is left as tuned
+# concentrate DEEP (LOW); the long-arm bruiser owns the MIDDLE; the spitter slot (the Pod, round
+# 51e) is rare up top and thickens with every band down — it no longer inverts — so by night the
+# lower floors read as the thickest mix and the upper floors as the lightest (the big ROOTED plant,
+# the Bulb, is not in this table: scripts/plant_sites.gd places it, 12 down). Run 1 is left as tuned
 # (LOW-only taste); the growth is in runs 2 & 3, and no single type dominates
 # (peaks flattened) so a fight reads as a MIX. TUNE the four tables here.
 const HEAVY_CHANCE := [
@@ -3512,10 +3524,12 @@ const LONGARM_CHANCE := [
 	[0.00, 0.12, 0.18],   # MID: the reach bruiser OWNS the middle floors
 	[0.00, 0.05, 0.10],   # HIGH
 ]
+# The POD (round 51e; owner 2026-12-06: "Pod also higher up, rare at the top, commoner lower"): the small plant walker holds the spitter's slot, and the plants grow where the building is oldest - so
+# this table is no longer inverted (it was: the old ranged spitter owned the top at night). Rare up top, thicker with every band down; run 1 has none anywhere (the first run's taste is unchanged).
 const SPITTER_CHANCE := [
-	[0.00, 0.08, 0.12],   # LOW
+	[0.00, 0.11, 0.17],   # LOW:  the commonest the Pod gets
 	[0.00, 0.08, 0.14],   # MID
-	[0.00, 0.07, 0.16],   # HIGH: the ranged threat INVERTS — most common UP TOP at night
+	[0.00, 0.04, 0.09],   # HIGH: rare up top
 ]
 # Roll order (rarest / nastiest first). The spawner maps these ids to scenes.
 const _MIX_TABLES := {
@@ -6350,6 +6364,8 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		"story_rule": story_rule,
 		"survivor_rule": survivor_rule,
 		"follow_rule": follow_rule,
+		"plant_rule": plant_rule,
+		"bulb_sites": bulb_sites,
 		"joe_opens": joe_opens,
 		"run_story_stage": run_story_stage,
 		"run_story_flags": run_story_flags,
@@ -6464,6 +6480,8 @@ func load_game() -> String:
 	story_rule = bool(data.get("story_rule", false))
 	survivor_rule = bool(data.get("survivor_rule", false))
 	follow_rule = bool(data.get("follow_rule", survivor_rule))
+	plant_rule = bool(data.get("plant_rule", survivor_rule))
+	bulb_sites = data.get("bulb_sites", {}) if data.get("bulb_sites", {}) is Dictionary else {}
 	joe_opens = bool(data.get("joe_opens", false))
 	run_story_stage = int(data.get("run_story_stage", -1))
 	run_story_flags = Dictionary(data.get("run_story_flags", {}))

@@ -1250,7 +1250,10 @@ ROOTS_B = (
     (2.35, -0.56, -44.0, 0.5, 8.0, 12.4, 1.4, True), (0.80, -0.54, 46.0, 0.5, 8.0, 12.0, 1.4, True), (1.45, -0.78, 18.0, 1.5, 3.0, 8.0, 1.2, True),
 )
 SLABS_B = ((-58.0, -5.0, 18.0, 10.0, -0.46), (44.0, -5.0, 18.0, 10.0, 0.42))
-FAN_B = ((-262.0, 300.0, 5.6), (-140.0, 395.0, 6.2), (136.0, 388.0, 6.0), (258.0, 306.0, 5.8))      # (vx, vy, radius in design px): FOUR heavy clots of mucus lobbed up and out, an outer flat one and an inner high one each side (drawn px / s)
+FAN_B = ((-300.0, 300.0, 5.6), (-167.0, 395.0, 6.2), (160.0, 388.0, 6.0), (286.0, 306.0, 5.8))      # (vx, vy, radius in design px): FOUR heavy clots of mucus lobbed up and out, an outer flat one and an inner high one each side (drawn px / s)
+# Round 51e (the game's fan): they come down 176 and 115 px to the left of the body's centre and 115 and 176 to the right (the bud is 3.2 px right of centre). The first drawing's fan (-262 / -140 / 136 / 258) came down at -153 / -96 / +99 / +160,
+# which put the inner pair's hit zone inside the Bulb's own melee reach: a player a few px off its body was under a glob. Widened so the pocket against the body (+-72 px) is really safe and the ring a player must cross is 73-197 px out;
+# the glob sprites do not depend on it (they are drawn by radius), only the flight does (scripts/enemy_zombie_bulb.gd FAN, tests/bulb_test.gd).
 
 
 ARM = [True]                                                                          # False draws the husk bulb as first designed (B): never armed, always ivory

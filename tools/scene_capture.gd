@@ -19,6 +19,7 @@ extends Node
 #   hold:<action>:<n> hold an action for n frames (screenshots every 10)
 #   x:<px>           teleport the player to x (keeping its current floor line)
 #   chaser:<dx>[:clear][:<kind>]  an enemy <dx> px from the player (negative = left; a standard unless a kind is named: crawler, big, longarm, spitter, flyer), already chasing it (look at a chase / the stairs it follows through); `clear` sends every other enemy away first
+#   clear[:<group>]  send every enemy of the scene away (except the members of that group, e.g. `clear:bulb`): a floor's own dead crowding a look at one creature
 #   near:<anchor>    stand the player beside that scavenge node (in reach of it)
 #   go:<px>          walk the player to x (click-to-move target) and wait until arrived
 #   floor:<n> run:<n> set WorldState.current_floor / current_run
@@ -136,13 +137,13 @@ func _do(step: String) -> void:
 			# `clear` first sends every other enemy of the scene away (so nothing else crowds the picture or holds a stairwell shut)
 			var pl = _player()
 			var scn = get_tree().current_scene
-			var kind := "standard"                  # chaser:<dx>[:clear][:<kind>] — any of standard / crawler / big / longarm / spitter / flyer (their spawn origins as building_floors places them)
+			var kind := "standard"                  # chaser:<dx>[:clear][:<kind>] — any of standard / crawler / big / longarm / spitter / bulb / flyer (their spawn origins as building_floors places them)
 			for extra in p.slice(2):
 				if extra == "clear":
 					for other in get_tree().get_nodes_in_group("zombie"):
 						other.queue_free()
 					await _frames(2)
-				elif ["standard", "crawler", "big", "longarm", "spitter", "flyer"].has(extra):
+				elif ["standard", "crawler", "big", "longarm", "spitter", "bulb", "flyer"].has(extra):
 					kind = extra
 			if pl != null and scn != null:
 				var z = load("res://scenes/enemy_zombie_%s.tscn" % kind).instantiate()
@@ -151,6 +152,12 @@ func _do(step: String) -> void:
 				z.global_position = Vector2(pl.global_position.x + float(p[1]), 370.0 if kind == "standard" else 374.0)
 				z.alert_timer = 99999.0
 				z.state = "chase"
+			await _frames(2)
+		"clear":
+			var keep: String = p[1] if p.size() > 1 else ""
+			for other in get_tree().get_nodes_in_group("zombie"):
+				if is_instance_valid(other) and (keep == "" or not other.is_in_group(keep)):
+					other.queue_free()
 			await _frames(2)
 		"near":
 			# near:<anchor name> — stand the player beside that scavenge node (in reach, the scene's own floor line)

@@ -344,6 +344,7 @@ func new_game() -> void:
 	WorldState.story_rule = true             # …and each run opens on its own character's story (docs/CHARACTER_STORIES.md)
 	WorldState.survivor_rule = true          # …and the building holds its survivors and quest givers (docs/NPC_AI.md, docs/QUESTS.md)
 	WorldState.follow_rule = true            # …and the dead that are chasing you may follow you into a flat (WorldState "FLAT FOLLOWERS")
+	WorldState.plant_rule = true             # …and a floor from 12 down may be held by a Bulb, with the parts of a molotov on the floor for it (scripts/plant_sites.gd)
 	WorldState.new_game()
 	HUD.show_hud()
 	go_to_scene("hallway")

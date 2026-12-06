@@ -180,6 +180,7 @@ const NEW_TYPES := {
 	"zombie_crawler": ["res://scenes/enemy_zombie_crawler.tscn", "crawler"],
 	"zombie_longarm": ["res://scenes/enemy_zombie_longarm.tscn", "longarm"],
 	"zombie_spitter": ["res://scenes/enemy_zombie_spitter.tscn", "spitter"],
+	"zombie_bulb": ["res://scenes/enemy_zombie_bulb.tscn", "bulb"],     # not a mix roll (scripts/plant_sites.gd places it), but a scene the floor builds: it settles on 419 like the rest
 }
 
 
@@ -439,12 +440,16 @@ func _test_variety_and_flavor() -> void:
 			for r in range(1, 3):
 				peak = maxf(peak, t[band][r])
 	check(peak <= 0.24, "no single special type dominates a run-2/3 cell (peak %.2f <= 0.24)" % peak)
-	# (3) sectional flavour at night: LOW = swarm (crawler/big), MID = long-arm bruisers,
-	# HIGH = ranged spitters. The lead type differs by section.
+	# (3) sectional flavour at night: LOW = swarm (crawler/big), MID = long-arm bruisers, HIGH = the lightest mix. The spitter slot is the POD now
+	# (round 51e; owner 2026-12-06: "Pod also higher up, rare at the top, commoner lower"): it no longer INVERTS to own the top, it thickens with every band down.
 	check(_run3_lead(0) in ["crawler", "big"], "LOW night lead is the swarm (%s)" % _run3_lead(0))
 	check(_run3_lead(1) == "longarm", "MID night lead is the long-arm bruiser (%s)" % _run3_lead(1))
-	check(_run3_lead(2) == "spitter", "HIGH night lead is the ranged spitter (%s)" % _run3_lead(2))
-	check(_run3_lead(0) != _run3_lead(2), "the deep floors and the top floors feel different at night")
+	check(_run3_lead(2) == "crawler", "HIGH night lead is the crawler, no longer the spitter slot (%s)" % _run3_lead(2))
+	for r in [1, 2]:
+		check(WorldState.SPITTER_CHANCE[0][r] > WorldState.SPITTER_CHANCE[1][r] and WorldState.SPITTER_CHANCE[1][r] > WorldState.SPITTER_CHANCE[2][r],
+			"run %d: the Pod thickens with every band down (LOW %.2f > MID %.2f > HIGH %.2f)" % [r + 1, WorldState.SPITTER_CHANCE[0][r], WorldState.SPITTER_CHANCE[1][r], WorldState.SPITTER_CHANCE[2][r]])
+	check(WorldState.SPITTER_CHANCE[2][2] <= 0.10 and WorldState.SPITTER_CHANCE[2][1] <= 0.05, "the Pod is RARE up top (HIGH %.2f at night, %.2f in the afternoon)" % [WorldState.SPITTER_CHANCE[2][2], WorldState.SPITTER_CHANCE[2][1]])
+	check(_special_share(0, 2) >= _special_share(2, 2) + 0.25, "the deep floors carry a much heavier mix than the top at night (%.2f vs %.2f)" % [_special_share(0, 2), _special_share(2, 2)])
 	# The MIGRATING types (big / long-arm / spitter) only ever grow across runs.
 	var mono := true
 	for t in [WorldState.HEAVY_CHANCE, WorldState.LONGARM_CHANCE, WorldState.SPITTER_CHANCE]:
