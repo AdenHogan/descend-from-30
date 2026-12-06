@@ -25,6 +25,7 @@ The LOOK was judged from engine captures under xvfb only (`docs/art_reference/li
 | **Floor shadows** *(round 49t)* | planned rooms | every piece that stands — out in the room (`front` / `floor`: a sofa, a bed, a table, a chair, a plant) or against the wall — lays its own silhouette on the FLOOR from its foot, toward the camera and leaning away from the room's light; over the rugs, under the furniture | `RoomDepth._floor_shadows` |
 | **Window light** | flats (wall windows and balcony doors) | by day the same wide wash as before; at dusk a POOL round the glass in the sunset's own colour, by night a smaller pool of moonlight — so a room has a lit side and a dark side | `FloorLighting.make_room_window_light` |
 | **Contact shadow** | the player, every enemy type | a low dark ellipse under the feet, on the body's own layer; hidden on a staircase's slice, on a wall or ceiling, lying down, hidden in a wardrobe / bath, on a rope, dead | `GroundShadow` |
+| **Dark zones** *(round 52e)* | night corridors and flats only (run 3): one or two each, planned from the measured light, and away while a true light is on the screen | a few stretches of wall where the lights really are out, drawn as a soft pool of true black (a plateau from head height to the floor, smooth sides, a rounded top) on top of everything, the actors included — the only places the dark can be hidden in; a real light on one clears it | `DarkZones` (`scripts/dark_zones.gd`), `docs/TORCH_AND_DARK.md` §5 |
 
 Rules they all keep:
 
@@ -53,6 +54,7 @@ Rules they all keep:
 | the contact shadow's darkness | 0.34 core | `GroundShadow.CORE` |
 | a floor shadow: how long (share of the piece's height) and how dark, by plane | front 0.30 / 0.20 · floor 0.30 / 0.18 · wall 0.18 / 0.14, 3..15 rows | `RoomDepth.FLOOR_CAST`, `FLOOR_MIN_LEN`, `FLOOR_MAX_LEN` |
 | … how far it leans away from the light / how much longer in the afternoon | 0.9 px a row · x1.35 | `RoomDepth.FLOOR_THROW`, `FLOOR_LEN_BY_RUN` |
+| a dark zone: how black / how far its edge reaches / how far above the lane it is full black | 0.92 / 36 px / 45 px | `DarkZones.CORE_ALPHA`, `EDGE`, `PLATEAU_UP` (the rest: `TORCH_AND_DARK.md` §7) |
 
 ## A behaviour change to know about
 
@@ -71,7 +73,7 @@ by in play, `ROOM_WINDOW_REACH` is the dial.
 - Survivors, residents, the merchant and the cat have no contact shadow yet (only the player and the dead).
 - The maintenance room and the lift car are not shaded.
 - ~~Darkness as a place to hide~~ — **built in round 49t** with a working torch (`docs/TORCH_AND_DARK.md`): the light on a spot is measured from
-  these same lights, the dead see less far into the dark, and the dark is a hiding place. That round also made the player's own NIGHT aura a small
+  these same lights, the dead see less far into the dark, and the dark is a hiding place (round 52e narrowed that to a few drawn DARK ZONES, one or two to a night floor or flat; it had been offered nearly everywhere on a night run). That round also made the player's own NIGHT aura a small
   pool (0.36 over 160 px, was 0.62 over 269 px) — it had been lighting the whole screen round the player.
 
 ## Tests

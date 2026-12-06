@@ -137,7 +137,7 @@ const HOW := {
 ## `offset` = where the player's middle is, from the wall (the whole standing figure on its own side of the frame, back to the wall, facing the room).
 const WALL_HIDE := {"noun": "", "verb": "Hide", "noise": 0.0, "offset": 16.0, "reach": 30.0, "clear_from": 1, "clear_to": 29, "clear_rows": 62,
 	"floor_y": 338.0, "still": 30.0, "shield": 1.0, "fire": true}
-const THREAT_RANGE := 420.0        # one of the dead, up and this near, puts hiding on the player's mind: the quiet prompts (a doorway, the dark) show without a crouch
+const THREAT_RANGE := 420.0        # one of the dead, up and this near, puts hiding on the player's mind: the quiet prompt (a doorway) shows without a crouch
 
 ## Pieces you can hide in (planned rooms): piece id -> how, the noun and verb the prompt uses, the noise of getting out (px: a wardrobe's door, water slopping off a bath),
 ## and for a piece whose FRONT must stand between the player and the dead (the bath's lip) `lip_up`: how many sprite rows ABOVE the piece's feet line the front lip's top edge is,
@@ -351,7 +351,7 @@ static func threat_near(player: Node) -> bool:
 	return false
 
 
-## Is hiding on the player's mind? Crouched, or one of the dead up and near. The quiet hiding places (a doorway's wall, the dark) only show their prompt then.
+## Is hiding on the player's mind? Crouched, or one of the dead up and near. The quiet hiding place (a doorway's wall) only shows its prompt then. (The dark does not ask: it is only ever offered inside a dark zone.)
 static func wants_hiding(player: Node) -> bool:
 	return player != null and is_instance_valid(player) and (player.get("is_crouching") == true or threat_near(player))
 

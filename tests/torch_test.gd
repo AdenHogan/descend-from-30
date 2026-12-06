@@ -12,6 +12,7 @@ extends Node
 const STANDARD := "res://scenes/enemy_zombie_standard.tscn"
 const FL := preload("res://scripts/floor_lighting.gd")
 const X0 := 380.0          # a stretch of corridor wall between two doors (316 and 444): nothing else there answers [interact]
+const X_OUT := 507.0       # the next stretch between two doors (444 and 570): dark like X0 with the lights out, but NOT in the dark zone the dark-hide test lays at X0
 
 var failures: int = 0
 
@@ -475,22 +476,38 @@ func _test_dark_hide() -> void:
 		if is_instance_valid(n) and n != ds and String(n.name).begins_with("Body_"):
 			n.queue_free()
 	await _pframes(2)
-	# standing, nobody about: no prompt (a dark corridor would otherwise nag from end to end)
+	# DARK ZONES (round 52e, owner: "During a night run, there's a lot of dark so the hide cue is mostly always showing. This should change"): the dark is a place to hide only INSIDE a
+	# zone. The floor's own zones (planned from its lamps) are not the subject - put one at X0 by hand (the planner has its own suite, dark_zone_test).
+	var own_zones := DarkZones.of(bf)
+	if own_zones != null:
+		own_zones.free()
+	var dz := DarkZones.new()
+	dz.name = DarkZones.NODE_NAME
+	bf.add_child(dz)
+	dz.set_zones([{"c0": X0 - 40.0, "c1": X0 + 40.0}])
+	# OUTSIDE the zone the dark is dark - harder to be seen in - but it is not a place to hide: nothing is offered, standing, crouched or with one of the dead near
+	p.global_position = Vector2(X_OUT, 386.0)
 	p.is_crouching = false
 	await _pframes(6)
-	check(Stealth.in_the_dark(p) and not ds.interact_ready() and ds.prompt_text() == "", "in the dark, standing, nobody near: no prompt")
-	# crouched: offered
+	check(Stealth.in_the_dark(p) and DarkZones.zone_under(p) == -1 and not ds.interact_ready() and ds.prompt_text() == "", "in the dark, outside a zone, standing, nobody near: no prompt")
 	p.is_crouching = true
 	await _pframes(6)
-	check(ds.interact_ready() and "Darkness" in ds.prompt_text() and "Hide" in ds.prompt_text(), "crouched in the dark: the prompt (%s)" % ds.prompt_text())
-	# standing with one of the dead near: offered
+	check(not ds.interact_ready() and ds.prompt_text() == "", "crouched in the dark outside a zone: no prompt (it used to show on every dark step of a night run)")
 	p.is_crouching = false
-	var far_z = _zombie(bf, X0 + 300.0)
+	var far_z = _zombie(bf, X_OUT + 100.0)
 	far_z.set_physics_process(false)
 	await _pframes(6)
-	check(ds.interact_ready() and ds.prompt_text() != "", "standing in the dark with one of the dead 300 px off: offered")
+	check(Stealth.wants_hiding(p) and not ds.interact_ready() and ds.prompt_text() == "", "standing in the dark outside a zone with one of the dead 100 px off: still no prompt")
 	far_z.free()
 	await _pframes(3)
+	# INSIDE the zone: offered, crouched or standing, nobody about
+	p.global_position = Vector2(X0, 386.0)
+	p.is_crouching = false
+	await _pframes(6)
+	check(Stealth.in_the_dark(p) and DarkZones.zone_under(p) == 0 and ds.interact_ready() and "Darkness" in ds.prompt_text() and "Hide" in ds.prompt_text(), "standing in a dark zone, nobody near: the prompt (%s)" % ds.prompt_text())
+	p.is_crouching = true
+	await _pframes(6)
+	check(ds.interact_ready() and "Darkness" in ds.prompt_text() and "Hide" in ds.prompt_text(), "crouched in a dark zone: the prompt (%s)" % ds.prompt_text())
 	# a lit torch: no
 	WorldState.inventory.clear()
 	var ts := _give("015")

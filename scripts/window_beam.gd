@@ -64,6 +64,7 @@ func setup(pos: Vector2, length_scale: float = 1.0, energy_scale: float = 1.0, _
 	_light.energy = FL.BEAM_LIGHT_ENERGY[i] * energy_scale * bright
 	_light.rotation = slant
 	_light.z_index = 0
+	_light.set_meta(DarkZones.WINDOW_META, true)     # the shaft through the glass is the window's own light (scripts/dark_zones.gd)
 	_base_energy = _light.energy
 	add_child(_light)
 

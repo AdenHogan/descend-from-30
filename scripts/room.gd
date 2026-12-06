@@ -892,6 +892,9 @@ func _spawn_apartment_fire() -> void:
 	_apt_fire.seed_salt = apartment_id
 	add_child(_apt_fire)
 	_apt_fire_was_burning = _apt_fire.any_burning()
+	var dark := DarkZones.of(self)                    # the flat's dark zones were laid before its fire was lit: lay them again with the flames in mind (a fire is a true light source)
+	if dark != null:
+		dark.replan()
 
 
 # A breached room that burned. Its boss carried a KEY to another apartment — never lose it: the
@@ -1112,6 +1115,9 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 	# THE WALL BESIDE A DOORWAY is a place to hide (Stealth.WALL_HIDE, stealth_spot.gd): one per doorway, standing flat against whichever side of its wall hides them.
 	if live:
 		_add_doorway_hides(corner_info, entrance_side)
+	# DARK ZONES (scripts/dark_zones.gd, owner 2026-12-06): by night a stretch of this flat's back wall where its lamps and windows leave it really dark is a TRUE dark place — drawn
+	# black, the only place the dark can be hidden in. Live and backdrop alike (a balcony descent sees the flat below the same).
+	_add_dark_zones(layout.size(), entrance_side)
 
 	# The walls BETWEEN the modules (and at both ends), drawn in live perspective so the flat reads
 	# as the inside of a box and each doorway shows the right face from either side
@@ -1134,6 +1140,29 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 	# all the windows just built. Skipped on passive backdrops and on day/afternoon runs.
 	if live and WorldState.current_run == 3:
 		add_child(load("res://scripts/apartment_storm.gd").new())
+
+
+## The flat's dark zones: planned from the lights it now has, never over the FRONT door (DOOR_CLEAR each side of it: the way out, and the exit prompt is its own). A doorway between two rooms is
+## allowed one - a dark passage or doorway is exactly what the owner pointed at (This War of Mine) - and the dark gaps between a flat's pools of light fall on its partitions as often as not.
+const DARK_ZONE_DOOR_CLEAR := 40.0
+const DARK_ZONE_END_CLEAR := 12.0
+
+
+func _add_dark_zones(module_count: int, entrance_side: String) -> void:
+	var left_x: float = float(LEFT_WALL_X)
+	var right_x: float = left_x + float(MODULE_WIDTH * module_count)
+	var door_x: float = left_x if entrance_side == "left" else right_x
+	var excl: Array = [Vector2(door_x - DARK_ZONE_DOOR_CLEAR, door_x + DARK_ZONE_DOOR_CLEAR)]
+	DarkZones.build_flat(self, _apt_floor(), apartment_id, Vector2(left_x + DARK_ZONE_END_CLEAR, right_x - DARK_ZONE_END_CLEAR), excl, _dark_zone_view(right_x))
+
+
+## What this flat's camera shows, for the dark zones' second rule (scripts/dark_zones.gd `view_span`): the half-width of the screen and the limits the camera is pinned between - the very numbers
+## `_fit_view_and_walls` gives the live camera, worked out without one (a passive backdrop has none).
+func _dark_zone_view(right_x: float) -> Dictionary:
+	var half_view: float = _room_half_view()
+	var half_t: float = load("res://scripts/module_walls.gd").HALF_T
+	var lim: Vector2 = load("res://scripts/room_shell.gd").camera_limits_x(float(LEFT_WALL_X) + half_t, right_x - half_t, half_view)
+	return {"half": half_view, "lo": floorf(lim.x), "hi": ceilf(lim.y), "off": DarkZones.CAM_OFFSET_X}
 
 
 ## What a doorway's hiding place needs to know about one room (owner round 49t: "hiding up against a module wall for enemies to pass by"): is each of its two back

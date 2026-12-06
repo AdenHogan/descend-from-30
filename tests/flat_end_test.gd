@@ -14,6 +14,7 @@ const MW := preload("res://scripts/module_walls.gd")
 
 const APT := "1501"
 var failures: int = 0
+var _seed: int = 0        # ONE master seed for both builds: a flat's rooms are dealt from it, and the live flat and its backdrop must be the SAME flat or their eyes legitimately differ (round 52e: two random seeds made this fail now and then)
 
 
 func check(cond: bool, label: String) -> void:
@@ -25,11 +26,19 @@ func check(cond: bool, label: String) -> void:
 
 
 func _ready() -> void:
-	print("=== flat end test ===")
+	_seed = randi() % 2000000000 + 1
+	print("=== flat end test (seed %d) ===" % _seed)
 	var live_eyes: Vector2 = await _test_live_flat()
 	await _test_backdrop_agrees(live_eyes)
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+## A new game on this run's one seed (so every flat built here is dealt the same rooms; the seed is printed above, a failure can be replayed with `WorldState.dev_seed`).
+func _new_game() -> void:
+	WorldState.dev_seed = _seed
+	WorldState.new_game()
+	WorldState.dev_seed = 0
 
 
 func _frames(n: int) -> void:
@@ -40,7 +49,7 @@ func _frames(n: int) -> void:
 
 ## The flat the apartment window test builds: morning, floor 15, no tutorial layout.
 func _live_room() -> Node:
-	WorldState.new_game()
+	_new_game()
 	WorldState.is_first_run = false
 	WorldState.current_run = 1
 	WorldState.current_apartment_id = APT
@@ -174,7 +183,7 @@ func _check_end_wears_the_shade(label: String, mod: Node, right_edge: bool, b: D
 ## A flat that is only scenery (the balcony descent's backdrop has no camera) draws its ends from the same eyes the live flat does, so nothing jumps when one replaces the other.
 func _test_backdrop_agrees(live_eyes: Vector2) -> void:
 	print("[a passive backdrop of the same flat: the same eyes]")
-	WorldState.new_game()
+	_new_game()
 	var room = load("res://scenes/room.tscn").instantiate()
 	room.passive = true
 	room.setup_apartment = APT

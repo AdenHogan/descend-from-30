@@ -106,6 +106,7 @@ func build(for_run: int) -> void:
 	spill.color = tint
 	spill.energy = float(SPILL_ENERGY[run])
 	spill.texture_scale = 0.95
+	spill.set_meta(DarkZones.WINDOW_META, true)      # the outside light through the doors: the day's, not a lamp (scripts/dark_zones.gd)
 	spill.position = Vector2(CENTER_X, 408.0)
 	add_child(spill)
 	# and the shaft of outside light falling into the lobby

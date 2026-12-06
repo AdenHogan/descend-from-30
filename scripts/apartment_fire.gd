@@ -41,6 +41,7 @@ func _ready() -> void:
 	_load_textures()
 	_build_spots()
 	_spawn_layers()
+	_update_lights()                    # the glows exist from the start (the flat's dark zones are laid with them in mind: scripts/dark_zones.gd)
 	add_to_group("fire_field")
 
 

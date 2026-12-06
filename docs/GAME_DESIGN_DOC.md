@@ -273,10 +273,10 @@ Sound lives under the hood: every action has a radius (crouch 45 → walk 120 �
 gunshot whole floor). The one player-facing mode is **anchored Listen (R)** at an apartment door or down-stairwell: rooted ~3 s
 in real time (any hit or movement cancels, no report), the world greys, red pings pulse faster the nearer the dead are,
 and you get a deliberately vague report (a number only for Alex). The roaming "TLOU" listen mode was *dropped* by design.
-**Hiding (BUILT v1, rounds 49o-49t — `STEALTH_SPACES.md`, `TORCH_AND_DARK.md`):** one `[interact]` press hides the player in a wardrobe, a bath, behind a shower curtain,
-behind a sofa or an armchair, flat against the wall beside a doorway (on the side the dead are not coming from), or — at night, torch off — in the dark itself. A dead thing too
+**Hiding (BUILT v1, rounds 49o-49t and 52e — `STEALTH_SPACES.md`, `TORCH_AND_DARK.md`):** one `[interact]` press hides the player in a wardrobe, a bath, behind a shower curtain,
+behind a sofa or an armchair, flat against the wall beside a doorway (on the side the dead are not coming from), or — at night, torch off — in a DARK ZONE (round 52e: a few drawn pools of black, one or two to a night floor or flat, where the lights really are out — and none while a true light is on the screen; the dark elsewhere makes you harder to see but is not a place to hide). A dead thing too
 close when you commit has you; one further off shambles past; a searcher that lingers finds you. The dead see less far into the dark and further to a lit torch. PARTIAL: story
-(baked) rooms have no furniture to hide in, corridors have only the dark, creeping behind furniture as cover and combat from cover are not built.
+(baked) rooms have no furniture to hide in, corridors have only the dark zones, creeping behind furniture as cover and combat from cover are not built.
 Audio is CC0 / generated: footsteps, zombie shuffles, moans, glass, fire, storm, room hums, a tonal opening drone. **Round 46 (`AUDIO.md`):** cleaned of static (pink noise under steep ceilings,
 a Master limiter, a gate that measures every file), a recomposed stereo exploration loop, and a **pulse-pounding 140 BPM breach-room track** that takes over while a breach flat's dead stand.
 

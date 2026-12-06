@@ -1029,6 +1029,7 @@ func _spawn_fire(floor_num: int) -> void:
 	var _cap: int = 26 if stage == WorldState.FIRE_BLAZE else 16
 	_fire_field.spread_cap = maxi(_fire_field.burning_count(), _cap)
 	_fire_was_burning = _fire_field.any_burning()
+	_fire_field.refresh_lights()                 # its glows burn from the first frame (the floor's dark zones are laid next: scripts/dark_zones.gd)
 	_tint_fire_doors(floor_num)
 
 

@@ -1,7 +1,7 @@
 # DF30 — Stealth spaces: cover, hiding, and what each Y plane means
 
 > **Status: owner round 49o, 2026-11-07. Phase 1 (hiding + the noise it is tied to) is BUILT; round 49t (2026-11-11) added hiding BEHIND a sofa / an armchair, the wall beside a
-> DOORWAY, and darkness as a hiding place with a working torch (§10, and `TORCH_AND_DARK.md`). Creeping behind furniture as a walking plane (the "cover" row) is still designed, not built.**
+> DOORWAY, and darkness as a hiding place with a working torch (§10, and `TORCH_AND_DARK.md`). **Round 52e (2026-12-06) made the dark a place to hide ONLY inside a few drawn DARK ZONES** (a soft pool of black, one or two to a night floor or flat, only on the night run, and none while a true light is on the screen; `TORCH_AND_DARK.md` §5) — it had been offered nearly everywhere on a night run. Creeping behind furniture as a walking plane (the "cover" row) is still designed, not built.**
 > Owner's words: *"wire in more stealth interactions… additional Y planes for moving into environments… moving in crouch behind furniture like moving behind a sofa in order for enemies to not see the player and move past, giving the player more room. Same with hiding. When a player hides in a stealth spot, the screen should go very washed out and dark, with only the player really being visible, then the enemy passing the player which we can see, but once it moves past the enemy is washed out faded just like everything else. We can even zoom in on the player during this effect so it looks claustrophobic."* Then: *"because of this, we may need more contextual elements to the various Y planes"* and *"a prompt appear for those areas where the player can hide."*
 
 Then: *"stealth, hiding and noise are intricately linked, so this is the point where all of that needs to work well together. For example, if a player enters a module and immediately has a hide prompt to hide against the module wall, enemies can move past; when the player leaves the hiding spot they may need to crouch and move quietly, otherwise their noise of regular movement will alert those same enemies, who will then turn around."*
@@ -26,7 +26,7 @@ The owner's point: a plane is not just a Y value. Each one needs the same set of
 | **Back plane** | set-back furniture with a live node | 339 | `[W]` in scavenge mode | yes | yes (a step back, not a hiding place) | scavenge | normal | tutorial arrow only |
 | **Balcony** | study / dining balcony | 319 | `[W]` | only the dead on the balcony | only the dead on it | — | normal | standing pill (round 49c) |
 | **Cover** *(phase 2)* | behind a low piece ≥ 30 px tall (sofa, bed, table, sideboard, chest, desk) | ~335 (lane − 18, behind the piece's base) | crouch + `[W]` at the piece | **no** — the piece blocks sight; revealed only inside `COVER_REVEAL` (24 px) of the dead, or if you stand / sprint / strike | they walk past on the lane; if one finds you it is on top of you | crouch (45 px) | slight desaturation, nothing else | **"Duck behind the sofa  [W]"** |
-| **Hidden** *(phase 1; 49t)* | in or behind a piece a person would really use: a wardrobe (bedroom), a bath or a shower behind its curtain (bathroom), **behind a sofa / loveseat / armchair**, **standing flat against the wall beside a doorway**, **in the dark** (night, lights out, torch off); later under a bed | on / in / behind the piece | ONE `[interact]` press at the piece, any stance | **no**, at all — but see §4 *too close* and *finding* | no, until found | none (still) | **real lighting brought right down: a very dull cool ambient, the player's own small pool, colours kept, no outline — and a slow 1.1× push-in** (§5) | **"Wardrobe  [E] Hide" / "Bath  [E] Get in" / "Shower  [E] Hide behind the curtain"**, then "[E] Come out" — all hung right over the head |
+| **Hidden** *(phase 1; 49t)* | in or behind a piece a person would really use: a wardrobe (bedroom), a bath or a shower behind its curtain (bathroom), **behind a sofa / loveseat / armchair**, **standing flat against the wall beside a doorway**, **in a dark zone** (night, lights out, torch off; `TORCH_AND_DARK.md` §5); later under a bed | on / in / behind the piece | ONE `[interact]` press at the piece, any stance | **no**, at all — but see §4 *too close* and *finding* | no, until found | none (still) | **real lighting brought right down: a very dull cool ambient, the player's own small pool, colours kept, no outline — and a slow 1.1× push-in** (§5) | **"Wardrobe  [E] Hide" / "Bath  [E] Get in" / "Shower  [E] Hide behind the curtain"**, then "[E] Come out" — all hung right over the head |
 
 Contextual elements every plane must state (the checklist for the next plane someone adds): *entry verb · exit verb · what blocks sight · what the dead can still do · noise · camera · prompt text · draw order against the furniture · what ends it (a hit, a noise, a scene change, death) · how a save treats it (always on the lane — `lane_position()`).*
 
@@ -141,7 +141,7 @@ So:
 
 **How often** (`tools/hide_census.tscn`, 50 planned rooms a type): a piece to hide in or behind — living room 100 %, bathroom 60 %, bedroom 40 %, study 10 %, **dining room
 0 %, kitchen 0 %**; a doorway corner is bare 11-33 % of the time (bedroom 16, living 17, study 28, dining 33, kitchen 21, bathroom 11), so roughly one doorway in three has a
-usable side. **That is the honest gap in "clear and present":** kitchens and dining rooms have nothing but a lucky doorway and, at night, the dark. The fix that would make
+usable side. **That is the honest gap in "clear and present":** kitchens and dining rooms have nothing but a lucky doorway and, at night, a dark zone if one happens to fall there (round 52e: one or two to a night flat). The fix that would make
 doorways reliable is a furniture-planner rule — keep one corner beside each doorway free — which re-lays every planned room, so it is a proposal, not something done here.
 
 **Darkness** and the **torch**: `TORCH_AND_DARK.md`.
@@ -160,10 +160,10 @@ uses it to come out. `stealth_test` `same_press` runs the two steps back to back
 **Not built / not known:**
 
 - **Baked rooms** (breach rooms, rooms holding one of the dead, burnt rooms, the tutorial's flats, the gun-cabinet lodge) have **no furniture to hide in or behind** — their
-  furniture is one picture. They do get doorway places (from their clear-floor skyline) and the dark. This is the gap the owner's own point names: *"when they are flat images
+  furniture is one picture. They do get doorway places (from their clear-floor skyline) and dark zones (`room._add_dark_zones` runs for every flat built; the flat test samples six procedurally seeded night flats, not the baked ones). This is the gap the owner's own point names: *"when they are flat images
   painted over the backgrounds, that's what results in needing the slice animations."* The real fix is laying story rooms from planned pieces (`FURNITURE.md` "What is NOT
   planned yet").
-- **Corridors** have no hiding place but the dark.
+- **Corridors** have no hiding place but the dark zones (one or two to a night floor, none by day).
 - Hiding behind a **bed**, under a **desk** or a **table**: not built (a crouched figure shows over a mattress; a table hides nobody).
 - While you hide behind a sofa, a live detail on what stands in front of it (a record turning on the coffee table) is covered by its still copy.
 - The **bot** does not hide.

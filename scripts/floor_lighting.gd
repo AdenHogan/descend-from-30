@@ -254,6 +254,7 @@ static func make_window_light(pos: Vector2, energy_scale: float = 1.0) -> PointL
 	lt.texture_scale = WINDOW_SCALE
 	lt.position = pos
 	lt.z_index = 0
+	lt.set_meta(DarkZones.WINDOW_META, true)          # moonlight / daylight through glass: not a true light source (scripts/dark_zones.gd)
 	return lt
 
 
@@ -303,6 +304,7 @@ func setup(floor_num: int, window_sides: Array = ["left", "right"], style: Strin
 		lamp.color = WARM
 		lamp.texture_scale = LAMP_SCALE
 		lamp.energy = lamp_energy
+		lamp.set_meta(DarkZones.DESIGN_META, lamp_energy)       # a lamp that flickers or blinks is still a lamp: what a dark zone reads is the energy it was made with
 		add_child(lamp)
 		# the fixture on the wall (lit by the world, like the wall) + what glows when it's on
 		var fixture := Sprite2D.new()
@@ -360,6 +362,10 @@ func setup(floor_num: int, window_sides: Array = ["left", "right"], style: Strin
 			_add_window_beam(Vector2(wx + DOWN_WINDOW_BEAM_GAP, STAIR_WINDOW_Y), 1.25)
 		else:
 			_add_window_beam(Vector2(wx, STAIR_WINDOW_Y), 1.25)
+	# DARK ZONES (scripts/dark_zones.gd, owner 2026-12-06): where these lamps leave the wall really dark, by night, a stretch or two of it is a TRUE dark place — drawn black, the only
+	# place the dark can be hidden in. The title hall's lamps (`classic`) stay exactly as approved.
+	if not classic and get_parent() != null:
+		DarkZones.build_corridor(get_parent(), floor_num, xs)
 
 
 ## Cut or restore every WORKING lamp at once (the title hall's blackouts — docs/OPENING.md "Title"): the light and the shade's glow go with it;

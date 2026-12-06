@@ -4,12 +4,13 @@ extends Node2D
 ## DARKNESS IS A HIDING PLACE (owner 2026-11-10: "hiding [in This War of Mine] is reserved for shadowy alcoves mainly, so it's somewhat underutilised. We need something more
 ## robust, like also being able to hide in total dark spaces during the night run when lighting may be out on a floor"; docs/TORCH_AND_DARK.md).
 ##
-## Every player carries one of these. Wherever the light on them is at or under `LightSense.DARK` — a night corridor between dead sconces, the far end of a flat with no power —
-## and their torch is off, the dark itself is a place to hide: the same ONE [interact] press, the same prompt over the head, and from then on every rule of a hiding place
-## (`Player.enter_hide`, docs/STEALTH_SPACES.md §4): a dead thing too close when they commit has them, a chaser further off shambles past, a searcher that lingers finds them, a
-## hit throws them out, one more press brings them out. It is not a piece of furniture, so it has its own two rules:
-##   - it is only OFFERED while hiding is on their mind — crouched, or one of the dead up and near (Stealth.wants_hiding: a night corridor is dark from end to end, and a
-##     prompt that never left would be noise);
+## Every player carries one of these. INSIDE A DARK ZONE (scripts/dark_zones.gd: the few stretches of a night floor or flat where the lights really are out, drawn black) with the light on
+## them at or under `LightSense.DARK` and their torch off, the dark is a place to hide: the same ONE [interact] press, the same prompt over the head, and from then on every rule of a
+## hiding place (`Player.enter_hide`, docs/STEALTH_SPACES.md §4): a dead thing too close when they commit has them, a chaser further off shambles past, a searcher that lingers finds
+## them, a hit throws them out, one more press brings them out. Round 52e (owner: "During a night run, there's a lot of dark so the hide cue is mostly always showing. This should
+## change"): it used to be offered wherever it was dark and hiding was on their mind, which on a night run was nearly everywhere; now it is offered only where the picture says the dark
+## is — and the dark elsewhere is still harder to be seen in (Stealth.sight_scale) but is not a hiding place. It is not a piece of furniture, so it has its own rules:
+##   - it is offered only in a zone, only to someone not running through it, and only when nothing else would take the press (a door, a body: the arbiter);
 ##   - LIGHT ENDS IT. A lamp that stutters back on, a fire, a blast-lit window: `BREAK_LEVEL` of light on them for `BREAK_TIME` and the dark is gone — out they come.
 ## It answers [interact] LAST: a door, a body, a drop, a wardrobe — anything else that would answer the press — is nearer by the arbiter's rule.
 
@@ -17,12 +18,14 @@ const BREAK_LEVEL := 0.30      # this much light on a player hidden in the dark.
 const BREAK_TIME := 0.35       # ...for this long (a lightning flash is shorter) and they are lit: the hiding is over
 const SENSE_EVERY := 0.1       # how often the light is read while hidden
 const FAR := 100000.0          # where it says it is for the arbiter: further than anything else that could answer
+const SLACK := 6.0             # once inside a zone you stay inside it this far past its core (the cue does not flicker at the border)
 
 var piece_id: String = "darkness"
 var noun: String = "darkness"
 var verb: String = "Hide"
 var how: String = "dark"
 var _prompt_on: bool = false
+var _in_zone: bool = false
 var _lit_t: float = 0.0
 var _sense_t: float = 0.0
 
@@ -83,7 +86,11 @@ func offered_to(p: Node) -> bool:
 		return false
 	if not Stealth.in_the_dark(p):
 		return false
-	return Stealth.wants_hiding(p)          # crouched, or one of the dead up and near (Stealth.THREAT_RANGE): the dark is everywhere at night — it must not nag
+	var z: int = DarkZones.zone_under(p, SLACK if _in_zone else 0.0)        # the dark is only a place to hide where it is drawn: a zone
+	_in_zone = z >= 0
+	if z < 0:
+		return false
+	return p.get("is_running") != true       # running through it is not stopping in it
 
 
 ## An [interact] member (InteractArbiter): the dark answers only when nothing else would.
@@ -117,7 +124,7 @@ func _process(delta: float) -> void:
 		return
 	_lit_t = 0.0
 	_sense_t = 0.0
-	if p.get("hide_spot") != null or not interact_ready() or piece_offers(p):
+	if p.get("hide_spot") != null or not interact_ready() or piece_offers(p) or InteractArbiter.beaten(self):      # (beaten: a door or a body would take the press — the cue would be a lie)
 		_set_prompt("")
 		return
 	_set_prompt("Darkness   [{interact}] Hide", _over_head(p))

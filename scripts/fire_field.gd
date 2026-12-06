@@ -111,6 +111,12 @@ func _spawn_fire_lights() -> void:
 		_fire_lights.append(lt)
 
 
+## Light the glows to match the cells that are burning NOW, without waiting for the first frame - the floor's dark zones are laid as the floor is built and ask which flames are lit
+## (scripts/dark_zones.gd: a fire is a true light source), so a fire lit at the start must already be giving its light.
+func refresh_lights() -> void:
+	_update_fire_lights()
+
+
 func _update_fire_lights() -> void:
 	if _fire_lights.is_empty():
 		return

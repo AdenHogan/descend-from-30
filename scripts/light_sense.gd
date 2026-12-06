@@ -79,6 +79,16 @@ static func contribution(l: PointLight2D, pos: Vector2) -> float:
 	return l.energy * lum(l.color) * cookie_at(l, pos)
 
 
+## How far a light's cookie reaches, in world px (its radius): the bigger side of its texture, scaled, halved. 0 for a light with no texture. Under MIN_REACH it is a marker, not light (`cookie_at`);
+## a dark zone (scripts/dark_zones.gd) asks the same number to tell a true light source from a glint.
+static func reach_of(l: PointLight2D) -> float:
+	if l == null or not is_instance_valid(l) or l.texture == null or not l.is_inside_tree():
+		return 0.0
+	var size: Vector2 = l.texture.get_size()
+	var gs: Vector2 = l.global_scale
+	return maxf(size.x * absf(gs.x), size.y * absf(gs.y)) * 0.5 * maxf(0.001, l.texture_scale)
+
+
 ## How much of ONE light's cookie falls on world point `pos`, 0..1: the SHAPE and REACH of the light (a torch's cone, a lamp's pool) with none of its energy, colour or the run's strength in it. What a thing that is
 ## hurt by the beam itself asks (the Seam, scripts/enemy_zombie_flyer.gd): a beam burns by day as it does by night. 0 outside the cookie, for a light that is off, and for a marker light.
 static func cookie_at(l: PointLight2D, pos: Vector2) -> float:
@@ -89,8 +99,7 @@ static func cookie_at(l: PointLight2D, pos: Vector2) -> float:
 		return 0.0
 	var size: Vector2 = tex.get_size()
 	var sc: float = maxf(0.001, l.texture_scale)
-	var gs: Vector2 = l.global_scale
-	if maxf(size.x * absf(gs.x), size.y * absf(gs.y)) * 0.5 * sc < MIN_REACH:
+	if reach_of(l) < MIN_REACH:
 		return 0.0
 	var uv: Vector2 = (l.to_local(pos) - l.offset) / sc + size * 0.5
 	if uv.x < 0.0 or uv.y < 0.0 or uv.x >= size.x or uv.y >= size.y:
@@ -123,8 +132,8 @@ static func texel(tex: Texture2D, uv: Vector2) -> Color:
 	return img.get_pixel(clampi(int(uv.x), 0, img.get_width() - 1), clampi(int(uv.y), 0, img.get_height() - 1))
 
 
-## How lit world point `pos` is in the scene under `root`: the ambient plus every light on it. `skip` (a node) leaves out that node's own lights — the player's
-## aura and torch are how THEY see, not light that falls on them from the room.
+## How lit world point `pos` is in the scene under `root`: the ambient plus every light on it, less what a DARK ZONE (scripts/dark_zones.gd) takes out where `pos` is inside one.
+## `skip` (a node) leaves out that node's own lights — the player's aura and torch are how THEY see, not light that falls on them from the room.
 static func level_at(pos: Vector2, root: Node, skip: Node = null) -> float:
 	var total: float = ambient(root)
 	for l in lights(root):
@@ -133,7 +142,7 @@ static func level_at(pos: Vector2, root: Node, skip: Node = null) -> float:
 		if skip != null and is_instance_valid(skip) and (l == skip or skip.is_ancestor_of(l)):
 			continue
 		total += contribution(l, pos)
-	return total
+	return maxf(0.0, total - DarkZones.darkening_at(root, pos))
 
 
 ## 0 = dark .. 1 = plainly lit, smooth between DARK and LIT.

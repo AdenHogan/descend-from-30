@@ -110,6 +110,8 @@ func setup(module: Node2D, apt: String, slot: int, run: int, fire_stage: int, ha
 		lt.texture_scale = spec[0]
 		lt.color = spec[1]
 		lt.energy = base
+		lt.set_meta(DarkZones.DESIGN_META, base)      # a lamp that flickers, blinks or cuts out is still a lamp: what a dark zone reads is the energy it was made with (scripts/dark_zones.gd)...
+		lt.set_meta(DarkZones.CUTOUT_META, true)       # ...and it stays one while its wiring has the light disabled for a moment (a cut-out), unlike a light that is simply off
 		lt.position = m.position
 		add_child(lt)
 		var glow := Sprite2D.new()

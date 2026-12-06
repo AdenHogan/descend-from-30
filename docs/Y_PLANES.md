@@ -320,6 +320,8 @@ collision planes) but live here so any move is measured, not eyeballed.
 | balcony window       | (LEFT_WALL_X + slot·240 + BalconyGeo.CENTER_DX 50, LINTEL_Y 244 + 16) | apartment balcony daylight (`room.gd`) |
 | fire light Y         | 392 (= 426 − 34) | fire PointLight2D rides `FIRE_BASE_Y − 34`        |
 | player aura offset   | (0, −10)         | aura light offset from the player origin          |
+| dark zones' band (round 52e, `DarkZones.CORRIDOR_BAND` / `FLAT_BAND`) | corridor **243 → 435**, flat **224 → 368** | the top and bottom of a zone's picture (the floor-to-ceiling band; the flat's is the modules' own wall and floor, not the shell's cut slab) |
+| dark zones' probe row (`CORRIDOR_PROBE_Y` / `FLAT_PROBE_Y`) | corridor **386**, flat **320** | where the light is read and the zone's black is full from 45 px above (`PLATEAU_UP`) down to the floor: the player's origin on that lane (feet 419 / 353) |
 
 ---
 

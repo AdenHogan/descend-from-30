@@ -477,6 +477,19 @@ func _do(step: String) -> void:
 		"who":
 			print("character: %s (run %d)" % [WorldState.current_character(), WorldState.current_run])
 			await _frames(1)
+		"dz":
+			# dz[:<n>[:<dx>]] — print this scene's dark zones (scripts/dark_zones.gd) and put the player in the centre of the n-th one (0 = first), `dx` px along; nothing if the scene has none (a lit run)
+			var dzn: DarkZones = DarkZones.of(get_tree().current_scene)
+			var pl_d = _player()
+			if dzn == null:
+				print("dz: no dark zones in this scene (ambient lum %.3f)" % LightSense.lum(WorldState.ambient_color(WorldState.current_floor)))
+			else:
+				print("dz: %d zones %s, dispel %s, band y %.0f..%.0f" % [dzn.zones.size(), str(dzn.zones), str(dzn.dispel), dzn.y_top, dzn.y_bottom])
+				var k_d: int = int(p[1]) if p.size() > 1 else 0
+				if pl_d != null and k_d < dzn.zones.size():
+					var mid_d: float = 0.5 * (float(dzn.zones[k_d]["c0"]) + float(dzn.zones[k_d]["c1"])) + (float(p[2]) if p.size() > 2 else 0.0)
+					pl_d.global_position.x = dzn.to_global(Vector2(mid_d, 0.0)).x
+			await _frames(3)
 		"newjoe":
 			# newjoe[:<dir>] — swap the player's "idle" for the 8-frame idle strip of the hand-drawn Joe (assets/players/joe_v2/idle.png, 108 px cells) so it can be looked at in the real scene beside the old art; `newjoe:off` leaves it
 			var pl_n = _player()
