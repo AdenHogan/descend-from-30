@@ -34,6 +34,9 @@ Rules they all keep:
   ambient never dims one twice.
 - **Pure functions of the room** (its width, which edges are end walls, where its daylight is, the run) — a pan backdrop and the live
   room agree, nothing is saved, nothing has collision, groups or input.
+- **The end walls and the floor past a flat's edge wear it too** (round 52d, `RoomDepth.edge_alpha`): an end wall's face (`module_walls._column`) and the floor that runs on past the
+  module's edge to the wall's foot (the wedge, `module_walls.wedge_polys`) are drawn in the shade the module keeps at that edge, row by row. They were lit in full - a bright wall beside a
+  dark corner, and a bright triangle of floor beside the shaded floor ("a strange triangle of different colour"). Locked by `flat_end_test`.
 - **The title screen's hall is left exactly as approved** (no shade, no cast shadows there).
 
 ## Dials (all first guesses)

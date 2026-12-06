@@ -4,13 +4,16 @@ extends Node2D
 # clear hard location… build a boundary wall… so when you move through the door frame to the next
 # module it still looks geometrically accurate rather than inverted").
 #
-# The two END walls run from the BACK wall toward the viewer, drawn LIVE in perspective from the
-# camera (the face turned toward it), so the room reads as a box you can walk out of:
+# The two END walls run from the BACK wall toward the viewer, drawn in perspective from a FIXED eye (where the room camera stands when it is pinned at that end: `end_eye`), so the room
+# reads as a box you can walk out of — and, like the rest of the flat's art, an end wall never moves as the player nears it (owner round 52d: "the end wall moving as the player gets
+# closer"; it used to be drawn from the LIVE camera, so its face swung with every step):
 #   * the ENTRANCE end has the flat's front door (dark — the corridor beyond); the other is solid;
 #   * each face wears ITS OWN room's wall: every back-plane row samples that module's art at its edge
 #     column (wallpaper, chair rail, panelling, skirting line up exactly), a touch darker as a turned
 #     surface (ambient form only — the engine lights it);
 #   * a dark CUT at the front edge (a dollhouse section).
+# Every end wall AND the floor that runs on to its foot wear the shade the module keeps at that edge (RoomDepth.edge_alpha), so the corner is one corner — the floor used to change colour where
+# the picture ended (owner round 52d: "a strange triangle of different colour on the floor").
 # Between two rooms the boundary is a STATIC door frame straight on (owner round 18, _door_frame): the
 # wall over the door seen cut, the head casing, a timber jamb with a plinth, a wooden saddle across the
 # floor — it never moves, like the rest of the flat's art. Purely visual: no collision.
@@ -49,6 +52,8 @@ const FLOOR_EXT_M := 96.0    # how far past each edge a module's <name>_floor_ex
 var boundaries: Array = []     # [{x, left_mod, right_mod, door, outside}]
 var _exts: Dictionary = {}     # module instance id + texture path → its perspective floor export
 var _kx := 0.0                 # a horizontal shift every projected point takes (0 — kept for _p)
+var eye_l := NAN               # the x (local) the LEFT end wall is drawn from: the room camera pinned at that end (room.gd `_set_end_eyes`); NAN = not told yet
+var eye_r := NAN               # …and the RIGHT end wall's
 var _cols: Dictionary = {}     # module instance id + side → Array[Color] (ROWS rows)
 var breached := false          # the flat's front door was torn out from the corridor side (owner round 45b: "should look breached from the inside too")
 var _breach_seed := 0          # the wreck's own pattern, per flat (stable across frames, runs and re-entry)
@@ -77,12 +82,26 @@ func set_breached(on: bool, apartment_id: String) -> void:
 	queue_redraw()
 
 
-func _process(_delta: float) -> void:
+## Where the two end walls are drawn from (see `end_eye`). Redraws: nothing else about the walls changes while the flat is lived in, so they are not redrawn every frame.
+func set_eyes(left_eye: float, right_eye: float) -> void:
+	eye_l = left_eye
+	eye_r = right_eye
 	queue_redraw()
 
 
+## The point END boundary `b` is drawn from (its vanishing point, on the horizon): FIXED - where the camera stands when it is pinned at that end, so what the player sees standing at the
+## end is what is drawn whenever the end is on screen. Not told (a bare test node): the end room's middle.
+func end_eye(b: Dictionary) -> float:
+	var left_end: bool = b["left"] == null
+	var e: float = eye_l if left_end else eye_r
+	if is_nan(e):
+		return float(b["x"]) + (MODULE_W * 0.5 if left_end else -MODULE_W * 0.5)
+	return e
+
+
 func _column(mod: Node, right_edge: bool) -> Array:
-	# The module's wall, one colour per back-plane row, sampled a few px in from the given edge.
+	# The module's wall, one colour per back-plane row, sampled a few px in from the given edge - in the shade the module keeps there (RoomDepth.edge_alpha), so the face is the same wall
+	# as the corner beside it, not a brighter one.
 	var key := str(mod.get_instance_id()) + (":r" if right_edge else ":l")
 	if _cols.has(key):
 		return _cols[key]
@@ -95,12 +114,14 @@ func _column(mod: Node, right_edge: bool) -> Array:
 	var rect = mod.get_node_or_null("ColorRect")
 	if rect is ColorRect:
 		flat = rect.color
+	var dark: PackedFloat32Array = RoomDepth.edge_alpha(mod, right_edge)
 	for r in range(MOD_ROWS):
+		var c: Color = flat
 		if img != null:
 			var sx: int = img.get_width() - 4 if right_edge else 3
-			out.append(img.get_pixel(sx, clampi(r, 0, img.get_height() - 1)))
-		else:
-			out.append(flat)
+			c = img.get_pixel(sx, clampi(r, 0, img.get_height() - 1))
+		var keep: float = 1.0 - (dark[r] if r < dark.size() else 0.0)
+		out.append(Color(c.r * keep, c.g * keep, c.b * keep, c.a))
 	_cols[key] = out
 	return out
 
@@ -110,8 +131,8 @@ func _column(mod: Node, right_edge: bool) -> Array:
 # perspective… keep a static boundary between the rooms that doesn't move… more visually clear with
 # where the door frame is"). The rooms' art is flat, so any wall that turns with the camera (round 9's
 # live perspective, round 14's clamped swing) reads as the only thing in the flat that moves. It is now
-# drawn straight on, where the two rooms meet — see _door_frame. Only the two END walls keep the live
-# camera (room.gd stops the player at their drawn foot, and the walk-out goes through the front door).
+# drawn straight on, where the two rooms meet — see _door_frame. The two END walls are drawn in perspective from a fixed eye (`end_eye`, round 52d: they too never move; room.gd stops the
+# player at their drawn foot, and the walk-out goes through the front door).
 const FRAME_HALF := 3.0      # half the door frame's width (px) — the saddle below it is as wide
 const HEAD_Y := 245.0        # the top of the opening (the lintel ~247 clears the tallest enemy at the lane)
 const HEAD_H := 3.0          # the head casing's height
@@ -121,15 +142,8 @@ const PLASTER_COL := Color(0.66, 0.61, 0.53)   # its plaster skims (room_shell.P
 const TRIM_DK := Color(0.20, 0.14, 0.09)
 
 
-func _cam_x() -> float:
-	var cam := get_viewport().get_camera_2d()
-	if cam == null:
-		return 0.0
-	return to_local(cam.get_screen_center_position()).x
-
-
 # A back-plane point (x, y) pushed out to depth scale s (1 = on the back wall), perspective about
-# the vanishing point (camera x, horizon VY).
+# the vanishing point (the end's fixed eye `cx`, horizon VY).
 func _p(cx: float, x: float, y: float, s: float) -> Vector2:
 	return Vector2(cx + (x - cx) * s + _kx, VY + (y - VY) * s)
 
@@ -160,20 +174,20 @@ func facing_room(b: Dictionary, cam_x: float):
 
 
 func _draw() -> void:
-	var cam := _cam_x()
 	var s_front := _s_for_floor(FRONT_FLOOR)
 	var s_door := _s_for_floor(DOOR_FLOOR)
 	# FLOORS first. Between two rooms the join is FIXED (owner round 14 — "depending on where you move
 	# to the corpse's head is either in one room or the other. The head didn't move, the perspective of
 	# the floor moved"): the rooms' floors are painted art that never moves, so their join must not
 	# either — each floor runs to its own module edge and a wooden saddle covers the line. Only at the
-	# two END walls (no room beyond) does the facing room's floor run on to the wall's live base line.
+	# two END walls (no room beyond) does the facing room's floor run on to the wall's base line (from its fixed eye).
 	for b in boundaries:
 		var xb: float = b["x"]
 		if b["left"] == null or b["right"] == null:
-			var room_f = facing_room(b, cam)
+			var eye: float = end_eye(b)
+			var room_f = facing_room(b, eye)
 			if room_f != null:
-				_floor_wedge(cam, xb, room_f, cam < xb)
+				_floor_wedge(eye, xb, room_f, eye < xb)
 		elif b["door"]:
 			_threshold(xb)
 	for b in boundaries:
@@ -182,9 +196,9 @@ func _draw() -> void:
 		if interior:
 			_door_frame(xb, b["door"])
 			continue
-		# An END wall: the real camera. The face that points at it: camera LEFT of the wall → the
+		# An END wall: drawn from its fixed eye. The face that points at it: eye LEFT of the wall → the
 		# wall's left face, i.e. the right wall of the LEFT room (and vice versa).
-		var cx: float = cam
+		var cx: float = end_eye(b)
 		_kx = 0.0
 		var cam_left: bool = cx < xb
 		var room = facing_room(b, cx)
@@ -244,18 +258,46 @@ static func draw_door_frame(ci: CanvasItem, xb: float, door: bool) -> void:
 
 
 func _floor_wedge(cx: float, xb: float, room: Node, room_is_left: bool) -> void:
-	# An END wall: the triangle between the module edge (x = xb) and the wall's base line
-	# x_w(y) = cx + (xb−cx)·s(y) — zero at the seam, widest at the front — is still the room's floor.
-	# Painted from the module's perspective floor export, which runs FLOOR_EXT_M px past each edge.
 	var ext: Texture2D = _floor_ext(room)
+	for poly in wedge_polys(cx, xb, room, room_is_left):
+		var col: Color = poly["col"]
+		draw_polygon(poly["pts"], PackedColorArray([col, col, col, col]), poly["uvs"], ext)
+
+
+## The floor that runs on past an END wall's module edge, as the rows it is drawn in: [{pts, uvs, col}], one per floor row (1 px tall), top to bottom.
+## The triangle between the module edge (x = xb) and the wall's base line x_w(y) = cx + (xb−cx)·s(y) - zero at the seam, widest at the front - is still the room's floor. It is painted from
+## the module's perspective floor export, which runs FLOOR_EXT_M px past each edge, and each row wears the shade the module keeps at that edge in that row (`wedge_keep`): the floor is the
+## same colour either side of the module's edge (it was lit in full out here and shaded in there: a bright triangle, owner round 52d). Pure: it reads no camera.
+static func wedge_polys(cx: float, xb: float, room: Node, room_is_left: bool) -> Array:
+	var out: Array = []
+	var ew: float = MODULE_W + 2.0 * FLOOR_EXT_M                  # the export's width (tools/art pixlib.floor_ext)
 	var bot := minf(TOP + float(MOD_ROWS), BAND_BOTTOM)
-	var over := clampf((xb - cx) * (_s_for_floor(bot) - 1.0), -FLOOR_EXT_M, FLOOR_EXT_M)
-	var ew := float(ext.get_width())
-	var vb := (bot - SEAM) / float(MOD_ROWS - ROWS)
-	var u0 := (FLOOR_EXT_M + (MODULE_W if room_is_left else 0.0)) / ew
-	draw_polygon(PackedVector2Array([Vector2(xb, SEAM), Vector2(xb, bot), Vector2(xb + over, bot)]),
-		PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE]),
-		PackedVector2Array([Vector2(u0, 0.0), Vector2(u0, vb), Vector2(u0 + over / ew, vb)]), ext)
+	var span := float(MOD_ROWS - ROWS)                            # the floor strip's rows
+	var u_edge := (FLOOR_EXT_M + (MODULE_W if room_is_left else 0.0)) / ew
+	var keep: PackedFloat32Array = wedge_keep(room, room_is_left)
+	for k in range(int(bot - SEAM)):
+		var y0: float = SEAM + float(k)
+		var y1: float = y0 + 1.0
+		var o0: float = clampf((xb - cx) * (_s_for_floor(y0) - 1.0), -FLOOR_EXT_M, FLOOR_EXT_M)
+		var o1: float = clampf((xb - cx) * (_s_for_floor(y1) - 1.0), -FLOOR_EXT_M, FLOOR_EXT_M)
+		var v0: float = float(k) / span
+		var v1: float = float(k + 1) / span
+		var m: float = keep[k] if k < keep.size() else 1.0
+		out.append({
+			"pts": PackedVector2Array([Vector2(xb, y0), Vector2(xb + o0, y0), Vector2(xb + o1, y1), Vector2(xb, y1)]),
+			"uvs": PackedVector2Array([Vector2(u_edge, v0), Vector2(u_edge + o0 / ew, v0), Vector2(u_edge + o1 / ew, v1), Vector2(u_edge, v1)]),
+			"col": Color(m, m, m, 1.0)})
+	return out
+
+
+## How much light each floor row of the wedge keeps (1 = all of it): what the module keeps at the edge the wedge runs on from (RoomDepth.edge_alpha at the floor's rows). Index 0 = the
+## floor's first row, just under the seam. For the wedge's drawing and for tests.
+static func wedge_keep(room: Node, room_is_left: bool) -> PackedFloat32Array:
+	var dark: PackedFloat32Array = RoomDepth.edge_alpha(room, room_is_left)
+	var out := PackedFloat32Array()
+	for r in range(ROWS, MOD_ROWS):
+		out.append(1.0 - (dark[r] if r < dark.size() else 0.0))
+	return out
 
 
 func _threshold(xb: float) -> void:
@@ -280,7 +322,7 @@ func _threshold(xb: float) -> void:
 
 func floor_boundary_x(b: Dictionary, cam_x: float, floor_y: float) -> float:
 	# Where the floor on one side of boundary `b` meets the other at a floor depth — for tests/tools.
-	# Between two rooms: the module edge, whatever the camera. At an end wall: the wall's base line.
+	# Between two rooms: the module edge, whatever the camera. At an end wall: the wall's base line, seen from `cam_x` (the end's `end_eye` in the game).
 	var xb: float = b["x"]
 	if b["left"] != null and b["right"] != null:
 		return xb

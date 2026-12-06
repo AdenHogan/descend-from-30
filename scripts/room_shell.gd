@@ -10,8 +10,8 @@ extends Node2D
 # cut there too —
 #   * the CEILING SLAB spans the whole flat above the modules, its underside at the front plane's
 #     ceiling line (a plaster skim + crown edge, the flat above's floorboards along its top);
-#   * the two END WALLS are solid section from their front cut outward (they move with the camera,
-#     like every cut edge, so the box keeps its depth);
+#   * the two END WALLS are solid section from their front cut outward (the cut is where module_walls draws the wall's face from its FIXED eye — it no longer follows the camera:
+#     owner round 52d, "the end wall moving as the player gets closer");
 #   * the band stays inside the room's own 160px (ROOM_BAND_TOP..+160), so two flats stacked in a
 #     balcony pan meet flush: the lower flat's slab IS the floor under the upper one.
 # Purely visual, local space (a BalconyPan backdrop sits a floor down).
@@ -37,6 +37,8 @@ const EDGE := Color(0.07, 0.06, 0.05)         # the contact line where the cut m
 var left_x := 97.0           # tile bounds (the camera's horizontal limits before the margin)
 var right_x := 1089.0
 var ends: Array = []         # the two end-wall x positions (module_walls boundaries 0 and n)
+var eye_l := NAN             # where the end walls are drawn from (module_walls.end_eye: the room camera pinned at that end); NAN = not told yet
+var eye_r := NAN
 
 
 func setup(tile_bounds: Rect2, end_walls: Array) -> void:
@@ -50,8 +52,20 @@ func setup(tile_bounds: Rect2, end_walls: Array) -> void:
 	queue_redraw()
 
 
-func _process(_delta: float) -> void:
+## The two end walls' eyes (the same two numbers module_walls draws them from: room.gd `_set_end_eyes`). Not redrawn per frame: nothing here moves while the flat is lived in.
+func set_eyes(left_eye: float, right_eye: float) -> void:
+	eye_l = left_eye
+	eye_r = right_eye
 	queue_redraw()
+
+
+## The eye an end wall at `end_x` is drawn from (module_walls.end_eye's own rule when not told: the end room's middle).
+func eye_for(end_x: float) -> float:
+	var left_end: bool = end_x < (left_x + right_x) * 0.5
+	var e: float = eye_l if left_end else eye_r
+	if is_nan(e):
+		return end_x + (MW.MODULE_W * 0.5 if left_end else -MW.MODULE_W * 0.5)
+	return e
 
 
 static func front_scale() -> float:
@@ -86,18 +100,11 @@ static func ceiling_cut_y() -> float:
 
 func end_cut_x(end_x: float, cam_x: float) -> float:
 	# An end wall's front cut at the front plane — its INNER edge, where the wall's face (turned to
-	# the room) ends, so the section covers module_walls' own thin cut there. Follows the camera.
+	# the room) ends, so the section covers module_walls' own thin cut there. Seen from `cam_x` (the end's eye in the game: fixed).
 	var s := MW._s_for_floor(MW.FRONT_FLOOR)
 	var cut := cam_x + (end_x - cam_x) * s
 	var inward := 1.0 if end_x < (left_x + right_x) * 0.5 else -1.0
 	return cut + inward * MW.HALF_T * s
-
-
-func _cam_x() -> float:
-	var cam := get_viewport().get_camera_2d()
-	if cam == null:
-		return (left_x + right_x) * 0.5
-	return to_local(cam.get_screen_center_position()).x
 
 
 func _draw() -> void:
@@ -116,11 +123,10 @@ func _draw() -> void:
 		draw_rect(Rect2(bx, MODULE_BOTTOM, 1.0, 2.0), BOARD_LO)
 		bx += 23.0 if int(bx) % 2 == 0 else 31.0
 	# The plaster ceiling (cut) runs between the two end walls' cuts, turning down into their skims.
-	var cx := _cam_x()
 	var in0 := x0
 	var in1 := x1
 	for e in ends:
-		var c := roundf(end_cut_x(e, cx))
+		var c := roundf(end_cut_x(e, eye_for(e)))
 		if e < (left_x + right_x) * 0.5:
 			in0 = c - 5.0
 		else:
@@ -131,7 +137,7 @@ func _draw() -> void:
 	# --- the end walls, solid section outward of their front cut ---
 	for e in ends:
 		var ex: float = e
-		var cut := end_cut_x(ex, cx)
+		var cut := end_cut_x(ex, eye_for(ex))
 		var outward := -1.0 if ex < (left_x + right_x) * 0.5 else 1.0
 		var far := x0 if outward < 0.0 else x1
 		cut = roundf(cut)

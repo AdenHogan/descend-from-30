@@ -72,14 +72,14 @@ room's floor runs to its own edge. **Round 18: the doorway itself is STATIC** ("
 left and right when passing through it… immersion breaking… keep a static boundary"): a door frame drawn
 straight on at the join (`module_walls._door_frame` — the wall over the door in section, a head casing,
 a timber jamb with a stop and a plinth, the saddle on across the floor). Nothing between two rooms moves
-with the camera. Only at the two END walls does the room's floor run on to the wall's live base line
-(`_floor_wedge`, painted from `_floor_ext.png`).
+with the camera. Only at the two END walls does the room's floor run on to the wall's base line
+(`_floor_wedge`, painted from `_floor_ext.png`, a row at a time in the shade the module keeps at that edge - round 52d: it was lit in full, a bright triangle beside the shaded floor).
 
 **Module walls (`scripts/module_walls.gd`, built by `room._build_modules`):** (round 18: the partitions
 between modules are now the static door frames above; what follows describes the END walls) the two end
-walls (the entrance end gets a doorway, dark beyond) are drawn LIVE in perspective from the camera (horizon y 224, the ceiling),
-so the face you see is always the one turned toward you and flips as you walk through — never a
-painted, half-the-time-inverted wall. Each face samples its OWN module's art at the edge column, so
+walls (the entrance end gets a doorway, dark beyond) are drawn in perspective from a FIXED eye per end (horizon y 224, the ceiling): where the room camera stands when it is pinned at that end
+(`end_eye`; round 52d - they were drawn from the live camera and swung as the player neared an end), so the face you see is always the one turned toward the room, never a
+painted, half-the-time-inverted wall, and it never moves. Each face samples its OWN module's art at the edge column, so
 wallpaper, rail and skirting continue round the corner for any module or variant with no wiring.
 Visual only (no collision). Locked by `apartment_window_test`.
 

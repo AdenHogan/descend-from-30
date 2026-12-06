@@ -421,6 +421,7 @@ func _fit_view_and_walls(cam: Camera2D) -> void:
 	# reaches just far enough to show each end wall's face + a sliver of section, and (2) the solid
 	# walls — and the exit trigger — move to where the drawn wall meets the floor at the walking lane,
 	# so the player is stopped by the wall they SEE, not an invisible one short of it (owner round 9).
+	# (3) The walls are drawn from where the camera stands when it is pinned at each end, whatever the camera does (round 52d: they used to follow it, and swung as the player neared an end).
 	var vw: float = get_viewport().get_visible_rect().size.x
 	if vw <= 1.0 or cam.zoom.x <= 0.0:
 		return
@@ -434,6 +435,7 @@ func _fit_view_and_walls(cam: Camera2D) -> void:
 	cam.limit_right = int(ceil(lim.y))
 	wall_foot_left = shell_script.wall_foot_x(inner_l, float(cam.limit_left) + half_view)
 	wall_foot_right = shell_script.wall_foot_x(inner_r, float(cam.limit_right) - half_view)
+	_set_end_eyes(float(cam.limit_left) + half_view, float(cam.limit_right) - half_view)      # the end walls are drawn from where the camera stands pinned at each end
 	_place_wall_inner_edge($LeftWall, wall_foot_left, true)
 	_place_wall_inner_edge($RightWall, wall_foot_right, false)
 	var door = get_node_or_null("Area2D")
@@ -444,6 +446,36 @@ func _fit_view_and_walls(cam: Camera2D) -> void:
 		var cam_x: float = float(cam.limit_left) + half_view if left_entry else float(cam.limit_right) - half_view
 		_exit_door_x = shell_script.door_face_x(inner_l if left_entry else inner_r, cam_x, exit_door_floor_y())
 		_exit_outward = -1.0 if left_entry else 1.0
+
+
+## Where the two end walls are drawn from: where the room camera stands when it is pinned at each end - FIXED (module_walls.end_eye), so an end wall never moves as the player nears it
+## (owner round 52d: "the end wall moving as the player gets closer"). `_fit_view_and_walls` tells the walls and the shell the live numbers; `_set_default_end_eyes` the same numbers worked out
+## from the screen the camera frames, for a room with no camera of its own (a passive backdrop) and until the live camera is framed.
+func _set_end_eyes(eye_l: float, eye_r: float) -> void:
+	var walls = get_node_or_null("ModuleWalls")
+	if walls != null:
+		walls.set_eyes(eye_l, eye_r)
+	var shell = get_node_or_null("RoomShell")
+	if shell != null:
+		shell.set_eyes(eye_l, eye_r)
+
+
+func _set_default_end_eyes() -> void:
+	var half_view: float = _room_half_view()
+	var half_t: float = load("res://scripts/module_walls.gd").HALF_T
+	var lim: Vector2 = load("res://scripts/room_shell.gd").camera_limits_x(float(LEFT_WALL_X) + half_t, _right_x() - half_t, half_view)
+	_set_end_eyes(lim.x + half_view, lim.y - half_view)
+
+
+## Half the width (world px) the room camera shows - what `StairPan.apply_floor_camera` frames: the band ROOM_BAND_H tall fills the screen above the HUD bar (one formula, kept in step
+## with it by flat_end_test).
+func _room_half_view() -> float:
+	var view := Vector2(1152.0, 648.0)
+	var vr: Vector2 = get_viewport().get_visible_rect().size
+	if vr.x > 1.0 and vr.y > 1.0:
+		view = vr
+	var zoom: float = maxf(view.y - StairPan.HUD_BAR_H, 1.0) / ROOM_BAND_H
+	return view.x / zoom / 2.0
 
 
 static func exit_door_floor_y() -> float:
@@ -1096,6 +1128,7 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 	add_child(shell)
 	var tb := StairPan.clean_bounds(get_node_or_null("TileMapLayer"))
 	shell.setup(tb, [float(LEFT_WALL_X), _right_x()])
+	_set_default_end_eyes()
 
 	# One storm driver per LIVE night apartment: rain hiss + synced lightning/thunder across
 	# all the windows just built. Skipped on passive backdrops and on day/afternoon runs.

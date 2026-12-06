@@ -112,6 +112,29 @@ static func seam_at(y: int) -> float:
 	return _band(a)
 
 
+## The dark a module wears at one of its two EDGE columns, per picture row (alpha of black, 0 = none): the shade as it is drawn there, and the seam's strip with it in a planned room.
+## Whatever stands at that edge beyond the picture - an end wall's face, and the floor running on to the wall's foot (module_walls.gd) - wears the same, so the corner is one corner and
+## not a bright strip beside a dark one (owner round 52d: "a strange triangle of different colour on the floor"). All zero for a module with no shade (a bare test node).
+static func edge_alpha(module: Node, right_edge: bool) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(H)
+	if module == null:
+		return out
+	var img: Image = null
+	var shade = module.get_node_or_null("DepthShade")
+	if shade is Sprite2D and shade.texture != null:
+		img = shade.texture.get_image()
+	var seamed: bool = module.has_node("DepthSeam")
+	for y in range(H):
+		var a := 0.0
+		if img != null and y < img.get_height():
+			a = img.get_pixel(img.get_width() - 1 if right_edge else 0, y).a
+		if seamed:
+			a = 1.0 - (1.0 - a) * (1.0 - seam_at(y))
+		out[y] = a
+	return out
+
+
 static func shade_texture(w: int, end_l: bool, end_r: bool, light_x: float, run: int) -> Texture2D:
 	var key := "shade:%d:%s:%s:%d:%d" % [w, str(end_l), str(end_r), int(round(light_x)), run]
 	if _cache.has(key):

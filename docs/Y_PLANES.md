@@ -123,7 +123,10 @@ section (368..375, boards on top) — stacked 160 apart in a balcony pan they ma
 camera's horizontal limits are SOLVED so a pinned view shows only `SECTION_SHOW` 5px past each end
 wall's cut, and the SOLID end walls + exit trigger sit where the drawn wall meets the floor at the
 lane (`room.wall_foot_left/right` ≈ 78.9 / 1107.1 at 1152 wide) — the player stops at the wall they
-see (was 112 / 1074, an invisible wall ~33px short). The stone TileMapLayer is hidden (no collision).
+see (was 112 / 1074, an invisible wall ~33px short). **Round 52d:** the END walls are drawn from a FIXED eye per end - where that camera stands when pinned at the end
+(`ModuleWalls.end_eye`, told by `room._set_end_eyes`; a passive backdrop works the same two numbers out from the screen the camera frames) - so an end wall, its foot and the shell's
+section never move as the player nears them (they used to follow the live camera); and the end wall's face and the floor wedge past each end's module edge wear the shade the module keeps
+at that edge (`RoomDepth.edge_alpha`), so the floor is one colour across the edge. The stone TileMapLayer is hidden (no collision).
 
 Actor DRAWN FEET (measured, `tools/measure_rigs.gd` per frame): player lowest opaque pixel = 352
 (collision 353). Big / crawler / long-arm / spitter draw 3px BELOW their collision foot (355). The
