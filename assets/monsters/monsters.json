@@ -83,6 +83,48 @@
   },
   "scale": 1.9
  },
+ "crawler_half": {
+  "anims": {
+   "Attack": [
+    2,
+    10
+   ],
+   "Dead_Dead": [
+    5,
+    1
+   ],
+   "Death": [
+    4,
+    12
+   ],
+   "Hit": [
+    3,
+    4
+   ],
+   "Idle": [
+    0,
+    6
+   ],
+   "Walk": [
+    1,
+    12
+   ]
+  },
+  "cell": [
+   154,
+   110
+  ],
+  "feet_row": 109,
+  "files": {
+   "Attack": "res://assets/monsters/crawler_half/Attack.png",
+   "Dead_Dead": "res://assets/monsters/crawler_half/Dead_Dead.png",
+   "Death": "res://assets/monsters/crawler_half/Death.png",
+   "Hit": "res://assets/monsters/crawler_half/Hit.png",
+   "Idle": "res://assets/monsters/crawler_half/Idle.png",
+   "Walk": "res://assets/monsters/crawler_half/Walk.png"
+  },
+  "scale": 1.9
+ },
  "flyer": {
   "anims": {
    "Attack": [

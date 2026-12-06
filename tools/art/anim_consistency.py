@@ -157,7 +157,7 @@ def main():
                 if worst > 40:
                     soft.append('face: %s %s: the face differs between frames by up to %.0f (it should be the same pixels each frame)' % (who, key, worst))
     # ---- the strike (enemies)
-    timers = {'standard': 0.8, 'longarm': 0.8, 'spitter': 0.8, 'crawler': 0.8, 'big': 1.2}
+    timers = {'standard': 0.8, 'longarm': 0.8, 'spitter': 0.8, 'crawler': 0.8, 'crawler_half': 0.5, 'big': 1.2}
     for kind, want in timers.items():
         an = tres_anims(os.path.join(MO, kind + '_frames.tres')).get('Attack')
         if not an:

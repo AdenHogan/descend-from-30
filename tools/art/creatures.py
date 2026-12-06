@@ -19,6 +19,7 @@ Nothing here names or explains what they are (CLAUDE.md "Context" 4): they are b
                              of pale tentacles, thin black legs under its skirts, and one puckered tube out of its back that fills with green and spits.
 """
 import math
+import random
 import sys
 
 import people as P
@@ -221,6 +222,13 @@ def husk(c, ph, pulse, walking, fr):
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------- crawler
+# THE BLOATED'S HALF (round 51b; owner 2026-12-05: "when it dies it should explode into two smaller, weaker, but faster and more dangerous halves"): the SAME heap, drawn smaller - one drawing for the Bloated and
+# its half (CLAUDE.md consistency rule 8). `SIZE` is the heap's size as a fraction of the Bloated's (1.0 = the Bloated itself, and then nothing below is touched: its strips stay byte for byte); `ooze_half` sets it.
+SIZE = 1.0
+HEAP_CX = 22.0                       # the heap's centre column (design px): a smaller heap shrinks about it and stands on the same floor row
+HALF_SIZE = 0.70                     # each half is HALF the Bloated's area (0.7 x 0.7 = 0.49): the two of them are the heap that burst
+
+
 def ooze(c, ph, pulse, walking, fr):
     """THE BLOB (owner 2026-11-17, on a first jelly with eyes: "too cute, a blobby rubber duck. We need horror, no face, no discernible features, something
     pulsating, blisters popping, pink almost flesh-like blobbiness, as it grimly grossly moves towards the player"; the reference is the glossy red-pink
@@ -228,13 +236,15 @@ def ooze(c, ph, pulse, walking, fr):
     blisters rise on them, tighten, BURST and spit, and begin again; walking, a wave of flowing runs through the heap so it humps forward, a thick rope of
     slime behind it."""
     gy = G + 0.45                                                                      # (on the cell's last row, like every other kind: the death's puddle is measured from it)
+    s = SIZE
+    X = (lambda x: x) if s == 1.0 else (lambda x: HEAP_CX + (x - HEAP_CX) * s)         # a smaller heap shrinks about its centre column (at 1.0 this is the identity, exactly)
     t = (ph if walking else fr / 6.0) % 1.0
     freq = 2.0 if walking else 1.0
     # (owner 2026-11-29: "make the other enemies scarier too": raw livid meat, not candy pink; pus-coloured blisters; a seam of teeth along its front that SPLITS OPEN into a maw when it lunges)
     flesh = pal('a04c5c', '60222e', '2a0c16', 'd09098')
     deep = pal('6a2a38', '3e1620', '180810', '98505c')
     # the floor under it: a wet smear that trails
-    for x in range(int(2 * K), int(42 * K)):
+    for x in range(int(X(2) * K), int(X(42) * K)):
         c.raw(x, int((gy + 0.3) * K), deep['dd'])
         if x % 3 != 0:
             c.raw(x, int((gy + 0.3) * K) - 1, deep['d'])
@@ -252,8 +262,8 @@ def ooze(c, ph, pulse, walking, fr):
             yy = -rr * 0.82 / LOW + 0.4 * math.sin(w)
         elif ATK is not None:                                                         # the lunge: it crouches down on itself (the tell), then the FRONT of it rears up and over
             yy += (1.2 * (-ATK) if ATK < 0 else -7.5 * ATK * (x / 36.0) ** 1.5)
-        blob(c, xx, gy + yy * LOW, rr * 1.12, rr * 0.92 * LOW, tone)
-        return xx, gy + yy * LOW, rr * LOW
+        blob(c, X(xx), gy + yy * LOW * s, rr * 1.12 * s, rr * 0.92 * LOW * s, tone)
+        return X(xx), gy + yy * LOW * s, rr * LOW * s
     spots = []
     for i, (x, y, r) in enumerate(back):
         lobe(i, x, y, r, deep, 0.0)
@@ -269,22 +279,22 @@ def ooze(c, ph, pulse, walking, fr):
         if li >= len(spots):
             continue
         sx, sy, sr = spots[li]
-        bx, by_ = sx + dx_, sy + dy_
+        bx, by_ = sx + dx_ * s, sy + dy_ * s
         u = (t * (1.0 if not walking else 2.0) + ph0) % 1.0
         if u < 0.70:
-            r = 0.7 + 2.3 * (u / 0.70)
+            r = (0.7 + 2.3 * (u / 0.70)) * s
             blob(c, bx, by_, r, r * 0.9, pal('d8c890', 'a08850', '5a4a28', 'f4ecc0'))              # a blister of pus: yellow-white, tight, glossy
         elif u < 0.84:                                                                 # it bursts: a dark crater and drops thrown up and out
             v = (u - 0.70) / 0.14
-            blob(c, bx, by_ + 0.4, 1.8, 1.0, one('3a0c1e'))
+            blob(c, bx, by_ + 0.4 * s, 1.8 * s, 1.0 * s, one('3a0c1e'))
             for q in range(6):
                 ang = math.pi * (0.1 + 0.16 * q)
-                rd = 1.5 + 4.0 * v
-                c.put(bx + rd * math.cos(ang) * (1 if q % 2 else -1), by_ - rd * math.sin(ang) + 2.2 * v * v, (240, 226, 170, 255) if q % 2 else (150, 40, 56, 255))
+                rd = (1.5 + 4.0 * v) * s
+                c.put(bx + rd * math.cos(ang) * (1 if q % 2 else -1), by_ - rd * math.sin(ang) + 2.2 * v * v * s, (240, 226, 170, 255) if q % 2 else (150, 40, 56, 255))
     # the MOUTH: a seam of teeth down the front at rest; in an attack the wind-up parts it a little and the strike splits it wide open
     m = 0.10 if ATK is None else (0.30 * (-ATK) if ATK < 0 else ATK)
-    mxx, myy = 35.0, gy - 5.2
-    mrx, mry = 0.8 + 5.4 * m, 1.8 + 6.4 * m
+    mxx, myy = X(35.0), gy - 5.2 * s
+    mrx, mry = (0.8 + 5.4 * m) * s, (1.8 + 6.4 * m) * s
     blob(c, mxx, myy, mrx + 0.8, mry + 0.8, one('4a1422'), wet=False)                   # the torn lips
     blob(c, mxx, myy, mrx, mry, one('14040a'), wet=False)                              # the dark
     if m > 0.5:
@@ -292,8 +302,18 @@ def ooze(c, ph, pulse, walking, fr):
     nt = 5 + int(8 * m)
     teeth(c, [(mxx + (mrx - 0.4) * math.cos(a), myy + (mry - 0.4) * math.sin(a)) for a in [i * 2.0 * math.pi / nt + 0.5 for i in range(nt)]], (214, 200, 160, 255))
     # slime hanging from the heap and a rope of it dragged behind
-    drip(c, 9.0, gy - 1.5, (fr / 6.0 + 0.2) if not walking else ph * 2 + 0.2, flesh['m'], WHITE, length=3.5)
-    drip(c, 33.0, gy - 1.5, (fr / 6.0 + 0.7) if not walking else ph * 2 + 0.7, flesh['l'], WHITE, length=3.0)
+    drip(c, X(9.0), gy - 1.5 * s, (fr / 6.0 + 0.2) if not walking else ph * 2 + 0.2, flesh['m'], WHITE, length=3.5 * s)
+    drip(c, X(33.0), gy - 1.5 * s, (fr / 6.0 + 0.7) if not walking else ph * 2 + 0.7, flesh['l'], WHITE, length=3.0 * s)
+
+
+def ooze_half(c, ph, pulse, walking, fr):
+    """THE BLOATED'S HALF: the Bloated's own heap drawn at HALF_SIZE (see SIZE above)."""
+    global SIZE
+    SIZE = HALF_SIZE
+    try:
+        ooze(c, ph, pulse, walking, fr)
+    finally:
+        SIZE = 1.0
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------- flyer
@@ -617,7 +637,7 @@ def gullet(c, ph, pulse, walking, fr):
         c.rect(f[0] - 3, f[1], f[0] - 1, f[1], P.rgb('0a0610'))
 
 
-KINDS = {'standard': husk, 'crawler': ooze, 'flyer': seam, 'big': bulk, 'longarm': stretch, 'spitter': gullet}
+KINDS = {'standard': husk, 'crawler': ooze, 'crawler_half': ooze_half, 'flyer': seam, 'big': bulk, 'longarm': stretch, 'spitter': gullet}
 GLOW = {'flyer': lambda c, walking, fr: SM.glow(c, ATK, walking, fr)}      # kinds that are LIGHT: their light is laid on AFTER the grade / outline / rim passes (on empty pixels only)
 
 
@@ -662,15 +682,18 @@ from PIL import Image, ImageDraw
 # (watched in the game: the louse at 2.0 was 130 px long, the reach at 1.5 filled the corridor's height; the old fuzz at 1.9 was 74 x 53 px (87 x 74 screaming) and "dominated the screen" — owner 2026-12-03: "the flying enemy is crazy big. I think
 # reduce the size by half". The Seam's own SCALE (1.5, creatures_seam.py) keeps that: its mass is ~29 x 41 px, ~37 wide shrieking. Nothing else changes with it: the scene keeps its sprite at the origin and EnemyFeet lifts the drawn feet to the player's
 # line by measurement (Idle frame 0's lowest pixel: the falling bead), so the hover's `_h` is the air under that pixel — see scripts/enemy_zombie_flyer.gd MASS_DROP.)
-SCALE = {'standard': 2.0, 'crawler': 1.9, 'flyer': SM.SCALE, 'big': 2.0, 'longarm': 2.0, 'spitter': 2.0}
+SCALE = {'standard': 2.0, 'crawler': 1.9, 'crawler_half': 1.9, 'flyer': SM.SCALE, 'big': 2.0, 'longarm': 2.0, 'spitter': 2.0}      # (a half is drawn at the Bloated's own pixel size: the heap is what is smaller)
 GOO = {'standard': ('b02840', '6a1028', '2a0612'), 'crawler': ('a83a4c', '5a1a28', '240810'), 'flyer': ('8a7c96', '4a3e58', '1a1026'), 'big': ('8a6a78', '4a3446', '24182c'),
        'longarm': ('8a2a34', '4c1218', '200608'), 'spitter': ('a4ff2a', '3ab81e', '167a2a')}
+GOO['crawler_half'] = GOO['crawler']                  # the same flesh, the same puddle
 ANIMS = (('Idle', 6, 6.0, True), ('Walk', 12, 9.0, True), ('Attack', 10, 12.0, True), ('Hit', 4, 8.0, True), ('Death', 12, 10.0, False), ('Dead_Dead', 1, 1.0, True))
 # PER-KIND FEEL (a kind only appears here if its drawing needs something the shared transforms below do not give it; every other kind takes the defaults, bit for bit):
 CANVAS_W = {'longarm': STR_CANVAS_W, 'flyer': SM.CANVAS_W}                 # design columns of the drawn canvas where the shipped 46 are too narrow (the Stretched's strike reach, its raised arms)
 CANVAS_H = {'longarm': STR_CANVAS_H, 'flyer': SM.CANVAS_H}                 # ...and design rows where the shipped 58 are too few (the raised arms stand above its head; the feet stay on the bottom row)
 CELL_WIDE = {'big': 1.7, 'longarm': 1.7, 'flyer': SM.CELL_WIDE}             # the cell's width as a multiple of its height (default 1.4): what the DEATH spreads to (the big's was clipped at 1.4; a 108 px figure falling backward needs more)
-ATTACK_FEEL = {'longarm': {'lunge': 0.4, 'squash': 0.0}}   # the attack's forward shift and its widen / squash, scaled: a tall thin figure does not lunge or squash like a blob - it lengthens, and the drawing already leans and swings
+ATTACK_FEEL = {'longarm': {'lunge': 0.4, 'squash': 0.0},   # the attack's forward shift and its widen / squash, scaled: a tall thin figure does not lunge or squash like a blob - it lengthens, and the drawing already leans and swings
+               'crawler_half': {'lunge': HALF_SIZE, 'squash': 1.0}}   # (a half lunges its own, smaller, length: the shift is in design px, and the heap it drives is 0.7 of the Bloated's)
+POOL_SIZE = {'crawler_half': HALF_SIZE}                     # the puddle a death leaves, as a fraction of the default's radius (a half's is its own size)
 HIT_FEEL = {'longarm': {'squash': 0.35, 'rock': 2.0}}      # the hit's squash and its rock about the feet, scaled: it is knocked back like a tall thing, not squashed like a blob
 DEATH_FEEL = {'longarm': {'dx': 5.0, 'sx': 0.12, 'sy': 0.25}}   # the death's backward slide, its widening and its compression (the default is 9, 0.25 and 0.45): a long body lies long
 OUT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'monsters'))
@@ -731,6 +754,58 @@ def _pool(size, foot, name, radius):
         rx, ry = radius * k, max(1.0, radius * 0.16 * k)
         d.ellipse([fx - rx, fy - ry, fx + rx, fy + ry * 0.5], fill=col)
     return im
+
+
+# THE BLOATED BURSTS (round 51b; owner 2026-12-05: "when it dies it should explode into two smaller, weaker, but faster and more dangerous halves"). Its Death strip is the burst: the heap swells and flashes (the blow),
+# goes off in a spray of gobbets, and what is left slumps flat in a spreading puddle while the gobbets fly, fall and land as splats. The two halves are NOT in this strip - they are the game's own nodes
+# (scripts/enemy_zombie_crawler_half.gd), thrown out of it the instant it dies - so the strip shows a burst, never two creatures.
+BURST_BITS = 13                                        # gobbets thrown out
+BURST_GRAVITY = 1100.0                                 # px / s^2 on the gobbets (a frame of the Death strip is 0.1 s)
+BURST_SWELL = ((1.10, 1.28, 0.80), (1.28, 1.02, 0.45), (1.42, 0.70, 0.22), (1.52, 0.50, 0.10), (1.58, 0.38, 0.0), (1.62, 0.30, 0.0),
+               (1.64, 0.25, 0.0), (1.65, 0.22, 0.0), (1.65, 0.20, 0.0), (1.65, 0.19, 0.0), (1.65, 0.18, 0.0), (1.65, 0.18, 0.0))     # per frame: the heap's width and height (x the idle's) and its white flash
+
+
+def _burst_frame(i, src, foot, k, wide, ch):
+    """The Bloated's Death, frame `i` of 12: the swelling heap, its puddle and the gobbets, in the placed cell (wide x ch). Drawn inside `at_scale(k, ...)`."""
+    sx, sy, fl = BURST_SWELL[i]
+    t = i / 11.0
+    body = _xform(src, foot, dx=-1.0 * k * _ease(t), sx=sx, sy=sy)
+    if fl:
+        body = _flash(body, fl)
+    out = Image.new('RGBA', (wide, ch), (0, 0, 0, 0))
+    out.alpha_composite(_pool((wide, ch), foot, 'crawler', (6.0 + 24.0 * min(1.0, t / 0.4) ** 0.6) * k))
+    out.alpha_composite(body)
+    # the gobbets: a fixed fan thrown up and out of the heap's middle, drawn in the cell's own pixels, then graded / outlined like the body
+    old = (P.CW, P.CH)
+    P.CW, P.CH = wide, ch
+    try:
+        c = P.Cel()
+        rng = random.Random(51)
+        flesh = pal('a04c5c', '60222e', '2a0c16', 'd09098')
+        pus = pal('d8c890', 'a08850', '5a4a28', 'f4ecc0')
+        x0, floor = wide / 2.0, ch - 1.0
+        tau = 0.05 + 0.1 * i
+        h0 = 16.0 * k / 1.9                                                        # where in the heap they leave from: about its middle
+        for q in range(BURST_BITS):
+            a = (q + rng.uniform(0.15, 0.85)) / BURST_BITS
+            where = (a - 0.5) * 2.0 * rng.uniform(46.0, 70.0) * k / 1.9            # the spot each comes down on (px from the heap's middle), so none is thrown out of the cell
+            vy = -(rng.uniform(55.0, 120.0) if q % 4 == 3 else rng.uniform(170.0, 340.0))      # every fourth is a low spray sideways, the rest go up and over
+            vx = where / ((-vy + math.sqrt(vy * vy + 2.0 * BURST_GRAVITY * h0)) / BURST_GRAVITY)
+            r = rng.choice((2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 7.0)) * k / 1.9
+            tone = pus if rng.random() < 0.3 else flesh
+            x, y = x0 + vx * tau, floor - h0 + vy * tau + 0.5 * BURST_GRAVITY * tau * tau
+            if y >= floor - r * 0.5:                                               # landed: a flat splat where it came down
+                blob(c, x / k, (floor - 1.0) / k, r * 1.5 / k, r * 0.45 / k, tone, wet=False)
+            else:
+                blob(c, x / k, y / k, r / k, r * 0.85 / k, tone)
+        HD.grade(c.im, 'crawler')
+        P._outline(c, (26, 14, 34), 0.8)
+        HD.rim(c.im, 'crawler')
+        bits = c.im
+    finally:
+        P.CW, P.CH = old
+    out.alpha_composite(bits)
+    return out
 
 
 def build(name):
@@ -817,8 +892,11 @@ def build(name):
             t = i / 11.0
             e = _ease(t)
             src = idle[(i * 2) % 6]
-            pool = _pool((wide, ch), foot, name, (4.0 + 24.0 * max(0.0, t - 0.25) ** 0.7) * k)
-            if name == 'crawler':                                                      # the heap does not fall: it slumps, flattens and spreads where it was
+            if name == 'crawler':                                                      # the Bloated BURSTS: the swelling heap, its puddle and the gobbets (_burst_frame)
+                death.append(_burst_frame(i, src, foot, k, wide, ch))
+                continue
+            pool = _pool((wide, ch), foot, name, (4.0 + 24.0 * max(0.0, t - 0.25) ** 0.7) * k * POOL_SIZE.get(name, 1.0))
+            if name == 'crawler_half':                                                 # a half does not burst: it slumps, flattens and spreads where it was (the Bloated's old death), at its own size
                 body = _xform(src, foot, dx=-1.0 * k * e, sx=1.0 + 0.45 * e, sy=1.0 - 0.82 * e * e)
             else:
                 df = DEATH_FEEL.get(name, {'dx': 9.0, 'sx': 0.25, 'sy': 0.45})
@@ -838,8 +916,12 @@ REGEN = '--regen' in sys.argv
 # WHEN THE HIT LANDS (owner 2026-11-29: "we need to look at enemy attacks"). The enemy scripts deliver the blow when the attack state's timer runs out (standard / long arm / crawler / spitter 0.8 s,
 # the big 1.2 s) — but the Attack art peaked at frame 4 (~0.4 s) and was back to its recovery frames by the time the blow landed, so the strike was seen 0.4 s BEFORE it hurt. Now the Attack's per-frame
 # durations are set from those timer values: a slow WIND-UP (the tell), a short lunge, the STRIKE frame on screen as the blow lands, then the recovery.
-ATTACK_STRIKE = {'standard': 0.8, 'big': 1.2, 'longarm': 0.8, 'spitter': 0.8, 'crawler': 0.8, 'flyer': 0.7}
+ATTACK_STRIKE = {'standard': 0.8, 'big': 1.2, 'longarm': 0.8, 'spitter': 0.8, 'crawler': 0.8, 'crawler_half': 0.5, 'flyer': 0.7}      # (the Bloated's half bites in half a second: scripts/enemy_zombie_crawler_half.gd `ATTACK_WIND`)
 STRIKE_FRAME = 4                      # the frame of the Attack drawing where the lunge peaks (`shifts` in build)
+
+
+WALK_FPS = {'crawler_half': 15.0}      # a kind whose Walk plays at its own rate (the default is ANIMS' 9 fps): the Bloated's half crawls at 62 px/s on the same hump as its parent's 26, so its 12-frame wave runs in
+#                                        0.8 s (1.25 pulses a second) instead of 1.33 s, and the surge keeps in step with the strip (scripts/enemy_zombie_crawler.gd `_hump` follows the drawn frame)
 
 
 def attack_durations(kind, n=10, fps=12.0):
@@ -878,6 +960,8 @@ def write_all():
         sub = []
         body = []
         for (an, _n, fps, loop) in ANIMS:
+            if an == 'Walk':
+                fps = WALK_FPS.get(name, fps)
             n = files[an]
             fl = []
             for c in range(n):

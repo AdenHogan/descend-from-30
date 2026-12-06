@@ -41,6 +41,7 @@ extends Node
 #   loot:<apartment>:<anchor>:<item id>[:<search fraction>]  open the found-item panel on a node (with a fraction: mid-search at that point; without: the finished result); loot:x closes it
 #   eqstyle:<square|rounded|circle>  shape of the in-hand box;  wear:<0..1>  wear the selected item to that fraction
 #   kill             kill the player now (player._die → the real Game.game_over flow)
+#   hit:<group>[:<amount>[:<type>]]  damage the first live member of a group as a swing would (default 99, "bludgeon") - to look at a death (the Bloated's burst and the halves that come out of it)
 #   touch:<on|off>   force the phone's on-screen controls on / off (docs/CONTROLS.md)
 #   hp:<n>           set health
 #   ws:<prop>:<val>  set any WorldState field (e.g. ws:current_apartment_id:2003, ws:dev_hazard_mode:3)
@@ -356,6 +357,13 @@ func _do(step: String) -> void:
 			var pl = _player()
 			if pl != null and pl.has_method("_die"):
 				pl._die()           # the real death path (anim → Game.game_over)
+			await _frames(1)
+		"hit":
+			# hit:<group>[:<amount>[:<type>]] — damage the first live member of a group as a swing would (default 99, "bludgeon"): to look at a death (the Bloated's burst and the halves that come out of it)
+			for n in get_tree().get_nodes_in_group(p[1]):
+				if is_instance_valid(n) and n.has_method("receive_damage") and n.get("is_dead") != true:
+					n.receive_damage(int(p[2]) if p.size() > 2 else 99, p[3] if p.size() > 3 else "bludgeon")
+					break
 			await _frames(1)
 		"call":
 			var n = get_tree().get_first_node_in_group(p[1])

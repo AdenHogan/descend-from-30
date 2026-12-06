@@ -23,6 +23,9 @@ var ATTACK_RANGE := STANDARD_ATTACK_RANGE
 # Damage one landed hit deals to the player (before the on-fire ×2). Overridable so a
 # subclass can hit harder — the Crawler is slow but strikes for DOUBLE.
 var ATTACK_DAMAGE := 1
+# The wind-up of a bite, in seconds: the blow lands when it runs out (the Attack art's strike frame ends on the same beat: tools/art/creatures.py `ATTACK_STRIKE`, checked by
+# anim_consistency.py). A kind that bites quicker than the standard's 0.8 s sets its own (the Bloated's half: 0.5) and its strip is timed to match.
+var ATTACK_WIND := 0.8
 
 # On fire: a zombie standing in flame catches, gets a flame overlay, and its
 # attacks hit for DOUBLE (a burning corpse lunging at you is far worse). Toggled
@@ -147,6 +150,7 @@ var current_hp: int = 3
 var is_dead: bool = false
 var corpse_kind: String = "standard"   # what a kill of this body is RECORDED as (CorpseSprite.kind_of lays it again on re-entry): every kind that has no body art of its own dies "standard"
 var hurt_blink: bool = true            # false = the art carries its own hurt flash (the Seam's Hit strip); EnemyHurt.blink leaves it alone
+var rolls_loot: bool = true            # false = its death rolls no consumable (a Bloated's half: the heap that burst already rolled, and a brood is not a harvest)
 # The corridor walking line this zombie spawned on (stair enemies re-ground onto it).
 var base_walk_y: float = 0.0
 # THE BALCONY PLANE (scripts/enemy_plane.gd): which line I'm on in an apartment. I only fight what
@@ -1179,7 +1183,7 @@ func _die() -> void:
 # zombie's origin, which hung the item in the air on re-entry) and tossed out of the corpse to land on it.
 	var feet_y := _drop_feet_y()
 	var rest := Vector2(global_position.x, feet_y - WORLD_DROP.REST_LIFT)
-	var loot: Dictionary = WorldState.roll_zombie_loot(rest, WorldState.current_floor, WorldState.world_scene_of(self))
+	var loot: Dictionary = WorldState.roll_zombie_loot(rest, WorldState.current_floor, WorldState.world_scene_of(self)) if rolls_loot else {}
 	if not loot.is_empty():
 		var drop_scene = preload("res://scenes/world_drop.tscn")
 		var drop = drop_scene.instantiate()
@@ -1445,7 +1449,7 @@ func _physics_process(delta: float) -> void:
 				var ally: Node2D = null if tutorial_scripted else EnemyMind.pick_prey(self, DETECTION_RANGE, reach, distance <= effective_detection)
 				var was_state: String = state
 				if ally != null:
-					EnemyMind.tick_ally(self, ally, move_speed, 0.8)
+					EnemyMind.tick_ally(self, ally, move_speed, ATTACK_WIND)
 				elif _ai_override(reach, distance, effective_detection):
 					pass   # a subclass with its own tactics (spitter kiting, crawler pounce) owns this frame
 				elif crank > 0 and reach < stand - CROWD_BACKOFF_SLACK:
@@ -1458,7 +1462,7 @@ func _physics_process(delta: float) -> void:
 				elif reach <= _attack_reach() + ENEMY_CROWD.reach_bonus(crank):
 					_crowd_bonus = ENEMY_CROWD.reach_bonus(crank)
 					state = "attack"
-					state_timer = 0.8
+					state_timer = ATTACK_WIND
 					animated_sprite.play("Attack")
 				elif crank > ENEMY_CROWD.MAX_ATTACK_RANK and reach <= stand and distance <= effective_detection:
 					# deep in the pack: hold my place, facing the player, until one opens up

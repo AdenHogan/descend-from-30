@@ -395,6 +395,8 @@ func _capture_follower(target_floor: int) -> void:
 			continue
 		if not z.has_method("begin_follow"):
 			continue   # only standard zombies can follow (bosses/others don't)
+		if str(z.get("spawn_key")) == "":
+			continue   # a keyless body (a Bloated's half) is not in the floor's record: it has no slot to be marked "left" and nothing to come back as, so it stays on its floor
 		if ("stair_mode" in z) and z.stair_mode:
 			continue   # still lurking on the steps — it isn't chasing you yet
 		var aggro: bool = (("state" in z) and z.state in ["chase", "attack"]) \

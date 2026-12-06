@@ -6,6 +6,16 @@ extends "res://scripts/enemy_zombie_standard.gd"
 # knockback); its collision box (scene) is TALLER than the sprite is low, so the shove
 # connects even into the blank space above the body instead of whiffing on the floor.
 # Stat/behaviour reskin of the standard AI; see docs/THREE_RUN_ARC.md enemy variety.
+#
+# THE BURST (owner 2026-12-06: "when it dies it should explode into two smaller, weaker, but faster and more dangerous halves. Easy to kill because of their effectively one hit to kill, but
+# still they are dangerous. That would differentiate that enemy design from the standard enemy."). A Bloated that dies bursts - its Death strip is a burst, not a slump - and two HALVES
+# (scenes/enemy_zombie_crawler_half.tscn, scripts/enemy_zombie_crawler_half.gd, which owns their numbers) squirt out of the puddle and come for you. A half is KEYLESS (never in the floor's record:
+# it is not remembered when you leave and cannot follow you by the stairs), never bursts itself (a half's death is the slump), rolls no loot, and no more than HALF_CAP of them live on a floor.
+const HALF_SCENE := "res://scenes/enemy_zombie_crawler_half.tscn"   # (loaded when the first burst needs it: the half's script extends THIS one, so a preload here would be a cycle)
+const HALF_COUNT := 2
+const HALF_CAP := 8              # live halves at once, floor-wide: a nest dying together cannot flood a room
+var bursts_into_halves := true   # false for the half itself
+
 
 func _ready() -> void:
 	super()
@@ -54,6 +64,14 @@ const POUNCE_COOLDOWN := 3.6
 const POUNCE_BITE_WIND := 0.25   # the bite after a landed pounce comes quick (a normal bite winds up 0.8s)
 const POUNCE_TINT := Color(1.0, 0.72, 0.68)
 
+# The numbers above are the Bloated's; these are what the logic reads, so a kind made of its flesh (the half) can pounce its own way by setting them in its `_ready`.
+var pounce_max := POUNCE_MAX
+var pounce_wind := POUNCE_WIND
+var pounce_time := POUNCE_TIME
+var pounce_speed := POUNCE_SPEED
+var pounce_cooldown := POUNCE_COOLDOWN
+var pounce_bite_wind := POUNCE_BITE_WIND
+
 var pounce: String = ""          # "" | "wind" | "leap"
 var _pounce_t := 0.0
 var _pounce_cd := 1.0            # the first one isn't instant on sight
@@ -74,30 +92,30 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 			animated_sprite.play("Idle")
 			if _pounce_t <= 0.0:
 				pounce = "leap"
-				_pounce_t = POUNCE_TIME
+				_pounce_t = pounce_time
 				animated_sprite.modulate = Color.WHITE
 				animated_sprite.play("Walk")
 			return true
 		"leap":
 			_pounce_t -= dt
-			velocity.x = _pounce_dir * POUNCE_SPEED
+			velocity.x = _pounce_dir * pounce_speed
 			animated_sprite.flip_h = _pounce_dir < 0.0
 			var landed: bool = reach <= _attack_reach()
 			if _pounce_t <= 0.0 or landed:
 				_end_pounce(true)
 				if landed:
 					state = "attack"                 # it bites the moment it lands
-					state_timer = POUNCE_BITE_WIND
+					state_timer = pounce_bite_wind
 					_crowd_bonus = 0.0
 					animated_sprite.play("Attack")
-					animated_sprite.speed_scale = 0.8 / POUNCE_BITE_WIND          # the Attack art is timed for a 0.8 s blow: this bite lands in 0.25 s, so it plays that much faster
+					animated_sprite.speed_scale = ATTACK_WIND / pounce_bite_wind          # the Attack art is timed for an ATTACK_WIND blow (0.8 s here): this bite lands in 0.25 s, so it plays that much faster
 					velocity.x = 0.0
 			return true
 	# not pouncing: start one?
 	if _pounce_cd <= 0.0 and hurt_timer <= 0.0 and distance <= detection \
-			and reach < INF and reach <= POUNCE_MAX and reach > _pounce_min():
+			and reach < INF and reach <= pounce_max and reach > _pounce_min():
 		pounce = "wind"
-		_pounce_t = POUNCE_WIND
+		_pounce_t = pounce_wind
 		_pounce_dir = signf(player.global_position.x - global_position.x)
 		if _pounce_dir == 0.0:
 			_pounce_dir = 1.0
@@ -114,7 +132,7 @@ func _end_pounce(cool: bool) -> void:
 	if pounce == "" and not cool:
 		return
 	if pounce != "" and cool:
-		_pounce_cd = POUNCE_COOLDOWN
+		_pounce_cd = pounce_cooldown
 	pounce = ""
 	if animated_sprite != null and not is_dead:
 		animated_sprite.modulate = Color.WHITE
@@ -261,7 +279,7 @@ func receive_damage(amount: int, damage_type: String) -> void:
 	if wall_mode != "":
 		_land()              # hit up there / mid-fall: it's on the floor NOW (a kill never leaves it in the air)
 	if pounce != "":
-		_pounce_cd = POUNCE_COOLDOWN * 0.6
+		_pounce_cd = pounce_cooldown * 0.6
 		_end_pounce(false)   # a hit breaks the pounce
 	super(amount, damage_type)
 
@@ -270,7 +288,7 @@ func receive_push(force: float) -> void:
 	if is_on_wall_mode():
 		_begin_drop()
 	if pounce != "":
-		_pounce_cd = POUNCE_COOLDOWN
+		_pounce_cd = pounce_cooldown
 		_end_pounce(false)   # a shove breaks it too
 	super(force)
 
@@ -284,7 +302,41 @@ func be_distracted(pos: Vector2, duration: float = 6.0) -> void:
 
 func _die() -> void:
 	_end_pounce(false)       # never leave a corpse tinted mid-coil
-	super()
+	var bursts: bool = bursts_into_halves and not is_dead       # (is_dead: a second call into a body already down is not a second burst)
+	super()                  # the body goes down (the Death strip IS the burst) - and, below, the halves come out of it
+	if bursts:
+		_burst_into_halves()
+
+
+## Two halves, born in the puddle at the instant it bursts and thrown out either way (the half's `begin_emerge`). Nothing is left to chance and nothing can strand: the halves stand on the
+## line it stood on (a balcony's too), are keyless so no record of them exists, and the burst is skipped (the Bloated simply dies) while it is on the wall, on the steps, scripted,
+## outside the tree, or when the floor already holds HALF_CAP of them.
+func _burst_into_halves() -> void:
+	var parent := get_parent()
+	if parent == null or not is_inside_tree() or wall_mode != "" or stair_mode or tutorial_scripted:
+		return
+	var live := 0
+	for z in get_tree().get_nodes_in_group("crawler_half"):
+		if is_instance_valid(z) and z.get("is_dead") != true:
+			live += 1
+	var scene := load(HALF_SCENE) as PackedScene
+	if scene == null:
+		return
+	var climbing: bool = _plane_climb != 0                                # (dead mid-step between the room floor and the balcony: its halves take the line it was heading for)
+	var to_balcony: bool = _plane_climb > 0 or (on_balcony_plane and not climbing)
+	var line_y: float = _plane_floor_y if (on_balcony_plane or climbing) else position.y      # the origin line it stands on (a balcony's: the room floor line below it)
+	for i in HALF_COUNT:
+		if live >= HALF_CAP:
+			break
+		live += 1
+		var dir := -1.0 if i == 0 else 1.0
+		var h = scene.instantiate()
+		h.hp_floor = hp_floor                                             # its reach bonus is the floor's it was born on (a pan backdrop's, its own)
+		h.position = Vector2(position.x + dir, line_y)
+		parent.add_child(h)
+		if to_balcony:
+			ENEMY_PLANE.place(h, balcony_center_x, line_y)                # (a balcony's heap bursts on the balcony: the halves are on it too)
+		h.begin_emerge(dir, self)
 
 
 func _exit_tree() -> void:

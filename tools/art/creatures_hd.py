@@ -13,6 +13,7 @@ SHADOW = {'standard': (36, 20, 60), 'big': (10, 16, 44), 'longarm': (100, 56, 11
 LIGHT = {'standard': (222, 210, 180), 'big': (170, 214, 246), 'longarm': (255, 240, 232), 'spitter': (214, 255, 126), 'crawler': (232, 176, 184), 'flyer': (236, 214, 255)}
 MOTTLE = {'longarm': 0.4, 'flyer': 0.15}                                                         # how strong the skin's speckle is (default 1.0): the long arm's skin is thin, smooth and wet
 RIM = {'standard': (150, 214, 255), 'big': (170, 200, 255), 'longarm': (176, 212, 255), 'spitter': (150, 255, 200), 'crawler': (190, 220, 255), 'flyer': (150, 210, 255)}
+KIND_OF = {'crawler_half': 'crawler'}              # a kind that is made of another's flesh is graded with its tones (the Bloated's half: the same heap, drawn smaller)
 
 
 def _lum(c):
@@ -20,6 +21,7 @@ def _lum(c):
 
 
 def grade(im, kind):
+    kind = KIND_OF.get(kind, kind)
     px = im.load()
     W, H = im.size
     sh, li = SHADOW[kind], LIGHT[kind]
@@ -45,6 +47,7 @@ def grade(im, kind):
 
 
 def rim(im, kind):
+    kind = KIND_OF.get(kind, kind)
     px = im.load()
     W, H = im.size
     src = im.copy().load()
