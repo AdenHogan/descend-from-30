@@ -6,10 +6,19 @@ extends "res://scripts/enemy_plant.gd"
 # tools/art/creatures.py (the 'spitter' kind, drawn by enemy_concepts_f.pod_b_small); docs/ENEMY_MOVEMENT.md "The spitter - the plant".
 
 const SPIT := preload("res://scripts/spit_projectile.gd")
-const SPIT_COOLDOWN := 1.6
+
+# THE CYCLE (owner 2026-12-07, watching the GIF: "The petals open, and then close. There is a fraction of a second in delay before the actual attack happens meaning the glob comes out when the petals are closed"). The base
+# AI cuts an attack to Walk in the very tick its blow is delivered, and the Pod's Attack strip is timed for that blow to land as frame 4 ENDS (0.8 s: tools/art/creatures.py ATTACK_STRIKE) - so the petals, open for only
+# frames 3-4, snapped shut in the tick the glob left, and the strip's own open rosette and closing (frames 5-9) never played at all; and the 1.6 s cooldown made every second beat a FEINT, a wind-up that opened the petals
+# and let nothing out. Now one cycle is: the wind-up (the base's attack beat, ATTACK_WIND 0.8 s), the spit as the petals burst open, then the strip PLAYS ON from RECOVER_FRAME (the rosette open, the petals closing over
+# frames 6-9) and the bud rests shut out the rest of the CYCLE, and only then does the next wind-up begin: every opening lets a spit out, and the gap between spits is the same 1.6 s it always was (tests/pod_test.gd traces it).
+const CYCLE := 1.6               # s from one spit to the next: the wind-up, the spit, the closing, the rest
+const SPIT_COOLDOWN := 1.5       # the least gap the guard in _deliver_attack allows: a hair under CYCLE, so a cycle never finds its own cooldown still running (that was the feint)
+const RECOVER_FRAME := 5         # the Attack strip's frame on screen as the spit leaves (frame 4, the strike frame, ends on the beat: assets/monsters/monsters.json "open" names the frames the petals are open in)
 
 # WHERE THE SPIT LEAVES (the owner: "Horizontal is fine, but it should be higher than the player crouch remember"): the bud's mouth in the Attack strip's frame 4 - the pose the spit leaves in - read off the
-# drawing by tools/art/creatures.py `pod_muzzle` into assets/monsters/monsters.json ("muzzle"); tests/pod_test.gd checks these two against it. It flies level from there: over a crouching head (43 px), into a standing one (59).
+# drawing by tools/art/creatures.py `pod_muzzle` into assets/monsters/monsters.json ("muzzle"); tests/pod_test.gd checks these two against it. It leaves above a crouching head (43 px) and is lobbed from there: up the way
+# the bud opens, then down into a standing head (59) as it reaches the player (it was level until round 53b, when the owner saw it leave a diagonal mouth horizontally: scripts/spit_projectile.gd).
 const MUZZLE_DX := 17.1          # px in front of the body's centre
 const MUZZLE_HEIGHT := 53.9      # px above the floor
 
@@ -26,6 +35,8 @@ const KITE_RIGHT_END := 1190.0
 var _spit_cd: float = 0.0
 var spit_damage: int = 1
 var kiting: bool = false
+var _spat: bool = false          # the spit left in this tick: the closing is set up once the base has finished the tick
+var _resting: bool = false       # the attack state is now running out the closing frames and the rest after a spit (not a wind-up)
 
 
 # A BREACH-ROOM LEADER (owner rounds 20/21) — the gun cabinet's key carrier is always one: the
@@ -62,7 +73,24 @@ func _try_resolidify() -> void:
 func _physics_process(delta: float) -> void:
 	if _spit_cd > 0.0:
 		_spit_cd -= delta
+	if _resting and state == "attack" and not is_dead and state_timer - delta <= 0.0:
+		# The rest is over. Hand the body back to the chase logic IN THIS TICK (it starts the next wind-up, or the walk, below): no tick of Walk between the closed bud and the next opening.
+		_resting = false
+		state = "chase"
 	super(delta)
+	if _spat:
+		_spat = false
+		if not is_dead and state == "chase" and animated_sprite != null:
+			# The base has just cut to Walk (it does that the moment a blow is delivered): put the strip back where the spit left it and let it play out - the rosette open, then the petals closing - and rest there.
+			state = "attack"
+			state_timer = maxf(CYCLE - ATTACK_WIND, 0.0)
+			velocity.x = 0.0
+			_resting = true
+			animated_sprite.play("Attack")
+			animated_sprite.set_frame_and_progress(RECOVER_FRAME, 0.0)
+			animated_sprite.speed_scale = 1.0
+	if state != "attack":
+		_resting = false             # a shove, a hit or a death ended the rest early: the next attack starts afresh
 	if state != "hit" and state != "knockdown":
 		_make_passable_to_player()   # keep it non-blocking every frame
 
@@ -92,22 +120,24 @@ func _ai_override(reach: float, _distance: float, _detection: float) -> bool:
 
 
 func _deliver_attack(_distance: float) -> void:
-	# The attack beat launches a spit at the player instead of a melee hit. Honour a
-	# cooldown so it doesn't spit every 0.8s; an on-cooldown beat is just a feint.
+	# The attack beat launches a spit at the player instead of a melee hit. Honour a cooldown (SPIT_COOLDOWN: it only bites an attack the cycle did not start itself - a shove or a hit
+	# that restarted the wind-up soon after a spit; the cycle's own beats find it run out); an on-cooldown beat is just a feint.
 	if _spit_cd > 0.0 or player == null or is_dead:
 		return
 	_spit_cd = SPIT_COOLDOWN
+	_spat = true                 # (the strip plays on from here: _physics_process)
 	var dir := signf(player.global_position.x - global_position.x)
 	if dir == 0.0:
 		dir = 1.0
 	if animated_sprite != null:
 		animated_sprite.flip_h = dir < 0
 	var proj = SPIT.new()
-	proj.launch(dir)
 	proj.damage = spit_damage
 	# It leaves the bud's mouth (MUZZLE_DX in front of the body, MUZZLE_HEIGHT up) - on the PLAYER'S floor line, not this body's own: a shot is laid out on the plane the player stands on, so a Pod that is
-	# a lane off (a flat's depth, a balcony) still shoots level with them, as it always did (the old shot was fired at the player's body whatever the height of the mouth, or it flew over them and never connected).
-	proj.global_position = Vector2(global_position.x + dir * MUZZLE_DX, _player_feet_y() - MUZZLE_HEIGHT)
+	# a lane off (a flat's depth, a balcony) still shoots at them, as it always did (the old shot was fired at the player's body whatever the height of the mouth, or it flew over them and never connected).
+	# It is LOBBED at where they stand now (scripts/spit_projectile.gd: up at the way the bud opens, over, and down to chest height as it reaches them).
+	var feet_y: float = _player_feet_y()
+	proj.lob(Vector2(global_position.x + dir * MUZZLE_DX, feet_y - MUZZLE_HEIGHT), dir, player.global_position.x, feet_y)
 	get_parent().add_child(proj)
 
 

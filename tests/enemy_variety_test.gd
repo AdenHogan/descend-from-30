@@ -327,9 +327,8 @@ func _test_spit_crouch_dodge() -> void:
 		target.is_crouching = crouching
 		await get_tree().process_frame
 		var proj = load("res://scripts/spit_projectile.gd").new()
-		proj.launch(1.0)
+		proj.lob(Vector2(650, 407.0 - 53.9), 1.0, 700.0, 407.0)   # left of the target, lobbed at its x (the stub's feet are 33 below its origin: 374 + 33 = 407; the Pod's mouth is 53.9 above the floor)
 		add_child(proj)
-		proj.global_position = Vector2(650, 374.0)   # left of target, flies right through its x
 		for i in range(40):
 			await get_tree().physics_frame
 			if not is_instance_valid(proj):

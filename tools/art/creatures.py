@@ -798,7 +798,10 @@ ANIMS = (('Idle', 6, 6.0, True), ('Walk', 12, 9.0, True), ('Attack', 10, 12.0, T
 CANVAS_W = {'longarm': 200, 'spitter': 100, 'bulb': 132, 'flyer': SM.CANVAS_W}                           # design columns of the drawn canvas where the shipped 46 are too narrow (the Chimera's lashes reach 174 px right of its heap: 200 columns x 1.4)
 CANVAS_H = {'longarm': 82, 'spitter': 64, 'bulb': 80, 'flyer': SM.CANVAS_H}                            # ...and design rows where the shipped 58 are too few (the Chimera's cable arches 70 px up; the feet stay on the bottom row)
 CELL_WIDE = {'big': 1.7, 'longarm': 3.2, 'spitter': 1.9, 'bulb': 1.8, 'flyer': SM.CELL_WIDE}             # the cell's width as a multiple of its height (default 1.4): what the DEATH spreads to (the big's was clipped at 1.4; a 108 px figure falling backward needs more)
-ATTACK_FEEL = {'crawler_half': {'lunge': HALF_SIZE, 'squash': 1.0}}   # (a half lunges its own, smaller, length: the shift is in design px, and the heap it drives is 0.7 of the Bloated's)
+ATTACK_FEEL = {'crawler': {'lunge': 2.4, 'squash': 1.0},              # THE BITE MUST REACH (owner 2026-12-07, from the creature GIFs: "the bloated doesn't appear to get actually that close to look like a connecting attack"). Measured: it halts 68 px from
+               'crawler_half': {'lunge': 2.3, 'squash': 1.0}}          # Joe's centre (60 on floors 29-30), and the default lunge put its snout 58 px out at the blow - 3 px into his 13 px of body - so the bite only grazed the air in front of him.
+#                                                                        2.4 x the default shift (6.4 design px at the strike) puts it 75 px out, 7 past his centre (the Deep overshoots by 10): the lunge IS the bite, so the strip is what changed, not a number. A half halts ~56 px
+#                                                                        out and its drawn snout was 42 (its lunge was scaled by HALF_SIZE with the heap): 2.3 puts it 61 out. The wind-up now rears back further too, which is the tell a bigger snap needs.
 POOL_SIZE = {'crawler_half': HALF_SIZE, 'longarm': 1.25}                     # the puddle a death leaves, as a fraction of the default's radius (a half's is its own size)
 HIT_FEEL = {'longarm': {'squash': 1.0, 'rock': 0.4}, 'bulb': {'squash': 0.5, 'rock': 0.25, 'push': 0.0}}       # the hit's squash and its rock about the feet, scaled: a low heap is squashed like a blob and barely rocks (its whips would swing 12 px at the default)
 DEATH_FEEL = {'longarm': {'dx': 3.0, 'sx': 0.30, 'sy': 0.80, 'rot': 0.0}}   # the death's backward slide, its widening, its compression and its fall (the default is 9, 0.25, 0.45 and 84 degrees over): a heap does not topple, it slumps and spreads
@@ -1135,6 +1138,11 @@ def write_all():
         if name == 'spitter':                       # where the Pod's spit leaves the bud, in the pose of the attack's frame 4 (px forward of the body's centre, px above the floor): scripts/enemy_zombie_spitter.gd reads it, tests/pod_test.gd checks it
             mx, mh = pod_muzzle(0.25, ATK_PHASES['spitter'][4], 7)
             meta[name]['muzzle'] = [round(mx, 1), round(mh, 1)]
+            # the frames of the Attack strip the petals are OPEN in (a phase of 0.2 or more: the bud splitting, the fan and the rosette, the petals closing; the strip begins and ends shut): the spit must leave on one of them and the strip plays
+            # on through the rest (scripts/enemy_zombie_spitter.gd RECOVER_FRAME; owner 2026-12-07: the glob came out when the petals were closed). tests/pod_test.gd reads it.
+            opened = [i for i, p in enumerate(ATK_PHASES['spitter']) if p >= 0.2]
+            meta[name]['open'] = [opened[0], opened[-1]]
+            meta[name]['splat'] = write_spit_hit()  # the glob's splat on a body / the floor (assets/monsters/spit_hit.png): scripts/spit_splat.gd reads the cell, the origins and the ages from here
         if name == 'bulb':                          # where the Bulb's four globs leave the bud (the pose of the attack's frame 4): scripts/enemy_zombie_bulb.gd reads it, tests/bulb_test.gd checks it
             mx, mh = bulb_muzzle(0.25, ATK_PHASES['bulb'][4], 7)
             meta[name]['muzzle'] = [round(mx, 1), round(mh, 1)]
@@ -1264,6 +1272,159 @@ def write_spit():
             P._outline(c, (10, 40, 12), 0.7)
             sheet.alpha_composite(c.im.crop((14, 26, 78, 90)), (64 * i, 0))
     sheet.save(os.path.join(OUT, 'spit.png'))
+
+
+# THE SPIT'S SPLAT (owner 2026-12-07, of the Pod's glob in the creature GIFs: "it just disappears, and seemingly has no animation for when it connects with the hit box"). Two rows of SPLAT_FRAMES cells, drawn in the glob's own
+# four bands and dark green rim (write_spit above: one drawing per thing), as the glob comes in from the LEFT (the sheet is mirrored for a glob that flies left):
+#   BODY  - it hits a person: the blob flattens against them, spreads up and down the surface, throws drops back the way it came and starts to run in two drips; the origin is the impact point
+#   FLOOR - it lands: the blob squashes, spreads into a thin wet film, throws a crown of drops up that fall as spots round it; the origin is the floor line under the landing
+# `SPLAT_AGES` are the seconds since the impact at which each frame is shown (the last one holds); scripts/spit_splat.gd reads them, and the cell and the origins, from `monsters.json` -> spitter.splat (tests/pod_test.gd compares).
+SPLAT_FRAMES = 7
+SPLAT_CELL = (96, 64)
+SPLAT_ORIGIN = {'body': (48, 32), 'floor': (48, 52)}                    # px in the cell: the impact point / the floor line under the landing (the cell's middle column both times, so a mirrored sheet stays on its origin)
+SPLAT_AGES = {'body': (0.00, 0.04, 0.08, 0.13, 0.19, 0.26, 0.34), 'floor': (0.00, 0.04, 0.08, 0.14, 0.22, 0.32, 0.50)}
+SPLAT_G = 220.0                                                         # design px / s^2 on the drops (the glob's own flight is the game's, this is only how the thrown drops fall)
+SPLAT_DRAG = 0.20                                                       # seconds: a drop's sideways speed dies away with this time constant, so none leaves the cell
+SPLAT_RIM = (10, 40, 12)
+
+
+def _acid_parts(c, parts, t):
+    """Shade shapes of acid in `blob`'s four hard bands and its white glint - the same lighting as the flying glob - each by its OWN frame, so a thin run down a body is lit across its width instead of being one dark stripe.
+    A part is (inside, (x0, y0, x1, y1), (cx, cy, rx, ry), glint): `inside(x, y)` says whether a design-px point is in the shape, the box bounds the search, the frame is what the bands are measured against. Drawn in order."""
+    for inside, (x0, y0, x1, y1), (cx, cy, rx, ry), glint in parts:
+        for y in range(int(y0 * K), int(y1 * K) + 1):
+            for x in range(int(x0 * K), int(x1 * K) + 1):
+                if not inside((x + 0.5) / K, (y + 0.5) / K):
+                    continue
+                nx, ny = ((x + 0.5) / K - cx) / max(rx, 0.3), ((y + 0.5) / K - cy) / max(ry, 0.3)
+                lit = 0.62 * nx - 0.72 * ny
+                k = 'dd' if lit < -0.78 else ('d' if lit < -0.28 else ('l' if lit > 0.52 else 'm'))
+                if glint and (nx - 0.38) ** 2 + (ny + 0.48) ** 2 < 0.035 and rx > 2.0:
+                    k = 'll'
+                c.raw(x, y, t[k])
+
+
+def _acid_mass(c, cx, cy, rx, ry, t, phi=0.0, glint=True):
+    """A lumpy mass of acid (cx, cy, rx, ry in design px): the edge wanders a little - a splat is not an ellipse."""
+    def inside(x, y):
+        nx, ny = (x - cx) / max(rx, 0.3), (y - cy) / max(ry, 0.3)
+        th = math.atan2(ny, nx)
+        rho = 1.0 + 0.11 * math.sin(3.0 * th + phi) + 0.07 * math.sin(5.0 * th + 2.0 * phi)
+        return nx * nx + ny * ny <= rho * rho
+    _acid_parts(c, [(inside, (cx - rx * 1.2 - 1, cy - ry * 1.2 - 1, cx + rx * 1.2 + 1, cy + ry * 1.2 + 1), (cx, cy, rx, ry), glint)], t)
+
+
+def _star(ix, iy, radius, spikes, grow, sx=1.0, sy=1.0):
+    """`inside` for a burst: a round mass of `radius` with a ragged spike thrown out along each of `spikes` (angle, length as a multiple of the radius, half-width in radians) as `grow` goes 0..1;
+    (sx, sy) stretch the whole of it (a mass running down a surface is taller than it is wide)."""
+    def inside(x, y):
+        dx, dy = (x - ix) / sx, (y - iy) / sy
+        r = math.hypot(dx, dy)
+        if r > radius * (1.0 + 1.4 * grow) + 0.5:
+            return False
+        th = math.atan2(dy, dx)
+        rho = 1.0
+        for (al, ln, w) in spikes:
+            d = abs((th - al + math.pi) % (2.0 * math.pi) - math.pi)
+            if d < w:
+                rho = max(rho, 1.0 + ln * grow * (1.0 - d / w) ** 1.4)
+        return r <= radius * rho
+    return inside
+
+
+def _run(x, y0, length, w0, w1, bead):
+    """`inside` for a string of acid hanging from (x, y0) down `length` design px, tapering from half-width w0 to w1, ending in a bead of radius `bead`."""
+    def inside(px, py):
+        if y0 <= py <= y0 + length:
+            return abs(px - x) <= w0 + (w1 - w0) * (py - y0) / max(length, 0.1)
+        return math.hypot(px - x, py - (y0 + length)) <= bead
+    return inside
+
+
+def _thrown_drops(seed, n, spread, speed, life, size):
+    """The drops a splat throws: (angle, speed, lifetime, radius, start offset) per drop, seeded so every frame of a row sees the SAME drops, a little further on. `spread` is (lowest, highest angle) in radians."""
+    rnd = random.Random(seed)
+    return [(rnd.uniform(*spread), rnd.uniform(*speed), rnd.uniform(*life), rnd.uniform(*size), rnd.uniform(-1.0, 1.0)) for _ in range(n)]
+
+
+def _drop_at(x0, y0, ang, v, a):
+    """Where a thrown drop is `a` seconds on (design px, y down): its sideways speed dies away (SPLAT_DRAG), gravity keeps pulling it down."""
+    tau = SPLAT_DRAG * (1.0 - math.exp(-a / SPLAT_DRAG))
+    return x0 + math.cos(ang) * v * tau, y0 + math.sin(ang) * v * tau + 0.5 * SPLAT_G * a * a
+
+
+def _splat_body(a, acid):
+    """One frame of the BODY splat, `a` seconds after the glob hit: design canvas (60 x 58 design px at K = 2), the impact point at (30, 29)."""
+    c = P.Cel()
+    ix, iy = 30.0, 29.0
+    e = _ease(min(1.0, a / 0.09))                                      # it bursts open in under a tenth of a second (frame 0 is the glob itself, flattened: the same size, so nothing jumps)
+    run = min(1.0, max(0.0, (a - 0.12) / 0.22))                        # then the mass sags, thins and runs down them
+    R = 5.0 + 1.4 * e - 2.4 * run
+    cy = iy + 3.4 * run * run
+    rnd = random.Random(31)
+    spikes = [(2.0 * math.pi * k / 8.0 + rnd.uniform(-0.28, 0.28), rnd.uniform(0.55, 1.25), rnd.uniform(0.20, 0.34)) for k in range(8)]
+    grow = 0.9 * e * (1.0 - run)
+    box = (ix - R * 2.4 - 1, cy - R * 2.4 - 1, ix + R * 2.4 + 1, cy + R * 2.4 + 8.0)
+    for (ang, v, life, r, off) in _thrown_drops(31, 12, (math.pi * 0.55, math.pi * 1.45), (34.0, 88.0), (0.18, 0.36), (0.8, 2.0)) + _thrown_drops(32, 4, (-math.pi, math.pi), (28.0, 60.0), (0.14, 0.26), (0.7, 1.4)):
+        if a >= life or a <= 0.0:
+            continue                                                   # (none in the first frame: it is still the glob)
+        x, y = _drop_at(ix + math.cos(ang) * R, cy + math.sin(ang) * R, ang, v, a + 0.01)
+        rr = max(0.55, r * (1.0 - (a / life) ** 2))
+        blob(c, x, y, rr, rr, acid, wet=False)
+    parts = []
+    sx, sy = 1.0 - 0.18 * run, 1.0 + 0.75 * run                       # what is left of it is a smear, taller than it is wide, not a bead
+    if run > 0.0:                                                      # two runs hang from the lower edge, one longer, each ending in a bead: drawn first, so the burst lies over where they start
+        for (dx, longest) in ((-1.5, 7.0), (1.2, 4.2)):
+            ln = longest * run
+            top = cy + R * sy * 0.5
+            parts.append((_run(ix + dx, top, ln + R * 0.3, 1.25, 0.75, 1.25), (ix + dx - 3.0, cy, ix + dx + 3.0, top + ln + R * 0.3 + 3.0), (ix + dx, top + (ln + R * 0.3) * 0.5, 1.2, (ln + R * 0.3) * 0.5 + 1.0), False))
+    parts.append((_star(ix, cy, R, spikes, grow, sx, sy), box, (ix, cy, R * 1.65 * sx, R * 1.65 * sy), False))
+    _acid_parts(c, parts, acid)
+    if run < 0.75:                                                     # the wet glint on the mass's lit upper right (the spikes carry none: they are thin)
+        blob(c, ix + 0.40 * R, cy - 0.50 * R * sy, 1.5 - 0.5 * run, 1.2 - 0.4 * run, {'m': WHITE, 'd': WHITE, 'dd': WHITE, 'l': WHITE, 'll': WHITE}, wet=False)
+    P._outline(c, SPLAT_RIM, 0.7)
+    return c.im.crop((60 - SPLAT_ORIGIN['body'][0], 58 - SPLAT_ORIGIN['body'][1], 60 + SPLAT_CELL[0] - SPLAT_ORIGIN['body'][0], 58 + SPLAT_CELL[1] - SPLAT_ORIGIN['body'][1]))
+
+
+def _splat_floor(a, acid):
+    """One frame of the FLOOR splat, `a` seconds after the glob landed: the floor line is design row 50, the landing at column 30."""
+    c = P.Cel()
+    fx, fy = 30.0, 50.0
+    e = _ease(min(1.0, a / 0.09))                                      # it squashes and spreads in under a tenth of a second...
+    settle = min(1.0, max(0.0, (a - 0.09) / 0.41))                     # ...and then slowly thins
+    rx, ry = 4.8 + 6.6 * e + 1.2 * settle, 4.6 - 3.0 * e - 0.4 * settle
+    stain = _ease(min(1.0, a / 0.14))                                  # the wet mark under and round the film, darker than it
+    if stain > 0.0:
+        _acid_mass(c, fx, fy - 0.5, (rx + 2.2) * stain, 0.9 + 0.5 * stain, {k: acid['dd'] for k in ('m', 'd', 'dd', 'l', 'll')}, phi=2.1, glint=False)
+    for (ang, v, life, r, off) in _thrown_drops(47, 9, (-math.pi + 0.35, -0.35), (55.0, 95.0), (0.30, 0.55), (0.9, 1.8)):                 # a crown of drops thrown up and out
+        x0, y0 = fx + off * 2.2, fy - 2.5
+        x, y = _drop_at(x0, y0, ang, v, a)
+        if y < fy - 0.8 and a < life:
+            rr = max(0.6, r * (1.0 - 0.5 * (a / life)))
+            blob(c, x, y, rr, rr, acid, wet=False)
+        else:                                                          # it has come down: a spot on the floor where it landed (the same place every frame after)
+            al = a
+            while al > 0.0 and _drop_at(x0, y0, ang, v, al)[1] >= fy - 0.8:
+                al -= 0.01
+            xl = _drop_at(x0, y0, ang, v, max(al, 0.0))[0]
+            if a > 0.0 and abs(xl - fx) > rx * 0.55:
+                blob(c, xl, fy - 0.6, r * 1.3, 0.6, acid, wet=False)
+    _acid_mass(c, fx, fy - ry, rx, ry, acid, phi=0.4)
+    P._outline(c, SPLAT_RIM, 0.7)
+    return c.im.crop((60 - SPLAT_ORIGIN['floor'][0], 100 - SPLAT_ORIGIN['floor'][1], 60 + SPLAT_CELL[0] - SPLAT_ORIGIN['floor'][0], 100 + SPLAT_CELL[1] - SPLAT_ORIGIN['floor'][1]))
+
+
+def write_spit_hit():
+    """`assets/monsters/spit_hit.png` (the sheet above: two rows, BODY then FLOOR, SPLAT_FRAMES cells each) - returns the numbers the game reads (`monsters.json` -> spitter.splat)."""
+    acid = pal('a4ff2a', '3ab81e', '167a2a', 'f4ffb0')
+    sheet = Image.new('RGBA', (SPLAT_CELL[0] * SPLAT_FRAMES, SPLAT_CELL[1] * 2), (0, 0, 0, 0))
+    with at_scale(2.0, 60):
+        for r, (row, make) in enumerate((('body', _splat_body), ('floor', _splat_floor))):
+            for i, a in enumerate(SPLAT_AGES[row]):
+                sheet.alpha_composite(make(a, acid), (SPLAT_CELL[0] * i, SPLAT_CELL[1] * r))
+    sheet.save(os.path.join(OUT, 'spit_hit.png'))
+    return {'file': 'res://assets/monsters/spit_hit.png', 'cell': list(SPLAT_CELL), 'frames': SPLAT_FRAMES, 'rows': ['body', 'floor'],
+            'origin': {k: list(v) for k, v in SPLAT_ORIGIN.items()}, 'ages': {k: list(v) for k, v in SPLAT_AGES.items()}}
 
 
 OPENING_SCALE = {'standard': 0.55, 'big': 0.42, 'crawler': 0.62}

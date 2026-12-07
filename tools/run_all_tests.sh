@@ -149,6 +149,14 @@ else
 	echo "FAIL   logo — run: python3 tools/art/logo.py"; head -6 "$LOG_DIR/_logo.log"
 	bad=$((bad + 1))
 fi
+# JOE'S TWO PIXEL LAB WALKS (owner 2026-12-07): assets/players/joe_v2/walk_se.png / walk_e.png / walk.json / walk_preview.png are exactly what tools/pixellab/walk_assemble.py builds from the two
+# saved paid responses in docs/art_reference/joe_walk_pixellab (it never calls the service), so the strips cannot be hand-edited or drift from the numbers the overlay plays them by.
+if python3 tools/pixellab/walk_assemble.py --check >"$LOG_DIR/_joewalk.log" 2>&1; then
+	echo "ok     joe walks ($(tail -1 "$LOG_DIR/_joewalk.log" | sed 's/^JOE WALKS: //'))"
+else
+	echo "FAIL   joe walks — run: python3 tools/pixellab/walk_assemble.py"; head -6 "$LOG_DIR/_joewalk.log"
+	bad=$((bad + 1))
+fi
 # Every sound must stay clean (owner round 46: "a lot of what feels like static and noise in the audio"): no hiss / fizz above the budgets in
 # tools/audio_audit.py, no clipping or DC offset, no tick at a loop's join, no music that is all sub. Decodes every file in assets/audio.
 if python3 tools/audio_audit.py --check >"$LOG_DIR/_audio.log" 2>&1; then

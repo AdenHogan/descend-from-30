@@ -34,6 +34,7 @@ func _ready() -> void:
 	await _test_blows()
 	await _test_shove()
 	await _test_live_combo()
+	await _test_faces_the_player()
 	await _test_backing_off()
 	await _test_interrupted()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
@@ -277,6 +278,22 @@ func _test_live_combo() -> void:
 		check(absf(float(out["recover"] - hits[1])) <= 3.0, "...at once (tick %d after the white blow's %d)" % [out["recover"], hits[1]])
 		check(attacks.size() >= 2 and float(attacks[1] - hits[1]) / 60.0 >= LongarmScript.RECOVER_AFTER - 0.06, "...and the next combo starts no sooner than the pause allows (%.2f s later, pause %.2f)" % [float(attacks[1] - hits[1]) / 60.0 if attacks.size() >= 2 else -1.0, LongarmScript.RECOVER_AFTER])
 	await _end(out)
+
+
+func _test_faces_the_player() -> void:
+	print("[it strikes FACING the player: a Chimera already in reach where it stands has never walked at them, and must still turn to them as the combo begins]")
+	# (owner 2026-12-07, from the creature GIFs: "the chimera is the wrong way round" - the flip was only set by the walking branches, so a body that began its swing from a stand swung with its back to the player)
+	for side in [1.0, -1.0]:
+		var where: String = "on the player's right" if side > 0.0 else "on the player's left"
+		var seen := {"began": false, "flip": false}
+		var out: Dictionary = await _live_fight(100.0 * side, 12, 30, func(_i, z, _p, _h, _a):
+			if not seen["began"] and z.state == "attack":
+				seen["began"] = true
+				seen["flip"] = z.animated_sprite.flip_h)
+		check(seen["began"], "(%s) it begins the combo from where it stands" % where)
+		var want: bool = side > 0.0                                 # the art faces right and the game flips it: on the player's right it must face LEFT
+		check(seen["began"] and seen["flip"] == want, "(%s) ...facing the player: flip_h is %s (want %s)" % [where, str(seen["flip"]), str(want)])
+		await _end(out)
 
 
 func _test_backing_off() -> void:

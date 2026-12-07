@@ -123,6 +123,30 @@ func _do(step: String) -> void:
 					await _frames(1)
 		"k":
 			await _key(p[1])
+		"joewalk":
+			# joewalk:se / e / off — which of Joe's two Pixel Lab walks the player plays (PlayerRig.joe_walk; off = the project's template walk, the default)
+			PlayerRig.joe_walk = "" if p.size() < 2 or p[1] == "off" else p[1]
+			var jw = _player()
+			if jw != null:
+				HandDrawnOverlay.set_walk(jw, PlayerRig.joe_walk)
+			await _frames(2)
+		"walkrec":
+			# walkrec:<action>:<frames>[:<every>] — hold a movement action while recording every <every>th frame (`rec` only watches; `hold` keeps a shot every 10th frame)
+			var down := InputEventAction.new()
+			down.action = p[1]
+			down.pressed = true
+			Input.parse_input_event(down)
+			var every_w: int = int(p[3]) if p.size() > 3 else 2
+			for i in int(p[2]):
+				if i % every_w == 0:
+					await _shot()
+				else:
+					await _frames(1)
+			var up_w := InputEventAction.new()
+			up_w.action = p[1]
+			up_w.pressed = false
+			Input.parse_input_event(up_w)
+			await _frames(2)
 		"a":
 			await _action(p[1], 1)
 		"hold":

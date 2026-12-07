@@ -531,7 +531,13 @@ func _test_revenant() -> void:
 	plain.global_position = Vector2(640.0, 321.0)
 	plain.hp_floor = WorldState._apartment_floor(apt)
 	room.add_child(plain)
-	check(is_equal_approx(z.SPEED, plain.SPEED * 1.2), "20%% faster (%.1f vs %.1f)" % [z.SPEED, plain.SPEED])
+	# (A crawler's SPEED is rewritten every tick while it WALKS - its hump, scripts/enemy_zombie_crawler.gd `_hump`, 0.25-1.75 x the speed it humps FROM - so a revenant crawler that has set off the moment its flat opened (it heard the player
+	# come in: mind "investigate") read 11.5 here on some seeds, a failure that was never about the 20 %. Compare the speed it humps from: `_hump_base` once it has latched one, else SPEED. Seed 13 failed the same on the tree before
+	# round 53b. The check still fails for a revenant with no boost: its base would be 26, not 31.2.)
+	var z_base: float = z.SPEED
+	if z.get("_hump_base") != null and float(z.get("_hump_base")) > 0.0:
+		z_base = float(z.get("_hump_base"))
+	check(is_equal_approx(z_base, plain.SPEED * 1.2), "20%% faster (%.1f vs %.1f)" % [z_base, plain.SPEED])
 	# (HP is seeded from the body's POSITION, so the revenant and a plain one placed elsewhere roll different variance: comparing them failed on some seeds. The rule is tested on ONE body, before and after.)
 	var hp0: int = plain.max_hp
 	plain.make_revenant()

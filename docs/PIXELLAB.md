@@ -95,6 +95,18 @@ saved before any processing. `tools/pixellab/walk_gifs.py` builds the GIFs (one 
   `walk_se_vs_e.gif`, `walk_se_vs_e_sheet.png`.
 - Not tried: `last_frame` (an end pose: handing it the same pose as the first frame should close the loop), other seeds, `drift_threshold`, and the stored-character route below.
 
+## Joe's walks in the game (round 53b, 2026-12-07; BUILT, opt-in; the owner has only seen them in captures)
+
+The owner approved the fixes to the 360 Joe ("They look very good") and is taking the walking GIFs to friends. Then: "could you provide the two walking gifs inside the game scene ... Frankly I don't mind having both as available sprites, better to have and not need than need and not have."
+Both walks are therefore in the game, switched OFF (the template's walk still plays):
+
+- **Files** (`assets/players/joe_v2/`, all written by `python3 tools/pixellab/walk_assemble.py` from the two saved paid responses in `docs/art_reference/joe_walk_pixellab/`; it never calls the service and spends nothing; `--check` is in the gate): `walk_se.png`, `walk_e.png` (9 frames each, 108 px cells), `walk.json` (cell, scale, hip column, pace, and per walk the ground speed its feet are right for), `walk_preview.png`.
+  Frame 0 is the standing sprite that was fed in, 1-8 the generated walk: the loop the owner watched (8 -> 0 closes best). Each frame is the settled, palette-snapped one `walk_test.py` makes, drawn the way every Joe frame is (x1.75 nearest, 108 px cell, the body's middle on the hip column so the flip turns him about himself, boots on the bottom row): nothing redrawn or recoloured.
+- **Switch:** `PlayerRig.joe_walk` = `""` (default) / `"se"` / `"e"`; `HandDrawnOverlay.set_walk(player, mode)` changes a live Joe. The overlay draws the `walk` only for the plain walk (a held weapon, a gun, a torch, run, crouch-walk, stairs are still the template's poses).
+- **Cadence:** the feet are right for `2 x step x fps / 9`: SE 9 native px a step = 31.8 px/s, E 15 px = 53.0 px/s at the GIFs' 110 ms a frame. The game walks at 150 px/s, so the overlay plays the walk at |velocity| / that within the usual 0.3-1.8 limits (`scripts/player.gd` `_sync_gait_cadence`): both sit at the 1.8x cap (about 16 frames a second) and the feet still skate (SE about 60 %, E about 35 % of the walking speed). The strides are short; that is the clip, not a bug. Options if the owner wants it fixed: a longer-stride clip (`last_frame`, another seed, or the stored-character route), or a slower walk speed.
+- **Seen:** engine captures only (`tools/joe_walk_gifs.sh OUT_DIR [se e off]`: floor 12, the real lighting, right then left; the GIFs were sent). In the captures the E profile is the more convincing walk, as the first look said; SE shows the face but the legs barely move in x.
+- **Tests:** `tests/hand_drawn_joe_test.gd` (51 checks): the default draws no walk; each strip's geometry frame by frame; the overlay draws the walk and hides the template; the playback rate; a gun in hand is still the template's pose; `PlayerRig.joe_walk` reaches a fresh Joe.
+
 ## Next (mine, in the owner's order)
 
 1. ~~The owner picks a base~~ DONE (seed 2 + seed 1's north); the rule-based fix pass is DONE (above), the owner may veto any fix. 2. Optionally feed the fixed S and N back

@@ -17,6 +17,9 @@ const KEYS := {"blond_man": "joe", "blond_woman": "vivianne", "bald_man": "alex"
 static var use_character_art: bool = false
 ## JOE'S HAND-DRAWN ANIMATIONS, laid over the template one at a time (scripts/hand_drawn_overlay.gd; today: the idle). Off = the plain template.
 static var hand_drawn_joe: bool = true
+## WHICH OF JOE'S TWO PIXEL LAB WALKS the overlay plays in place of the template's plain walk (owner 2026-12-07: "better to have and not need than need and not have"): "" = the template's own (the default: nothing
+## changes), "se" = the 3/4 view the game plays standing (flipped for left), "e" = the side profile. Both come from tools/pixellab/walk_assemble.py; HandDrawnOverlay.set_walk switches a live player.
+static var joe_walk: String = ""
 static func key_for(character: String) -> String:
 	return String(KEYS.get(character, ""))
 
@@ -25,7 +28,7 @@ static func key_for(character: String) -> String:
 static func apply(player: Node, spr: AnimatedSprite2D, character: String) -> bool:
 	var key := key_for(character)
 	if hand_drawn_joe and not use_character_art and key == "joe":
-		HandDrawnOverlay.attach(player, spr, HandDrawnOverlay.joe_frames())      # Joe's hand-drawn idle over the template
+		HandDrawnOverlay.attach(player, spr, HandDrawnOverlay.joe_frames(joe_walk))      # Joe's hand-drawn idle (and, if chosen, a Pixel Lab walk) over the template
 	if not use_character_art:
 		return false                                                              # every character keeps the original temporary sprite
 	if key == "" or spr == null or not ResourceLoader.exists(DIR + key + "_frames.tres") or not FileAccess.file_exists(DIR + "players.json"):

@@ -1463,6 +1463,9 @@ func _physics_process(delta: float) -> void:
 					_crowd_bonus = ENEMY_CROWD.reach_bonus(crank)
 					state = "attack"
 					state_timer = ATTACK_WIND
+					# It strikes FACING them (owner 2026-12-07, from the creature GIFs: "the chimera is the wrong way round"). The flip was only ever set by the walking branches, so a body that began its swing without
+					# having walked at the player - one already in reach where it stood, like a Chimera (its lash is longer than its sight), or one the player has since walked past - swung with its back to them.
+					animated_sprite.flip_h = player.global_position.x < global_position.x
 					animated_sprite.play("Attack")
 				elif crank > ENEMY_CROWD.MAX_ATTACK_RANK and reach <= stand and distance <= effective_detection:
 					# deep in the pack: hold my place, facing the player, until one opens up

@@ -1,0 +1,43 @@
+{
+ "cell": [
+  108,
+  108
+ ],
+ "scale": 1.75,
+ "hip_column": 54,
+ "facing": "right",
+ "frames": 9,
+ "ms": 110,
+ "fps": 9.0909,
+ "loop": "frames 0-8: 0 is the standing sprite that was fed in, 1-8 the generated walk (8 -> 0 closes best)",
+ "steps_per_loop": 2,
+ "walks": {
+  "se": {
+   "file": "walk_se.png",
+   "what": "the 3/4 view (south-east): the Joe the game plays standing, flipped for left",
+   "job": "81486346-8ff9-49b0-90d1-6eebd6a3e3c8",
+   "seed": 1,
+   "step_native": 9.0,
+   "step_px": 15.75,
+   "design_speed": 31.8,
+   "offset": [
+    -2,
+    6
+   ]
+  },
+  "e": {
+   "file": "walk_e.png",
+   "what": "the side profile (east): the clearer stride, less of the face and chest",
+   "job": "44078efa-c750-43f5-a0cd-96b4c606e69e",
+   "seed": 1,
+   "step_native": 15.0,
+   "step_px": 26.25,
+   "design_speed": 53.0,
+   "offset": [
+    -1,
+    6
+   ]
+  }
+ },
+ "note": "design_speed = the ground speed (px/s) the drawn feet are right for at this pace: 2 steps x the widest the boots stand apart (px) x fps / 9 frames. Both strides are short against the game's 150 px/s walk."
+}

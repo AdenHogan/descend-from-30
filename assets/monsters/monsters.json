@@ -363,7 +363,53 @@
    17.1,
    53.9
   ],
-  "scale": 1.6
+  "open": [
+   3,
+   8
+  ],
+  "scale": 1.6,
+  "splat": {
+   "ages": {
+    "body": [
+     0.0,
+     0.04,
+     0.08,
+     0.13,
+     0.19,
+     0.26,
+     0.34
+    ],
+    "floor": [
+     0.0,
+     0.04,
+     0.08,
+     0.14,
+     0.22,
+     0.32,
+     0.5
+    ]
+   },
+   "cell": [
+    96,
+    64
+   ],
+   "file": "res://assets/monsters/spit_hit.png",
+   "frames": 7,
+   "origin": {
+    "body": [
+     48,
+     32
+    ],
+    "floor": [
+     48,
+     52
+    ]
+   },
+   "rows": [
+    "body",
+    "floor"
+   ]
+  }
  },
  "standard": {
   "anims": {
