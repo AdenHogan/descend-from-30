@@ -325,6 +325,8 @@ func _bounds() -> Vector2:
 	var room = get_parent()
 	var lo := 150.0
 	var hi := 1030.0
+	if room != null and room.has_method("_x_hi"):
+		hi = float(room._x_hi())          # before the walls' feet are known: the flat's own right limit (two rooms or three), not a three-room number
 	if room != null:
 		var l = room.get("wall_foot_left")
 		var r = room.get("wall_foot_right")

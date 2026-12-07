@@ -852,6 +852,11 @@ func _test_entrants() -> void:
 			present += 1
 	check(again._entrant_todo.is_empty(), "back again: nobody is left to come in through the door")
 	check(present == maxi(0, count - 1), "…the %d still alive (not killed) are standing inside (%d)" % [maxi(0, count - 1), present])
+	# (2026-12-07: the end-wall clamp once hauled such a survivor, left standing in the doorway, in through the player who had just arrived
+	# beside it — and the shove put the player into the exit trigger: they walked back out of the flat on arrival. It passed every check above
+	# and showed only as a leaked tween at exit; so it is asserted.)
+	var again_door = again.get_node_or_null("Area2D")
+	check(again_door != null and not again_door._leaving, "…and one left in the doorway does not shove the arriving player back out of the front door")
 	again.queue_free()
 	await get_tree().physics_frame
 	# a flat that sends none

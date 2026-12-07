@@ -962,10 +962,23 @@ func _spawn_burnt_corpses(count: int) -> void:
 		var z = zombie_scene.instantiate()
 		# Placed straight onto the settled line (no physics runs on a burnt corpse — at the 321
 		# spawn line it lay sunk ~17px into the floor). Local position: this may be a backdrop.
-		z.position = Vector2(280.0 + rng.randf() * 620.0, ROOM_STD_ORIGIN_Y)
+		z.position = Vector2(_burnt_body_x(rng.randf()), ROOM_STD_ORIGIN_Y)
 		add_child(z)
 		if z.has_method("make_burnt_corpse"):
 			z.make_burnt_corpse()
+
+
+# WHERE A BURNT BODY LIES (owner 2026-12-07, an enemy drawn past a flat's end wall: "enemies might be spawning in seeds still based on a three module rule, but we have some two module apartments now"). The draw was `280 + u * 620`
+# - px of the OLD 320 px, three-room flat (113..1073), never carried along when the modules went to 240 px and a flat could be two rooms: it laid bodies up to 300 px past a two-room flat's wall (and up to 67 past a three-room
+# one's). A body lies in the same MIDDLE STRETCH of the flat (17 % .. 82 % of its length, so well clear of both end walls: a lying body reaches ~80 px each way) whatever the flat's length.
+const BURNT_BODY_FROM := 0.174               # (280 - 113) / 960: where the old stretch began, as a share of the old flat's length
+const BURNT_BODY_TO := 0.82                  # (900 - 113) / 960: where it ended
+
+
+## The x of a burnt body for a draw `u` in 0..1: along this flat's own length (two rooms or three).
+func _burnt_body_x(u: float) -> float:
+	var length: float = _right_x() - float(LEFT_WALL_X)
+	return float(LEFT_WALL_X) + length * (BURNT_BODY_FROM + clampf(u, 0.0, 1.0) * (BURNT_BODY_TO - BURNT_BODY_FROM))
 
 
 func _build_modules(entrance_side: String, live: bool) -> void:
@@ -2711,6 +2724,7 @@ func _plan_breach_entrants() -> void:
 		if WorldState.zombie_positions.has(key):          # came in on an earlier visit and was left alive: it is inside now
 			var z = BREACH_SCENES["standard"].instantiate()
 			z.spawn_key = key
+			z.set_meta("_door_entrant", true)             # it may have been left standing in the doorway, in the wall: `_contain_the_dead` lets it walk in, never hauls it through the player who has just arrived beside it
 			add_child(z)
 			WorldState.apply_saved_zombie(z)
 			continue
@@ -2737,6 +2751,7 @@ func _enter_through_the_door(key: String, pl: Node, door: Node) -> void:
 	var z = BREACH_SCENES["standard"].instantiate()
 	z.spawn_key = key
 	z.global_position = Vector2(door.global_position.x + (14.0 if left else -14.0), WorldState.BREACH_SPAWN_Y)
+	z.set_meta("_door_entrant", true)                     # starts in the doorway, in the wall: `_contain_the_dead` lets it walk in
 	add_child(z)
 	z.make_way()                                          # passable until it is clear of the player: it can never wall them off
 	var spr = z.get_node_or_null("AnimatedSprite2D")
@@ -2817,6 +2832,7 @@ func _follower_enters(rec: Dictionary, door: Node) -> bool:
 	z.is_follower = true
 	z.follow_origin = origin
 	z.global_position = Vector2(door.global_position.x + (14.0 if left else -14.0), WorldState.BREACH_SPAWN_Y)
+	z.set_meta("_door_entrant", true)                                            # starts in the doorway, in the wall: `_contain_the_dead` lets it walk in
 	add_child(z)
 	z.current_hp = clampi(int(rec.get("hp", z.max_hp)), 1, int(z.max_hp))       # as hurt as it was out in the corridor
 	z.make_way()                                                                 # passable until it is clear of the player: it can never wall them off
@@ -2888,6 +2904,9 @@ func _is_player_facing_anchor(anchor: Node) -> bool:
 # THE DEAD STAY INSIDE THE WALLS (owner 2026-12-02: "there are enemies trapped behind the walls"). An enemy's collision shape is about 20 px wide but its DRAWING is 80-200 px wide, so one standing against an end wall
 # had up to 60 px of its body drawn inside the wall (found by tools/enemy_wall_probe.tscn: 0 bodies in solids, but dozens of sprites 24-62 px past a wall). Each physics tick every living enemy in the flat is kept
 # where its VISIBLE pixels (measured once per kind from its Idle / Walk / Attack frames, not the empty cell) stay between the two walls' feet.
+# (Owner 2026-12-07, an enemy drawn past a flat's end wall, "still not fixed": the clamp only began once an enemy had STOOD inside [lo, hi] once - meant for the ones that walk in through the front door - so an enemy the room
+# itself had placed with its drawn body already past a wall was never touched. The measured case: a Chimera leader at the far end of a breached flat, its lashes 55-103 px into the wall. Now only a door entrant
+# (`_door_entrant`) is let walk in from the wall; every other enemy is held inside from the first tick the walls are known.)
 var _dead_extents: Dictionary = {}
 
 
@@ -2947,7 +2966,7 @@ func _contain_the_dead() -> void:
 		if hi <= lo + 20.0:
 			continue
 		var x: float = z.global_position.x
-		if not z.has_meta("_in_flat"):                    # one coming in through the front door (a follower, a breach entrant) starts IN the doorway, in the wall: it is let walk in; it is contained from the first moment it stands inside
+		if z.has_meta("_door_entrant") and not z.has_meta("_in_flat"):    # one coming in through the front door (a follower, a breach entrant) starts IN the doorway, in the wall: it is let walk in; it is contained from the first moment it stands inside
 			if x >= lo and x <= hi:
 				z.set_meta("_in_flat", true)
 			continue
