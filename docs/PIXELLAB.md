@@ -7,7 +7,7 @@ towards balconies and staircases for transitions), the sides are what he moves a
 **Since then:** the owner PICKED the turn (seed 2 for every direction, with seed 1's NORTH) and asked to SEE movement from the SE view and from the E
 profile, worried the profile would look bland: both were generated, one generation each ("Movement quick look" below). **Then (round 53g) a complete SE walk and an SE run
 were made on a stored character and wired into the game as Joe's default walk and run** ("Joe's walk and run on the stored character" below). Trial balance after round 53g: **31.75 of 40
-generations left**; **then (round 53h) Joe's other animations were made the same way - moving up, searching, crouching, the dying walk, hurt, the pack, the death - and wired in as the game's default for those states ("Joe's clips" below). 20 generations spent: 11.75 of 40 left (read from the service, 2026-12-07).**
+generations left**; **then (round 53h) Joe's other animations were made the same way - moving up, searching, crouching, the dying walk, hurt, the pack, the death - and wired in as the game's default for those states ("Joe's clips" below). 21 generations spent: 10.75 of 40 left (read from the service, 2026-12-07; the 21st was the death redone in the south-east view, below).**
 
 SPEC = read from Pixel Lab's own public files on 2026-12-07 (`https://api.pixellab.ai/v2/openapi.json`, 149 paths, version "dev"; `/v2/llms.txt`);
 MEASURED = seen in a real call that day; WEB = their web pages through a fetch agent, not re-checked. Plan names and prices are NOT known (their pricing
@@ -165,7 +165,7 @@ the three template clips have **23-37 % of their pixels off Joe's palette and a 
 So the template clips are RETIRED (kept on disk as the evidence; `joe_anims.py run` refuses them) and the replacements are custom PixMiniMax clips. **`tools/pixellab/anim_assemble.py` has the gate** (`OFF_MAX 0.02` of the pixels off the palette, `LUM_MAX 12` from the agreed lightness): a clip that fails it is not built, its `--check` runs a self-test that shows the gate REFUSING
 the retired template death and accepting a PixMiniMax clip, and it is in `tools/run_all_tests.sh` ("joe clips"; a hand-edited strip and an orphan strip nobody builds both fail it - shown).
 
-**What was run (20 generations: 17 jobs on the stored character, 3 template trials, billed at about a cent each, one generation's worth apiece):**
+**What was run (21 generations: 18 jobs on the stored character, 3 template trials, billed at about a cent each, one generation's worth apiece):**
 
 | Clip | Recipe | Result |
 | --- | --- | --- |
@@ -177,13 +177,13 @@ the retired template death and accepting a PixMiniMax clip, and it is in `tools/
 | `crouch_walk` | `crouch_walk2` (seed 3, "slow exaggerated steps ... clearly alternating") | the first try's frames 5-8 were one picture |
 | `hurt` | `hurt2` (seed 2, "the face stays blank and calm") | the first try's face went to a shout; the owner wants the face kept |
 | `pack_kneel`, `pack_open` | custom; `pack_open2` (seed 2, "both hands moving up and down ... sorting through a bag") | the first open pack's frames were one picture |
-| `death` | `death_f` (profile view, "sinking onto the knees ... toppling forward and falling flat on the face") | the first death fell BACKWARDS and the owner rejected it: "I am not fond of the death one with the jumping back, I like how the temp asset dies, where it falls to its knees then keels over and falls forward on the floor. It's simple, not dramatic, and brutal." |
+| `death` | `death_f_se` (south-east view, the same wording: "sinking onto the knees ... toppling forward and falling flat on the face") | the first death fell BACKWARDS and the owner rejected it: "I am not fond of the death one with the jumping back, I like how the temp asset dies, where it falls to its knees then keels over and falls forward on the floor. It's simple, not dramatic, and brutal." The retry (`death_f`, the profile view) was that fall, and the owner then asked for it to start in the south-east rotation to match the idle: "it would be better if it starts with Joe/player still in the SW/SE rotation rather than E/W". `death_f_se` is built from all nine frames (frame 0 = the idle's own pose); `death_f` stays in the art reference, unbuilt. |
 
 **The strips** (`anim_assemble.py`, from the saved responses; `assets/players/joe_v2/clip_*.png`, `clips.json`, `clips_preview.png`): 108 x 108 cells at x1.75 nearest, the hips on column 54, facing right, the lowest opaque row of every frame 107 (the death is grounded frame by frame, `ground: "frame"`: a clip-wide offset
 left the kneeling frames four rows above the lying ones); the agreed head is pinned onto the frames where it fits (`pinned` in `clips.json`: 8 of 8 on the standing clips, 9 of 9 on `crouch_down` / `pack_kneel`, 7 of 7 on `hurt`, 2 of 6 on `crouch_walk`; 0 on the two back views, the crouch search and the death, where there is no face to pin or the head is bent or fallen);
 the clips that came back nearly still were trimmed to the frames that move (`source_frames`, e.g. `hurt` drops frame 3). Each strip is checked cell by cell by `tests/hand_drawn_joe_test.gd` (boots on row 107, no frame cut by its cell, the upright body's middle within 3 px of the hip column), and that check is shown failing on a synthetic bad strip.
 
-**Not run (kept for later, 11.75 generations left):** `death_f_se` (the death in the three-quarter view the idle is drawn in; only if the profile fall looks wrong in play), a livelier `crouch_grab` / `pack_open` (both read as a lean and small hand movements at 6 fps), the hiding sprites (low priority, the owner), `full sprinting`, and every other character - Alex, Vivianne and Amina each need their own stored
+**Not run (kept for later, 10.75 generations left):** a livelier `crouch_grab` / `pack_open` (both read as a lean and small hand movements at 6 fps), the hiding sprites (low priority, the owner), `full sprinting`, and every other character - Alex, Vivianne and Amina each need their own stored
 character (0.25 generations when all eight stills are supplied, as for Joe) and their own clips (about 1 generation a clip): a subscription is the right way to do those, and the recipes in `joe_anims.py` are the starting point. **Steam's AI-content disclosure** still applies to everything generated and is the owner's decision before it ships.
 
 ## Next (mine, in the owner's order)

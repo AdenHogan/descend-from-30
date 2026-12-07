@@ -71,11 +71,12 @@ CLIPS = {
     'hurt':         {'src': 'hurt2', 'frames': [1, 2, 4, 5, 6, 7, 8], 'loop': True, 'fps': 12.0, 'drive': 'main', 'pin': True, 'anchor': 'raw',
                      'what': 'hurt: the torso jerks back and to the side and settles (frame 3 of the clip, a streak of hair across the screen, is left out)'},
     # The first Pixel Lab death ('death': falls over BACKWARDS, arms flung out) was rejected by the owner 2026-12-07: "I like how the temp asset dies, where it falls to its knees then keels over and falls
-    # forward on the floor. It's simple, not dramatic, and brutal." This one (`death_f`, the east / profile view) is that: the knees buckle, a drop onto the knees, a topple forward onto the hands and a
-    # body flat on its face, head to the right. Its frame 0 (standing, in profile) is left out: the fall starts as the knees go. The template's own death (10 frames at 7 fps: a stagger, the knees,
-    # a topple, the floor) keeps the timing - this strip is scrubbed by how far the template's has got, which the script's DEATH_BEAT agrees with.
-    'death':        {'src': 'death_f', 'frames': list(range(1, 9)), 'loop': False, 'fps': 7.0, 'drive': 'main', 'pin': False, 'anchor': 'raw', 'ground': 'frame',
-                     'what': 'death, the template\'s way: the knees buckle, a drop onto the knees, a topple forward onto the hands and a body flat on its face, head to the right; the last frame is the body on the floor'},
+    # forward on the floor. It's simple, not dramatic, and brutal." The second (`death_f`, the EAST / profile view) was that fall, but the owner asked for it to start in the SOUTH-EAST rotation instead:
+    # "it would be better if it starts with Joe/player still in the SW/SE rotation rather than E/W. Visually it would look better and match the idle." This is that (`death_f_se`, the same wording, the
+    # south-east view): frame 0 is Joe standing in the idle's own three-quarter pose, so the fall begins exactly where the idle stood; then the knees buckle, a drop onto the knees, a topple forward and a
+    # body flat on its face, head to the right. The template's own death (10 frames at 7 fps) keeps the timing - this strip is scrubbed by how far the template's has got, which the script's DEATH_BEAT agrees with.
+    'death':        {'src': 'death_f_se', 'frames': list(range(0, 9)), 'loop': False, 'fps': 7.0, 'drive': 'main', 'pin': False, 'anchor': 'raw', 'ground': 'frame',
+                     'what': 'death, the template\'s way, from the idle\'s own south-east pose: the knees buckle, a drop onto the knees, a topple forward and a body flat on its face, head to the right; the last frame is the body on the floor'},
 }
 GREY = (122, 122, 122, 255)
 

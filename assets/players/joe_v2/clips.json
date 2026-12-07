@@ -304,9 +304,10 @@
   },
   "death": {
    "file": "clip_death.png",
-   "what": "death, the template's way: the knees buckle, a drop onto the knees, a topple forward onto the hands and a body flat on its face, head to the right; the last frame is the body on the floor",
-   "source": "death_f",
+   "what": "death, the template's way, from the idle's own south-east pose: the knees buckle, a drop onto the knees, a topple forward and a body flat on its face, head to the right; the last frame is the body on the floor",
+   "source": "death_f_se",
    "source_frames": [
+    0,
     1,
     2,
     3,
@@ -316,8 +317,8 @@
     7,
     8
    ],
-   "job": "c3e1a3ea-b53e-4ba5-afef-448c40b31cdd",
-   "frames": 8,
+   "job": "963482dd-d19c-4a0d-8eb9-8ce8299c8376",
+   "frames": 9,
    "fps": 7.0,
    "loop": false,
    "drive": "main",
