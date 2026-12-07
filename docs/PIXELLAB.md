@@ -4,6 +4,9 @@
 towards balconies and staircases for transitions), the sides are what he moves along; (2) ONLY THEN movement animations built from the turned model
 ("no rotate means no sprite to actually move"). The hand-made walk frames 1-3 are **set aside** by the owner ("forget the work you previously did"):
 `tools/art/joe_walk_frames.json` stays on disk, unused.
+**Since then:** the owner PICKED the turn (seed 2 for every direction, with seed 1's NORTH) and asked to SEE movement from the SE view and from the E
+profile, worried the profile would look bland: both were generated, one generation each ("Movement quick look" below). Trial balance: **34 of 40
+generations left**.
 
 SPEC = read from Pixel Lab's own public files on 2026-12-07 (`https://api.pixellab.ai/v2/openapi.json`, 149 paths, version "dev"; `/v2/llms.txt`);
 MEASURED = seen in a real call that day; WEB = their web pages through a fetch agent, not re-checked. Plan names and prices are NOT known (their pricing
@@ -42,8 +45,9 @@ MEASURED (four runs, seeds 1-4, 2026-12-07):
 - **Every generated pixel was already one of Joe's 20 palette colours** (100 % in every view): the palette snap changes nothing (the script still snaps).
 - The figures are 46-48 px tall (a hair tuft adds 1-2) and the feet row differs by 1 px between views, so the frames are cropped and FEET-ALIGNED on one
   canvas afterwards (20 x 49 in the first run).
-- Belt-buckle (gold) pixels on the BACK views NE / N / NW: seed 1: 6 / 7 / 5; seed 2: 7 / 7 / 6; seed 3: its gold is hair highlight (67 / 12 / 68), not a
-  buckle; **seed 4: 0 / 0 / 0**. The agreed front has 2.
+- Gold (the buckle's colour, which the hair highlights share) pixels over the whole figure on the BACK views NE / N / NW: seed 1: 6 / 7 / 5; seed 2: 7 / 7 / 6; seed 3:
+  67 / 12 / 68, all hair highlight; **seed 4: 0 / 0 / 0**. The agreed front has 2. (CORRECTED by the fix pass: counted below the head only, seed 2's NE and NW have
+  NONE, so those were all hair highlight; seed 1's N has 2, a real buckle.)
 - The candidates: `docs/art_reference/joe_turn_pixellab/compare_seeds.png` (a row per seed, then a MIX); each `seedN/` holds `response.json` (the paid
   output), `run.json` and `sheet_snapped.png`. Rebuild the frames: `python3 tools/pixellab/joe_turnaround.py --out DIR --from-response
   docs/art_reference/joe_turn_pixellab/seedN/response.json`. **Seed 1:** the most faithful front and sides (buttons, open jacket), a PLAIN back with a buckle.
@@ -54,12 +58,49 @@ MEASURED (four runs, seeds 1-4, 2026-12-07):
 Still wrong in every candidate (to fix by hand, then re-run): the back of the jacket is a large, almost flat olive area (the rule: no flat drawings); a stray
 hair pixel on top of seed 1's S and N views; the E / W legs (two boots overlapping) and the pelvis position are unchecked against a walk.
 
+## The owner's pick and its fix pass (2026-12-07) — `tools/pixellab/turn_assemble.py`
+
+The owner: "seed 2 is best with the North model of seed 1". `turn_assemble.py` builds exactly that from the SAVED responses (it never calls the service) and applies
+four rule-based fixes (`--no-fix` shows it as drawn; every fix prints its pixel count): the buckle is removed from the BACK views below the head only (hair
+highlights share the buckle's gold, so rows above figure top + 14 are never touched), a stray crown tuft is deleted, and a view taken from another run has its hair
+retoned to the base run's (light blond -> tan, tan -> dark tan inside the head rows).
+
+    python3 tools/pixellab/turn_assemble.py --out DIR --base docs/art_reference/joe_turn_pixellab/seed2/response.json \
+        --use north=docs/art_reference/joe_turn_pixellab/seed1/response.json --retone north
+
+MEASURED: S, SE, E, W, SW need no fix. **NE and NW have no gold below the head** (the 7 / 6 gold pixels counted on seed 2's back views earlier were hair
+highlights, which the fix leaves alone). N (seed 1's) lost a 2-pixel crown tuft and a 2-pixel buckle and had 89 hair pixels moved one tone darker so the back of the
+head matches the tan of NE / NW. Figure heights then: 46 rows front and side, 47 on the three back views (the hair dome is a row taller). The result:
+`docs/art_reference/joe_turn_pixellab/pick/` (`turn_<direction>.png`, the sheet, the true-size sheet next to the agreed Joe, and `sheet_before_after.png` — every
+direction as drawn above and as fixed below, so any fix can be vetoed). NOT changed, the owner's calls: the big flat olive BACK of the jacket (the "no flat drawings"
+rule), seed 2's angled arms on NE / NW, the E / W legs.
+
+## Movement quick look — `animate-pixminimax` from the SE sprite and from the E sprite (MEASURED 2026-12-07)
+
+The owner asked for a walk from the SE view (the 3/4 Joe the game plays, flipped for left) AND from the E profile. `tools/pixellab/walk_test.py` sets one sprite on the
+64 x 64 canvas (feet on row 57) and calls `POST /animate-pixminimax` (`description` a looping in-place walk, `frame_count` 8, `direction`, `view` side, a
+`subject_description` of his clothes only, `initial_pose`, seed 1, `no_background`); a DRY RUN by default, `--go` spends, `--from-response` rebuilds, the raw response is
+saved before any processing. `tools/pixellab/walk_gifs.py` builds the GIFs (one per walk, both side by side, a stacked sheet).
+
+- **Cost: 1 generation per walk** (47 s for SE, 57 s for E; the trial went 36 -> 34). The job returns frame_count + 1 images: index 0 is the input unchanged, then the 8
+  generated frames.
+- **Joe's palette, without being asked:** 0 of 4652 (SE) and 0 of 3548 (E) solid pixels were off it. Figures are 45-47 px tall (the input is 46), so the script
+  re-centres every frame on the first one's upper body (whole pixels only) and feet-aligns it.
+- **The loop is not promised and not clean.** Pixels that change across the loop point 8 -> 1: SE 285, E 223, against 67-271 (SE) and 95-360 (E) between ordinary
+  neighbouring frames. The standing input closes the SE loop best (8 -> 0: 57 px), so the GIFs loop frames 0-8.
+- **The read** (the owner's question, from the frames): **E is not bland.** It keeps the hair lock, the jacket flap and the brown placket edge, and it has by far the
+  clearer stride (wide legs, a swinging arm); it loses the second eye and the open chest. SE keeps the face and the chest detail, but its legs overlap towards the camera so
+  the stride is short and the arms do the work, and the body width wobbles from frame to frame (the near sleeve changes length). Neither is a finished walk.
+- Files: `docs/art_reference/joe_walk_pixellab/` — `se/` and `e/` hold the paid `response.json`, the input and the run log; `joe_walk_SE.gif`, `joe_walk_E.gif`,
+  `walk_se_vs_e.gif`, `walk_se_vs_e_sheet.png`.
+- Not tried: `last_frame` (an end pose: handing it the same pose as the first frame should close the loop), other seeds, `drift_threshold`, and the stored-character route below.
+
 ## Next (mine, in the owner's order)
 
-1. The owner picks a base (seed 1, seed 4 or the MIX). 2. A rough fix pass on it (back detail, no buckle on the back, the stray pixel, ONE height and ONE feet
-row). 3. Feed the fixed S and N back (up to 6 sprites can be given) as `direction_images` so the in-between views are redrawn to match, at 1 generation a run.
-4. Store the final eight as stills (`assets/players/joe_v2/turn/` once approved: S / N for balconies and stairs, SE / E for walking), the pelvis column fixed
-for the walk. 5. ONLY THEN movement, by the route below.
+1. ~~The owner picks a base~~ DONE (seed 2 + seed 1's north); the rule-based fix pass is DONE (above), the owner may veto any fix. 2. Optionally feed the fixed S and N back
+(up to 6 sprites can be given) as `direction_images` so the in-between views are redrawn to match, at 1 generation a run. 3. Store the final eight as stills
+(`assets/players/joe_v2/turn/` once approved: S / N for balconies and stairs, SE / E for walking), the pelvis column fixed for the walk. 4. The owner chooses the walking
+view (SE, E, or both: the game could play E walking and SE standing), then movement by the route below.
 
 ## Movement: the route (SPEC, untested — recommended to the owner 2026-12-07, after the turn is accepted)
 
@@ -71,15 +112,16 @@ for the walk. 5. ONLY THEN movement, by the route below.
    crouched-walking, ... and does not spell out the rest — walk / run to be confirmed); `skeleton-v3` (beta: the same templates on the character's OWN skeleton,
    "colours hold closer to the character", 2-4 generations and 2-3 min per direction); `v3` / `pixminimax` (custom `action_description`; `pixminimax` 64 x 64 at
    8 frames = 1 generation per direction).
-3. **`target_palette` = `{"colors": [Joe's 20 hex colours]}` forces every pixel of every frame of every direction onto Joe's palette** (modes v3, pixminimax,
-   skeleton-v3, pro) — the colour-mapping problem the owner spent ages on, solved at the source.
+3. **Colour.** The MCP tool guide (WEB) lists a `palette` / `target_palette` option (`{"colors": [Joe's 20 hex colours]}`) for the modes v3, pixminimax, skeleton-v3 and
+   pro, but NOT for `template` mode. The standalone pixminimax call above needed none (every pixel came back on Joe's palette), so the first test of the character route
+   should simply MEASURE it; if template mode drifts, snap the frames with our own palette snap (`joe_turnaround.snap`) or `/reduce-colors`.
 4. Download the frames; our script crops, feet-aligns and sets the pelvis column; judge each NEXT TO the agreed Joe ("every frame is still redrawn, so small
    details can shift"). Stored characters live on Pixel Lab's side (the `/characters` endpoints list and export them): keep our own copy of every frame.
 
-Cost against the trial: the character is 1; one template animation in all eight directions is about 8 (skeleton-v3 about 16-32); so the 36 left cover the
+Cost against the trial: the character is 1; one template animation in all eight directions is about 8 (skeleton-v3 about 16-32); so the 34 left cover the
 character plus a few animations, NOT the whole set for four characters (that is what a subscription is for). The first real animation shows the true price.
 
-## Endpoints worth knowing for the animation step (SPEC; none run yet)
+## Endpoints worth knowing for the animation step (SPEC; only `animate-pixminimax` has been run)
 
 | Endpoint | What it does | Limits / cost |
 | --- | --- | --- |
@@ -100,4 +142,5 @@ character plus a few animations, NOT the whole set for four characters (that is 
 - WEB, ToS "Last Updated 2026-10-30": the user owns the outputs and may use them commercially; no training other models on them; programmatic use only
   through the official API. The ToS also points at an Open RAIL-M licence (text unread).
 - The owner's context rules hold for anything it draws (`CLAUDE.md` "Context"): no flat drawings, British English, no authority / cause.
-- Not known: plan names and prices; the response shapes of the animation endpoints (read them off a real call); the MCP tool guide (`/mcp/docs`) is unread.
+- Not known: plan names and prices; the `animate-character` response shape and how the `walking` template looks (the standalone pixminimax response is measured above);
+  the MCP tool guide (`/mcp/docs`) was read for the animation modes only.

@@ -1,0 +1,21 @@
+REQUEST POST /animate-pixminimax :: {"first_frame": "<image>", "description": "walking in place at a steady pace, a full looping stride, the left foot forward then the right foot forward, arms swinging gently, the body staying centred on the spot", "frame_count": 8, "seed": 1, "no_background": true, "direction": "east", "view": "side", "subject_description": "a young man with swept blond hair, an olive-green field jacket over a brown knitted jumper, blue jeans and black boots", "initial_pose": "standing upright, arms relaxed at his sides"}
+balance before: credits $0.0000; trial (no plan): 35.0 of 40.0 generations left
+job 44078efa-c750-43f5-a0cd-96b4c606e69e usage at submission: None
+  ... processing (0 s)
+  ... processing (5 s)
+  ... processing (10 s)
+  ... processing (15 s)
+  ... processing (21 s)
+  ... processing (26 s)
+  ... processing (31 s)
+  ... processing (36 s)
+  ... processing (41 s)
+  ... processing (47 s)
+  ... processing (52 s)
+completed in 57 s; usage: {'type': 'generations', 'generations': 1.0}
+balance after:  credits $0.0000; trial (no plan): 34.0 of 40.0 generations left
+SPENT: 1.00 generations
+9 frames came back, sizes [(64, 64)]
+pixels not already on Joe's palette: 0 of 3548 (0.0 %)
+figure heights per frame: [46, 46, 45, 45, 45, 46, 45, 45, 46]
+DONE
