@@ -690,13 +690,16 @@ func _bag_sig() -> String:
 func _inv_signature() -> String:
 	var parts: Array = []
 	for inst in WorldState.inventory:
-		parts.append("%s:%d:%d" % [inst.item_id, inst.count, inst.current_durability])
+		# (a gun's magazine too: found rounds that go straight into it leave the pockets as they were - the bundle was bigger than the free slot - and that is a take that landed)
+		parts.append("%s:%d:%d:%d" % [inst.item_id, inst.count, inst.current_durability, inst.mag_count])
 	return "|".join(parts) + "|w%d|s%d|u%s" % [WorldState.wallet_balance, WorldState.scrap, str(WorldState.wallet_unlocked)]
 
 
 # =============================================================== kit upkeep: reload, repair, throw
 
 var _kit_gate: float = 0.0
+var _kit_thrown_id: String = ""            # what the kit upkeep threw last, and when: a thing taken and thrown inside the take check's 0.25 s leaves the bag as it was
+var _kit_thrown_t: float = -100.0
 var _mag_before: int = -1
 
 
@@ -749,6 +752,8 @@ func maintain_kit(p, zs: Array) -> bool:
 		if ahead >= 3:
 			_kit_gate = 2.5
 			bot.select_slot(mol)
+			_kit_thrown_id = "039"
+			_kit_thrown_t = bot.t
 			p.use_item(mol)
 			count("molotovs_thrown")
 			bot._event("THROW", "floor %d: a Molotov at %d of the dead" % [WorldState.current_floor, ahead])
@@ -946,8 +951,11 @@ func room_tick(p, room: Node, kind: String) -> void:
 		# coming for us, or close; a body standing idle only counts when it is nearly on us (walking past wakes it; the game phases a
 		# player through a body that blocks the lane)
 		var idle: bool = str(z.get("state")) == "idle"
-		# (a body busy with a survivor — a rescue in progress — stands across the lane between us and the node: it is a fight we are in)
-		var busy_att: bool = str(z.get("state")) in ["attack", "chase"]
+		# (a body busy with a survivor — a rescue in progress — stands across the lane between us and the node: it is a fight we are in. Only when it IS across the lane:
+		# a biter beyond the node, or behind us, is somebody else's fight. Its 220 px rim was a ping-pong for a bot with nothing to hit with — step over the rim, `_brawl` backs
+		# off toward the door, the held key cancels the click-move, the next retarget steps over again, for ever (flat 2405, seed 101 run 2: a Servant biting a hiding survivor
+		# 229 px beyond the sink; round 53f))
+		var busy_att: bool = str(z.get("state")) in ["attack", "chase"] and _across_our_lane(p, z, room)
 		if bot._on_me(p, z) or bot._edge(p, z) < (55.0 if idle else (220.0 if busy_att else 120.0)):
 			threat = z
 			break
@@ -1001,6 +1009,23 @@ func room_tick(p, room: Node, kind: String) -> void:
 		_room_rec["ended"] = "left hurt"
 		return
 	_loot_next(p, room)
+
+
+## Is this body between the player and where the bot is going - the node it is walking to, or the way out while it is leaving (with a node's width of slack)? With nowhere in
+## particular to go, every body counts (the old rule).
+func _across_our_lane(p, z, room: Node) -> bool:
+	var goal := INF
+	if exiting:
+		var exn = exit_node(room)
+		if exn != null:
+			goal = exn.global_position.x
+	elif cur_anchor != null and is_instance_valid(cur_anchor):
+		goal = cur_anchor.global_position.x
+	if goal == INF:
+		return true
+	var lo: float = minf(p.global_position.x, goal) - 40.0
+	var hi: float = maxf(p.global_position.x, goal) + 40.0
+	return z.global_position.x >= lo and z.global_position.x <= hi
 
 
 ## The living in this flat (survivors behind locked doors, docs/RESIDENTS.md), by temper. A resident who has turned on us is fought
@@ -1259,13 +1284,14 @@ func _panel_tick(p) -> void:
 	rec["why"] = why
 	if take:
 		var before := _inv_signature() + "|h%d" % WorldState.player_health        # (health too: bandages taken and used within the check's 0.25 s leave the bag as it was)
+		var pressed_t: float = bot.t
 		var pushed := InputEventAction.new()
 		pushed.action = "interact"
 		pushed.pressed = true
 		bot.get_viewport().push_input(pushed)
 		if cur_anchor != null and is_instance_valid(cur_anchor):
 			done_anchors[str(cur_anchor.name)] = "taking"
-		bot.after(0.25, func(): _verify_take(rec, before, id))
+		bot.after(0.25, func(): _verify_take(rec, before, id, pressed_t))
 		_room_rec["took"][id] = int(_room_rec["took"].get(id, 0)) + 1
 		count("items_taken")
 		anchor_stage = "took"
@@ -1352,8 +1378,13 @@ func _stacks_with(id: String) -> bool:
 	return false
 
 
-func _verify_take(rec: Dictionary, before: String, id: String) -> void:
+func _verify_take(rec: Dictionary, before: String, id: String, pressed_t: float = -1.0) -> void:
 	var ok := before != _inv_signature() + "|h%d" % WorldState.player_health
+	# (a Molotov taken and thrown by the kit upkeep inside the check's 0.25 s leaves the bag as it was, and it is a take that landed - the bag held it for two ticks; flat 2405, round 53f.
+	# Only the throw of THIS id, after THIS press, counts: a take that did nothing still fails the check)
+	if not ok and pressed_t >= 0.0 and id == _kit_thrown_id and _kit_thrown_t >= pressed_t:
+		ok = true
+		rec["why"] = "thrown at once"
 	rec["landed"] = ok
 	finds.append(rec)
 	var nm := str(rec.get("anchor", "?"))

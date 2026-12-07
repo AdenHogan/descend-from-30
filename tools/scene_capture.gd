@@ -46,6 +46,8 @@ extends Node
 #   touch:<on|off>   force the phone's on-screen controls on / off (docs/CONTROLS.md)
 #   hp:<n>           set health
 #   ws:<prop>:<val>  set any WorldState field (e.g. ws:current_apartment_id:2003, ws:dev_hazard_mode:3)
+#   prop:<group>:<node path>:<prop>:<val>  set a property on a node under the group's first member ("." = the member itself): take ONE part away and measure the rest (prop:flyer:AnimatedSprite2D:visible:0)
+#   setting:<prop>:<val>  set a SettingsManager field in memory, never saved (e.g. setting:reduce_flashing:1 - the calmer Seam and fuse box); an unknown name is a warning, not a silent pass
 #   drop:<slot>      discard an inventory slot to the floor (what the pack ring's Drop does)
 #   search:<apt>:<anchor>  mark a node searched → its drawer / door opens (open_furniture.gd)
 #   breach:<apt>     make that flat's door BREACHED (before its room loads)
@@ -378,6 +380,43 @@ func _do(step: String) -> void:
 				WorldState.set(p[1], v == "1" or v == "true")
 			else:
 				WorldState.set(p[1], v)
+		"prop":
+			# prop:<group>:<node path from the group's first member, "." for the member itself>:<property>:<value> — set a property on a node of the scene (bool / int / float parsed by its type, else a string): to take ONE part of a thing away and measure the rest
+			# (e.g. prop:flyer:AnimatedSprite2D:visible:0 hides a Seam's body and leaves its light)
+			var pm = get_tree().get_first_node_in_group(p[1])
+			var pn: Node = pm.get_node_or_null(p[2]) if pm != null else null
+			if pn == null:
+				push_warning("scene_capture: prop: no node " + p[2] + " under the first member of group " + p[1])
+			else:
+				var pv: String = p[4] if p.size() > 4 else ""
+				var pcur = pn.get(p[3])
+				if pcur == null:
+					push_warning("scene_capture: prop: " + str(pn) + " has no property " + p[3])
+				elif typeof(pcur) == TYPE_BOOL:
+					pn.set(p[3], pv == "1" or pv == "true")
+				elif typeof(pcur) == TYPE_INT:
+					pn.set(p[3], int(pv))
+				elif typeof(pcur) == TYPE_FLOAT:
+					pn.set(p[3], float(pv))
+				else:
+					pn.set(p[3], pv)
+			await _frames(1)
+		"setting":
+			# setting:<property>:<value> — set a SettingsManager field IN MEMORY (bool / int / float parsed by the field's own type, else a string); nothing is written to the settings file
+			var sv: String = p[2] if p.size() > 2 else ""
+			var scur = SettingsManager.get(p[1])
+			if scur == null:
+				push_warning("scene_capture: SettingsManager has no field " + p[1])
+			elif typeof(scur) == TYPE_BOOL:
+				SettingsManager.set(p[1], sv == "1" or sv == "true")
+			elif typeof(scur) == TYPE_INT:
+				SettingsManager.set(p[1], int(sv))
+			elif typeof(scur) == TYPE_FLOAT:
+				SettingsManager.set(p[1], float(sv))
+			else:
+				SettingsManager.set(p[1], sv)
+			print("setting %s = %s" % [p[1], str(SettingsManager.get(p[1]))])
+			await _frames(1)
 		"touch":
 			SettingsManager.set_touch_mode("on" if p.size() < 2 or p[1] != "off" else "off")   # touch:on / touch:off — the phone overlay
 			await _frames(2)

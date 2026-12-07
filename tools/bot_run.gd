@@ -204,6 +204,9 @@ func _ready() -> void:
 			rest_mode = true
 		elif a == "--trace":
 			trace = true
+		else:
+			# (round 53f: `--apts=2405` - the plural - was ignored without a word, the bot walked every flat, and six probes were spent before the flag was read again)
+			print("  [WARN] unknown flag %s - ignored (`--apt=` takes a flat id, the singular)" % a)
 	process_mode = Node.PROCESS_MODE_ALWAYS     # the cold open pauses the tree: the bot must keep ticking to press through it
 	loot = BotLoot.new(self, loot_mode)
 	loot.only_apts = only_apts
