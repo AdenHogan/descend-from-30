@@ -453,6 +453,9 @@ func _work_door(p) -> bool:
 			bot.want_scav = false
 			if not bot.stance_settled(false):
 				return true
+			# (round 53e) a loose drop NEARER than the door takes the press (InteractArbiter: the nearest answers): step up to the door itself, as a person does
+			if bot.step_up_if_beaten(p, d):
+				return true
 			# press [interact] and WAIT for the room: the press can be lost (a tap still held from the last action leaves no fresh
 			# press edge; a latch left up by a loot panel), and a door marked "entered" on the press alone was never tried again
 			if door_stage != "entering":
@@ -472,7 +475,7 @@ func _work_door(p) -> bool:
 			if _enter_wait <= 0.0:
 				if _enter_tries >= 6:
 					done[apt] = "would not open"
-					bot._anomaly("DOOR_WONT_OPEN", "floor %d apt %s: pressed [interact] six times at an open door and the room never loaded (%s)" % [WorldState.current_floor, apt, diag(p)])
+					bot._anomaly("DOOR_WONT_OPEN", "floor %d apt %s: pressed [interact] six times at an open door and the room never loaded (door x=%d; who would answer a press here: %s) (%s)" % [WorldState.current_floor, apt, int(d.global_position.x), bot.interact_members_text(p, 160.0), diag(p)])
 					_entering_apt = ""
 					cur_door = null
 					return false
@@ -590,6 +593,10 @@ func _pickup_drops(p, scene: Node, reach: float) -> bool:
 	if bot.trace and fmod(bot.t, 4.0) < bot.dt * 1.5:
 		tlog("drop %s at %d (player %d), nearby=%s" % [str(best.item_id), int(best.global_position.x), int(p.global_position.x), str(best.player_nearby)])
 	if best.player_nearby:
+		# (round 53e) the NEAREST thing answers [interact]: a hiding place (a sofa, an armchair, a wardrobe) nearer than the drop would take the press and hide the bot instead.
+		# Stand AT the drop (a person steps up to it until its own prompt is the one showing).
+		if bot.step_up_if_beaten(p, best):
+			return true
 		bot._walk(0.0)
 		if _drop_t <= 0.0:
 			_drop_t = 0.6
@@ -612,7 +619,7 @@ func _pickup_drops(p, scene: Node, reach: float) -> bool:
 					_refused[bid] = _bag_sig()
 					count("drops_refused")
 					return false
-				bot._anomaly("DROP_NOT_TAKEN", "floor %d: pressed [interact] on a %s drop %d times and it stayed on the floor (bag %s, free slots %d)" % [WorldState.current_floor, bid, tries - 1, _inv_signature(), free_slots()])
+				bot._anomaly("DROP_NOT_TAKEN", "floor %d: pressed [interact] on a %s drop %d times and it stayed on the floor (bag %s, free slots %d, drop x=%d, player x=%d, hidden=%s, who would answer a press here (the nearest does - InteractArbiter): %s)" % [WorldState.current_floor, bid, tries - 1, _inv_signature(), free_slots(), int(best.global_position.x), int(p.global_position.x), str(p.hide_spot.name) if p.hide_spot != null and is_instance_valid(p.hide_spot) else "no", bot.interact_members_text(p, 160.0)])
 				return false
 			bot.tap("interact")
 			count("drops_picked")
@@ -1441,6 +1448,8 @@ func _maint_station(p, room: Node) -> bool:
 			if absf(fx - p.global_position.x) > 28.0:
 				_walk_to(p, fx)
 				return true
+			if bot.step_up_if_beaten(p, room):                  # a loose item (the bot's own discard lands beside it) nearer than the box answers the press: step in until the box is the nearest
+				return true
 			bot._walk(0.0)
 			if _maint_tap <= 0.0:
 				_maint_tap = 0.8
@@ -1458,6 +1467,8 @@ func _maint_station(p, room: Node) -> bool:
 			var bx: float = room.get("_workbench_pos").x
 			if absf(bx - p.global_position.x) > 28.0:
 				_walk_to(p, bx)
+				return true
+			if bot.step_up_if_beaten(p, room):
 				return true
 			bot._walk(0.0)
 			var ui = room.get("_workbench_ui")
@@ -1593,9 +1604,9 @@ func diag(p) -> String:
 		var c = p.get_slide_collision(i)
 		var o = c.get_collider()
 		hits.append("%s@%d[%s,layer%d]" % [str(o.name) if o != null else "?", int(o.global_position.x) if o is Node2D else -1, str(o.get_script().resource_path.get_file()) if o != null and o.get_script() != null else "-", int(o.collision_layer) if o is CollisionObject2D else -1])
-	return "atk=%s(cd=%.2f) dying=%s escaping=%s pack=%s lash=%s slide=%s unjam=%.2f phased=%d x=%d y=%d vel=(%d,%d) target=%s(%d) back=%s switching=%s attacking=%s pushing=%s cutscene=%s listening=%s crouch=%s keys=%s zombies=%s survivors=%s residents=%s talk_claim=%s guard=%s" % [
+	return "atk=%s(cd=%.2f) dying=%s escaping=%s pack=%s lash=%s slide=%s unjam=%.2f phased=%d x=%d y=%d vel=(%d,%d) target=%s(%d) back=%s switching=%s attacking=%s pushing=%s cutscene=%s listening=%s crouch=%s hidden=%s keys=%s zombies=%s survivors=%s residents=%s talk_claim=%s guard=%s" % [
 		str(p.is_attacking), float(p.attack_cooldown_timer), str(p.is_dying), str(p.escaping), str(p.pack_phase), str(p.is_lashing), str(hits), float(p._stuck_time), p._phased_bodies.size(), int(p.global_position.x), int(p.global_position.y), int(p.velocity.x), int(p.velocity.y), str(p.has_move_target), int(p.move_target_x),
-		str(p.back_spot != null), str(p.is_switching_mode), str(p.is_attacking), str(p.is_pushing), str(p.is_cutscene), str(p.is_listening), str(p.is_crouching),
+		str(p.back_spot != null), str(p.is_switching_mode), str(p.is_attacking), str(p.is_pushing), str(p.is_cutscene), str(p.is_listening), str(p.is_crouching), str(p.hide_spot.name) if p.hide_spot != null and is_instance_valid(p.hide_spot) else "no",
 		str(bot._kb), str(zs), str(sv), str(rs), str(WorldState.interact_claimed_by_talk()), str(TutorialManager.interact_guarded())]
 
 

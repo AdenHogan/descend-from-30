@@ -397,6 +397,8 @@ func _physics_process(delta: float) -> void:
 	if p.is_dead:
 		_on_death(p)
 		return
+	if _leave_a_hiding_place(p):
+		return
 	if run_rec.is_empty() or int(run_rec.get("run", 0)) != WorldState.current_run:
 		# the game moved on to the next character
 		if run_rec.get("outcome", "") == "":
@@ -456,6 +458,18 @@ func _physics_process(delta: float) -> void:
 	if busy:
 		_release_all()
 		return
+	# The bot never opens its pack on purpose: a pack that is open is a press that knelt it at a body (a fallen character's body wins a tie with the door it
+	# lies at, InteractArbiter). A person gets up by pressing anything else (player.gd `_pack_tick`); the bot waited with it open for ever (round 53e: need_104,
+	# floor 23, 1500 s at one door). Stand up after a moment; the door's own six-press limit then gives the door up if the body keeps winning.
+	if p.pack_phase == "open":
+		_pack_open_t += delta
+		if _pack_open_t > 1.5:
+			_pack_open_t = 0.0
+			p.end_pack(false)
+			if loot != null:
+				loot.count("pack_closed")
+	else:
+		_pack_open_t = 0.0
 	if p.is_switching_mode or p.pack_phase != "" or p.is_listening or (WorldState.loot_open and not (_kind in ["room", "maint"])):
 		_release_all()
 		return
@@ -957,11 +971,12 @@ func _visit_merchant(p, f: int) -> bool:
 		"none", "walking":
 			_shop_state = "walking"
 			if merchant.player_nearby:
+				if step_up_if_beaten(p, merchant):
+					return true
 				_walk(0.0)
 				if _shop_gate <= 0.0:
 					_shop_gate = 0.5
-					Input.action_press("interact")
-					_kb["interact"] = true
+					tap("interact")          # (round 53e: a raw press released on the NEXT physics step is gone before the idle frame that reads it at the sped-up tick rate - the floor-25 shop stalls)
 					_shop_state = "open"
 					_shop_gate = 0.8
 				return true
@@ -1031,8 +1046,7 @@ func _play_lobby(p) -> void:
 		_walk(0.0)
 		if _exit_gate <= 0.0:
 			_exit_gate = 0.5
-			Input.action_press("interact")
-			_kb["interact"] = true
+			tap("interact")                  # (held for the idle frame that reads it, like every other press)
 			phase = "leaving"
 			_leave_t = t
 			_event("EXIT", "pressed the door")
@@ -1280,6 +1294,62 @@ var _thrash_until: float = -1.0
 var thrash_breaks: int = 0
 
 
+var _hidden_t: float = 0.0
+
+
+## The bot never hides on purpose, but an [interact] beside a hiding place that is NEARER than the thing it meant (InteractArbiter: the nearest answers) hides it - and a hidden player's
+## walking keys do nothing, so before round 53e two characters of one sweep stood hidden for 180 s ("could not leave", "could not reach the anchor"). One more [interact] brings them out.
+func _leave_a_hiding_place(p) -> bool:
+	if p.hide_spot == null or not is_instance_valid(p.hide_spot):
+		_hidden_t = 0.0
+		return false
+	_walk(0.0)
+	_hidden_t += dt
+	if _hidden_t >= 0.8:                  # past the grace of the press that hid them (player.HIDE_GRACE_MSEC)
+		_hidden_t = 0.0
+		tap("interact")
+		if loot != null:
+			loot.count("hiding_places_left")
+		_event("HID", "floor %d: the bot was hidden in %s (a press meant for something else) - pressing [interact] to come out" % [WorldState.current_floor, str(p.hide_spot.name)])
+	return true
+
+
+var _stepup_t: Dictionary = {}
+var _pack_open_t: float = 0.0              # how long the pack has been open (the bot never opens it on purpose)
+
+
+## Everything that would answer an [interact] press within `reach` px of the player, nearest first (name@x, its script, ready or not, its rank): what a stall report needs.
+func interact_members_text(p, reach: float) -> String:
+	var rows: Array = []
+	for m in get_tree().get_nodes_in_group(InteractArbiter.GROUP):
+		if is_instance_valid(m) and m.has_method("interact_x") and absf(float(m.interact_x()) - p.global_position.x) < reach:
+			rows.append([absf(float(m.interact_x()) - p.global_position.x), "%s@%.0f(%s,%s,rank%d)" % [str(m.name), float(m.interact_x()), str(m.get_script().resource_path.get_file()) if m.get_script() != null else "-", "ready" if m.interact_ready() else "-", int(m.interact_rank())]])
+	rows.sort_custom(func(a, b): return a[0] < b[0])
+	var out: Array = []
+	for r in rows:
+		out.append(r[1])
+	return str(out)
+
+
+## The NEAREST thing answers [interact] (InteractArbiter): a loose drop nearer than the door / the lift / the thing the bot means takes the press instead (a full bag turns it into
+## "Inventory full"), and a hiding place nearer than a drop hides the bot. A person steps up to what they mean until its own prompt is the one showing; so does the bot (round 53e: before
+## it pressed from wherever its reach began, and two sweeps' worth of characters stood pressing at a lift or a door a drop was nearer to). True = still walking up to it, the caller returns.
+## Gives up after 8 s per node (something that cannot be beaten at the tie - a body, a [Talk] - must not hold the bot for ever): the press is then made anyway, as before.
+func step_up_if_beaten(p, node: Node, tol: float = 0.05) -> bool:
+	if node == null or not is_instance_valid(node) or not node.has_method("interact_x") or not InteractArbiter.beaten(node):
+		return false
+	var gap: float = float(node.interact_x()) - p.global_position.x
+	if absf(gap) <= tol:
+		return false
+	var key: int = node.get_instance_id()
+	_stepup_t[key] = float(_stepup_t.get(key, 0.0)) + dt
+	if float(_stepup_t[key]) > 8.0:
+		return false
+	_walk(signf(gap))
+	_sprint(false)
+	return true
+
+
 func _walk(d: float) -> void:
 	if d != 0.0:
 		if t < _thrash_until:
@@ -1454,6 +1524,8 @@ func _print_stall_frame(p) -> void:
 			if c is Node2D:
 				overl.append("%s@%.0f(L%d,M%d)" % [str(c.name), c.global_position.x, int(c.get("collision_layer")) if c.get("collision_layer") != null else -1, int(c.get("collision_mask")) if c.get("collision_mask") != null else -1])
 	print("      [stall] wall=%s floor=%s real_v=%s overlapping=%s" % [str(p.is_on_wall()), str(p.is_on_floor()), str(p.get_real_velocity()), str(overl)])
+	# who would answer an [interact] press right here (the arbiter's members within reach), and whether the player is HIDDEN (a hidden player's walking keys do nothing)
+	print("      [stall] hide=%s interact_members=%s" % [str(p.hide_spot.name) if p.hide_spot != null and is_instance_valid(p.hide_spot) else "-", interact_members_text(p, 260.0)])
 	print("      [stall] f=%d x=%.2f vx=%.0f stuck=%.2f phased=%d keys=%s mt=%s(%.0f,anchor=%s) back=%s bal=%s scav=%s atk=%s(cd=%.2f) push=%s [dying=%s escaping=%s cut=%s lash=%s pack=%s switch=%s listen=%s dead=%s hit=%s] cols=%s zs=%s | %s" % [Engine.get_physics_frames(), p.global_position.x, p.velocity.x, float(p._stuck_time), p._phased_bodies.size(), str(_kb), str(p.has_move_target), p.move_target_x, str(p.pending_anchor.name) if p.pending_anchor != null and is_instance_valid(p.pending_anchor) else "-", str(p.back_spot != null), str(p.on_balcony_plane), str(WorldState.is_scavenge_mode), str(p.is_attacking), float(p.attack_cooldown_timer), str(p.is_pushing), str(p.is_dying), str(p.escaping), str(p.is_cutscene), str(p.is_lashing), str(p.pack_phase), str(p.is_switching_mode), str(p.is_listening), str(p.is_dead), str(p.is_hit), str(cols), str(near), _activity_text().left(110)])
 
 

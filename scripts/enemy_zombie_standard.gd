@@ -1014,6 +1014,12 @@ func _attack_reach() -> float:
 	return maxf(ATTACK_RANGE, _body_half_width() + PLAYER_HALF_WIDTH + REACH_PAST_CONTACT) + _reach_bonus()
 
 
+## How far from the player's centre this body STRIKES (the public form of `_attack_reach`; `strike_reach` below is the player's SHOVE range, a different thing). A flat's wall clamp reads it
+## so a player standing at an end is never out of reach of what is after them (`Room._contain_the_dead`).
+func attack_reach() -> float:
+	return _attack_reach()
+
+
 ## The descent ramp's extra reach for the floor this body belongs to (the floor it was seeded on - a pan backdrop's frozen dead read their own).
 ## The spitter overrides it to 0: its ATTACK_RANGE is a 300 px SPIT range, not a melee reach.
 func _reach_bonus() -> float:

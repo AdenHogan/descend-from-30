@@ -415,6 +415,11 @@ func _attack_reach() -> float:
 	return maxf(ATTACK_RANGE, half + 13.0 + 7.0) + _reach_bonus()
 
 
+## The public form of `_attack_reach` (see `enemy_zombie_standard.attack_reach`): how far from the player's centre this body strikes.
+func attack_reach() -> float:
+	return _attack_reach()
+
+
 ## The descent ramp's extra reach for this body's floor (see `enemy_zombie_standard._reach_bonus`).
 func _reach_bonus() -> float:
 	return WorldState.reach_bonus_for(hp_floor if hp_floor >= 0 else WorldState.current_floor)

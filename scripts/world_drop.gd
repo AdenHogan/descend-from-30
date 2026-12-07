@@ -46,6 +46,7 @@ func _ready() -> void:
 	# this world-space Label — hide the old one entirely.
 	proximity_label.visible = false
 	add_to_group("world_drop")
+	add_to_group(InteractArbiter.GROUP)      # a loose drop is one of the things that can answer [interact] (interact_ready below): the others must be able to SEE it, or whichever node is processed first takes a press the drop stands nearer to (round 53e: a sofa's hiding place hid the bot instead of letting it take the drop)
 	player = get_tree().get_first_node_in_group("player")
 	if item_id == "036" and ResourceLoader.exists(EXTINGUISHER_ART):
 		_ext_tex = load(EXTINGUISHER_ART)

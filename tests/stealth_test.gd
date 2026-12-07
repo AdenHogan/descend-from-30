@@ -50,10 +50,13 @@ func _ready() -> void:
 		await _test_interact_is_theirs()
 	if _want(only, "same_press"):
 		await _test_same_press()
+	if _want(only, "drop"):
+		await _test_drop_beside_a_hiding_place()
 	if _want(only, "behind"):
 		await _test_behind()
 	if _want(only, "doorway"):
 		await _test_doorway()
+		await _test_front_door_hide()
 	if _want(only, "cover"):
 		await _test_cover_numbers()
 	if _want(only, "screen"):
@@ -712,6 +715,42 @@ func _test_same_press() -> void:
 		p.leave_hide()
 	await _frames(30)
 	await _finish(bf)
+
+
+## A loose DROP beside a hiding place (round 53e; found by the descent bot, five times across two sweeps: it stood a few px from a sofa or armchair pressing [interact] on a drop, hid
+## instead, and stood hidden for 180 s - a hidden player's walking keys do nothing). A world drop was never a member of the arbiter's group, so the hiding place could not see it:
+## whichever node's _process ran first took the press. The NEARER of the two answers, in either tree order.
+func _test_drop_beside_a_hiding_place() -> void:
+	print("[a loose drop beside a hiding place: the nearer one answers [interact], whichever node is processed first]")
+	for drop_first in [false, true]:
+		for near in ["drop", "spot"]:
+			var label := "%s, %s nearer" % ["drop created before the spot" if drop_first else "spot created before the drop", near]
+			var bf: Node = await _corridor()
+			var p = bf.get_node("Player")
+			WorldState.inventory.clear()
+			var drop = load("res://scenes/world_drop.tscn").instantiate()
+			drop.item_id = "005"
+			var spot: StealthSpot = null
+			if drop_first:
+				bf.add_child(drop)
+				spot = _spot(bf)
+			else:
+				spot = _spot(bf)
+				bf.add_child(drop)
+			drop.global_position = Vector2(SPOT_X + 12.0, 412.0)
+			p.global_position = Vector2(SPOT_X + 12.0 if near == "drop" else SPOT_X, 386.0)
+			await _frames(10)
+			check(drop.player_nearby and spot.offered_to(p), "(%s) both reach the player (drop %s, spot %s)" % [label, str(drop.player_nearby), str(spot.offered_to(p))])
+			await _tap("interact")
+			await _frames(12)
+			if near == "drop":
+				check(WorldState.inventory.size() == 1 and p.hide_spot == null, "(%s) the press takes the drop and does not hide them (bag %d, hidden %s)" % [label, WorldState.inventory.size(), str(p.hide_spot != null)])
+			else:
+				check(p.hide_spot == spot and WorldState.inventory.size() == 0 and is_instance_valid(drop) and not drop.is_queued_for_deletion(), "(%s) the press hides them and the drop stays on the floor (bag %d, hidden %s)" % [label, WorldState.inventory.size(), str(p.hide_spot != null)])
+			if p.hide_spot != null:
+				p.leave_hide()
+			await _frames(20)
+			await _finish(bf)
 
 
 class _PressStub extends Node2D:
@@ -1421,6 +1460,71 @@ func _test_doorway() -> void:
 
 
 ## COVER, for a fight that is not built (owner round 49t: "if we have the tools ready and in place it means implementation could be viable down the road").
+## Hiding beside the FRONT door must never touch the flat's exit trigger (round 53e; owed since round 49t as "~4 px of margin"). The trigger is a 6 px Area2D a couple of pixels
+## inside the end wall (room.gd) and LEAVES the flat the moment a body enters it (door_open.gd) — a hidden player whose body reached it would be walked out of their hiding place.
+## Measured off the real nodes (the trigger's shape, the player's capsule, the spot's own hide_x), once for a left-entry flat and once for a right-entry one.
+const FRONT_DOOR_MIN_GAP := 8.0          # px of clear air between a hidden player's body and the trigger (the real figure is ~25)
+
+
+func _front_door_spot(sp: Node, side: String) -> bool:
+	if not (sp is StealthSpot) or sp.piece_id != "doorway":
+		return false
+	var room = sp.get_parent()
+	var ex = room.get_node_or_null("Area2D") if room != null else null
+	return ex != null and absf(sp.global_position.x - ex.global_position.x) < 80.0 and WorldState.get_entrance_side(String(room.apartment_id)) == side
+
+
+## A CollisionShape2D's world rectangle (a capsule by its bounding box).
+func _shape_rect(cs: CollisionShape2D) -> Rect2:
+	var sh = cs.shape
+	var size := Vector2.ZERO
+	if sh is RectangleShape2D:
+		size = sh.size
+	elif sh is CapsuleShape2D:
+		size = Vector2(sh.radius * 2.0, sh.height)
+	return Rect2(cs.global_position - size * 0.5, size)
+
+
+func _test_front_door_hide() -> void:
+	print("[Hiding beside the front door never touches the exit trigger]")
+	for side in ["left", "right"]:
+		var got: Array = await _flat_with(func(sp): return _front_door_spot(sp, side))
+		var room = got[0]
+		var spot = got[1]
+		check(room != null and spot != null, "(setup) a real %s-entry flat with a hiding place at its front door" % side)
+		if room == null:
+			continue
+		var pl = room.get_node("Player")
+		var ex = room.get_node("Area2D")
+		var trig: Rect2 = _shape_rect(ex.get_node("CollisionShape2D"))
+		var body: Rect2 = _shape_rect(pl.get_node("CollisionShape2D"))
+		spot.prepare(pl)
+		var hx: float = spot.hide_x()
+		var hidden := Rect2(body.position + Vector2(hx - pl.global_position.x, 0.0), body.size)
+		var gap: float = maxf(trig.position.x - hidden.end.x, hidden.position.x - trig.end.x)
+		check(gap >= FRONT_DOOR_MIN_GAP, "%s-entry: a player hidden beside the front door stands %.1f px clear of the exit trigger (need %.0f; trigger x %.1f..%.1f, hidden body x %.1f..%.1f)" % [side, gap, FRONT_DOOR_MIN_GAP, trig.position.x, trig.end.x, hidden.position.x, hidden.end.x])
+		# …and by the live physics: put the player there and let the trigger look (door_open.gd sets `_leaving` the first time a body enters it)
+		var left := [false]
+		ex.leave_override = func(): left[0] = true      # the walk out through the door ends HERE instead of in a scene change
+		pl.global_position.x = hx
+		for i in range(6):
+			await get_tree().physics_frame
+		check(not ex._leaving, "%s-entry: standing at the hiding place for six physics frames does not set the exit off" % side)
+		# the trigger itself is real (no silent pass): the player's body ON it does set it off
+		pl.global_position.x = ex.global_position.x
+		for i in range(6):
+			await get_tree().physics_frame
+		check(ex._leaving, "%s-entry: …while standing on the trigger does (the check can fail)" % side)
+		# the walk out is a coroutine waiting on a tween: freeing the flat under it would leave its whole stack pending and leak it at exit (CLAUDE.md Robustness rule 8), so let it finish first
+		var guard := 0
+		while not left[0] and guard < 900:
+			await get_tree().physics_frame
+			guard += 1
+		check(left[0], "%s-entry: …and the walk out through the door finishes (the test waits for it before it frees the flat)" % side)
+		room.free()
+		await get_tree().process_frame
+
+
 func _test_cover_numbers() -> void:
 	print("[Cover: what each hiding place would stop of a shot, and whether you could fire from it]")
 	var all_have := true

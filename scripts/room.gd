@@ -2934,6 +2934,9 @@ func _is_player_facing_anchor(anchor: Node) -> bool:
 # (Owner 2026-12-07, an enemy drawn past a flat's end wall, "still not fixed": the clamp only began once an enemy had STOOD inside [lo, hi] once - meant for the ones that walk in through the front door - so an enemy the room
 # itself had placed with its drawn body already past a wall was never touched. The measured case: a Chimera leader at the far end of a breached flat, its lashes 55-103 px into the wall. Now only a door entrant
 # (`_door_entrant`) is let walk in from the wall; every other enemy is held inside from the first tick the walls are known.)
+# (Round 53e, the descent bot sat 30 s pinned at a flat's end while a chasing Servant stood 46 px off: the drawn body's reach (60 px for the standard one) holds its ORIGIN that far from the wall foot,
+# and the player may stand 13 px from the foot, so for the last ~10 px at either end nothing that bites could ever get within its reach - a place to be safe from everything, found by walking
+# into the corner. The limit now gives way as far as a player standing at the end needs: an enemy may stand where it can strike them (its `attack_reach()`), no nearer the wall than that.)
 var _dead_extents: Dictionary = {}
 
 
@@ -2970,9 +2973,13 @@ func _visible_extents(z: Node) -> Vector2:
 	return out
 
 
+const END_REACH_SLACK := 2.0           # px inside its attack reach an enemy may stand from a player cornered at a flat's end (it must be able to hit, not just touch)
+
+
 func _contain_the_dead() -> void:
 	if wall_foot_right <= wall_foot_left + 100.0:
 		return
+	var pl = get_node_or_null("Player")
 	for z in get_tree().get_nodes_in_group("zombie"):
 		if not is_instance_valid(z) or not (z is CharacterBody2D) or not is_ancestor_of(z):
 			continue
@@ -2992,6 +2999,10 @@ func _contain_the_dead() -> void:
 		var hi: float = wall_foot_right - maxf(right_reach, 0.0)
 		if hi <= lo + 20.0:
 			continue
+		if pl != null and z.has_method("attack_reach"):          # a player standing at an end must stay within reach of what is after them (see above)
+			var reach: float = maxf(float(z.call("attack_reach")) - END_REACH_SLACK, 0.0)
+			hi = maxf(hi, pl.global_position.x - reach)
+			lo = minf(lo, pl.global_position.x + reach)
 		var x: float = z.global_position.x
 		if z.has_meta("_door_entrant") and not z.has_meta("_in_flat"):    # one coming in through the front door (a follower, a breach entrant) starts IN the doorway, in the wall: it is let walk in; it is contained from the first moment it stands inside
 			if x >= lo and x <= hi:

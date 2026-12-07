@@ -589,6 +589,23 @@ func _test_one_rule_for_the_rest() -> void:
 	await _press_once()
 	check(WorldState.inventory.size() == 1 and WorldState.inventory[0].item_id == "005" and WorldState.wallet_balance == 0 and WorldState.player_corpses.has("1"),
 		"x +14 (drop at the player, body 14 px), [interact]: ONLY the drop answers - the body is left alone (inv %d, notes %d)" % [WorldState.inventory.size(), WorldState.wallet_balance])
+	# (1c, round 53e) the SAME pair with the drop LATER in the tree than the body: which node's _process runs first must not decide who answers. A loose drop was never a member of the
+	# arbiter's group (it asked `take` and had the three methods but never joined), so every other answerer was blind to it: the body, processed first, took a press the drop stood
+	# nearer to - the case above passed only because the body there happened to be created last. The descent bot met the same hole as a hiding place taking a press meant for a drop.
+	WorldState.inventory.clear()
+	WorldState.wallet_balance = 0
+	corpse = await _fresh_body(bf, body_x, inst)                # (the body first …)
+	var late_drop = load("res://scenes/world_drop.tscn").instantiate()
+	late_drop.item_id = "005"
+	bf.add_child(late_drop)                                      # (… the drop after it)
+	late_drop.global_position = Vector2(body_x + 14.0, 412.0)
+	check(late_drop.is_in_group(InteractArbiter.GROUP), "a loose drop is a member of the arbiter's group (every other answerer can see it)")
+	p.global_position = Vector2(body_x + 14.0, p.global_position.y)
+	for i in range(10):
+		await get_tree().physics_frame
+	await _press_once()
+	check(WorldState.inventory.size() == 1 and WorldState.inventory[0].item_id == "005" and WorldState.wallet_balance == 0 and WorldState.player_corpses.has("1"),
+		"the drop LATER in the tree than the body, the player standing at it (body 14 px): ONLY the drop answers, whichever node is processed first (inv %d, notes %d)" % [WorldState.inventory.size(), WorldState.wallet_balance])
 	# (2) a searchable body of a stranger beside it
 	WorldState.inventory.clear()
 	WorldState.wallet_balance = 0
@@ -678,6 +695,7 @@ func _test_one_rule_for_the_rest() -> void:
 		"resident_npc.gd": "a trader's [Trade] offer is a modal bubble - NOT arbitrated (listed in docs/BUG_LEDGER.md as read, not fixed)",
 	}
 	var offenders: Array = []
+	var blind: Array = []                  # scripts that ask InteractArbiter.take but never join its group: the other answerers cannot see them (round 53e: world_drop.gd)
 	var seen: int = 0
 	var dir := DirAccess.open("res://scripts")
 	for f in dir.get_files():
@@ -689,6 +707,9 @@ func _test_one_rule_for_the_rest() -> void:
 		seen += 1
 		if src.find("InteractArbiter.take(") == -1 and src.find("InteractArbiter.answers(") == -1 and not allowed.has(f):
 			offenders.append(f)
+		if src.find("InteractArbiter.take(") != -1 and src.find("InteractArbiter.GROUP") == -1:
+			blind.append(f)
 	check(offenders.is_empty() and seen >= 12, "every script that answers the [interact] press asks InteractArbiter, or is listed with a reason (%d read; not: %s)" % [seen, str(offenders)])
+	check(blind.is_empty(), "…and every script that asks it also joins its group, so the others can see it (not: %s)" % str(blind))
 	WorldState.has_backpack = true
 	bf.queue_free()
