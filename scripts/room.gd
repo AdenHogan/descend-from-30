@@ -662,17 +662,20 @@ const _STATION_REACH := 50.0          # how close (horizontally) the [E] prompt 
 var _fuse_box_pos: Vector2 = Vector2.ZERO
 var _fuse_box_active: bool = false
 var _workbench_pos: Vector2 = Vector2.ZERO
-var _fuse_slots: Array = []           # the 3 slot rects, recoloured to show fitted count
+var _fuse_slots: Array = []           # the 3 flat slot rects, recoloured to show the fitted count (ONLY when the painted room / the fuse box's live layer is missing)
+var _fuse_fx: Node2D = null           # the painted box's live layer: its fuses, pilot lamps and electricity (scripts/fuse_box_fx.gd)
 
 const MAINTENANCE_ART := "res://assets/rooms/maintenance.png"   # tools/art/maintenance.py
 const MAINTENANCE_ART_POS := Vector2(97, 208)                     # the tilemap's used rect (416 x 176)
+const FUSE_BOX_FX := preload("res://scripts/fuse_box_fx.gd")       # tools/art/fuse_box.py paints the cabinet + writes the numbers this reads
 
 
 func _build_maintenance_props() -> void:
 	# The painted room (tools/art/maintenance.py): blockwork + pipes, a pegboard over the WORKBENCH,
-	# the FUSE BOX with its door open, a wired-glass window, a crate + tool chest under the loot
-	# nodes — right above the tilemap. The stations keep their positions/reach; only the three
-	# fuse-slot lights stay live (drawn over the art) so the 0-3 power state still reads.
+	# the FUSE BOX with its door open (three empty porcelain holders), a wired-glass window, a crate
+	# + tool chest under the loot nodes — right above the tilemap. The stations keep their
+	# positions/reach; the box's fuses, pilot lamps and electricity are a live layer over the art
+	# (scripts/fuse_box_fx.gd) so the 0-3 power state reads and a fuse pushed home crackles.
 	if ResourceLoader.exists(MAINTENANCE_ART):
 		var art := Sprite2D.new()
 		art.name = "MaintenanceArt"
@@ -686,9 +689,9 @@ func _build_maintenance_props() -> void:
 			move_child(art, tm.get_index() + 1)
 		_workbench_pos = Vector2(_WORKBENCH_X, _FLOOR_Y)
 		_fuse_box_pos = Vector2(_FUSE_BOX_X, _FUSE_BOX_Y)
-		_add_fuse_slots()
+		_add_fuse_fx()
 		_fuse_box_active = true
-		_refresh_fuse_slots()
+		_refresh_fuse_slots(false)            # built, not changed: whatever is fitted shows settled, with no burst
 		return
 	# (fallback) placeholder fixtures.
 	# Upgrade workbench — a wooden bench on the floor (the scrap upgrade station goes here).
@@ -728,6 +731,24 @@ func _build_maintenance_props() -> void:
 	_refresh_fuse_slots()
 
 
+## The box's live layer, over the painted art (same local pixels). If its generated files are missing (never in a shipped build) the three flat slots stand in.
+func _add_fuse_fx() -> void:
+	var fx: Node2D = FUSE_BOX_FX.new()
+	fx.name = "FuseBoxFx"
+	fx.position = MAINTENANCE_ART_POS
+	add_child(fx)
+	if fx.setup(hash(str(WorldState.master_seed) + "fusebox")):
+		_fuse_fx = fx
+		fx.powered_up.connect(_play_fuse_ding)       # the lift's bell, once the box has surged and settled
+	else:
+		fx.queue_free()
+		_add_fuse_slots()
+
+
+func _has_fuse_fx() -> bool:
+	return _fuse_fx != null and is_instance_valid(_fuse_fx)
+
+
 func _add_fuse_slots() -> void:
 	# Three vertical fuse slots inside the box, recoloured by _refresh_fuse_slots (0-3 fitted).
 	for i in range(3):
@@ -751,8 +772,12 @@ func open_workbench() -> void:
 	_workbench_ui.open()
 
 
-func _refresh_fuse_slots() -> void:
-	# Recolour the three slots: fitted = amber (or green once powered), empty = dark.
+## Show the box's state (0-3 fitted, powered or not). `animate`: play what changed (a fuse pushed home, the power coming on); false = it has just been built.
+func _refresh_fuse_slots(animate: bool = false) -> void:
+	if _has_fuse_fx():
+		_fuse_fx.set_state(WorldState.elevator_fuses_loaded, WorldState.elevator_powered, animate)
+		return
+	# (placeholder) Recolour the three flat slots: fitted = amber (or green once powered), empty = dark.
 	var lit := WorldState.elevator_fuses_loaded
 	var on_col := Color(0.35, 0.85, 0.35) if WorldState.elevator_powered else Color(0.9, 0.72, 0.2)
 	for i in range(_fuse_slots.size()):
@@ -781,13 +806,15 @@ func _fit_fuses() -> void:
 		HUD.show_feedback("The fuse box needs " + str(need) + " more fuse" + ("s" if need != 1 else "") + " to power the lift.")
 		return
 	var fitted := WorldState.fit_fuses_from_inventory()
-	_refresh_fuse_slots()
+	_refresh_fuse_slots(true)
 	if WorldState.elevator_powered:
-		# Power-on: elevator "ding" + a rising electrical whirr (a quick pitched-up ding).
-		_play_fuse_ding()
+		# Power-on: the live box seats the fuses, surges and rings the lift's bell itself once it has settled (`powered_up`); the bare slots ding at once.
+		if not _has_fuse_fx():
+			_play_fuse_ding()
 		HUD.show_feedback("The box hums to life — the lift is powered. Ride it from the corridor.")
 	else:
-		_play_fuse_click()
+		if not _has_fuse_fx():                  # (the live box thunks and zaps as each fuse seats)
+			_play_fuse_click()
 		var loaded := WorldState.elevator_fuses_loaded
 		HUD.show_feedback("Fitted " + str(fitted) + " fuse" + ("s" if fitted != 1 else "") + " (" + str(loaded) + "/3).")
 

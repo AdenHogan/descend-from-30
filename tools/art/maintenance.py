@@ -1,8 +1,9 @@
 """Maintenance room art (scenes/maintenance.tscn, every 3rd floor) — one 416 x 176 painted overlay
 over its placeholder tiles: a cross-section frame, a blockwork back wall with pipes, a pegboard over
-a proper WORKBENCH (the scrap upgrade station), a FUSE BOX with its door hanging open (the three
-fuse-slot lights are still drawn live on top by room.gd — they show 0-3 fitted), a wired-glass
-window, and a crate + a tool chest under the two loot nodes.
+a proper WORKBENCH (the scrap upgrade station), a FUSE BOX with its door hanging open (painted by
+tools/art/fuse_box.py: the cabinet and its three EMPTY holders — the cartridge fuses, pilot lamps and
+the electricity are laid over it live by scripts/fuse_box_fx.gd), a wired-glass window, and a crate +
+a tool chest under the two loot nodes.
 
 Run:  python3 tools/art/maintenance.py
 Out:  assets/rooms/maintenance.png, docs/art_reference/modules/maintenance_x4.png
@@ -11,13 +12,15 @@ Local (0,0) = world (97,208) — the tilemap's used rect. Geometry (local):
   frame: slab y 0..15, floor edge y 160..175, right end x 400..415, left end x 0..15 with the
   doorway hole y 48..143; back wall y 16..143; floor strip y 144..159 (feet on world 352 = 144).
   window x 288..351, y 32..111; workbench centre x 93 (world 190), top 110; fuse box
-  x 197..233, y 58..106 (world 312,290); slot lights x 200..230, y 71..97; loot nodes at
-  (311,132) + (365,132).
+  x 192..238 (its door hangs open to x 249), y 58..108 (world 312,290); every coordinate inside it
+  is written once, in tools/art/fuse_box.py, which also writes assets/rooms/fuse_box.json for the
+  runtime; loot nodes at (311,132) + (365,132).
 """
 import os
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from pixlib import Canvas, hexc, shade, rrect
+import fuse_box as fuse_box_art
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 MW, MH = 416, 176
@@ -147,20 +150,7 @@ def workbench(c):
 
 
 def fuse_box(c):
-    x0, x1, y0, y1 = 197, 233, 58, 106
-    c.shadow(215, 110, 20, 2, 70)
-    c.box(x0, y0, x1, y1, STEEL, STEEL_DK)
-    c.hline(x0 + 1, x1 - 1, y0 + 1, STEEL_LT)
-    c.rect(x0 + 2, y0 + 10, x1 - 2, y1 - 6, hexc('26282a'))          # the panel behind the slot lights
-    for sx in (200, 211, 222):                                      # slot sockets (room.gd lights them)
-        c.rect(sx - 1, 70, sx + 9, 98, hexc('3a3c3e'))
-    c.rect(x0 + 4, y0 + 3, x0 + 16, y0 + 7, YEL)                    # a warning label
-    c.poly([(x0 + 6, y0 + 7), (x0 + 10, y0 + 3), (x0 + 14, y0 + 7)], hexc('26262a'))
-    c.rect(x1 - 10, y0 + 3, x1 - 4, y0 + 7, hexc('e6e0cc'))
-    c.poly([(x1, y0 + 2), (x1 + 10, y0 + 6), (x1 + 10, y1 - 6), (x1, y1 - 2)], STEEL)   # the door, swung open
-    c.line(x1, y0 + 2, x1 + 10, y0 + 6, STEEL_LT)
-    c.line(x1 + 3, y0 + 14, x1 + 7, y0 + 18, STEEL_DK)
-    c.rect(x1 + 4, (y0 + y1) // 2 - 2, x1 + 6, (y0 + y1) // 2 + 2, STEEL_DK)
+    fuse_box_art.paint_box(c, STEEL, STEEL_DK, STEEL_LT)
 
 
 def window(c):
@@ -229,7 +219,18 @@ if __name__ == '__main__':
     if holes:
         sys.exit('transparent pixels %s' % holes[:5])
     out = os.path.join(ROOT, 'assets', 'rooms', 'maintenance.png')
+    ref = os.path.join(ROOT, 'docs', 'art_reference', 'modules', 'maintenance_x4.png')
     from PIL import Image
+    x4 = c.img.resize((MW * 4, MH * 4), Image.NEAREST)
+    if '--check' in sys.argv:
+        # the gate: the committed art is what this file paints (stale = lamps and fuses laid over the wrong cabinet)
+        bad = [os.path.relpath(p, ROOT) for p, im in ((out, c.img), (ref, x4))
+               if not os.path.exists(p) or Image.open(p).convert('RGBA').tobytes() != im.tobytes()]
+        if bad:
+            print('MAINTENANCE: out of date: ' + ', '.join(bad))
+            sys.exit(1)
+        print('maintenance art current')
+        sys.exit(0)
     c.img.save(out)
-    c.img.resize((MW * 4, MH * 4), Image.NEAREST).save(os.path.join(ROOT, 'docs', 'art_reference', 'modules', 'maintenance_x4.png'))
+    x4.save(ref)
     print('wrote', out)

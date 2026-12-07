@@ -133,6 +133,36 @@ enclosed elevator that spectacle is arguably wrong anyway. Go interior.
 Covered by `tests/elevator_test.tscn` (stacking, fitting, single-use, the jump +
 clamp, save/load persistence, interior load).
 
+### The fuse box's look (round 53d — owner 2026-12-07: "I'm not fond of how fuses look in the fuse box. I'd like them to look more designed and maybe add some crackles of electricity to show they are powering things up")
+
+Before: a flat grey cabinet with a black panel, and three flat colour bars (Polygon2Ds in `room.gd`) that turned amber, then green. Now ONE designed object in two layers that read the SAME numbers
+(`tools/art/fuse_box.py` writes the art and `assets/rooms/fuse_box.json`; nothing is written down twice):
+
+- **The cabinet** is baked into `assets/rooms/maintenance.png` (`fuse_box.paint_box`, called by `tools/art/maintenance.py`): a bevelled steel case with corner screws and wear, a conduit coming in from above, a hazard plate
+  (a bolt) and a stencilled LIFT plate, a recessed board with three cream porcelain fuse bases (a spring clip top and bottom, an engraved 1 2 3, a pilot-lamp socket each), copper busbars with a wire to every clip,
+  and the door hanging open with the circuit card taped inside it. The holders are EMPTY in the art. (Measured: the rest of the room is byte-identical, every changed pixel lies in x 192-249, y 55-111 of the art.)
+- **The live layer** is `scripts/fuse_box_fx.gd`, a child of the room over the art (`room.gd` `_add_fuse_fx`), using `assets/rooms/fuse_box_fx.png` (the cartridge fuse: the inventory icon's glass, zig-zag wire and brass
+  caps, cold / ember / white-hot, a bloom for each; the pilot lamp dark / amber / green). **The electricity is drawn pixel by pixel at run time** (arcs along the glass, hops from the busbar to a clip, crackles along
+  the bar, sparks that spit and fall), a different bolt every ~0.045 s, always inside the recess.
+
+| State | What the player sees and hears |
+|---|---|
+| 0 fitted | an empty, dark board, three dark lamps; nothing moves |
+| a fuse pushed home | a thunk and a zap, a white flash, an arc along the glass, sparks from the clips; it settles to an EMBER (a dull red wire, a faint warm glow) and its lamp goes amber |
+| standing by (1-2 fitted) | embers and amber lamps. It NEVER crackles |
+| the power-on (the last fuse, or several at once: they go in one after another, 0.2 s apart) | a 1.5 s SURGE: arcs along all three fuses and the busbar, sparks, the light flares, a rising whine; the lamps go green left to right; a relay clunks and the lift's BELL rings once as it ends (`powered_up`, the old ding, now when the box has settled) |
+| live (the lift is powered) | white-hot fuses, three green lamps, a close mains hum, a warm light, and an arc strikes now and then (one slot at random every 0.9-3.4 s) |
+| a room built already powered | live straight away: no burst, no surge, no bell |
+
+**REDUCE FLASHING** (`SettingsManager.reduce_flashing`) calms all of it: no white flash, the cool flare a third as strong and not strobing, the warm light steady, at most 3 bolts at once, strikes half as often and
+longer-lived. Sounds (`tools/gen_fuse_audio.py`: `fuse_seat`, `fuse_surge`, `fuse_crackle_0..2`, `fuse_hum`, a 2 s loop that meets itself) are procedural, CC0, mono 22 050 Hz, held to `tools/audio_audit.py`. They have been measured,
+NOT HEARD by the owner. `room.gd` keeps the three flat slot rects only as a fallback for a build without the generated files (`_add_fuse_slots`).
+
+Tests: `tests/fuse_box_test.tscn` (82 checks: the JSON against the baked art pixel-for-pixel on the lamps, every state, nothing crackling on stand-by, bolts and sparks inside the recess, the power-on's order, the bell once,
+reduce-flashing, the same seed = the same crackle, the room driving it) — mutation-checked (12 of 12 caught: stand-by crackle, sparks out of the recess, calm ignored, a fuse fitted with no animation, no bell, lamps all at once,
+the flat slots back, a powered room replaying its burst, the room not ringing the bell, the old art, a lamp 2 px off, a cartridge 1 px off); `maintenance_test`; the gate also runs `tools/art/fuse_box.py --check` and
+`tools/art/maintenance.py --check` (a stale art file or sheet fails), the audio audit and the volume / support audits. Seen in engine captures under xvfb only.
+
 ## Open questions
 
 - **Which floors get a maintenance room** — literally every 3rd (3, 6, 9, …)?
