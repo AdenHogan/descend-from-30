@@ -370,6 +370,8 @@ the per-system docs listed at the top of this file.
 Working cheaply (owner, 2026-11-11): one task per session; commit and push at each finished piece rather than after a long round; no exploratory dumps of big
 files (grep, then read the lines); screenshots only when a look check is the point; run a long test in the background and wait for it, do not poll.
 
+**Buy, don't build (owner, 2026-12-07, after Pixel Lab's rotation drew Joe's whole 360 turn in minutes: "we spent ages trying to map colours to joe… if there is a service or outside thing we can connect to that is purpose built to be exactly what we need… talk to me about it and recommend so that we don't waste our time and usage"):** before hand-building art, audio, tooling or anything an outside service or library already does well, SAY SO and recommend it (what it does, what it costs, what it needs from the owner, the risks: style drift, Steam's AI disclosure, licence), then wait for their yes. Keys go through `request_credential`, never the chat. Pixel Lab is connected: `docs/PIXELLAB.md`.
+
 Latest rounds (detail in the log): 49n the descent ramp (floors 30-29 keep the old numbers, 25 down the new) + the interact arbiter; 49o-49q hiding places and the
 lighting-based hide screen; 49r the shove costs a full bar on every floor; 49s room shade, cast shadows, contact shadows; 49t the Torch + batteries, light-measured
 sight, darkness as a hiding place, hiding behind sofas / armchairs and beside doorways, floor shadows; 50u the Seam; 51b the Bloated splits in two; 51c the Chimera; 51d the Pod;

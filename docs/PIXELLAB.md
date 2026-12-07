@@ -59,7 +59,25 @@ hair pixel on top of seed 1's S and N views; the E / W legs (two boots overlappi
 1. The owner picks a base (seed 1, seed 4 or the MIX). 2. A rough fix pass on it (back detail, no buckle on the back, the stray pixel, ONE height and ONE feet
 row). 3. Feed the fixed S and N back (up to 6 sprites can be given) as `direction_images` so the in-between views are redrawn to match, at 1 generation a run.
 4. Store the final eight as stills (`assets/players/joe_v2/turn/` once approved: S / N for balconies and stairs, SE / E for walking), the pelvis column fixed
-for the walk. 5. ONLY THEN the movement animation per direction (below).
+for the walk. 5. ONLY THEN movement, by the route below.
+
+## Movement: the route (SPEC, untested — recommended to the owner 2026-12-07, after the turn is accepted)
+
+1. **`POST /create-character-v3`, REFERENCE mode**: `reference_image` = the fixed SOUTH view (the model is trained around a south-facing input; the result is
+   persisted as a stored character), `direction_images` = our other hand-fixed directions ("each is used exactly as drawn", v3 draws only what is left out),
+   `view = side`, 64 x 64. Cost `ceil(w*h*8 / 65536)` = **1 generation** at 64 x 64.
+2. **`POST /animate-character`** with that `character_id`; `directions` = all eight (or only the ones the game uses). Modes: `template` (skeleton-based from a
+   template id, **1 generation per direction**; the spec's list starts angry, attack, attack-back / -left / -right, backflip, bark, breathing-idle, cross-punch,
+   crouched-walking, ... and does not spell out the rest — walk / run to be confirmed); `skeleton-v3` (beta: the same templates on the character's OWN skeleton,
+   "colours hold closer to the character", 2-4 generations and 2-3 min per direction); `v3` / `pixminimax` (custom `action_description`; `pixminimax` 64 x 64 at
+   8 frames = 1 generation per direction).
+3. **`target_palette` = `{"colors": [Joe's 20 hex colours]}` forces every pixel of every frame of every direction onto Joe's palette** (modes v3, pixminimax,
+   skeleton-v3, pro) — the colour-mapping problem the owner spent ages on, solved at the source.
+4. Download the frames; our script crops, feet-aligns and sets the pelvis column; judge each NEXT TO the agreed Joe ("every frame is still redrawn, so small
+   details can shift"). Stored characters live on Pixel Lab's side (the `/characters` endpoints list and export them): keep our own copy of every frame.
+
+Cost against the trial: the character is 1; one template animation in all eight directions is about 8 (skeleton-v3 about 16-32); so the 36 left cover the
+character plus a few animations, NOT the whole set for four characters (that is what a subscription is for). The first real animation shows the true price.
 
 ## Endpoints worth knowing for the animation step (SPEC; none run yet)
 
@@ -72,7 +90,7 @@ for the walk. 5. ONLY THEN the movement animation per direction (below).
 | `POST /reduce-colors` | Snaps SEVERAL frames onto ONE shared palette (`palette_image` = the game's colours) | total <= 512 x 512 px of frames |
 | `POST /rotate` | The older single-direction rotate (sync, 16-128 px, from / to direction and view) | not used: v3 does all eight and keeps our sprites fixed |
 | `/resize`, `/correct-pixelart`, `/unzoom`, `/remove-background` | Clean-up | resize 16-200 px, 1 generation |
-| `/create-character-*`, `/animate-character` | Their character pipeline (4 / 8 directions, template animations) | not a fit for a hand-drawn sprite without a re-draw |
+| `POST /create-character-v3`, `POST /animate-character` | THE ROUTE FOR MOVEMENT (the section above) | see above |
 
 ## Honest notes
 
