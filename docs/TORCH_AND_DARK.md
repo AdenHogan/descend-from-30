@@ -256,7 +256,7 @@ agree to within half a pixel, `seam_test`).
 is an accessibility need, not a preference): the Seam's colours go round 2.5x slower (a lap takes 6 s), its slash's standing crackle runs at half speed, and
 the burst of its death is capped at 0.6x (1.13 against 1.65 at the peak: still a light). Tearing open, thinning and the slash's lifetime do not change. The
 light the Seam throws on the world only ever ramps; what crackles frame to frame is the small drawing itself, at the animation's own rate (Idle 6 fps, Walk
-9 fps x the surge, up to ~16). No flash rate has been measured against any guideline, and nothing else in the game reads the option yet.
+9 fps x the surge, up to ~16). Round 53f measured what it changes on screen against the WCAG 2.3.1 flash guideline (`docs/FLASHING.md`): the Seam sits AT the limit - 3 flashes in a second - with the option off or on, and the option halves the burst's one-frame jump; the fuse box reads the option too (round 53d, `docs/MAINTENANCE_ELEVATOR.md`).
 
 **5. No cause.** Nothing the player reads (codex line, tooltip, journal) says what the Seam is or why light hurts it (context rule 4); the enemies are "the
 things".

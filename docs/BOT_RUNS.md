@@ -315,7 +315,7 @@ python3 tools/bot_sweep.py <outdir> --seeds 424242 --configs god,god2,god3 --job
 python3 tools/bot_summary.py <outdir>                                                                                # the tables below
 godot --headless res://tools/bot_run.tscn -- --seed=424242 --speed=8 --runs=3 --keep-going --loot=need [--avoid-breach] [--god] [--trace] --out=/tmp/bot.md
 ```
-Flags: `--loot=none|need|all`, `--avoid-breach`, `--god`, `--elevator`, `--rest`, `--balcony`, `--start-run=N --start-floor=N`, `--apt=ID,ID` (loot only these flats), `--trace`, and the gifts `--scrap --fuses --notes --power --unarmed --heirloom` (the first hammer is Lv3, so the lobby door has something to offer).
+Flags: `--loot=none|need|all`, `--avoid-breach`, `--god`, `--elevator`, `--rest`, `--balcony`, `--start-run=N --start-floor=N`, `--apt=ID,ID` (loot only these flats; the SINGULAR - an unknown flag such as `--apts=` prints `[WARN] unknown flag` since round 53f, it used to be ignored and the bot walked every flat), `--trace`, and the gifts `--scrap --fuses --notes --power --unarmed --heirloom` (the first hammer is Lv3, so the lobby door has something to offer).
 Output per run: `<name>.md` (the report), `.json` (everything, for the summary), `.log` (the run + the engine log). The summary's `anomalies` table is the thing to read first; `[stall]` lines in a log are the per-frame trace of a stall.
 
 ## Round 45 — the same sweep after the owner's floor-29 playtest (36 playthroughs, tables in `docs/bot_runs/round45_sweep.md`)

@@ -62,8 +62,8 @@ and its light under 125 %.
   passes under one that hangs high. When the Death strip ends its mark — a scorch on the floor and a hairline of dim light (`Dead_Dead`) — fades in under it, drawn `CorpseDepth.DROP` 4 px low like every body (the flyer rewrites its sprite's place every frame, so `_apply_height` carries the drop itself once it is down: without it a re-laid mark sat 4 px
   lower than the one that fell); the kill is recorded as the `"flyer"` kind (`corpse_kind`), so `CorpseSprite` lays that mark again, unshaded, where it lay.
 - **REDUCE FLASHING** (`SettingsManager.reduce_flashing`, the check box in the settings menu, saved): its colours go round 2.5 x slower, the burst of its death is capped at 0.6 x, and the slash's standing crackle runs at half speed (the lifetime
-  is the same). Either way the LIGHT only ramps (its colour never steps); what crackles frame to frame is the small drawing at its own rate (Idle 6 fps, Walk 9 fps x the surge, ~16 at the top). No flash rate has been
-  measured against any guideline.
+  is the same). Either way the LIGHT only ramps (its colour never steps); what crackles frame to frame is the small drawing at its own rate (Idle 6 fps, Walk 9 fps x the surge, ~16 at the top). Round 53f measured it against the WCAG
+  2.3.1 flash guideline (`docs/FLASHING.md`): the Seam sits AT the limit (3 flashes in a second) with the option off or on, and its flicker is its own sprite strips, which the option does not touch.
 - **Where**: corridors only. `WorldState.enemy_type_for` turns `FLYER_SHARE` (0.4) of the crawler slots into `zombie_flyer` (seeded, so a pan backdrop and its live commit agree). Breach rooms,
   revenants and the like still lay blobs (`room.gd` maps `crawler`).
 - **Looked at for CLAUDE.md rule 10** (round 50u: 1x contact sheets of EVERY frame of Idle / Walk / Attack / Hit / Death / Dead_Dead and of the slash's Form / Slash / Fade, then 3x of Idle 0, Attack 2 and 4, Death 3 and Hit 2): the mass is a

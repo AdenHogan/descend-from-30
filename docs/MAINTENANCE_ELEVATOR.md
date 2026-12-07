@@ -155,7 +155,7 @@ Before: a flat grey cabinet with a black panel, and three flat colour bars (Poly
 | a room built already powered | live straight away: no burst, no surge, no bell |
 
 **REDUCE FLASHING** (`SettingsManager.reduce_flashing`) calms all of it: no white flash, the cool flare a third as strong and not strobing, the warm light steady, at most 3 bolts at once, strikes half as often and
-longer-lived. Sounds (`tools/gen_fuse_audio.py`: `fuse_seat`, `fuse_surge`, `fuse_crackle_0..2`, `fuse_hum`, a 2 s loop that meets itself) are procedural, CC0, mono 22 050 Hz, held to `tools/audio_audit.py`. They have been measured,
+longer-lived. (Round 53f measured it against the WCAG 2.3.1 flash guideline, `docs/FLASHING.md`: in a lit room the box's DEFAULT goes one flash over - three seat flashes and the surge are four events in about half a second - and with the option on it is none.) Sounds (`tools/gen_fuse_audio.py`: `fuse_seat`, `fuse_surge`, `fuse_crackle_0..2`, `fuse_hum`, a 2 s loop that meets itself) are procedural, CC0, mono 22 050 Hz, held to `tools/audio_audit.py`. They have been measured,
 NOT HEARD by the owner. `room.gd` keeps the three flat slot rects only as a fallback for a build without the generated files (`_add_fuse_slots`).
 
 Tests: `tests/fuse_box_test.tscn` (82 checks: the JSON against the baked art pixel-for-pixel on the lamps, every state, nothing crackling on stand-by, bolts and sparks inside the recess, the power-on's order, the bell once,
