@@ -10,8 +10,9 @@
 # Why these settings (each one was measured, not assumed):
 #   - seed 8: with the story rule off, `WorldState.run_cast()` casts Joe (blond_man) first for seeds 8 11 16 17 19 20 22 24 31 32 33 34 38 47 54 58 (found by
 #     scanning seeds on Godot 4.6; if an engine change moves them, look at the first frame: any other character is the wrong seed).
-#   - god mode (`ws:god_mode:1`): Joe does not flinch. A hit swaps him for the colour-block placeholder rig (a red silhouette, then the multicoloured figure) because
-#     only his standing pose is drawn - no good for a show-off GIF. Set GOD=0 to see the hit reaction instead.
+#   - god mode (`ws:god_mode:1`): Joe does not flinch. A hit plays his `hurt` animation, which has no hand-drawn version yet (`scripts/hand_drawn_overlay.gd` draws only
+#     the animations its SpriteFrames holds, today the idle), so the project's temporary template figure shows instead (a red flash, then the multicoloured figure) -
+#     no good for a show-off GIF. Set GOD=0 to see the hit reaction instead.
 #   - the DX per kind keeps the whole creature inside the 720 px window (the Bulb is a rooted wall about 160 px wide; the Chimera and the Pod attack from range).
 #   - the frame count is the arrival plus two or three attacks (the Seam shrieks every 24 captured frames; the Bloated is a slow crawler).
 set -u
