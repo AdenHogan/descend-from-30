@@ -99,7 +99,7 @@ static func attach(player: Node, main_sprite: AnimatedSprite2D, frames: SpriteFr
 	return o
 
 
-## The ground speed an animation's drawn feet are right for (px/s), or 0.0 for one that plays at its own rate (written onto the SpriteFrames by `_add_walk`).
+## The ground speed an animation's drawn feet are right for (px/s), or 0.0 for one that plays at its own rate (written onto the SpriteFrames by `_add_gait`).
 func _design_speed(anim: StringName) -> float:
 	if sprite_frames == null or not sprite_frames.has_meta("design_speed"):          # (has_meta first: get_meta with a null default prints an error for every missing key)
 		return 0.0
