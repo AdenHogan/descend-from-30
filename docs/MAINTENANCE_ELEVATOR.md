@@ -165,12 +165,17 @@ the flat slots back, a powered room replaying its burst, the room not ringing th
 
 ## Open questions
 
-- **Which floors get a maintenance room** — literally every 3rd (3, 6, 9, …)?
-  And how does that interact with the merchant floors (25/20/15/10/5) and the
-  30-floor descent?
-- **Fuse sources** — where do fuses spawn (scavenge weight, charred rooms,
-  zombies)? Rarity tuned so a ride every ~5 floors is achievable but not free.
-- **Elevator ride bounds** — what happens near the top/bottom (floor 30 / lobby)
-  if a 5-floor jump would overshoot? Clamp to the end, or disallow.
-- **The interior NPC beat** — optional flavour now, or a hook for a future NPC
-  system? (Keep it a simple optional line for v1.)
+*Answered by the build (checked against the code, 2026-12-07):*
+
+- **Which floors get a maintenance room** — every 3rd floor from 3 to 27 (`WorldState.is_maintenance_floor`: `floor % 3 == 0 and 3 <= floor <= 27`).
+  Floor 15 is also a merchant floor (`MERCHANT_FLOORS` 25/20/15/10/5): both exist there, the staff door at x 929 and the merchant's lift at x 1029.5, and where
+  their reaches overlap the nearer one answers the press (`floor15_test`).
+- **Elevator ride bounds** — clamped, never disallowed: the jump is 5 floors and lands on the last reachable floor ([1, 29], `elevator_destination`); near
+  an end the offered direction shows "already near the top/bottom" and does nothing.
+
+*Still open:*
+
+- **Fuse sources** — where else do fuses spawn (scavenge weight, charred rooms, the dead)? Today the maintenance-room anchors are the main faucet (about 30 % of
+  their loot table); rarity is not tuned or measured so that a ride every ~5 floors is achievable but not free (the owner's balance call).
+- **The interior NPC beat** — optional flavour now, or a hook for a future NPC system? (Not built: the car is empty; only the merchant's one-off "you rode MY
+  elevator?" line exists.)

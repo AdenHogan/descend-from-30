@@ -193,7 +193,7 @@ corridor (tinted reddish so it reads as elite). Rare; more common on low floors.
 (Reconciled with the build 2026-10-10 — see `GAME_DESIGN_DOC.md` "Outstanding work" for the full list.)
 
 - Storied/quest rooms are not reserved from the reshuffle yet (no general quest system).
-- The five enemy types exist, but all still share one placeholder rig — no distinct silhouettes yet (art task).
+- *(Fixed since: all seven creature kinds are distinct, wired and drawn in-house - the Servant, the Deep, the Bloated, the Seam, the Chimera, the Pod, the Bulb. Still in-house art, not an artist's.)*
 - No distinct boss silhouette or behaviour; a corridor boss is a tougher Big Zombie.
 - (Built since this list was written, so no longer "not done": real 2D lighting with a near-black night, the
   Crawler / Long Arm / Spitter types, the descent boon / Descent Valour, and player-corpse recovery.)

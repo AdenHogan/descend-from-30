@@ -196,7 +196,7 @@ The original GDD described one zombie and "other types introduced later". Now:
   **revenants** (a killed resident returns stronger in later runs), **stairwell enemies** (one population per staircase;
   rise head-first from the shaft), **followers** (the *same node* chases you across floors, and reaches you 4-8 s after you arrive - round 50m).
 - Enemies fight on their own **plane** (floor vs. balcony), burn, remember their state across re-entry, and shuffle
-  audibly. Placeholder art — all five share one rig (see Outstanding).
+  audibly. All seven kinds are distinct, wired and drawn in-house (rounds 50s-51f: the Servant, Deep, Bloated, Seam, Chimera, Pod and Bulb - `ENEMY_MOVEMENT.md`); an artist's pass would replace the drawings.
 
 ## 7. The world
 
@@ -398,8 +398,7 @@ the quest stories themselves and their later stages). The quest **mechanics** be
 
 ### B. Art still placeholder or missing (see `ART_REQUIREMENTS.md`)
 Player rig and animations (scavenge, listen/cup-ear, door knock, **kneel/open pack**, balcony lash — all stand-ins);
-the standard zombie rig and **distinct silhouettes** for Crawler / Long Arm / Spitter (all five share one rig today) and
-the Big/boss; the **merchant** and **resident** bodies (reuse the player/homeless sheets); the **game logo** (an in-house one is BUILT — `assets/logo/`, `docs/logo/README.md` — wired into the title screen in rounds 48e / 48g (the left column over a live hallway inside the building), not yet the opening's title / project icon; the studio credit lockup is not drawn); the three
+the creatures' final art (all seven kinds are distinct and drawn in-house since rounds 50s-51f, so this is now an artist's pass, not a missing piece); the **merchant** and **resident** bodies (reuse the player/homeless sheets); the **game logo** (an in-house one is BUILT — `assets/logo/`, `docs/logo/README.md` — wired into the title screen in rounds 48e / 48g (the left column over a live hallway inside the building) and, since round 48n, the opening's title (two layers); whether the project icon uses it was not checked; the studio credit lockup is not drawn); the three
 **escape stills** (`assets/escape/escape_<time>.png` — the slot exists, nothing in it); a cat; the maintenance **bench**
 art; the extra survivors the art brief anticipates (up to ~8, now 4); per-section **grotesque** environment + enemy art;
 final fire/FX (impact puffs, muzzle flash). All in-house art (rooms, corridors, icons, openings, fire, wall paper) was

@@ -64,7 +64,7 @@ customers, resulting in an ever-changing storefront selection.
 - One screen, two tabs: SHOP and UPGRADES
 - Upgrades tab shows current pair, or owned list once resolved
 - Buy with confirm
-- Selling player items to merchant: OUT of scope v1
+- Selling player items to merchant: OUT of scope v1 *(built since: `WorldState.sell_item` / `sell_blocker` / `sell_price_of`, the shop's sell side; text left as the v1 scope)*
 
 ## Shop Stock
 
@@ -214,7 +214,7 @@ customers, resulting in an ever-changing storefront selection.
    lesson). Upgrades + wallet-unlock live in cross-run persistence block
    (survives death/new-run reset); Bank Notes balance is per-run state
 
-Out of scope v1: selling to merchant, merchant dialogue trees, upgrade
+Out of scope v1: selling to merchant *(built since, see above)*, merchant dialogue trees, upgrade
 respec, money caps.
 
 ## Game Design Doc Conflicts to Reconcile (older GDD text this supersedes)

@@ -135,7 +135,7 @@ So:
   finds nobody, they are flat against the left of the wall, and the press takes them through the doorway to get there. With nobody about, the side they are on.
 - **A side is only used if its corner is bare**: 29 px from the wall with nothing standing in it, read off the room's own furniture (a planned room's wall / front / floor
   pieces; a baked room's clear-floor skyline plus what its story laid there). If the side that would hide them is not bare the doorway offers **nothing** — the other side is
-  in plain view of what is coming. At the front door there is only the inside: with one of the dead already in the flat it offers nothing.
+  in plain view of what is coming. At the front door there is only the inside: with one of the dead already in the flat it offers nothing. The front door's place stands 25 px clear of the flat's exit trigger (`stealth_test._test_front_door_hide`, round 53e), so hiding there never walks the player out.
 - **A quiet prompt**: `[E] Hide`, two words, and only when they have all but stopped beside the doorway **and** hiding is on their mind — crouched, or one of the dead up and
   within 420 px (`Stealth.wants_hiding`). Walking through a doorway shows nothing.
 
