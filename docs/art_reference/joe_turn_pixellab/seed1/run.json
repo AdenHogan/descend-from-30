@@ -1,0 +1,19 @@
+{
+ "endpoint": "/generate-8-rotations-v3",
+ "job": "e8537e08-880e-4e5d-a081-b341de3929c6",
+ "params": {
+  "first_frame": "<image>",
+  "first_frame_direction": "south-east",
+  "description": "a young man with swept blond hair, an olive-green field jacket over a brown knitted jumper with a row of buttons, blue jeans and black boots, arms at his sides; pixel art character for a side-scroller",
+  "no_background": true,
+  "seed": 1,
+  "direction_images": "<images: south-west>",
+  "view": "side"
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "generations_before": 40.0,
+ "generations_after": 39.0
+}

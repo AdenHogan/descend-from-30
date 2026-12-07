@@ -1,63 +1,85 @@
-# Pixel Lab (AI pixel-art service) — how to connect, and what it can do for Joe
+# Pixel Lab (AI pixel-art service) — connected; Joe's 360 turn run; what is next
 
-**RESEARCH, 2026-12-07 — nothing has been called yet (no token).** The owner asked how to connect Pixel Lab because Joe's walk
-"has been a problem" (`docs/HANDOFF.md` item 1, option (c)). Everything marked SPEC was read straight from Pixel Lab's own
-public files on 2026-12-07 (`https://api.pixellab.ai/v2/openapi.json`, 149 paths, version "dev"; `https://api.pixellab.ai/v2/llms.txt`);
-everything marked WEB came from their web pages through a fetch agent and was not re-checked. Plan names and prices are NOT known
-(their pricing page returned 404). Re-read the spec before relying on a number: it is generated from the live API.
+**STATUS 2026-12-07: CONNECTED and USED.** The owner's order of work: (1) a full **360 turn** of the first player character — the BACK matters (moving
+towards balconies and staircases for transitions), the sides are what he moves along; (2) ONLY THEN movement animations built from the turned model
+("no rotate means no sprite to actually move"). The hand-made walk frames 1-3 are **set aside** by the owner ("forget the work you previously did"):
+`tools/art/joe_walk_frames.json` stays on disk, unused.
 
-## Connecting
+SPEC = read from Pixel Lab's own public files on 2026-12-07 (`https://api.pixellab.ai/v2/openapi.json`, 149 paths, version "dev"; `/v2/llms.txt`);
+MEASURED = seen in a real call that day; WEB = their web pages through a fetch agent, not re-checked. Plan names and prices are NOT known (their pricing
+page returned 404): the owner is on the FREE trial (40 generations, $0 credit) and will subscribe if the results are good.
 
-One API token (created at `https://www.pixellab.ai/account`) works for both routes (SPEC, `llms.txt`):
+## Connection (set up)
 
-1. **REST** — `https://api.pixellab.ai/v2`, header `Authorization: Bearer <token>`. Most generation calls are ASYNC: they answer
-   `202` with a `background_job_id`; poll `GET /v2/background-jobs/{id}` every 5-10 s until `status == completed` (frames in
-   `last_response`). `GET /v2/balance` answers at once. Images travel as base64. Errors: `401` bad token, `402` no credit, `422`
-   bad request, `429` too many concurrent jobs. Official clients: `pip install pixellab` (Python), a JS/TS one.
-2. **Hosted MCP** (tools made for agents) — `claude mcp add pixellab https://api.pixellab.ai/mcp -t http -H "Authorization: Bearer <token>"`
-   (WEB: "over 120 tools"; setup page `https://www.pixellab.ai/mcp`, tool guide `https://api.pixellab.ai/mcp/docs`, unread). **A
-   `claude mcp add` run on the owner's own computer does not reach a cloud session.**
+- ONE API token works for REST and the hosted MCP (`https://www.pixellab.ai/account`). The owner saved it on Claude's secure card (`request_credential`) as a
+  NETWORK SECRET for host `api.pixellab.ai` on their personal "Default" cloud environment: the session's proxy adds it to requests for that host, so **our
+  code sends no Authorization header** and the token is in no file, no commit, no environment variable. (If a token is ever pasted into a chat, regenerate it.)
+  MEASURED: `GET /v2/balance` answers `{credits: {usd: 0.0}, subscription: {type: generations, status: trial, plan: null, generations: 40, total: 40}}`.
+- `tools/pixellab/pixellab_client.py` — a standard-library client: `balance`, `job <id>`, `submit` / `wait` for the async jobs, `to_b64` / `from_b64`
+  (Pillow). On a machine of your own, `export PIXELLAB_TOKEN=...` and the same code works.
+- The hosted MCP (`claude mcp add pixellab https://api.pixellab.ai/mcp -t http -H "Authorization: Bearer <token>"`, WEB: 120+ tools) is only for Claude Code
+  on the owner's own computer; it does NOT reach a cloud session, and the REST client does everything we need.
+- REST basics (SPEC): base `https://api.pixellab.ai/v2`; an async call answers with a `background_job_id` and `usage` (the generations charged); poll
+  `GET /v2/background-jobs/{id}` until `status == completed` (frames in `last_response`); images are
+  `{"type": "base64", "base64": "<raw base64 PNG>", "format": "png"}`; errors: 401 bad token, 402 no credit, 422 bad request, 429 too many concurrent jobs.
 
-**In a cloud session use REST with the token kept as a NETWORK SECRET**: the owner types it into the secure card the
-`request_credential` tool raises (host `api.pixellab.ai`, bearer) — it is never pasted into chat and never in the repo; the
-session's proxy adds it to requests for that host, so our client sends a dummy `Bearer x`. The secret lives on the cloud
-ENVIRONMENT (today the personal "Default", shared by all the owner's sessions; a repository-only environment is the tidier home —
-their call). No restart or MCP is needed. Never commit a token, never put one in a script or an env file.
+## The 360 turn (what was run) — `tools/pixellab/joe_turnaround.py`
 
-## What each endpoint can do for Joe (SPEC)
+`POST /v2/generate-8-rotations-v3` (SPEC: a reference frame up to 256 x 256; `first_frame_direction`; `direction_images` = sprites you already drew, returned
+EXACTLY as sent; `view` is only used with them; the frames come back clockwise from the first direction in the cycle south, south-east, east, north-east,
+north, north-west, west, south-west). Pixel Lab's own Rotate page (the owner's screenshot): canvas 16 / 32 / 64 / 128, "the smallest that still fits"; to
+improve a result, generate a few, pick the easiest to fix, do very rough manual fixes, feed them back.
+
+The script sends the AGREED standing Joe (`assets/players/joe_v2/native_right.png`, 18 x 46, the game's right-facing 3/4 view = `south-east`) centred on a
+64 x 64 transparent canvas (feet 6 rows above the canvas floor), plus his MIRROR as `south-west` (the engine already flips Joe for left; it also lets us name
+the camera: `view = side`, the side-scroller), a one-line description of his clothes, `no_background` and a seed. **A DRY RUN by default; `--go` spends.**
+`--from-response` rebuilds every file from a saved response and spends nothing. The raw response is saved BEFORE any processing.
+
+MEASURED (four runs, seeds 1-4, 2026-12-07):
+
+- **Cost: 1 generation per run** (the trial went 40 -> 36 after the four), **88-92 s** each, 8 frames of 64 x 64.
+- The two sprites sent (SE, SW) came back **pixel-identical** (4096 of 4096) in every run.
+- **Every generated pixel was already one of Joe's 20 palette colours** (100 % in every view): the palette snap changes nothing (the script still snaps).
+- The figures are 46-48 px tall (a hair tuft adds 1-2) and the feet row differs by 1 px between views, so the frames are cropped and FEET-ALIGNED on one
+  canvas afterwards (20 x 49 in the first run).
+- Belt-buckle (gold) pixels on the BACK views NE / N / NW: seed 1: 6 / 7 / 5; seed 2: 7 / 7 / 6; seed 3: its gold is hair highlight (67 / 12 / 68), not a
+  buckle; **seed 4: 0 / 0 / 0**. The agreed front has 2.
+- The candidates: `docs/art_reference/joe_turn_pixellab/compare_seeds.png` (a row per seed, then a MIX); each `seedN/` holds `response.json` (the paid
+  output), `run.json` and `sheet_snapped.png`. Rebuild the frames: `python3 tools/pixellab/joe_turnaround.py --out DIR --from-response
+  docs/art_reference/joe_turn_pixellab/seedN/response.json`. **Seed 1:** the most faithful front and sides (buttons, open jacket), a PLAIN back with a buckle.
+  **Seed 2:** oddly angled arms on NE / NW, a big hair dome. **Seed 3:** arms flared away from the body in front view, very thin profiles. **Seed 4:** a dark
+  horizontal line across the upper back, no buckle, back hair a darker tan, natural profiles, a wider face in front. The bottom row of the sheet is a MIX
+  (S, E, W from seed 1; NE, N, NW from seed 4), which reads as one character.
+
+Still wrong in every candidate (to fix by hand, then re-run): the back of the jacket is a large, almost flat olive area (the rule: no flat drawings); a stray
+hair pixel on top of seed 1's S and N views; the E / W legs (two boots overlapping) and the pelvis position are unchecked against a walk.
+
+## Next (mine, in the owner's order)
+
+1. The owner picks a base (seed 1, seed 4 or the MIX). 2. A rough fix pass on it (back detail, no buckle on the back, the stray pixel, ONE height and ONE feet
+row). 3. Feed the fixed S and N back (up to 6 sprites can be given) as `direction_images` so the in-between views are redrawn to match, at 1 generation a run.
+4. Store the final eight as stills (`assets/players/joe_v2/turn/` once approved: S / N for balconies and stairs, SE / E for walking), the pelvis column fixed
+for the walk. 5. ONLY THEN the movement animation per direction (below).
+
+## Endpoints worth knowing for the animation step (SPEC; none run yet)
 
 | Endpoint | What it does | Limits / cost |
 | --- | --- | --- |
-| `POST /interpolation-v2` | **The in-betweens of two keyframes** ("walking forward" is one of its own examples) — the passing pose between two accepted frames. The two keyframes are not returned | frames 16-128 px; **14 in-betweens when the longer side is <= 64 px** (2 above); pad the frames yourself, nothing is padded for the motion; a smaller keyframe is centred; **10 generations (about $0.08) up to 128 px; a failed job costs nothing** |
 | `POST /animate-with-skeleton-v3` (beta) | A whole clip from ONE first frame plus a skeleton per frame (18 humanoid joints, x / y as 0-1 fractions) — we can SPECIFY the pose; `POST /estimate-skeleton` derives joints from an image | first frame up to 256 x 256; 3-15 frames; 3 frames = 2 generations, 8 = 3, 15 = 4; 2-3 min |
 | `POST /animate-with-text-v3` | A clip from a first frame and a sentence | 4-16 frames; width x height x frames <= 524,288; the guide says 8 frames for a walk |
 | `POST /animate-pixminimax` | Text animation, 4-40 frames | 64 x 64 at 8 frames = 1 generation |
-| `POST /reduce-colors` | Snaps SEVERAL frames onto ONE shared palette (`palette_image` = the game's own colours) so frames stop drifting apart | total <= 512 x 512 px of frames |
-| `/resize`, `/correct-pixelart`, `/unzoom`, `/remove-background` | Clean-up | resize 16-200 px, 1 generation (about $0.01) |
-| `/create-character-*`, `/animate-character`, `/rotate`, `/generate-8-rotations-v3` | Their character pipeline: 4 / 8 directions, template animations | not a fit for a hand-drawn 18 x 46 sprite without a re-draw |
+| `POST /interpolation-v2` | The in-betweens of two keyframes ("walking forward" is its own example) | 14 in-betweens when the longer side <= 64 px; 10 generations (about $0.08); a failed job costs nothing |
+| `POST /reduce-colors` | Snaps SEVERAL frames onto ONE shared palette (`palette_image` = the game's colours) | total <= 512 x 512 px of frames |
+| `POST /rotate` | The older single-direction rotate (sync, 16-128 px, from / to direction and view) | not used: v3 does all eight and keeps our sprites fixed |
+| `/resize`, `/correct-pixelart`, `/unzoom`, `/remove-background` | Clean-up | resize 16-200 px, 1 generation |
+| `/create-character-*`, `/animate-character` | Their character pipeline (4 / 8 directions, template animations) | not a fit for a hand-drawn sprite without a re-draw |
 
-## What to expect (honest)
+## Honest notes
 
-- Joe is **18 x 46 px** a frame; the models want 16-128 px canvases and work best near 64. Joe goes on ONE shared canvas (e.g. 48 x 64,
-  feet on the same row in every keyframe) at native scale, and what comes back is cropped to 18 x 46, snapped to Joe's real palette
-  (`reduce-colors` with the accepted frames as `palette_image`, or our own snap) and feet-aligned to the one feet baseline by our own script.
-- **Style drift and hand clean-up are expected** — the output is a candidate to judge NEXT TO the accepted frames and the template
-  (the owner's rule: never judge against the previous go), not a finished frame. Joe's agreed design (belt, seat, crotch, jacket) must not drift.
+- Joe is **18 x 46 px**; the models want 16-128 px canvases, so he sits on one shared canvas at native scale and what comes back is cropped and feet-aligned by
+  our own script. Style drift is the risk for the ANIMATIONS (the turn kept his palette exactly); judge every candidate NEXT TO the agreed Joe.
 - **Steam's AI-content disclosure** applies to anything generated and kept — the owner decides before it ships.
-- WEB, ToS "Last Updated 2026-10-30": the user owns the outputs and may use them commercially; no training other models on them;
-  programmatic use only through the official API. The ToS also points at an Open RAIL-M licence (text unread).
+- WEB, ToS "Last Updated 2026-10-30": the user owns the outputs and may use them commercially; no training other models on them; programmatic use only
+  through the official API. The ToS also points at an Open RAIL-M licence (text unread).
 - The owner's context rules hold for anything it draws (`CLAUDE.md` "Context"): no flat drawings, British English, no authority / cause.
-
-## First experiment (when a token is in place and the owner says go)
-
-1. `GET /v2/balance` (free) — confirm the token and see the credit / generations.
-2. ONE `interpolation-v2` call (about $0.08): the two accepted keyframes either side of the gap, padded onto a common canvas, action
-   "walking forward" — then pick the best two of the 14 in-betweens for frames 3-4 (frames 7-8 mirror them), snap, align, and show a
-   contact sheet at 1x and 4x next to frames 1-2 and the template. Only then decide whether to spend more (ask before any batch).
-3. If the in-betweens will not hold Joe, the second try is `animate-with-skeleton-v3` with a skeleton we compute for the passing pose.
-4. Record the result here (style drift, what needed hand work, the cost per usable frame).
-
-## Not done / not known
-
-- No call has been made: every limit above is from the spec text, none is measured. The skeleton-v3 and interpolation response shapes
-  (`last_response`) must be read off a real call. Plan names / prices unknown. The MCP tool guide (`/mcp/docs`) is unread.
+- Not known: plan names and prices; the response shapes of the animation endpoints (read them off a real call); the MCP tool guide (`/mcp/docs`) is unread.
