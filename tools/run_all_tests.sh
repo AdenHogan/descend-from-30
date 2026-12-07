@@ -167,6 +167,15 @@ else
 	echo "FAIL   joe walks — run: python3 tools/pixellab/walk_assemble.py"; head -6 "$LOG_DIR/_joewalk.log"
 	bad=$((bad + 1))
 fi
+# JOE'S PIXEL LAB CLIPS (round 53h, owner 2026-12-07): assets/players/joe_v2/clip_*.png (moving up, searching, crouching, the dying walk, hurt, the pack, the fall) / clips.json / clips_preview.png are exactly what
+# tools/pixellab/anim_assemble.py builds from the saved paid responses in docs/art_reference/joe_anims_pixellab (it never calls the service); it also runs the ON-MODEL GATE (a clip that drifts off Joe's palette or
+# lightness is refused: Pixel Lab's template mode did, "they look like fake versions", so only the stored-character PixMiniMax clips are accepted), its self-test, and a check for a strip nobody builds.
+if python3 tools/pixellab/anim_assemble.py --check >"$LOG_DIR/_joeclips.log" 2>&1; then
+	echo "ok     joe clips ($(tail -1 "$LOG_DIR/_joeclips.log" | sed 's/^JOE CLIPS: //'))"
+else
+	echo "FAIL   joe clips — run: python3 tools/pixellab/anim_assemble.py (a clip must stay on Joe's palette and lightness; see docs/PIXELLAB.md round 53h)"; head -8 "$LOG_DIR/_joeclips.log"
+	bad=$((bad + 1))
+fi
 # Every sound must stay clean (owner round 46: "a lot of what feels like static and noise in the audio"): no hiss / fizz above the budgets in
 # tools/audio_audit.py, no clipping or DC offset, no tick at a loop's join, no music that is all sub. Decodes every file in assets/audio.
 if python3 tools/audio_audit.py --check >"$LOG_DIR/_audio.log" 2>&1; then

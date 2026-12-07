@@ -24,6 +24,9 @@ static var hand_drawn_joe: bool = true
 ## HandDrawnOverlay.set_gait / set_walk switch a live player.
 static var joe_walk: String = "se2"
 static var joe_run: String = "se"
+## JOE'S OTHER MOVES (assets/players/joe_v2/clips.json, built by tools/pixellab/anim_assemble.py from Pixel Lab's PixMiniMax clips of the stored character; owner 2026-12-07: moving up, searching, hurt, dying,
+## death, dead on the floor, crouching down, crouch searching, the pack): ON by default. Off = the template's own for all of them (THE WAY BACK is this one line).
+static var joe_clips: bool = true
 static func key_for(character: String) -> String:
 	return String(KEYS.get(character, ""))
 
@@ -32,7 +35,7 @@ static func key_for(character: String) -> String:
 static func apply(player: Node, spr: AnimatedSprite2D, character: String) -> bool:
 	var key := key_for(character)
 	if hand_drawn_joe and not use_character_art and key == "joe":
-		HandDrawnOverlay.attach(player, spr, HandDrawnOverlay.joe_frames(joe_walk, joe_run))      # Joe's hand-drawn idle, his Pixel Lab walk and run (unless switched off) over the template
+		HandDrawnOverlay.attach(player, spr, HandDrawnOverlay.joe_frames(joe_walk, joe_run, joe_clips))      # Joe's hand-drawn idle, his Pixel Lab walk and run (unless switched off) over the template
 	if not use_character_art:
 		return false                                                              # every character keeps the original temporary sprite
 	if key == "" or spr == null or not ResourceLoader.exists(DIR + key + "_frames.tres") or not FileAccess.file_exists(DIR + "players.json"):
@@ -93,6 +96,37 @@ static func has(spr: AnimatedSprite2D, anim: String) -> bool:
 static func stairs_anim(spr: AnimatedSprite2D, mode: String) -> String:
 	var n := "stairs_" + mode
 	return n if has(spr, n) else "walk"
+
+
+## MOVING UP (owner 2026-12-07: "when moving toward apartment doors, into upper planes or balconies, or the stairwell, Joe should have the N or NE/NW rotation and movement"): which of Joe's drawings a scripted move
+## that goes up the screen is shown with, by its angle off the lane - straight up (60 degrees and more) is his back view, 20-60 his back three-quarter (the sprite's flip turns it for the left), anything flatter, or
+## any move that is not UP, is "" (the ordinary walk plays). The poses are clips of assets/players/joe_v2/clips.json (hand_drawn_overlay.gd `set_pose`).
+const UP_STRAIGHT_DEG := 60.0
+const UP_DIAG_DEG := 20.0
+
+
+static func up_pose(d: Vector2) -> String:
+	if d.y >= -0.5:
+		return ""
+	var a: float = atan2(-d.y, absf(d.x))
+	if a >= deg_to_rad(UP_STRAIGHT_DEG):
+		return "walk_up"
+	if a >= deg_to_rad(UP_DIAG_DEG):
+		return "walk_up_diag"
+	return ""
+
+
+## Ask the hand-drawn overlay beside `node` (the player, or the player's own sprite) for a pose from outside the player script (the stair pan owns the body for a flight); "" clears it. False when there is no overlay.
+static func set_pose(node: Node, name: String, ttl: float = 0.5) -> bool:
+	if node == null or not is_instance_valid(node):
+		return false
+	var o = node.get_node_or_null("HandDrawnOverlay")
+	if o == null and node.get_parent() != null:
+		o = node.get_parent().get_node_or_null("HandDrawnOverlay")
+	if o == null:
+		return false
+	o.set_pose(StringName(name), ttl)
+	return true
 
 
 ## The weapon-held animation for a melee weapon type and a state ("idle" / "walk" / "run"): its own (hold_<type>_<state>), else the old shared katana_* one.

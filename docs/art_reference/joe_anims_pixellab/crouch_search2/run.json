@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "335a8a39-862f-432c-8bbb-031c98c06e77",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 2,
+  "action_description": "crouched low on bent knees with the back straight and the head held up, one hand reaching forward and down to the floor, rummaging with small repeated hand movements",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "5c3d18f8-77bd-4cbf-b35a-d060524f0653"
+}

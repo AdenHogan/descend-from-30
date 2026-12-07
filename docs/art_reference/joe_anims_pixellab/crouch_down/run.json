@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "0f5a9e82-2051-452c-9da5-088c85406955",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "crouching down from standing: bending the knees and lowering the body smoothly into a low crouch, hands coming forward for balance, ending fully crouched and still",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "8b75cc91-f5b1-499c-804a-4d08232760a5"
+}

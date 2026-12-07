@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "a9657299-df39-4f12-aaf1-5af47f2b8a65",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "hunched over, one hand pressed against the stomach, the other arm hanging, swaying slightly from side to side, breathing heavily, standing in place",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "153a2745-f632-45f0-b31d-48cbe733b777"
+}

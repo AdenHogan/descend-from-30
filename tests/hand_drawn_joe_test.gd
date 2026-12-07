@@ -4,6 +4,12 @@ extends Node
 # (owner 2026-12-07: "If I can walk around and test this, it would be huge"). Run: godot --headless res://tests/hand_drawn_joe_test.tscn
 
 var failures: int = 0
+var _clips_n: int = 0                      # how many clips assets/players/joe_v2/clips.json has (the overlay carries them all beside the idle, the walk and the run)
+
+# Joe's clips (owner 2026-12-07), by the name the overlay plays them under: a template animation's own name, or a POSE the player script asks for. The list is the contract: clips.json must have exactly these.
+const CLIP_KEYS := ["walk_up", "walk_up_diag", "grab", "dying_idle", "dying_walk", "crouch_down", "crouch_idle", "crouch_grab", "pack_kneel", "pack_open", "crouch_walk", "hurt", "death"]
+# the ones drawn upright (or walking), whose upper body is centred on the hip column so the flip turns him about himself; the kneeling, crouched and falling ones lean away from it by design
+const UPRIGHT_CLIPS := ["walk_up", "walk_up_diag", "grab", "dying_idle", "dying_walk", "crouch_walk"]
 
 
 func check(cond: bool, label: String) -> void:
@@ -17,6 +23,8 @@ func check(cond: bool, label: String) -> void:
 func _ready() -> void:
 	print("=== hand-drawn Joe overlay test ===")
 	await get_tree().process_frame
+	var cm = JSON.parse_string(FileAccess.get_file_as_string("res://assets/players/joe_v2/clips.json"))
+	_clips_n = (cm["clips"] as Dictionary).size() if cm is Dictionary and cm.get("clips") is Dictionary else 0
 	PlayerRig.use_character_art = false
 	PlayerRig.hand_drawn_joe = true
 	var player := _make_player()
@@ -34,7 +42,7 @@ func _ready() -> void:
 		check(tex is AtlasTexture and String((tex as AtlasTexture).atlas.resource_path).ends_with("joe_v2/idle.png"), "...cut from assets/players/joe_v2/idle.png")
 		check(is_equal_approx(sf.get_frame_duration("idle", 3), 0.4) and is_equal_approx(sf.get_frame_duration("idle", 0), 1.0), "the blink frame is short")
 		check(PlayerRig.joe_walk == "se2" and PlayerRig.joe_run == "se", "the defaults are the stored-character SE walk (se2) and SE run (se): Joe walks and runs in them as the game starts")
-		check(sf.get_animation_names().size() == 3 and sf.has_animation("walk") and sf.has_animation("run"), "the idle, the walk and the run are hand-drawn (nothing else)")
+		check(sf.has_animation("idle") and sf.has_animation("walk") and sf.has_animation("run") and sf.get_animation_names().size() == 3 + _clips_n, "the idle, the walk, the run and Joe's %d clips are hand-drawn (nothing else)" % _clips_n)
 		# idle: overlay shows, template hidden
 		spr.play("idle")
 		ov._process(0.0)
@@ -52,12 +60,15 @@ func _ready() -> void:
 		spr.flip_h = false
 		spr.modulate = Color(1, 1, 1, 1)
 		await _test_pixellab_gaits(player, spr, ov)
+		await _test_clips(player, spr, ov)
 	# the others have no overlay
 	for c in ["blond_woman", "bald_man", "dark_woman"]:
 		var pl := _make_player()
 		var s3: AnimatedSprite2D = pl.get_node("AnimatedSprite2D")
 		PlayerRig.apply(pl, s3, c)
 		check(pl.get_node_or_null("HandDrawnOverlay") == null and s3.sprite_frames == tmpl_frames, "%s stays on the plain template" % c)
+		pl._set_pose("walk_up")
+		check(pl.get_node_or_null("HandDrawnOverlay") == null and not PlayerRig.set_pose(s3, "walk_up") and pl._overlay_seconds("crouch_down") == 0.0, "%s: asking for one of Joe's poses does nothing (no overlay, no crash, no clip)" % c)
 		pl.free()
 	# off switch
 	PlayerRig.hand_drawn_joe = false
@@ -67,6 +78,7 @@ func _ready() -> void:
 	PlayerRig.hand_drawn_joe = true
 	p4.free()
 	player.free()
+	await _test_pose_wiring()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -106,7 +118,7 @@ func _test_pixellab_gaits(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOver
 		var wf := ov.sprite_frames
 		check(wf.has_animation("idle") and wf.has_animation(anim) and wf.get_frame_count(anim) == n and wf.get_animation_loop(anim) and is_equal_approx(wf.get_animation_speed(anim), float(entry["fps"])),
 				"%s the idle is kept and a looping %d-frame %s is added at its own pace" % [tag, n, anim])
-		check(wf.get_animation_names().size() == 2, "%s ...and nothing else (the other of walk / run is the template's)" % tag)
+		check(wf.get_animation_names().size() == 2 + _clips_n, "%s ...and nothing else but Joe's clips (the other of walk / run is the template's)" % tag)
 		var tex := wf.get_frame_texture(anim, 0)
 		check(tex is AtlasTexture and String((tex as AtlasTexture).atlas.resource_path).ends_with("joe_v2/" + String(entry["file"])), "%s ...cut from %s" % [tag, entry["file"]])
 		var img: Image = (tex as AtlasTexture).atlas.get_image()
@@ -171,16 +183,16 @@ func _test_pixellab_gaits(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOver
 		spr.play("idle")
 		ov._process(0.0)
 		check(ov.animation == "idle" and is_equal_approx(ov.speed_scale, 1.0), "%s back to the idle: its own rate again" % tag)
-		for tmpl in ["gun_walk", "gun_run", "torch_walk", "torch_run", "crouch_walk", "katana_walk", "katana_run"]:
+		for tmpl in ["gun_walk", "gun_run", "torch_walk", "torch_run", "katana_walk", "katana_run"]:          # (the crouch-walk is Joe's own now: _test_clips)
 			if spr.sprite_frames.has_animation(tmpl):
 				spr.play(tmpl)
 				ov._process(0.0)
 				check(not ov.visible and is_equal_approx(spr.self_modulate.a, 1.0), "%s %s is still the template's pose" % [tag, tmpl])
 		player.velocity = Vector2.ZERO
 	# BOTH at once (the defaults), and the ways back
-	check(HandDrawnOverlay.set_gait(player, "se2", "se") and ov.sprite_frames.has_animation("walk") and ov.sprite_frames.has_animation("run") and ov.sprite_frames.get_animation_names().size() == 3, "set_gait(se2, se): idle, walk and run")
+	check(HandDrawnOverlay.set_gait(player, "se2", "se") and ov.sprite_frames.has_animation("walk") and ov.sprite_frames.has_animation("run") and ov.sprite_frames.get_animation_names().size() == 3 + _clips_n, "set_gait(se2, se): idle, walk and run (and the clips)")
 	check(HandDrawnOverlay.set_walk(player, "se") and ov.sprite_frames.has_animation("run"), "set_walk changes the walk and keeps the run PlayerRig.joe_run names")
-	check(HandDrawnOverlay.set_gait(player, "nonsense", "nonsense") and ov.sprite_frames.get_animation_names().size() == 1, "a strip the art does not have adds nothing: the template walks and runs")
+	check(HandDrawnOverlay.set_gait(player, "nonsense", "nonsense") and ov.sprite_frames.get_animation_names().size() == 1 + _clips_n, "a strip the art does not have adds nothing: the template walks and runs")
 	check(HandDrawnOverlay.set_gait(player, "", "") and not ov.sprite_frames.has_animation("walk") and not ov.sprite_frames.has_animation("run"), "set_gait('', '') goes back to the template's walk and run")
 	spr.play("walk")
 	ov._process(0.0)
@@ -200,7 +212,7 @@ func _test_pixellab_gaits(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOver
 	var back := _make_player()
 	PlayerRig.apply(back, back.get_node("AnimatedSprite2D"), "blond_man")
 	var bo: HandDrawnOverlay = back.get_node_or_null("HandDrawnOverlay")
-	check(bo != null and bo.sprite_frames.get_animation_names().size() == 1, "the one-line way back (joe_walk = '', joe_run = ''): a fresh Joe has only the hand-drawn idle")
+	check(bo != null and bo.sprite_frames.get_animation_names().size() == 1 + _clips_n, "the one-line way back for the gaits (joe_walk = '', joe_run = ''): a fresh Joe has only the hand-drawn idle and his clips")
 	back.free()
 	PlayerRig.joe_walk = "se2"
 	PlayerRig.joe_run = "se"
@@ -211,6 +223,375 @@ func _test_pixellab_gaits(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOver
 	dflt.free()
 	HandDrawnOverlay.set_gait(player, PlayerRig.joe_walk, PlayerRig.joe_run)
 	await get_tree().process_frame
+
+
+## The problems of one Joe strip of `n` 108 px cells (an empty list = none): a frame with nothing in it, a figure that touches the edge of its cell (the engine would show it cut), or a frame whose lowest pixel is not on
+## the cell's bottom row (a figure standing, kneeling or lying ON the floor line; one that hovers or sinks is wrong).
+func _strip_problems(img: Image, n: int) -> Array:
+	var out: Array = []
+	if img.get_width() != n * 108 or img.get_height() != 108:
+		return ["the strip is %d x %d, not %d cells of 108" % [img.get_width(), img.get_height(), n]]
+	for i in range(n):
+		var r: Rect2i = img.get_region(Rect2i(i * 108, 0, 108, 108)).get_used_rect()
+		if r.size.x == 0 or r.size.y == 0:
+			out.append("frame %d is empty" % i)
+			continue
+		if r.position.x <= 0 or r.position.x + r.size.x >= 108 or r.position.y <= 0:
+			out.append("frame %d touches the edge of its cell (x %d..%d, top %d)" % [i, r.position.x, r.position.x + r.size.x - 1, r.position.y])
+		var lowest: int = r.position.y + r.size.y - 1
+		if lowest != 107:
+			out.append("frame %d's lowest row is %d, not the floor row 107" % [i, lowest])
+	return out
+
+
+## How far (px) the middle of the UPPER body (the top 60 % of the figure) is from the hip column (54), worst over the frames: the flip turns the figure about that column.
+func _worst_centre(img: Image, n: int) -> float:
+	var worst := 0.0
+	for i in range(n):
+		var cell: Image = img.get_region(Rect2i(i * 108, 0, 108, 108))
+		var r: Rect2i = cell.get_used_rect()
+		var upper_to: int = r.position.y + int(float(r.size.y - 1) * 0.6)
+		var up: Rect2i = cell.get_region(Rect2i(0, r.position.y, 108, upper_to - r.position.y + 1)).get_used_rect()
+		worst = maxf(worst, absf(float(up.position.x) + float(up.size.x) * 0.5 - 54.0))
+	return worst
+
+
+## JOE'S OTHER MOVES (owner 2026-12-07: moving up toward a door / a balcony / the stairs, searching, hurt, dying, the death, crouching down, crouch-searching, kneeling to the pack): assets/players/joe_v2/clip_*.png, built by
+## tools/pixellab/anim_assemble.py from saved Pixel Lab responses and described by clips.json. What is checked: the table is exactly the clips the game asks for and the overlay carries each (frames, pace, loop); each
+## strip's geometry (no figure cut by its cell, every frame on the floor row, the upright ones centred on the hip column); how the overlay plays a POSE the player script asks for (over the template's animation, lapsing by
+## itself, an unknown name ignored, an exact scrub, a one-shot that restarts only after something else, a gait at the speed its feet are right for, a clip slaved to the template's own animation); and which drawing a
+## scripted move up the screen asks for (`PlayerRig.up_pose`). That the REAL player asks for them is `_test_pose_wiring`.
+func _test_clips(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOverlay) -> void:
+	print("[Joe's own clips: moving up, searching, the crouch, the dying walk, the pack, hurt, death]")
+	var meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/players/joe_v2/clips.json"))
+	check(meta is Dictionary and meta.get("clips") is Dictionary, "clips.json describes the clips")
+	if not (meta is Dictionary and meta.get("clips") is Dictionary):
+		return
+	var clips: Dictionary = meta["clips"]
+	check(int(meta["cell"][0]) == 108 and int(meta["hip_column"]) == 54 and String(meta["facing"]) == "right", "...in 108 px cells, hips on column 54, every frame facing right")
+	var have: Array = clips.keys()
+	have.sort()
+	var asked: Array = CLIP_KEYS.duplicate()
+	asked.sort()
+	check(have == asked, "clips.json has exactly the %d clips the game asks for (%s)" % [asked.size(), ", ".join(PackedStringArray(have))])
+	check(PlayerRig.joe_clips, "PlayerRig.joe_clips is on: the clips are in the game")
+	var sf := ov.sprite_frames
+	var stray: Array = []
+	for a in sf.get_animation_names():
+		if not (String(a) in ["idle", "walk", "run"]) and not clips.has(String(a)):
+			stray.append(String(a))
+	check(stray.is_empty(), "the overlay carries the idle, the walk, the run and the clips - nothing else (%s)" % ", ".join(PackedStringArray(stray)))
+	for k in CLIP_KEYS:
+		if not clips.has(k):
+			continue
+		var e: Dictionary = clips[k]
+		var n := int(e["frames"])
+		var tag := "(%s)" % k
+		check(["own", "main", "scrub"].has(String(e["drive"])), "%s is driven by 'own', 'main' or 'scrub' (%s)" % [tag, e["drive"]])
+		check(sf.has_animation(k) and sf.get_frame_count(k) == n and sf.get_animation_loop(k) == bool(e["loop"]) and is_equal_approx(sf.get_animation_speed(k), float(e["fps"])),
+				"%s the overlay has it: %d frames at %.1f fps, %s" % [tag, n, float(e["fps"]), "looping" if e["loop"] else "once"])
+		if not sf.has_animation(k):
+			continue
+		var tex := sf.get_frame_texture(k, 0)
+		check(tex is AtlasTexture and String((tex as AtlasTexture).atlas.resource_path).ends_with("joe_v2/" + String(e["file"])), "%s ...cut from %s" % [tag, e["file"]])
+		var img: Image = (tex as AtlasTexture).atlas.get_image()
+		var problems := _strip_problems(img, n)
+		check(problems.is_empty(), "%s %d cells of 108: every frame on the floor row, none cut by its cell%s" % [tag, n, "" if problems.is_empty() else " - " + "; ".join(PackedStringArray(problems))])
+		if UPRIGHT_CLIPS.has(k):
+			var worst := _worst_centre(img, n)
+			check(worst <= 3.0, "%s the upper body's middle stays within 3 px of the hip column (worst %.1f px), so the flip turns him about himself" % [tag, worst])
+	# the strip check itself can fail
+	var bad := Image.create(216, 108, false, Image.FORMAT_RGBA8)
+	bad.fill_rect(Rect2i(40, 30, 20, 77), Color.WHITE)                    # frame 0: a figure whose feet are on row 106, one above the floor row
+	bad.fill_rect(Rect2i(108, 30, 10, 78), Color.WHITE)                   # frame 1: on the floor row, but touching the left edge of its cell
+	var bp := _strip_problems(bad, 2)
+	check(bp.size() == 2, "the strip check can fail: a figure hovering one row above the floor and one touching its cell's edge are both reported (%s)" % "; ".join(PackedStringArray(bp)))
+	# ---- which drawing a move up the screen asks for
+	var steep := Vector2(cos(deg_to_rad(PlayerRig.UP_STRAIGHT_DEG + 1.0)), -sin(deg_to_rad(PlayerRig.UP_STRAIGHT_DEG + 1.0))) * 20.0
+	var slant := Vector2(cos(deg_to_rad(PlayerRig.UP_STRAIGHT_DEG - 1.0)), -sin(deg_to_rad(PlayerRig.UP_STRAIGHT_DEG - 1.0))) * 20.0
+	var low_slant := Vector2(cos(deg_to_rad(PlayerRig.UP_DIAG_DEG + 1.0)), -sin(deg_to_rad(PlayerRig.UP_DIAG_DEG + 1.0))) * 20.0
+	var flat := Vector2(cos(deg_to_rad(PlayerRig.UP_DIAG_DEG - 1.0)), -sin(deg_to_rad(PlayerRig.UP_DIAG_DEG - 1.0))) * 20.0
+	check(PlayerRig.up_pose(Vector2(0, -12)) == "walk_up" and PlayerRig.up_pose(steep) == "walk_up", "straight up (60 degrees and more off the lane) is Joe's back view")
+	check(PlayerRig.up_pose(slant) == "walk_up_diag" and PlayerRig.up_pose(low_slant) == "walk_up_diag" and PlayerRig.up_pose(Vector2(-14, -12)) == "walk_up_diag", "between 20 and 60 degrees it is his back three-quarter (the flip turns it for the left)")
+	check(PlayerRig.up_pose(flat) == "" and PlayerRig.up_pose(Vector2(120, -12)) == "" and PlayerRig.up_pose(Vector2(30, 0)) == "", "flatter than that, or level, it is the ordinary walk")
+	check(PlayerRig.up_pose(Vector2(0, 12)) == "" and PlayerRig.up_pose(Vector2(3, -0.4)) == "" and PlayerRig.up_pose(Vector2.ZERO) == "", "a move DOWN the screen, or one that barely rises, or none, is the ordinary walk")
+	check(PlayerRig.up_pose(Vector2(-3, -12)) == PlayerRig.up_pose(Vector2(3, -12)), "left and right ask for the same drawing (the sprite's flip does the turning)")
+	# ---- a POSE is drawn in place of whatever the template plays
+	spr.flip_h = false
+	spr.play("idle")
+	player.velocity = Vector2.ZERO
+	ov.set_pose(&"walk_up", 5.0)
+	ov._process(0.0)
+	check(ov.visible and ov.animation == "walk_up" and ov.is_playing() and is_equal_approx(spr.self_modulate.a, 0.0), "a pose is drawn and plays in place of the template's idle, the template sprite hidden")
+	ov.set_pose(&"walk_up", -1.0)
+	ov._process(0.0)
+	check(ov.pose == &"" and ov.animation == "idle", "a pose nobody asks for any more lapses by itself: the template's animation is drawn again")
+	ov.set_pose(&"nonsense", 5.0)
+	ov._process(0.0)
+	check(ov.animation == "idle", "a pose the overlay has no clip of is ignored")
+	ov.set_pose(&"walk_up", 5.0)
+	ov._process(0.0)
+	ov.set_pose(&"", 5.0)
+	ov._process(0.0)
+	check(ov.pose == &"" and ov.animation == "idle", "an empty name clears the pose at once")
+	spr.flip_h = true
+	ov.set_pose(&"walk_up_diag", 5.0)
+	ov._process(0.0)
+	check(ov.animation == "walk_up_diag" and ov.flip_h, "a pose is flipped with the template (the diagonal turns for the left)")
+	spr.flip_h = false
+	# an exact scrub (the pack's kneel runs forward as the bag opens and backward as he stands)
+	var nk := sf.get_frame_count("pack_kneel")
+	for u in [0.0, 0.5, 1.0]:
+		ov.set_pose(&"pack_kneel", 5.0, u)
+		ov._process(0.0)
+		var wf := clampi(int(floor(u * float(nk))), 0, nk - 1)
+		check(ov.animation == "pack_kneel" and ov.frame == wf and not ov.is_playing(), "pack_kneel scrubbed to %.1f of its length shows frame %d of %d, paused" % [u, wf, nk])
+	# a one-shot starts on its first frame, is not restarted by being asked for again every frame, and starts over once something else was drawn
+	ov.set_pose(&"", 5.0)
+	ov._process(0.0)
+	ov.set_pose(&"crouch_down", 5.0)
+	ov._process(0.0)
+	check(ov.animation == "crouch_down" and ov.frame == 0 and ov.is_playing() and not sf.get_animation_loop("crouch_down"), "crouch_down is a one-shot and starts on its first frame")
+	ov.set_frame_and_progress(5, 0.0)
+	ov.set_pose(&"crouch_down", 5.0)
+	ov._process(0.0)
+	check(ov.frame == 5, "...asking for it again (the player does, every frame) does not restart it")
+	ov.set_pose(&"", 5.0)
+	ov._process(0.0)
+	ov.set_pose(&"crouch_down", 5.0)
+	ov._process(0.0)
+	check(ov.frame == 0, "...but it starts over once something else was drawn in between")
+	check(is_equal_approx(ov.clip_seconds(&"crouch_down"), float(sf.get_frame_count("crouch_down")) / sf.get_animation_speed("crouch_down")) and is_zero_approx(ov.clip_seconds(&"nonsense")), "clip_seconds is the frames over the pace, and 0 for a clip the overlay does not have")
+	# a gait pose is played at |velocity| / the speed its feet are right for; one that is no gait at its own pace
+	var dw := float(clips["dying_walk"]["design_speed"])
+	ov.set_pose(&"dying_walk", 5.0)
+	player.velocity = Vector2(dw * 0.5, 0.0)
+	ov._process(0.0)
+	check(is_equal_approx(ov.speed_scale, 0.5), "dying_walk is a gait: at half the speed its feet are right for it plays at half rate (%.2f)" % ov.speed_scale)
+	ov.set_pose(&"dying_idle", 5.0)
+	ov._process(0.0)
+	check(is_equal_approx(ov.speed_scale, 1.0), "dying_idle is no gait: it plays at its own pace even while the body moves (%.2f)" % ov.speed_scale)
+	player.velocity = Vector2.ZERO
+	ov.set_pose(&"", 5.0)
+	# the template's own names: Joe's drawing takes over from the template's, a gait by the ground speed
+	for pair in [["grab", "grab"], ["crouch_idle", "crouch_idle"]]:
+		spr.play(String(pair[0]))
+		ov._process(0.0)
+		check(ov.visible and ov.animation == String(pair[1]) and is_equal_approx(spr.self_modulate.a, 0.0), "the template's %s is Joe's drawing" % pair[0])
+	var cw := float(clips["crouch_walk"]["design_speed"])
+	spr.play("crouch_walk")
+	player.velocity = Vector2(cw * 0.5, 0.0)
+	ov._process(0.0)
+	check(ov.visible and ov.animation == "crouch_walk" and is_equal_approx(ov.speed_scale, 0.5), "the template's crouch-walk is Joe's, a gait at half rate when the body moves at half the speed its feet are right for (%.2f)" % ov.speed_scale)
+	player.velocity = Vector2.ZERO
+	# a clip slaved to the template's own animation of that name (the hurt, the death): its progress is the template's
+	for nm in ["hurt", "death"]:
+		spr.play(nm)
+		var nt := spr.sprite_frames.get_frame_count(nm)
+		var nc := sf.get_frame_count(nm)
+		spr.set_frame_and_progress(0, 0.0)
+		ov._process(0.0)
+		check(ov.visible and ov.animation == nm and ov.frame == 0 and not ov.is_playing() and is_equal_approx(spr.self_modulate.a, 0.0), "the %s starts on Joe's first frame when the template's does (and is slaved to it, not playing on its own)" % nm)
+		var last := -1
+		var monotone := true
+		for f in range(nt):
+			spr.set_frame_and_progress(f, 0.0)
+			ov._process(0.0)
+			monotone = monotone and ov.frame >= last
+			last = ov.frame
+		check(monotone, "...its frame never goes back while the template's moves on")
+		spr.set_frame_and_progress(nt - 1, 1.0)
+		ov._process(0.0)
+		check(ov.frame == nc - 1, "...and it ends on Joe's last frame (%d of %d) when the template's has finished" % [ov.frame + 1, nc])
+	spr.play("idle")
+	ov._process(0.0)
+
+
+## THE REAL PLAYER ASKS FOR THE DRAWINGS: the crouch-down once when the stance begins, the crouched search, the standing search and the crouch-walk, the dying stagger (turned the way it goes, and never left stuck), the pack's
+## kneel and its open bag, a door approach / the balcony step / the back plane / the walk up the lobby steps / the walk out of a flat when they go UP the screen (and not when they go along the lane); and the one-line way back.
+func _test_pose_wiring() -> void:
+	print("[the player script asks for the drawings]")
+	WorldState.new_game()
+	var p := _make_player()
+	var ps: AnimatedSprite2D = p.get_node("AnimatedSprite2D")
+	PlayerRig.apply(p, ps, "blond_man")
+	var po: HandDrawnOverlay = p.get_node_or_null("HandDrawnOverlay")
+	check(po != null and po.sprite_frames.has_animation("crouch_down"), "a Joe with the overlay and his clips")
+	if po == null:
+		p.free()
+		return
+	p.global_position = Vector2(500.0, 388.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(po.pose == &"", "standing about asks for no pose (the idle plays)")
+	# ---- crouching down: once
+	var cd := po.clip_seconds(&"crouch_down")
+	check(cd > 0.3 and cd < 1.0, "the crouch-down takes %.2f s: a beat, not a pause" % cd)
+	p.is_crouching = true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	po._process(0.0)
+	check(po.pose == &"crouch_down" and po.animation == "crouch_down" and po.visible and p._crouch_down_t > 0.0, "going down into a crouch asks for the crouch-down, and it is what is drawn")
+	await get_tree().create_timer(cd + 0.3).timeout
+	po._process(0.0)
+	check(is_zero_approx(p._crouch_down_t) and po.pose == &"" and po.animation == "crouch_idle" and po.visible, "...once only: then he stays down in the drawn crouch")
+	# ---- a crouched search reaches low; a standing one reaches in
+	WorldState.loot_open = true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	po._process(0.0)
+	check(po.pose == &"crouch_grab" and po.animation == "crouch_grab" and po.visible, "searching while crouched draws Joe reaching low (crouch_grab)")
+	WorldState.loot_open = false
+	Input.action_press("move_right")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	po._process(0.0)
+	check(ps.animation == "crouch_walk" and po.animation == "crouch_walk" and po.pose == &"" and po.visible and not po.flip_h, "creeping along crouched is Joe's own crouch-walk (no pose: the template's name is enough)")
+	Input.action_release("move_right")
+	p.is_crouching = false
+	WorldState.loot_open = true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	po._process(0.0)
+	check(ps.animation == "grab" and po.animation == "grab" and po.visible, "searching standing is Joe's own reach (grab)")
+	WorldState.loot_open = false
+	# ---- dying: hunched, holding the body, facing the way he staggers; never left stuck
+	p.is_dying = true
+	p.dying_timer = 60.0
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	po._process(0.0)
+	check(po.pose == &"dying_idle" and po.animation == "dying_idle" and po.visible, "dying, standing still: Joe's hunched drawing, a hand pressed to the stomach")
+	Input.action_press("move_left")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	po._process(0.0)
+	check(po.pose == &"dying_walk" and po.animation == "dying_walk" and ps.flip_h and po.flip_h, "dying, staggering left: the dying walk, turned to face the way he goes")
+	Input.action_release("move_left")
+	Input.action_press("move_right")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	po._process(0.0)
+	check(po.pose == &"dying_walk" and not ps.flip_h and not po.flip_h, "...and turned back to the right")
+	Input.action_release("move_right")
+	p.is_dying = false
+	WorldState.is_dying = false
+	await get_tree().create_timer(0.35).timeout
+	po._process(0.0)
+	check(po.pose == &"" and po.animation == "idle", "when the dying ends the pose lapses by itself: Joe is never left stuck hunched")
+	# dying for good clears the dying pose before the death plays (a lint: _die ends in a game over, which a test cannot take)
+	var src_text := FileAccess.get_file_as_string("res://scripts/player.gd")
+	var at := src_text.find('animated_sprite.play("death")')
+	check(at > 0 and src_text.substr(maxi(0, at - 240), 240).contains('_set_pose("")'), "player._die clears the dying pose before the death plays (a lint of the source)")
+	# ---- the pack: the kneel shown at how far down he is, then the open bag
+	p.pack_phase = "kneel"
+	p._pack_k = 0.5
+	p._pack_pose()
+	po._process(0.0)
+	var nkn := po.sprite_frames.get_frame_count("pack_kneel")
+	check(po.pose == &"pack_kneel" and po.animation == "pack_kneel" and po.frame == int(floor(0.5 * float(nkn))) and not po.is_playing(), "kneeling to the pack: Joe's kneel, shown at how far down he is (half way = frame %d of %d)" % [po.frame, nkn])
+	p._pack_k = 0.0
+	p._pack_pose()
+	po._process(0.0)
+	check(po.frame == 0, "...and upright again at the start (it runs backward as he stands)")
+	p.pack_phase = "open"
+	p._pack_pose()
+	po._process(0.0)
+	check(po.pose == &"pack_open" and po.animation == "pack_open" and po.visible, "at the open pack: Joe's own rummage")
+	p.pack_phase = ""
+	p._set_pose("")
+	# ---- moving UP the screen: toward a door, onto the balcony, up to a set-back piece, up the lobby steps, out of a flat
+	var seen := {}
+	for c in [["a door straight ahead", 3.0, "walk_up"], ["a door a little to one side", 14.0, "walk_up_diag"], ["a door along the lane", 120.0, ""]]:
+		p.global_position = Vector2(500.0, 388.0)
+		_probe(po, 0.12, seen, String(c[0]))
+		await p.approach_door(Vector2(500.0 + float(c[1]), 388.0), Callable())
+		var got: Array = seen.get(String(c[0]), [])
+		var want_anim := String(c[2]) if String(c[2]) != "" else "walk"
+		check(got.size() == 3 and got[0] == String(c[2]) and got[1] == want_anim and got[2] == true, "approaching %s: %s" % [c[0], "Joe's %s" % c[2] if String(c[2]) != "" else "the ordinary walk (it goes along the lane)"])
+		check(po.pose == &"" and not p.is_cutscene, "...and the pose is let go when the step ends")
+	p.global_position = Vector2(500.0, 388.0)
+	_probe(po, 0.15, seen, "balcony")
+	await p.enter_balcony_plane(500.0)
+	var gb: Array = seen.get("balcony", [])
+	check(gb.size() == 3 and gb[0] == "walk_up" and gb[1] == "walk_up", "stepping up onto the balcony: Joe's back view")
+	check(po.pose == &"" and p.on_balcony_plane, "...let go once he is out there")
+	await p.exit_balcony_plane()
+	var stub := GDScript.new()
+	stub.source_code = "extends Node2D\nvar rise: float = 25.0\nvar plane_scale: float = 0.88\n"
+	stub.reload()
+	var spot := Node2D.new()
+	spot.set_script(stub)
+	add_child(spot)
+	spot.global_position = Vector2(520.0, 388.0)
+	p.global_position = Vector2(500.0, 388.0)
+	_probe(po, 0.1, seen, "back")
+	await p.enter_back_plane(spot)
+	var gk: Array = seen.get("back", [])
+	check(gk.size() == 3 and gk[0] == "walk_up" and gk[1] == "walk_up", "stepping up to a set-back piece: Joe's back view")
+	check(po.pose == &"" and p.back_spot == spot, "...let go once he is up there")
+	await p.exit_back_plane()
+	spot.free()
+	p.free()
+	var q := _make_player()
+	PlayerRig.apply(q, q.get_node("AnimatedSprite2D"), "blond_man")
+	var qo: HandDrawnOverlay = q.get_node_or_null("HandDrawnOverlay")
+	q.global_position = Vector2(654.0, 386.0)
+	_probe(qo, 0.4, seen, "lobby")
+	await q.walk_up_and_out(654.0, 27.0, 0.76, Callable())
+	var gl: Array = seen.get("lobby", [])
+	check(gl.size() == 3 and gl[0] == "walk_up" and gl[1] == "walk_up", "walking up the steps out of the lobby: Joe's back view")
+	q.free()
+	for c in [["out of a flat to a door dead ahead", 3.0, -12.0, "walk_up"], ["out of a flat, a long way along", 80.0, -4.0, ""]]:
+		var w := _make_player()
+		PlayerRig.apply(w, w.get_node("AnimatedSprite2D"), "blond_man")
+		var wo: HandDrawnOverlay = w.get_node_or_null("HandDrawnOverlay")
+		w.global_position = Vector2(500.0, 388.0)
+		_probe(wo, 0.15, seen, String(c[0]))
+		await w.walk_out_through(Vector2(500.0, 388.0 + float(c[2])), Vector2(500.0 + float(c[1]), 0.0), Callable())
+		var gw: Array = seen.get(String(c[0]), [])
+		var want_w := String(c[3]) if String(c[3]) != "" else "walk"
+		check(gw.size() == 3 and gw[0] == String(c[3]) and gw[1] == want_w, "walking %s: %s" % [c[0], "Joe's back view" if String(c[3]) != "" else "the ordinary walk"])
+		w.free()
+	# a Joe that asks for a pose through the helper the stair pan uses
+	var s := _make_player()
+	PlayerRig.apply(s, s.get_node("AnimatedSprite2D"), "blond_man")
+	var so: HandDrawnOverlay = s.get_node_or_null("HandDrawnOverlay")
+	check(PlayerRig.set_pose(s.get_node("AnimatedSprite2D"), "walk_up", 3.0) and so.pose == &"walk_up" and PlayerRig.set_pose(s, "") and so.pose == &"", "PlayerRig.set_pose (what the stair pan uses for a flight up) reaches the overlay from the sprite or from the player, and clears it")
+	check(not PlayerRig.set_pose(null, "walk_up"), "...and says so when there is nothing to ask")
+	var sspr: AnimatedSprite2D = s.get_node("AnimatedSprite2D")
+	StairPan._play_walk(sspr, 0.0, "up")
+	check(so.pose == &"walk_up", "the stair pan's flight UP the stairs is drawn in Joe's back view")
+	StairPan._play_walk(sspr, 5.0, "")
+	check(so.pose == &"", "...the walk across the landing is the ordinary walk (flat to the floor line)")
+	StairPan._play_walk(sspr, 0.0, "up")
+	StairPan._play_walk(sspr, 0.0, "down")
+	check(so.pose == &"", "...and so is the flight DOWN")
+	StairPan._play_walk(sspr, 0.0, "up")
+	StairPan._play_idle(sspr)
+	check(so.pose == &"" and sspr.animation == "idle", "...and the pose is let go when the pan stands him still")
+	s.free()
+	# ---- the one-line way back: no clips at all
+	PlayerRig.joe_clips = false
+	var nc := _make_player()
+	PlayerRig.apply(nc, nc.get_node("AnimatedSprite2D"), "blond_man")
+	var nco: HandDrawnOverlay = nc.get_node_or_null("HandDrawnOverlay")
+	var ncs: AnimatedSprite2D = nc.get_node("AnimatedSprite2D")
+	check(nco != null and nco.sprite_frames.get_animation_names().size() == 3 and not nco.sprite_frames.has_animation("crouch_down"), "PlayerRig.joe_clips = false (the way back): Joe has only the idle, the walk and the run - the template's own crouch, hurt and death play")
+	ncs.play("crouch_idle")
+	nco.set_pose(&"crouch_down", 5.0)
+	nco._process(0.0)
+	check(not nco.visible and is_equal_approx(ncs.self_modulate.a, 1.0) and is_zero_approx(nc._overlay_seconds("crouch_down")), "...and a pose asked for is ignored: the template's crouch is drawn")
+	PlayerRig.joe_clips = true
+	nc.free()
+
+
+## Sample the overlay `at` seconds from now - a move in flight - into out[key] = [pose, animation, visible] (left unset if the move was over before then, which the checks report).
+func _probe(po: HandDrawnOverlay, at: float, out: Dictionary, key: String) -> void:
+	get_tree().create_timer(at).timeout.connect(func() -> void:
+		if is_instance_valid(po):
+			po._process(0.0)
+			out[key] = [String(po.pose), String(po.animation), po.visible])
 
 
 func _make_player() -> Node:

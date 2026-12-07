@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "382a66ad-7bb8-451a-b994-ae38b559a0c3",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "leaning slightly forward and reaching out with one hand, rummaging with small repeated hand movements, the other arm held close to the body",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "d3248d44-2df3-4db7-b696-cb0d1fe21692"
+}

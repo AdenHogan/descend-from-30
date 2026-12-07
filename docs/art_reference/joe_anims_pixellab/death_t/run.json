@@ -1,0 +1,17 @@
+{
+ "endpoint": "/animate-character",
+ "job": "7d4bf837-220c-4c97-bdf8-08572806d956",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "template_animation_id": "falling-back-death",
+  "mode": "template"
+ },
+ "usage": {
+  "type": "usd",
+  "usd": 0.010283961455027264
+ },
+ "animation_group_id": "7df317b9-21c6-4db9-b79e-19df05b4f4b7"
+}

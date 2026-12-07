@@ -89,3 +89,33 @@ Down the coat's edge beside its sleeve ran a one-pixel column of the sleeve's ne
 **The sleeve itself (part 9) is not touched** - the dark mass beside the jacket is two columns wide where it was three. If it still reads too dark, the next step is the sleeve's own colour (say so).
 Regenerated from the grid: `assets/players/joe_v2/` (the idle strip, the stills: 12 base cells; 42 px of the 108 px cell, 336 of the strip), `docs/art_reference/joe_native.png` / `joe_x16.png` / `joe_rig_parts.png`, and the snapshots of the two hand-made walk
 frames in `tools/art/joe_walk_frames.json` (the same 12 cells in `orig`, `f1` and `f2`, so a frame built from them keeps the colouring; `orig` is asserted to equal the agreed Joe). The palette and `idle.json` are unchanged. In the game the idle overlay shows it; the walk and run (round 53g) are Pixel Lab's, with this agreed head pinned on.
+
+## Joe's clips (round 53h, 2026-12-07; BUILT, the game's default for those states; seen in captures, not yet by the owner walking)
+The owner's list: "moving up (N or NE/NW) ... searching nodes, hurt, dying (hunched over, holding their body, as they can still move), death, dead on floor, crouching down, crouch searching nodes, crouching to open the pack; hiding is low priority".
+Thirteen strips in `assets/players/joe_v2/clip_*.png` (108 x 108 cells at x1.75, hips on column 54, facing RIGHT - the engine flips them for left - the lowest opaque row of every frame is 107, except the death, which is grounded frame by frame), described by `clips.json` and
+previewed by `clips_preview.png`. All are BUILT, never hand-edited: `python3 tools/pixellab/anim_assemble.py` rebuilds them from the saved paid responses in `docs/art_reference/joe_anims_pixellab/` (it never calls the service); `--check` is in the gate ("joe clips").
+How they were made, what was measured and what was rejected: `docs/PIXELLAB.md` "Joe's clips" (round 53h).
+
+| Clip | When the game draws it | Frames / rate | Driven by |
+| --- | --- | --- | --- |
+| `walk_up` | a scripted move straight UP the screen (>= 60 degrees off the lane): into a door, up to the balcony or a set-back piece, up out of the lobby, a stair-pan flight up | 8 @ 12 | its own clock |
+| `walk_up_diag` | the same, 20-60 degrees (the back three-quarter; the flip turns it for the left) | 8 @ 12 | its own clock |
+| `grab` | searching, standing (the template's own animation name) | 8 @ 10 | its own clock |
+| `crouch_down` | the moment he goes down into a crouch (once) | 9 @ 16 | its own clock, once |
+| `crouch_idle` | crouched and still, after the going down | 1 | held |
+| `crouch_grab` | searching while crouched | 7 @ 6 | its own clock |
+| `crouch_walk` | creeping in a crouch | 6 @ 8 | his speed (design speed 86.3 px/s, set in `clips.json`) |
+| `pack_kneel` | kneeling to the pack (the pack's `_pack_k`, 0 -> 1) | 9 | SCRUBBED to how far down he is, so it follows the real timing |
+| `pack_open` | kneeling at the open pack | 8 @ 6 | its own clock |
+| `dying_idle` | below the dying line, standing still: hunched, a hand pressed to the stomach, swaying | 8 @ 6 | its own clock |
+| `dying_walk` | the same, moving (he can still move): faces the way he staggers | 8 @ 8 | his speed (design speed 45.5 px/s) |
+| `hurt` | the template's hurt animation | 7 | scrubbed by the template's own progress ("main") |
+| `death` | the template's death: the knees buckle, a drop onto the knees, then he keels over and falls FORWARD on his face | 8 @ 7, once | scrubbed by the template's own progress ("main") |
+
+**The death (owner 2026-12-07):** the first death clip fell backwards with a jump and the owner did not like it: "I like how the temp asset dies, where it falls to its knees then keels over and falls forward on the floor. It's simple, not dramatic, and brutal." It was replaced by
+a clip made from that wording (`death_f`, the profile view); the backwards one is kept on disk as `death` in the art reference, rejected, and is not built.
+**How a pose reaches the screen:** the overlay draws the clip of the template animation's own name (`grab`, `crouch_idle`, `pack_*`, `hurt`, `death`), or a POSE the player script asks for (`HandDrawnOverlay.set_pose(name, ttl, scrub)`; it lapses by itself after `ttl`, so a script that stops asking
+puts the template back): `walk_up` / `walk_up_diag` from `PlayerRig.up_pose(direction)` (the scripted moves `approach_door`, `walk_out_through`, `walk_up_and_out`, the balcony and back-plane steps, the stair pan's flights up via `PlayerRig.set_pose`), `crouch_down` / `crouch_grab` from the crouch
+code, `dying_idle` / `dying_walk` from the dying branch, `pack_kneel` / `pack_open` from `_pack_pose`. `PlayerRig.joe_clips = false` is the one-line way back to the walk, run and idle only (the template shows for everything else). The other three characters have none of this: they are still the template.
+**Not done:** the hiding sprites (low priority, the owner); **dead on the floor** - the fallen body a later character recovers (`scripts/player_corpse.gd`) is still the placeholder rectangle and circle, though the death clip's last frame is exactly that picture; the search and
+the pack-open clips move little (`crouch_grab`, `pack_open` read as a lean and small hand movements at 6 fps) - judge them in play before spending more; Alex, Vivianne and Amina need their own sets (Joe's recipes in `tools/pixellab/joe_anims.py` are the starting point).

@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "5216329c-f952-4f20-9cde-5ea7ac2c7993",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "recoiling from a blow, the head and shoulders snapping back and to the side, flinching with a grimace, then straightening up again",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "e31a7a0f-fb6e-4c5a-bd7e-0fbed6cd440d"
+}

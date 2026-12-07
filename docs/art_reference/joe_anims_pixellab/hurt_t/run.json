@@ -1,0 +1,17 @@
+{
+ "endpoint": "/animate-character",
+ "job": "15a5acf3-7b9a-40e1-abfe-a901765cfff1",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "template_animation_id": "taking-punch",
+  "mode": "template"
+ },
+ "usage": {
+  "type": "usd",
+  "usd": 0.008991504960589938
+ },
+ "animation_group_id": "f1883bce-1b2b-4f8c-885d-d894f706f3fb"
+}

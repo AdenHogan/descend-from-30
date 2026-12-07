@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "5e85b323-4c51-43a0-83f5-dedae7c1d775",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "hunched over, clutching the stomach with one hand, staggering forward slowly with small shuffling steps",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "1c3c9880-1f65-43c8-8a3f-1d2133d511be"
+}

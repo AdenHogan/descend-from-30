@@ -1,0 +1,17 @@
+{
+ "endpoint": "/animate-character",
+ "job": "7ff008f0-3098-4514-9790-27a58cba163d",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "template_animation_id": "crouched-walking",
+  "mode": "template"
+ },
+ "usage": {
+  "type": "usd",
+  "usd": 0.009033940977520413
+ },
+ "animation_group_id": "98a39575-1d45-4df9-9771-6ab0bbe2e617"
+}

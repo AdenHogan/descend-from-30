@@ -723,11 +723,13 @@ func _play_walk(sprite: Node, dir: float, mode: String = "") -> void:
 	sprite.flip_h = dir < 0.0
 	# `mode` "up" / "down": the climb or the descent of a flight has its own legs (knees lifted / careful steps), else the walk
 	sprite.play(PlayerRig.stairs_anim(sprite, mode) if mode != "" else "walk")
+	PlayerRig.set_pose(sprite, "walk_up" if mode == "up" else "", 3.0)           # Joe climbs a flight in his back view (owner: the stairwell is an N / NE move); the descent and the walks along the floor play as they did
 
 
 func _play_idle(sprite: Node) -> void:
 	if sprite != null and is_instance_valid(sprite):
 		sprite.play("idle")
+		PlayerRig.set_pose(sprite, "")
 
 
 var _shred_mat: ShaderMaterial = null

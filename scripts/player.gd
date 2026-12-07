@@ -199,6 +199,9 @@ var _hide_was_crouching := false    # the stance before a STANDING hiding place 
 var _back_return_y := 0.0           # the walking line to step back down to
 var _back_base_scale := Vector2.ONE
 var _back_stepping := false         # mid step-up / step-down tween
+var _overlay: Node = null            # Joe's hand-drawn overlay (scripts/hand_drawn_overlay.gd), found on first use; stays null for every other character
+var _crouch_down_t := 0.0            # seconds of the crouching-down drawing still to show (Joe's overlay), counted from the moment the stance begins
+var _was_crouching := false
 var balcony_plane_y: float = 0.0
 var balcony_center_x: float = 0.0
 var _plane_return_y: float = 0.0
@@ -363,6 +366,10 @@ func _physics_process(delta: float) -> void:
 			_die()
 		var dying_direction = Input.get_axis("move_left", "move_right")
 		velocity.x = dying_direction * CROUCH_SPEED * 0.5
+		if dying_direction != 0.0 and not is_dead:
+			animated_sprite.flip_h = dying_direction < 0.0      # (they face the way they stagger)
+		if not is_dead:
+			_set_pose("dying_walk" if dying_direction != 0.0 else "dying_idle")      # Joe's hunched, holding-the-body drawings (hand_drawn_overlay.gd); everyone else's sprite plays on as it did
 		_move_locked()
 		return
 
@@ -530,6 +537,14 @@ func _physics_process(delta: float) -> void:
 	current_speed *= WorldState.get_move_speed_mult()
 	current_speed *= GROUND_SLOW.mult()                # a sticky floor (the Bulb's gloop, scripts/gloop.gd) slows a walker; 1.0 anywhere else
 
+	# JOE'S OWN DRAWINGS where the template has none (hand_drawn_overlay.gd `set_pose`): the crouching-down plays through once when the stance begins (while they are still), a crouched search reaches low.
+	var pose := ""
+	if is_crouching and not _was_crouching and not is_rolling:
+		_crouch_down_t = _overlay_seconds("crouch_down")
+	elif not is_crouching or direction != 0:
+		_crouch_down_t = 0.0
+	_crouch_down_t = maxf(_crouch_down_t - delta, 0.0)
+	_was_crouching = is_crouching
 	var hide_anim: String = PlayerRig.hide_anim(hide_spot) if hide_spot != null and is_instance_valid(hide_spot) else ""
 	if is_rolling:
 		_play_roll_anim()
@@ -538,6 +553,10 @@ func _physics_process(delta: float) -> void:
 	elif is_crouching:
 		if direction == 0:
 			animated_sprite.play("crouch_idle")
+			if WorldState.loot_open:
+				pose = "crouch_grab"                  # searching a low shelf or a drawer, crouched
+			elif _crouch_down_t > 0.0:
+				pose = "crouch_down"
 		else:
 			animated_sprite.play("crouch_walk")
 	elif WorldState.loot_open and direction == 0 and PlayerRig.has(animated_sprite, "grab"):
@@ -572,6 +591,7 @@ func _physics_process(delta: float) -> void:
 				"torch": animated_sprite.play(PlayerRig.torch_anim(animated_sprite, "walk"))
 				_: animated_sprite.play("walk")
 
+	_set_pose(pose)
 	if is_rolling:
 		velocity.x = _roll_dir * ROLL_DISTANCE / ROLL_TIME      # a committed roll: no steering, no stopping
 	elif is_pushing:
@@ -613,6 +633,23 @@ func _physics_process(delta: float) -> void:
 	else:
 		footstep_timer = 0.0
 	_sync_gait_cadence()
+
+
+## Ask Joe's hand-drawn overlay (scripts/hand_drawn_overlay.gd) to draw the clip `name` instead of the template's animation for `ttl` seconds, again with every call ("" = no pose, at once); `scrub` >= 0 shows
+## it at exactly that fraction of its length. A no-op for every other character: they have no overlay, and their sprite plays on as it always did.
+func _set_pose(name: String, ttl: float = 0.2, scrub: float = -1.0) -> void:
+	if _overlay == null or not is_instance_valid(_overlay):
+		_overlay = get_node_or_null("HandDrawnOverlay")
+		if _overlay == null:
+			return
+	_overlay.set_pose(StringName(name), ttl, scrub)
+
+
+## How long the overlay's clip of that name takes to play through, seconds (0.0 when there is no overlay or no such clip).
+func _overlay_seconds(name: String) -> float:
+	if _overlay == null or not is_instance_valid(_overlay):
+		_overlay = get_node_or_null("HandDrawnOverlay")
+	return _overlay.clip_seconds(StringName(name)) if _overlay != null else 0.0
 
 
 ## The walk / run / crouch-walk plays at the rate its drawn feet match the ground speed (owner 2026-11-24: the leg movement looked wrong - the feet slid): scale = |velocity| / the
@@ -1300,9 +1337,11 @@ func approach_door(door_global: Vector2, on_arrive: Callable = Callable()) -> vo
 	var target = Vector2(door_global.x, global_position.y - APPROACH_DEPTH)
 	animated_sprite.flip_h = target.x < global_position.x
 	animated_sprite.play("walk")
+	_set_pose(PlayerRig.up_pose(target - global_position), APPROACH_TIME + 0.25)      # up to the door: Joe's back view (or back three-quarter) walk
 	var tw = create_tween()
 	tw.tween_property(self, "global_position", target, APPROACH_TIME)
 	await tw.finished
+	_set_pose("")
 	animated_sprite.play("idle")
 	is_cutscene = false
 	if on_arrive.is_valid():
@@ -1361,6 +1400,7 @@ func walk_out_through(threshold: Vector2, beyond: Vector2, on_done: Callable = C
 	var from := global_position
 	var to := Vector2(beyond.x, threshold.y)
 	var dur := maxf(EXIT_WALK_MIN_TIME, absf(to.x - from.x) / EXIT_WALK_SPEED)
+	_set_pose(PlayerRig.up_pose(to - from), dur + 0.2)
 	var tw = create_tween()
 	tw.tween_method(func(u: float) -> void:
 		global_position = Vector2(lerpf(from.x, to.x, u), lerpf(from.y, to.y, smoothstep(0.0, EXIT_STEP_SHARE, u))), 0.0, 1.0, dur)
@@ -1390,8 +1430,10 @@ func walk_up_and_out(doorway_x: float, rise: float, depth: float, on_done: Calla
 	var tw = create_tween()
 	if slide > 0.02:
 		tw.tween_property(self, "global_position:x", doorway_x, minf(slide, 0.9))
-	tw.tween_callback(func(): animated_sprite.flip_h = false)
 	var up_time := 1.25
+	tw.tween_callback(func() -> void:
+		animated_sprite.flip_h = false
+		_set_pose("walk_up", up_time + 0.3))                  # the climb up the steps: Joe's back view
 	tw.tween_property(self, "global_position:y", global_position.y - rise, up_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.parallel().tween_method(_set_plane_depth, 1.0, depth, up_time)
 	tw.parallel().tween_property(self, "modulate", Color(1.7, 1.7, 1.8, 1.0), up_time).set_delay(up_time * 0.35)
@@ -1670,6 +1712,8 @@ func _pack_tick(delta: float) -> void:
 func _pack_pose() -> void:
 	if not (PlayerRig.has(animated_sprite, "pack_kneel") and PlayerRig.has(animated_sprite, "pack_open")):
 		animated_sprite.play("crouch_idle")
+		# Joe's own kneel (scrubbed by how far into it they are, as below) and open pack (hand_drawn_overlay.gd); the template sprite keeps the crouch
+		_set_pose("pack_open" if pack_phase == "open" else "pack_kneel", 0.2, -1.0 if pack_phase == "open" else _pack_k)
 		return
 	if pack_phase == "open":
 		if animated_sprite.animation != "pack_open" or not animated_sprite.is_playing():
@@ -2355,7 +2399,9 @@ func enter_balcony_plane(center_x: float, below_apartment: String = "", slot: in
 		clampf(global_position.x, center_x - BALCONY_HALF_WIDTH, center_x + BALCONY_HALF_WIDTH),
 		balcony_plane_y), BALCONY_STEP_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	t.tween_method(_set_plane_depth, 1.0, BALCONY_PLANE_SCALE, BALCONY_STEP_TIME)
+	_set_pose("walk_up", BALCONY_STEP_TIME + 0.2)             # stepping up onto the balcony: Joe's back view
 	await t.finished
+	_set_pose("")
 	is_cutscene = false
 	on_balcony_plane = true
 	if below_apartment != "":
@@ -2384,7 +2430,9 @@ func enter_back_plane(spot: Node, then_search: Node = null) -> void:
 	t.tween_property(self, "global_position", Vector2(spot.global_position.x, _back_return_y - spot.rise),
 		BACK_STEP_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	t.tween_property(animated_sprite, "scale", _back_base_scale * spot.plane_scale, BACK_STEP_TIME)
+	_set_pose("walk_up", BACK_STEP_TIME + 0.2)                # stepping up to a set-back piece: Joe's back view
 	await t.finished
+	_set_pose("")
 	_back_stepping = false
 	is_cutscene = false
 	if not is_instance_valid(spot):
@@ -2879,6 +2927,7 @@ func _die() -> void:
 	is_dying = false
 	WorldState.is_dying = false
 	WorldState.dying_timer = 0.0
+	_set_pose("")
 	animated_sprite.play("death")
 	# The death animation plays out, then the game-over screen. A plain connection, NOT `await …timeout`:
 	# a coroutine still waiting on a SceneTreeTimer at quit leaks that timer ("ObjectDB instances leaked").

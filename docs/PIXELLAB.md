@@ -6,8 +6,8 @@ towards balconies and staircases for transitions), the sides are what he moves a
 `tools/art/joe_walk_frames.json` stays on disk, unused.
 **Since then:** the owner PICKED the turn (seed 2 for every direction, with seed 1's NORTH) and asked to SEE movement from the SE view and from the E
 profile, worried the profile would look bland: both were generated, one generation each ("Movement quick look" below). **Then (round 53g) a complete SE walk and an SE run
-were made on a stored character and wired into the game as Joe's default walk and run** ("Joe's walk and run on the stored character" below). Trial balance: **31.75 of 40
-generations left**.
+were made on a stored character and wired into the game as Joe's default walk and run** ("Joe's walk and run on the stored character" below). Trial balance after round 53g: **31.75 of 40
+generations left**; **then (round 53h) Joe's other animations were made the same way - moving up, searching, crouching, the dying walk, hurt, the pack, the death - and wired in as the game's default for those states ("Joe's clips" below). 20 generations spent: 11.75 of 40 left (read from the service, 2026-12-07).**
 
 SPEC = read from Pixel Lab's own public files on 2026-12-07 (`https://api.pixellab.ai/v2/openapi.json`, 149 paths, version "dev"; `/v2/llms.txt`);
 MEASURED = seen in a real call that day; WEB = their web pages through a fetch agent, not re-checked. Plan names and prices are NOT known (their pricing
@@ -151,6 +151,41 @@ the hip column so the flip turns him about himself, boots on the bottom row), wr
 - **Seen:** engine captures only (`tools/joe_walk_gifs.sh OUT_DIR [se2 run se e off runoff]`: floor 12, the real lighting, right then left, the run holds `move_right+sprint`), then by the owner walking.
 - **Steam's AI-content disclosure** still applies to all of this and is the owner's decision before anything generated ships.
 
+## Joe's clips (round 53h, 2026-12-07; BUILT, the game's default for those states; MEASURED)
+
+The owner's list: "moving up (N or NE/NW) ... searching nodes, hurt, dying (hunched over, holding their body, as they can still move), death, dead on floor, crouching down, crouch searching nodes, crouching to open the pack ... let's see what we can do with our tokens before it's no longer free" (hiding sprites: low priority).
+
+**The route** (`tools/pixellab/joe_anims.py`; `plan` is a dry run and the default, `run NAME --go` spends ONE job at a time because the trial allows one running job, `look` is free): `POST /animate-character` on the stored character `cea8b441-cb6a-44e3-bfa5-43fc716253f6`, one direction a job, 1 generation for an 8-frame
+clip at 64 x 64. EVERY response is saved before anything is processed (`docs/art_reference/joe_anims_pixellab/<name>/`: `request_response.json`, `response.json`, `run.json`, a contact sheet and a GIF), so the strips can always be rebuilt for free. Three kinds of recipe:
+`action` (the website's `walking` template, for the north and north-east views), `template` (a skeleton template clip by id) and `custom` (PixMiniMax with our own `action_description`: the movement or pose only, "no places or objects"; no description of the character is sent, the stored character keeps its own look).
+Nothing sent to the service names the game, its owner or anything but a plain description of a movement.
+
+**The measured finding: template mode is OFF-MODEL, PixMiniMax keeps the stored character.** The first three clips (a template death, hurt and crouch-walk) came back "too light and bright and not quite what Joe looks like ... they look like fake versions" (the owner). Measured on the saved responses:
+the three template clips have **23-37 % of their pixels off Joe's palette and a mean luminance of 109-121** against the agreed Joe's 103.6, while every PixMiniMax clip (the walks, the run, search, the dying walk ...) comes back **0 % off the palette and within 4 of his brightness**. Template mode re-renders the character, PixMiniMax keeps the stored one.
+So the template clips are RETIRED (kept on disk as the evidence; `joe_anims.py run` refuses them) and the replacements are custom PixMiniMax clips. **`tools/pixellab/anim_assemble.py` has the gate** (`OFF_MAX 0.02` of the pixels off the palette, `LUM_MAX 12` from the agreed lightness): a clip that fails it is not built, its `--check` runs a self-test that shows the gate REFUSING
+the retired template death and accepting a PixMiniMax clip, and it is in `tools/run_all_tests.sh` ("joe clips"; a hand-edited strip and an orphan strip nobody builds both fail it - shown).
+
+**What was run (20 generations: 17 jobs on the stored character, 3 template trials, billed at about a cent each, one generation's worth apiece):**
+
+| Clip | Recipe | Result |
+| --- | --- | --- |
+| `walk_up`, `walk_up_diag` | `walking` on NORTH and NORTH-EAST | built as they came (8 frames each); the east view is not needed, the engine flips the north-east for the north-west |
+| `grab` (standing search) | custom `search` | built; 8 of 8 frames carry the agreed head |
+| `dying_idle`, `dying_walk` | custom: hunched, a hand pressed to the stomach, swaying / staggering with small shuffling steps | built |
+| `crouch_down` | custom | **the owner's pick**: of two contact sheets they marked this one ("the screenshot with a red cross is the one I like"); the other sheet was the crouch search with the squashed heads (next row) |
+| `crouch_grab` | `crouch_search2` (seed 2, "back straight and the head held up") | the first try had the head bent forward and squashed on 7 of 9 frames ("problems with the head and face. They look squished, and the hair isn't great"); a bent head cannot take the head pin (it would delete the shoulders), so the retry kept the head UP |
+| `crouch_walk` | `crouch_walk2` (seed 3, "slow exaggerated steps ... clearly alternating") | the first try's frames 5-8 were one picture |
+| `hurt` | `hurt2` (seed 2, "the face stays blank and calm") | the first try's face went to a shout; the owner wants the face kept |
+| `pack_kneel`, `pack_open` | custom; `pack_open2` (seed 2, "both hands moving up and down ... sorting through a bag") | the first open pack's frames were one picture |
+| `death` | `death_f` (profile view, "sinking onto the knees ... toppling forward and falling flat on the face") | the first death fell BACKWARDS and the owner rejected it: "I am not fond of the death one with the jumping back, I like how the temp asset dies, where it falls to its knees then keels over and falls forward on the floor. It's simple, not dramatic, and brutal." |
+
+**The strips** (`anim_assemble.py`, from the saved responses; `assets/players/joe_v2/clip_*.png`, `clips.json`, `clips_preview.png`): 108 x 108 cells at x1.75 nearest, the hips on column 54, facing right, the lowest opaque row of every frame 107 (the death is grounded frame by frame, `ground: "frame"`: a clip-wide offset
+left the kneeling frames four rows above the lying ones); the agreed head is pinned onto the frames where it fits (`pinned` in `clips.json`: 8 of 8 on the standing clips, 9 of 9 on `crouch_down` / `pack_kneel`, 7 of 7 on `hurt`, 2 of 6 on `crouch_walk`; 0 on the two back views, the crouch search and the death, where there is no face to pin or the head is bent or fallen);
+the clips that came back nearly still were trimmed to the frames that move (`source_frames`, e.g. `hurt` drops frame 3). Each strip is checked cell by cell by `tests/hand_drawn_joe_test.gd` (boots on row 107, no frame cut by its cell, the upright body's middle within 3 px of the hip column), and that check is shown failing on a synthetic bad strip.
+
+**Not run (kept for later, 11.75 generations left):** `death_f_se` (the death in the three-quarter view the idle is drawn in; only if the profile fall looks wrong in play), a livelier `crouch_grab` / `pack_open` (both read as a lean and small hand movements at 6 fps), the hiding sprites (low priority, the owner), `full sprinting`, and every other character - Alex, Vivianne and Amina each need their own stored
+character (0.25 generations when all eight stills are supplied, as for Joe) and their own clips (about 1 generation a clip): a subscription is the right way to do those, and the recipes in `joe_anims.py` are the starting point. **Steam's AI-content disclosure** still applies to everything generated and is the owner's decision before it ships.
+
 ## Next (mine, in the owner's order)
 
 1. ~~The owner picks a base~~ DONE (seed 2 + seed 1's north); the rule-based fix pass is DONE (above), the owner may veto any fix. 2. Optionally feed the fixed S and N back
@@ -198,5 +233,5 @@ character plus a few animations, NOT the whole set for four characters (that is 
 - WEB, ToS "Last Updated 2026-10-30": the user owns the outputs and may use them commercially; no training other models on them; programmatic use only
   through the official API. The ToS also points at an Open RAIL-M licence (text unread).
 - The owner's context rules hold for anything it draws (`CLAUDE.md` "Context"): no flat drawings, British English, no authority / cause.
-- Not known: plan names and prices; the other directions' walks and runs (only SOUTH-EAST was animated: the engine flips it for left, and the back / front views are for balconies and stairs); `skeleton-v3`'s
+- Not known: plan names and prices; the other directions' walks and runs (the walk and run are SOUTH-EAST only; the engine flips it for left; the back and back-three-quarter views exist only as the WALKING clips `walk_up` / `walk_up_diag`, round 53h); `skeleton-v3`'s
   `motion_adjustments`; how `full sprinting` looks; whether a subscription changes the quality. The `animate-character` response shape and the `walking` / `running` templates are now measured (the section above).

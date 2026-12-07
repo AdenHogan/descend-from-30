@@ -1,0 +1,332 @@
+{
+ "cell": [
+  108,
+  108
+ ],
+ "scale": 1.75,
+ "hip_column": 54,
+ "facing": "right",
+ "clips": {
+  "walk_up": {
+   "file": "clip_walk_up.png",
+   "what": "moving UP, straight (away from the camera): toward a door, a balcony, a set-back piece",
+   "source": "walk_n",
+   "source_frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "job": "8711b95d-ef51-4a9d-bc83-0bb8756ad4e3",
+   "frames": 8,
+   "fps": 12.0,
+   "loop": true,
+   "drive": "own",
+   "pinned": 0,
+   "offset": [
+    -13,
+    -8
+   ]
+  },
+  "walk_up_diag": {
+   "file": "clip_walk_up_diag.png",
+   "what": "moving UP and to the right (the engine flips it for the left): the diagonal step toward a door, a flight of stairs",
+   "source": "walk_ne",
+   "source_frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "job": "a978ae5c-3555-4e68-9dbb-d6acc652d187",
+   "frames": 8,
+   "fps": 12.0,
+   "loop": true,
+   "drive": "own",
+   "pinned": 0,
+   "offset": [
+    -11,
+    -4
+   ]
+  },
+  "grab": {
+   "file": "clip_grab.png",
+   "what": "searching a shelf or a drawer, standing: the hand reaches in and out",
+   "source": "search",
+   "source_frames": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "job": "382a66ad-7bb8-451a-b994-ae38b559a0c3",
+   "frames": 8,
+   "fps": 10.0,
+   "loop": true,
+   "drive": "own",
+   "pinned": 8,
+   "offset": [
+    -15,
+    -4
+   ]
+  },
+  "dying_idle": {
+   "file": "clip_dying_idle.png",
+   "what": "dying, standing still: hunched, a hand pressed to the stomach, swaying",
+   "source": "dying_idle",
+   "source_frames": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "job": "a9657299-df39-4f12-aaf1-5af47f2b8a65",
+   "frames": 8,
+   "fps": 6.0,
+   "loop": true,
+   "drive": "own",
+   "pinned": 8,
+   "offset": [
+    -12,
+    -4
+   ]
+  },
+  "dying_walk": {
+   "file": "clip_dying_walk.png",
+   "what": "dying, moving: hunched, holding the body, staggering with small steps",
+   "source": "dying_walk",
+   "source_frames": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "job": "5e85b323-4c51-43a0-83f5-dedae7c1d775",
+   "frames": 8,
+   "fps": 8.0,
+   "loop": true,
+   "drive": "own",
+   "pinned": 8,
+   "offset": [
+    -13,
+    -4
+   ],
+   "step_native": 13.0,
+   "design_speed": 45.5
+  },
+  "crouch_down": {
+   "file": "clip_crouch_down.png",
+   "what": "crouching down from standing (a one-shot; the owner picked this sheet)",
+   "source": "crouch_down",
+   "source_frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "job": "0f5a9e82-2051-452c-9da5-088c85406955",
+   "frames": 9,
+   "fps": 16.0,
+   "loop": false,
+   "drive": "own",
+   "pinned": 9,
+   "offset": [
+    -12,
+    -4
+   ]
+  },
+  "crouch_idle": {
+   "file": "clip_crouch_idle.png",
+   "what": "crouched and still: the last frame of crouching down, held",
+   "source": "crouch_down",
+   "source_frames": [
+    8
+   ],
+   "job": "0f5a9e82-2051-452c-9da5-088c85406955",
+   "frames": 1,
+   "fps": 1.0,
+   "loop": true,
+   "drive": "own",
+   "pinned": 1,
+   "offset": [
+    -12,
+    -4
+   ]
+  },
+  "crouch_grab": {
+   "file": "clip_crouch_grab.png",
+   "what": "searching crouched: low, the head up, a hand reaching to the shelf or the floor",
+   "source": "crouch_search2",
+   "source_frames": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "job": "335a8a39-862f-432c-8bbb-031c98c06e77",
+   "frames": 7,
+   "fps": 6.0,
+   "loop": true,
+   "drive": "own",
+   "pinned": 0,
+   "offset": [
+    -12,
+    -4
+   ]
+  },
+  "pack_kneel": {
+   "file": "clip_pack_kneel.png",
+   "what": "kneeling to open the pack: scrubbed by how far into the kneel the player is",
+   "source": "pack_kneel",
+   "source_frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "job": "f407f6c9-8956-46c8-8f00-6ff465000214",
+   "frames": 9,
+   "fps": 12.0,
+   "loop": false,
+   "drive": "scrub",
+   "pinned": 9,
+   "offset": [
+    -12,
+    -4
+   ]
+  },
+  "pack_open": {
+   "file": "clip_pack_open.png",
+   "what": "kneeling at the open pack: the hands busy",
+   "source": "pack_open2",
+   "source_frames": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "job": "c84b86f4-7167-4f63-9dd9-da4ea293edfa",
+   "frames": 8,
+   "fps": 6.0,
+   "loop": true,
+   "drive": "own",
+   "pinned": 8,
+   "offset": [
+    -12,
+    -4
+   ]
+  },
+  "crouch_walk": {
+   "file": "clip_crouch_walk.png",
+   "what": "creeping along in a crouch: a hunched, bent-kneed step (frames 3-8 of the clip close the loop as cleanly as its own neighbours do)",
+   "source": "crouch_walk2",
+   "source_frames": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "job": "475eca12-8f0d-45ca-9c21-e3dea0c50dea",
+   "frames": 6,
+   "fps": 8.0,
+   "loop": true,
+   "drive": "own",
+   "pinned": 2,
+   "offset": [
+    -16,
+    -4
+   ],
+   "step_native": 18.5,
+   "design_speed": 86.3
+  },
+  "hurt": {
+   "file": "clip_hurt.png",
+   "what": "hurt: the torso jerks back and to the side and settles (frame 3 of the clip, a streak of hair across the screen, is left out)",
+   "source": "hurt2",
+   "source_frames": [
+    1,
+    2,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "job": "fb3fe7ea-1810-4de2-88e2-0cc7c60ea16e",
+   "frames": 7,
+   "fps": 12.0,
+   "loop": true,
+   "drive": "main",
+   "pinned": 7,
+   "offset": [
+    -12,
+    -4
+   ]
+  },
+  "death": {
+   "file": "clip_death.png",
+   "what": "death, the template's way: the knees buckle, a drop onto the knees, a topple forward onto the hands and a body flat on its face, head to the right; the last frame is the body on the floor",
+   "source": "death_f",
+   "source_frames": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "job": "c3e1a3ea-b53e-4ba5-afef-448c40b31cdd",
+   "frames": 8,
+   "fps": 7.0,
+   "loop": false,
+   "drive": "main",
+   "pinned": 0,
+   "offset": [
+    -12,
+    -8
+   ]
+  }
+ },
+ "note": "name = the animation the overlay plays: a template animation's own name (grab, crouch_idle, pack_kneel, pack_open, hurt, death ...) or a POSE the player script asks for (walk_up, walk_up_diag, dying_idle, dying_walk, crouch_down, crouch_grab). drive \"main\" = scrubbed by the template animation of the same name; \"own\" = its own clock (a gait, `design_speed`, is played at |velocity| / that). All frames face RIGHT; the engine flips them for left."
+}

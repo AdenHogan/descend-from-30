@@ -3,9 +3,14 @@ extends AnimatedSprite2D
 
 ## A HAND-DRAWN ANIMATION LAID OVER THE PROJECT'S ORIGINAL TEMPORARY SPRITE (owner 2026-12-03: "return all characters to their temporary asset... we will piecemeal this, and fit in animations one by one, for Joe starting off").
 ## The player's own AnimatedSprite2D (the template pack's 48 x 48 cells at scale 2) stays exactly as it was and keeps playing every animation; this child sprite draws a hand-drawn replacement for the animations it HAS
-## (Joe's idle, and his Pixel Lab WALK and RUN: assets/players/joe_v2/walk.json) while the main sprite is playing that same name, and the main sprite goes invisible (self_modulate alpha 0, so the player script's own modulate / visible / flip logic is untouched) for those moments.
+## (Joe's idle, his Pixel Lab WALK and RUN: assets/players/joe_v2/walk.json, and the rest of his moves: assets/players/joe_v2/clips.json) while the main sprite is playing that same name, and the main sprite goes invisible
+## (self_modulate alpha 0, so the player script's own modulate / visible / flip logic is untouched) for those moments.
 ## It mirrors the main sprite every frame: flip, tint (the red hit flash), scale (the depth scaling at back spots / the balcony plane is a multiple of the template's 2), position and visibility (it is a child of the
 ## player, so the player's own visibility, hiding and tint apply). Adding the next hand-drawn animation = adding it to the SpriteFrames (`joe_frames`); nothing else changes.
+## A POSE (`set_pose`) is how the player script asks for a drawing the template has NO animation of (moving up, the crouch-down, a crouched search, the dying walk, the pack's kneel): it names a clip of clips.json and it wins
+## over whatever the template plays for as long as it is asked for (it lapses by itself a moment after the last ask, so a state that ends cannot leave Joe stuck in it).
+## HOW A CLIP IS DRIVEN (clips.json `drive`): "own" = its own clock (a gait is played at |velocity| / the ground speed its feet are right for); "main" = scrubbed by how far the TEMPLATE's animation of that name has got
+## (the hurt and the death keep the old sprite's timing, which the script's timers agree with); "scrub" = an exact fraction the player script gives (the pack's kneel, which runs forward as the bag opens and backward as they stand).
 
 const TEMPLATE_SCALE := 2.0                    # the main sprite's rest scale (scenes/player.tscn)
 const EnemyFeet := preload("res://scripts/enemy_feet.gd")
@@ -16,12 +21,17 @@ const GAIT_MAX := 1.8
 
 var main: AnimatedSprite2D
 var feet_y: float = 0.0                        # the overlay's local y at rest: the 108 px cell's bottom edge 1 px over the collision feet (what the procedural rig did)
+var pose: StringName = &""                     # a clip the player script asked for (see `set_pose`); "" = play whatever the template plays
+var _pose_until_msec: int = 0
+var _pose_scrub: float = -1.0                  # >= 0: show the pose at exactly this fraction of the clip (0..1)
+var _last_want: StringName = &""
+var _was_active: bool = false
 
 
 ## Joe's hand-drawn SpriteFrames: the idle (8 frames, 3 fps, the blink frame short) and, when `walk` names one of the Pixel Lab walks in assets/players/joe_v2/walk.json ("se2" = the stored-character 3/4 walk, "se" / "e"
 ## = the quick-look 3/4 and side-profile walks), a "walk", and, when `run` names one of its runs ("se"), a "run". "" = none drawn: the template's own plain walk / run plays. Every strip is built by
 ## tools/pixellab/walk_assemble.py and carries its own frame count, pace and the ground speed its drawn feet are right for (`design_speed`), which `_process` plays it by.
-static func joe_frames(walk: String = "", run: String = "") -> SpriteFrames:
+static func joe_frames(walk: String = "", run: String = "", clips: bool = true) -> SpriteFrames:
 	var strip: Texture2D = load(DIR + "idle.png")
 	if strip == null:
 		return null
@@ -40,7 +50,36 @@ static func joe_frames(walk: String = "", run: String = "") -> SpriteFrames:
 		_add_gait(sf, "walk", "walks", walk)
 	if run != "":
 		_add_gait(sf, "run", "runs", run)
+	if clips:
+		_add_clips(sf)
 	return sf
+
+
+## Every clip of clips.json (tools/pixellab/anim_assemble.py) as an animation under its own key: a one-shot stops on its last frame, a loop loops. What the overlay needs to drive each is kept on the SpriteFrames as
+## metas: `design_speed` (a gait clip, px/s; merged with the walk's and the run's), `drive` ("own" / "main" / "scrub" per clip). A clip whose strip is missing adds nothing: the template's own plays.
+static func _add_clips(sf: SpriteFrames) -> void:
+	var meta = JSON.parse_string(FileAccess.get_file_as_string(DIR + "clips.json")) if FileAccess.file_exists(DIR + "clips.json") else null
+	if not (meta is Dictionary) or not (meta.get("clips") is Dictionary):
+		return
+	var speeds: Dictionary = sf.get_meta("design_speed") if sf.has_meta("design_speed") else {}
+	var drives: Dictionary = {}
+	for key in meta["clips"]:
+		var entry: Dictionary = meta["clips"][key]
+		var sheet: Texture2D = load(DIR + String(entry.get("file", "")))
+		if sheet == null or sf.has_animation(String(key)):
+			continue
+		sf.add_animation(String(key))
+		sf.set_animation_loop(String(key), bool(entry.get("loop", true)))
+		sf.set_animation_speed(String(key), float(entry.get("fps", 8.0)))
+		for i in range(int(entry.get("frames", 1))):
+			var at := AtlasTexture.new()
+			at.atlas = sheet
+			at.region = Rect2(i * CELL, 0, CELL, CELL)
+			sf.add_frame(String(key), at)
+		speeds[String(key)] = float(entry.get("design_speed", 0.0))
+		drives[String(key)] = String(entry.get("drive", "own"))
+	sf.set_meta("design_speed", speeds)
+	sf.set_meta("drive", drives)
 
 
 ## One strip of walk.json (`group` "walks" / "runs", `key` its name) as the animation `anim`, with the ground speed its drawn feet are right for (px/s) kept on the SpriteFrames (`design_speed`).
@@ -66,12 +105,27 @@ static func _add_gait(sf: SpriteFrames, anim: String, group: String, key: String
 	sf.set_meta("design_speed", speeds)
 
 
+## Ask the overlay to draw the clip `name` (a key of clips.json) in place of whatever the template plays, for `ttl` seconds from now - and again each time this is called, so a script that asks every frame holds it and one that
+## stops lets it lapse. `name` "" clears it at once. `scrub` >= 0 shows the clip at exactly that fraction of its length (0..1), paused. A name the overlay has no clip of is ignored (the template's own plays).
+func set_pose(name: StringName, ttl: float = 0.2, scrub: float = -1.0) -> void:
+	pose = name
+	_pose_scrub = scrub
+	_pose_until_msec = Time.get_ticks_msec() + int(ttl * 1000.0)
+
+
+## How long a clip plays through once, in seconds (its frame count over its pace); 0.0 for a clip the overlay does not have.
+func clip_seconds(name: StringName) -> float:
+	if sprite_frames == null or not sprite_frames.has_animation(name):
+		return 0.0
+	return float(sprite_frames.get_frame_count(name)) / maxf(0.1, sprite_frames.get_animation_speed(name))
+
+
 ## Switch a live player's overlay to another walk and run ("" = the template's own). False when the player has no overlay (not Joe, or the hand-drawn Joe is off).
 static func set_gait(player: Node, walk: String, run: String) -> bool:
 	var o = player.get_node_or_null("HandDrawnOverlay") if player != null else null
 	if o == null:
 		return false
-	o.sprite_frames = joe_frames(walk, run)
+	o.sprite_frames = joe_frames(walk, run, PlayerRig.joe_clips)
 	return o.sprite_frames != null
 
 
@@ -119,20 +173,56 @@ func _scripted_move() -> bool:
 	return p != null and (p.get("is_cutscene") == true or p.get("escaping") == true)
 
 
+## How a clip is driven: "own" (its own clock), "main" (scrubbed by the template's animation of that name) or "scrub" (an exact fraction the script gives).
+func _drive_of(anim: StringName) -> String:
+	if sprite_frames == null or not sprite_frames.has_meta("drive"):
+		return "own"
+	var d = sprite_frames.get_meta("drive")
+	return String(d.get(String(anim), "own")) if d is Dictionary else "own"
+
+
+## Show `anim` at fraction `u` (0..1) of its length, paused.
+func _show_at(anim: StringName, u: float) -> void:
+	if animation != anim:
+		animation = anim
+	pause()
+	var n: int = sprite_frames.get_frame_count(anim)
+	frame = clampi(int(floor(clampf(u, 0.0, 1.0) * float(n))), 0, maxi(0, n - 1))
+
+
 func _process(_delta: float) -> void:
 	if main == null or not is_instance_valid(main) or main.sprite_frames == null:
 		return
+	if pose != &"" and Time.get_ticks_msec() > _pose_until_msec:
+		pose = &""                                                                  # nobody has asked for it lately: the state it belonged to is over
 	var want: StringName = main.animation
+	if pose != &"" and sprite_frames != null and sprite_frames.has_animation(pose):
+		want = pose
 	var active: bool = sprite_frames != null and sprite_frames.has_animation(want) and main.visible
 	visible = active
 	main.self_modulate.a = 0.0 if active else 1.0
 	if not active:
+		_was_active = false
 		return
-	if animation != want or not is_playing():
-		play(want)
-	var d: float = _design_speed(want)
-	# a walk / run plays at the rate its drawn feet match the ground; any other animation at its own; and a script-driven walk (no velocity to match) at the steady pace the strip was drawn at
-	speed_scale = 1.0 if d <= 0.0 or _scripted_move() else clampf(_ground_speed() / d, GAIT_MIN, GAIT_MAX)
+	var drive: String = _drive_of(want)
+	var main_has: bool = main.sprite_frames.has_animation(want) and main.animation == want and main.sprite_frames.get_frame_count(want) > 1
+	if want == pose and _pose_scrub >= 0.0:
+		_show_at(want, _pose_scrub)
+	elif drive == "main" and main_has:
+		var u: float = (float(main.frame) + clampf(main.frame_progress, 0.0, 1.0)) / float(main.sprite_frames.get_frame_count(want) - 1)
+		_show_at(want, u)
+	else:
+		var fresh: bool = want != _last_want or not _was_active              # a clip that comes back (or starts) plays from its first frame, a one-shot included
+		if fresh:
+			play(want)
+			set_frame_and_progress(0, 0.0)
+		elif not is_playing() and sprite_frames.get_animation_loop(want):
+			play(want)
+		var d: float = _design_speed(want)
+		# a walk / run plays at the rate its drawn feet match the ground; any other animation at its own; and a script-driven walk (no velocity to match) at the steady pace the strip was drawn at
+		speed_scale = 1.0 if d <= 0.0 or _scripted_move() else clampf(_ground_speed() / d, GAIT_MIN, GAIT_MAX)
+	_last_want = want
+	_was_active = true
 	flip_h = main.flip_h
 	modulate = main.modulate
 	var s: float = main.scale.y / TEMPLATE_SCALE                # 1 at rest; the depth scaling (back spots, the balcony plane) multiplies it

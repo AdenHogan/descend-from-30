@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "8b2bec16-fe33-4a99-9fa7-d5628401e32d",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "kneeling on one knee, leaning forward, both hands busy in front of the knees with small repeated movements, glancing down",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "0504328c-0d0f-44c8-98f4-500c63abbbee"
+}

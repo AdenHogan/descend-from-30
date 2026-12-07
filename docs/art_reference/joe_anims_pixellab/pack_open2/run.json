@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "c84b86f4-7167-4f63-9dd9-da4ea293edfa",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 2,
+  "action_description": "kneeling on one knee, leaning forward, both hands moving up and down in front of the knees as if sorting through a bag, the head bobbing slightly as they look down",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "97ff9c28-802f-4541-baae-b05804d934f5"
+}

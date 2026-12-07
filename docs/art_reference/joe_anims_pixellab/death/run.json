@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "42e27dc0-1272-4c5a-a5c1-d2e2c105af4e",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "falling over backwards, the body toppling and landing flat on the back on the ground, arms flung out, then lying completely still",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "0a5a1e3a-5e1d-40bc-aa3b-80fcec61df69"
+}
