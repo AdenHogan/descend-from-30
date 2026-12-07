@@ -57,7 +57,7 @@ new game with the tutorial on. Set the flag to `false` to get the procedural Joe
 turns the flag off (it is about the procedural rig). Capture steps: `handjoe:off|on`, `newjoe`.
 
 **Seen in the real game** (xvfb captures, the hallway): the scale matches the old Joe, the feet are on the carpet line, the olive coat reads against the wood and the doors, the idle bobs and blinks, and he flips to face left when walking left (real key input).
-**He slides when he walks** and his swings / hurt / death do not animate: that is the standing frame by design until those frames exist.
+**He slid when he walked** (this was the first overlay, idle only) and his swings / hurt / death do not animate: that is the standing frame by design until those frames exist. Since round 53g he walks and runs in Pixel Lab strips (see "In the game (round 50l)" below).
 
 ## What is NOT done / decisions for the owner
 
@@ -70,7 +70,7 @@ turns the flag off (it is about the procedural rig). Capture steps: `handjoe:off
 4. The far hand, the leg flare at the left boot and the left boot being wider than the right come straight from the reference and were left as drawn.
 
 ## In the game (round 50l)
-Every character is on the original template sprite. Joe's hand-drawn SHEETS play as an overlay (`scripts/hand_drawn_overlay.gd`) for the animations drawn so far — **idle only**; walk, run, crouch, swings, hurt and death still show the template. Add each new animation as a strip in `assets/players/joe_v2/` and a line in `HandDrawnOverlay.joe_frames()`.
+Every character is on the original template sprite. Joe's hand-drawn SHEETS play as an overlay (`scripts/hand_drawn_overlay.gd`) for the animations drawn so far — the **idle** (hand-drawn), and since round 53g the **walk and the run** (Pixel Lab, on a stored character, with Joe's agreed head pinned onto every frame: `docs/PIXELLAB.md` "Joe's walk and run on the stored character"; `PlayerRig.joe_walk` / `joe_run`); crouch, the held-weapon / gun / torch poses, swings, hurt and death still show the template. Add each new animation as a strip in `assets/players/joe_v2/` and a line in `HandDrawnOverlay.joe_frames()`.
 
 ## The parts rig (round 50l)
 `tools/art/joe_rig.py` cuts the agreed Joe into 17 numbered PARTS (1 hair, 2 face, 3 eyes, 4 neck, 5 collar, 6 torso/knit, 7 arm-L, 8 hand-L, 9 arm-R, 10 hand-R, 11 lower coat, 12 belt, 13 seat, 14 leg-L, 15 leg-R, 16 foot-L, 17 foot-R; L/R = the PICTURE's left/right).
@@ -88,4 +88,4 @@ Down the coat's edge beside its sleeve ran a one-pixel column of the sleeve's ne
 `joe_clean.COAT_BESIDE_SLEEVE` (12 cells, asserted to be that near-black before it recolours it) gives them the coat's OWN colours: the fold shade `b` on rows 18-25 (the jacket now steps lit olive -> shade -> sleeve) and the hem band's brown `j` on rows 26-29.
 **The sleeve itself (part 9) is not touched** - the dark mass beside the jacket is two columns wide where it was three. If it still reads too dark, the next step is the sleeve's own colour (say so).
 Regenerated from the grid: `assets/players/joe_v2/` (the idle strip, the stills: 12 base cells; 42 px of the 108 px cell, 336 of the strip), `docs/art_reference/joe_native.png` / `joe_x16.png` / `joe_rig_parts.png`, and the snapshots of the two hand-made walk
-frames in `tools/art/joe_walk_frames.json` (the same 12 cells in `orig`, `f1` and `f2`, so a frame built from them keeps the colouring; `orig` is asserted to equal the agreed Joe). The palette and `idle.json` are unchanged. In the game only the idle overlay shows it.
+frames in `tools/art/joe_walk_frames.json` (the same 12 cells in `orig`, `f1` and `f2`, so a frame built from them keeps the colouring; `orig` is asserted to equal the agreed Joe). The palette and `idle.json` are unchanged. In the game the idle overlay shows it; the walk and run (round 53g) are Pixel Lab's, with this agreed head pinned on.

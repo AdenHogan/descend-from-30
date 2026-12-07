@@ -1,0 +1,21 @@
+{
+ "endpoint": "/animate-character",
+ "job": "13b5ad68-667f-4eb8-8136-90bcc06d14c8",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "template_action": "running",
+  "mode": "pixminimax",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "keep_first_frame": true
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "d1e9e336-349e-46c2-832c-0901f2c31e71",
+ "generations_before": 32.75,
+ "generations_after": 31.75
+}

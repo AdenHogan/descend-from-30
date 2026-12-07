@@ -9,7 +9,7 @@
  "frames": 9,
  "ms": 110,
  "fps": 9.0909,
- "loop": "frames 0-8: 0 is the standing sprite that was fed in, 1-8 the generated walk (8 -> 0 closes best)",
+ "loop": "the quick-look strips: frames 0-8, 0 is the standing sprite that was fed in, 1-8 the generated walk (8 -> 0 closes best); the stored-character strips are eight looping frames",
  "steps_per_loop": 2,
  "walks": {
   "se": {
@@ -17,6 +17,8 @@
    "what": "the 3/4 view (south-east): the Joe the game plays standing, flipped for left",
    "job": "81486346-8ff9-49b0-90d1-6eebd6a3e3c8",
    "seed": 1,
+   "frames": 9,
+   "fps": 9.0909,
    "step_native": 9.0,
    "step_px": 15.75,
    "design_speed": 31.8,
@@ -30,6 +32,8 @@
    "what": "the side profile (east): the clearer stride, less of the face and chest",
    "job": "44078efa-c750-43f5-a0cd-96b4c606e69e",
    "seed": 1,
+   "frames": 9,
+   "fps": 9.0909,
    "step_native": 15.0,
    "step_px": 26.25,
    "design_speed": 53.0,
@@ -37,7 +41,39 @@
     -1,
     6
    ]
+  },
+  "se2": {
+   "file": "walk_se2.png",
+   "what": "the 3/4 view (south-east) walking template on the stored character: eight frames, the service's own loop, about twice the stride of the quick-look walks",
+   "job": "703b1334-4b90-406a-a123-6da993f99027",
+   "seed": 2093353592,
+   "frames": 8,
+   "fps": 12.0,
+   "step_native": 19.0,
+   "step_px": 33.25,
+   "design_speed": 99.8,
+   "offset": [
+    -12,
+    -4
+   ]
   }
  },
- "note": "design_speed = the ground speed (px/s) the drawn feet are right for at this pace: 2 steps x the widest the boots stand apart (px) x fps / 9 frames. Both strides are short against the game's 150 px/s walk."
+ "runs": {
+  "se": {
+   "file": "run_se.png",
+   "what": "the 3/4 view (south-east) running template on the stored character: eight frames, the agreed head pinned on every frame",
+   "job": "13b5ad68-667f-4eb8-8136-90bcc06d14c8",
+   "seed": 3961189316,
+   "frames": 8,
+   "fps": 14.0,
+   "step_native": 29.0,
+   "step_px": 50.75,
+   "design_speed": 177.6,
+   "offset": [
+    -18,
+    -4
+   ]
+  }
+ },
+ "note": "design_speed = the ground speed (px/s) the drawn feet are right for at the strip's own pace: 2 steps x the widest the boots stand apart (px) x fps / frames. frames and fps are per strip (the top-level ones are the quick-look strips' own). The quick-look strides are short against the game's 150 px/s walk; the stored-character walk and run have about twice the stride."
 }

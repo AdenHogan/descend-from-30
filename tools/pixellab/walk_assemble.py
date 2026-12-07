@@ -1,27 +1,30 @@
 #!/usr/bin/env python3
-"""JOE'S TWO PIXEL LAB WALKS AS GAME SPRITES (owner 2026-12-07: "could you provide the two walking gifs inside the game scene ... Frankly I don't mind having both as available
-sprites, better to have and not need than need and not have").
+"""JOE'S PIXEL LAB WALKS AND RUN AS GAME SPRITES (owner 2026-12-07: "could you provide the two walking gifs inside the game scene ... Frankly I don't mind having both as available
+sprites, better to have and not need than need and not have"; then "a complete walking animation using SE rotation, and a run animation, again with SE ... Then we wire those into the game").
 
-Builds, from the two PAID responses already saved in docs/art_reference/joe_walk_pixellab/{se,e}/response.json (this script never calls the service and spends nothing), the strips
-the game can play:
+Builds, from the PAID responses already saved under docs/art_reference/ (this script never calls the service and spends nothing), the strips the game can play:
 
-    assets/players/joe_v2/walk_se.png    the 3/4 view the game plays (facing right; the engine flips it for left)
-    assets/players/joe_v2/walk_e.png     the side profile (facing right)
-    assets/players/joe_v2/walk.json      the numbers: cell, scale, hip column, frames, pace, and for each walk the ground speed its drawn feet are right for
-    assets/players/joe_v2/walk_preview.png   both strips on grey, to look at
+    assets/players/joe_v2/walk_se.png    the quick-look 3/4 walk (facing right; the engine flips it for left)            <- joe_walk_pixellab/se
+    assets/players/joe_v2/walk_e.png     the quick-look side-profile walk (facing right)                                  <- joe_walk_pixellab/e
+    assets/players/joe_v2/walk_se2.png   THE SE WALK: Pixel Lab's own walking template on the stored character, 8 frames   <- joe_gait_pixellab/walk_s1
+    assets/players/joe_v2/run_se.png     THE SE RUN: the running template on the stored character, 8 frames, the agreed head pinned (tools/pixellab/joe_gait.py)   <- joe_gait_pixellab/run_s1
+    assets/players/joe_v2/walk.json      the numbers: cell, scale, hip column, and for each strip its frames, pace and the ground speed its drawn feet are right for
+    assets/players/joe_v2/walk_preview.png   every strip on grey, to look at
 
     python3 tools/pixellab/walk_assemble.py            # write them
-    python3 tools/pixellab/walk_assemble.py --check    # exit 1 if what is on disk is not what the saved responses build (the gate runs this)
+    python3 tools/pixellab/walk_assemble.py --check    # exit 1 if what is on disk is not what the saved responses build (the gate runs this), or if the head pin's own self-test fails
 
-Each strip is NINE frames, the loop the owner watched in the GIFs: frame 0 is the standing sprite that was fed in, 1-8 the generated walk (the standing frame closes the loop best:
-tools/pixellab/walk_gifs.py). Every frame is the settled, palette-snapped one `walk_test.py` makes (re-centred on the first frame's upper body, feet on one row), then drawn the way
-every Joe frame is (tools/art/joe_sheet.py `to_cell`): x1.75 nearest-neighbour in a 108 x 108 cell, the body's centre on the hip column (54, so flip_h turns him about himself) and the
-lowest row of the boots on the cell's bottom row. Nothing is redrawn or recoloured here, only placed.
+The two quick-look strips are NINE frames, the loop the owner watched in the GIFs: frame 0 is the standing sprite that was fed in, 1-8 the generated walk (the standing frame closes the loop best:
+tools/pixellab/walk_gifs.py). The stored-character strips are EIGHT frames, the service's own looping template (no standing frame). Every frame is the settled, palette-snapped one `walk_test.py`
+makes (re-centred on the first frame's upper body, feet on one row), then drawn the way every Joe frame is (tools/art/joe_sheet.py `to_cell`): x1.75 nearest-neighbour in a 108 x 108 cell, the
+body's centre on the hip column (54, so flip_h turns him about himself) and the lowest row of the boots on the cell's bottom row. Nothing is redrawn or recoloured here, only placed.
+The one edit is the RUN's head (tools/pixellab/joe_gait.py `pin_head`): the agreed Joe's head is laid over the service's, because it draws a runner's hair streaming back (owner: "I don't like the
+hair becoming floofy when running"). His walk frames already carry that head pixel for pixel, so the same pin changes nothing there.
 
-THE FEET: a walk is right for one ground speed. The step is the widest the two boots stand apart over the loop (measured off the frames, below); a loop is two steps in nine frames, so at the
-GIFs' pace (110 ms a frame) the feet are right for `2 x step x fps / 9`. scripts/hand_drawn_overlay.gd plays the walk at |velocity| / that, within the same 0.3-1.8 limits every other gait has
-(scripts/player.gd `_sync_gait_cadence`). Both strides are SHORT against the game's 150 px/s walk, so the legs run fast and the feet still skate a little: that is the art's stride, not a bug
-(docs/PIXELLAB.md "Joe's walks in the game")."""
+THE FEET: a walk is right for one ground speed. The step is the widest the two boots stand apart over the loop (measured off the frames, below); a loop is two steps, so at a pace of `fps` frames
+a second the feet are right for `2 x step x fps / frames`. scripts/hand_drawn_overlay.gd plays each strip at |velocity| / that, within the same 0.3-1.8 limits every other gait has
+(scripts/player.gd `_sync_gait_cadence`). The two quick-look strides are SHORT against the game's 150 px/s walk, so their legs run fast and the feet still skate; the stored-character walk has
+roughly twice the stride (docs/PIXELLAB.md "Joe's walk and run in the game")."""
 import io
 import json
 import os
@@ -34,18 +37,26 @@ sys.path.insert(0, os.path.join(REPO, 'tools', 'art'))
 import pixellab_client as PL  # noqa: E402
 import joe_turnaround as T  # noqa: E402
 import walk_test as W  # noqa: E402
+import joe_gait as G  # noqa: E402
 from PIL import Image  # noqa: E402
 
 SRC = os.path.join(REPO, 'docs', 'art_reference', 'joe_walk_pixellab')
+GAIT = os.path.join(REPO, 'docs', 'art_reference', 'joe_gait_pixellab')
 OUT = os.path.join(REPO, 'assets', 'players', 'joe_v2')
 CELL, SCALE, HIP_COL = 108, 1.75, 54            # tools/art/joe_sheet.py's own: every Joe frame is drawn at this scale in this cell with the body's centre on this column
-MS = 110                                        # one frame, as the GIFs showed it
-FRAMES = 9                                      # 0 = the standing sprite that was fed in, 1-8 = the walk
+MS = 110                                        # one frame of the quick-look walks, as the GIFs showed it
+FRAMES = 9                                      # the quick-look strips: 0 = the standing sprite that was fed in, 1-8 = the walk
 STEPS_PER_LOOP = 2
 GREY = (122, 122, 122, 255)
-WALKS = {                                       # key -> (file, what it is)
-    'se': ('walk_se.png', 'the 3/4 view (south-east): the Joe the game plays standing, flipped for left'),
-    'e': ('walk_e.png', 'the side profile (east): the clearer stride, less of the face and chest'),
+# key -> the strip: its file, what it is, where its frames come from (kind 'quick' = joe_walk_pixellab/<dir>, 'gait' = joe_gait_pixellab/<dir>, both a saved paid response) and its pace in frames a second
+WALKS = {
+    'se': {'file': 'walk_se.png', 'what': 'the 3/4 view (south-east): the Joe the game plays standing, flipped for left', 'kind': 'quick', 'dir': 'se', 'fps': 1000.0 / MS},
+    'e': {'file': 'walk_e.png', 'what': 'the side profile (east): the clearer stride, less of the face and chest', 'kind': 'quick', 'dir': 'e', 'fps': 1000.0 / MS},
+    'se2': {'file': 'walk_se2.png', 'what': 'the 3/4 view (south-east) walking template on the stored character: eight frames, the service\'s own loop, about twice the stride of the quick-look walks',
+            'kind': 'gait', 'dir': 'walk_s1', 'fps': 12.0},
+}
+RUNS = {
+    'se': {'file': 'run_se.png', 'what': 'the 3/4 view (south-east) running template on the stored character: eight frames, the agreed head pinned on every frame', 'kind': 'gait', 'dir': 'run_s1', 'fps': 14.0},
 }
 
 
@@ -108,29 +119,42 @@ def strip(cells):
     return s
 
 
+def frames_of(spec):
+    """(settled frames, the saved job response) of one strip: the quick-look strips as they were always built, the stored-character ones through joe_gait (palette snap, the agreed head pinned, settled)."""
+    if spec['kind'] == 'quick':
+        return settled_frames(spec['dir'])
+    resp = json.load(open(os.path.join(GAIT, spec['dir'], 'response.json'), encoding='utf-8'))
+    return G.frames_from_response(resp, pin=True)['settled'], resp
+
+
 def build():
     """Everything this script writes: {file name: PIL image or JSON-able dict}."""
-    files, meta, rows = {}, {}, []
+    files, meta, rows = {}, {'walks': {}, 'runs': {}}, []
+    for group, table in (('walks', WALKS), ('runs', RUNS)):
+        for key, spec in table.items():
+            frames, resp = frames_of(spec)
+            cells, ox, oy = cell_frames(frames)
+            name, fps, n = spec['file'], float(spec['fps']), len(frames)
+            files[name] = strip(cells)
+            rows.append(files[name])
+            quick = spec['kind'] == 'quick'
+            step = boot_step(frames) if quick else max(G.foot_spread(f) for f in frames)     # (the quick walks keep the measure they were built with)
+            step_px = step * SCALE
+            meta[group][key] = {'file': name, 'what': spec['what'], 'job': resp.get('id'), 'seed': (resp.get('last_response') or {}).get('seed'),
+                                'frames': n, 'fps': round(fps, 4), 'step_native': step, 'step_px': round(step_px, 2),
+                                'design_speed': round(STEPS_PER_LOOP * step_px * fps / n, 1), 'offset': [ox, oy]}
     fps = 1000.0 / MS
-    for key, (name, what) in WALKS.items():
-        frames, resp = settled_frames(key)
-        cells, ox, oy = cell_frames(frames)
-        files[name] = strip(cells)
-        rows.append(files[name])
-        step = boot_step(frames)
-        step_px = step * SCALE
-        meta[key] = {'file': name, 'what': what, 'job': resp.get('id'), 'seed': (resp.get('last_response') or {}).get('seed'),
-                     'step_native': step, 'step_px': round(step_px, 2), 'design_speed': round(STEPS_PER_LOOP * step_px * fps / FRAMES, 1),
-                     'offset': [ox, oy]}
-    prev = Image.new('RGBA', (CELL * FRAMES, CELL * len(rows)), GREY)
-    for r, s in enumerate(rows):
-        prev.alpha_composite(s, (0, r * CELL))
+    prev = Image.new('RGBA', (max(s_.width for s_ in rows), CELL * len(rows)), GREY)
+    for r, s_ in enumerate(rows):
+        prev.alpha_composite(s_, (0, r * CELL))
     files['walk_preview.png'] = prev
     files['walk.json'] = {
         'cell': [CELL, CELL], 'scale': SCALE, 'hip_column': HIP_COL, 'facing': 'right', 'frames': FRAMES, 'ms': MS, 'fps': round(fps, 4),
-        'loop': 'frames 0-8: 0 is the standing sprite that was fed in, 1-8 the generated walk (8 -> 0 closes best)', 'steps_per_loop': STEPS_PER_LOOP,
-        'walks': meta,
-        'note': 'design_speed = the ground speed (px/s) the drawn feet are right for at this pace: 2 steps x the widest the boots stand apart (px) x fps / 9 frames. Both strides are short against the game\'s 150 px/s walk.',
+        'loop': 'the quick-look strips: frames 0-8, 0 is the standing sprite that was fed in, 1-8 the generated walk (8 -> 0 closes best); the stored-character strips are eight looping frames',
+        'steps_per_loop': STEPS_PER_LOOP,
+        'walks': meta['walks'], 'runs': meta['runs'],
+        'note': 'design_speed = the ground speed (px/s) the drawn feet are right for at the strip\'s own pace: 2 steps x the widest the boots stand apart (px) x fps / frames. frames and fps are per strip (the top-level ones are the quick-look strips\' own). '
+                'The quick-look strides are short against the game\'s 150 px/s walk; the stored-character walk and run have about twice the stride.',
     }
     return files
 
@@ -160,13 +184,16 @@ def main(argv):
         if not ok:
             stale.append(name)
     if check:
+        if G.selftest() != 0:
+            return 1
         if stale:
             print('JOE WALKS: stale (%s) - run: python3 tools/pixellab/walk_assemble.py' % ', '.join(stale))
             return 1
         print('JOE WALKS: assets/players/joe_v2/walk_* are what the saved Pixel Lab responses build (%d files)' % len(files))
         return 0
-    for k, m in files['walk.json']['walks'].items():
-        print('%-3s step %.1f px native, %.2f px in game, feet right for %.1f px/s at %d ms a frame' % (k, m['step_native'], m['step_px'], m['design_speed'], MS))
+    for group in ('walks', 'runs'):
+        for k, m in files['walk.json'][group].items():
+            print('%-4s %-5s %d frames at %.2f fps: step %.1f px native, %.2f px in game, feet right for %.1f px/s' % (group[:-1], k, m['frames'], m['fps'], m['step_native'], m['step_px'], m['design_speed']))
     print('wrote %d files to %s' % (len(files), OUT))
     return 0
 

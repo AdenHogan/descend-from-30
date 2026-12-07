@@ -17,9 +17,13 @@ const KEYS := {"blond_man": "joe", "blond_woman": "vivianne", "bald_man": "alex"
 static var use_character_art: bool = false
 ## JOE'S HAND-DRAWN ANIMATIONS, laid over the template one at a time (scripts/hand_drawn_overlay.gd; today: the idle). Off = the plain template.
 static var hand_drawn_joe: bool = true
-## WHICH OF JOE'S TWO PIXEL LAB WALKS the overlay plays in place of the template's plain walk (owner 2026-12-07: "better to have and not need than need and not have"): "" = the template's own (the default: nothing
-## changes), "se" = the 3/4 view the game plays standing (flipped for left), "e" = the side profile. Both come from tools/pixellab/walk_assemble.py; HandDrawnOverlay.set_walk switches a live player.
-static var joe_walk: String = ""
+## WHICH OF JOE'S PIXEL LAB STRIPS the overlay plays in place of the template's plain walk and run (assets/players/joe_v2/walk.json, built by tools/pixellab/walk_assemble.py). Owner 2026-12-07: "a complete walking
+## animation using SE rotation, and a run animation, again with SE ... Then we wire those into the game. If I can walk around and test this, it would be huge": ON by default, the 3/4 view the game plays
+## standing (flipped for left). `joe_walk`: "se2" = the stored-character walk (default), "se" / "e" = the two quick-look walks (3/4 and side profile), "" = the template's own. `joe_run`: "se" = the run (default),
+## "" = the template's own. THE WAY BACK is one line each (`joe_walk = ""`, `joe_run = ""`). A weapon, a gun or a torch in hand, crouch-walk and the stairs keep the template's poses.
+## HandDrawnOverlay.set_gait / set_walk switch a live player.
+static var joe_walk: String = "se2"
+static var joe_run: String = "se"
 static func key_for(character: String) -> String:
 	return String(KEYS.get(character, ""))
 
@@ -28,7 +32,7 @@ static func key_for(character: String) -> String:
 static func apply(player: Node, spr: AnimatedSprite2D, character: String) -> bool:
 	var key := key_for(character)
 	if hand_drawn_joe and not use_character_art and key == "joe":
-		HandDrawnOverlay.attach(player, spr, HandDrawnOverlay.joe_frames(joe_walk))      # Joe's hand-drawn idle (and, if chosen, a Pixel Lab walk) over the template
+		HandDrawnOverlay.attach(player, spr, HandDrawnOverlay.joe_frames(joe_walk, joe_run))      # Joe's hand-drawn idle, his Pixel Lab walk and run (unless switched off) over the template
 	if not use_character_art:
 		return false                                                              # every character keeps the original temporary sprite
 	if key == "" or spr == null or not ResourceLoader.exists(DIR + key + "_frames.tres") or not FileAccess.file_exists(DIR + "players.json"):

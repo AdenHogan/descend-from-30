@@ -5,7 +5,8 @@ towards balconies and staircases for transitions), the sides are what he moves a
 ("no rotate means no sprite to actually move"). The hand-made walk frames 1-3 are **set aside** by the owner ("forget the work you previously did"):
 `tools/art/joe_walk_frames.json` stays on disk, unused.
 **Since then:** the owner PICKED the turn (seed 2 for every direction, with seed 1's NORTH) and asked to SEE movement from the SE view and from the E
-profile, worried the profile would look bland: both were generated, one generation each ("Movement quick look" below). Trial balance: **34 of 40
+profile, worried the profile would look bland: both were generated, one generation each ("Movement quick look" below). **Then (round 53g) a complete SE walk and an SE run
+were made on a stored character and wired into the game as Joe's default walk and run** ("Joe's walk and run on the stored character" below). Trial balance: **31.75 of 40
 generations left**.
 
 SPEC = read from Pixel Lab's own public files on 2026-12-07 (`https://api.pixellab.ai/v2/openapi.json`, 149 paths, version "dev"; `/v2/llms.txt`);
@@ -107,6 +108,49 @@ Both walks are therefore in the game, switched OFF (the template's walk still pl
 - **Seen:** engine captures only (`tools/joe_walk_gifs.sh OUT_DIR [se e off]`: floor 12, the real lighting, right then left; the GIFs were sent). In the captures the E profile is the more convincing walk, as the first look said; SE shows the face but the legs barely move in x.
 - **Tests:** `tests/hand_drawn_joe_test.gd` (51 checks): the default draws no walk; each strip's geometry frame by frame; the overlay draws the walk and hides the template; the playback rate; a gun in hand is still the template's pose; `PlayerRig.joe_walk` reaches a fresh Joe.
 
+## Joe's walk and run on the stored character (round 53g, 2026-12-07; BUILT, the game's DEFAULT; MEASURED)
+
+The owner's ask: "a complete walking animation using SE rotation, and a run animation, again with SE ... the risk is I worry that a run could look goofy, but let's see. Then we wire those into the game. If I can walk around and test this, it would be huge."
+Their verdict on the sheets: "Legs and body movement are good, I don't like the hair becoming floofy when running ... a good idea though for the girls when we make those assets."
+
+**The route, run for real** (`tools/pixellab/joe_gait.py`; a DRY RUN by default, `--go` spends, `--from-response` rebuilds from a saved response; the paid responses are kept in `docs/art_reference/joe_gait_pixellab/`):
+
+1. `POST /create-character-v3` in REFERENCE mode: `reference_image` = our hand-fixed SOUTH still, `direction_images` = the other seven hand-fixed stills, `view` side, `template_id` mannequin, `n_directions` 8, a 64 x 64 canvas
+   with the feet on row 57 (every still on the same canvas and offset). With ALL eight supplied the service draws nothing and "imports" them: **0.25 generations**, 17 s, character `cea8b441-cb6a-44e3-bfa5-43fc716253f6`.
+   The saved canvas for SE is pixel-identical to the quick walk's input.
+2. `POST /animate-character` with `template_action` **`walking`** and **`running`** (the template ids the service accepts; `full sprinting` also exists, not run), `mode` pixminimax (the default; v3 is the other),
+   `directions: ["south-east"]`: **1 generation each**, **8 frames on a 76 x 76 canvas** (the response calls them `template_phase: loop`) (`keep_first_frame` did NOT add a ninth frame in template mode). The service returned its own seed, not the one we sent
+   (template mode does not honour ours).
+3. **Measured rules.** A template action REFUSES `subject_description`, `initial_pose` and `action_description` (422, free: "it animates the character's rotation and writes its own prompts"), so our wording cannot
+   steer it. `motion_adjustments` (stride, arm_swing 0-1.5; posture, leg_extension 0-1) exist only with `mode: "skeleton-v3"` and a `template_animation_id` (2-4 generations; NOT tried).
+   Colour: MEASURED, no palette drift in template mode either: 0 of 3925 solid pixels (walk) and 0 of 4173 (run) came back off Joe's palette, before any snap (the snap is kept as a guard).
+4. **Spent: 2.25 generations** (34.0 -> 33.75 -> 32.75 -> 31.75). No credit, no plan: the owner subscribes if they like the result.
+
+**What the service drew, and the one thing we fixed.** The WALK keeps Joe's head exactly as agreed (pixel for pixel on every frame). The RUN redrew the head with hair streaming back, which made his short hair read long
+(the owner's note). `tools/pixellab/joe_gait.py` therefore PINS THE HEAD on every frame of both gaits: it finds the two eyes (the two largest 2 x 2 black blocks), aligns the agreed head by them, clears the hair / skin / eye
+pixels the service drew above the chin and pastes the agreed head rows back (`pin_head`; `HEAD_BELOW` 5 rows below the eyes; the pixels it may clear are the hair, skin and eye colours, plus a handful of strays above the chin;
+anything else on a frame is left alone). Self-test (`python3 tools/pixellab/joe_gait.py selftest`, in the gate through `walk_assemble.py --check`): the walk's pin changes 0 pixels (it was already the agreed head), a head shifted
+one pixel makes the pin change 57 pixels a frame (so the check can fail), and every run frame carries the agreed head and nothing else above the chin. The raw frames and a before / after sheet are kept
+(`run_s1/sheet_pin_before_after.png`). **Flowing hair is a good idea for the GIRLS' assets** (the owner's note), not for Joe.
+
+**In the game** (`scripts/hand_drawn_overlay.gd`, `scripts/player_rig.gd`): `PlayerRig.joe_walk = "se2"` and `PlayerRig.joe_run = "se"` are the defaults (`""` for either is the way back to the template's pose);
+`HandDrawnOverlay.set_gait(player, walk, run)` changes a live Joe. The strips are `assets/players/joe_v2/walk_se2.png` (8 frames) and `run_se.png` (8 frames), 108 px cells like every Joe frame (x1.75 nearest, the body's middle on
+the hip column so the flip turns him about himself, boots on the bottom row), written by `walk_assemble.py` from the saved responses (it never calls the service; `--check` is in the gate), numbers in `walk.json`.
+
+- **Cadence.** The feet are right for `2 x step x fps / frames`: the walk's widest boot gap is 19 native px (33.25 px), played at 12 fps = **99.8 px/s**; the run's 29 px (50.75 px) at 14 fps = **177.6 px/s**. The game walks at 150 and
+  sprints at 300, so the overlay plays the walk at **1.5x** and the run at **1.69x** (`|velocity| / design speed`, within the usual 0.3-1.8 limits). Both stay under the 1.8x cap, so the feet skate far less than the quick-look walks
+  (which sat at the cap and skated 35-60 %): about a third of the walk's speed and a little over two fifths of the run's are still not matched to the ground. A script that owns the body (a door approach, the walk out of a flat,
+  the stair pan: `is_cutscene` / `escaping`, velocity zero) plays the strip at a steady 1.0x instead of crawling at the 0.3x floor.
+- **When they play.** Joe with NOTHING equipped (`HUD.selected_slot` -1, the default) walks in the new walk and sprints in the new run. A held weapon, a gun, a torch, crouch-walking and the stairs are still the template's
+  poses (`hold_*`, `katana_*`, `gun_*`, `torch_*`).
+- **The walk's one wide stride.** The walk's boot gap per frame is [7.0, 4.5, 0.0, 13.0, 19.0, 16.0, 9.0, 0.0] native px: ONE wide phase in the loop, so a hard-eyed player may read a slight limp in motion. The owner said the
+  legs and body were good on the sheets; whether it reads as a limp walking is for them to judge in the game (the numbers are in `walk.json`; the run's gap is [5.0, 18.0, 29.0, 21.0, 6.5, 11.0, 24.0, 13.5], wider and more even).
+- **Tests.** `tests/hand_drawn_joe_test.gd` (117 checks): the defaults, then every strip (walk se / e / se2, run se) frame by frame (boots on row 107, nothing cut at the edges, the body's middle within 3 px of the hip
+  column), the overlay draws and hides the template, the rate at the game's speed, at half speed and at the 0.3 floor, a scripted move plays at 1.0, the template's poses are not drawn, both at once, a nonsense strip name, the
+  `""` way back, a fresh Joe taking `joe_walk = "e"` / `joe_run = ""`. Mutation-checked, each break shown failing and then restored (`git diff` clean): scripted moves not recognised -> the "plays at its own pace" and "walk out of a flat" checks fail on every strip; the run off by default -> 3 failures (the defaults, "idle, walk and run are hand-drawn", `set_walk` keeps the run); the cadence ignored (always 1.0) -> the game's-speed, half-speed, 0.3-floor and let-go checks fail.
+- **Seen:** engine captures only (`tools/joe_walk_gifs.sh OUT_DIR [se2 run se e off runoff]`: floor 12, the real lighting, right then left, the run holds `move_right+sprint`), then by the owner walking.
+- **Steam's AI-content disclosure** still applies to all of this and is the owner's decision before anything generated ships.
+
 ## Next (mine, in the owner's order)
 
 1. ~~The owner picks a base~~ DONE (seed 2 + seed 1's north); the rule-based fix pass is DONE (above), the owner may veto any fix. 2. Optionally feed the fixed S and N back
@@ -114,7 +158,7 @@ Both walks are therefore in the game, switched OFF (the template's walk still pl
 (`assets/players/joe_v2/turn/` once approved: S / N for balconies and stairs, SE / E for walking), the pelvis column fixed for the walk. 4. The owner chooses the walking
 view (SE, E, or both: the game could play E walking and SE standing), then movement by the route below.
 
-## Movement: the route (SPEC, untested — recommended to the owner 2026-12-07, after the turn is accepted)
+## Movement: the route (recommended to the owner 2026-12-07; RUN for the SE walk and run in round 53g — see the section above for what was measured)
 
 1. **`POST /create-character-v3`, REFERENCE mode**: `reference_image` = the fixed SOUTH view (the model is trained around a south-facing input; the result is
    persisted as a stored character), `direction_images` = our other hand-fixed directions ("each is used exactly as drawn", v3 draws only what is left out),
@@ -154,5 +198,5 @@ character plus a few animations, NOT the whole set for four characters (that is 
 - WEB, ToS "Last Updated 2026-10-30": the user owns the outputs and may use them commercially; no training other models on them; programmatic use only
   through the official API. The ToS also points at an Open RAIL-M licence (text unread).
 - The owner's context rules hold for anything it draws (`CLAUDE.md` "Context"): no flat drawings, British English, no authority / cause.
-- Not known: plan names and prices; the `animate-character` response shape and how the `walking` template looks (the standalone pixminimax response is measured above);
-  the MCP tool guide (`/mcp/docs`) was read for the animation modes only.
+- Not known: plan names and prices; the other directions' walks and runs (only SOUTH-EAST was animated: the engine flips it for left, and the back / front views are for balconies and stairs); `skeleton-v3`'s
+  `motion_adjustments`; how `full sprinting` looks; whether a subscription changes the quality. The `animate-character` response shape and the `walking` / `running` templates are now measured (the section above).

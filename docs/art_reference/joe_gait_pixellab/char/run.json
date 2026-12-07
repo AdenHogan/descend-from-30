@@ -1,0 +1,21 @@
+{
+ "endpoint": "/create-character-v3",
+ "job": "9a7a6725-aaf3-4e14-80c3-6c035154852a",
+ "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+ "params": {
+  "description": "a young man with swept blond hair, an olive-green field jacket over a brown knitted jumper with a row of buttons, blue jeans and black boots, arms at his sides; pixel art character for a side-scroller",
+  "reference_image": "<image>",
+  "direction_images": "<images: east,north,north-east,north-west,south-east,south-west,west>",
+  "n_directions": 8,
+  "view": "side",
+  "template_id": "mannequin",
+  "no_background": true,
+  "seed": 1
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 0.25
+ },
+ "generations_before": 34.0,
+ "generations_after": 33.75
+}

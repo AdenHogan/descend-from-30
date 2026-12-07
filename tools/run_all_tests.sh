@@ -157,8 +157,10 @@ else
 	echo "FAIL   logo — run: python3 tools/art/logo.py"; head -6 "$LOG_DIR/_logo.log"
 	bad=$((bad + 1))
 fi
-# JOE'S TWO PIXEL LAB WALKS (owner 2026-12-07): assets/players/joe_v2/walk_se.png / walk_e.png / walk.json / walk_preview.png are exactly what tools/pixellab/walk_assemble.py builds from the two
-# saved paid responses in docs/art_reference/joe_walk_pixellab (it never calls the service), so the strips cannot be hand-edited or drift from the numbers the overlay plays them by.
+# JOE'S PIXEL LAB WALKS AND RUN (owner 2026-12-07): assets/players/joe_v2/walk_se.png / walk_e.png (the two quick-look walks), walk_se2.png (the stored-character 3/4 walk, the game's default) and run_se.png (the
+# 3/4 run, the game's default) / walk.json / walk_preview.png are exactly what tools/pixellab/walk_assemble.py builds from the saved paid responses in docs/art_reference/joe_walk_pixellab and
+# docs/art_reference/joe_gait_pixellab (it never calls the service), so the strips cannot be hand-edited or drift from the numbers the overlay plays them by; it also runs the head-pin self-test
+# (tools/pixellab/joe_gait.py) that keeps Joe's agreed short hair on every frame of the run.
 if python3 tools/pixellab/walk_assemble.py --check >"$LOG_DIR/_joewalk.log" 2>&1; then
 	echo "ok     joe walks ($(tail -1 "$LOG_DIR/_joewalk.log" | sed 's/^JOE WALKS: //'))"
 else
