@@ -333,7 +333,7 @@ Robustness rules; with suite-name words it runs only those). What it covers:
   linger and block the next, and a GDScript **parse error makes a test scene load but
   never call `quit()`, so it "hangs" until timeout** rather than printing an error line;
   if a suite hangs, check for a parse error and stray `godot` processes first.
-  One known rare flake (round 47): `loot_test`'s "crowbars / junk are untouched within 12 %" check fails ~1-2 % of runs when the random cast deals the luck character (fractional weights; seen 1/90 runs on the unmodified code too) — rerun it. Otherwise no known flakes: a 5×-full-suite flake hunt came back clean, and `floor_adopt_test`'s old
+  `loot_test` used to flake (round 53j measured it: ~5 % of runs, 21 of 400 fixed master seeds - its crowbars / junk "untouched within 12 %" check on the luck character's casts, and the toolbox's "about half per unit of gear weight") because two checks compared a SAMPLED count with a bound the noise could reach; they now deal 16x / 4x more nodes (`POOL_SAMPLE_NODES`, `TOOLBOX_SAMPLE_NODES`) and a red `loot_test` is a real failure. Otherwise no known flakes: a 5×-full-suite flake hunt came back clean, and `floor_adopt_test`'s old
   0-zombie-seed flake is fixed (it searches for a seed whose merchant floor has zombies). The
   old `building_floors_test` fire-cell-count flake was fixed by widening the LIGHT
   "small/patchy" bound to 1..12 cells. Round 44 found one more: `enemy_mind_test`'s BIG-zombie check failed ~1 run in 30 — the big rolls its own sight per spawn

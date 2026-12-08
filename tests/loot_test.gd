@@ -6,6 +6,14 @@ extends Node
 
 var failures: int = 0
 
+# How many nodes the two SAMPLED-count checks deal (round 53j). A character with luck makes some pool weights fractional and every node seeds its own
+# extra copy, so a count is a random sum and two floors' counts differ by chance. At 40 nodes a room type (crowbars / junk) and 400 (the toolbox) these
+# checks failed on about 5 % of random casts - 21 of 400 FIXED master seeds, 18 % of the luck character's - while their bounds are about the design,
+# not the noise. These sizes keep the worst of the same 400 seeds well inside every bound (crowbars 4.4 % of 12 %, junk 1.6 % of 12 %, the toolbox
+# ratio 0.44-0.57 inside 0.38-0.62). Don't shrink them to save a second; a bound the noise can reach is a flake.
+const POOL_SAMPLE_NODES := 640
+const TOOLBOX_SAMPLE_NODES := 1600
+
 
 func check(cond: bool, label: String) -> void:
 	if cond:
@@ -131,7 +139,7 @@ func _test_loot_by_depth() -> void:
 	var junk_hi := 0
 	var junk_lo := 0
 	for rt in ["bedroom", "bathroom", "kitchen", "dining_room", "living_room", "study"]:
-		for k in range(40):
+		for k in range(POOL_SAMPLE_NODES):
 			for pair in [["2901", false], ["1001", true]]:
 				var pool: Array = WorldState.get_items_for_anchor("n%d" % k, String(pair[0]), rt)
 				for id in pool:
@@ -146,7 +154,8 @@ func _test_loot_by_depth() -> void:
 						junk_hi += 1 if ItemData.get_item(id).get("is_junk", false) else 0
 	check(gear_lo > 0 and float(gear_hi) < float(gear_lo) * 0.55,
 		"floor 29's pools carry well under 55%% of floor 10's gear (%d vs %d copies)" % [gear_hi, gear_lo])
-	# (a character with luck makes some weights fractional, and each apartment seeds its own extra copy, so "untouched" is within 12%)
+	# (a character with luck makes some weights fractional, and each node seeds its own extra copy, so the two floors' counts differ by chance:
+	# "untouched" is within 12%, and POOL_SAMPLE_NODES nodes a room type keep that chance far inside the bound)
 	check(crow_lo > 0 and absf(float(crow_hi - crow_lo)) <= 0.12 * float(crow_lo) and absf(float(junk_hi - junk_lo)) <= 0.12 * float(junk_lo),
 		"…while crowbars (%d vs %d) and junk (%d vs %d) are untouched" % [crow_hi, crow_lo, junk_hi, junk_lo])
 	# a real flat on the top floors never holds more than the cap
@@ -340,13 +349,13 @@ func _test_descent_ramp() -> void:
 		var copies := 0
 		var expect := 0.0
 		for rt in ["kitchen", "study", "dining_room"]:
-			for k in range(400):
+			for k in range(TOOLBOX_SAMPLE_NODES):
 				for id in WorldState.get_items_for_anchor("n%d" % k, "%d04" % f, rt):
 					copies += 1 if id == "019" else 0
 				expect += lucky * WorldState.loot_gear_scale(f) * WorldState.toolbox_pool_scale(f)
 		rows.append([copies, expect])
-		check(copies > 0 and absf(float(copies) - expect) <= 0.25 * expect, "floor %d: 1200 nodes deal %d Toolbox copies (expect %.0f)" % [f, copies, expect])
-	# the same 1200 nodes on floor 29 vs floor 25 differ in gear scale too; take that out and the pool weight alone has halved
+		check(copies > 0 and absf(float(copies) - expect) <= 0.25 * expect, "floor %d: %d nodes deal %d Toolbox copies (expect %.0f)" % [f, 3 * TOOLBOX_SAMPLE_NODES, copies, expect])
+	# the same nodes on floor 29 vs floor 25 differ in gear scale too; take that out and the pool weight alone has halved (the bounds are 0.38-0.62 of it)
 	var per_unit_29: float = float(rows[0][0]) / (lucky * WorldState.loot_gear_scale(29))
 	var per_unit_25: float = float(rows[1][0]) / (lucky * WorldState.loot_gear_scale(25))
 	check(per_unit_25 < 0.62 * per_unit_29 and per_unit_25 > 0.38 * per_unit_29, "...so the deeper floor deals about half as many per unit of gear weight (%.0f vs %.0f)" % [per_unit_25, per_unit_29])
