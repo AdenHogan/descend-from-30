@@ -271,6 +271,7 @@ func open(item_id: String, anchor_name: String, apartment_id: String, node: Node
 	current_apartment_id = apartment_id
 	current_key_target = ""
 	anchor_node = node if node != null and is_instance_valid(node) else get_tree().get_root().find_child(anchor_name, true, false)
+	get_tree().call_group("player", "face_search_node", anchor_node)            # the player turns toward what they are searching (player.gd `face_search_node`)
 
 	if WorldState.is_anchor_a_key(apartment_id, anchor_name):
 		current_key_target = WorldState.get_anchor_key_target(apartment_id, anchor_name)

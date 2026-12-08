@@ -238,6 +238,9 @@ func _test_death_to_next_cold_open() -> void:
 	for i in 4:
 		await get_tree().process_frame
 	var first: String = WorldState.current_character()
+	var dying = get_tree().get_first_node_in_group("player")
+	if dying != null and dying.get("animated_sprite") is AnimatedSprite2D:
+		dying.animated_sprite.flip_h = true                              # (he falls facing left: the body is drawn the way he lay)
 	Game.game_over()
 	var guard := 0
 	while (Transition.busy or WorldState.current_run == 1) and guard < 4000:
@@ -246,6 +249,7 @@ func _test_death_to_next_cold_open() -> void:
 	for i in 4:
 		await get_tree().process_frame
 	check(WorldState.current_run == 2, "the run advanced")
+	check(WorldState.player_corpses.has("1") and bool(WorldState.player_corpses["1"].get("left", false)), "the fallen character's body is recorded lying the way they fell (facing left)")
 	check(get_tree().current_scene != null and get_tree().current_scene.scene_file_path.ends_with("hallway.tscn"),
 		"the next character wakes on Floor 30")
 	var intro = null

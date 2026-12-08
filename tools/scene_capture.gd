@@ -240,6 +240,31 @@ func _do(step: String) -> void:
 						await get_tree().process_frame
 				var k := int(p[1])
 				w.mouse_override = w.centre if k < 0 else RingGeo.slot_position(w.centre, k, w.slots.size(), w.RING_R)
+		"packrec":
+			# packrec:<open frames>:<stand frames>[:<every>] — open the backpack and RECORD while the player kneels and the pack opens (`pack:` only waits, unrecorded), then stand them up and record that too (needs `haspack`)
+			var wr = HUD.pack_wheel
+			var plr = get_tree().get_first_node_in_group("player")
+			var every_pk: int = int(p[3]) if p.size() > 3 else 2
+			if not wr.is_open and not wr.toggle():
+				print("scene_capture: packrec refused: %s | wheel: %s | has_backpack=%s" % [str(plr.pack_blocked_reason()) if plr != null else "-", str(wr.blocked_reason()), str(WorldState.has_backpack)])
+			for i in int(p[1]):
+				if i % every_pk == 0:
+					await _shot()
+				else:
+					await _frames(1)
+			if plr != null:
+				plr.end_pack(false)
+			for i in int(p[2]):
+				if i % every_pk == 0:
+					await _shot()
+				else:
+					await _frames(1)
+		"anchors":
+			# anchors — print the scene's search nodes (name, x) so a capture can say `near:<name>`
+			for cand in get_tree().get_nodes_in_group("scavenge_anchor"):
+				if cand is Node2D:
+					print("anchor: %s at x=%.0f (%s)" % [str(cand.name), (cand as Node2D).global_position.x, str(cand.get_class())])
+			await _frames(1)
 		"ringmenu":
 			# ringmenu:<k> opens the open ring's right-click menu on item k;  ringdrag:<k>[:<out>] starts dragging item k (pointer where pack:<j> put it, or `out` = let go off the ring)
 			var rw = HUD.pack_wheel
@@ -273,6 +298,15 @@ func _do(step: String) -> void:
 				cells.append(1 if i in [9, 10, 11, 12] else (2 if i in [7, 8, 13] else 0))
 			WorldState.fire_cells[str(20) + ":" + str(WorldState.current_run)] = {"stage": 1, "cells": cells}
 			WorldState.player_corpses["1"] = {"floor": 17, "scene": "res://scenes/building_floors.tscn", "apartment_id": "", "x": 700.0, "y": 419.0, "feet": true, "notes": 0, "scrap": 0, "items": []}
+		"bodies":
+			# bodies — print every fallen player's body in the scene (where, whose, which picture, where it was drawn)
+			for b in get_tree().get_nodes_in_group("player_corpse"):
+				print("body: at %s character=%s face_left=%s picture=%s drawn_rect=%s visible=%s z=%d" % [str(b.global_position), str(b.get("character")), str(b.get("face_left")), str(b.get("_body_tex") != null), str(b.get("drawn_rect")), str(b.visible), b.z_index])
+			await _frames(1)
+		"corpse":
+			# corpse:<floor>:<x>[:left] — a fallen body of run 1's character (Joe's: run 1 is always him) lying on that corridor floor at x, facing left when `left` is given; set it BEFORE the scene loads (needs `run:2` or more)
+			WorldState.player_corpses["1"] = {"floor": int(p[1]), "scene": "res://scenes/building_floors.tscn", "apartment_id": "", "x": float(p[2]), "y": 419.0, "feet": true, "left": p.size() > 3 and p[3] == "left", "notes": 5, "scrap": 0, "items": []}
+			await _frames(1)
 		"valour":
 			WorldState.valour = int(p[1])
 		"perk":
@@ -360,7 +394,11 @@ func _do(step: String) -> void:
 				else:
 					WorldState.mark_anchor_searched(p[1], p[2])
 					lu.open(p[3], p[2], p[1])
-			await _frames(30)
+			if p.size() > 5 and p[5] == "rec":             # loot:<apt>:<anchor>:<item>:<progress>:rec — keep a shot of each of the next 30 frames (the turn toward the node and the search's first moves)
+				for _i in 30:
+					await _shot()
+			else:
+				await _frames(30)
 		"eqstyle":
 			HUD.set_equip_box_style(p[1])       # square | rounded | circle
 			await _frames(1)

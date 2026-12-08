@@ -108,7 +108,8 @@ backpack to pick up which will become the inventory."
 - `HUD.action_key_name(action, fallback)` names the CURRENT binding for any hint (the wheel hint uses it too).
 
 ## Placeholder art — what's needed
-There is **no bend-down / open-pack animation** in the player's sheets. v1 fakes it: crouch pose + a lean +
+**Joe has his own (round 53i):** `pack_kneel` (4 poses: stand, a step back, the lowering, kneeling - scrubbed by how far down he is) and `pack_open` (the kneeling pose he is left in, then a slow sort: 6 frames forwards and back at 4 fps) are ONE Pixel Lab take cut in two, so the open pack begins on the picture the kneel ends on (the owner had seen "a jump" and arms
+"like a choo choo train" from the first two separate takes); `docs/JOE_SPRITE.md` has the numbers. The other three characters have **no bend-down / open-pack animation** in their sheets. v1 fakes it: crouch pose + a lean +
 a code-drawn pack beside them. Real art wants a `kneel_down` (4-6 frames), `pack_open_loop` (rummaging, 4 frames),
 `stand_up` (the reverse) and a proper pack sprite (closed / open) — drop them in `player.tscn` and swap
 the `animated_sprite.play("crouch_idle")` calls in `Player._pack_tick` / `begin_pack`. The HUD button and the floor pack share the pixel `PackArt` drawing (`pack_art.gd`).

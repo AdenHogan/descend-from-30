@@ -62,10 +62,22 @@ CLIPS = {
                      'what': 'crouched and still: the last frame of crouching down, held'},
     'crouch_grab':  {'src': 'crouch_search2', 'frames': list(range(2, 9)), 'loop': True, 'fps': 6.0, 'drive': 'own', 'pin': True, 'anchor': 'raw',
                      'what': 'searching crouched: low, the head up, a hand reaching to the shelf or the floor'},
-    'pack_kneel':   {'src': 'pack_kneel', 'frames': list(range(9)), 'loop': False, 'fps': 12.0, 'drive': 'scrub', 'pin': True, 'anchor': 'raw',
-                     'what': 'kneeling to open the pack: scrubbed by how far into the kneel the player is'},
-    'pack_open':    {'src': 'pack_open2', 'frames': list(range(1, 9)), 'loop': True, 'fps': 6.0, 'drive': 'own', 'pin': True, 'anchor': 'raw',
-                     'what': 'kneeling at the open pack: the hands busy'},
+    # The pack (owner 2026-12-08: "a bit of a jump from crouching to the bag opening ... a frame missing or the transition is not clean" and "when the bag is open Joe moves his arms a lot quickly like doing a
+    # choo choo train motion ... too quick"): the old kneel and the old open pack were two SEPARATE generations (every open frame differed 56-83 % from the kneel's last) and the open one was a loop that
+    # popped by 72 % at its seam, 6 fps, "both hands moving up and down". Now ONE take (`pack_calm2`: the descent, then a slow sort with the head up) is cut in two where the body is already kneeling: the kneel is
+    # its frames 0-3 and the open pack its frames 3-8 played forwards and back (a ping-pong, so its seam is an ordinary neighbouring step) at 4 fps - the join is the SAME picture.
+    'pack_kneel':   {'src': 'pack_calm2', 'frames': [0, 1, 2, 3], 'loop': False, 'fps': 12.0, 'drive': 'scrub', 'pin': True, 'anchor': 'raw',
+                     'what': 'kneeling to open the pack: scrubbed by how far into the kneel the player is (stand, a step back, the lowering, kneeling: the first four frames of one take)'},
+    'pack_open':    {'src': 'pack_calm2', 'frames': [3, 4, 5, 6, 7, 8, 7, 6, 5, 4], 'loop': True, 'fps': 4.0, 'drive': 'own', 'pin': True, 'anchor': 'raw', 'calm': True,
+                     'what': 'kneeling at the open pack: calm, a slow sort (frames 3-8 of the take and back; frame 3 is where the kneel ends)'},
+    # Searching (owner 2026-12-08: "when searching Joe has this motion with his hand that frankly looks like he is jerking it. It should look like scavenging, and I think for this, rotating to NW/NE would be
+    # preferable rather than having Joe seemingly always look forward toward the player"): the same search in the BACK THREE-QUARTER view (north-east; the engine flips it for the left, toward the node), at half
+    # the pace of the old one. `loop_from` 3: the first three frames (standing, the reach starting, the arms out) play once when the search starts, then frames 3-8 and back loop. The crouched one needs no
+    # intro (Joe is already crouched when it starts).
+    'grab_up':      {'src': 'search_ne', 'frames': [0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4], 'loop': True, 'loop_from': 3, 'fps': 5.0, 'drive': 'own', 'pin': False, 'anchor': 'raw', 'calm': True,
+                     'what': 'searching a shelf or a drawer, standing, turned toward it: reaches out, then feels slowly along (back three-quarter view; flipped for the left)'},
+    'crouch_grab_up': {'src': 'crouch_search_ne', 'frames': [3, 4, 5, 6, 7, 8, 7, 6, 5, 4], 'loop': True, 'fps': 4.0, 'drive': 'own', 'pin': False, 'anchor': 'raw', 'calm': True,
+                       'what': 'searching a low shelf or the floor, crouched, turned toward it (back three-quarter view; flipped for the left)'},
     'crouch_walk':  {'src': 'crouch_walk2', 'frames': list(range(3, 9)), 'loop': True, 'fps': 8.0, 'drive': 'own', 'pin': True, 'anchor': 'settle', 'gait': True,
                      'what': 'creeping along in a crouch: a hunched, bent-kneed step (frames 3-8 of the clip close the loop as cleanly as its own neighbours do)'},
     'hurt':         {'src': 'hurt2', 'frames': [1, 2, 4, 5, 6, 7, 8], 'loop': True, 'fps': 12.0, 'drive': 'main', 'pin': True, 'anchor': 'raw',
@@ -77,6 +89,22 @@ CLIPS = {
     # body flat on its face, head to the right. The template's own death (10 frames at 7 fps) keeps the timing - this strip is scrubbed by how far the template's has got, which the script's DEATH_BEAT agrees with.
     'death':        {'src': 'death_f_se', 'frames': list(range(0, 9)), 'loop': False, 'fps': 7.0, 'drive': 'main', 'pin': False, 'anchor': 'raw', 'ground': 'frame',
                      'what': 'death, the template\'s way, from the idle\'s own south-east pose: the knees buckle, a drop onto the knees, a topple forward and a body flat on its face, head to the right; the last frame is the body on the floor'},
+}
+# THE CALM GATE (round 53i; owner: "the transition is not clean", "moves his arms a lot quickly like doing a choo choo train", "like he is jerking it"). Two measures on the built CELLS, in percent of the
+# pixels solid in either of two neighbouring frames that differ (a position shift counts: it is what the eye sees):
+#   JOIN_MAX  a clip that carries on from another (`JOINS`: the kneel's last frame is where the open pack starts) may differ from it by at most this much - the old pair differed 56-83 %, the new one is the
+#             same picture;
+#   RATE_MAX  the fastest change a `calm` clip makes in its LOOP (its seam included) times its pace, % of the picture a second: the refused open pack peaked at 432 (72 % at its seam, 6 fps) and the refused
+#             search at 410 (41 % a step at 10 fps); the calm ones peak at 60-165.
+# `LEGACY` keeps the refused clips' own recipes (built from the responses that are still on disk) so the self-test can show the gate FAILS them.
+JOINS = [('pack_kneel', 'pack_open')]
+MUST_BE_CALM = ('pack_open', 'grab_up', 'crouch_grab_up')           # the clips the owner's notes are about: the table must keep them under the gate
+JOIN_MAX = 8.0
+RATE_MAX = 200.0
+LEGACY = {
+    'pack_kneel_refused': {'src': 'pack_kneel', 'frames': list(range(9)), 'loop': False, 'fps': 12.0, 'drive': 'scrub', 'pin': True, 'anchor': 'raw'},
+    'pack_open_refused':  {'src': 'pack_open2', 'frames': list(range(1, 9)), 'loop': True, 'fps': 6.0, 'drive': 'own', 'pin': True, 'anchor': 'raw'},
+    'grab_refused':       {'src': 'search', 'frames': list(range(1, 9)), 'loop': True, 'fps': 10.0, 'drive': 'own', 'pin': True, 'anchor': 'settle'},
 }
 GREY = (122, 122, 122, 255)
 
@@ -174,9 +202,62 @@ def cells_raw(frames, ref, ground='clip'):
     return out, ox, oy
 
 
+def step_pct(a, b):
+    """How much two cells differ: the share (0-100) of the pixels solid in EITHER that are solid in one only or a different colour in both."""
+    pa, pb = a.convert('RGBA').tobytes(), b.convert('RGBA').tobytes()
+    either = changed = 0
+    for i in range(0, len(pa), 4):
+        sa, sb = pa[i + 3] >= 128, pb[i + 3] >= 128
+        if not (sa or sb):
+            continue
+        either += 1
+        if sa != sb or abs(pa[i] - pb[i]) + abs(pa[i + 1] - pb[i + 1]) + abs(pa[i + 2] - pb[i + 2]) > 30:
+            changed += 1
+    return 100.0 * changed / either if either else 0.0
+
+
+def motion(cells, fps, loop, loop_from=0):
+    """The change from frame to frame of the part of a clip that REPEATS (all of it, or from `loop_from` on), the seam from its last frame back to its first included: (the steps, their peak, peak x pace)."""
+    part = cells[loop_from:] if loop else cells
+    steps = [step_pct(a, b) for a, b in zip(part, part[1:])]
+    if loop and len(part) > 1:
+        steps.append(step_pct(part[-1], part[0]))
+    peak = max(steps) if steps else 0.0
+    return steps, peak, peak * fps
+
+
+def build_cells(spec, resp):
+    """One clip's cells: (cells, ox, oy, pinned, kept, frames)."""
+    frames, pinned, kept = prepare(spec, resp)
+    if spec['anchor'] == 'settle':
+        frames = W.settle(frames)
+        cells, ox, oy = WA.cell_frames(frames)
+    else:
+        cells, ox, oy = cells_raw(frames, snapped_ref(resp), spec.get('ground', 'clip'))
+    return cells, ox, oy, pinned, kept, frames
+
+
+def calm_problems(built, specs=None):
+    """What the calm gate refuses, as a list of sentences. `built` = {clip name: cells}; `specs` the table they came from (default CLIPS): a `calm` clip's loop is no faster than RATE_MAX, and a clip that
+    carries on from another (JOINS) starts where the other ends."""
+    specs = specs or CLIPS
+    out = []
+    for name, spec in specs.items():
+        if spec.get('calm') and name in built:
+            _steps, peak, rate = motion(built[name], spec['fps'], spec['loop'], spec.get('loop_from', 0))
+            if rate > RATE_MAX:
+                out.append('%s moves too fast: its loop changes %.0f %% of the picture in a step at %.1f fps = %.0f %% a second (the limit is %.0f)' % (name, peak, spec['fps'], rate, RATE_MAX))
+    for a, b in JOINS:
+        if a in built and b in built:
+            j = step_pct(built[a][-1], built[b][0])
+            if j > JOIN_MAX:
+                out.append('%s does not carry on from %s: its first frame differs from the other\'s last by %.0f %% (the limit is %.0f)' % (b, a, j, JOIN_MAX))
+    return out
+
+
 def build():
     """Everything this script writes: {file name: PIL image or JSON-able dict}, and the report lines."""
-    files, meta, report, strips = {}, {}, [], []
+    files, meta, report, strips, built = {}, {}, [], [], {}
     for name, spec in CLIPS.items():
         resp = load_response(spec['src'])
         if resp is None:
@@ -185,17 +266,15 @@ def build():
         problem = onmodel_problem(raw_frames(resp), spec['src'])
         if problem:
             raise SystemExit('REFUSED (the on-model gate): ' + problem)
-        frames, pinned, kept = prepare(spec, resp)
-        if spec['anchor'] == 'settle':
-            frames = W.settle(frames)
-            cells, ox, oy = WA.cell_frames(frames)
-        else:
-            cells, ox, oy = cells_raw(frames, snapped_ref(resp), spec.get('ground', 'clip'))
+        cells, ox, oy, pinned, kept, frames = build_cells(spec, resp)
+        built[name] = cells
         fname = 'clip_%s.png' % name
         files[fname] = WA.strip(cells)
         strips.append(files[fname])
         entry = {'file': fname, 'what': spec['what'], 'source': spec['src'], 'source_frames': spec['frames'], 'job': resp.get('id'), 'frames': len(frames), 'fps': spec['fps'],
                  'loop': spec['loop'], 'drive': spec['drive'], 'pinned': pinned, 'offset': [ox, oy]}
+        if spec.get('loop_from'):
+            entry['loop_from'] = int(spec['loop_from'])               # the first frames play once (an intro), then the rest loops
         if spec.get('gait'):
             step = max(G.foot_spread(f) for f in frames)
             entry['step_native'] = step
@@ -204,6 +283,16 @@ def build():
         report.append('%-13s %d frames at %4.1f fps %-7s %-4s head pinned on %d of %d frames%s' % (
             name, len(frames), spec['fps'], 'loop' if spec['loop'] else 'once', spec['drive'], pinned, len(frames) if spec['pin'] else 0,
             ('  (kept the service\'s own head on frames %s)' % kept) if kept else ''))
+    problems = calm_problems(built)
+    if problems:
+        raise SystemExit('REFUSED (the calm gate): ' + '; '.join(problems))
+    for name, spec in CLIPS.items():
+        if spec.get('calm') and name in built:
+            _steps, peak, rate = motion(built[name], spec['fps'], spec['loop'], spec.get('loop_from', 0))
+            report.append('%-13s calm: the loop changes at most %.0f %% a step = %.0f %% a second (the limit is %.0f)' % (name, peak, rate, RATE_MAX))
+    for a, b in JOINS:
+        if a in built and b in built:
+            report.append('%-13s joins %s: its first frame differs from the other\'s last by %.1f %% (the limit is %.0f)' % (b, a, step_pct(built[a][-1], built[b][0]), JOIN_MAX))
     prev = Image.new('RGBA', (max(s.width for s in strips), CELL * len(strips)), GREY)
     for r, s in enumerate(strips):
         prev.alpha_composite(s, (0, r * CELL))
@@ -238,6 +327,38 @@ def selftest():
     for name, spec in CLIPS.items():
         if spec['src'].endswith('_t'):
             check(False, '%s is built from a template-mode clip (%s)' % (name, spec['src']))
+    # THE CALM GATE CAN FAIL: the clips the owner refused (2026-12-08), rebuilt from the responses still on disk, put through `calm_problems` as the table's own names
+    old_cells, specs = {}, {}
+    for name, spec in LEGACY.items():
+        resp = load_response(spec['src'])
+        if resp is None:
+            check(False, 'the saved response of the refused clip %s (%s) is missing' % (name, spec['src']))
+            continue
+        old_cells[name] = build_cells(spec, resp)[0]
+    if len(old_cells) == len(LEGACY):
+        built = {'pack_kneel': old_cells['pack_kneel_refused'], 'pack_open': old_cells['pack_open_refused'], 'grab_up': old_cells['grab_refused']}
+        specs = {'pack_open': dict(LEGACY['pack_open_refused'], calm=True), 'grab_up': dict(LEGACY['grab_refused'], calm=True)}
+        found = calm_problems(built, specs)
+        check(len(found) == 3, 'the refused open pack, the refused search and the refused kneel-to-open join are ALL refused by the calm gate (%d problems: %s)' % (len(found), ' | '.join(x[:70] for x in found)))
+        _s, peak, rate = motion(built['pack_open'], 6.0, True)
+        check(rate > RATE_MAX and rate > 2 * motion(build_cells(CLIPS['pack_open'], load_response('pack_calm2'))[0], CLIPS['pack_open']['fps'], True)[2],
+              'the refused open pack is far over the limit (%.0f %% a second at its peak) and well over twice the calm one' % rate)
+        j_old = step_pct(built['pack_kneel'][-1], built['pack_open'][0])
+        check(j_old > 4 * JOIN_MAX, 'the refused pair\'s join was a jump (%.0f %% of the picture differs; the limit is %.0f)' % (j_old, JOIN_MAX))
+    # the loop's SEAM is measured (a strip whose every step is small but whose last frame is far from its first), and the clips under the owner's notes are held to the gate
+    synth = []
+    for k in range(6):
+        im = Image.new('RGBA', (30, 10), (0, 0, 0, 0))
+        for x in range(k, k + 10):
+            for y in range(10):
+                im.putpixel((x, y), (200, 100, 50, 255))
+        synth.append(im)
+    _s, seam_on, _r = motion(synth, 4.0, True)
+    _s, seam_off, _r = motion(synth, 4.0, False)
+    check(seam_on > 3 * seam_off, 'the loop measure includes the seam back to the first frame (%.0f %% against %.0f %% without it)' % (seam_on, seam_off))
+    check(set(MUST_BE_CALM) >= {'pack_open', 'grab_up', 'crouch_grab_up'}, 'the calm gate is REQUIRED of the open pack, the standing search and the crouched search')
+    for n in MUST_BE_CALM:
+        check(CLIPS.get(n, {}).get('calm') is True, '%s is held to the calm gate' % n)
     return 1 if bad else 0
 
 

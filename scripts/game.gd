@@ -420,7 +420,9 @@ func game_over() -> void:
 			# FEET, not origin — the body must lie on the floor line, not float above it.
 			var feet: Vector2 = dead.feet_position() if dead.has_method("feet_position") \
 				else dead.global_position + Vector2(0, WorldState.PLAYER_FEET_OFFSET)
-			WorldState.record_player_corpse(WorldState.current_floor, scene_path, apt, feet)
+			var spr = dead.get("animated_sprite")
+			var fell_left: bool = spr is AnimatedSprite2D and spr.flip_h                # (the body lies the way they were facing)
+			WorldState.record_player_corpse(WorldState.current_floor, scene_path, apt, feet, fell_left)
 	get_tree().paused = false
 	# THE END CARD: fade to black on "YOU DIED — <name> fell on Floor N." (the bookend to the
 	# cold open every run starts with). It leaves the screen BLACK, so advance_run()'s world

@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "e8df35c2-7f14-44a4-9327-52b690fb4184",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "lowering down onto one knee, then kneeling upright with the back straight and the head held up, both hands resting low in front of the knees, slowly lifting and lowering one hand, calm and unhurried",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "638922d1-dd3f-490d-9c85-7192483d2c8d"
+}

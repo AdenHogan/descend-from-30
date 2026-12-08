@@ -204,8 +204,56 @@
   },
   "pack_kneel": {
    "file": "clip_pack_kneel.png",
-   "what": "kneeling to open the pack: scrubbed by how far into the kneel the player is",
-   "source": "pack_kneel",
+   "what": "kneeling to open the pack: scrubbed by how far into the kneel the player is (stand, a step back, the lowering, kneeling: the first four frames of one take)",
+   "source": "pack_calm2",
+   "source_frames": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "job": "e8df35c2-7f14-44a4-9327-52b690fb4184",
+   "frames": 4,
+   "fps": 12.0,
+   "loop": false,
+   "drive": "scrub",
+   "pinned": 4,
+   "offset": [
+    -12,
+    -4
+   ]
+  },
+  "pack_open": {
+   "file": "clip_pack_open.png",
+   "what": "kneeling at the open pack: calm, a slow sort (frames 3-8 of the take and back; frame 3 is where the kneel ends)",
+   "source": "pack_calm2",
+   "source_frames": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    7,
+    6,
+    5,
+    4
+   ],
+   "job": "e8df35c2-7f14-44a4-9327-52b690fb4184",
+   "frames": 10,
+   "fps": 4.0,
+   "loop": true,
+   "drive": "own",
+   "pinned": 10,
+   "offset": [
+    -12,
+    -4
+   ]
+  },
+  "grab_up": {
+   "file": "clip_grab_up.png",
+   "what": "searching a shelf or a drawer, standing, turned toward it: reaches out, then feels slowly along (back three-quarter view; flipped for the left)",
+   "source": "search_ne",
    "source_frames": [
     0,
     1,
@@ -215,39 +263,46 @@
     5,
     6,
     7,
-    8
+    8,
+    7,
+    6,
+    5,
+    4
    ],
-   "job": "f407f6c9-8956-46c8-8f00-6ff465000214",
-   "frames": 9,
-   "fps": 12.0,
-   "loop": false,
-   "drive": "scrub",
-   "pinned": 9,
+   "job": "91f59995-7e50-430a-9ecb-cef2e5bec85d",
+   "frames": 13,
+   "fps": 5.0,
+   "loop": true,
+   "drive": "own",
+   "pinned": 0,
    "offset": [
     -12,
     -4
-   ]
+   ],
+   "loop_from": 3
   },
-  "pack_open": {
-   "file": "clip_pack_open.png",
-   "what": "kneeling at the open pack: the hands busy",
-   "source": "pack_open2",
+  "crouch_grab_up": {
+   "file": "clip_crouch_grab_up.png",
+   "what": "searching a low shelf or the floor, crouched, turned toward it (back three-quarter view; flipped for the left)",
+   "source": "crouch_search_ne",
    "source_frames": [
-    1,
-    2,
     3,
     4,
     5,
     6,
     7,
-    8
+    8,
+    7,
+    6,
+    5,
+    4
    ],
-   "job": "c84b86f4-7167-4f63-9dd9-da4ea293edfa",
-   "frames": 8,
-   "fps": 6.0,
+   "job": "e21761ee-84e0-493e-afa2-74c3f556a9ae",
+   "frames": 10,
+   "fps": 4.0,
    "loop": true,
    "drive": "own",
-   "pinned": 8,
+   "pinned": 0,
    "offset": [
     -12,
     -4

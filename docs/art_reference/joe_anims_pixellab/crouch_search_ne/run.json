@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "e21761ee-84e0-493e-afa2-74c3f556a9ae",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "north-east"
+  ],
+  "seed": 1,
+  "action_description": "crouched low on bent knees with the back straight, both hands reaching forward and down, slowly feeling and sorting through things in front of the feet, the head tilting down and turning slightly, small gentle movements",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "461ee953-b60a-4f81-8571-51a34289d701"
+}

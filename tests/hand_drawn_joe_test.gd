@@ -7,7 +7,7 @@ var failures: int = 0
 var _clips_n: int = 0                      # how many clips assets/players/joe_v2/clips.json has (the overlay carries them all beside the idle, the walk and the run)
 
 # Joe's clips (owner 2026-12-07), by the name the overlay plays them under: a template animation's own name, or a POSE the player script asks for. The list is the contract: clips.json must have exactly these.
-const CLIP_KEYS := ["walk_up", "walk_up_diag", "grab", "dying_idle", "dying_walk", "crouch_down", "crouch_idle", "crouch_grab", "pack_kneel", "pack_open", "crouch_walk", "hurt", "death"]
+const CLIP_KEYS := ["walk_up", "walk_up_diag", "grab", "grab_up", "dying_idle", "dying_walk", "crouch_down", "crouch_idle", "crouch_grab", "crouch_grab_up", "pack_kneel", "pack_open", "crouch_walk", "hurt", "death"]
 # the ones drawn upright (or walking), whose upper body is centred on the hip column so the flip turns him about himself; the kneeling, crouched and falling ones lean away from it by design
 const UPRIGHT_CLIPS := ["walk_up", "walk_up_diag", "grab", "dying_idle", "dying_walk", "crouch_walk"]
 
@@ -288,8 +288,9 @@ func _test_clips(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOverlay) -> v
 		var n := int(e["frames"])
 		var tag := "(%s)" % k
 		check(["own", "main", "scrub"].has(String(e["drive"])), "%s is driven by 'own', 'main' or 'scrub' (%s)" % [tag, e["drive"]])
-		check(sf.has_animation(k) and sf.get_frame_count(k) == n and sf.get_animation_loop(k) == bool(e["loop"]) and is_equal_approx(sf.get_animation_speed(k), float(e["fps"])),
-				"%s the overlay has it: %d frames at %.1f fps, %s" % [tag, n, float(e["fps"]), "looping" if e["loop"] else "once"])
+		var intro := int(e.get("loop_from", 0))                    # a clip with an INTRO is stored as "once" and restarted at `loop_from` by the overlay (`_test_the_intro`)
+		check(sf.has_animation(k) and sf.get_frame_count(k) == n and sf.get_animation_loop(k) == (bool(e["loop"]) and intro <= 0) and is_equal_approx(sf.get_animation_speed(k), float(e["fps"])),
+				"%s the overlay has it: %d frames at %.1f fps, %s" % [tag, n, float(e["fps"]), ("looping" if e["loop"] else "once") if intro <= 0 else "an intro of %d frames, then looping from there" % intro])
 		if not sf.has_animation(k):
 			continue
 		var tex := sf.get_frame_texture(k, 0)
@@ -455,6 +456,7 @@ func _test_pose_wiring() -> void:
 	po._process(0.0)
 	check(ps.animation == "grab" and po.animation == "grab" and po.visible, "searching standing is Joe's own reach (grab)")
 	WorldState.loot_open = false
+	await _test_turned_search(p, ps, po)
 	# ---- dying: hunched, holding the body, facing the way he staggers; never left stuck
 	p.is_dying = true
 	p.dying_timer = 60.0
@@ -598,3 +600,116 @@ func _make_player() -> Node:
 	var p = load("res://scenes/player.tscn").instantiate()
 	add_child(p)
 	return p
+
+
+## SEARCHING TURNED TOWARD THE THING (round 53i; owner 2026-12-08: "rotating to NW/NE would be preferable rather than having Joe seemingly always look forward toward the player. We need dynamic movement now we
+## have animation sprites"): once the loot panel has told the player which node it is on (`face_search_node`), a standing search is the back three-quarter drawing (`grab_up`) and a crouched one `crouch_grab_up`,
+## the sprite flipped toward the node; without a node the old drawings stay; shutting the panel forgets the node; a node straight above leaves his facing alone. And the clip's INTRO plays once.
+func _test_turned_search(p: Node, ps: AnimatedSprite2D, po: HandDrawnOverlay) -> void:
+	print("[a search turns Joe toward the node; its intro plays once]")
+	var node_r := Node2D.new()
+	add_child(node_r)
+	node_r.global_position = p.global_position + Vector2(60.0, -40.0)
+	var node_l := Node2D.new()
+	add_child(node_l)
+	node_l.global_position = p.global_position + Vector2(-60.0, -40.0)
+	p.is_crouching = false
+	ps.flip_h = true                                              # (he starts facing the wrong way for the first node, so the turn is visible)
+	WorldState.loot_open = true
+	p.face_search_node(node_r)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	po._process(0.0)
+	check(po.pose == &"grab_up" and po.animation == "grab_up" and po.visible and not ps.flip_h and not po.flip_h, "searching standing with the node on his right: the back three-quarter reach, turned right (grab_up)")
+	p.face_search_node(node_l)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	po._process(0.0)
+	check(po.pose == &"grab_up" and ps.flip_h and po.flip_h, "...with the node on his left it is the same drawing flipped: he turns to face it")
+	node_l.global_position = Vector2(p.global_position.x + 2.0, p.global_position.y - 40.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(ps.flip_h, "a node straight above him (within %.0f px of his own x) leaves his facing as it was" % float(p.get_script().get_script_constant_map()["SEARCH_TURN_DEADZONE"]))
+	# the turn is for a player standing still: a held key wins (he faces the way he walks), and a roll keeps the facing it began with
+	node_l.global_position = p.global_position + Vector2(-60.0, -40.0)         # the node is on his LEFT
+	ps.flip_h = false
+	Input.action_press("move_right")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("move_right")
+	check(not ps.flip_h, "walking wins: with a key held right and the node on his left he faces right, not toward the node")
+	await get_tree().physics_frame
+	ps.flip_h = true
+	node_l.global_position = p.global_position + Vector2(60.0, -40.0)          # now the node is on his RIGHT, and he is rolling left
+	p.is_rolling = true
+	p._roll_t = 5.0
+	p._roll_dir = -1.0
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var rolled_left: bool = ps.flip_h
+	p.is_rolling = false
+	p._roll_t = 0.0
+	check(rolled_left, "mid-roll the facing stays the roll's (left), whatever side the node is on")
+	node_l.global_position = p.global_position + Vector2(-60.0, -40.0)
+	p.is_crouching = true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	po._process(0.0)
+	check(po.pose == &"crouch_grab_up" and po.animation == "crouch_grab_up" and po.visible and ps.flip_h, "crouched, the same: the low reach turned toward the node on his left (crouch_grab_up)")
+	node_l.free()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	po._process(0.0)
+	check(po.pose == &"crouch_grab" and po.animation == "crouch_grab", "a node that has gone (freed) leaves the plain low reach, and nothing breaks")
+	p.is_crouching = false
+	p.face_search_node(node_r)
+	WorldState.loot_open = false
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	po._process(0.0)
+	check(p._search_node == null and po.pose != &"grab_up" and po.pose != &"crouch_grab_up", "shutting the panel forgets the node: the turned drawings are not asked for any more")
+	WorldState.loot_open = true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	po._process(0.0)
+	check(po.pose == &"" and po.animation == "grab", "...and the next search, before the panel has named its node, is the plain reach (grab) - the node is never carried over")
+	WorldState.loot_open = false
+	# the loot panel hands the player its node (a lint of the source: the panel itself needs a whole room around it)
+	var lui := FileAccess.get_file_as_string("res://scripts/loot_ui.gd")
+	check(lui.contains("call_group(\"player\", \"face_search_node\", anchor_node)"), "loot_ui.open tells the player which node it is on (a lint of the source)")
+	# ---- the intro: grab_up plays its first frames once, then repeats from `loop_from`
+	var sf := po.sprite_frames
+	var lf = sf.get_meta("loop_from") if sf.has_meta("loop_from") else {}
+	check(lf is Dictionary and int(lf.get("grab_up", 0)) == 3 and not lf.has("grab") and not lf.has("crouch_grab_up") and not lf.has("pack_open"), "only grab_up has an intro (3 frames); the other loops repeat from their first frame")
+	check(sf.get_animation_loop("pack_open") and sf.get_animation_loop("crouch_grab_up") and sf.get_animation_loop("grab") and not sf.get_animation_loop("grab_up"), "...so grab_up is stored as once (restarted by the overlay) and the other searches and the open pack loop as before")
+	ps.flip_h = false
+	p.face_search_node(node_r)
+	WorldState.loot_open = true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	po._process(0.0)
+	var n := sf.get_frame_count("grab_up")
+	check(po.animation == "grab_up" and po.is_playing(), "the intro starts when the search does")
+	po.set_frame_and_progress(n - 2, 0.0)                         # a moment from the end of the clip
+	var seen: Array = []
+	var t := 0.0
+	while t < 1.6:
+		await get_tree().process_frame
+		po._process(0.0)
+		seen.append(po.frame)
+		t += get_process_delta_time()
+	var order: Array = []                                           # each new frame once, in the order it showed
+	for f in seen:
+		if order.is_empty() or order[-1] != f:
+			order.append(f)
+	var at_last: int = order.find(n - 1)
+	var after: Array = order.slice(at_last + 1) if at_last >= 0 else []
+	var back_to_three: bool = not after.is_empty() and int(after[0]) == 3                  # straight from the last frame back to frame 3 ...
+	var intro_again := false
+	for f in after:
+		if int(f) < 3:
+			intro_again = true                                                              # ... and the intro's frames 0-2 never show again
+	check(back_to_three and not intro_again and po.is_playing(), "at the end of grab_up it goes back to frame 3 and keeps going: the intro's first three frames never come back (frames in order %s)" % str(order))
+	WorldState.loot_open = false
+	p.face_search_node(null)
+	node_r.free()

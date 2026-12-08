@@ -6108,7 +6108,7 @@ func get_world_drops_for_floor(floor_num: int, scene_path: String = "", apartmen
 const PLAYER_FEET_OFFSET := 33.0
 
 
-func record_player_corpse(floor_num: int, scene: String, apartment: String, pos: Vector2) -> void:
+func record_player_corpse(floor_num: int, scene: String, apartment: String, pos: Vector2, face_left: bool = false) -> void:
 	# `pos` is the player's FEET (player.feet_position()) so the body lies on the floor line.
 	# Snapshot the dying character's wallet notes + carried items at the death spot, keyed by
 	# the run that died, so the NEXT character can loot it. Money folds into `notes` (it's
@@ -6128,6 +6128,7 @@ func record_player_corpse(floor_num: int, scene: String, apartment: String, pos:
 		"x": snappedf(pos.x, 1.0),
 		"y": snappedf(pos.y, 1.0),
 		"feet": true,             # y is the FEET line (older records stored the origin)
+		"left": face_left,        # which way they faced when they fell (the body is drawn mirrored for left; older records: right)
 		"notes": notes,
 		"scrap": scrap,           # their scrap total — MERGES into the finder's on recovery
 		"items": items,
@@ -6284,6 +6285,8 @@ func spawn_player_corpse_into(parent: Node, floor_num: int, scene: String, apart
 	var data = rec["data"]
 	var corpse = load("res://scripts/player_corpse.gd").new()
 	corpse.corpse_key = key
+	corpse.character = run_character(int(key)) if key.is_valid_int() else ""      # (Joe's body is drawn from his death clip, set before it enters the tree)
+	corpse.face_left = bool(data.get("left", false))
 	# Corpses saved before feet-positioning stored the player's ORIGIN (~33px above the floor);
 	# ground them rather than drop them, so no remembered body is lost or left floating.
 	var y := float(data.get("y", 0.0))

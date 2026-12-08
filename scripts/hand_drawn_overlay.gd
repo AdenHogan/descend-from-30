@@ -63,13 +63,15 @@ static func _add_clips(sf: SpriteFrames) -> void:
 		return
 	var speeds: Dictionary = sf.get_meta("design_speed") if sf.has_meta("design_speed") else {}
 	var drives: Dictionary = {}
+	var loop_froms: Dictionary = {}
 	for key in meta["clips"]:
 		var entry: Dictionary = meta["clips"][key]
 		var sheet: Texture2D = load(DIR + String(entry.get("file", "")))
 		if sheet == null or sf.has_animation(String(key)):
 			continue
 		sf.add_animation(String(key))
-		sf.set_animation_loop(String(key), bool(entry.get("loop", true)))
+		var intro: int = int(entry.get("loop_from", 0))                 # a clip with an intro plays its first `loop_from` frames ONCE, then repeats the rest (`_process` restarts it there)
+		sf.set_animation_loop(String(key), bool(entry.get("loop", true)) and intro <= 0)
 		sf.set_animation_speed(String(key), float(entry.get("fps", 8.0)))
 		for i in range(int(entry.get("frames", 1))):
 			var at := AtlasTexture.new()
@@ -78,8 +80,11 @@ static func _add_clips(sf: SpriteFrames) -> void:
 			sf.add_frame(String(key), at)
 		speeds[String(key)] = float(entry.get("design_speed", 0.0))
 		drives[String(key)] = String(entry.get("drive", "own"))
+		if intro > 0 and bool(entry.get("loop", true)):
+			loop_froms[String(key)] = intro
 	sf.set_meta("design_speed", speeds)
 	sf.set_meta("drive", drives)
+	sf.set_meta("loop_from", loop_froms)
 
 
 ## One strip of walk.json (`group` "walks" / "runs", `key` its name) as the animation `anim`, with the ground speed its drawn feet are right for (px/s) kept on the SpriteFrames (`design_speed`).
@@ -181,6 +186,30 @@ func _drive_of(anim: StringName) -> String:
 	return String(d.get(String(anim), "own")) if d is Dictionary else "own"
 
 
+## One frame of one of Joe's clips as a texture (the LAST by default; clips.json says where), or null when the clip or its strip is missing. The fallen body of a dead Joe is his death clip's last frame (`PlayerCorpse`).
+static func clip_frame(clip: String, frame: int = -1) -> AtlasTexture:
+	var meta = JSON.parse_string(FileAccess.get_file_as_string(DIR + "clips.json")) if FileAccess.file_exists(DIR + "clips.json") else null
+	if not (meta is Dictionary) or not (meta.get("clips") is Dictionary) or not meta["clips"].has(clip):
+		return null
+	var entry: Dictionary = meta["clips"][clip]
+	var sheet: Texture2D = load(DIR + String(entry.get("file", "")))
+	var n: int = int(entry.get("frames", 1))
+	if sheet == null or n < 1:
+		return null
+	var at := AtlasTexture.new()
+	at.atlas = sheet
+	at.region = Rect2((n - 1 if frame < 0 else clampi(frame, 0, n - 1)) * CELL, 0, CELL, CELL)
+	return at
+
+
+## The frame a clip with an INTRO repeats from once it has played through (clips.json `loop_from`), or 0 for every other clip.
+func _loop_from(anim: StringName) -> int:
+	if sprite_frames == null or not sprite_frames.has_meta("loop_from"):
+		return 0
+	var lf = sprite_frames.get_meta("loop_from")
+	return int(lf.get(String(anim), 0)) if lf is Dictionary else 0
+
+
 ## Show `anim` at fraction `u` (0..1) of its length, paused.
 func _show_at(anim: StringName, u: float) -> void:
 	if animation != anim:
@@ -218,6 +247,9 @@ func _process(_delta: float) -> void:
 			set_frame_and_progress(0, 0.0)
 		elif not is_playing() and sprite_frames.get_animation_loop(want):
 			play(want)
+		elif not is_playing() and _loop_from(want) > 0:
+			play(want)
+			set_frame_and_progress(_loop_from(want), 0.0)                       # the intro is over: the rest of the clip repeats
 		var d: float = _design_speed(want)
 		# a walk / run plays at the rate its drawn feet match the ground; any other animation at its own; and a script-driven walk (no velocity to match) at the steady pace the strip was drawn at
 		speed_scale = 1.0 if d <= 0.0 or _scripted_move() else clampf(_ground_speed() / d, GAIT_MIN, GAIT_MAX)

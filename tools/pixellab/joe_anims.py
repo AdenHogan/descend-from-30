@@ -79,6 +79,24 @@ RECIPES = {
     'pack_open': {'how': 'custom', 'dir': 'south-east', 'frames': 8, 'keep_first': False,
                   'text': 'kneeling on one knee, leaning forward, both hands busy in front of the knees with small repeated movements, glancing down',
                   'note': 'kneeling at the open pack (a loop)'},
+    # --- round 53i (owner 2026-12-08, playing the clips): "crouching to open the bag, a bit of a jump from crouching to the bag opening ... a frame missing or the transition is not clean"; "when the bag is open Joe moves
+    # his arms a lot quickly like doing a choo choo train motion ... off putting and too quick"; "when searching Joe has this motion with his hand that frankly looks like he is jerking it. It should look like
+    # scavenging, and I think for this, rotating to NW/NE would be preferable rather than having Joe seemingly always look forward toward the player. We need dynamic movement now we have animation sprites."
+    # The pack's two clips were two SEPARATE generations (so the open pack's body never matched where the kneel ended: 56-83 % of the pixels differ), and the open one was asked for "both hands moving up and
+    # down" (the retry for a nearly static first take) at 6 fps. The fix is ONE take that does the descent AND the slow sort, cut in two where the body is already kneeling - the join is two neighbouring frames
+    # of the same generation. The two searches are asked for in the back three-quarter (north-east) view, the way Joe faces the shelf (the engine flips it for the left).
+    'search_ne': {'how': 'custom', 'dir': 'north-east', 'frames': 8, 'keep_first': False, 'seed': 1,
+                  'text': 'standing and reaching forward with both hands, slowly feeling and sorting through things in front of the body, the head tilting down and turning slightly from side to side as they look, small gentle movements',
+                  'note': 'searching a shelf or a drawer, standing, turned toward it (back three-quarter view; the engine flips it for the left)'},
+    'crouch_search_ne': {'how': 'custom', 'dir': 'north-east', 'frames': 8, 'keep_first': False, 'seed': 1,
+                         'text': 'crouched low on bent knees with the back straight, both hands reaching forward and down, slowly feeling and sorting through things in front of the feet, the head tilting down and turning slightly, small gentle movements',
+                         'note': 'searching a low shelf or a drawer, crouched, turned toward it (back three-quarter view)'},
+    'pack_calm': {'how': 'custom', 'dir': 'south-east', 'frames': 8, 'keep_first': False, 'seed': 1, 'retired': True,
+                  'text': 'lowering down onto one knee and leaning forward with the head bowed, then both hands resting low in front of the knees, slowly lifting and lowering one hand to look through a bag, calm and unhurried',
+                  'note': 'RETIRED: calm and one take, but the head bowed into a hair-bowl on seven of its nine frames (the agreed head cannot be laid on a bent head; the owner has refused that look before). Kept as the evidence.'},
+    'pack_calm2': {'how': 'custom', 'dir': 'south-east', 'frames': 8, 'keep_first': False, 'seed': 1,
+                   'text': 'lowering down onto one knee, then kneeling upright with the back straight and the head held up, both hands resting low in front of the knees, slowly lifting and lowering one hand, calm and unhurried',
+                   'note': 'kneeling at the pack: the descent AND a slow sort in ONE take, the head up (the agreed head pins on all nine frames); cut into the kneel (frames 0-3) and the loop (3-8 and back)'},
     # --- the replacements for the retired template clips: PixMiniMax keeps the stored character's own palette (measured, above) ----------------------------------------------------------------
     'death':    {'how': 'custom', 'dir': 'south-east', 'frames': 8, 'keep_first': False,
                  'text': 'falling over backwards, the body toppling and landing flat on the back on the ground, arms flung out, then lying completely still',

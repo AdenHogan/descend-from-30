@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "d5b09a43-3044-479b-8a45-6ee842a95215",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "lowering down onto one knee and leaning forward with the head bowed, then both hands resting low in front of the knees, slowly lifting and lowering one hand to look through a bag, calm and unhurried",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "2f67dd22-9d5b-4438-8ea5-ba285539e51d"
+}

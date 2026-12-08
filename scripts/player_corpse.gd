@@ -13,6 +13,11 @@ const GLOW_RANGE := 90.0
 const FL := preload("res://scripts/floor_lighting.gd")
 
 var corpse_key: String = ""
+var character: String = ""             # the fallen one's character id (WorldState.run_character of their run, set where the body is placed): Joe's body is his death clip's last frame; anyone else's is still the placeholder below
+var face_left: bool = false             # which way they faced when they fell (the clip lies head to the right; the picture is mirrored for a fall facing left)
+var _body_tex: Texture2D = null
+var drawn_rect := Rect2()               # where the last draw put Joe's picture (empty while the placeholder is what is drawn) ...
+var drawn_mirrored := false             # ... and whether it was mirrored about x = 0 (a fall facing left): a test reads both, since a drawing itself cannot be asserted on
 
 var player: Node2D = null
 var player_nearby: bool = false
@@ -22,6 +27,7 @@ var _light: PointLight2D = null
 
 func _ready() -> void:
 	z_index = 0                                  # a body lies on the floor layer, under the living
+	_body_tex = body_texture()
 	add_to_group("player_corpse")
 	add_to_group(InteractArbiter.GROUP)
 	# Detection shape (built at runtime so this needs no .tscn).
@@ -179,7 +185,35 @@ func _exit_tree() -> void:
 		HUD.hide_world_prompt(self)
 
 
+## The picture of this body when there is one: JOE's, his death clip's last frame (owner 2026-12-07: "dead on floor" - the clip ends on exactly that picture); null for anyone else (they have no art yet: the placeholder is drawn)
+## and when the clips are switched off (`PlayerRig.joe_clips`).
+func body_texture() -> Texture2D:
+	if not PlayerRig.joe_clips or PlayerRig.key_for(character) != "joe":
+		return null
+	return HandDrawnOverlay.clip_frame("death")
+
+
+## Where that picture is drawn, in this node's own space: the cell's bottom edge ON the floor line (the lowest row of the body is the cell's last row, so it lies on the floor - never floating, never sunk), the hips on x 0.
+## The SAME rect for a fall facing either way: a fall facing left is that picture MIRRORED about x = 0 (`_draw`). (It is not a negative-width rect: the engine keeps such a rect's left edge where it is and flips the picture, so
+## it landed one whole cell to the right of the body - seen in an engine capture, not in the numbers.)
+func body_rect() -> Rect2:
+	var c := float(HandDrawnOverlay.CELL)
+	return Rect2(-c * 0.5, -c, c, c)
+
+
 func _draw() -> void:
+	if _body_tex != null:
+		var near := _glow_level()
+		drawn_rect = body_rect()
+		drawn_mirrored = face_left
+		if drawn_mirrored:
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2(-1.0, 1.0))                # the clip lies head to the right: a fall facing left is the mirror image, about the hips (x = 0)
+		draw_texture_rect(_body_tex, drawn_rect, false, Color(1.0 + 0.12 * near, 1.0 + 0.12 * near, 1.0 + 0.22 * near))      # (a little brighter, a little bluer, when the player is near)
+		if drawn_mirrored:
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	drawn_rect = Rect2()
+	drawn_mirrored = false
 	# A slumped placeholder body (art pass later): a dark torso + head LYING ON the floor line
 	# (local y = 0 is the floor, so everything is drawn at y <= 0 — never floating, never sunk),
 	# brightening a little when the player is near so it reads as reachable.

@@ -202,6 +202,8 @@ var _back_stepping := false         # mid step-up / step-down tween
 var _overlay: Node = null            # Joe's hand-drawn overlay (scripts/hand_drawn_overlay.gd), found on first use; stays null for every other character
 var _crouch_down_t := 0.0            # seconds of the crouching-down drawing still to show (Joe's overlay), counted from the moment the stance begins
 var _was_crouching := false
+var _search_node: Node2D = null     # the node whose loot panel is open (loot_ui.open tells us): Joe stands turned toward it for the search (owner 2026-12-08)
+const SEARCH_TURN_DEADZONE := 6.0   # px: a node this close to Joe's own x leaves his facing as it was
 var balcony_plane_y: float = 0.0
 var balcony_center_x: float = 0.0
 var _plane_return_y: float = 0.0
@@ -545,6 +547,16 @@ func _physics_process(delta: float) -> void:
 		_crouch_down_t = 0.0
 	_crouch_down_t = maxf(_crouch_down_t - delta, 0.0)
 	_was_crouching = is_crouching
+	# SEARCHING TOWARD THE THING (owner 2026-12-08: "rotating to NW/NE would be preferable rather than having Joe seemingly always look forward toward the player. We need dynamic movement now we have
+	# animation sprites"): while the loot panel is open on a node and he stands still, Joe turns to face it - the sprite flips toward it, and his back three-quarter drawings play (`grab_up`, `crouch_grab_up`)
+	var search_turned := false
+	if not WorldState.loot_open:
+		_search_node = null
+	elif _search_node != null and is_instance_valid(_search_node) and direction == 0 and not is_rolling:
+		var dx: float = _search_node.global_position.x - global_position.x
+		if absf(dx) > SEARCH_TURN_DEADZONE:
+			animated_sprite.flip_h = dx < 0.0
+		search_turned = true
 	var hide_anim: String = PlayerRig.hide_anim(hide_spot) if hide_spot != null and is_instance_valid(hide_spot) else ""
 	if is_rolling:
 		_play_roll_anim()
@@ -554,13 +566,15 @@ func _physics_process(delta: float) -> void:
 		if direction == 0:
 			animated_sprite.play("crouch_idle")
 			if WorldState.loot_open:
-				pose = "crouch_grab"                  # searching a low shelf or a drawer, crouched
+				pose = "crouch_grab_up" if search_turned else "crouch_grab"         # searching a low shelf or a drawer, crouched (turned toward it when it is known)
 			elif _crouch_down_t > 0.0:
 				pose = "crouch_down"
 		else:
 			animated_sprite.play("crouch_walk")
 	elif WorldState.loot_open and direction == 0 and PlayerRig.has(animated_sprite, "grab"):
 		animated_sprite.play("grab")                  # searching a shelf / a drawer: the hand reaches in and rummages
+		if search_turned:
+			pose = "grab_up"                          # ... turned toward it, feeling slowly along it (Joe's back three-quarter drawing; the template's own plays for anyone else)
 	elif is_pushing:
 		animated_sprite.play("punch_jab")
 		velocity.x = 0
@@ -633,6 +647,11 @@ func _physics_process(delta: float) -> void:
 	else:
 		footstep_timer = 0.0
 	_sync_gait_cadence()
+
+
+## The loot panel has opened on `node` (loot_ui.open): Joe turns toward it for the search. Ignored when it is not a 2D node; forgotten by the next frame the panel is shut.
+func face_search_node(node: Node) -> void:
+	_search_node = node as Node2D
 
 
 ## Ask Joe's hand-drawn overlay (scripts/hand_drawn_overlay.gd) to draw the clip `name` instead of the template's animation for `ttl` seconds, again with every call ("" = no pose, at once); `scrub` >= 0 shows
