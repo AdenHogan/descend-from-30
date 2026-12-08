@@ -142,6 +142,39 @@ static func add_doorway(room: Node, xb: float, post: bool, sides: Dictionary) ->
 	return s
 
 
+## ONE HIDING PLACE TO A STRETCH OF FLOOR (Stealth.SPOT_GAP, owner round 53h): once a flat's rooms have laid a place on every hide-able piece and its doorways have laid theirs, keep
+## the best of any that crowd each other (`Stealth.pick_spots`: the higher rank, then the planner's own order) and take the rest away. `modules` = the flat's room modules in order
+## (a piece's place is a child of its module; a doorway's is a child of the room). The losers are removed and freed at once - nothing has seen them yet - and the furniture they
+## stood on is untouched: it is just not a place any more. Returns the piece ids of the places dropped, in the order they were found (a test and the census read it).
+static func supersede(room: Node, modules: Array) -> Array:
+	var found: Array = []                   # [spot, module index (-1 = a doorway)]
+	for mi in range(modules.size()):
+		if not is_instance_valid(modules[mi]):
+			continue
+		for c in (modules[mi] as Node).get_children():
+			if c is StealthSpot:
+				found.append([c, mi])
+	for c in room.get_children():
+		if c is StealthSpot:
+			found.append([c, -1])
+	var cands: Array = []
+	for k in range(found.size()):
+		var sp: StealthSpot = found[k][0]
+		var span: Vector2 = sp.reach_span()
+		cands.append({"rank": sp.rank(), "x0": span.x, "x1": span.y, "module": int(found[k][1]), "order": k})
+	var keep: Array = Stealth.pick_spots(cands)
+	var dropped: Array = []
+	for k in range(found.size()):
+		if keep.has(k):
+			continue
+		var gone: StealthSpot = found[k][0]
+		dropped.append(gone.piece_id)
+		if gone.get_parent() != null:
+			gone.get_parent().remove_child(gone)
+		gone.free()
+	return dropped
+
+
 ## Is the corner at that EDGE of a room ("l" / "r" = the module's own left / right edge) bare enough to stand in? Nothing standing in the columns
 ## WALL_HIDE.clear_from..clear_to from the wall: `standing` = module-local [x0, x1] spans of what stands there; `skyline` = a baked room's clear rows per column.
 static func wall_is_bare(edge: String, standing: Array, skyline: Array) -> bool:
@@ -354,6 +387,19 @@ func has_cover() -> bool:
 
 func in_reach(p: Node2D) -> bool:
 	return absf(p.global_position.x - global_position.x) <= half_w + REACH
+
+
+## The stretch of floor this place is offered over, [from, to] in the flat's x: exactly what `in_reach` accepts.
+func reach_span() -> Vector2:
+	var x: float = global_position.x if is_inside_tree() else position.x + (get_parent() as Node2D).position.x
+	return Vector2(x - half_w - REACH, x + half_w + REACH)
+
+
+## How well this place hides a person (Stealth.HIDE_PIECES / WALL_HIDE `rank`): the place a flat keeps when two crowd each other has the higher one.
+func rank() -> int:
+	if how == "against":
+		return int(Stealth.WALL_HIDE.get("rank", 0))
+	return int(Stealth.HIDE_PIECES.get(piece_id, {}).get("rank", 0))
 
 
 ## Would a search take the [interact] press here right now? (a scavenge-stance player, a back-plane spot with a live node in reach)

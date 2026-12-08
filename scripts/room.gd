@@ -1155,6 +1155,7 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 	# THE WALL BESIDE A DOORWAY is a place to hide (Stealth.WALL_HIDE, stealth_spot.gd): one per doorway, standing flat against whichever side of its wall hides them.
 	if live:
 		_add_doorway_hides(corner_info, entrance_side)
+		hide_dropped = StealthSpot.supersede(self, built_modules)         # ONE hiding place to a stretch of floor: the best of any that crowd each other, the rest are only furniture (Stealth.SPOT_GAP, round 53h)
 	# DARK ZONES (scripts/dark_zones.gd, owner 2026-12-06): by night a stretch of this flat's back wall where its lamps and windows leave it really dark is a TRUE dark place — drawn
 	# black, the only place the dark can be hidden in. Live and backdrop alike (a balcony descent sees the flat below the same).
 	_add_dark_zones(layout.size(), entrance_side)
@@ -1204,6 +1205,8 @@ func _dark_zone_view(right_x: float) -> Dictionary:
 	var lim: Vector2 = load("res://scripts/room_shell.gd").camera_limits_x(float(LEFT_WALL_X) + half_t, right_x - half_t, half_view)
 	return {"half": half_view, "lo": floorf(lim.x), "hi": ceilf(lim.y), "off": DarkZones.CAM_OFFSET_X}
 
+
+var hide_dropped: Array = []          # the piece ids of the hiding places this flat laid and then gave up to a better one close by (StealthSpot.supersede): tests and the census read it
 
 ## What a doorway's hiding place needs to know about one room (owner round 49t: "hiding up against a module wall for enemies to pass by"): is each of its two back
 ## corners bare? {"l": bool, "r": bool} for the module's own left / right edge. What stands in the room is read from its furniture plan; a baked room (a breach room, a story

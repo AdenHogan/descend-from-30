@@ -972,10 +972,12 @@ func _test_hide_context() -> void:
 		["sofa", {"how": "behind", "noun": "sofa", "verb": "Hide behind it", "noise": 30.0}],
 		["sofa", {"how": "behind", "noun": "sofa", "verb": "Hide behind it", "noise": 30.0, "shield": 1.5, "fire": true}],
 	]:
-		var one: Array = Stealth.hide_rule_problems({bad[0]: bad[1]}, lib)
-		check(not one.is_empty(), "a bad hiding place is refused: %s as '%s' (%s)" % [bad[0], bad[1]["how"], str(one.slice(0, 1))])
+		var entry: Dictionary = (bad[1] as Dictionary).duplicate()
+		entry["rank"] = 2                      # (round 53h: every place must carry a rank, so each bad one gets a good rank and is refused for what is wrong with IT, never for a missing one)
+		var one: Array = Stealth.hide_rule_problems({bad[0]: entry}, lib)
+		check(not one.is_empty() and not str(one).contains("no rank"), "a bad hiding place is refused: %s as '%s' (%s)" % [bad[0], bad[1]["how"], str(one.slice(0, 1))])
 	# the bookcase is refused for the RIGHT reason: it stands against the wall (a bookcase may fail on its rooms too, so "refused" alone does not prove the plane rule)
-	var against: Array = Stealth.hide_rule_problems({"bookcase_tall": {"how": "behind", "noun": "bookcase", "verb": "Hide behind it", "noise": 30.0, "shield": 0.5, "fire": true}}, lib)
+	var against: Array = Stealth.hide_rule_problems({"bookcase_tall": {"how": "behind", "rank": 2, "noun": "bookcase", "verb": "Hide behind it", "noise": 30.0, "shield": 0.5, "fire": true}}, lib)
 	check(str(against).contains("plane"), "…a bookcase because it stands against the wall — nothing is behind it (%s)" % str(against))
 	for good in ["sofa", "loveseat", "armchair"]:
 		check(Stealth.hide_rule_problems({good: Stealth.HIDE_PIECES[good]}, lib).is_empty(), "…and a %s to hide behind is accepted" % good)

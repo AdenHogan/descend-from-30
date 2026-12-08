@@ -169,3 +169,35 @@ uses it to come out. `stealth_test` `same_press` runs the two steps back to back
 - The **bot** does not hide.
 - The LOOK of all of it was judged from xvfb captures; the player rig is the placeholder, so "standing flat against the wall" is the idle pose.
 
+
+## 11. Round 53h — ONE hiding place to a stretch of floor
+
+The owner, on a screenshot of an armchair's and a sofa's prompts stacked in one spot: *"Having two hide options is a bit too much in such a close setting. We need a rule where a
+hide spot supersedes other potential spots, meaning we don't have multiple places overlapping so closely. One module realistically can have a hide spot, but obviously not
+necessarily always."*
+
+**The rule** (`Stealth.SPOT_GAP`, `Stealth.crowds`, `Stealth.pick_spots`, `StealthSpot.supersede`; called by `room._build_modules` once the rooms and the doorways have laid every
+place, live builds only):
+
+- Every place has a **rank** — how well it hides a person, the enclosed first: a **wardrobe 4**, a **bath 3**, a **sofa / loveseat 2**, an **armchair 1**, the **wall beside a doorway 0**
+  (`rank` in `HIDE_PIECES` / `WALL_HIDE`). `hide_rule_problems` refuses a piece with no whole-number rank and a table whose ladder is wrong: hiding *inside* must outrank hiding *in*,
+  which must outrank hiding *behind*, **every rung against every rung below it** (the first version compared neighbours only and let a wardrobe-and-sofa table with no bath through; the test caught it).
+- Two places **crowd** each other when they are in the **same room**, or when the stretches of floor they are offered over (the piece's width and the walk-up `REACH` either side:
+  `StealthSpot.reach_span()`, exactly what `in_reach` accepts) lie **closer than `SPOT_GAP` (60 px)** — so the player is never offered two at once and never walks from one prompt straight into the next.
+  A doorway between two rooms belongs to neither, so it crowds by distance only.
+- A flat **keeps the best** of any that crowd: the higher rank, then the planner's own order (seeded, so a flat is the same every time it is built). A place that loses is **only furniture** —
+  the sofa is still there, it just has no prompt. A room with nothing to hide in has no place, as before (kitchens, dining rooms): "not necessarily always".
+- The losers are removed and freed at once, before anything has seen them (`room.hide_dropped` lists their piece ids; the census and the tests read it).
+
+**How often it matters** (`tools/hide_census.tscn -- --n=40`, 200 planned rooms a type): only the **living room** lays more than one place (a sofa or loveseat with an armchair): **45 %** of
+living rooms — the owner's screenshot. Bedrooms, studies and bathrooms never lay two, so nothing changes there. In 24 real built flats (`tests/hide_spot_test.gd`) the rule dropped 3 places on pieces (in 3 flats) and 1 doorway place, and kept 24 on pieces and 13 at doorways;
+the pieces kept were sofas 3, loveseats 2, baths 2, small wardrobes 2, an armchair 1 and a wooden wardrobe 1.
+
+**Tests** (`tests/hide_spot_test.gd`, `-- --n=24`): the rule as a pure function (rank, order, the same room, the gap and its boundary from both sides, shuffles, idempotence); the table (every place has a rank,
+the ladder holds, and the check that says so fails on a table that breaks it); the rule on real spots (a stub flat built with the real `add_for` / `add_doorway`); the rule on **real flats** (never two places in a
+room, never two closer than the gap, never two prompts at one spot of floor — and the rule fires, so the sweep is not vacuous). **Mutation-checked: 15 of 15 breaks caught** (supersede never called; `SPOT_GAP` 0;
+the same-room clause removed; the rank order reversed / ignored; the tie-break reversed; the boundary off by a pixel either way; the ladder checked between neighbours only; `crowds` always false; `supersede`
+never dropping / dropping everything / ignoring doorways; `rank()` 0 for every piece; a reach span with no width).
+
+**Not built:** a flat's place is chosen by rank and order only, not by where the dead are likely to come from; baked rooms have no pieces to hide in, so the rule leaves them as they were (doorway places and
+dark zones only); the doorway wall (rank 0) never beats a piece, so a flat with a sofa near its front door has no wall-hide there.

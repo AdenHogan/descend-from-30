@@ -136,7 +136,7 @@ const HOW := {
 ## and only when hiding is on their mind — they are crouched, or one of the dead is up and within THREAT_RANGE.
 ## `offset` = where the player's middle is, from the wall (the whole standing figure on its own side of the frame, back to the wall, facing the room).
 const WALL_HIDE := {"noun": "", "verb": "Hide", "noise": 0.0, "offset": 16.0, "reach": 30.0, "clear_from": 1, "clear_to": 29, "clear_rows": 62,
-	"floor_y": 338.0, "still": 30.0, "shield": 1.0, "fire": true}
+	"floor_y": 338.0, "still": 30.0, "shield": 1.0, "fire": true, "rank": 0}
 const THREAT_RANGE := 420.0        # one of the dead, up and this near, puts hiding on the player's mind: the quiet prompt (a doorway) shows without a crouch
 
 ## Pieces you can hide in (planned rooms): piece id -> how, the noun and verb the prompt uses, the noise of getting out (px: a wardrobe's door, water slopping off a bath),
@@ -156,16 +156,66 @@ const THREAT_RANGE := 420.0        # one of the dead, up and this near, puts hid
 ## would stop (cast iron stops nearly all, a wardrobe door very little, a curtain nothing, a wall everything) — and `fire`, whether a person could shoot back from there
 ## (over a sofa's back, round a door frame: yes; from inside a wardrobe or behind a curtain: no). `Stealth.cover_info(player)` reads them. NOTHING consumes it yet.
 const HIDE_PIECES := {
-	"wardrobe_wood": {"how": "inside", "noun": "wardrobe", "verb": "Hide", "noise": 40.0, "shield": 0.25, "fire": false},
-	"wardrobe_mirror": {"how": "inside", "noun": "wardrobe", "verb": "Hide", "noise": 40.0, "shield": 0.25, "fire": false},
-	"wardrobe_small": {"how": "inside", "noun": "wardrobe", "verb": "Hide", "noise": 40.0, "shield": 0.25, "fire": false},
-	"bath": {"how": "in", "noun": "bath", "verb": "Get in", "noise": 55.0, "stand_up": 6.0, "lip_default": 20, "shield": 0.9, "fire": true,
+	"wardrobe_wood": {"how": "inside", "rank": 4, "noun": "wardrobe", "verb": "Hide", "noise": 40.0, "shield": 0.25, "fire": false},
+	"wardrobe_mirror": {"how": "inside", "rank": 4, "noun": "wardrobe", "verb": "Hide", "noise": 40.0, "shield": 0.25, "fire": false},
+	"wardrobe_small": {"how": "inside", "rank": 4, "noun": "wardrobe", "verb": "Hide", "noise": 40.0, "shield": 0.25, "fire": false},
+	"bath": {"how": "in", "rank": 3, "noun": "bath", "verb": "Get in", "noise": 55.0, "stand_up": 6.0, "lip_default": 20, "shield": 0.9, "fire": true,
 		"lip_up": {"bath_claw": 18, "bath_gold": 17, "bath_panel": 21, "bath_curtain": 23, "bath_tiled": 22},
 		"curtain": {"bath_curtain": {"alpha": 0.9, "noun": "shower", "verb": "Hide behind the curtain", "shield": 0.0, "fire": false}}},
-	"sofa": {"how": "behind", "noun": "sofa", "verb": "Hide behind it", "noise": 30.0, "feet_dy": 0.0, "shield": 0.6, "fire": true},
-	"loveseat": {"how": "behind", "noun": "sofa", "verb": "Hide behind it", "noise": 30.0, "feet_dy": 0.0, "shield": 0.6, "fire": true},
-	"armchair": {"how": "behind", "noun": "armchair", "verb": "Hide behind it", "noise": 30.0, "feet_dy": 0.0, "shield": 0.5, "fire": true},
+	"sofa": {"how": "behind", "rank": 2, "noun": "sofa", "verb": "Hide behind it", "noise": 30.0, "feet_dy": 0.0, "shield": 0.6, "fire": true},
+	"loveseat": {"how": "behind", "rank": 2, "noun": "sofa", "verb": "Hide behind it", "noise": 30.0, "feet_dy": 0.0, "shield": 0.6, "fire": true},
+	"armchair": {"how": "behind", "rank": 1, "noun": "armchair", "verb": "Hide behind it", "noise": 30.0, "feet_dy": 0.0, "shield": 0.5, "fire": true},
 }
+
+
+## ONE HIDING PLACE TO A STRETCH OF FLOOR (owner round 53h, on a screenshot of an armchair's and a sofa's prompts stacked in one spot: "having two hide options is a bit too much in
+## such a close setting. We need a rule where a hide spot supersedes other potential spots, meaning we don't have multiple places overlapping so closely. One module realistically
+## can have a hide spot, but obviously not necessarily always"). Every place has a RANK (`rank` in HIDE_PIECES and WALL_HIDE: how well it hides a person, the enclosed first — a wardrobe 4,
+## a bath 3, a sofa 2, an armchair 1, the wall beside a doorway 0) and a flat keeps only the best of any that CROWD each other. Two places crowd when they are in the SAME room, or
+## when the stretches of floor they are offered over (the piece's width and the walk-up REACH either side) lie closer than SPOT_GAP apart — so the player is never offered two at
+## once and never walks from one prompt straight into the next. The one that stays is the higher rank; a tie keeps the first in the flat's own order (the planner's, which is seeded,
+## so a flat is the same every time it is built). The piece that loses is still furniture — it just has no prompt. A room with nothing to hide in has no place: that is allowed.
+const SPOT_GAP := 60.0               # px of bare floor between one place's offered stretch and the next one's
+
+## The way of hiding as a ladder: an ENCLOSED place outranks one that only covers you (the lowest rank of each way must beat the highest of the next, `hide_rule_problems`).
+const RANK_LADDER := ["inside", "in", "behind"]
+
+
+## Do these two places crowd each other? Each is {"x0", "x1": the stretch of floor it is offered over, in the flat's x, "module": the room it stands in (-1 = a doorway: between two)}.
+static func crowds(a: Dictionary, b: Dictionary, gap: float = SPOT_GAP) -> bool:
+	var ma: int = int(a.get("module", -1))
+	if ma >= 0 and ma == int(b.get("module", -1)):
+		return true
+	return maxf(float(a["x0"]), float(b["x0"])) - minf(float(a["x1"]), float(b["x1"])) < gap
+
+
+## The places a flat KEEPS out of those its rooms and doorways offered: the indices (ascending) of `cands`, each {"rank": int, "x0", "x1", "module", "order": the tie-break}. Best rank first,
+## then the lower `order` (then the lower index); a place is kept unless it crowds one already kept. A pure function, pinned by `tests/hide_spot_test.gd`.
+static func pick_spots(cands: Array, gap: float = SPOT_GAP) -> Array:
+	var idx: Array = []
+	for i in range(cands.size()):
+		idx.append(i)
+	idx.sort_custom(func(a: int, b: int) -> bool:
+		var ra: int = int(cands[a].get("rank", 0))
+		var rb: int = int(cands[b].get("rank", 0))
+		if ra != rb:
+			return ra > rb
+		var oa: int = int(cands[a].get("order", a))
+		var ob: int = int(cands[b].get("order", b))
+		if oa != ob:
+			return oa < ob
+		return a < b)
+	var kept: Array = []
+	for i in idx:
+		var crowded := false
+		for j in kept:
+			if crowds(cands[i], cands[j], gap):
+				crowded = true
+				break
+		if not crowded:
+			kept.append(i)
+	kept.sort()
+	return kept
 
 
 ## The table checked against the furniture library: every problem as a sentence (empty = it makes sense). `table` / `library` are parameters so a test can hand it a bad one.
@@ -194,6 +244,27 @@ static func hide_rule_problems(table: Dictionary = HIDE_PIECES, library: Diction
 			out.append("%s: %dx%d is too small to hide %s (needs %dx%d)" % [id, int(rec.get("w", 0)), int(rec.get("h", 0)), how, int(rule["min_w"]), int(rule["min_h"])])
 		if float(def.get("noise", -1.0)) < 0.0 or String(def.get("noun", "")) == "" or String(def.get("verb", "")) == "":
 			out.append("%s: no noun / verb / noise given" % id)
+		if typeof(def.get("rank", null)) != TYPE_INT or int(def["rank"]) < 1:
+			out.append("%s: no rank (a whole number from 1: how well it hides a person, which place a flat keeps when two crowd each other)" % id)
+	# the ladder: an enclosed place outranks one that only covers you, and the wall beside a doorway outranks nothing
+	var lowest: Dictionary = {}
+	var highest: Dictionary = {}
+	for id in table:
+		var d: Dictionary = table[id]
+		if typeof(d.get("rank", null)) != TYPE_INT:
+			continue
+		var w := String(d.get("how", ""))
+		lowest[w] = mini(int(lowest.get(w, 999)), int(d["rank"]))
+		highest[w] = maxi(int(highest.get(w, -1)), int(d["rank"]))
+	# EVERY rung against every rung below it, not only the next one: a table with a wardrobe and a sofa and no bath must still keep the sofa below the wardrobe
+	for k in range(RANK_LADDER.size()):
+		for m in range(k + 1, RANK_LADDER.size()):
+			var up: String = RANK_LADDER[k]
+			var down: String = RANK_LADDER[m]
+			if lowest.has(up) and highest.has(down) and int(lowest[up]) <= int(highest[down]):
+				out.append("hiding %s (rank %d at the lowest) does not outrank hiding %s (rank %d at the highest): a place that encloses you must win" % [up, int(lowest[up]), down, int(highest[down])])
+	if int(WALL_HIDE.get("rank", -1)) != 0:
+		out.append("the wall beside a doorway must be rank 0, below every piece (WALL_HIDE.rank is %s)" % str(WALL_HIDE.get("rank", "missing")))
 	return out
 
 
