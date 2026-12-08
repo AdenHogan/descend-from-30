@@ -89,7 +89,7 @@ const BREACH_HANGING := 5
 const BREACH_SMASHED := 6
 const DOOR_OPEN_TIME := 0.38
 const DOOR_CLOSE_TIME := 0.3
-const AJAR_FRAME := 2                      # a door the player left open behind them (WorldState "DOORS LEFT AJAR"): the leaf swung in far enough to show the dark hall, a hand's width of it
+const AJAR_FRAME := 2                      # a door the player left open behind them (WorldState "DOORS LEFT AJAR"): the leaf swung in far enough to show the dark hall, about a third of the doorway of it (seen in a capture)
 const DOOR_STYLES := {
 	"high": ["oak", "walnut", "sage", "glazed"],
 	"mid": ["cream", "white", "blue"],

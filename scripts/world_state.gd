@@ -5899,7 +5899,7 @@ func record_flat_exit(origin: String, kind: String, hp: int, door_x: float, apt_
 # enemy on that floor to be able to enter the apartment, similar with our breach rooms. Only if the door is left open, not if the door closes… a door left open doesn't automatically mean an enemy will
 # waltz in, but there should be a potential of it happening so when a door is ajar, the player should always wonder and worry if something will appear behind them."):
 #   • ONE roll per VISIT of an ordinary flat (`flat_follow_allowed`: the real New Game's `follow_rule`, never the tutorial, floor 30, a breach, a quest's or a resident's flat), on a fixed seed:
-#     did the player leave the door open behind them? `DOOR_AJAR_CHANCE`. The door then STAYS ajar in the corridor (door.gd draws it a hand's width open, and it does not latch) until the next visit rolls again.
+#     did the player leave the door open behind them? `DOOR_AJAR_CHANCE`. The door then STAYS ajar in the corridor (door.gd draws it ajar, about a third of the doorway open, and it does not latch) until the next visit rolls again.
 #   • only a flat whose door IS ajar can let anything in: a second roll (`AJAR_ENTRANT_CHANCE`, x the descent ramp, as for the followers) says whether something on the floor comes; it is the NEAREST
 #     idle thing in the corridor within AJAR_REACH of the door (a chaser is a follower's business, not this), so a cleared floor lets nothing in. A shut door never does: no roll, no entrant.
 #   • it is not a chase: it walks in AJAR_FIRST_DELAY..+AJAR_DELAY_SPREAD seconds after the player is well clear of the door (room.gd `_ajar_tick`, like a breach's entrants), with the door's creak

@@ -194,7 +194,7 @@ The original GDD described one zombie and "other types introduced later". Now:
   the swarm, MID = bruisers, HIGH = ranged. A **run-opening grace** keeps floors 29–27 gentle every run: the TOUGH types are thinned there (`RUN_OPENING_EASE`) and, since round 41, the HEADCOUNT is capped too (at most 2 / 2 / 3 corridor dead on 29 / 28 / 27, and no stair enemies on 29–28, at most 1 on 27 — `OPENING_COUNT_CAP`, `OPENING_STAIR_CAP`).
 - **Variants:** breach-room leaders (big / crawler nest / long-arm / spitter), **risers** (the dead who get up),
   **revenants** (a killed resident returns stronger in later runs), **stairwell enemies** (one population per staircase;
-  rise head-first from the shaft), **followers** (the *same node* chases you across floors, and reaches you 4-8 s after you arrive - round 50m).
+  rise head-first from the shaft), **followers** (the *same node* chases you across floors, and reaches you 4-8 s after you arrive - round 50m; into a flat after you, and out of it again when it has nothing left to do - round 53j), **doors left ajar** (sometimes, and then something may wander in - round 53j).
 - Enemies fight on their own **plane** (floor vs. balcony), burn, remember their state across re-entry, and shuffle
   audibly. All seven kinds are distinct, wired and drawn in-house (rounds 50s-51f: the Servant, Deep, Bloated, Seam, Chimera, Pod and Bulb - `ENEMY_MOVEMENT.md`); an artist's pass would replace the drawings.
 
