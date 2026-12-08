@@ -1290,6 +1290,8 @@ func new_game() -> void:
 	follower_node = null
 	follower_streak = 0
 	followed_away.clear()
+	doors_ajar.clear()
+	door_visits.clear()
 	flat_pending.clear()
 	merchant_stock.clear()
 	legendary_hold = {}
@@ -1370,6 +1372,8 @@ func advance_run() -> bool:
 	follower_node = null
 	follower_streak = 0
 	followed_away.clear()
+	doors_ajar.clear()                           # the doors the last character left open were shut by the hours that passed
+	door_visits.clear()
 
 	# --- THE BUILDING DECAYS (cross-run world, mutated in place; same master_seed) ---
 	# Door access shifts: some locks loosen, more rooms breach (seeded per run). This
@@ -4217,6 +4221,8 @@ func shift_building() -> void:
 	apartment_fire_out.clear()
 	# The seed re-rolled, so the old "left this floor" slots no longer map to anything.
 	followed_away.clear()
+	doors_ajar.clear()
+	door_visits.clear()
 	# Normal zombie memory/kills are keyed by seeded POSITION, so the re-rolled seed
 	# orphans them (they naturally re-populate). But stair enemies and followers are keyed
 	# by a POSITION-INDEPENDENT slot (`<floor>:stairwell:<choke>:<i>` / `followerR:<floor>`),
@@ -5831,6 +5837,171 @@ func take_flat_followers() -> Array:
 	return out
 
 
+# THE WAY OUT (owner 2026-12-07, a playtest of the hiding places: "the enemy does successfully pass the player who is hidden but as it is close to the door to the apartment, the enemy just stops after
+# slightly clearing the sofa… the enemy should leave the apartment through the door and go out into the hallway. When the player leaves the apartment, the enemy will be near but not right outside, it's
+# not fair otherwise. A little clearance is required."): scripts/follower_exit.gd walks a door entrant that has nothing left to do back out through its door. All the corridor keeps of it is its slot open again
+# (`followed_away` erased) and the ordinary living-enemy memory (`zombie_positions`) standing it FLAT_EXIT_CLEAR_MIN..MAX px along the corridor from that door - so nothing new is saved.
+const FLAT_EXIT_CLEAR_MIN := 230.0           # past a standard's sight (DETECTION_RANGE 100; a lit torch doubles it) and a stride more: stepping out is never into its arms
+const FLAT_EXIT_CLEAR_MAX := 330.0
+const FLAT_EXIT_APART := 70.0                # ... and not on top of a body already out there
+const CORRIDOR_STAND_MIN := 265.0            # the band the corridor's own dead stand in (building_floors._spawn_zombies): clear of both stairwells
+const CORRIDOR_STAND_MAX := 1105.0
+
+
+## Where something that has left the flat whose door is at `door_x` stands in the corridor of `floor_num`: a seeded FLAT_EXIT_CLEAR_MIN..MAX off along the corridor, on a seeded side (the
+## other side if that one has no room), never in a Bulb, never on a body already out there. NAN = nowhere (it stays in the flat).
+func flat_exit_x(origin: String, door_x: float, floor_num: int) -> float:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(master_seed) + "flatexit" + origin + str(current_run))
+	var gap := rng.randf_range(FLAT_EXIT_CLEAR_MIN, FLAT_EXIT_CLEAR_MAX)
+	var side := -1.0 if rng.randf() < 0.5 else 1.0
+	for extra in [0.0, 60.0, 120.0]:
+		for s in [side, -side]:
+			var x: float = door_x + s * (gap + extra)
+			if x < CORRIDOR_STAND_MIN or x > CORRIDOR_STAND_MAX or not PlantSites.keeps_clear(floor_num, x):
+				continue
+			if _body_out_there(floor_num, x):
+				continue
+			return x
+	return NAN
+
+
+func _body_out_there(floor_num: int, x: float) -> bool:
+	var prefix := "%d:" % floor_num
+	for k in zombie_positions.keys():
+		var key := str(k)
+		if not key.begins_with(prefix) or key.contains(":flat_in:") or killed_zombies.has(key):
+			continue
+		if absf(float(zombie_positions[k].get("x", -9999.0)) - x) < FLAT_EXIT_APART:
+			return true
+	return false
+
+
+## A door entrant has left the flat (`apt_id`, whose door stands at corridor x `door_x`): its corridor slot `origin` is open again and remembers it standing out there, facing away from the door,
+## as hurt as it is, not on anyone. False = no room to stand it (nothing was changed).
+func record_flat_exit(origin: String, kind: String, hp: int, door_x: float, apt_id: String) -> bool:
+	var x := flat_exit_x(origin, door_x, _apartment_floor(apt_id))
+	if is_nan(x):
+		return false
+	var settled: Dictionary = load("res://scripts/building_floors.gd").ENEMY_SETTLED_Y
+	followed_away.erase(origin)
+	zombie_positions[origin] = {
+		"x": snappedf(x, 1.0),
+		"y": float(settled.get("zombie_" + kind, 370.0)),
+		"facing": x < door_x,                # (flip_h: true = looking left) away from the door it came out of
+		"hp": maxi(hp, 1),
+		"alert": 0.0,
+	}
+	return true
+
+
+# DOORS LEFT AJAR (owner 2026-12-07: "we always see the door close. There should be random occasions where the player doesn't close the door. When that happens, there should be a chance for an
+# enemy on that floor to be able to enter the apartment, similar with our breach rooms. Only if the door is left open, not if the door closes… a door left open doesn't automatically mean an enemy will
+# waltz in, but there should be a potential of it happening so when a door is ajar, the player should always wonder and worry if something will appear behind them."):
+#   • ONE roll per VISIT of an ordinary flat (`flat_follow_allowed`: the real New Game's `follow_rule`, never the tutorial, floor 30, a breach, a quest's or a resident's flat), on a fixed seed:
+#     did the player leave the door open behind them? `DOOR_AJAR_CHANCE`. The door then STAYS ajar in the corridor (door.gd draws it a hand's width open, and it does not latch) until the next visit rolls again.
+#   • only a flat whose door IS ajar can let anything in: a second roll (`AJAR_ENTRANT_CHANCE`, x the descent ramp, as for the followers) says whether something on the floor comes; it is the NEAREST
+#     idle thing in the corridor within AJAR_REACH of the door (a chaser is a follower's business, not this), so a cleared floor lets nothing in. A shut door never does: no roll, no entrant.
+#   • it is not a chase: it walks in AJAR_FIRST_DELAY..+AJAR_DELAY_SPREAD seconds after the player is well clear of the door (room.gd `_ajar_tick`, like a breach's entrants), with the door's creak
+#     and no words, UNAWARE: it comes to look just inside (AJAR_PEEK px), and whatever it then notices - the player in its sight, a noise - decides the rest (docs/NPC_AI.md); nothing it notices and
+#     it goes back out the way it came (FollowerExit).
+const DOOR_AJAR_CHANCE := 0.22                       # of a flat's visits
+const AJAR_ENTRANT_CHANCE := {1: 0.35, 2: 0.45, 3: 0.55}    # of an ajar visit (x the descent ramp)
+const AJAR_REACH := 900.0                            # how far along the corridor from the door something can be and still come (the corridor is 1120 wide)
+const AJAR_FIRST_DELAY := 8.0                        # seconds (after the player is clear of the door) before it comes ...
+const AJAR_DELAY_SPREAD := 14.0                      # ... plus up to this much more
+const AJAR_PEEK := 150.0                             # how far in from the door it comes to look
+var doors_ajar: Dictionary = {}                      # SAVED, per run: {str(flat id): true} the doors left open the last time the player came out of them
+var door_visits: Dictionary = {}                     # SAVED, per run: {str(flat id): n} how many times the player has walked in (the visit number a roll is keyed on)
+
+
+func door_is_ajar(apt_id: String) -> bool:
+	return doors_ajar.has(apt_id)
+
+
+## Did the player leave the door of `apt_id` open on this visit? A pure function of (seed, flat, run, visit): the same answer on every reload.
+func door_left_ajar(apt_id: String, visit: int) -> bool:
+	if not flat_follow_allowed(apt_id):
+		return false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(master_seed) + "doorajar" + apt_id + str(current_run) + str(visit))
+	return rng.randf() < DOOR_AJAR_CHANCE
+
+
+## With the door open, does something on the floor come in? (A second roll on its own seed; the descent ramp keeps the top floors quiet.)
+func ajar_lets_one_in(apt_id: String, visit: int) -> bool:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(master_seed) + "ajarentrant" + apt_id + str(current_run) + str(visit))
+	return rng.randf() < float(AJAR_ENTRANT_CHANCE[clampi(current_run, 1, 3)]) * descent_ramp(_apartment_floor(apt_id))
+
+
+func ajar_entry_delay(apt_id: String, visit: int) -> float:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(master_seed) + "ajardelay" + apt_id + str(current_run) + str(visit))
+	return AJAR_FIRST_DELAY + rng.randf_range(0.0, AJAR_DELAY_SPREAD)
+
+
+## The origin slot of `z` if it could wander in through an open door, else "": an ordinary idle member of the standard family, one of this floor's own slots (a stair follower or a boss has no place
+## here to be set down again), not already out of its slot, not already in the flat.
+func ajar_candidate(z: Node, apt_id: String) -> String:
+	if not is_instance_valid(z) or z.get("is_dead") == true or z.get("tutorial_scripted") == true or z.is_in_group("pan_scenery"):
+		return ""
+	var kind := flat_follow_kind(z)
+	if kind == "" or z.get("stair_mode") == true:
+		return ""
+	var riser = z.get("riser_phase")
+	var wall = z.get("wall_mode")
+	if (riser != null and str(riser) != "") or (wall != null and str(wall) != ""):
+		return ""
+	if str(z.get("state")) != "idle":
+		return ""                            # on someone (a follower's business), hurt, down or dormant: not wandering in
+	var prey = z.get("prey")
+	if prey != null and is_instance_valid(prey):
+		return ""
+	var origin := flat_follow_origin(z)
+	if origin == "" or followed_away.has(origin) or not FollowerExit.native(origin, apt_id):
+		return ""
+	var key := flat_follow_key(apt_id, origin, kind)
+	if killed_zombies.has(key) or zombie_positions.has(key):
+		return ""
+	return origin
+
+
+## The player has just stepped through the door of flat `apt_id` (door.gd `_step_through`, after the chasers are captured; the corridor is still live, `exit_spawn_x` is the door's x there). Counts
+## the visit, rolls whether the door is left open and, if it is, whether something comes: it is added to `flat_pending` (marked `ajar`) for the room that loads next. Nothing in the corridor is changed.
+func note_door_entry(apt_id: String) -> void:
+	if not flat_follow_allowed(apt_id):
+		return
+	var visit: int = int(door_visits.get(apt_id, 0)) + 1
+	door_visits[apt_id] = visit
+	if not door_left_ajar(apt_id, visit):
+		doors_ajar.erase(apt_id)
+		return
+	doors_ajar[apt_id] = true
+	if not ajar_lets_one_in(apt_id, visit) or get_tree() == null:
+		return
+	var taken: Dictionary = {}
+	for rec in flat_pending:
+		taken[str(rec.get("origin", ""))] = true
+	var best: Node = null
+	var best_origin := ""
+	var best_gap := 0.0
+	for z in get_tree().get_nodes_in_group("zombie"):
+		var origin := ajar_candidate(z, apt_id)
+		if origin == "" or taken.has(origin):
+			continue
+		var gap := absf(float(z.global_position.x) - exit_spawn_x)
+		if gap > AJAR_REACH:
+			continue                                  # too far along the corridor to hear the door or to come
+		if best == null or gap < best_gap or (gap == best_gap and origin < best_origin):
+			best = z
+			best_origin = origin
+			best_gap = gap
+	if best == null:
+		return
+	flat_pending.append({"origin": best_origin, "kind": flat_follow_kind(best), "hp": int(best.get("current_hp")), "delay": ajar_entry_delay(apt_id, visit), "ajar": true})
+
+
 # The leader's memory key (slot 0's spawn key) — its kill record says the leader's dead.
 func breach_leader_key(apartment_id: String) -> String:
 	var list: Array = get_breached_room_enemies(apartment_id, 150.0, flat_x_hi(apartment_id), BREACH_SPAWN_Y)
@@ -6401,6 +6572,8 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		# An enemy that followed you off a floor must not re-spawn there after a load (it lives on
 		# as a resident of the floor it followed you to — that'd be a duplicate).
 		"followed_away": followed_away,
+		"doors_ajar": doors_ajar,
+		"door_visits": door_visits,
 		"world_drops": world_drops,
 		"player_corpses": player_corpses,
 		"run_chronicle": run_chronicle,
@@ -6523,6 +6696,8 @@ func load_game() -> String:
 	saved_on_balcony_plane = bool(data.get("saved_on_balcony_plane", false))
 	killed_zombies = data["killed_zombies"]
 	followed_away = data.get("followed_away", {})
+	doors_ajar = data.get("doors_ajar", {})
+	door_visits = data.get("door_visits", {})
 	world_drops = data.get("world_drops", {})
 	player_corpses = data.get("player_corpses", {})
 	run_chronicle = data.get("run_chronicle", [])

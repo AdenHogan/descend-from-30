@@ -1494,9 +1494,10 @@ func _physics_process(delta: float) -> void:
 						else:
 							EnemyMind.lose(self)
 					if not EnemyMind.idle_tick(self, delta, move_speed):
-						state = "idle"
-						velocity.x = 0
-						animated_sprite.play("Idle")
+						if not FollowerExit.tick(self, delta, move_speed):         # nothing left to do near the door it came in by: it goes back out (FollowerExit)
+							state = "idle"
+							velocity.x = 0
+							animated_sprite.play("Idle")
 				# What I'm going for, and the "!" when I commit to a chase from standing.
 				if ally != null:
 					prey = ally

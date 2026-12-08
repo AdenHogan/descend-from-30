@@ -13,6 +13,8 @@ extends RefCounted
 #   SPOT   the moment it commits to a chase it marks "!" and the dead standing close by turn toward the commotion.
 #   PREY   it goes for the nearer meal: a survivor standing closer than you is bitten first. (Spitters ignore this —
 #          they only shoot at you.)
+#   LEAVE  what came in through the front door and has nothing left to chase or look for, near that door, goes back out through it
+#          (FollowerExit - owner 2026-12-07: "the enemy should leave the apartment through the door and go out into the hallway").
 #
 # Shared by the standard family and the big zombie as static helpers over the enemy's own fields: mind, mind_x,
 # mind_t, prey, _seen_x, _seen_valid, _look_t, _spread_cd, ai_tell, plus state / velocity / animated_sprite / player.
@@ -127,6 +129,8 @@ static func idle_tick(e, delta: float, speed: float) -> bool:
 				e.set("_seen_valid", false)
 				return false
 			return true
+		"leave":
+			return FollowerExit.step(e, delta, speed)           # a door entrant with nothing left to do goes back out (scripts/follower_exit.gd)
 	return false
 
 

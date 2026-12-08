@@ -99,6 +99,7 @@ const ModuleGeo = preload("res://scripts/module_geo.gd")
 const MODULE_WIDTH = ModuleGeo.WIDTH                  # (docs/MODULE_WIDTH.md: ModuleGeo is the one source)
 const LEFT_WALL_X = ModuleGeo.LEFT_WALL_X
 var _arrived_by_balcony: bool = false   # the player came down a balcony, not through the front door (set in _ready before spawn_source is cleared)
+var _arrived_by_door: bool = false      # the player walked in through the front door (set in _ready before spawn_source is cleared)
 const ARRIVAL_X_LEFT := 140.0           # where the player stands on arrival at the left-hand door (the right-hand one is `_arrival_x_right()`: it follows the flat's width)
 const ARRIVAL_PLAYER_HALF := 13.0       # the player's capsule half-width
 const ARRIVAL_MARGIN := 14.0            # + clear air between them and a body stepped off the arrival point
@@ -245,6 +246,7 @@ func _ready() -> void:
 	# OUT ON this apartment's balcony plane (not back on the corridor), so the
 	# player can move along it, step back inside with S, or re-access it later.
 	_arrived_by_balcony = WorldState.spawn_source == "balcony"
+	_arrived_by_door = WorldState.spawn_source == "door"
 	if WorldState.spawn_source == "balcony":
 		var bslot = WorldState.balcony_slot_in_apartment(apartment_id)
 		if bslot < 0:
@@ -263,6 +265,8 @@ func _ready() -> void:
 	# The dead that were chasing the player through the door (WorldState "FLAT FOLLOWERS"): taken by EVERY live room so the list can never
 	# ride into a later one; only an ordinary flat plans them (below) - any other room just forgets them, and nothing was changed at the door.
 	var incoming_followers: Array = WorldState.take_flat_followers()
+	if _latch_cue_due():
+		get_tree().create_timer(LATCH_CUE_DELAY).timeout.connect(_door_latch_cue)       # (fire-and-forget: CLAUDE.md robustness rule 8)
 
 	# Spawn enemies — breached rooms use separate system with Big Zombie boss
 	var door_state = WorldState.get_door_state(apartment_id)
@@ -2816,6 +2820,8 @@ var _follow_clock := 0.0
 func _plan_flat_followers(incoming: Array) -> void:
 	_follow_todo.clear()
 	_follow_clock = 0.0
+	_ajar_todo.clear()
+	_ajar_clock = 0.0
 	# Ones that came in on an earlier visit and were left alive: they are inside, standing where they were.
 	var prefix := WorldState.flat_follow_prefix(apartment_id)
 	for k in WorldState.zombie_positions.keys():
@@ -2830,7 +2836,10 @@ func _plan_flat_followers(incoming: Array) -> void:
 		WorldState.apply_saved_zombie(z)
 	for rec in incoming:
 		if rec is Dictionary and str(rec.get("kind", "")) in WorldState.FLAT_FOLLOW_KINDS and str(rec.get("origin", "")) != "":
-			_follow_todo.append(rec)
+			if bool(rec.get("ajar", false)):
+				_ajar_todo.append(rec)          # came through a door left open: not a chase - see _ajar_tick
+			else:
+				_follow_todo.append(rec)
 
 
 func _followers_tick(delta: float) -> void:
@@ -2847,6 +2856,51 @@ func _followers_tick(delta: float) -> void:
 			came += 1
 	if came > 0:
 		HUD.show_feedback("Something followed you in.")
+
+
+# --- A DOOR LEFT AJAR (WorldState "DOORS LEFT AJAR", owner 2026-12-07): on the visits the player does not close the door behind them, something on the floor may wander in after them. Not a chase: it
+# comes AJAR_FIRST_DELAY.. seconds after the player is well clear of the door (like a breach's entrants, `_entrants_tick`), with the door's creak and no words, unaware, to look just inside.
+var _ajar_todo: Array = []           # [{origin, kind, hp, delay, ajar}] still out in the corridor
+var _ajar_clock := 0.0
+
+
+func _ajar_tick(delta: float) -> void:
+	if _ajar_todo.is_empty():
+		return
+	var pl = get_node_or_null("Player")
+	var door = get_node_or_null("Area2D")
+	if not is_instance_valid(pl) or door == null or pl.get("is_dead") == true or pl.get("is_dying") == true or pl.get("is_cutscene") == true:
+		return
+	if absf(pl.global_position.x - door.global_position.x) < ENTRANT_FAR:
+		return                                            # the clock only runs once they are well clear of the door
+	_ajar_clock += delta
+	while not _ajar_todo.is_empty() and _ajar_clock >= float(_ajar_todo[0]["delay"]):
+		_follower_enters(_ajar_todo.pop_front(), door)
+
+
+# The door shutting behind the player: its latch, heard from the doorway a moment after they come in (owner 2026-12-07: "we always see the door close"). On the visits they leave it open there is no latch -
+# the missing sound is the tell. Only for an ordinary flat entered by its front door under the real game's rules.
+const LATCH_CUE := preload("res://assets/audio/doors/metalLatch.ogg")
+const LATCH_CUE_DELAY := 0.9
+
+
+func _latch_cue_due() -> bool:
+	return _arrived_by_door and WorldState.follow_rule and WorldState.flat_follow_allowed(apartment_id) and not WorldState.door_is_ajar(apartment_id)
+
+
+func _door_latch_cue() -> void:
+	var door = get_node_or_null("Area2D")
+	if door == null or not _latch_cue_due():
+		return
+	var latch := AudioStreamPlayer2D.new()
+	latch.stream = LATCH_CUE
+	latch.pitch_scale = randf_range(0.9, 1.1)
+	latch.volume_db = -14.0
+	latch.max_distance = 1100.0
+	add_child(latch)
+	latch.global_position = door.global_position
+	latch.finished.connect(latch.queue_free)
+	latch.play()
 
 
 ## One chaser walks in through the front door. false when it could not (already inside, or already dead here).
@@ -2870,7 +2924,12 @@ func _follower_enters(rec: Dictionary, door: Node) -> bool:
 	if spr != null:
 		spr.modulate.a = 0.0
 		create_tween().tween_property(spr, "modulate:a", 1.0, FOLLOW_FADE)
-	z.alert_to_noise(FOLLOW_ALERT)                                               # no source: it knows where they are
+	if bool(rec.get("ajar", false)):
+		# it wandered in through a door left open and has NOT noticed anyone: it comes to look just inside (EnemyMind: investigate, then search), and what it notices from there decides the rest
+		var peek_x: float = door.global_position.x + (WorldState.AJAR_PEEK if left else -WorldState.AJAR_PEEK)
+		z.alert_to_noise(FOLLOW_ALERT, Vector2(peek_x, z.global_position.y))
+	else:
+		z.alert_to_noise(FOLLOW_ALERT)                                           # no source: it knows where they are
 	WorldState.followed_away[origin] = true                                      # its corridor slot is empty now - no copy out there
 	WorldState.zombie_positions.erase(origin)
 	var creak := AudioStreamPlayer2D.new()
@@ -3025,6 +3084,7 @@ func _process(_delta: float) -> void:
 	_breach_music_tick(_delta)
 	_entrants_tick(_delta)
 	_followers_tick(_delta)
+	_ajar_tick(_delta)
 	_tutorial_process(_delta)
 	_apartment_fire_process(_delta)
 	_maintenance_process(_delta)

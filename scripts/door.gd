@@ -89,6 +89,7 @@ const BREACH_HANGING := 5
 const BREACH_SMASHED := 6
 const DOOR_OPEN_TIME := 0.38
 const DOOR_CLOSE_TIME := 0.3
+const AJAR_FRAME := 2                      # a door the player left open behind them (WorldState "DOORS LEFT AJAR"): the leaf swung in far enough to show the dark hall, a hand's width of it
 const DOOR_STYLES := {
 	"high": ["oak", "walnut", "sage", "glazed"],
 	"mid": ["cream", "white", "blue"],
@@ -162,7 +163,7 @@ func _apply_door_style() -> void:
 		door_sprite.modulate = Color.WHITE
 		door_sprite.frame = {"hanging": BREACH_HANGING, "smashed": BREACH_SMASHED}.get(look, 0)
 	elif _swing == null or not _swing.is_valid() or not _swing.is_running():
-		door_sprite.frame = 0
+		door_sprite.frame = AJAR_FRAME if _left_ajar() else 0
 
 
 ## THE DOOR'S OWN MARKS (owner playtest: "the bullet holes on the door remain in place when the door swings open and closed"). A mark is a decal laid on the door's FACE
@@ -214,7 +215,12 @@ func open_door() -> void:
 	_swing_to(DOOR_FRAMES - 1, DOOR_OPEN_TIME)
 
 
-## Coming back out: the door starts open and swings shut behind you, latching.
+## Is this the door of a flat the player left open behind them (WorldState.doors_ajar)? Never a maintenance room's, never a wrecked door.
+func _left_ajar() -> bool:
+	return not is_maintenance and not _breached() and WorldState.door_is_ajar(apartment_id)
+
+
+## Coming back out: the door starts open and swings shut behind you, latching. On the visits the player does not close it (WorldState.door_left_ajar) it drifts part-way back and stops: ajar, no latch.
 func close_behind() -> void:
 	if _breached():
 		return
@@ -223,6 +229,9 @@ func close_behind() -> void:
 		_swing.kill()
 	_swing = create_tween()
 	_swing.tween_interval(0.3)
+	if _left_ajar():
+		_swing.tween_property(door_sprite, "frame", AJAR_FRAME, DOOR_CLOSE_TIME * 0.7).from(DOOR_FRAMES - 1)
+		return
 	_swing.tween_property(door_sprite, "frame", 0, DOOR_CLOSE_TIME).from(DOOR_FRAMES - 1)
 	_swing.tween_callback(func(): _play_sfx(LATCH_STREAM, -6.0))
 
@@ -634,6 +643,8 @@ func _enter_apartment() -> void:
 ## takes nobody (it is a safe room). The list is cleared first so a stale one can never ride into the wrong room.
 func _step_through() -> void:
 	capture_followers_now()
+	if not is_maintenance:
+		WorldState.note_door_entry(apartment_id)      # does the player leave it open behind them? and if so, does something on the floor come in? (WorldState "DOORS LEFT AJAR")
 	Transition.to_scene(room_scene)
 
 
