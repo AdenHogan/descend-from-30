@@ -11,7 +11,11 @@ extends Node
 #   - REAL crossings (down the stairs, up the stairs, over the banister, down off a balcony): at the top of EVERY frame the cut is armed the overlay wears the
 #     very material the sprite does (what the last frame drew was cut), it never keeps a cut the sprite dropped, the cut was armed for a real stretch of the
 #     crossing and the overlay was what was drawn, and both are clean after;
-#   - the stairwell's bouncing arrow is down for the whole pan; the jump's "press [W] again" bubble is taken down by the jump (HUD.hide_feedback).
+#   - the stairwell's bouncing arrow is down for the whole pan; the jump's "press [W] again" bubble is taken down by the jump (HUD.hide_feedback);
+#   - THE CEILING ON ARRIVAL (owner round 53m, a marked screenshot: "the head should be cut off and not in front, when moving down then the full correct head comes into view"):
+#     on the floor below the head is over the opening's top edge for the landing turn and the first steps - on every frame a pixel of it would draw there, the figure wears a
+#     clip armed at exactly that line; the last steps run on a second material with no cut_y, so the contact shadow is back under the boots (GroundShadow hides under any cut_y);
+#     the line is the UP opening's own art top.
 # Run: godot --headless res://tests/stair_transition_test.tscn
 
 var failures: int = 0
@@ -33,6 +37,7 @@ func _ready() -> void:
 	WorldState.opener_seen = true
 	await _test_overlay_mirror()
 	await _test_pan_material_helpers()
+	_test_ceiling_line()
 	await _test_feedback_hide()
 	await _test_live_crossings()
 	await _test_live_balcony()
@@ -62,7 +67,9 @@ func _slice() -> ShaderMaterial:
 
 
 func _new_stats() -> Dictionary:
-	return {"frames": 0, "armed": 0, "mismatch": 0, "stuck": 0, "overlay_drawn": 0}
+	# `line` (>= 0) is the ceiling line to watch (world y on the floor below, in the pan's frame), `base_y` the sprite's scale before the pan - the descent sets both.
+	return {"frames": 0, "armed": 0, "mismatch": 0, "stuck": 0, "overlay_drawn": 0,
+		"line": -1.0, "base_y": 1.0, "exposed": 0, "exposed_open": 0, "early": 0, "ceil_only": 0, "ceil_only_shadowless": 0}
 
 
 ## What the LAST frame drew, read at the top of the next one (a coroutine woken by `process_frame` runs before that frame's `_process`s, and after the tail - timers, tweens - of the one
@@ -79,6 +86,29 @@ func _sample(spr, ov, st: Dictionary) -> void:
 			st["overlay_drawn"] += 1
 	elif ov.material != null:
 		st["stuck"] += 1
+	var line: float = st["line"]
+	if line < 0.0:
+		return
+	# The ceiling (round 53m). The head's top is read off the same extent the slice uses (SHRED_TOP at the sprite's scale). Past the opening (the origin under the line), a head
+	# pixel over the line would be DRAWN when no cut is hiding it: that is "exposed", and the clip must then be armed at exactly the line.
+	var player: Node2D = spr.get_parent()
+	var m := spr.material as ShaderMaterial
+	var cut = m.get_shader_parameter("cut_y") if m != null else null
+	var top = m.get_shader_parameter("shaft_top") if m != null else null
+	if m != null and cut == null and top != null:
+		st["ceil_only"] += 1
+		# (Not the FIRST such frame: the hand-over happens in the tail of a frame, after the shadow's own `_process` ran, so the shadow comes back one frame later - as it always did
+		# after `_clear_shred` in this very place.)
+		var shadow := player.get_node_or_null("GroundShadow")
+		if shadow != null and not shadow.visible and st["ceil_only"] > 1:
+			st["ceil_only_shadowless"] += 1
+	if top != null and float(top) > -100000.0 and player.global_position.y < line:
+		st["early"] += 1                      # the ceiling up while the body is still on the floor ABOVE the line: it would take him off that floor
+	var head_top: float = player.global_position.y - StairPan.SHRED_TOP * absf(spr.scale.y) / st["base_y"]
+	if player.global_position.y > line and head_top < line - 0.5 and (cut == null or head_top < float(cut)):
+		st["exposed"] += 1
+		if top == null or not is_equal_approx(float(top), line):
+			st["exposed_open"] += 1
 
 
 ## Looks at a stairwell's arrow AFTER every `_process` of the frame (priority last) - what is drawn - while a stair pan runs. (The arrow's own `_process` hides it each frame; a body entering the
@@ -116,6 +146,14 @@ func _verdict(st: Dictionary, what: String) -> void:
 	check(st["overlay_drawn"] >= 10, "%s: ...and the hand-drawn figure was what was on screen for %d of them (the check cannot pass on a hidden overlay)" % [what, st["overlay_drawn"]])
 	check(st["mismatch"] == 0, "%s: on EVERY armed frame the figure wore the very material the sprite did (%d frames it did not)" % [what, st["mismatch"]])
 	check(st["stuck"] == 0, "%s: ...and it never kept a cut the sprite had dropped (%d frames)" % [what, st["stuck"]])
+
+
+func _verdict_ceiling(st: Dictionary, what: String) -> void:
+	check(st["exposed"] >= 8, "%s: the head was over the floor below's opening top for a real stretch (%d frames - the check cannot pass on a head that never was)" % [what, st["exposed"]])
+	check(st["exposed_open"] == 0, "%s: ...and on EVERY one of them the ceiling clip was armed at exactly that line (%d frames it was not)" % [what, st["exposed_open"]])
+	check(st["early"] == 0, "%s: ...and it was never up while he was still on the floor above the line (%d frames) - that would take him off that floor" % [what, st["early"]])
+	check(st["ceil_only"] >= 10, "%s: the last steps ran on the ceiling-only clip (%d frames)" % [what, st["ceil_only"]])
+	check(st["ceil_only_shadowless"] == 0, "%s: ...with the contact shadow under the boots on every one after the first (%d frames without)" % [what, st["ceil_only_shadowless"]])
 
 
 func _live_stair(root: Node, dir: String) -> Node:
@@ -195,6 +233,36 @@ func _test_pan_material_helpers() -> void:
 	check(spr.material == before and ov.material == before, "the material the sprite wore before the cut comes back on both")
 	spr.material = null
 	ov._process(0.0)
+	# THE CEILING-ONLY CLIP (round 53m): the same shader on a second instance that sets shaft_top and never cut_y - so the contact shadow, which hides under any cut_y, stays.
+	var shadow = p.get_node_or_null("GroundShadow")
+	check(shadow != null, "the player has its contact shadow")
+	if shadow != null:
+		shadow.refresh()
+		check(shadow.visible, "standing plainly, the shadow is down")
+	StairPan._set_shred(spr, 400.0)
+	if shadow != null:
+		shadow.refresh()
+		check(not shadow.visible, "under the stairs' own slice (it carries a cut_y) the shadow is hidden - the reason the ceiling has a material of its own")
+	StairPan._to_ceiling_clip(spr, 454.0)
+	var cm := spr.material as ShaderMaterial
+	check(cm != null and cm != StairPan._shred_mat and cm.shader.code == StairPan.SHRED_SHADER, "_to_ceiling_clip: the SAME shader on a second material instance")
+	check(cm != null and is_equal_approx(float(cm.get_shader_parameter("shaft_top")), 454.0) and cm.get_shader_parameter("cut_y") == null,
+		"...armed at the line, with no cut_y of its own")
+	check(ov.material == cm, "...and the very same instance on the drawn figure, on this frame")
+	if shadow != null:
+		shadow.refresh()
+		check(shadow.visible, "...and the contact shadow is back under the boots")
+	StairPan._clear_shred(spr)
+	check(spr.material == null and ov.material == null, "_clear_shred takes the ceiling clip off both as well")
+	var prior := ShaderMaterial.new()
+	spr.material = prior
+	ov._process(0.0)
+	StairPan._set_shred(spr, 400.0)
+	StairPan._to_ceiling_clip(spr, 454.0)
+	StairPan._clear_shred(spr)
+	check(spr.material == prior and ov.material == prior, "the material the sprite wore before the cut comes back after the ceiling clip too")
+	spr.material = null
+	ov._process(0.0)
 	# A sprite with no overlay (another character) still gets and gives back its cut.
 	var plain := AnimatedSprite2D.new()
 	add_child(plain)
@@ -202,9 +270,27 @@ func _test_pan_material_helpers() -> void:
 	check(plain.material is ShaderMaterial, "a plain sprite: the slice goes on it as it always did")
 	StairPan._clear_shred(plain)
 	check(plain.material == null, "...and comes off it")
+	StairPan._set_shred(plain, 400.0)
+	StairPan._to_ceiling_clip(plain, 454.0)
+	check(plain.material is ShaderMaterial and plain.material != StairPan._shred_mat, "a plain sprite takes the ceiling clip too")
+	StairPan._clear_shred(plain)
+	check(plain.material == null, "...and gives it back")
 	plain.free()
 	p.free()
 	await get_tree().process_frame
+
+
+func _test_ceiling_line() -> void:
+	print("[the arrival's ceiling line is the floor below's UP opening, measured off its art]")
+	var bf = load("res://scenes/building_floors.tscn").instantiate()
+	for n in ["LobbyLeft", "LobbyRight"]:
+		var s: Sprite2D = bf.get_node(n)
+		var top: float = s.position.y - s.texture.get_height() * 0.5
+		check(is_equal_approx(top, StairPan.DOWN_OPENING_TOP), "%s's top edge (%.1f) is DOWN_OPENING_TOP (%.1f)" % [n, top, StairPan.DOWN_OPENING_TOP])
+	bf.free()
+	# In the pan's frame the floor below sits one floor band under this one, so its opening top is 262 + 192 (the line the head is cut on).
+	var line: float = StairPan.DOWN_OPENING_TOP + StairPan.FLOOR_BAND_H
+	check(line > StairPan.FLOOR_BAND_TOP + StairPan.FLOOR_BAND_H, "the line (%.0f) is under the floor-to-floor seam (%.0f): it cuts the wall and slab over the opening, not the opening" % [line, StairPan.FLOOR_BAND_TOP + StairPan.FLOOR_BAND_H])
 
 
 func _test_feedback_hide() -> void:
@@ -266,6 +352,8 @@ func _test_live_crossings() -> void:
 	t._on_body_entered(player)
 	check(t.arrow.visible, "at the steps the arrow is up (the check below cannot pass on an arrow that was never shown)")
 	var st := _new_stats()
+	st["line"] = StairPan.DOWN_OPENING_TOP + StairPan.FLOOR_BAND_H
+	st["base_y"] = absf(spr.scale.y)
 	var probe := ArrowProbe.new()
 	probe.stairwell = t
 	add_child(probe)
@@ -273,6 +361,7 @@ func _test_live_crossings() -> void:
 	check(StairPan.panning and player.is_cutscene, "W at the steps starts the pan and takes the controls")
 	await _run_crossing(spr, ov, st)
 	_verdict(st, "down the stairs")
+	_verdict_ceiling(st, "down the stairs")
 	check(probe.seen >= 10 and probe.up == 0, "down the stairs: the bouncing arrow was down on every drawn frame of the pan (up on %d of the %d it was looked at)" % [probe.up, probe.seen])
 	probe.free()
 	check(WorldState.current_floor == 14, "landed on floor 14 (%d)" % WorldState.current_floor)

@@ -242,6 +242,7 @@ All relative to a floor's standing line. DOWN and UP are separate on purpose.
 | `DOWN_SHRED_FOOT`     | 20    | cut below the red line (descent feet-first slice)|
 | `UP_SHRED_FOOT`       | 14    | cut below the red line (ascent)                  |
 | `UP_SHAFT_TOP`        | 44    | above the stand line where the UP opening ends   |
+| `DOWN_OPENING_TOP`    | 262   | the floor BELOW's UP opening top edge (its stair art's top, under the lintel): the descent cuts everything above it (262 + the pan's 192 = **454** in the pan's frame) from the landing turn until the head is under it (round 53m) |
 | `DOWN_DEPTH_SCALE`    | 0.82  | sprite scale at the back of the shaft            |
 | `UP_DEPTH_SCALE`      | 0.82  | same                                             |
 | `STEP_HEIGHT`         | 16    | one stair step (pixels) — the stagger unit       |
@@ -269,6 +270,18 @@ itself. What it replaces is `_play_walk` and the per-step body motion (`_stagger
 stand-in until the real stair animation exists"); what it keeps is the slice's lines (`DOWN_SHRED_FOOT`, `SHRED_TOP`,
 `UP_SHAFT_TOP`...) and the feet-on-the-bottom-row rule. Locked by `tests/stair_transition_test.gd` (a real descent, ascent, banister
 jump and balcony drop with Joe: on every armed frame the drawn figure wears the very material the sprite does).
+
+**THE CEILING ON ARRIVAL (round 53m; the owner marked a screenshot of the descent: "the head should be cut off and not in front, when moving down then the full correct head comes into view").**
+Descending, the player comes down out of the floor above into the floor below's UP opening (`StairPan._descend` beats 3-4). At the landing turn his head is ABOVE that opening's top edge (the figure's
+top is `SHRED_TOP` over the origin, 16 px over the line at full scale; the lintel and the slab above it are solid), and the slice only ever cut BELOW a line, so the head showed in front of the wall.
+Beats 3-4 now also cut everything ABOVE the opening's top: `StairPan.DOWN_OPENING_TOP` (262, the UP opening sprite's top edge - `stair_transition_test` measures it off `LobbyLeft` / `LobbyRight`) plus the
+pan's floor offset (192) = **454** in the pan's frame, as `shaft_top` in the same shader. It is armed at the START of beat 3, while the cut is still above the whole figure so nothing is drawn when it is set
+(set any earlier it would take him off the floor above: `stair_transition_test` fails that), carried through the landing turn, and at the end of beat 3 the body is handed to a SECOND material instance of the
+same shader (`StairPan._to_ceiling_clip`) that sets `shaft_top` and never `cut_y` - because `GroundShadow.standing()` hides the contact shadow under ANY material that carries a `cut_y`, and he is walking
+down the steps in full view. The first steps of beat 4 carry the head under the line (one to two steps of `STEP_HEIGHT` 16) and the full head is in view; `_clear_shred` takes either material off when the
+flight ends. The cut is at the opening's TOP EDGE (the stair art's top, 262), not on the lintel above it (257..261), so the lintel strip stays whole and the head goes behind all of it. **The ASCENT is NOT
+changed**: its beat 1 still shows the head over the lintel at the top of the flight, as signed off (the mirror of this fix, to be made only when the owner asks); the banister vault already cuts above the
+floor below's opening top (`vault_gap`, `VAULT_OPENING_TOP`, the same 262). The descent's own constant is separate from both (split, not shared), each measured against the art.
 
 Camera / framing: `FLOOR_BAND_TOP` 243, `FLOOR_BAND_H` 192, `HUD_BAR_H` **0** (owner round 26c: there is no bottom bar any more — the
 floor band fills the whole 648px screen, zoom 648/192 = 3.375 in a corridor; it was 120 / zoom 2.75 while an opaque strip sat at y 528+).

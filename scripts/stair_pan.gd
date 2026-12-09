@@ -84,6 +84,12 @@ const SHRED_BOTTOM := 40.0
 # direction against the art.
 const DOWN_SHRED_FOOT := 20.0
 const UP_SHRED_FOOT := 14.0
+# THE CEILING ON ARRIVAL (owner round 53m, a marked screenshot of the descent: "the head should be cut off and not in front, when moving down then the full correct
+# head comes into view"). Descending, the player comes down OUT OF the floor above into the floor below's UP opening, and the lintel and the slab over that opening
+# are solid: nothing of him may draw above the opening's top edge until the steps have brought the head below it. World y on a floor's OWN plane (the stair sprite's top,
+# just under the lintel); the descent adds the pan's floor offset. The same number as VAULT_OPENING_TOP and building_floors.STAIR_OPENING_TOP today - each is its own
+# constant on purpose (split, never shared), and tests/stair_transition_test.gd measures THIS one against the art.
+const DOWN_OPENING_TOP := 262.0
 # How far either side of the stairwell's centre the shaft runs. The player sprite
 # is 48px at scale 3 — 144 wide — while the shaft is barely 60, so a body standing
 # dead centre in it still spills across the corridor wall on both sides. While the
@@ -468,6 +474,12 @@ func _descend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vecto
 	# bend". Linear, at walking pace, with the walk cycle actually playing.
 	_play_walk(sprite, turn_x - player.global_position.x)
 	var cross_time: float = maxf(_climb_time(absf(turn_x - player.global_position.x)), TURN_TIME)
+	# THE CEILING (round 53m). The sweep below shows the head first, and at the turn that head is ABOVE the floor below's opening (the figure's top is 16 px over the
+	# lintel): it must be cut there, behind the wall and the slab, and come into view only as the steps carry it down (owner: the full head comes into view when moving down).
+	# Armed HERE, while the cut is still above the whole figure and nothing of it is drawn - a line set any earlier would take the figure off the floor above.
+	var ceiling_y: float = DOWN_OPENING_TOP + floor_offset
+	if _shred_mat != null:
+		_shred_mat.set_shader_parameter("shaft_top", ceiling_y)
 	var leg2 := create_tween().set_parallel(true)
 	leg2.tween_property(player, "global_position:x", turn_x, cross_time) \
 		.set_trans(Tween.TRANS_LINEAR)
@@ -480,13 +492,17 @@ func _descend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vecto
 	await leg2.finished
 	if not is_instance_valid(player):
 		return
+	# The cut has swept past the feet and is done; the ceiling's job is not (the head is still over the lintel for the first steps of the flight): hand the body to the
+	# ceiling-only clip, which stays on through beat (4) (it cuts nothing once the head is under the line) and comes off when the flight ends.
 	if sprite != null and is_instance_valid(sprite):
-		_clear_shred(sprite)
+		_to_ceiling_clip(sprite, ceiling_y)
 
-	# (4) The last visible steps down the lower flight to the arrival spot.
+	# (4) The last visible steps down the lower flight to the arrival spot - the head coming into view under the ceiling as they go.
 	_play_walk(sprite, 0.0, "down")
 	var flight2 := _stagger_y(player, player.global_position.y, dest_y)
 	await flight2.finished
+	if sprite != null and is_instance_valid(sprite):
+		_clear_shred(sprite)
 	_play_idle(sprite)
 
 
@@ -631,6 +647,10 @@ func _ascend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector
 	#     previous version clipped them against the stairwell opening's top edge
 	#     and vanished them a few steps up, which is the bug this removes. The
 	#     dematerialising happens in beat (2), as they cross behind the grey.
+	#     (Round 53m: the descent's beat (3)/(4), this beat's partner, now cuts the head at
+	#     the floor below's opening top - DOWN_OPENING_TOP - on the owner's marked
+	#     screenshot. THIS beat is still as signed off, the head over the lintel at the
+	#     top of the flight; mirror it only when the owner asks.)
 	_clear_shred(sprite)
 	_play_walk(sprite, 0.0, "up")
 	var flight1 := _stagger_y(player, stand_y, turn_y)
@@ -734,6 +754,7 @@ func _play_idle(sprite: Node) -> void:
 
 var _shred_mat: ShaderMaterial = null
 var _shred_saved: Material = null
+var _ceil_mat: ShaderMaterial = null   # the ceiling-only clip (see _to_ceiling_clip)
 
 
 func shaft_band(a_x: float, b_x: float, margin: float) -> Vector2:
@@ -767,8 +788,26 @@ func _set_shred(sprite: Node, cut_y: float, clip_dir: float = 1.0,
 	PlayerRig.sync_material(sprite)           # Joe's drawn figure is the hand-drawn overlay, not this sprite (which it hides): it is cut by the same material, on this very frame (round 53l)
 
 
+## Hand the body from the slice to the CEILING-ONLY clip (round 53m): the same shader on a second instance that sets `shaft_top` and never `cut_y`. Two materials, not one,
+## because GroundShadow hides the contact shadow under ANY material that carries a `cut_y` (its feet are cut) - the stairs' own slice on a figure walking down the steps in full
+## view would take the shadow from under his boots until the pan ended. `_shred_saved` (what the sprite wore before any of this) stays where it is, so `_clear_shred` gives it
+## back from either material.
+func _to_ceiling_clip(sprite: Node, line_y: float) -> void:
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	if _ceil_mat == null:
+		var sh := Shader.new()
+		sh.code = SHRED_SHADER
+		_ceil_mat = ShaderMaterial.new()
+		_ceil_mat.shader = sh
+	_ceil_mat.set_shader_parameter("shaft_top", line_y)
+	sprite.material = _ceil_mat
+	PlayerRig.sync_material(sprite)
+
+
 func _clear_shred(sprite: Node) -> void:
-	if sprite != null and is_instance_valid(sprite) and sprite.material == _shred_mat:
+	if sprite != null and is_instance_valid(sprite) \
+			and (sprite.material == _shred_mat or (_ceil_mat != null and sprite.material == _ceil_mat)):
 		sprite.material = _shred_saved
 		PlayerRig.sync_material(sprite)
 	_shred_saved = null
