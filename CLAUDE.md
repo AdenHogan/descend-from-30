@@ -175,9 +175,11 @@ real failure in this codebase.
 1. **Verify before committing — proportionally (owner round 36d: "run gate checks less frequently… unless you're creating bugs and
    errors with each response I don't think we need a gate each time").** Before a normal commit run the suites of the systems you
    touched: `tools/run_all_tests.sh <word> <word>` (words match suite names — `controls`, `tutorial`, `pack`, `fire`…; it still does the
-   import and the script-error scan for those). Run the FULL `tools/run_all_tests.sh` (must exit 0) before a milestone, when the change
-   touches the shared core (`world_state.gd`, `player.gd`, `hud.gd`, `settings_manager.gd`, `building_floors.gd`, `room.gd`), when the
-   owner asks, or when a targeted run failed in a way that suggests wider damage. ALWAYS say in the report which suites were run and which
+   import and the script-error scan for those). **The FULL gate is a WEEKEND check (owner 2026-12-09: "The gate checks take a very long time, and you're recently doing them all the time… let's stagger them to weekend
+   checks"):** `SUITE_TIMEOUT=900 tools/run_all_tests.sh` (must exit 0; ~35 min) runs once a weekend - the first session on a Saturday or a Sunday, or the first after one - and
+   NOT before a milestone or after a change to the shared core (`world_state.gd`, `player.gd`, `hud.gd`, `settings_manager.gd`, `building_floors.gd`, `room.gd`): those get their own
+   suites plus the suites of the systems that read them, by name, and the report says "full gate not run (weekend check; last full gate YYYY-MM-DD)". Off a weekend run it only when the
+   owner asks, or when a targeted run failed in a way that suggests wider damage. Keep the date of the last full gate in `docs/HANDOFF.md`. ALWAYS say in the report which suites were run and which
    were NOT (reporting rule 1 applies — an unrun suite is "not checked", never "fine"). A suite that prints a `SCRIPT ERROR`/`Parse Error` is
    a failure even if it says "ALL PASSED"; so is one that ends with an exit-leak line (`ObjectDB instances leaked at exit` / `N resources still in use at exit` — the gate's `NOISE`, rule 8). Never chain `git commit` after a test loop in one command (a failure was once pushed that way).
 2. **No silent passes.** A check must be able to FAIL. When renaming/removing a method, grep
@@ -306,8 +308,8 @@ The event is **sudden and happening NOW** — one day, morning to night, three c
 
 Headless Godot is available in cloud sessions (installed by the environment
 setup script; binary from downloads.godotengine.org). Before every commit run
-**`tools/run_all_tests.sh`** (import + every suite + script-error scan; exit 0 = clean — see
-Robustness rules; with suite-name words it runs only those). What it covers:
+**`tools/run_all_tests.sh <words>`** for the systems the change touches (import + those suites + script-error scan); the bare **`tools/run_all_tests.sh`** (every suite; exit 0 = clean)
+is the WEEKEND check - see Robustness rule 1. What it covers:
 
 - `godot --headless --import` — catches broken scenes, bad UIDs, missing
   resources. Run it after adding new scenes/scripts so their UIDs register.
@@ -328,7 +330,7 @@ Robustness rules; with suite-name words it runs only those). What it covers:
   `dev_menu_test`, `lighting_test`, `plane_lock_test`, `apartment_window_test`,
   `scavenge_node_test`, `drop_physics_test`, `softlock_test`, `character_panel_test`,
   `corpse_recovery_test`, `run_memory_test`, `attack_input_test`, `character_stats_test`, `transition_seam_test`, `run_bookends_test`, `weapon_upgrade_test`, `progression_test`, `back_plane_test`,
-  `apartment_lamp_test`, `gun_cabinet_test`, `breach_test`, `item_icon_test`, `hud_wheel_test`, `motion_test`, `growth_test`, `pack_test`, `backpack_test`, `molotov_test`, `banister_test`, `stair_heights_test`, `resident_npc_test`, `open_furniture_test`, `burnt_apartment_test`, `opening_test`, `controls_test`, `crowd_push_test`, `click_claim_test`, `character_story_test`, `corpse_depth_test`, `survivor_ai_test`, `enemy_mind_test`, `quest_test`, `npc_soak_test`, `revisit_test`, `floor15_test`, `music_test`, `furniture_test`, `inventory_flow_test`, `item_compare_test`, `body_ring_test`, `ledger_test`, `lamp_test`, `stamina_test`, `two_room_test`, `flat_follow_test`, `stealth_test`, `room_depth_test`, `torch_test`, `seam_test`, `bloated_split_test`, `chimera_test`, `pod_test`, `bulb_test`, `plant_site_test`, `prompt_motion_test`, `flat_end_test`, `dark_zone_test`, `flat_bounds_test`, `fuse_box_test`, `flat_end_reach_test` — the gate globs `tests/*.tscn` (104 today): run them all before a milestone. Balance tool: `tools/economy_report.tscn` (scrap per run, ~25 min a seed). (`new_game()` rolls a RANDOM seed, so any test meets any of the four
+  `apartment_lamp_test`, `gun_cabinet_test`, `breach_test`, `item_icon_test`, `hud_wheel_test`, `motion_test`, `growth_test`, `pack_test`, `backpack_test`, `molotov_test`, `banister_test`, `stair_heights_test`, `resident_npc_test`, `open_furniture_test`, `burnt_apartment_test`, `opening_test`, `controls_test`, `crowd_push_test`, `click_claim_test`, `character_story_test`, `corpse_depth_test`, `survivor_ai_test`, `enemy_mind_test`, `quest_test`, `npc_soak_test`, `revisit_test`, `floor15_test`, `music_test`, `furniture_test`, `inventory_flow_test`, `item_compare_test`, `body_ring_test`, `ledger_test`, `lamp_test`, `stamina_test`, `two_room_test`, `flat_follow_test`, `stealth_test`, `room_depth_test`, `torch_test`, `seam_test`, `bloated_split_test`, `chimera_test`, `pod_test`, `bulb_test`, `plant_site_test`, `prompt_motion_test`, `flat_end_test`, `dark_zone_test`, `flat_bounds_test`, `fuse_box_test`, `flat_end_reach_test` — the gate globs `tests/*.tscn` (108 today): run them all on the weekend check. Balance tool: `tools/economy_report.tscn` (scrap per run, ~25 min a seed). (`new_game()` rolls a RANDOM seed, so any test meets any of the four
   characters — an assert on a trait-affected value must be trait-aware; see docs/CHARACTERS.md.) (Run ONE godot at a time — a killed/backgrounded headless run can
   linger and block the next, and a GDScript **parse error makes a test scene load but
   never call `quit()`, so it "hangs" until timeout** rather than printing an error line;
