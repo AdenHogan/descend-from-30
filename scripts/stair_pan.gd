@@ -51,7 +51,7 @@ const STEP_MOVE_FRACTION := 0.6    # of each step spent moving; the rest is the 
 # on the upper floor's flights is little: the figure is fed through the cut at the platform's edge).
 # How many steps a pass of a strip is, is a fact of how it was DRAWN (measured off the strips, foot lift per frame): the back view alternates a right foot (frames 0-4, 16 px at most) and a left one (5-7), so
 # a pass is TWO steps; the front view is ONE step - the left knee goes up 21 px and down, the right foot only shuffles 5 px - so a pass is one, and a flight in the front view mirrors every other step so the other foot leads.
-# Another character has no overlay: `PlayerRig.set_pose` finds none and the template's own stairs animation plays as it did.
+# Another character has no overlay: a flight does not drive it at all (`_stagger_y`'s `drive`; round 53p - the front view's mirroring used to flip its sprite too) and the template's own stairs animation plays as it did before round 53o.
 const STAIRS_BACK_CYCLE_STEPS := 2.0    # one pass of the back view's strip per this many steps
 const STAIRS_FRONT_CYCLE_STEPS := 1.0   # ...and of the front view's
 const STAIRS_FRONT_MIRROR := true       # the front view is mirrored on every other step of a flight (the strip is one foot's step: the other foot leads the next)
@@ -984,7 +984,9 @@ func _stagger_y(node: Node2D, from_y: float, to_y: float, sprite: Node = null, p
 	var dy: float = (to_y - from_y) / float(steps)
 	var move_t: float = STEP_TIME * STEP_MOVE_FRACTION
 	var hold_t: float = STEP_TIME - move_t
-	var drive: bool = pose != "" and sprite != null
+	# Only a figure with a hand-drawn overlay is DRIVEN (round 53p): another character's stairs are the template's own animation, which has both feet and is no business of a flight - the front view's
+	# mirroring (the overlay's strip is ONE foot's step) used to reach their sprite too, flipping it on every other step of a descent from round 53o on.
+	var drive: bool = pose != "" and sprite != null and PlayerRig.overlay_of(sprite) != null
 	if drive:
 		last_flight = {"serial": int(last_flight.get("serial", 0)) + 1, "pose": pose, "from_y": from_y, "to_y": to_y, "steps": steps}
 	for i in range(steps):

@@ -1376,6 +1376,22 @@ func _test_flight_driver() -> void:
 	check(is_equal_approx(body2.global_position.y, 252.0), "a character with no overlay climbs the flight as ever (%.2f)" % body2.global_position.y)
 	check(StairPan._scrub_turn_pose(0.5, plain, body2, 0.0, 40.0) and StairPan._scrub_turn_pose(0.5, plain, body2, 40.0, 0.0, true) and not PlayerRig.set_pose(plain, StairPan.turn_pose(0.5), 0.2, 0.1), "...and walks the landing as ever, up or down (the ask finds no overlay and says so)")
 	body2.free()
+	# ...and the same with a REAL sprite (round 53p: a character's sprite is an AnimatedSprite2D; the front view's mirroring - the overlay's strip is ONE foot's step - used to flip it too, step by step, because a flight
+	# was driven by the pose it was given and not by whether the figure has a drawing that follows it). The control: that y IS a mirrored place for Joe, so a pass is not an accident of the numbers.
+	var body3 := Node2D.new()
+	add_child(body3)
+	body3.global_position = Vector2(0.0, 464.0)
+	var aspr := AnimatedSprite2D.new()
+	body3.add_child(aspr)
+	check(StairPan.stairs_mirrored(StairPan.STAIRS_FRONT_POSE, 432.0, 464.0, 400.0, 4), "(control) 432 on a 464 -> 400 flight is a place where Joe's front view IS mirrored")
+	var tw5: Tween = StairPan._stagger_y(body3, 464.0, 400.0, aspr, StairPan.STAIRS_FRONT_POSE)
+	var flipped_frames := 0
+	while tw5.is_running():
+		await get_tree().process_frame
+		if aspr.flip_h:
+			flipped_frames += 1
+	check(flipped_frames == 0 and not aspr.flip_h and is_equal_approx(body3.global_position.y, 400.0), "another character (a real sprite, no overlay): a front-view flight climbs it and never flips it (%d frames flipped, y %.2f)" % [flipped_frames, body3.global_position.y])
+	body3.free()
 	await get_tree().process_frame
 
 
