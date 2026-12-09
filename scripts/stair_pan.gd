@@ -764,11 +764,13 @@ func _set_shred(sprite: Node, cut_y: float, clip_dir: float = 1.0,
 	_shred_mat.set_shader_parameter("gap_top", 999999.0)
 	_shred_mat.set_shader_parameter("gap_bottom", -999999.0)
 	sprite.material = _shred_mat
+	PlayerRig.sync_material(sprite)           # Joe's drawn figure is the hand-drawn overlay, not this sprite (which it hides): it is cut by the same material, on this very frame (round 53l)
 
 
 func _clear_shred(sprite: Node) -> void:
 	if sprite != null and is_instance_valid(sprite) and sprite.material == _shred_mat:
 		sprite.material = _shred_saved
+		PlayerRig.sync_material(sprite)
 	_shred_saved = null
 
 

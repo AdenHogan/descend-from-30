@@ -182,6 +182,8 @@ func _tick_auto(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	if arrow:
+		arrow.visible = player_nearby and not StairPan.panning       # the bouncing arrow is for the one about to take the stairs: it goes the moment a crossing takes the body (it hung over the climbing player)
 	if is_prying:
 		_tick_pry(_delta)
 		return
@@ -632,6 +634,7 @@ func _perform_vault(who) -> void:
 	who.global_position.x = banister_x()
 	WorldState.note_hint_taught(HINT_JUMP)
 	_hide_hint()
+	HUD.hide_feedback()                     # the "press [W] again to jump" bubble was following the body down the well and fading after the landing
 	if banister != null:
 		HUD.hide_world_prompt(banister)
 	HUD.hide_world_prompt(self)

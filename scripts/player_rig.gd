@@ -116,16 +116,33 @@ static func up_pose(d: Vector2) -> String:
 	return ""
 
 
-## Ask the hand-drawn overlay beside `node` (the player, or the player's own sprite) for a pose from outside the player script (the stair pan owns the body for a flight); "" clears it. False when there is no overlay.
-static func set_pose(node: Node, name: String, ttl: float = 0.5) -> bool:
+## The hand-drawn overlay beside `node` (the player, or the player's own sprite), or null: Joe's drawn figure, which hides the template sprite while it plays (hand_drawn_overlay.gd). ONE lookup for every caller.
+static func overlay_of(node: Node) -> Node:
 	if node == null or not is_instance_valid(node):
-		return false
+		return null
 	var o = node.get_node_or_null("HandDrawnOverlay")
 	if o == null and node.get_parent() != null:
 		o = node.get_parent().get_node_or_null("HandDrawnOverlay")
+	return o
+
+
+## Ask the hand-drawn overlay beside `node` (the player, or the player's own sprite) for a pose from outside the player script (the stair pan owns the body for a flight); "" clears it. False when there is no overlay.
+static func set_pose(node: Node, name: String, ttl: float = 0.5) -> bool:
+	var o = overlay_of(node)
 	if o == null:
 		return false
 	o.set_pose(StringName(name), ttl)
+	return true
+
+
+## Make the hand-drawn overlay beside `node` take on the player's own sprite's material AT ONCE. Whatever CUTS the body (the stair pan's and the balcony pan's slice: a world-space shader that discards every pixel below / above
+## a line) sets `material` on the player's own sprite, which is invisible while the overlay draws Joe: call this right after setting or clearing it, so the drawn figure is cut on the very frame the cut is armed (the overlay also
+## mirrors it every frame). False when there is no overlay (another character, or the hand-drawn Joe is off: the player's own sprite is what is drawn and it carries the material itself).
+static func sync_material(node: Node) -> bool:
+	var o = overlay_of(node)
+	if o == null:
+		return false
+	o.mirror_material()
 	return true
 
 

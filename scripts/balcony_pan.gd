@@ -212,6 +212,7 @@ func pan_down(target_apartment: String, slot: int, roped: bool) -> void:
 	# the lower doorway — never hidden while still standing on the balcony.
 	if sprite != null:
 		sprite.material = shred
+		PlayerRig.sync_material(sprite)       # the hand-drawn Joe is cut too, on this frame (it is what is drawn; the sprite it hides carries the material alone)
 
 	# (2) Down the outside of the building — a rope shimmy, or gravity when jumping — to the lower
 	# balcony's handrail.
@@ -313,6 +314,8 @@ func _hold_last_frame(scene: Node) -> CanvasLayer:
 	var vp := scene.get_viewport()
 	if vp == null:
 		return null
+	if DisplayServer.get_name() == "headless":
+		return null                       # no renderer, no picture to hold (get_image() would only print an engine error and hand back null: a test or a bot drives a real drop)
 	var img := vp.get_texture().get_image()
 	if img == null:
 		return null

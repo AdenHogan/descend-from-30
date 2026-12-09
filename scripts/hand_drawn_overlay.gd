@@ -5,8 +5,9 @@ extends AnimatedSprite2D
 ## The player's own AnimatedSprite2D (the template pack's 48 x 48 cells at scale 2) stays exactly as it was and keeps playing every animation; this child sprite draws a hand-drawn replacement for the animations it HAS
 ## (Joe's idle, his Pixel Lab WALK and RUN: assets/players/joe_v2/walk.json, and the rest of his moves: assets/players/joe_v2/clips.json) while the main sprite is playing that same name, and the main sprite goes invisible
 ## (self_modulate alpha 0, so the player script's own modulate / visible / flip logic is untouched) for those moments.
-## It mirrors the main sprite every frame: flip, tint (the red hit flash), scale (the depth scaling at back spots / the balcony plane is a multiple of the template's 2), position and visibility (it is a child of the
-## player, so the player's own visibility, hiding and tint apply). Adding the next hand-drawn animation = adding it to the SpriteFrames (`joe_frames`); nothing else changes.
+## It mirrors the main sprite every frame: flip, tint (the red hit flash), scale (the depth scaling at back spots / the balcony plane is a multiple of the template's 2), position, visibility (it is a child of the
+## player, so the player's own visibility, hiding and tint apply) and MATERIAL (the stair pan's and the balcony pan's SLICE: they cut the player's own sprite, which this one hides while it draws Joe, so without the
+## material the body went down a stairwell whole and in front of the art instead of being cut behind the floor's lip - round 53l). Adding the next hand-drawn animation = adding it to the SpriteFrames (`joe_frames`); nothing else changes.
 ## A POSE (`set_pose`) is how the player script asks for a drawing the template has NO animation of (moving up, the crouch-down, a crouched search, the dying walk, the pack's kneel): it names a clip of clips.json and it wins
 ## over whatever the template plays for as long as it is asked for (it lapses by itself a moment after the last ask, so a state that ends cannot leave Joe stuck in it).
 ## HOW A CLIP IS DRIVEN (clips.json `drive`): "own" = its own clock (a gait is played at |velocity| / the ground speed its feet are right for); "main" = scrubbed by how far the TEMPLATE's animation of that name has got
@@ -210,6 +211,13 @@ func _loop_from(anim: StringName) -> int:
 	return int(lf.get(String(anim), 0)) if lf is Dictionary else 0
 
 
+## Take on the main sprite's material - whatever it is (null = none). A slice (StairPan.SHRED_SHADER, the balcony's) works in WORLD space (MODEL_MATRIX * VERTEX), so it cuts this sprite's own geometry at the same
+## world line it cuts the template's. Called every frame by `_process` and, the moment a system sets or clears the main sprite's material, by PlayerRig.sync_material (so the cut is on the very frame it is armed).
+func mirror_material() -> void:
+	if main != null and is_instance_valid(main) and material != main.material:
+		material = main.material
+
+
 ## Show `anim` at fraction `u` (0..1) of its length, paused.
 func _show_at(anim: StringName, u: float) -> void:
 	if animation != anim:
@@ -222,6 +230,7 @@ func _show_at(anim: StringName, u: float) -> void:
 func _process(_delta: float) -> void:
 	if main == null or not is_instance_valid(main) or main.sprite_frames == null:
 		return
+	mirror_material()                                                                  # (before anything can return: a cut armed while the overlay is hidden still holds when it shows)
 	if pose != &"" and Time.get_ticks_msec() > _pose_until_msec:
 		pose = &""                                                                  # nobody has asked for it lately: the state it belonged to is over
 	var want: StringName = main.animation

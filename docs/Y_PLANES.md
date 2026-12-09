@@ -250,6 +250,26 @@ These are calibrated for the **48px player sprite**. Do NOT reuse the pixel
 offsets (20/14/52/40) verbatim on a differently-sized rig — reuse the SHADER and
 the *idea*, but anchor the numbers to that rig's own feet line (see §6).
 
+**WHAT the slice cuts, and where a stairs clip plugs in (round 53l).** The slice is a shader MATERIAL
+(`StairPan.SHRED_SHADER`; the balcony pan's `BalconyPan.SHRED_SHADER` is the same idea) set as `material` on the
+player's own `AnimatedSprite2D` by `StairPan._set_shred` / `_clear_shred`; it discards pixels in WORLD space, so it cuts
+whatever that node draws. **Joe's drawn figure is not that node**: it is `HandDrawnOverlay` (a child), which hides the template
+sprite (`self_modulate.a = 0`) while it draws him, so a slice on the template cut nothing and Joe went down the well whole and
+IN FRONT of the stair art (found round 53l, in engine captures). The overlay now WEARS the sprite's material:
+`HandDrawnOverlay.mirror_material()` every frame, and AT ONCE when a pan arms or clears a cut (`PlayerRig.sync_material(sprite)`,
+called right after `sprite.material = ...` in `_set_shred`, `_clear_shred` and the balcony pan — one frame of lag was a visible
+flash of the whole figure). The main sprite stays the source of truth (`GroundShadow.standing()` reads its `cut_y`). Any
+NEW system that cuts or tints the body with a material sets it on the player's own sprite and calls `PlayerRig.sync_material`.
+The numbers in the table above still fit Joe (108 px cell, feet on its bottom row, the head 50-54 px above the origin
+against `SHRED_TOP` 52): a figure whose head leaves `SHRED_TOP` / `SHRED_BOTTOM` is a re-measure.
+**A stairs clip** (the owner's plan: a sprite animation for traversing stairs) is one more clip name in
+`assets/players/joe_v2/clips.json`, asked for the way the climb's back view is (`StairPan._play_walk` ->
+`PlayerRig.set_pose(sprite, "walk_up", 3.0)`): it is cut by the slice with no other change, because the cut is on the overlay
+itself. What it replaces is `_play_walk` and the per-step body motion (`_stagger_y`, `STEP_HEIGHT` 16 px, documented in the code as "a
+stand-in until the real stair animation exists"); what it keeps is the slice's lines (`DOWN_SHRED_FOOT`, `SHRED_TOP`,
+`UP_SHAFT_TOP`...) and the feet-on-the-bottom-row rule. Locked by `tests/stair_transition_test.gd` (a real descent, ascent, banister
+jump and balcony drop with Joe: on every armed frame the drawn figure wears the very material the sprite does).
+
 Camera / framing: `FLOOR_BAND_TOP` 243, `FLOOR_BAND_H` 192, `HUD_BAR_H` **0** (owner round 26c: there is no bottom bar any more — the
 floor band fills the whole 648px screen, zoom 648/192 = 3.375 in a corridor; it was 120 / zoom 2.75 while an opaque strip sat at y 528+).
 So the collision feet line 419 lands at screen y ≈ 594, and the drawn feet a little higher (sprite framing); below it lies ~50px of

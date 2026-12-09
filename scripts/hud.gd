@@ -1843,6 +1843,15 @@ func show_feedback(text: String, bad: bool = false) -> void:
 	_position_feedback()
 	call_deferred("_position_feedback")        # the label's wrapped height settles a frame later
 
+
+## Take the toast down NOW. Its 2.4 s is a courtesy, not a duty: a line about something that has just been dealt with ("press [W] again to jump", once they have) must not hang over what comes next.
+func hide_feedback() -> void:
+	feedback_timer = 0.0
+	if feedback_pill != null:
+		feedback_pill.visible = false
+	if feedback_tail != null:
+		feedback_tail.visible = false
+
 func _make_slot_style(locked: bool) -> StyleBoxFlat:
 	var style = StyleBoxFlat.new()
 	style.bg_color = Color(0.153, 0.141, 0.165, 1.0) if not locked else Color(0.1, 0.095, 0.11, 1.0)
