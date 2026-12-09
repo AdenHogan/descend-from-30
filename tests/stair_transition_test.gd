@@ -115,6 +115,8 @@ func _new_stats() -> Dictionary:
 		"sp_up": 0, "sp_down": 0, "sp_other": 0, "sp_flights": {}, "sp_free": 0, "sp_first_far": 0, "sp_drawn_wrong": 0, "sp_shown": {}, "sp_rest": 0, "sp_rest_wrong": 0, "sp_rest_frame_wrong": 0,
 		"sp_last_pose": "", "sp_pose": "", "sp_scrub": -1.0, "sp_y": NAN, "sp_stable": 0, "sp_serial": 0, "sp_exact": 0, "sp_exact_wrong": 0,
 		"sp_flip_checked": 0, "sp_flip_wrong": 0,
+		# which view each flight showed, in order, and the stairs pose held before the crossing's first flight - the descent's approach (round 53p; see `_sample_stairs_pose`)
+		"sp_seq": [], "sp_serial0": int(StairPan.last_flight.get("serial", 0)), "sp_hold": 0, "sp_hold_pose": "", "sp_hold_wrong": 0,
 		# the landing turns (round 53o; see `_sample_stairs_pose`). `tn_kind`: "up" the climb's, "down" the descent's, "none" a crossing with no turn (the vault, the balcony). `tn_flip_want`: -1 = not checked, 0 = the figure faces right, 1 = left
 		"tn_kind": "none", "tn_first": 0, "tn_second": 0, "tn_stage": 0, "tn_order_wrong": 0, "tn_free": 0, "tn_span_wrong": 0, "tn_back": 0, "tn_flip_want": -1, "tn_flip_wrong": 0, "tn_max_first": 0.0, "tn_max_second": 0.0,
 		"tn_first_far": 0, "tn_x0": NAN, "tn_x1": NAN, "tn_gap": 0, "tn_stray": 0, "tn_from": NAN, "tn_to": NAN, "tn_exact": 0, "tn_exact_wrong": 0}
@@ -197,7 +199,7 @@ func _sample_stairs_pose(spr, ov, st: Dictionary) -> void:
 	var y: float = player.global_position.y
 	var pose: String = String(ov.pose)
 	var scrub: float = ov._pose_scrub
-	var is_stairs: bool = pose == StairPan.STAIRS_UP_POSE or pose == StairPan.STAIRS_DOWN_POSE
+	var is_stairs: bool = pose == StairPan.STAIRS_BACK_POSE or pose == StairPan.STAIRS_FRONT_POSE
 	var tp: Array = _turn_poses(String(st["tn_kind"]))
 	var is_turn: bool = pose != "" and (pose == String(tp[0]) or pose == String(tp[1]))
 	var tracked: bool = is_stairs or is_turn
@@ -216,18 +218,29 @@ func _sample_stairs_pose(spr, ov, st: Dictionary) -> void:
 			shown[key] = int(shown.get(key, 0)) + 1
 	var y1: float = st["sp_y"]
 	if is_stairs:
-		var down: bool = pose == StairPan.STAIRS_DOWN_POSE
-		if down:
+		var front: bool = pose == StairPan.STAIRS_FRONT_POSE
+		var fl: Dictionary = StairPan.last_flight
+		var serial: int = int(fl.get("serial", 0))
+		# (round 53p) a stairs pose asked before this crossing's FIRST flight (`sp_serial0` is the pan's last serial when the crossing was set up): the descent's approach, which holds his back view at its strip's first
+		# frame while he walks into the stairwell. It is not a flight (no steps, no record) and is counted apart: `sp_hold` frames, the pose it showed, and `sp_hold_wrong` - frames not at the strip's first frame.
+		var held: bool = serial == int(st["sp_serial0"])
+		if held:
+			st["sp_hold"] += 1
+			st["sp_hold_pose"] = pose
+			if scrub != 0.0:
+				st["sp_hold_wrong"] += 1
+		elif front:
 			st["sp_down"] += 1
 		else:
 			st["sp_up"] += 1
 		if scrub < 0.0 or scrub >= 1.0:
 			st["sp_free"] += 1
-		var fl: Dictionary = StairPan.last_flight
-		var serial: int = int(fl.get("serial", 0))
-		if serial != int(st["sp_serial"]) or pp != pose or is_nan(y1):              # a new flight: the pan has set its steps going (or the clip changed under us - a flicker is a second flight, and a fault)
+		if held:
+			pass
+		elif serial != int(st["sp_serial"]) or pp != pose or is_nan(y1):              # a new flight: the pan has set its steps going (or the clip changed under us - a flicker is a second flight, and a fault)
 			var flights: Dictionary = st["sp_flights"]
 			flights[pose] = int(flights.get(pose, 0)) + 1
+			st["sp_seq"].append(pose)                                                   # (which view each flight showed, in the order the crossing had them)
 			st["sp_serial"] = serial
 			st["sp_stable"] = 0
 			if scrub > 0.15:
@@ -240,7 +253,7 @@ func _sample_stairs_pose(spr, ov, st: Dictionary) -> void:
 			var dy: float = (to_y - from_y) / float(maxi(int(fl["steps"]), 1))
 			var done: float = (y - from_y) / dy if absf(dy) > 0.001 else 0.0                # the steps taken, real-valued, never snapped
 			var near_px: float = absf(done - roundf(done)) * absf(dy)                      # how far, in pixels, the body is from the nearest step's level
-			var cyc: float = 1.0 if down else 2.0                                           # steps per pass of the strip (written out here, not read from the pan: the pins in `_test_stairs_clip_math` hold the constants to these numbers)
+			var cyc: float = 1.0 if front else 2.0                                          # steps per pass of the strip (written out here, not read from the pan: the pins in `_test_stairs_clip_math` hold the constants to these numbers)
 			if absf(y - y1) < 0.001:
 				st["sp_stable"] += 1
 			else:
@@ -261,7 +274,7 @@ func _sample_stairs_pose(spr, ov, st: Dictionary) -> void:
 			# the flip: the back view is never mirrored; the front view is on every other step - the step IN HAND (a body resting at the end of step k is still on step k - 1), counted from 0, odd
 			var flip_known := true
 			var want_flip := false
-			if down and StairPan.STAIRS_DOWN_MIRROR:
+			if front and StairPan.STAIRS_FRONT_MIRROR:
 				if at_rest:
 					want_flip = maxi(int(roundf(done)) - 1, 0) % 2 == 1
 				elif near_px > 0.3:
@@ -295,7 +308,7 @@ func _sample_stairs_pose(spr, ov, st: Dictionary) -> void:
 				st["tn_first_far"] += 1
 			if stage == 0:                                           # ...the turn's very first frame: the frame before it drew a flight's pose, never the plain walk (that is a one-frame flash of the wrong drawing)
 				var before: String = st["sp_last_pose"]
-				if before != StairPan.STAIRS_UP_POSE and before != StairPan.STAIRS_DOWN_POSE:
+				if before != StairPan.STAIRS_BACK_POSE and before != StairPan.STAIRS_FRONT_POSE:
 					st["tn_gap"] += 1
 		elif ps >= 0.0 and scrub < ps - 0.0001:
 			st["tn_back"] += 1
@@ -522,23 +535,39 @@ func _verdict_vault_post(st: Dictionary, what: String, needs_over: bool = true, 
 	check(st["pop"] <= 1.0, "%s: ...and it never came off mid-jump (%.1f px showed at once)" % [what, st["pop"]])
 
 
-## Joe's stairs clips on a STAIRS crossing (round 53o). `ups` / `downs`: how many flights of each clip the pan's beats have - a descent has two of the front view; a climb two of the back view and, off the red line, the
-## last step down in the front view. Every number below comes from `_sample_stairs_pose` (read its comment): the checks cannot pass on a clip that never showed (the flights and the sample floors), and each one is
-## the fault a mutation of the wiring produces.
-func _verdict_stairs_clips(st: Dictionary, what: String, ov, ups: int, downs: int) -> void:
+## The view each flight of a crossing shows, in order (round 53p): "down" - the descent's two flights, the upper floor's (he leaves it: his back view) then the lower floor's (he arrives: his front view); "up" - the climb's three,
+## the lower floor's (back) then the upper floor's two (front: he comes out of the stairwell toward the camera, then steps down off the red line).
+func _views(kind: String) -> Array:
+	var back: String = StairPan.STAIRS_BACK_POSE
+	var front: String = StairPan.STAIRS_FRONT_POSE
+	return [back, front] if kind == "down" else [back, front, front]
+
+
+## Joe's stairs clips on a STAIRS crossing (round 53o; which view each flight shows, round 53p). `seq`: the view of each flight, in order - the floor he LEAVES is his back view and the floor he ARRIVES on his front view
+## (owner, of the upper floor's openings: "backwards ... the lower floor looks fine"): a descent is [back, front], a climb [back, front, front]. The ORDER is held, not only the counts: a descent with its two views swapped
+## has the same counts. `hold`: the view held before the first flight - the descent's approach, his back view at its strip's first frame - or "" for a crossing that has none. Every number below comes from
+## `_sample_stairs_pose` (read its comment): the checks cannot pass on a clip that never showed (the flights and the sample floors), and each one is the fault a mutation of the wiring produces.
+func _verdict_stairs_clips(st: Dictionary, what: String, ov, seq: Array, hold: String = "") -> void:
 	var fl: Dictionary = st["sp_flights"]
-	check(int(fl.get(StairPan.STAIRS_UP_POSE, 0)) == ups and int(fl.get(StairPan.STAIRS_DOWN_POSE, 0)) == downs, "%s: %d flight(s) of his back view and %d of his front view, as the pan's beats are (%s)" % [what, ups, downs, str(fl)])
+	var ups: int = seq.count(StairPan.STAIRS_BACK_POSE)
+	var downs: int = seq.count(StairPan.STAIRS_FRONT_POSE)
+	check(st["sp_seq"] == seq, "%s: the flights' views, in order, are %s - his back view on the floor he leaves, his front view on the floor he arrives on (got %s)" % [what, str(seq), str(st["sp_seq"])])
+	check(int(fl.get(StairPan.STAIRS_BACK_POSE, 0)) == ups and int(fl.get(StairPan.STAIRS_FRONT_POSE, 0)) == downs, "%s: ...%d flight(s) of his back view and %d of his front view, as the pan's beats are (%s)" % [what, ups, downs, str(fl)])
+	if hold != "":
+		check(st["sp_hold"] >= 3 and st["sp_hold_pose"] == hold and st["sp_hold_wrong"] == 0, "%s: ...and before the first flight his %s view was held at its strip's first frame while he walked into the stairwell (%d frames, showing '%s', %d of them not at the first frame)" % [what, hold, st["sp_hold"], st["sp_hold_pose"], st["sp_hold_wrong"]])
+	else:
+		check(st["sp_hold"] == 0, "%s: ...and nothing was held before the first flight (%d frames of a stairs pose without a flight)" % [what, st["sp_hold"]])
 	check(st["sp_up"] >= 12 * ups and st["sp_down"] >= 4 * downs, "%s: ...each on screen for a real stretch (%d frames of the back view, %d of the front view - the checks below cannot pass on a clip that never showed)" % [what, st["sp_up"], st["sp_down"]])
 	check(st["sp_free"] == 0, "%s: ...every ask named an exact fraction of the strip, none left it to play on its own clock (%d frames)" % [what, st["sp_free"]])
 	check(st["sp_first_far"] == 0, "%s: ...and every flight began at the strip's first frame, not part-way through it (%d flights did not)" % [what, st["sp_first_far"]])
 	check(st["sp_drawn_wrong"] == 0, "%s: ...on EVERY frame the overlay drew the frame the fraction asked for - the turn's poses too (%d frames it did not)" % [what, st["sp_drawn_wrong"]])
-	for pose in [StairPan.STAIRS_UP_POSE, StairPan.STAIRS_DOWN_POSE]:
-		var used: int = ups if pose == StairPan.STAIRS_UP_POSE else downs
+	for pose in [StairPan.STAIRS_BACK_POSE, StairPan.STAIRS_FRONT_POSE]:
+		var used: int = ups if pose == StairPan.STAIRS_BACK_POSE else downs
 		var seen := 0
 		for k in st["sp_shown"]:
 			if String(k).begins_with(pose + "#"):
 				seen += 1
-		if used > 0 and (pose != StairPan.STAIRS_DOWN_POSE or ups == 0):     # (the climb's one step down is too short to show the whole strip)
+		if used > 0:
 			check(seen >= 6, "%s: ...the strip of %s reached the screen frame by frame (%d of its 8 frames were drawn)" % [what, pose, seen])
 	check(st["sp_rest"] >= 6, "%s: ...the body was at rest ON a step for a real stretch (%d frames - the rest checks cannot pass on a body that never stopped)" % [what, st["sp_rest"]])
 	check(st["sp_rest_wrong"] == 0, "%s: ...and on EVERY one of them the fraction was the resting one - the back view 0 after an even step and one half after an odd one, the front view 0 after each - so the strip follows the body and not the clock (%d frames it did not)" % [what, st["sp_rest_wrong"]])
@@ -907,13 +936,13 @@ class StubOverlay extends Node:
 
 func _test_stairs_clip_math() -> void:
 	print("[Joe's stairs clips: which clip a beat asks for, and the fraction a body is at]")
-	check(StairPan.stairs_pose("up") == "stairs_up" and StairPan.stairs_pose("down") == "stairs_down", "a flight up asks for his back view's clip, a flight down for his front view's")
+	check(StairPan.stairs_pose("up") == "" and StairPan.stairs_pose("down") == "", "the way a flight goes picks NO view (round 53p, owner: the upper floor's views were backwards): the view follows the floor, so each flight names its own - his back view on the floor he leaves, his front view on the floor he arrives on")
 	check(StairPan.stairs_pose("turn") == "walk_up_diag", "the climb's landing walk starts in his back three-quarter view (NE, flipped for NW)")
 	check(StairPan.stairs_pose("") == "" and StairPan.stairs_pose("walk") == "" and StairPan.stairs_pose("UP") == "", "a walk along the floor (or any other word) asks for none")
-	check(StairPan.STAIRS_UP_POSE == "stairs_up" and StairPan.STAIRS_DOWN_POSE == "stairs_down", "the pan's two names are the clips' (assets/players/joe_v2/clips.json)")
+	check(StairPan.STAIRS_BACK_POSE == "stairs_up" and StairPan.STAIRS_FRONT_POSE == "stairs_down", "the pan's two names are the clips' (assets/players/joe_v2/clips.json)")
 	check(StairPan.UP_TURN_DIAG_POSE == "walk_up_diag" and StairPan.UP_TURN_SIDE_POSE == "walk_side", "the landing turn's two names are the overlay's (clips.json's NE walk, walk.json's side-profile walk)")
-	check(StairPan.STAIRS_UP_CYCLE_STEPS == 2.0, "the back view's strip is one pass per TWO steps (a right foot and a left one): the pins below, and which foot lands on which step, depend on it (%s)" % StairPan.STAIRS_UP_CYCLE_STEPS)
-	check(StairPan.STAIRS_DOWN_CYCLE_STEPS == 1.0 and StairPan.STAIRS_DOWN_MIRROR, "the front view's strip is ONE step (the left knee goes up and down, the right foot only shuffles: measured off the strip), so a pass per step, and the figure is mirrored on every other one")
+	check(StairPan.STAIRS_BACK_CYCLE_STEPS == 2.0, "the back view's strip is one pass per TWO steps (a right foot and a left one): the pins below, and which foot lands on which step, depend on it (%s)" % StairPan.STAIRS_BACK_CYCLE_STEPS)
+	check(StairPan.STAIRS_FRONT_CYCLE_STEPS == 1.0 and StairPan.STAIRS_FRONT_MIRROR, "the front view's strip is ONE step (the left knee goes up and down, the right foot only shuffles: measured off the strip), so a pass per step, and the figure is mirrored on every other one")
 	check(StairPan.stairs_cycle_steps("stairs_up") == 2.0 and StairPan.stairs_cycle_steps("stairs_down") == 1.0 and StairPan.stairs_cycle_steps("") == 1.0 and StairPan.stairs_cycle_steps("nonsense") == 1.0, "each strip is asked for its own length in steps, and any other name is one (nothing divides by zero)")
 	check(StairPan.STAIRS_POSE_TTL > StairPan.STEP_TIME * (1.0 - StairPan.STEP_MOVE_FRACTION) * 2.0, "the pose is held longer than twice the beat between steps, so it never lapses between two asks (%.2f s held, %.3f s beat)" % [StairPan.STAIRS_POSE_TTL, StairPan.STEP_TIME * (1.0 - StairPan.STEP_MOVE_FRACTION)])
 	# the steps done: a 6-step flight DOWN the screen, 16 px a step
@@ -1129,12 +1158,28 @@ func _test_stairs_clip_wiring() -> void:
 		ov._process(0.005)
 		ov.set_pose(&"stairs_up", 0.25, 0.5)
 	check(ov.pose == &"stairs_up", "a pose asked for on every frame never lapses, however many frames go by")
-	# the pan's beats: which clip each asks for, at the strip's first frame
-	StairPan._play_walk(spr, 0.0, "up")
-	check(ov.pose == &"stairs_up" and ov._pose_scrub == 0.0, "_play_walk 'up' asks for the back view's clip at its first frame (%s, %.2f)" % [String(ov.pose), ov._pose_scrub])
-	StairPan._play_walk(spr, 0.0, "down")
-	check(ov.pose == &"stairs_down" and ov._pose_scrub == 0.0, "_play_walk 'down' asks for the front view's (%s, %.2f)" % [String(ov.pose), ov._pose_scrub])
+	# the pan's beats: which clip each asks for, at the strip's first frame. A flight names its VIEW (round 53p: the floor it is on decides it, not the way it goes)
+	StairPan._play_walk(spr, 0.0, "up", StairPan.STAIRS_BACK_POSE)
+	check(ov.pose == &"stairs_up" and ov._pose_scrub == 0.0, "_play_walk 'up' naming the back view asks for the back view's clip at its first frame (%s, %.2f)" % [String(ov.pose), ov._pose_scrub])
+	StairPan._play_walk(spr, 0.0, "up", StairPan.STAIRS_FRONT_POSE)
+	check(ov.pose == &"stairs_down" and ov._pose_scrub == 0.0, "...a flight UP can be the front view (the climb's upper floor: he comes out toward the camera), so the way it goes does not pick the view (%s, %.2f)" % [String(ov.pose), ov._pose_scrub])
+	StairPan._play_walk(spr, 0.0, "down", StairPan.STAIRS_BACK_POSE)
+	check(ov.pose == &"stairs_up" and ov._pose_scrub == 0.0, "...and a flight DOWN the back view (the descent's upper floor: he walks into the stairwell) (%s, %.2f)" % [String(ov.pose), ov._pose_scrub])
+	StairPan._play_walk(spr, 0.0, "down", StairPan.STAIRS_FRONT_POSE)
+	check(ov.pose == &"stairs_down" and ov._pose_scrub == 0.0, "...and a flight down the front view (%s, %.2f)" % [String(ov.pose), ov._pose_scrub])
 	check(not spr.flip_h, "...and the flights are never mirrored on their way in (a flight's direction is 0)")
+	StairPan._play_walk(spr, 0.0, "up")
+	check(ov.pose == &"" and ov._pose_scrub == -1.0, "a flight that names no view asks for none (the plain walk): the direction alone picks nothing, so a flight added without its view shows up in the crossings' checks (%s)" % String(ov.pose))
+	spr.flip_h = true
+	check(StairPan._hold_stairs_pose(spr, StairPan.STAIRS_BACK_POSE) and ov.pose == &"stairs_up" and ov._pose_scrub == 0.0 and not spr.flip_h, "the descent's approach holds his back view at its first frame and unmirrored, however he was facing (%s, %.2f, flip %s)" % [String(ov.pose), ov._pose_scrub, str(spr.flip_h)])
+	check(not StairPan._hold_stairs_pose(null, StairPan.STAIRS_BACK_POSE), "...and holds nothing for a missing sprite")
+	var other_holder := Node2D.new()
+	var other_spr := AnimatedSprite2D.new()
+	other_holder.add_child(other_spr)
+	add_child(other_holder)
+	other_spr.flip_h = true
+	check(not StairPan._hold_stairs_pose(other_spr, StairPan.STAIRS_BACK_POSE) and other_spr.flip_h, "another character (no overlay) is left exactly as it was: nothing held, its facing not touched")
+	other_holder.free()
 	StairPan._play_walk(spr, 120.0, "turn")
 	check(ov.pose == &"walk_up_diag" and ov._pose_scrub == 0.0 and not spr.flip_h, "_play_walk 'turn' to the right asks for the three-quarter view at its first frame, facing right - NE (%s, %.2f, flip %s)" % [String(ov.pose), ov._pose_scrub, str(spr.flip_h)])
 	StairPan._play_walk(spr, -120.0, "turn")
@@ -1148,7 +1193,7 @@ func _test_stairs_clip_wiring() -> void:
 	check(ov.pose == &"" and ov._pose_scrub == -1.0 and not spr.flip_h, "the walk across the landing of a DESCENT (no mode) clears the pose and plays as it did (%s)" % String(ov.pose))
 	StairPan._play_walk(spr, -120.0, "")
 	check(spr.flip_h and ov.pose == &"", "...mirrored for a walk to the left")
-	StairPan._play_walk(spr, 0.0, "down")
+	StairPan._play_walk(spr, 0.0, "down", StairPan.STAIRS_FRONT_POSE)
 	StairPan._play_idle(spr)
 	check(ov.pose == &"", "_play_idle clears a stairs pose at once")
 	p.free()
@@ -1168,9 +1213,9 @@ func _test_flight_driver() -> void:
 	stub.sprite = sprite
 	body.add_child(stub)
 	var serial0: int = int(StairPan.last_flight.get("serial", 0))
-	var tw: Tween = StairPan._stagger_y(body, 400.0, 448.0, sprite, StairPan.STAIRS_DOWN_POSE)         # three steps down, in the front view
+	var tw: Tween = StairPan._stagger_y(body, 400.0, 448.0, sprite, StairPan.STAIRS_FRONT_POSE)         # three steps down, in the front view
 	var lf: Dictionary = StairPan.last_flight
-	check(int(lf.get("serial", -1)) == serial0 + 1 and lf.get("pose") == StairPan.STAIRS_DOWN_POSE and is_equal_approx(float(lf.get("from_y", -1.0)), 400.0) and is_equal_approx(float(lf.get("to_y", -1.0)), 448.0) and int(lf.get("steps", -1)) == 3, "a flight that drives the figure records its steps for the test to read: a new serial, its pose, from, to and the step count (%s)" % str(lf))
+	check(int(lf.get("serial", -1)) == serial0 + 1 and lf.get("pose") == StairPan.STAIRS_FRONT_POSE and is_equal_approx(float(lf.get("from_y", -1.0)), 400.0) and is_equal_approx(float(lf.get("to_y", -1.0)), 448.0) and int(lf.get("steps", -1)) == 3, "a flight that drives the figure records its steps for the test to read: a new serial, its pose, from, to and the step count (%s)" % str(lf))
 	await tw.finished
 	var at_finish: int = stub.calls.size()
 	check(is_equal_approx(body.global_position.y, 448.0), "a three-step flight ends on its last step (%.2f)" % body.global_position.y)
@@ -1185,13 +1230,13 @@ func _test_flight_driver() -> void:
 	var last_scrub := -1.0
 	var last_y := NAN
 	for c in stub.calls:
-		if c[0] != StairPan.STAIRS_DOWN_POSE:
+		if c[0] != StairPan.STAIRS_FRONT_POSE:
 			named = false
 		if not is_equal_approx(float(c[1]), StairPan.STAIRS_POSE_TTL):
 			held = false
 		if float(c[2]) != StairPan.stairs_cycle(float(c[3]), 400.0, 448.0, 3, 1.0):
 			exact = false                         # the fraction is the cycle of the body's y AT THE ASK: after the move, never the clock's
-		if bool(c[5]) != StairPan.stairs_mirrored(StairPan.STAIRS_DOWN_POSE, float(c[3]), 400.0, 448.0, 3):
+		if bool(c[5]) != StairPan.stairs_mirrored(StairPan.STAIRS_FRONT_POSE, float(c[3]), 400.0, 448.0, 3):
 			flips_ok = false                      # ...and so is the facing
 		if bool(c[5]):
 			saw_mirrored = true
@@ -1215,7 +1260,7 @@ func _test_flight_driver() -> void:
 	stub.calls.clear()
 	body.global_position = Vector2(100.0, 400.0)
 	sprite.flip_h = false
-	var twm: Tween = StairPan._stagger_y(body, 400.0, 464.0, sprite, StairPan.STAIRS_DOWN_POSE)
+	var twm: Tween = StairPan._stagger_y(body, 400.0, 464.0, sprite, StairPan.STAIRS_FRONT_POSE)
 	await twm.finished
 	check(not stub.calls.is_empty() and bool(stub.calls[stub.calls.size() - 1][5]), "a four-step descent's last step is drawn mirrored (the check below cannot pass on a flight that does not end that way round)")
 	check(not sprite.flip_h, "...and the facing he came in with (right) is back all the same (%s)" % str(sprite.flip_h))
@@ -1223,7 +1268,7 @@ func _test_flight_driver() -> void:
 	stub.calls.clear()
 	body.global_position = Vector2(100.0, 400.0)
 	sprite.flip_h = true
-	var twf: Tween = StairPan._stagger_y(body, 400.0, 448.0, sprite, StairPan.STAIRS_DOWN_POSE)
+	var twf: Tween = StairPan._stagger_y(body, 400.0, 448.0, sprite, StairPan.STAIRS_FRONT_POSE)
 	await twf.finished
 	check(not stub.calls.is_empty() and not bool(stub.calls[0][5]) and not bool(stub.calls[stub.calls.size() - 1][5]), "a three-step descent that came in facing left is drawn plain on its first step and on its last (first ask flip %s, last %s)" % [str(stub.calls[0][5]) if not stub.calls.is_empty() else "none", str(stub.calls[stub.calls.size() - 1][5]) if not stub.calls.is_empty() else "none"])
 	check(sprite.flip_h, "...and has its facing back (left) when it ends (%s)" % str(sprite.flip_h))
@@ -1231,7 +1276,7 @@ func _test_flight_driver() -> void:
 	# the back view is never mirrored, and its fraction is the cycle of TWO steps
 	stub.calls.clear()
 	body.global_position = Vector2(100.0, 400.0)
-	var twu: Tween = StairPan._stagger_y(body, 400.0, 464.0, sprite, StairPan.STAIRS_UP_POSE)           # four steps
+	var twu: Tween = StairPan._stagger_y(body, 400.0, 464.0, sprite, StairPan.STAIRS_BACK_POSE)           # four steps
 	await twu.finished
 	var up_exact := true
 	var up_plain := true
@@ -1250,7 +1295,7 @@ func _test_flight_driver() -> void:
 	check(stub.calls.is_empty() and is_equal_approx(body.global_position.y, 432.0), "a flight with no pose steps the body and asks the overlay for nothing (%d asks)" % stub.calls.size())
 	check(int(StairPan.last_flight.get("serial", 0)) == serial1, "...and does not touch the record of the last flight that drove the figure")
 	# a sprite freed mid-flight: no error, the flight still ends (both clips: the front view's end also puts the facing back)
-	for pose in [StairPan.STAIRS_UP_POSE, StairPan.STAIRS_DOWN_POSE]:
+	for pose in [StairPan.STAIRS_BACK_POSE, StairPan.STAIRS_FRONT_POSE]:
 		body.global_position = Vector2(100.0, 400.0)
 		stub.calls.clear()
 		var doomed := AnimatedSprite2D.new()
@@ -1266,11 +1311,11 @@ func _test_flight_driver() -> void:
 		check(not StairPan._scrub_stairs_pose(0.5, doomed, body, pose, 400.0, 464.0, 4) and stub.calls.size() == asks_before, "%s: the scrub of a freed sprite is refused, and asks the overlay for nothing" % pose)
 	stub.sprite = sprite
 	var asks_now: int = stub.calls.size()
-	check(StairPan._scrub_stairs_pose(0.5, sprite, body, StairPan.STAIRS_UP_POSE, 400.0, 464.0, 4) and stub.calls.size() == asks_now + 1, "the scrub of a live sprite asks the overlay once")
+	check(StairPan._scrub_stairs_pose(0.5, sprite, body, StairPan.STAIRS_BACK_POSE, 400.0, 464.0, 4) and stub.calls.size() == asks_now + 1, "the scrub of a live sprite asks the overlay once")
 	var gone := Node2D.new()
 	add_child(gone)
 	gone.free()
-	check(not StairPan._scrub_stairs_pose(0.5, sprite, gone, StairPan.STAIRS_UP_POSE, 400.0, 464.0, 4) and not StairPan._scrub_stairs_pose(0.5, null, body, StairPan.STAIRS_UP_POSE, 400.0, 464.0, 4), "a freed body, or no sprite at all, is refused too")
+	check(not StairPan._scrub_stairs_pose(0.5, sprite, gone, StairPan.STAIRS_BACK_POSE, 400.0, 464.0, 4) and not StairPan._scrub_stairs_pose(0.5, null, body, StairPan.STAIRS_BACK_POSE, 400.0, 464.0, 4), "a freed body, or no sprite at all, is refused too")
 	# THE LANDING TURN's ask: the pose and fraction of the body's x along the walk, the facing the walk's
 	var turn_cases := [[1162.0, 1201.0, 1162.0], [1162.0, 1201.0, 1162.0 + 39.0 * 0.15], [1162.0, 1201.0, 1162.0 + 39.0 * 0.29], [1162.0, 1201.0, 1162.0 + 39.0 * 0.31], [1162.0, 1201.0, 1162.0 + 39.0 * 0.65], [1162.0, 1201.0, 1201.0], [1162.0, 1201.0, 1500.0], [1162.0, 1201.0, 1000.0],
 		[188.0, 148.0, 188.0], [188.0, 148.0, 188.0 - 40.0 * 0.15], [188.0, 148.0, 188.0 - 40.0 * 0.5], [188.0, 148.0, 148.0]]
@@ -1326,7 +1371,7 @@ func _test_flight_driver() -> void:
 	body2.global_position = Vector2(0.0, 300.0)
 	var plain := Node2D.new()
 	body2.add_child(plain)
-	var tw4: Tween = StairPan._stagger_y(body2, 300.0, 252.0, plain, StairPan.STAIRS_UP_POSE)
+	var tw4: Tween = StairPan._stagger_y(body2, 300.0, 252.0, plain, StairPan.STAIRS_BACK_POSE)
 	await tw4.finished
 	check(is_equal_approx(body2.global_position.y, 252.0), "a character with no overlay climbs the flight as ever (%.2f)" % body2.global_position.y)
 	check(StairPan._scrub_turn_pose(0.5, plain, body2, 0.0, 40.0) and StairPan._scrub_turn_pose(0.5, plain, body2, 40.0, 0.0, true) and not PlayerRig.set_pose(plain, StairPan.turn_pose(0.5), 0.2, 0.1), "...and walks the landing as ever, up or down (the ask finds no overlay and says so)")
@@ -1394,7 +1439,7 @@ func _test_live_crossings() -> void:
 	_verdict(st, "down the stairs")
 	_verdict_ceiling(st, "down the stairs")
 	_verdict_post(st, "down the stairs (right end)")
-	_verdict_stairs_clips(st, "down the stairs", ov, 0, 2)
+	_verdict_stairs_clips(st, "down the stairs", ov, _views("down"), StairPan.STAIRS_BACK_POSE)
 	_verdict_turn(st, "down the stairs", "down")
 	check(probe.seen >= 10 and probe.up == 0, "down the stairs: the bouncing arrow was down on every drawn frame of the pan (up on %d of the %d it was looked at)" % [probe.up, probe.seen])
 	probe.free()
@@ -1427,7 +1472,7 @@ func _test_live_crossings() -> void:
 		_verdict(st2, "up the stairs")
 		_verdict_ceiling(st2, "up the stairs", "his own floor's", 8, "the flight")
 		_verdict_post(st2, "up the stairs (right end)")
-		_verdict_stairs_clips(st2, "up the stairs", ov, 2, 1)
+		_verdict_stairs_clips(st2, "up the stairs", ov, _views("up"))
 		_verdict_turn(st2, "up the stairs", "up")
 		check(probe2.seen >= 10 and probe2.up == 0, "up the stairs: the bouncing arrow was down on every drawn frame of the pan (up on %d of the %d it was looked at)" % [probe2.up, probe2.seen])
 		probe2.free()
@@ -1455,7 +1500,7 @@ func _test_live_crossings() -> void:
 		_verdict(st4, "up the stairs (left end)")
 		_verdict_ceiling(st4, "up the stairs (left end)", "his own floor's", 8, "the flight")
 		_verdict_post(st4, "up the stairs (left end)")
-		_verdict_stairs_clips(st4, "up the stairs (left end)", ov, 2, 1)
+		_verdict_stairs_clips(st4, "up the stairs (left end)", ov, _views("up"))
 		_verdict_turn(st4, "up the stairs (left end)", "up")
 		check(WorldState.current_floor == 16, "on floor 16 (%d)" % WorldState.current_floor)
 		check(spr.material == null and ov.material == null and not player.is_cutscene, "up the stairs (left end): both clean after the pan and the controls are back")
@@ -1479,7 +1524,7 @@ func _test_live_crossings() -> void:
 			_verdict(st5, "down the stairs (left end)")
 			_verdict_ceiling(st5, "down the stairs (left end)")
 			_verdict_post(st5, "down the stairs (left end)")
-			_verdict_stairs_clips(st5, "down the stairs (left end)", ov, 0, 2)
+			_verdict_stairs_clips(st5, "down the stairs (left end)", ov, _views("down"), StairPan.STAIRS_BACK_POSE)
 			_verdict_turn(st5, "down the stairs (left end)", "down")
 			check(WorldState.current_floor == 15, "back on floor 15 (%d)" % WorldState.current_floor)
 			check(spr.material == null and ov.material == null and not player.is_cutscene, "down the stairs (left end): both clean after the pan and the controls are back")

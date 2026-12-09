@@ -51,8 +51,8 @@ CLIPS = {
     'walk_up_diag': {'src': 'walk_ne', 'frames': list(range(8)), 'loop': True, 'fps': 12.0, 'drive': 'own', 'pin': False, 'anchor': 'settle',
                      'what': 'moving UP and to the right (the engine flips it for the left): the diagonal step toward a door, a flight of stairs'},
     # round 53o (owner 2026-12-09: Joe's stairs walks): the flight of the stair pan, straight up and straight down the screen. `drive: scrub` = the stair pan hands the overlay the exact fraction of the strip for the
-    # height climbed, so the feet land on the steps whatever the pace of the pan. MEASURED off the strips: the back view alternates its feet (one pass = TWO steps, `StairPan.STAIRS_UP_CYCLE_STEPS`); the front view is ONE
-    # foot's step (the left knee goes up and down, the right foot only shuffles: one pass = ONE step, `STAIRS_DOWN_CYCLE_STEPS`), so the pan mirrors it on every other step (`STAIRS_DOWN_MIRROR`) and the other foot leads.
+    # height climbed, so the feet land on the steps whatever the pace of the pan. MEASURED off the strips: the back view alternates its feet (one pass = TWO steps, `StairPan.STAIRS_BACK_CYCLE_STEPS`); the front view is ONE
+    # foot's step (the left knee goes up and down, the right foot only shuffles: one pass = ONE step, `STAIRS_FRONT_CYCLE_STEPS`), so the pan mirrors it on every other step (`STAIRS_FRONT_MIRROR`) and the other foot leads.
     # Frame 0 of a take is the stored character's own still, so a loop is its frames 1-8.
     'stairs_up':    {'src': 'stairs_up', 'frames': list(range(1, 9)), 'loop': True, 'fps': 12.0, 'drive': 'scrub', 'pin': False, 'anchor': 'settle',
                      'what': 'going UP a flight, back view: the knee lifted and the foot placed higher with each stride (scrubbed by the height climbed, a pass of the strip per TWO steps)'},
@@ -114,6 +114,16 @@ LEGACY = {
     'pack_open_refused':  {'src': 'pack_open2', 'frames': list(range(1, 9)), 'loop': True, 'fps': 6.0, 'drive': 'own', 'pin': True, 'anchor': 'raw'},
     'grab_refused':       {'src': 'search', 'frames': list(range(1, 9)), 'loop': True, 'fps': 10.0, 'drive': 'own', 'pin': True, 'anchor': 'settle'},
 }
+# STRAY SPECKS (round 53p; owner 2026-12-09, of Joe going up the stairs: "on the left between the arm and torso, there is some blue appearing ... maybe three or four frames in that N rotation animation"):
+# the service sometimes draws a few jeans-blue pixels where Joe has none - here the top of the slit between the left arm and the torso (frames 0 and 2) and a speck at the side of the neck (frame 7) - and the
+# palette snap KEEPS them (that blue is on Joe's palette), so neither the on-model gate nor a glance at the sheet catches them. `STRAYS` lists them per clip: (frame, (x0, y0, x1, y1) in the 108 x 108 CELL,
+# inclusive); `fix_strays` erases each to transparent after asserting that EVERY pixel of its box is opaque blue (a changed source or scale fails loudly, never paints over something else); `stray_problems`
+# is the gate: after the erasing, a blue component of at most STRAY_MAX pixels that touches no other blue and sits STRAY_ABOVE rows or more above the figure's lowest pixel (jeans are at the feet) REFUSES the build.
+STRAYS = {
+    'stairs_up': [(0, (42, 66, 43, 67)), (2, (44, 55, 45, 61)), (7, (47, 41, 48, 42))],
+}
+STRAY_MAX = 40
+STRAY_ABOVE = 14
 GREY = (122, 122, 122, 255)
 
 
@@ -263,6 +273,63 @@ def calm_problems(built, specs=None):
     return out
 
 
+def _blue(p):
+    """An opaque pixel of the jeans' family (a clearly blue one: every jeans tone of Joe's palette, nothing of the jacket, the skin or the hair)."""
+    return p[3] >= 128 and p[2] > p[0] + 35 and p[2] > p[1] + 8
+
+
+def blue_specks(cell):
+    """The stray blue specks of ONE cell: [(pixels, (x0, y0, x1, y1))] - 8-connected blue components of at most STRAY_MAX pixels whose lowest row is STRAY_ABOVE or more rows above the figure's lowest pixel."""
+    w, h = cell.size
+    px = cell.convert('RGBA').load()
+    blue = {(x, y) for y in range(h) for x in range(w) if _blue(px[x, y])}
+    low = max((y for y in range(h) for x in range(w) if px[x, y][3] >= 128), default=-1)
+    out, seen = [], set()
+    for start in sorted(blue):
+        if start in seen:
+            continue
+        comp, stack = [], [start]
+        seen.add(start)
+        while stack:
+            x, y = stack.pop()
+            comp.append((x, y))
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    n = (x + dx, y + dy)
+                    if n in blue and n not in seen:
+                        seen.add(n)
+                        stack.append(n)
+        xs, ys = [p[0] for p in comp], [p[1] for p in comp]
+        if len(comp) <= STRAY_MAX and max(ys) <= low - STRAY_ABOVE:
+            out.append((len(comp), (min(xs), min(ys), max(xs), max(ys))))
+    return out
+
+
+def stray_problems(built):
+    """What the stray-speck gate refuses, as a list of sentences. `built` = {clip name: cells}."""
+    out = []
+    for name, cells in built.items():
+        for i, cell in enumerate(cells):
+            for n, box in blue_specks(cell):
+                out.append('%s frame %d: a stray blue speck of %d px at x%d-%d y%d-%d (jeans are at the feet: erase it by listing it in STRAYS, or look at the frame)' % (name, i, n, box[0], box[2], box[1], box[3]))
+    return out
+
+
+def fix_strays(name, cells):
+    """The clip's cells with its listed stray specks erased (copies: the input is untouched). A box that is not wholly opaque blue refuses the build."""
+    fixed = list(cells)
+    for frame, (x0, y0, x1, y1) in STRAYS.get(name, []):
+        cell = fixed[frame].copy()
+        px = cell.load()
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                if not _blue(px[x, y]):
+                    raise SystemExit('REFUSED (the stray list): %s frame %d, x%d y%d is %s, not opaque blue - the source or the scale changed; look at the frame and fix STRAYS' % (name, frame, x, y, px[x, y]))
+                px[x, y] = (0, 0, 0, 0)
+        fixed[frame] = cell
+    return fixed
+
+
 def build():
     """Everything this script writes: {file name: PIL image or JSON-able dict}, and the report lines."""
     files, meta, report, strips, built = {}, {}, [], [], {}
@@ -275,6 +342,7 @@ def build():
         if problem:
             raise SystemExit('REFUSED (the on-model gate): ' + problem)
         cells, ox, oy, pinned, kept, frames = build_cells(spec, resp)
+        cells = fix_strays(name, cells)
         built[name] = cells
         fname = 'clip_%s.png' % name
         files[fname] = WA.strip(cells)
@@ -291,6 +359,11 @@ def build():
         report.append('%-13s %d frames at %4.1f fps %-7s %-4s head pinned on %d of %d frames%s' % (
             name, len(frames), spec['fps'], 'loop' if spec['loop'] else 'once', spec['drive'], pinned, len(frames) if spec['pin'] else 0,
             ('  (kept the service\'s own head on frames %s)' % kept) if kept else ''))
+        if STRAYS.get(name):
+            report.append('%-13s erased %d stray blue specks (frames %s)' % (name, len(STRAYS[name]), ', '.join(str(f) for f, _b in STRAYS[name])))
+    problems = stray_problems(built)
+    if problems:
+        raise SystemExit('REFUSED (the stray-speck gate): ' + '; '.join(problems))
     problems = calm_problems(built)
     if problems:
         raise SystemExit('REFUSED (the calm gate): ' + '; '.join(problems))
@@ -367,6 +440,34 @@ def selftest():
     check(set(MUST_BE_CALM) >= {'pack_open', 'grab_up', 'crouch_grab_up'}, 'the calm gate is REQUIRED of the open pack, the standing search and the crouched search')
     for n in MUST_BE_CALM:
         check(CLIPS.get(n, {}).get('calm') is True, '%s is held to the calm gate' % n)
+    # THE STRAY-SPECK GATE CAN FAIL (round 53p): the real defect it was written for, one synthetic speck it must flag, and three blue things it must leave alone
+    climb = load_response(CLIPS['stairs_up']['src'])
+    if climb is None:
+        check(False, 'the saved response of the climb (stairs_up) is missing')
+    else:
+        raw = build_cells(CLIPS['stairs_up'], climb)[0]
+        found = stray_problems({'stairs_up': raw})
+        check(len(found) == len(STRAYS['stairs_up']) and all(('frame %d:' % f) in found[k] for k, (f, _b) in enumerate(STRAYS['stairs_up'])),
+              'the climb strip as the service drew it is REFUSED for exactly its listed specks (%d found, %d listed)' % (len(found), len(STRAYS['stairs_up'])))
+        check(stray_problems({'stairs_up': fix_strays('stairs_up', raw)}) == [], 'the climb strip with them erased has none')
+
+    def figure(blue_boxes):
+        im = Image.new('RGBA', (CELL, CELL), (0, 0, 0, 0))
+        for y in range(40, 100):
+            for x in range(40, 70):
+                im.putpixel((x, y), (118, 104, 58, 255))                    # the jacket
+        for y in range(92, 107):
+            for x in range(44, 66):
+                im.putpixel((x, y), (60, 90, 140, 255))                     # the jeans, at the feet
+        for x0, y0, x1, y1 in blue_boxes:
+            for y in range(y0, y1 + 1):
+                for x in range(x0, x1 + 1):
+                    im.putpixel((x, y), (118, 154, 208, 255))
+        return im
+    check(len(blue_specks(figure([(30, 50, 31, 55)]))) == 1, 'a 2 x 6 blue speck far above the feet is a stray (the gate can fail)')
+    check(blue_specks(figure([(43, 50, 43, 92)])) == [], 'blue that runs down to the jeans is the jeans, not a speck')
+    check(blue_specks(figure([(30, 50, 39, 59)])) == [], 'a blue patch of 100 px is too big to be a speck')
+    check(blue_specks(figure([(30, 96, 31, 97)])) == [], 'a small blue patch beside the feet is where jeans are')
     return 1 if bad else 0
 
 
