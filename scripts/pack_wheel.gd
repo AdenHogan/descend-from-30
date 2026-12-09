@@ -25,8 +25,10 @@ const DISC := 64.0
 const DISC_SEL := 76.0
 const DEAD_ZONE := 36.0
 const DRAG_START_PX := 8.0              # a press that moves this far becomes a drag (below it, a click)
-const HEADROOM_PX := 60.0               # screen px between the kneeling player's origin and the ring's bottom edge
+const HEADROOM_PX := 60.0               # screen px between the kneeling player's origin and the ring's bottom edge (the ring's OLD place, above the head: kept for a body search and a found item sharing the screen)
 const SCREEN_LIMIT := 640.0             # rings are kept on screen (there is no bottom strip to stay clear of)
+const RING_HALF := RING_R + DISC_SEL * 0.5 + 10.0       # the ring's reach on screen (its outermost disc + a margin): what must stay whole on the screen (body_ring.gd pairs by it too)
+const BACKDROP_R := (RING_R + DISC) * 1.05              # the dark disc drawn behind it (Lamp.ring_base): what must not touch the player the ring sits beside (pack_frame.gd)
 
 var is_open: bool = false               # the ring is showing (player in the "open" phase)
 var slots: Array = []                   # inventory slot indexes on the ring, in ring order (empties too)
@@ -479,19 +481,26 @@ func build_slots() -> Array:
 
 func _show(p: Node) -> void:
 	slots = build_slots()
-	# FLOATING ABOVE the kneeling player (so the bend-down and the open pack stay visible below it),
-	# clamped to the screen and clear of the hotbar strip.
-	var half: float = RING_R + DISC_SEL * 0.5 + 10.0
-	# (the offset is in SCREEN px — the camera zooms the world, so a world-unit offset would be miles off)
-	var s: Vector2 = get_viewport().get_canvas_transform() * p.global_position + Vector2(0, -(HEADROOM_PX + half))
-	centre = Vector2(clampf(s.x, half, HUD.SCREEN_W - half), clampf(s.y, half, maxf(half, SCREEN_LIMIT - half)))
-	if HUD.body_ring != null and HUD.body_ring.wants_pair():
-		centre.x = float(HUD.body_ring.pair_x(s.x, half)[0])        # searching a body: this ring on the right, the body's on the left (body_ring.gd)
-	if loot_panel() != null:
-		# opened beside a found item (the inventory was full): the tag stands in the world beside its node, and the ring moves along the row to the side of it with room — never over it
-		var lp = loot_panel()
-		centre = lp.ring_centre(half, centre)
-		centre = Vector2(clampf(centre.x, half, HUD.SCREEN_W - half), clampf(centre.y, half, maxf(half, SCREEN_LIMIT - half)))
+	var half: float = RING_HALF
+	# BESIDE the kneeling player (owner 2026-12-09): the camera has stepped aside (player.gd `_pack_cam_tick`, pack_frame.gd), so the ring sits on the player's left with the player slid right of
+	# centre — nothing of them is covered. The player says where; it answers "no frame" (INF) with no camera, with a body search's PAIR of rings (two rings do not fit beside a player on this
+	# screen) and with a found item sharing the screen (its tag is anchored to the world, which the pan would slide under it): those keep the old place, above the head.
+	var framed: Vector2 = p.pack_frame_ring_centre() if p.has_method("pack_frame_ring_centre") else Vector2.INF
+	if framed != Vector2.INF:
+		centre = framed
+	else:
+		# FLOATING ABOVE the kneeling player (so the bend-down and the open pack stay visible below it),
+		# clamped to the screen and clear of the hotbar strip.
+		# (the offset is in SCREEN px — the camera zooms the world, so a world-unit offset would be miles off)
+		var s: Vector2 = get_viewport().get_canvas_transform() * p.global_position + Vector2(0, -(HEADROOM_PX + half))
+		centre = Vector2(clampf(s.x, half, HUD.SCREEN_W - half), clampf(s.y, half, maxf(half, SCREEN_LIMIT - half)))
+		if HUD.body_ring != null and HUD.body_ring.wants_pair():
+			centre.x = float(HUD.body_ring.pair_x(s.x, half)[0])        # searching a body: this ring on the right, the body's on the left (body_ring.gd)
+		if loot_panel() != null:
+			# opened beside a found item (the inventory was full): the tag stands in the world beside its node, and the ring moves along the row to the side of it with room — never over it
+			var lp = loot_panel()
+			centre = lp.ring_centre(half, centre)
+			centre = Vector2(clampf(centre.x, half, HUD.SCREEN_W - half), clampf(centre.y, half, maxf(half, SCREEN_LIMIT - half)))
 	hover = -1
 	_last_hover = -2
 	_pad_k = -1
@@ -549,7 +558,7 @@ func _draw() -> void:
 	var t: float = _open_t()
 	var n: int = slots.size()
 	var r: float = RING_R * (0.55 + 0.45 * t)
-	Lamp.ring_base(self, centre, (RING_R + DISC) * 1.05 * (0.6 + 0.4 * t), r, t)
+	Lamp.ring_base(self, centre, BACKDROP_R * (0.6 + 0.4 * t), r, t)
 	var plans: Dictionary = _drag_plans(n)
 	var pulse: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) / 1000.0 * 7.0)
 	var order: Array = []

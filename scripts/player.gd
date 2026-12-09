@@ -101,6 +101,13 @@ var _phased_bodies: Array = []    # bodies the player is currently phasing throu
 var _hide_phased: Array = []      # the ones among them a HIDDEN player let through (they also got an exception on their own side: Player._hide_phase)
 var is_pushing = false
 var _hold_cam_tween: Tween = null
+# The pack's camera pan (pack_frame.gd): while the pack is open the camera steps aside so the ring sits LEFT of the player. The spring's state: how far (world px) the camera centre
+# stands from where it would with no pan (negative = left, so the player is slid right of centre), its speed, the camera's own local x (handed back EXACTLY when the pan is over),
+# and whether the pan has the camera at all (at rest nothing is ever written to it).
+var _pack_cam_s: float = 0.0
+var _pack_cam_v: float = 0.0
+var _pack_cam_base: float = 0.0
+var _pack_cam_live: bool = false
 var _push_hint_at: float = -10.0       # when "can't shove while searching" was last said (rate limit)
 var push_timer = 0.0
 var is_hit = false
@@ -1613,6 +1620,111 @@ func _loot_shares_screen() -> bool:
 		if is_instance_valid(m) and m.visible and m.has_method("can_share_screen") and m.can_share_screen():
 			return true
 	return false
+
+
+# --- The pack's frame: the camera steps aside while the pack is open (owner 2026-12-09; pack_frame.gd is the arithmetic, docs/BACKPACK.md "The frame") ----------------------------
+
+const PACK_WHEEL := preload("res://scripts/pack_wheel.gd")       # the ring's own size (RING_HALF, BACKDROP_R, SCREEN_LIMIT): one source, read here as constants
+
+
+## Driven every RENDERED frame (not the physics tick) so the pan is as smooth as the display is.
+func _process(delta: float) -> void:
+	_pack_cam_tick(delta)
+
+
+## The player's own camera, or null (a bare test rig, a scene that gave them none).
+func _pack_cam() -> Camera2D:
+	return get_node_or_null("Camera2D") as Camera2D
+
+
+## Does this pack get a frame? Not with no wheel to draw, not for a body search (a PAIR of rings cannot sit beside the player on this screen: body_ring.gd keeps its pair above them) and not with
+## a found item sharing the screen (its tag stands in the world, and a pan would slide the world from under it).
+func _pack_frame_wanted() -> bool:
+	if pack_phase == "" or _pack_cam() == null or HUD.pack_wheel == null:
+		return false
+	if HUD.body_ring != null and HUD.body_ring.wants_pair():
+		return false
+	return not _loot_shares_screen()
+
+
+## PackFrame's inputs, read live off the camera (nothing cached, so a zoom or limit change — the hide screen's push-in, a re-fit — changes the answer next frame).
+func _pack_frame_inputs(cam: Camera2D) -> Dictionary:
+	var vp: Viewport = cam.get_viewport()
+	var w: float = vp.get_visible_rect().size.x if vp != null else HUD.SCREEN_W
+	var half_view: float = w / cam.zoom.x * 0.5
+	var applied: float = (cam.position.x - _pack_cam_base) if _pack_cam_live else 0.0      # what the pan has added to the camera's own place
+	var dir: float = -1.0 if animated_sprite.flip_h else 1.0
+	var depth: float = 1.0
+	if is_instance_valid(_pack_prop):
+		dir = float(_pack_prop.direction)
+		depth = float(_pack_prop.depth)
+	return {
+		"px": global_position.x, "target_x": cam.global_position.x - applied,
+		"lo": float(cam.limit_left) + half_view, "hi": float(cam.limit_right) - half_view,
+		"zoom": cam.zoom.x, "offset_x": cam.offset.x, "screen_w": w,
+		"facing": dir, "depth": depth,
+		"ring_r": PACK_WHEEL.BACKDROP_R, "ring_half": PACK_WHEEL.RING_HALF,
+	}
+
+
+## The frame for the pack as it stands (PackFrame.plan's answer), or {ok: false}.
+func pack_frame_plan() -> Dictionary:
+	var cam: Camera2D = _pack_cam()
+	if cam == null or not _pack_frame_wanted():
+		return {"ok": false, "shift": 0.0}
+	return PackFrame.plan(_pack_frame_inputs(cam))
+
+
+## Where the pack ring goes (screen px), or Vector2.INF for "no frame — put it where it always went". The wheel asks the moment the pack has opened (pack_wheel.gd `_show`). The answer is the
+## pan's END state, not wherever the spring has got to, so the ring stands exactly where it will be level with the player whether or not the camera has quite landed.
+func pack_frame_ring_centre() -> Vector2:
+	var plan: Dictionary = pack_frame_plan()
+	if not bool(plan.get("ok", false)):
+		return Vector2.INF
+	var sy: float = (get_viewport().get_canvas_transform() * global_position).y
+	return Vector2(float(plan["ring_x"]), PackFrame.ring_y(sy, PACK_WHEEL.BACKDROP_R, HUD.SCREEN_H))
+
+
+## One frame of the pan: a spring toward the frame while the pack is open, back to rest when it is not (any way out — a stand, a slam, a death — lands in the same place).
+## The camera is moved through its own `position.x`, which the engine clamps to the limits, so a pan can never show past the end of a room (and so it adds to, instead of fighting, the
+## camera's `offset` the tutorial's look-at and the hide screen's push-in use). At rest it writes NOTHING, and when the pan is over it hands back the exact x it took.
+func _pack_cam_tick(delta: float) -> void:
+	var cam: Camera2D = _pack_cam()
+	if cam == null:
+		_pack_cam_s = 0.0
+		_pack_cam_v = 0.0
+		_pack_cam_live = false
+		return
+	var want: float = 0.0
+	if _pack_frame_wanted():
+		var plan: Dictionary = PackFrame.plan(_pack_frame_inputs(cam))
+		if bool(plan.get("ok", false)):
+			want = float(plan["shift"])
+	if not _pack_cam_live:
+		if want == 0.0:
+			return                                                  # at rest, nothing to frame: the camera is not touched
+		_pack_cam_live = true
+		_pack_cam_base = cam.position.x
+		_pack_cam_s = 0.0
+		_pack_cam_v = 0.0
+	var st: Vector2 = PackFrame.damp(_pack_cam_s, _pack_cam_v, want, PackFrame.OMEGA, delta)
+	_pack_cam_s = st.x
+	_pack_cam_v = st.y
+	if PackFrame.at_rest(_pack_cam_s, _pack_cam_v, want):
+		_pack_cam_s = want
+		_pack_cam_v = 0.0
+		if want == 0.0:
+			cam.position.x = _pack_cam_base                         # over: exactly the camera it was
+			_pack_cam_live = false
+			return
+	var a: Dictionary = _pack_frame_inputs(cam)
+	var span: Vector2 = PackFrame.centre_range(float(a["lo"]), float(a["hi"]))
+	var cx0: float = PackFrame.centre_for(float(a["target_x"]), float(a["lo"]), float(a["hi"]))
+	var clamped: float = clampf(_pack_cam_s, span.x - cx0, span.y - cx0)        # inside the slack the room has (a re-fit or a zoom may have moved it since the plan)
+	if not is_equal_approx(clamped, _pack_cam_s):
+		_pack_cam_s = clamped
+		_pack_cam_v = 0.0
+	cam.position.x = _pack_cam_base + (cx0 + _pack_cam_s - float(a["target_x"]))
 
 
 func begin_pack() -> bool:

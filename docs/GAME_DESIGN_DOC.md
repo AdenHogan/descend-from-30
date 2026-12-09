@@ -121,7 +121,8 @@ portrait (four character sets × six stages) in the bottom-left.
 - **The backpack is an in-world item.** A new game's characters begin with **pockets only** (2 slots, one carried
   freely, a second overloads and halves max stamina) until the pack is found beside 3001 / in 3003; the pack gives **5
   slots + a locked 6th** (the Deep Pockets upgrade unlocks it). Once found it carries over to later characters in the playthrough.
-- The pack opens by **kneeling**: a live (real-time) **ring** of the whole bag floats above the player — any hit
+- The pack opens by **kneeling**: a live (real-time) **ring** of the whole bag floats beside the player (on their left; the camera
+  eases aside while it is open and back when it closes — `BACKPACK.md` "The frame", round 53k) — any hit
   slams it shut. Ring: click equip, right-click menu (Equip / Use / Drop), drag off the ring to drop, **drag one
   item onto another to craft** (Molotov = Empty Bottle + Torn Clothes; Rope = three Clothes). Items can be taken
   from a loot panel by double-click, E, or by dragging onto the pack button.

@@ -232,7 +232,7 @@ func _process(_delta: float) -> void:
 		_hide()
 	if not is_open:
 		return
-	centre = Vector2(pack.centre.x - 2.0 * (PW.RING_R + PW.DISC_SEL * 0.5 + 10.0) - GAP, pack.centre.y)      # always just left of the pack ring
+	centre = Vector2(pack.centre.x - 2.0 * PW.RING_HALF - GAP, pack.centre.y)      # always just left of the pack ring
 	_refresh()
 	var mouse: Vector2 = mouse_override if mouse_override is Vector2 else get_viewport().get_mouse_position()
 	_mouse = mouse
@@ -244,7 +244,7 @@ func _process(_delta: float) -> void:
 
 
 func _show(pack: Control) -> void:
-	var half: float = PW.RING_R + PW.DISC_SEL * 0.5 + 10.0
+	var half: float = PW.RING_HALF
 	centre = Vector2(pack.centre.x - 2.0 * half - GAP, pack.centre.y)
 	_opened_ms = Time.get_ticks_msec()
 	hover = -1
