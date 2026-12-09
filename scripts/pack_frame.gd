@@ -25,8 +25,9 @@ const GAP := 14.0
 ## How far (world px, from the player's origin) the kneeling body reaches on the side AWAY from the bag, and how far the bag does on its side (measured off the corridor capture, docs/BACKPACK.md).
 const LEG_REACH := 22.0
 const BAG_REACH := 38.0
-## The ring's centre sits this many screen px BELOW the player's origin: level with the chest of someone who is kneeling, not their head.
-const TORSO_DROP := 40.0
+## The ring's centre sits at this fraction of the screen's height: the MIDDLE (owner 2026-12-09, of the first try that put it level with the kneeling player's chest, 40 px below their origin:
+## "It's still too low. I'd like the wheel to be in the centre of the screen and to the left. So not too high not too low"). It no longer follows the player's height at all.
+const CENTRE_Y := 0.5
 ## Screen px the ring's dark disc keeps clear of the top and bottom edges.
 const EDGE := 2.0
 ## A spring this close to its target, and this slow, is at rest (the camera is handed back exactly as it was).
@@ -68,10 +69,19 @@ static func screen_x(px: float, centre_x: float, off: float, z: float, w: float)
 	return w * 0.5 + (px - (centre_x + off)) * z
 
 
-## The ring's vertical centre: level with the kneeling player's chest, but with the WHOLE dark disc on the screen (top and bottom): a ring cut off by the edge reads as a mistake.
-static func ring_y(player_sy: float, ring_r: float, screen_h: float) -> float:
+## The ONE vertical rule for a pack ring in EVERY layout (the frame beside the player, the old place above the head, beside a found item's tag): the wanted centre, moved just far enough that the
+## WHOLE dark disc is on the screen, top and bottom (owner 2026-12-09: "We don't want any clipping from the top or bottom of the camera"). A ring cut off by the edge reads as a mistake.
+static func ring_y(want_y: float, ring_r: float, screen_h: float) -> float:
 	var top: float = ring_r + EDGE
-	return clampf(player_sy + TORSO_DROP, top, maxf(top, screen_h - ring_r - EDGE))
+	var bottom: float = screen_h - ring_r - EDGE
+	if bottom < top:
+		return screen_h * 0.5                                   # a screen too short for the whole disc: cut it evenly, top and bottom, never only at the bottom
+	return clampf(want_y, top, bottom)
+
+
+## Where the frame puts the ring's centre, vertically: the middle of the screen (`CENTRE_Y`), whole disc on it.
+static func frame_y(ring_r: float, screen_h: float) -> float:
+	return ring_y(screen_h * CENTRE_Y, ring_r, screen_h)
 
 
 ## The frame for a player at world x `px`. `a` carries:

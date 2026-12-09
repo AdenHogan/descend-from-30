@@ -342,11 +342,16 @@ func _test_plan() -> void:
 	check(not bool(zero["ok"]) and float(zero["shift"]) == 0.0, "a camera with no zoom gets no frame (and no divide by zero)")
 	var offp: Dictionary = PackFrame.plan(_inputs(675.0, 115.0, 1235.0, 3.0, 1.0, 1.0, 40.0))
 	check(absf(float(offp["sx"]) - float(mid["sx"])) < 1e-6 and absf(float(offp["shift"]) - (float(mid["shift"]) - 40.0)) < 1e-6, "a camera `offset` another system holds is allowed for: the player still lands where the frame wants them (shift %.1f against %.1f)" % [float(offp["shift"]), float(mid["shift"])])
-	var y_mid: float = PackFrame.ring_y(381.0, ring_r, H)
+	# the ring's height: the MIDDLE of the screen (owner 2026-12-09: "in the centre of the screen and to the left. So not too high not too low"), and never cut by the top or the bottom
+	var y_c: float = PackFrame.frame_y(ring_r, H)
+	check(absf(y_c - H * 0.5) < 1e-6, "the frame's ring is at the middle of the screen's height (%.1f of %.0f)" % [y_c, H])
+	check(y_c - ring_r >= 0.0 and y_c + ring_r <= H, "…and its whole dark disc is on the screen (%.1f .. %.1f of %.0f)" % [y_c - ring_r, y_c + ring_r, H])
 	var y_hi: float = PackFrame.ring_y(-500.0, ring_r, H)
 	var y_lo: float = PackFrame.ring_y(5000.0, ring_r, H)
-	check(y_mid - ring_r >= 0.0 and y_mid + ring_r <= H and y_hi - ring_r >= 0.0 and y_lo + ring_r <= H, "the ring's whole disc is on the screen, top and bottom, wherever the player stands (y %.0f / %.0f / %.0f)" % [y_mid, y_hi, y_lo])
-	check(y_mid > 381.0 - 1.0 or y_mid + ring_r >= H - PackFrame.EDGE - 1e-6, "…level with the player's chest where there is room (the screen's bottom edge is what holds it up)")
+	var y_ok: float = PackFrame.ring_y(300.0, ring_r, H)
+	check(y_hi - ring_r >= 0.0 and y_lo + ring_r <= H and y_hi < y_lo, "a ring wanted off the top or the bottom of the screen (any layout) is moved until its whole disc is on it (%.1f / %.1f)" % [y_hi, y_lo])
+	check(absf(y_ok - 300.0) < 1e-6, "…and one that already fits is left exactly where it was wanted (%.1f)" % y_ok)
+	check(absf(PackFrame.ring_y(100.0, 245.7, 400.0) - 200.0) < 1e-6, "a screen too short for the whole disc cuts it evenly top and bottom, not just the bottom")
 
 
 # ---------------------------------------------------------------- the real player
@@ -481,9 +486,10 @@ func _test_cycles(kind: String) -> void:
 			var c: float = cam.get_screen_center_position().x
 			check(absf(c - float(plan["cx"])) < 0.6, "%s: the camera has landed where the plan says (%.1f against %.1f)" % [tag, c, float(plan["cx"])])
 			check(absf(_screen_x() - float(plan["sx"])) < 1.0, "%s: so has the player on the screen (x %.1f against %.1f; at rest %.1f)" % [tag, _screen_x(), float(plan["sx"]), rest_sx])
-			var want_y: float = PackFrame.ring_y((get_viewport().get_canvas_transform() * p.global_position).y, ring_r, H)
+			var want_y: float = H * 0.5                                           # the middle of the screen, whatever the height of the player in it (owner 2026-12-09)
+			var player_sy: float = (get_viewport().get_canvas_transform() * p.global_position).y
 			var ctr: Vector2 = HUD.pack_wheel.centre
-			check(absf(ctr.x - float(plan["ring_x"])) < 0.6 and absf(ctr.y - want_y) < 0.6, "%s: the ring is where the plan says (%.1f, %.1f against %.1f, %.1f)" % [tag, ctr.x, ctr.y, float(plan["ring_x"]), want_y])
+			check(absf(ctr.x - float(plan["ring_x"])) < 0.6 and absf(ctr.y - want_y) < 0.6, "%s: the ring is where the plan says, at the middle of the screen's height (%.1f, %.1f against %.1f, %.1f; the player's origin is at y %.0f)" % [tag, ctr.x, ctr.y, float(plan["ring_x"]), want_y, player_sy])
 			var side: float = float(plan["side"])
 			# beside the player, never over them: from the ring's disc to what is nearest of the player's (their leg, or the bag when they face the ring) is exactly the gap
 			var near: float = (PackFrame.BAG_REACH if dir == side else PackFrame.LEG_REACH) * cam.zoom.x
@@ -679,6 +685,7 @@ func _test_old_layouts() -> void:
 	check(cam.position.x == base and not p._pack_cam_live and absf(cam.get_screen_center_position().x - rest_c) < 0.01, "…and the camera never moved (%.4f)" % cam.get_screen_center_position().x)
 	var pw = HUD.pack_wheel
 	check(pw.is_open and HUD.body_ring.is_open, "both rings are up")
+	check(pw.centre.y - ring_r >= 0.0 and pw.centre.y + ring_r <= H and HUD.body_ring.centre.y - ring_r >= 0.0 and HUD.body_ring.centre.y + ring_r <= H, "…and the dark disc of each is whole on the screen, top and bottom (it was cut off by both: the pack's ring %.0f .. %.0f of %.0f)" % [pw.centre.y - ring_r, pw.centre.y + ring_r, H])
 	check(HUD.body_ring.centre.x < pw.centre.x and pw.centre.x + ring_half <= W + 1.0 and HUD.body_ring.centre.x - ring_half >= -1.0, "…side by side, on screen (%.0f, %.0f)" % [HUD.body_ring.centre.x, pw.centre.x])
 	var feet_y: float = (get_viewport().get_canvas_transform() * p.global_position).y
 	check(pw.centre.y < feet_y, "…above the player, as before (ring %.0f, player %.0f)" % [pw.centre.y, feet_y])
@@ -714,6 +721,15 @@ func _test_old_layouts() -> void:
 	await _settled()
 	check(cam.position.x == base and not p._pack_cam_live and absf(cam.get_screen_center_position().x - rest_c) < 0.01, "…the camera never moved")
 	check(HUD.pack_wheel.is_open, "…the ring is up in the old place (%.0f, %.0f)" % [HUD.pack_wheel.centre.x, HUD.pack_wheel.centre.y])
+	check(HUD.pack_wheel.centre.y - ring_r >= 0.0 and HUD.pack_wheel.centre.y + ring_r <= H, "…with its dark disc whole on the screen, top and bottom (%.0f .. %.0f of %.0f)" % [HUD.pack_wheel.centre.y - ring_r, HUD.pack_wheel.centre.y + ring_r, H])
+	# the tag low on the screen and too wide to go round: the ring moves ABOVE it (loot_ui.ring_centre's last resort), and its dark disc must still be whole on the screen (that move alone used to cut it off at the top)
+	var tag: Control = loot.panel
+	tag.size = Vector2(700.0, 110.0)
+	tag.position = Vector2(226.0, 470.0)
+	HUD.pack_wheel._show(p)                                 # (the panel puts its tag back on its node every frame, so the wheel is asked in the same frame)
+	var cy: float = HUD.pack_wheel.centre.y
+	check(cy - ring_r >= 0.0 and cy + ring_r <= H, "a found item's tag low on the screen and too wide to go round: the ring goes above it with its dark disc whole on the screen (%.0f .. %.0f of %.0f)" % [cy - ring_r, cy + ring_r, H])
+	check(cy + ring_half <= tag.position.y + 0.5, "…and the ring still stops short of the tag itself (it reaches y %.0f, the tag starts at %.0f)" % [cy + ring_half, tag.position.y])
 	p.end_pack(true)
 	loot._close(false)                                      # the way the panel lets go of the world (it clears WorldState.loot_open, which would block every later pack)
 	loot.queue_free()

@@ -1681,8 +1681,7 @@ func pack_frame_ring_centre() -> Vector2:
 	var plan: Dictionary = pack_frame_plan()
 	if not bool(plan.get("ok", false)):
 		return Vector2.INF
-	var sy: float = (get_viewport().get_canvas_transform() * global_position).y
-	return Vector2(float(plan["ring_x"]), PackFrame.ring_y(sy, PACK_WHEEL.BACKDROP_R, HUD.SCREEN_H))
+	return Vector2(float(plan["ring_x"]), PackFrame.frame_y(PACK_WHEEL.BACKDROP_R, HUD.SCREEN_H))      # the middle of the screen, left of the player
 
 
 ## One frame of the pan: a spring toward the frame while the pack is open, back to rest when it is not (any way out — a stand, a slam, a death — lands in the same place).

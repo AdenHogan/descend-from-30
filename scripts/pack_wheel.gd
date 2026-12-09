@@ -28,7 +28,7 @@ const DRAG_START_PX := 8.0              # a press that moves this far becomes a 
 const HEADROOM_PX := 60.0               # screen px between the kneeling player's origin and the ring's bottom edge (the ring's OLD place, above the head: kept for a body search and a found item sharing the screen)
 const SCREEN_LIMIT := 640.0             # rings are kept on screen (there is no bottom strip to stay clear of)
 const RING_HALF := RING_R + DISC_SEL * 0.5 + 10.0       # the ring's reach on screen (its outermost disc + a margin): what must stay whole on the screen (body_ring.gd pairs by it too)
-const BACKDROP_R := (RING_R + DISC) * 1.05              # the dark disc drawn behind it (Lamp.ring_base): what must not touch the player the ring sits beside (pack_frame.gd)
+const BACKDROP_R := (RING_R + DISC) * 1.05              # the dark disc drawn behind it (Lamp.ring_base): what must not touch the player the ring sits beside, and what PackFrame.ring_y keeps whole on the screen, top and bottom, in every layout
 
 var is_open: bool = false               # the ring is showing (player in the "open" phase)
 var slots: Array = []                   # inventory slot indexes on the ring, in ring order (empties too)
@@ -493,14 +493,14 @@ func _show(p: Node) -> void:
 		# clamped to the screen and clear of the hotbar strip.
 		# (the offset is in SCREEN px — the camera zooms the world, so a world-unit offset would be miles off)
 		var s: Vector2 = get_viewport().get_canvas_transform() * p.global_position + Vector2(0, -(HEADROOM_PX + half))
-		centre = Vector2(clampf(s.x, half, HUD.SCREEN_W - half), clampf(s.y, half, maxf(half, SCREEN_LIMIT - half)))
+		centre = Vector2(clampf(s.x, half, HUD.SCREEN_W - half), PackFrame.ring_y(s.y, BACKDROP_R, HUD.SCREEN_H))      # the dark disc whole on the screen, top and bottom (it was cut off by both)
 		if HUD.body_ring != null and HUD.body_ring.wants_pair():
 			centre.x = float(HUD.body_ring.pair_x(s.x, half)[0])        # searching a body: this ring on the right, the body's on the left (body_ring.gd)
 		if loot_panel() != null:
 			# opened beside a found item (the inventory was full): the tag stands in the world beside its node, and the ring moves along the row to the side of it with room — never over it
 			var lp = loot_panel()
 			centre = lp.ring_centre(half, centre)
-			centre = Vector2(clampf(centre.x, half, HUD.SCREEN_W - half), clampf(centre.y, half, maxf(half, SCREEN_LIMIT - half)))
+			centre = Vector2(clampf(centre.x, half, HUD.SCREEN_W - half), PackFrame.ring_y(centre.y, BACKDROP_R, HUD.SCREEN_H))
 	hover = -1
 	_last_hover = -2
 	_pad_k = -1
