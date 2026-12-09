@@ -19,11 +19,12 @@ const DIR := "res://assets/players/joe_v2/"
 const CELL := 108
 const GAIT_MIN := 0.3                          # the playback limits every gait has (scripts/player.gd _sync_gait_cadence)
 const GAIT_MAX := 1.8
+const POSE_STEP_MAX := 0.05                    # a frame counts for at most this much of a pose's life: a pose asked for on every frame must not lapse because ONE frame was long (a hitch, a first draw of a new strip, a slow capture) - the wall clock did
 
 var main: AnimatedSprite2D
 var feet_y: float = 0.0                        # the overlay's local y at rest: the 108 px cell's bottom edge 1 px over the collision feet (what the procedural rig did)
 var pose: StringName = &""                     # a clip the player script asked for (see `set_pose`); "" = play whatever the template plays
-var _pose_until_msec: int = 0
+var _pose_left: float = 0.0                    # how long (seconds of ENGINE time, see POSE_STEP_MAX) the pose has left before it lapses
 var _pose_scrub: float = -1.0                  # >= 0: show the pose at exactly this fraction of the clip (0..1)
 var _last_want: StringName = &""
 var _was_active: bool = false
@@ -53,6 +54,9 @@ static func joe_frames(walk: String = "", run: String = "", clips: bool = true) 
 		_add_gait(sf, "run", "runs", run)
 	if clips:
 		_add_clips(sf)
+		_add_gait(sf, "walk_side", "walks", "e")                     # the side-profile walk, kept beside the clips as a POSE: the stair pan's climb turns into it on the landing (round 53o)
+		if walk != "":
+			_add_gait(sf, "walk_down_diag", "walks", walk)           # ...and the plain walk's own strip (the front three-quarter view) as a POSE too: the descent's landing turn ends in it, scrubbed, not on the walk's clock (round 53o)
 	return sf
 
 
@@ -116,7 +120,7 @@ static func _add_gait(sf: SpriteFrames, anim: String, group: String, key: String
 func set_pose(name: StringName, ttl: float = 0.2, scrub: float = -1.0) -> void:
 	pose = name
 	_pose_scrub = scrub
-	_pose_until_msec = Time.get_ticks_msec() + int(ttl * 1000.0)
+	_pose_left = ttl
 
 
 ## How long a clip plays through once, in seconds (its frame count over its pace); 0.0 for a clip the overlay does not have.
@@ -227,12 +231,14 @@ func _show_at(anim: StringName, u: float) -> void:
 	frame = clampi(int(floor(clampf(u, 0.0, 1.0) * float(n))), 0, maxi(0, n - 1))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if main == null or not is_instance_valid(main) or main.sprite_frames == null:
 		return
 	mirror_material()                                                                  # (before anything can return: a cut armed while the overlay is hidden still holds when it shows)
-	if pose != &"" and Time.get_ticks_msec() > _pose_until_msec:
-		pose = &""                                                                  # nobody has asked for it lately: the state it belonged to is over
+	if pose != &"":
+		_pose_left -= minf(delta, POSE_STEP_MAX)
+		if _pose_left <= 0.0:
+			pose = &""                                                              # nobody has asked for it lately: the state it belonged to is over
 	var want: StringName = main.animation
 	if pose != &"" and sprite_frames != null and sprite_frames.has_animation(pose):
 		want = pose

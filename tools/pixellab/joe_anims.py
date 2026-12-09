@@ -115,6 +115,17 @@ RECIPES = {
     'crouch_walk': {'how': 'custom', 'dir': 'south-east', 'frames': 8, 'keep_first': False,
                     'text': 'walking in a low crouch with the knees bent, the body lowered and leaning forward, moving carefully with small steps',
                     'note': 'crouch-walk'},
+    # --- round 53o (owner 2026-12-09: "Both, but in the appropriate order for correct work" - the second half: Joe's stairs walks, to fit a sprite animation into the stairs transition). The pan moves him straight up
+    # or straight down the screen along a flight (never sideways), so the two views are the BACK (north: he climbs away from the camera, as `walk_up` already does) and the FRONT (south: he comes down toward it), the two
+    # narrowest drawings of him - a stance the width of his hips, which is what the stairwell's mouth can hold (the post's inner edge is 15 px beside the column he stands on, `StairPan.SPAWN_*_BOTTOM` against
+    # `*_POST_X_*`; whatever is drawn past it is cut, round 53n). The words are the movement only (no stairs, no rail: a
+    # description of a place is drawn into the picture - measured on the search clips), and each asks for the knee lift / the drop that makes a flight read as a flight and not a floor walk.
+    'stairs_up':   {'how': 'custom', 'dir': 'north', 'frames': 8, 'keep_first': False, 'seed': 1,
+                    'text': 'climbing, lifting each knee high and stepping up with every stride, the whole body rising a little with each step, the arms swinging gently, steady and unhurried',
+                    'note': 'going UP a flight, back view: the knee lifted and the foot placed higher with each stride (played scrubbed by the height climbed)'},
+    'stairs_down': {'how': 'custom', 'dir': 'south', 'frames': 8, 'keep_first': False, 'seed': 1,
+                    'text': 'stepping down carefully, lowering one foot down ahead of the body and bending the knee to take each drop, the body sinking a little with every step, the arms held slightly out for balance',
+                    'note': 'going DOWN a flight, front view: a careful drop onto each step (played scrubbed by the height descended)'},
 }
 
 DESCRIPTION_NOTE = 'the stored character keeps its own look: no description is sent'

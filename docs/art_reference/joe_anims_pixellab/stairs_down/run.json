@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "02681045-ba62-43b8-8ff5-b9b145bc063b",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south"
+  ],
+  "seed": 1,
+  "action_description": "stepping down carefully, lowering one foot down ahead of the body and bending the knee to take each drop, the body sinking a little with every step, the arms held slightly out for balance",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "b253e97f-20d7-4340-90bd-4bd0f09f38dc"
+}

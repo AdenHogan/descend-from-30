@@ -7,9 +7,13 @@ var failures: int = 0
 var _clips_n: int = 0                      # how many clips assets/players/joe_v2/clips.json has (the overlay carries them all beside the idle, the walk and the run)
 
 # Joe's clips (owner 2026-12-07), by the name the overlay plays them under: a template animation's own name, or a POSE the player script asks for. The list is the contract: clips.json must have exactly these.
-const CLIP_KEYS := ["walk_up", "walk_up_diag", "grab", "grab_up", "dying_idle", "dying_walk", "crouch_down", "crouch_idle", "crouch_grab", "crouch_grab_up", "pack_kneel", "pack_open", "crouch_walk", "hurt", "death"]
+const CLIP_KEYS := ["walk_up", "walk_up_diag", "stairs_up", "stairs_down", "grab", "grab_up", "dying_idle", "dying_walk", "crouch_down", "crouch_idle", "crouch_grab", "crouch_grab_up", "pack_kneel", "pack_open", "crouch_walk", "hurt", "death"]
 # the ones drawn upright (or walking), whose upper body is centred on the hip column so the flip turns him about himself; the kneeling, crouched and falling ones lean away from it by design
-const UPRIGHT_CLIPS := ["walk_up", "walk_up_diag", "grab", "dying_idle", "dying_walk", "crouch_walk"]
+const UPRIGHT_CLIPS := ["walk_up", "walk_up_diag", "stairs_up", "stairs_down", "grab", "dying_idle", "dying_walk", "crouch_walk"]
+# Round 53o: the stair pan's two LANDING TURNS show strips that are not clips - walk.json's side-profile walk under the name `walk_side` (the climb's second stretch, the descent's first) and the plain walk's own strip under
+# `walk_down_diag` (the descent's last) - kept on the overlay beside the clips, asked for by name and scrubbed by the body (docs/Y_PLANES.md "A stairs clip"). `walk_side` rides on every overlay that has the clips;
+# `walk_down_diag` only when a walk strip exists (it IS that walk). They are the ONLY animations an overlay may carry beyond the idle, the gaits and the clips.
+const TURN_POSES := ["walk_side", "walk_down_diag"]
 
 
 func check(cond: bool, label: String) -> void:
@@ -42,7 +46,7 @@ func _ready() -> void:
 		check(tex is AtlasTexture and String((tex as AtlasTexture).atlas.resource_path).ends_with("joe_v2/idle.png"), "...cut from assets/players/joe_v2/idle.png")
 		check(is_equal_approx(sf.get_frame_duration("idle", 3), 0.4) and is_equal_approx(sf.get_frame_duration("idle", 0), 1.0), "the blink frame is short")
 		check(PlayerRig.joe_walk == "se2" and PlayerRig.joe_run == "se", "the defaults are the stored-character SE walk (se2) and SE run (se): Joe walks and runs in them as the game starts")
-		check(sf.has_animation("idle") and sf.has_animation("walk") and sf.has_animation("run") and sf.get_animation_names().size() == 3 + _clips_n, "the idle, the walk, the run and Joe's %d clips are hand-drawn (nothing else)" % _clips_n)
+		check(sf.has_animation("idle") and sf.has_animation("walk") and sf.has_animation("run") and sf.get_animation_names().size() == 3 + _clips_n + TURN_POSES.size(), "the idle, the walk, the run, Joe's %d clips and the stair pan's %d turn poses are hand-drawn (nothing else)" % [_clips_n, TURN_POSES.size()])
 		# idle: overlay shows, template hidden
 		spr.play("idle")
 		ov._process(0.0)
@@ -118,7 +122,8 @@ func _test_pixellab_gaits(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOver
 		var wf := ov.sprite_frames
 		check(wf.has_animation("idle") and wf.has_animation(anim) and wf.get_frame_count(anim) == n and wf.get_animation_loop(anim) and is_equal_approx(wf.get_animation_speed(anim), float(entry["fps"])),
 				"%s the idle is kept and a looping %d-frame %s is added at its own pace" % [tag, n, anim])
-		check(wf.get_animation_names().size() == 2 + _clips_n, "%s ...and nothing else but Joe's clips (the other of walk / run is the template's)" % tag)
+		var turn_n: int = TURN_POSES.size() if anim == "walk" else 1               # (`walk_down_diag` IS the walk's strip: a run on its own has no walk to make it from)
+		check(wf.get_animation_names().size() == 2 + _clips_n + turn_n, "%s ...and nothing else but Joe's clips and the stair pan's turn poses (%d; the other of walk / run is the template's)" % [tag, turn_n])
 		var tex := wf.get_frame_texture(anim, 0)
 		check(tex is AtlasTexture and String((tex as AtlasTexture).atlas.resource_path).ends_with("joe_v2/" + String(entry["file"])), "%s ...cut from %s" % [tag, entry["file"]])
 		var img: Image = (tex as AtlasTexture).atlas.get_image()
@@ -190,9 +195,9 @@ func _test_pixellab_gaits(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOver
 				check(not ov.visible and is_equal_approx(spr.self_modulate.a, 1.0), "%s %s is still the template's pose" % [tag, tmpl])
 		player.velocity = Vector2.ZERO
 	# BOTH at once (the defaults), and the ways back
-	check(HandDrawnOverlay.set_gait(player, "se2", "se") and ov.sprite_frames.has_animation("walk") and ov.sprite_frames.has_animation("run") and ov.sprite_frames.get_animation_names().size() == 3 + _clips_n, "set_gait(se2, se): idle, walk and run (and the clips)")
+	check(HandDrawnOverlay.set_gait(player, "se2", "se") and ov.sprite_frames.has_animation("walk") and ov.sprite_frames.has_animation("run") and ov.sprite_frames.get_animation_names().size() == 3 + _clips_n + TURN_POSES.size(), "set_gait(se2, se): idle, walk and run (and the clips and the stair pan's turn poses)")
 	check(HandDrawnOverlay.set_walk(player, "se") and ov.sprite_frames.has_animation("run"), "set_walk changes the walk and keeps the run PlayerRig.joe_run names")
-	check(HandDrawnOverlay.set_gait(player, "nonsense", "nonsense") and ov.sprite_frames.get_animation_names().size() == 1 + _clips_n, "a strip the art does not have adds nothing: the template walks and runs")
+	check(HandDrawnOverlay.set_gait(player, "nonsense", "nonsense") and ov.sprite_frames.get_animation_names().size() == 1 + _clips_n + 1, "a strip the art does not have adds nothing: the template walks and runs (the idle, the clips and the side-profile turn pose `walk_side`, which is not a gait, are all that is left)")
 	check(HandDrawnOverlay.set_gait(player, "", "") and not ov.sprite_frames.has_animation("walk") and not ov.sprite_frames.has_animation("run"), "set_gait('', '') goes back to the template's walk and run")
 	spr.play("walk")
 	ov._process(0.0)
@@ -212,7 +217,7 @@ func _test_pixellab_gaits(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOver
 	var back := _make_player()
 	PlayerRig.apply(back, back.get_node("AnimatedSprite2D"), "blond_man")
 	var bo: HandDrawnOverlay = back.get_node_or_null("HandDrawnOverlay")
-	check(bo != null and bo.sprite_frames.get_animation_names().size() == 1 + _clips_n, "the one-line way back for the gaits (joe_walk = '', joe_run = ''): a fresh Joe has only the hand-drawn idle and his clips")
+	check(bo != null and bo.sprite_frames.get_animation_names().size() == 1 + _clips_n + 1 and bo.sprite_frames.has_animation("walk_side") and not bo.sprite_frames.has_animation("walk_down_diag"), "the one-line way back for the gaits (joe_walk = '', joe_run = ''): a fresh Joe has only the hand-drawn idle, his clips and the side-profile turn pose (the front three-quarter one IS the walk, and there is none)")
 	back.free()
 	PlayerRig.joe_walk = "se2"
 	PlayerRig.joe_run = "se"
@@ -278,9 +283,15 @@ func _test_clips(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOverlay) -> v
 	var sf := ov.sprite_frames
 	var stray: Array = []
 	for a in sf.get_animation_names():
-		if not (String(a) in ["idle", "walk", "run"]) and not clips.has(String(a)):
+		if not (String(a) in ["idle", "walk", "run"]) and not clips.has(String(a)) and not (String(a) in TURN_POSES):
 			stray.append(String(a))
-	check(stray.is_empty(), "the overlay carries the idle, the walk, the run and the clips - nothing else (%s)" % ", ".join(PackedStringArray(stray)))
+	check(stray.is_empty(), "the overlay carries the idle, the walk, the run, the clips and the stair pan's turn poses - nothing else (%s)" % ", ".join(PackedStringArray(stray)))
+	# (read off a freshly built set of frames, not the live overlay: the checks before this one left it on whatever gait they last switched to)
+	var df: SpriteFrames = HandDrawnOverlay.joe_frames("se2", "se", true)
+	check(df.has_animation("walk_side") and df.get_frame_count("walk_side") == 9 and df.has_animation("walk_down_diag") and df.has_animation("walk") and df.get_frame_count("walk_down_diag") == df.get_frame_count("walk"),
+			"...and the two turn poses ARE there (the landing turns ask for them by name): `walk_side` the 9-frame side-profile walk, `walk_down_diag` the walk's own %d frames" % df.get_frame_count("walk"))
+	var nf: SpriteFrames = HandDrawnOverlay.joe_frames("", "", false)
+	check(not nf.has_animation("walk_side") and not nf.has_animation("walk_down_diag") and nf.get_animation_names().size() == 1, "...and with the clips off (the one-line way back) there are none: the idle alone")
 	for k in CLIP_KEYS:
 		if not clips.has(k):
 			continue
@@ -559,16 +570,16 @@ func _test_pose_wiring() -> void:
 	var s := _make_player()
 	PlayerRig.apply(s, s.get_node("AnimatedSprite2D"), "blond_man")
 	var so: HandDrawnOverlay = s.get_node_or_null("HandDrawnOverlay")
-	check(PlayerRig.set_pose(s.get_node("AnimatedSprite2D"), "walk_up", 3.0) and so.pose == &"walk_up" and PlayerRig.set_pose(s, "") and so.pose == &"", "PlayerRig.set_pose (what the stair pan uses for a flight up) reaches the overlay from the sprite or from the player, and clears it")
-	check(not PlayerRig.set_pose(null, "walk_up"), "...and says so when there is nothing to ask")
+	check(PlayerRig.set_pose(s.get_node("AnimatedSprite2D"), "stairs_up", 3.0) and so.pose == &"stairs_up" and PlayerRig.set_pose(s, "") and so.pose == &"", "PlayerRig.set_pose (what the stair pan uses for a flight) reaches the overlay from the sprite or from the player, and clears it")
+	check(not PlayerRig.set_pose(null, "stairs_up"), "...and says so when there is nothing to ask")
 	var sspr: AnimatedSprite2D = s.get_node("AnimatedSprite2D")
 	StairPan._play_walk(sspr, 0.0, "up")
-	check(so.pose == &"walk_up", "the stair pan's flight UP the stairs is drawn in Joe's back view")
+	check(so.pose == &"stairs_up", "the stair pan's flight UP the stairs is drawn in Joe's back view (his stairs clip, round 53o; it was `walk_up`)")
 	StairPan._play_walk(sspr, 5.0, "")
 	check(so.pose == &"", "...the walk across the landing is the ordinary walk (flat to the floor line)")
 	StairPan._play_walk(sspr, 0.0, "up")
 	StairPan._play_walk(sspr, 0.0, "down")
-	check(so.pose == &"", "...and so is the flight DOWN")
+	check(so.pose == &"stairs_down", "...and the flight DOWN in his front view (his stairs clip; the descent's flights used the ordinary walk until round 53o)")
 	StairPan._play_walk(sspr, 0.0, "up")
 	StairPan._play_idle(sspr)
 	check(so.pose == &"" and sspr.animation == "idle", "...and the pose is let go when the pan stands him still")

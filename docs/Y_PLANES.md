@@ -268,13 +268,26 @@ flash of the whole figure). The main sprite stays the source of truth (`GroundSh
 NEW system that cuts or tints the body with a material sets it on the player's own sprite and calls `PlayerRig.sync_material`.
 The numbers in the table above still fit Joe (108 px cell, feet on its bottom row, the head 50-54 px above the origin
 against `SHRED_TOP` 52): a figure whose head leaves `SHRED_TOP` / `SHRED_BOTTOM` is a re-measure.
-**A stairs clip** (the owner's plan: a sprite animation for traversing stairs) is one more clip name in
-`assets/players/joe_v2/clips.json`, asked for the way the climb's back view is (`StairPan._play_walk` ->
-`PlayerRig.set_pose(sprite, "walk_up", 3.0)`): it is cut by the slice with no other change, because the cut is on the overlay
-itself. What it replaces is `_play_walk` and the per-step body motion (`_stagger_y`, `STEP_HEIGHT` 16 px, documented in the code as "a
-stand-in until the real stair animation exists"); what it keeps is the slice's lines (`DOWN_SHRED_FOOT`, `SHRED_TOP`,
-`UP_SHAFT_TOP`...) and the feet-on-the-bottom-row rule. Locked by `tests/stair_transition_test.gd` (a real descent, ascent, banister
-jump and balcony drop with Joe: on every armed frame the drawn figure wears the very material the sprite does).
+**A stairs clip (round 53o - BUILT: Joe's back view climbs, his front view descends, and the climb's landing walk turns).** A clip is one more name in `assets/players/joe_v2/clips.json`, asked for through
+`PlayerRig.set_pose(sprite, name, ttl, scrub)`; it is cut by the slice with no other change, because the cut is on the overlay itself. **The strip is the BODY'S, not a clock's:** the pan asks the overlay
+for an EXACT FRACTION of the strip. `StairPan._stagger_y` runs a method tweener beside every move (a parallel tweener inside the flight's OWN tween, stepped after the move: a tween of its own outlived the flight
+once and re-armed the pose after the idle that cleared it) that calls `_scrub_stairs_pose`, which sets the facing and then asks for `stairs_cycle(y, from, to, steps, cycle_steps)`. The two strips differ and are
+MEASURED, not assumed: `stairs_up` (back view) alternates its feet, so one pass is TWO steps (`STAIRS_UP_CYCLE_STEPS`, a foot down on every step); `stairs_down` (front view) is ONE foot's step (the left knee goes up and
+down, the right foot only shuffles), so one pass is ONE step (`STAIRS_DOWN_CYCLE_STEPS`) and the figure is MIRRORED on every other step (`STAIRS_DOWN_MIRROR`, `stairs_mirrored`: the step in hand is odd) so the other
+foot leads; the facing he came in with is put back when the flight ends. A body within 0.01 of a step is snapped onto it (`stairs_steps_done`: float noise would draw the frame before the one it rests on).
+`StairPan.last_flight` records {serial, pose, from_y, to_y, steps} of the flight that last drove the figure, so a test reads the steps the body really took. **The flights that ask:** the descent's two (front view),
+the climb's two (back view) and its last step down (front view); the banister vault and the balcony drop ask for none. **The landing turns - the climb's and, its inverse, the descent's.** **The climb's** (the owner, 2026-12-09: "the sprite should move to either NW or NE
+rotation then E or W rotation depending on which stairwell ... a relatively quick animation"): beat 2's walk is his back three-quarter view (the clips' `walk_up_diag`, NE, mirrored to NW at the left end) for the first
+`UP_TURN_DIAG_SHARE` (30 %, about 0.12 s) of the walk and his side view (walk.json's own "e" strip, kept on the overlay as the pose `walk_side`; W at the left end) for the rest, each scrubbed by the body's x along
+the walk (`turn_progress` / `turn_pose` / `turn_scrub`, `_scrub_turn_pose`; the dials `UP_TURN_DIAG_SHARE` / `_DIAG_SPAN` / `_SIDE_SPAN`), then he goes up behind the wall as before; none of it is new art. **The descent's is its
+inverse** (the owner, 2026-12-09: "when going down stairs, I believe we should have the inverse to up, so it needs to be the S rotation, not SE or SW when coming directly down"): both flights are his front view (S), and the
+walk across the landing - out from behind the post, into the mouth - is his SIDE view (walk.json's "e", `walk_side`: W at a right-end stairwell, E at a left-end one) for the first 70 % of it and his front
+three-quarter view (SW / SE: the plain walk's own strip, kept on the overlay as the pose `walk_down_diag`) for the last 30 % (`DOWN_TURN_DIAG_SHARE`), which hands on to the second flight. Its own dials, split from the climb's
+(`DOWN_TURN_*`: a change to one never moves the other; `down_turn_pose` / `down_turn_scrub`, the same `_scrub_turn_pose` with its `down` flag): `DOWN_TURN_SIDE_SPAN` 0.50 of the side strip (about a step of its loop) and `DOWN_TURN_DIAG_SPAN`
+0.18 of the three-quarter strip's 8 frames (its first two). Each span is the GROUND its stretch covers over its strip's loop (walk.json's design speed x its length: 52.5 px for the side strip, 66.5 for the plain walk), so the
+feet do not slide; the test derives that relation from the files rather than pinning the numbers. None of it is new art and none of it spent a generation. The overlay counts a pose's life in ENGINE time (`HandDrawnOverlay.POSE_STEP_MAX`): counted in wall-clock time, a slow frame (a first draw, a capture's PNG save) dropped the pose and flashed
+the plain front-view walk for one frame at the turn's stage boundaries. What the clips keep from the stand-in: the slice's lines (`DOWN_SHRED_FOOT`, `SHRED_TOP`, `UP_OPENING_TOP`...), the post's limit and the
+feet-on-the-bottom-row rule (the cells are 108 px with the feet on row 107). Locked by `tests/stair_transition_test.gd` (pure math, the overlay's strips, a flight's own tween, and real crossings at both ends).
 
 **THE CEILING ON ARRIVAL (round 53m; the owner marked a screenshot of the descent: "the head should be cut off and not in front, when moving down then the full correct head comes into view").**
 Descending, the player comes down out of the floor above into the floor below's UP opening (`StairPan._descend` beats 3-4). At the landing turn his head is ABOVE that opening's top edge (the figure's

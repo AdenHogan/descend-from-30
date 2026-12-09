@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "221aa425-61be-49ea-8592-f849c023f152",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "north"
+  ],
+  "seed": 1,
+  "action_description": "climbing, lifting each knee high and stepping up with every stride, the whole body rising a little with each step, the arms swinging gently, steady and unhurried",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "e87ecead-8fdf-4c87-a5ca-87032648823a"
+}

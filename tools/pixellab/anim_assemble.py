@@ -50,6 +50,14 @@ CLIPS = {
                      'what': 'moving UP, straight (away from the camera): toward a door, a balcony, a set-back piece'},
     'walk_up_diag': {'src': 'walk_ne', 'frames': list(range(8)), 'loop': True, 'fps': 12.0, 'drive': 'own', 'pin': False, 'anchor': 'settle',
                      'what': 'moving UP and to the right (the engine flips it for the left): the diagonal step toward a door, a flight of stairs'},
+    # round 53o (owner 2026-12-09: Joe's stairs walks): the flight of the stair pan, straight up and straight down the screen. `drive: scrub` = the stair pan hands the overlay the exact fraction of the strip for the
+    # height climbed, so the feet land on the steps whatever the pace of the pan. MEASURED off the strips: the back view alternates its feet (one pass = TWO steps, `StairPan.STAIRS_UP_CYCLE_STEPS`); the front view is ONE
+    # foot's step (the left knee goes up and down, the right foot only shuffles: one pass = ONE step, `STAIRS_DOWN_CYCLE_STEPS`), so the pan mirrors it on every other step (`STAIRS_DOWN_MIRROR`) and the other foot leads.
+    # Frame 0 of a take is the stored character's own still, so a loop is its frames 1-8.
+    'stairs_up':    {'src': 'stairs_up', 'frames': list(range(1, 9)), 'loop': True, 'fps': 12.0, 'drive': 'scrub', 'pin': False, 'anchor': 'settle',
+                     'what': 'going UP a flight, back view: the knee lifted and the foot placed higher with each stride (scrubbed by the height climbed, a pass of the strip per TWO steps)'},
+    'stairs_down':  {'src': 'stairs_down', 'frames': list(range(1, 9)), 'loop': True, 'fps': 12.0, 'drive': 'scrub', 'pin': False, 'anchor': 'settle',
+                     'what': 'going DOWN a flight, front view: a careful drop onto each step (scrubbed by the height descended, a pass of the strip per step, mirrored on every other step)'},
     'grab':         {'src': 'search', 'frames': list(range(1, 9)), 'loop': True, 'fps': 10.0, 'drive': 'own', 'pin': True, 'anchor': 'settle',
                      'what': 'searching a shelf or a drawer, standing: the hand reaches in and out'},
     'dying_idle':   {'src': 'dying_idle', 'frames': list(range(1, 9)), 'loop': True, 'fps': 6.0, 'drive': 'own', 'pin': True, 'anchor': 'settle',

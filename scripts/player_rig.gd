@@ -126,12 +126,13 @@ static func overlay_of(node: Node) -> Node:
 	return o
 
 
-## Ask the hand-drawn overlay beside `node` (the player, or the player's own sprite) for a pose from outside the player script (the stair pan owns the body for a flight); "" clears it. False when there is no overlay.
-static func set_pose(node: Node, name: String, ttl: float = 0.5) -> bool:
+## Ask the hand-drawn overlay beside `node` (the player, or the player's own sprite) for a pose from outside the player script (the stair pan owns the body for a flight); "" clears it. `scrub` >= 0 shows the clip at
+## exactly that fraction of its length, paused (the stairs' clips, scrubbed by the height climbed - round 53o); the default plays it on its own clock. False when there is no overlay.
+static func set_pose(node: Node, name: String, ttl: float = 0.5, scrub: float = -1.0) -> bool:
 	var o = overlay_of(node)
 	if o == null:
 		return false
-	o.set_pose(StringName(name), ttl)
+	o.set_pose(StringName(name), ttl, scrub)
 	return true
 
 

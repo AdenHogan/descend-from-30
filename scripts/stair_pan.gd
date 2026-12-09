@@ -40,6 +40,41 @@ const TURN_TIME := 0.40      # crossing the landing between flights (horizontal 
 const STEP_HEIGHT := 16.0          # one tile per step
 const STEP_TIME := 0.13            # seconds per step
 const STEP_MOVE_FRACTION := 0.6    # of each step spent moving; the rest is the beat between
+# JOE'S OWN STAIRS CLIPS (round 53o; owner: "fit a sprite animation in there for traversing stairs", then "generate Joe's stairs walks"). Pixel Lab drew him going UP a flight in his back view and DOWN one
+# in his front view (assets/players/joe_v2/clip_stairs_up.png / clip_stairs_down.png, 8 frames each). The pan moves the body in discrete steps (`_stagger_y`), so the clips are not played on a clock: the
+# overlay is handed the exact fraction of the strip the body has reached (`stairs_cycle`) and his feet land on the steps however fast the pan goes (changing STEP_TIME cannot put them out of step).
+# How many steps a pass of a strip is, is a fact of how it was DRAWN (measured off the strips, foot lift per frame): the back view alternates a right foot (frames 0-4, 16 px at most) and a left one (5-7), so
+# a pass is TWO steps; the front view is ONE step - the left knee goes up 21 px and down, the right foot only shuffles 5 px - so a pass is one, and a descent mirrors every other step so the other foot leads.
+# Another character has no overlay: `PlayerRig.set_pose` finds none and the template's own stairs animation plays as it did.
+const STAIRS_UP_CYCLE_STEPS := 2.0     # one pass of the back view's strip per this many steps
+const STAIRS_DOWN_CYCLE_STEPS := 1.0   # ...and of the front view's
+const STAIRS_DOWN_MIRROR := true       # the front view is mirrored on every other step of a flight (the strip is one foot's step: the other foot leads the next)
+const STAIRS_POSE_TTL := 0.25          # how long the overlay keeps a stairs pose nobody has asked for again (the flight asks on every frame of a move)
+const STAIRS_UP_POSE := "stairs_up"
+const STAIRS_DOWN_POSE := "stairs_down"
+# THE CLIMB'S LANDING TURN (round 53o; owner: "when going up stairs, we have the N rotation which is good, now when on the turn, the sprite should move to either NW or NE rotation then E or W rotation depending on which
+# stairwell. This needs to be a relatively quick animation as player then in E or W rotation moves in the correct way to then clip behind and continue the animation transition for the next level up"). The back view climbs the
+# flight; on the landing he turns - his back three-quarter view (NE; the sprite's flip makes it NW) for the first UP_TURN_DIAG_SHARE of the walk across it, then his side view (E / W) for the rest, which carries him behind the
+# wall (the post's cut) to where the next flight begins in his back view again. Both are scrubbed by how far along the walk the body is (the walk's own tween moves the body, the same tween asks for the pose), and the
+# spans say how much of each strip that stretch shows: the strips' own strides are what the distance is matched to (the side view's loop is ~52 px of ground, two steps; the landing is ~39 px).
+# Ascent only (UP_*): the descent has its own turn (DOWN_TURN_*, below), and changing one must never move the other.
+const UP_TURN_DIAG_POSE := "walk_up_diag"
+const UP_TURN_SIDE_POSE := "walk_side"
+const UP_TURN_DIAG_SHARE := 0.30       # of the landing walk, how much is spent in the back three-quarter view before the side view takes over
+const UP_TURN_DIAG_SPAN := 0.25        # ...and how much of the three-quarter strip that stretch plays through (0..1; 0.25 = its first two frames of eight)
+const UP_TURN_SIDE_SPAN := 0.50        # ...and of the side strip, over the rest of the walk (0.5 = its first four frames of nine: a step)
+const UP_TURN_POSE_TTL := 0.25         # how long the overlay keeps a turn pose nobody has asked for again (the walk asks on every frame)
+# THE DESCENT'S LANDING TURN (round 53o; owner: "When going down stairs, I believe we should have the inverse to up, so it needs to be the S rotation, not SE or SW when coming directly down"). The inverse of the climb's, in time:
+# the flights are his front view (S); on the landing he comes out from behind the stairwell's post walking in his SIDE view (W / E) for the first part of the walk across it, turns into his front three-quarter view (SW / SE: the
+# plain walk's own strip, kept on the overlay as a pose) for the last DOWN_TURN_DIAG_SHARE of it, and the flight below takes him down in his front view again. Scrubbed by the body's x along the walk, exactly like the climb's turn.
+# Descent only (DOWN_*): split from the climb's constants on purpose (CLAUDE.md: one constant read by two features is two constants) - the strips differ (the front three-quarter walk is a 12 fps strip of eight frames, its loop
+# ~66 px of ground; the side walk's 52), so the spans do too.
+const DOWN_TURN_SIDE_POSE := "walk_side"
+const DOWN_TURN_DIAG_POSE := "walk_down_diag"
+const DOWN_TURN_DIAG_SHARE := 0.30     # of the landing walk, how much AT ITS END is spent in the front three-quarter view (the side view has the rest, from the start)
+const DOWN_TURN_SIDE_SPAN := 0.50      # how much of the side strip the first stretch plays through (0..1; 0.5 = its first four frames of nine: a step)
+const DOWN_TURN_DIAG_SPAN := 0.18      # ...and of the front three-quarter strip the last (0.18 = its first two frames of eight: the stretch is ~12 px of a loop of ~66)
+const DOWN_TURN_POSE_TTL := 0.25       # how long the overlay keeps a turn pose nobody has asked for again (the walk asks on every frame)
 # ===========================================================================
 # PER-DIRECTION GEOMETRY. Down and up are MIRRORED IN DESIGN but SEPARATE IN
 # CODE, on purpose.
@@ -475,7 +510,7 @@ func _descend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vecto
 		shrink.tween_property(sprite, "scale", base_scale * DOWN_DEPTH_SCALE,
 			_climb_time(absf(turn_y - player.global_position.y))) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	var flight1 := _stagger_y(player, player.global_position.y, turn_y)
+	var flight1 := _stagger_y(player, player.global_position.y, turn_y, sprite, STAIRS_DOWN_POSE)
 	await flight1.finished
 	if not is_instance_valid(player) or not is_instance_valid(pan_cam):
 		return
@@ -486,7 +521,10 @@ func _descend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vecto
 	# They must be seen WALKING into frame along the staircase, not simply
 	# appearing there — that is what sells "came down the stairs and rounded the
 	# bend". Linear, at walking pace, with the walk cycle actually playing.
-	_play_walk(sprite, turn_x - player.global_position.x)
+	#     Round 53o (owner: "the inverse to up"): the walk is his side view (W / E) as he comes out from behind the post, then his front three-quarter view (SW / SE) - see DOWN_TURN_*; the walk's own tween below
+	#     asks the overlay for each, and the first ask is made here so no frame of the plain walk shows before it.
+	_play_walk(sprite, turn_x - player.global_position.x, "turn_down")
+	var turn_from_x: float = player.global_position.x
 	var cross_time: float = maxf(_climb_time(absf(turn_x - player.global_position.x)), TURN_TIME)
 	# THE CEILING (round 53m). The sweep below shows the head first, and at the turn that head is ABOVE the floor below's opening (the figure's top is 16 px over the
 	# lintel): it must be cut there, behind the wall and the slab, and come into view only as the steps carry it down (owner: the full head comes into view when moving down).
@@ -504,6 +542,8 @@ func _descend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vecto
 	var leg2 := create_tween().set_parallel(true)
 	leg2.tween_property(player, "global_position:x", turn_x, cross_time) \
 		.set_trans(Tween.TRANS_LINEAR)
+	if sprite != null:
+		leg2.tween_method(_scrub_turn_pose.bind(sprite, player, turn_from_x, turn_x, true), 0.0, 1.0, cross_time)     # (after the move: it reads the body where the move just put it)
 	if _shred_mat != null:
 		leg2.tween_property(_shred_mat, "shader_parameter/cut_y",
 			player.global_position.y + DOWN_SHRED_FOOT + 90.0, cross_time)
@@ -520,7 +560,7 @@ func _descend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vecto
 
 	# (4) The last visible steps down the lower flight to the arrival spot - the head coming into view under the ceiling as they go.
 	_play_walk(sprite, 0.0, "down")
-	var flight2 := _stagger_y(player, player.global_position.y, dest_y)
+	var flight2 := _stagger_y(player, player.global_position.y, dest_y, sprite, STAIRS_DOWN_POSE)
 	await flight2.finished
 	if sprite != null and is_instance_valid(sprite):
 		_clear_shred(sprite)
@@ -695,7 +735,7 @@ func _ascend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector
 	_clear_shred(sprite)
 	_to_ceiling_clip(sprite, UP_OPENING_TOP, post)
 	_play_walk(sprite, 0.0, "up")
-	var flight1 := _stagger_y(player, stand_y, turn_y)
+	var flight1 := _stagger_y(player, stand_y, turn_y, sprite, STAIRS_UP_POSE)
 	await flight1.finished
 	if not is_instance_valid(player) or not is_instance_valid(pan_cam):
 		return
@@ -707,7 +747,11 @@ func _ascend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector
 	#     (nothing clipped, fully visible on the blue line) and sweeping it DOWN
 	#     past their feet eats the body head first, until they are wholly behind
 	#     the scene by the end of the walk. Beat (3) then carries them up, hidden.
-	_play_walk(sprite, turn_x - player.global_position.x)
+	#     Round 53o: the walk is his back three-quarter view (NE / NW), then his side view (E / W) - see UP_TURN_*;
+	#     the walk's own tween below asks the overlay for each, and the first ask is made here so no frame of
+	#     the plain walk (the 3/4 front view) shows before it.
+	_play_walk(sprite, turn_x - player.global_position.x, "turn")
+	var turn_from_x: float = player.global_position.x
 	# The player is sliding out of view up the stairs now — let the floor's enemy
 	# sound recede with them, instead of cutting off hard when it frees on arrival.
 	_fade_enemy_sfx(AUDIO_FADE_DB, AUDIO_FADE_OUT)
@@ -721,6 +765,8 @@ func _ascend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector
 	var leg2 := create_tween().set_parallel(true)
 	leg2.tween_property(player, "global_position:x", turn_x, cross_est) \
 		.set_trans(Tween.TRANS_LINEAR)
+	if sprite != null:
+		leg2.tween_method(_scrub_turn_pose.bind(sprite, player, turn_from_x, turn_x), 0.0, 1.0, cross_est)     # (after the move: it reads the body where the move just put it)
 	if _shred_mat != null:
 		leg2.tween_property(_shred_mat, "shader_parameter/cut_y",
 			player.global_position.y + SHRED_BOTTOM, cross_est)
@@ -746,7 +792,7 @@ func _ascend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector
 		grow.tween_property(sprite, "scale", base_scale,
 			_climb_time(absf(line_center - player.global_position.y))) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	var flight2 := _stagger_y(player, player.global_position.y, line_center)
+	var flight2 := _stagger_y(player, player.global_position.y, line_center, sprite, STAIRS_UP_POSE)
 	await flight2.finished
 	if not is_instance_valid(player):
 		return
@@ -763,7 +809,7 @@ func _ascend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector
 		var reveal := create_tween()
 		reveal.tween_property(_shred_mat, "shader_parameter/cut_y",
 			dest_y + SHRED_BOTTOM + 60.0, arrive_t)
-	var flight3 := _stagger_y(player, line_center, dest_y)
+	var flight3 := _stagger_y(player, line_center, dest_y, sprite, STAIRS_DOWN_POSE)
 	await flight3.finished
 	if sprite != null and is_instance_valid(sprite):
 		_clear_shred(sprite)
@@ -789,9 +835,12 @@ func _play_walk(sprite: Node, dir: float, mode: String = "") -> void:
 	if sprite == null or not is_instance_valid(sprite):
 		return
 	sprite.flip_h = dir < 0.0
-	# `mode` "up" / "down": the climb or the descent of a flight has its own legs (knees lifted / careful steps), else the walk
+	# `mode` "up" / "down": the climb or the descent of a flight has its own legs (knees lifted / careful steps), else the walk ("turn": the climb's landing walk, which has no template animation of its own: the walk)
 	sprite.play(PlayerRig.stairs_anim(sprite, mode) if mode != "" else "walk")
-	PlayerRig.set_pose(sprite, "walk_up" if mode == "up" else "", 3.0)           # Joe climbs a flight in his back view (owner: the stairwell is an N / NE move); the descent and the walks along the floor play as they did
+	# Joe's flight clips (round 53o): his back view going up, his front view going down - held at frame 0 until the flight's driver (`_stagger_y`) scrubs them with the body; the climb's landing walk starts in his back
+	# three-quarter view and its own driver (`_scrub_turn_pose`) carries it on; the walks along the floor (mode "") clear the pose and play as they did
+	var pose: String = stairs_pose(mode)
+	PlayerRig.set_pose(sprite, pose, 3.0, 0.0 if pose != "" else -1.0)
 
 
 func _play_idle(sprite: Node) -> void:
@@ -800,6 +849,9 @@ func _play_idle(sprite: Node) -> void:
 		PlayerRig.set_pose(sprite, "")
 
 
+## The last flight that scrubbed Joe's drawing with the body: {serial, pose, from_y, to_y, steps} (empty before the first). Where its steps are, so the stair-transition test can check the strip and
+## the facing against the steps the body REALLY took, frame by frame, from its height alone - a count of the rests it happened to see would break on any long frame.
+var last_flight: Dictionary = {}
 var _shred_mat: ShaderMaterial = null
 var _shred_saved: Material = null
 var _ceil_mat: ShaderMaterial = null   # the ceiling-only clip (see _to_ceiling_clip)
@@ -891,21 +943,150 @@ func _step_count(distance: float) -> int:
 	return maxi(int(round(absf(distance) / STEP_HEIGHT)), 1)
 
 
-func _stagger_y(node: Node2D, from_y: float, to_y: float) -> Tween:
+func _stagger_y(node: Node2D, from_y: float, to_y: float, sprite: Node = null, pose: String = "") -> Tween:
 	# Climb in discrete steps instead of gliding: a short move, then a beat of
-	# stillness, repeated — footfalls on stairs. A stand-in until the real stair
-	# animation exists.
+	# stillness, repeated — footfalls on stairs. With `sprite` and `pose` (Joe's
+	# stairs clips, round 53o) the figure's own drawing is scrubbed with the body
+	# for every move of the flight, so each step is a foot landing. The scrub runs
+	# INSIDE this tween (a method tweener beside each move, after it, so it reads the
+	# body where the move just put it): a second tween of its own could outlive the
+	# flight by a frame and ask for the pose again after the walk / idle that follows
+	# had cleared it.
 	var tw := create_tween()
 	var steps := _step_count(to_y - from_y)
 	var dy: float = (to_y - from_y) / float(steps)
 	var move_t: float = STEP_TIME * STEP_MOVE_FRACTION
 	var hold_t: float = STEP_TIME - move_t
+	var drive: bool = pose != "" and sprite != null
+	if drive:
+		last_flight = {"serial": int(last_flight.get("serial", 0)) + 1, "pose": pose, "from_y": from_y, "to_y": to_y, "steps": steps}
 	for i in range(steps):
 		tw.tween_property(node, "global_position:y", from_y + dy * float(i + 1), move_t) \
 			.set_trans(Tween.TRANS_LINEAR)
+		if drive:
+			tw.parallel().tween_method(_scrub_stairs_pose.bind(sprite, node, pose, from_y, to_y, steps), 0.0, 1.0, move_t)
 		if hold_t > 0.0:
 			tw.tween_interval(hold_t)
+	if drive and pose == STAIRS_DOWN_POSE and STAIRS_DOWN_MIRROR:
+		tw.tween_callback(_restore_flip.bind(sprite, sprite.flip_h))        # (the mirroring is the flight's: the facing the sprite came in with goes back when it is over)
 	return tw
+
+
+## Which of Joe's clips a `_play_walk` mode asks for: his back view going UP a flight, his front view going DOWN one, his back three-quarter view for the first stretch of the climb's landing walk ("turn", which the
+## walk's own driver carries on into the side view), his side view for the first stretch of the descent's ("turn_down", which the same driver carries on into the front three-quarter view), none for a walk along the
+## floor ("").
+static func stairs_pose(mode: String) -> String:
+	if mode == "up":
+		return STAIRS_UP_POSE
+	if mode == "down":
+		return STAIRS_DOWN_POSE
+	if mode == "turn":
+		return UP_TURN_DIAG_POSE
+	if mode == "turn_down":
+		return DOWN_TURN_SIDE_POSE
+	return ""
+
+
+## How many steps of the flight one pass of a stairs clip's strip is (see the consts' comment): 2 for the back view, 1 for the front view, and 1 for anything else (no strip of that name).
+static func stairs_cycle_steps(pose: String) -> float:
+	if pose == STAIRS_UP_POSE:
+		return STAIRS_UP_CYCLE_STEPS
+	if pose == STAIRS_DOWN_POSE:
+		return STAIRS_DOWN_CYCLE_STEPS
+	return 1.0
+
+
+## How many steps a body at `y` has taken along the flight from `from_y` to `to_y` of `steps` steps: 0 at the top, `steps` at the end, the step in hand as a fraction. A body resting on a step is SNAPPED onto
+## that whole step (float noise must not leave it a hair short of one, which would draw the strip's frame before the one it rests on).
+static func stairs_steps_done(y: float, from_y: float, to_y: float, steps: int) -> float:
+	if is_equal_approx(from_y, to_y) or steps < 1:
+		return 0.0
+	var done: float = clampf((y - from_y) / (to_y - from_y), 0.0, 1.0) * float(steps)
+	if absf(done - roundf(done)) < 0.01:
+		done = roundf(done)
+	return done
+
+
+## How far through his stairs strip a body at `y` is, 0..1 (the fraction the overlay is scrubbed to): `cycle_steps` steps of the flight are one pass of the strip, so the strip is back at its first frame (a foot down)
+## each time a whole pass of steps is done. A flight of no length is at 0.
+static func stairs_cycle(y: float, from_y: float, to_y: float, steps: int, cycle_steps: float = 2.0) -> float:
+	return fposmod(stairs_steps_done(y, from_y, to_y, steps) / maxf(cycle_steps, 0.001), 1.0)
+
+
+## Whether the front view is drawn mirrored for the step a body at `y` is on: every other step, the step IN HAND (a body resting at the end of step k is still on step k, so the figure does not flip while it
+## stands; it flips the moment the next step begins). Always false for any other pose.
+static func stairs_mirrored(pose: String, y: float, from_y: float, to_y: float, steps: int) -> bool:
+	if pose != STAIRS_DOWN_POSE or not STAIRS_DOWN_MIRROR:
+		return false
+	var done: float = stairs_steps_done(y, from_y, to_y, steps)
+	return int(maxf(ceilf(done - 0.0001) - 1.0, 0.0)) % 2 == 1
+
+
+func _restore_flip(sprite, flip: bool) -> void:
+	if sprite != null and is_instance_valid(sprite) and sprite is AnimatedSprite2D:
+		sprite.flip_h = flip
+
+
+func _scrub_stairs_pose(_t: float, sprite, body, pose: String, from_y: float, to_y: float, steps: int) -> bool:
+	# Called on every frame of a step's move by the flight's own tween, once the body has moved: read where it IS and scrub Joe's drawing to match. Nothing asks for the pose in the beat between steps or
+	# after the flight: it holds for STAIRS_POSE_TTL (longer than the beat), and the walk / idle that follows sets or clears it. True when it asked the overlay, false when the body or the sprite is gone.
+	# (`sprite` and `body` are untyped on purpose: a typed parameter refuses an object that was freed after it was bound - an error in the engine's log for every frame of the move, before the guard below can say no.)
+	if body == null or not is_instance_valid(body) or sprite == null or not is_instance_valid(sprite):
+		return false
+	var y: float = body.global_position.y
+	# The facing is set BEFORE the frame is asked for, so a drawing is never asked for with the previous step's foot leading (the overlay mirrors the sprite in its own `_process`, after this tween, so the screen never
+	# showed the other order - but nothing that reads the sprite from inside the ask should have to rely on that).
+	if pose == STAIRS_DOWN_POSE and STAIRS_DOWN_MIRROR and sprite is AnimatedSprite2D:
+		sprite.flip_h = stairs_mirrored(pose, y, from_y, to_y, steps)
+	PlayerRig.set_pose(sprite, pose, STAIRS_POSE_TTL, stairs_cycle(y, from_y, to_y, steps, stairs_cycle_steps(pose)))
+	return true
+
+
+## How far along a landing walk (the climb's, toward the wall; the descent's, out of it) a body at `x` is, 0..1 (0 where it starts, 1 where it ends). A walk of no length is at 0.
+static func turn_progress(x: float, from_x: float, to_x: float) -> float:
+	if is_equal_approx(from_x, to_x):
+		return 0.0
+	return clampf((x - from_x) / (to_x - from_x), 0.0, 1.0)
+
+
+## Which of Joe's drawings the landing walk shows at progress `f`: his back three-quarter view (NE / NW) for the first UP_TURN_DIAG_SHARE of it, his side view (E / W) for the rest.
+static func turn_pose(f: float) -> String:
+	return UP_TURN_DIAG_POSE if f < UP_TURN_DIAG_SHARE else UP_TURN_SIDE_POSE
+
+
+## The fraction of that drawing's strip (0..1) shown at progress `f`: each stretch plays from its strip's first frame through its span (UP_TURN_DIAG_SPAN / UP_TURN_SIDE_SPAN).
+static func turn_scrub(f: float) -> float:
+	var share: float = clampf(UP_TURN_DIAG_SHARE, 0.001, 0.999)
+	if f < share:
+		return clampf(f, 0.0, share) / share * UP_TURN_DIAG_SPAN
+	return clampf(f - share, 0.0, 1.0 - share) / (1.0 - share) * UP_TURN_SIDE_SPAN
+
+
+## Which of Joe's drawings the DESCENT's landing walk shows at progress `f`: his side view (W / E) from the start of it, his front three-quarter view (SW / SE) for the last DOWN_TURN_DIAG_SHARE.
+static func down_turn_pose(f: float) -> String:
+	return DOWN_TURN_SIDE_POSE if f < 1.0 - DOWN_TURN_DIAG_SHARE else DOWN_TURN_DIAG_POSE
+
+
+## The fraction of that drawing's strip (0..1) shown at progress `f`: each stretch plays from its strip's first frame through its span (DOWN_TURN_SIDE_SPAN / DOWN_TURN_DIAG_SPAN).
+static func down_turn_scrub(f: float) -> float:
+	var side_share: float = clampf(1.0 - DOWN_TURN_DIAG_SHARE, 0.001, 0.999)
+	if f < side_share:
+		return clampf(f, 0.0, side_share) / side_share * DOWN_TURN_SIDE_SPAN
+	return clampf(f - side_share, 0.0, 1.0 - side_share) / (1.0 - side_share) * DOWN_TURN_DIAG_SPAN
+
+
+func _scrub_turn_pose(_t: float, sprite, body, from_x: float, to_x: float, down: bool = false) -> bool:
+	# Called on every frame of a landing walk (`down`: the descent's, else the climb's) by the walk's own tween, once the body has moved (the same rule as the flights': a tween of its own could outlive the walk by a frame and
+	# ask for the pose again after the next beat had set its own). Reads where the body IS and shows the drawing for that stretch. True when it asked the overlay, false when the body or the sprite is gone (untyped for the
+	# reason above).
+	if body == null or not is_instance_valid(body) or sprite == null or not is_instance_valid(sprite):
+		return false
+	var f: float = turn_progress(body.global_position.x, from_x, to_x)
+	if down:
+		PlayerRig.set_pose(sprite, down_turn_pose(f), DOWN_TURN_POSE_TTL, down_turn_scrub(f))
+	else:
+		PlayerRig.set_pose(sprite, turn_pose(f), UP_TURN_POSE_TTL, turn_scrub(f))
+	return true
 
 
 # --- floor geometry -------------------------------------------------------
