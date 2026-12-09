@@ -90,6 +90,20 @@ const UP_SHRED_FOOT := 14.0
 # just under the lintel); the descent adds the pan's floor offset. The same number as VAULT_OPENING_TOP and building_floors.STAIR_OPENING_TOP today - each is its own
 # constant on purpose (split, never shared), and tests/stair_transition_test.gd measures THIS one against the art.
 const DOWN_OPENING_TOP := 262.0
+# THE CEILING ON THE CLIMB (owner round 53n: the yes to mirroring round 53m's ceiling on the ascent). Going UP the same opening is the player's OWN floor's: the flight runs up
+# under its lintel, and at the top of it (the bend, UP_TURN_HEIGHT) and through the first of the turn the head of a tall figure (Joe's drawn one reaches 52 px over the origin, SHRED_TOP)
+# stands 16 px over the opening's top edge, in front of the lintel and the slab. World y on this floor's own plane - the pan's frame going up IS that plane, so no floor offset. The
+# descent's twin is DOWN_OPENING_TOP above; each is its own constant on purpose (split, never shared), and tests/stair_transition_test.gd measures both against the art.
+const UP_OPENING_TOP := 262.0
+# THE POST (round 53n). The up stairwell's art (Lobby_Right / Lobby_Left, 80 px wide) is a mouth 38 px wide with a newel post at one side of it and, beyond the post, the louvred wall and the alcove. The
+# stairwell at a floor's RIGHT end has its mouth to the LEFT of the post, the one at the LEFT end has it to the RIGHT. Everything beyond the post is the building's (z 0) and the figure comes out of
+# it, or goes back behind it, at the landing turn: the owner's second marked screenshot showed a trailing leg drawn over the wall ("the player should be coming from behind that staircase and then
+# appearing as they walk left into view"). These are the post's INNER edges - the world x past which (right end) or before which (left end) nothing of him may be drawn. DOWN_* is the floor the descent
+# arrives on, UP_* the climb's own floor: the same art on the same plane, each its own constant on purpose (split, never shared), and tests/stair_transition_test.gd measures all four against the art.
+const DOWN_POST_X_RIGHT := 1177.0
+const DOWN_POST_X_LEFT := 173.0
+const UP_POST_X_RIGHT := 1177.0
+const UP_POST_X_LEFT := 173.0
 # How far either side of the stairwell's centre the shaft runs. The player sprite
 # is 48px at scale 3 — 144 wide — while the shaft is barely 60, so a body standing
 # dead centre in it still spills across the corridor wall on both sides. While the
@@ -478,8 +492,15 @@ func _descend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vecto
 	# lintel): it must be cut there, behind the wall and the slab, and come into view only as the steps carry it down (owner: the full head comes into view when moving down).
 	# Armed HERE, while the cut is still above the whole figure and nothing of it is drawn - a line set any earlier would take the figure off the floor above.
 	var ceiling_y: float = DOWN_OPENING_TOP + floor_offset
+	# THE POST (round 53n). The walk across the landing comes out from BEHIND the stairwell's wall: he starts beyond the post (the top spawn) and ends in the mouth (the bottom spawn), and
+	# whatever of him is still on the wall's side of the post's inner edge is cut, so a trailing leg never shows on the wall (owner's second marked screenshot). Armed with the ceiling, while
+	# nothing of him is drawn yet, and carried through the hand-over below to the end of the last flight: the stand-in walk's wide stances are wider than the mouth (up to 6.5 px past the
+	# post, measured), so he is still behind the post's plane while he steps down the first of those steps, not in front of it.
+	var post: Vector2 = _post_band(turn_x, DOWN_POST_X_RIGHT, DOWN_POST_X_LEFT)
 	if _shred_mat != null:
 		_shred_mat.set_shader_parameter("shaft_top", ceiling_y)
+		_shred_mat.set_shader_parameter("shaft_min", post.x)
+		_shred_mat.set_shader_parameter("shaft_max", post.y)
 	var leg2 := create_tween().set_parallel(true)
 	leg2.tween_property(player, "global_position:x", turn_x, cross_time) \
 		.set_trans(Tween.TRANS_LINEAR)
@@ -493,9 +514,9 @@ func _descend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vecto
 	if not is_instance_valid(player):
 		return
 	# The cut has swept past the feet and is done; the ceiling's job is not (the head is still over the lintel for the first steps of the flight): hand the body to the
-	# ceiling-only clip, which stays on through beat (4) (it cuts nothing once the head is under the line) and comes off when the flight ends.
+	# ceiling-only clip, which stays on through beat (4) (it cuts nothing once the head is under the line) and comes off when the flight ends - with the post's limit.
 	if sprite != null and is_instance_valid(sprite):
-		_to_ceiling_clip(sprite, ceiling_y)
+		_to_ceiling_clip(sprite, ceiling_y, post)
 
 	# (4) The last visible steps down the lower flight to the arrival spot - the head coming into view under the ceiling as they go.
 	_play_walk(sprite, 0.0, "down")
@@ -560,7 +581,10 @@ func _vault(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector2
 	await hop.finished
 	if not is_instance_valid(player) or not is_instance_valid(pan_cam):
 		return
-	_set_shred(sprite, 999999.0, 1.0)
+	# The drop is seen below the lintel of the floor below's UP stairs, and the post's limit holds for all of it (round 53n: the rendered border check saw the idle arm 1.9 px over the
+	# post on the last frames of the fall, before the landing's limit was armed). The hidden band is the gap; the post is the same x limit as the landing's.
+	var post: Vector2 = _post_band(player.global_position.x, DOWN_POST_X_RIGHT, DOWN_POST_X_LEFT)
+	_set_shred(sprite, 999999.0, 1.0, post)
 	var gap := vault_gap(floor_offset)
 	if _shred_mat != null:
 		_shred_mat.set_shader_parameter("gap_top", gap.x)
@@ -579,7 +603,11 @@ func _vault(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector2
 	if not is_instance_valid(player):
 		return
 	if sprite != null and is_instance_valid(sprite):
-		_clear_shred(sprite)
+		# The fall is over and he is crouched on the arrival spot, in front of the floor below's UP stairs. The crouch (and the hurt flash on it) is wider than the stairs' mouth: the rendered
+		# border check (tools/stair_border_check.sh, round 53n) saw its arm reach 15 px over the newel post onto the louvred wall. The same limit as the stairs' landing turn holds
+		# through the landing: no ceiling (the head is far below the opening's top), no slice (the contact shadow is back under him); the pan's end takes it off - when he stands again the
+		# idle arm is 1.9 px wider than the mouth, so that is all the live scene shows over the post as it takes over (he stands in FRONT of the stairs there, as he always did).
+		_to_ceiling_clip(sprite, -999999.0, post)
 	# (5) Touchdown: the hurt lands WITH the body (as the balcony jump's), loud, crouched for a beat.
 	_vault_land(player, sprite, base_scale, injury)
 	await get_tree().create_timer(VAULT_LAND_TIME).timeout
@@ -649,9 +677,23 @@ func _ascend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector
 	#     dematerialising happens in beat (2), as they cross behind the grey.
 	#     (Round 53m: the descent's beat (3)/(4), this beat's partner, now cuts the head at
 	#     the floor below's opening top - DOWN_OPENING_TOP - on the owner's marked
-	#     screenshot. THIS beat is still as signed off, the head over the lintel at the
-	#     top of the flight; mirror it only when the owner asks.)
+	#     screenshot, and the owner then asked for the same here: round 53n.)
+	#     THE CEILING (round 53n): the only thing cut on this flight is what would be
+	#     ABOVE the own floor's opening top, UP_OPENING_TOP - the last step's crown of a tall
+	#     figure, in front of the lintel. It cuts nothing below that line, so he is still
+	#     whole and visible on every step of the flight (the old clip, UP_SHAFT_TOP, sat 44 px
+	#     over the standing line and vanished them a few steps up; this one is on the art's
+	#     own top edge, 262, and tests/stair_transition_test.gd measures that).
+	#     Armed from the first step: nothing of him is above the line until the last one.
+	#     It is on a material with no cut_y (see _to_ceiling_clip) so the contact shadow
+	#     stays under the boots, and beat (2)'s slice carries it on.
+	#     THE POST (round 53n) is on from the first step too: he is inside the stairwell the whole
+	#     of the climb, so nothing of him is ever on the wall's side of the post's inner edge (the
+	#     back-view climb is drawn inside the mouth, so this cuts nothing on the flight itself),
+	#     and the turn's slice carries it on as he walks back behind the wall.
+	var post: Vector2 = _post_band(turn_x, UP_POST_X_RIGHT, UP_POST_X_LEFT)
 	_clear_shred(sprite)
+	_to_ceiling_clip(sprite, UP_OPENING_TOP, post)
 	_play_walk(sprite, 0.0, "up")
 	var flight1 := _stagger_y(player, stand_y, turn_y)
 	await flight1.finished
@@ -669,7 +711,13 @@ func _ascend(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector
 	# The player is sliding out of view up the stairs now — let the floor's enemy
 	# sound recede with them, instead of cutting off hard when it frees on arrival.
 	_fade_enemy_sfx(AUDIO_FADE_DB, AUDIO_FADE_OUT)
-	_set_shred(sprite, player.global_position.y - SHRED_TOP, -1.0)
+	#     The ceiling goes on (round 53n): the cut starts at the head's top, which is over the
+	#     opening's top, so for its first stretch the line - not the cut - is what hides the
+	#     head, and the cut takes over below it. The mirror of the descent's beat (3), whose
+	#     reveal runs under the same line. So does THE POST: he walks back BEHIND the stairwell's
+	#     wall, so whatever of him is on the wall's side of the post's inner edge stays cut (the
+	#     mirror of the descent's coming out from behind it).
+	_set_shred(sprite, player.global_position.y - SHRED_TOP, -1.0, post, UP_OPENING_TOP)
 	var leg2 := create_tween().set_parallel(true)
 	leg2.tween_property(player, "global_position:x", turn_x, cross_est) \
 		.set_trans(Tween.TRANS_LINEAR)
@@ -766,6 +814,14 @@ func shaft_band(a_x: float, b_x: float, margin: float) -> Vector2:
 	return Vector2(centre - half, centre + half)
 
 
+## The x limit the body wears for the walk ACROSS a landing (round 53n), as the shader's (shaft_min, shaft_max): at a stairwell on the corridor's RIGHT end (`turn_x` is the spawn x there) nothing is drawn
+## beyond the post's inner edge `right_edge`, at one on the LEFT end nothing before `left_edge`; the other side is wide open. The edges are the caller's (DOWN_POST_X_* or UP_POST_X_*: split, never shared).
+func _post_band(turn_x: float, right_edge: float, left_edge: float) -> Vector2:
+	if turn_x > (SPAWN_LEFT_BOTTOM.x + SPAWN_RIGHT_BOTTOM.x) * 0.5:
+		return Vector2(-999999.0, right_edge)
+	return Vector2(left_edge, 999999.0)
+
+
 func _set_shred(sprite: Node, cut_y: float, clip_dir: float = 1.0,
 		band: Vector2 = Vector2(-999999.0, 999999.0),
 		top: float = -999999.0) -> void:
@@ -776,7 +832,7 @@ func _set_shred(sprite: Node, cut_y: float, clip_dir: float = 1.0,
 		sh.code = SHRED_SHADER
 		_shred_mat = ShaderMaterial.new()
 		_shred_mat.shader = sh
-	_shred_saved = sprite.material
+	_remember_material(sprite)
 	_shred_mat.set_shader_parameter("cut_y", cut_y)
 	_shred_mat.set_shader_parameter("clip_dir", clip_dir)
 	_shred_mat.set_shader_parameter("shaft_min", band.x)
@@ -788,11 +844,11 @@ func _set_shred(sprite: Node, cut_y: float, clip_dir: float = 1.0,
 	PlayerRig.sync_material(sprite)           # Joe's drawn figure is the hand-drawn overlay, not this sprite (which it hides): it is cut by the same material, on this very frame (round 53l)
 
 
-## Hand the body from the slice to the CEILING-ONLY clip (round 53m): the same shader on a second instance that sets `shaft_top` and never `cut_y`. Two materials, not one,
-## because GroundShadow hides the contact shadow under ANY material that carries a `cut_y` (its feet are cut) - the stairs' own slice on a figure walking down the steps in full
-## view would take the shadow from under his boots until the pan ended. `_shred_saved` (what the sprite wore before any of this) stays where it is, so `_clear_shred` gives it
-## back from either material.
-func _to_ceiling_clip(sprite: Node, line_y: float) -> void:
+## Put the body on the CEILING-ONLY clip (round 53m; the climb's flight too, 53n): the same shader on a second instance that sets `shaft_top` and never `cut_y`. Two materials, not one,
+## because GroundShadow hides the contact shadow under ANY material that carries a `cut_y` (its feet are cut) - the stairs' own slice on a figure walking down (or up) the steps in
+## full view would take the shadow from under his boots until the pan ended. The descent hands the body to it from the slice (beats 3 -> 4); the ascent starts on it (beat 1) and
+## gives it to the slice at the turn (beat 2). `band` is the x limit it carries (`_post_band`; the default is wide open).
+func _to_ceiling_clip(sprite: Node, line_y: float, band: Vector2 = Vector2(-999999.0, 999999.0)) -> void:
 	if sprite == null or not is_instance_valid(sprite):
 		return
 	if _ceil_mat == null:
@@ -800,9 +856,21 @@ func _to_ceiling_clip(sprite: Node, line_y: float) -> void:
 		sh.code = SHRED_SHADER
 		_ceil_mat = ShaderMaterial.new()
 		_ceil_mat.shader = sh
+	_remember_material(sprite)
 	_ceil_mat.set_shader_parameter("shaft_top", line_y)
+	_ceil_mat.set_shader_parameter("shaft_min", band.x)               # (set EVERY time: this material outlives a pan, and a limit left on it would cut the next one's body)
+	_ceil_mat.set_shader_parameter("shaft_max", band.y)
 	sprite.material = _ceil_mat
 	PlayerRig.sync_material(sprite)
+
+
+## What the sprite wore before ANY of the pan's own materials went on, kept the first time and never replaced by one of them: `_clear_shred` gives it back whichever of the two the
+## sprite ends on. (Each `_set_shred` used to save whatever the sprite wore at that moment, so a second slice on a sprite already wearing the first - the climb's - saved the pan's
+## own material, and the climb now also starts on the ceiling clip, which would have been saved the same way.)
+func _remember_material(sprite: Node) -> void:
+	var worn: Material = sprite.material
+	if worn == null or (worn != _shred_mat and worn != _ceil_mat):
+		_shred_saved = worn
 
 
 func _clear_shred(sprite: Node) -> void:

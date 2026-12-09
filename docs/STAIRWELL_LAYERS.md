@@ -49,6 +49,12 @@ player sprite is 48px at scale 3 — 144 wide — while the shaft is barely 60, 
 body standing dead centre in it still spills across the corridor wall on either
 side. The ascent passes `UP_SHAFT_MARGIN`; the descent passes no band at all.
 
+*(Round 53n - what runs now. No beat calls `shaft_band` any more: it and `UP_SHAFT_MARGIN` stay defined and pinned by `stair_visuals_test`, but the x limit that runs is the POST's
+- `StairPan._post_band` and the four `DOWN_POST_X_*` / `UP_POST_X_*` constants, the stairwell's newel post's inner edge measured off the art: armed from the descent's landing turn to the end of its last flight,
+through the whole climb, and through the banister vault's fall and landing, so nothing of the body is ever drawn on the louvred wall's side of it. The vertical axis gained a ceiling, `shaft_top`, at the
+opening's top edge (`DOWN_OPENING_TOP` in 53m, `UP_OPENING_TOP` in 53n). Both are in `docs/Y_PLANES.md` ("THE CEILING ON ARRIVAL", "THE CEILING ON THE CLIMB", "THE POST - A HARD BORDER"), with
+`tools/stair_border_check.sh`, the check on what the renderer actually draws.)*
+
 **The player moves through the cut; the cut does not move through the player.**
 Descending, the cut is pinned to the step line and they walk down through it.
 Arriving, it is pinned to the destination's step line and they walk up through

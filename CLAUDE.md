@@ -283,6 +283,11 @@ The event is **sudden and happening NOW** — one day, morning to night, three c
   4 triggers live). Locked by `stair_visuals_test`. Endpoint scenes (hallway 30, lobby 0)
   still position the player from `stair_spawn_side`, so keep setting a canonical value there.
 
+- **On the stairs nothing of the figure is ever drawn on the wall's side of the stairwell's post (owner round 53n: "a hard border that just cannot have any element of the sprite be visible inside of").**
+  `StairPan.SHRED_SHADER` limits x at the post (`_post_band`, the `*_POST_X_*` constants, measured off the art) on the descent, the climb and the banister jump, at both ends; the head is cut at the opening's top
+  (`DOWN_OPENING_TOP` / `UP_OPENING_TOP`). The headless suite checks which clip is ARMED, not what is DRAWN, so **any change to the pan's clipping, the stand-in walk or a new stairs clip is re-proved on rendered pixels
+  with `tools/stair_border_check.sh`** (xvfb + GL, ~50 s a crossing, not in the headless gate; LEAK / BLIND / CLEAN) and the shader's pinned text (`SHRED_SHADER_CORE_MD5`) is moved on purpose, never to make a check pass (`docs/Y_PLANES.md` "THE POST").
+
 - **Save/load JSON: string keys only.** Godot's JSON round-trips int dict
   keys as strings; int-keyed dicts silently break on load. Always key
   persisted dicts by `str(...)`.

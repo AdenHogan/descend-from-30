@@ -243,6 +243,11 @@ All relative to a floor's standing line. DOWN and UP are separate on purpose.
 | `UP_SHRED_FOOT`       | 14    | cut below the red line (ascent)                  |
 | `UP_SHAFT_TOP`        | 44    | above the stand line where the UP opening ends   |
 | `DOWN_OPENING_TOP`    | 262   | the floor BELOW's UP opening top edge (its stair art's top, under the lintel): the descent cuts everything above it (262 + the pan's 192 = **454** in the pan's frame) from the landing turn until the head is under it (round 53m) |
+| `UP_OPENING_TOP`      | 262   | the player's OWN floor's UP opening top edge (the same art, NO pan offset: going up the pan's frame is this floor's): the ascent cuts everything above it from the first step of the flight, through the start of the turn (round 53n) |
+| `DOWN_POST_X_RIGHT`   | 1177  | world **x** (not a y): the newel post's INNER edge at a RIGHT-end stairwell, the floor the descent ARRIVES on - nothing of him is drawn beyond it (the louvred wall) from the landing turn to the end of the pan; also the banister vault's landing (round 53n) |
+| `DOWN_POST_X_LEFT`    | 173   | the same at a LEFT-end stairwell: nothing before it                                                                                          |
+| `UP_POST_X_RIGHT`     | 1177  | the climb's OWN floor's right-end post (from the first step of the flight to the end of the turn); same plane as the descent's, its own constant |
+| `UP_POST_X_LEFT`      | 173   | ...left end                                                                                                                                  |
 | `DOWN_DEPTH_SCALE`    | 0.82  | sprite scale at the back of the shaft            |
 | `UP_DEPTH_SCALE`      | 0.82  | same                                             |
 | `STEP_HEIGHT`         | 16    | one stair step (pixels) — the stagger unit       |
@@ -279,9 +284,40 @@ pan's floor offset (192) = **454** in the pan's frame, as `shaft_top` in the sam
 (set any earlier it would take him off the floor above: `stair_transition_test` fails that), carried through the landing turn, and at the end of beat 3 the body is handed to a SECOND material instance of the
 same shader (`StairPan._to_ceiling_clip`) that sets `shaft_top` and never `cut_y` - because `GroundShadow.standing()` hides the contact shadow under ANY material that carries a `cut_y`, and he is walking
 down the steps in full view. The first steps of beat 4 carry the head under the line (one to two steps of `STEP_HEIGHT` 16) and the full head is in view; `_clear_shred` takes either material off when the
-flight ends. The cut is at the opening's TOP EDGE (the stair art's top, 262), not on the lintel above it (257..261), so the lintel strip stays whole and the head goes behind all of it. **The ASCENT is NOT
-changed**: its beat 1 still shows the head over the lintel at the top of the flight, as signed off (the mirror of this fix, to be made only when the owner asks); the banister vault already cuts above the
+flight ends. The cut is at the opening's TOP EDGE (the stair art's top, 262), not on the lintel above it (257..261), so the lintel strip stays whole and the head goes behind all of it. **The ASCENT's mirror of this is
+the next paragraph (round 53n)**; the banister vault already cuts above the
 floor below's opening top (`vault_gap`, `VAULT_OPENING_TOP`, the same 262). The descent's own constant is separate from both (split, not shared), each measured against the art.
+
+**THE CEILING ON THE CLIMB (round 53n; the owner's yes to "make the ascent cut his head the same way").** The ascent is the descent played backwards (`StairPan._ascend`): its beat 1 is the descent's beat 4 in
+reverse, its beat 2 the descent's beat 3. Going up, the opening in question is the player's OWN floor's - the flight runs up under its lintel - and at the top of the flight (the bend, `UP_TURN_HEIGHT` 88, where the
+feet stand on the top yellow step) and through the first of the turn, the head of a figure `SHRED_TOP` (52) over its origin stands 16 px over that opening's top edge. `StairPan.UP_OPENING_TOP` (262, the same plane
+as `DOWN_OPENING_TOP`, and NO pan offset: going up the pan's frame is this floor's) now cuts everything above it. It is armed from the FIRST step of beat 1, on the ceiling-only material (`_to_ceiling_clip`): it
+cuts nothing below the line, so he is whole on every step of the flight (the old clip, `UP_SHAFT_TOP`, sat 44 px over the standing line and vanished him a few steps up; this one is on the art's own top edge) and the
+contact shadow stays; it is carried into beat 2's up-slice (`clip_dir` -1, which eats the figure from the head down: for the first stretch, while the cut is still above the line, the line is what hides the crown and
+the slice takes over below it); and it is gone in beat 3 (`_set_shred` resets `shaft_top`: he is rising through the well on the floor ABOVE, where this line would take him off the screen). `stair_transition_test`
+measures `UP_OPENING_TOP` against the art of every floor a pan can start on (`LobbyLeft` / `LobbyRight` in the corridor, the lobby's `LobbyRight`) and watches a real ascent every frame: the head over the line,
+clipped at exactly it each time; the flight on the ceiling-only clip with the contact shadow showing; the clip never armed past the line. `StairPan._remember_material` keeps what the sprite wore before ANY of the
+pan's materials (once, never one of the pan's own): the climb is the first pan to put the ceiling-only clip on BEFORE a slice, and a slice used to save whatever the sprite wore at that moment.
+
+**THE POST - A HARD BORDER (round 53n; the owner, twice: "the leg is clipping the staircase in front too. Remember that player should be coming from behind that staircase and then appearing as they walk left
+into view", then "we absolutely need to make a hard border that just cannot have any element of the sprite be visible inside of").** A stairwell's art is drawn at z 0 and the figure over it, so whatever of him is on
+the WALL's side of the newel post's inner edge shows ON the louvred wall (the stand-in walk's wide stances, a landing's crouch). The rule is now geometry, not luck: `StairPan.DOWN_POST_X_RIGHT` / `_LEFT` and
+`UP_POST_X_RIGHT` / `_LEFT` (the table above; four constants, split not shared; `stair_transition_test` measures each against the art) are the world x of that inner edge, and the slice's shader clips the body to it
+(`shaft_max` at a right-end stairwell: nothing beyond; `shaft_min` at a left-end one: nothing before), the end picked from the turn's x by `StairPan._post_band`. Where it is armed:
+- **the descent**: from the START of the landing turn (armed with the ceiling, while nothing of him is drawn) through the hand-over to the ceiling-only clip, to the end of the last flight;
+- **the climb**: from the FIRST step of the flight (the back-view climb is drawn inside the mouth, so on the flight itself it cuts nothing) through the turn's up-slice; off in beat 3, where he is rising on the floor above;
+- **the banister vault**: from the START of the fall (below the lintel he is in the same mouth, on the floor below's UP stairs) through the landing's crouch - at a right-end stairwell its arm reached 15 px over the post (the idle
+  arm of the fall's last frames 2 px); the pan's end takes it off. The floor he LEAVES is deliberately not clipped: he stands in front of an open rail there, with no wall to be behind.
+
+**Proved on what is DRAWN, not on what is set.** The headless suite checks the pan SETS the right limit on every frame (`tests/stair_transition_test.gd`: the real crossings with Joe at both ends, per-frame; the shader's text is
+PINNED - `SHRED_SHADER_CORE_MD5`, comments and whitespace stripped - because an x rule turned the wrong way round passed every check that reads the uniform values, found by mutation). `tools/stair_border_check.sh
+[seed [crossing ...]]` checks what the RENDERER draws: it runs the real crossings (`descent_right`, `descent_left`, `climb_right`, `climb_left`, `vault_right`, `vault_left`), tints the player over-bright magenta
+(`BW_KEY_TINT`), reads back every frame drawn while a pan runs (`borderwatch:` in `tools/scene_capture.gd`) and measures every key-coloured pixel against the edge in world x over the wall's rows: **LEAK** (any pixel
+beyond the edge), **BLIND** (it never saw him - that proves nothing) or **CLEAN**; exit 0 = all CLEAN. It needs xvfb-run and a GL driver (about 50 s a crossing), so it is a dev tool and not part of the headless gate.
+Measured: on the pre-53n build the climb's left end showed 31,229 px beyond the edge in 17 frames (up to 19 px over) and the descent's right end 30,228 px in 20 frames (15 px); on this build every crossing is 0 px. The tool
+also found the vault's landing crouch (15,010 px in 17 frames, 15 px over the right-hand post) and the fall's last frames (575 px, 1.9 px) - neither was in the owner's report and neither was in any headless check.
+At a LEFT-end stairwell the vault's landing pose reaches toward the RIGHT whichever way he faced (measured both ways), so nothing of it is over the left post and the limit is a guard that is never seen to cut: the headless
+verdict asks that it was up, at the edge, on every frame his boots were below the lintel instead.
 
 Camera / framing: `FLOOR_BAND_TOP` 243, `FLOOR_BAND_H` 192, `HUD_BAR_H` **0** (owner round 26c: there is no bottom bar any more — the
 floor band fills the whole 648px screen, zoom 648/192 = 3.375 in a corridor; it was 120 / zoom 2.75 while an opaque strip sat at y 528+).

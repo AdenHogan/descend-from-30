@@ -48,6 +48,9 @@ extends Node
 #   ws:<prop>:<val>  set any WorldState field (e.g. ws:current_apartment_id:2003, ws:dev_hazard_mode:3)
 #   prop:<group>:<node path>:<prop>:<val>  set a property on a node under the group's first member ("." = the member itself): take ONE part away and measure the rest (prop:flyer:AnimatedSprite2D:visible:0)
 #   setting:<prop>:<val>  set a SettingsManager field in memory, never saved (e.g. setting:reduce_flashing:1 - the calmer Seam and fuse box); an unknown name is a warning, not a silent pass
+#   borderwatch:<right|left>:<edge_x|down|up>  A REAL-RENDERER check of a stairwell's HARD BORDER (docs/Y_PLANES.md, round 53n): from this step on, EVERY frame drawn while a stair pan runs is read back and every pixel painted in the player's KEY
+#                     COLOUR (the step tints him over-bright magenta: red and blue only, so a lit sprite pixel has g 0 and r, b high - the scene's near-blacks have no blue) is mapped back to WORLD x through the canvas transform; a key pixel on the far side of <edge_x> (right: world x above it,
+#                     left: below it) is a LEAK (`down` / `up` = StairPan's own post edge for that crossing). The run prints `borderwatch: ...` at the end and exits 1 on a leak, or when it never saw the figure at all (a check that cannot see him cannot pass). Needs a rendering driver.
 #   drop:<slot>      discard an inventory slot to the floor (what the pack ring's Drop does)
 #   search:<apt>:<anchor>  mark a node searched → its drawer / door opens (open_furniture.gd)
 #   breach:<apt>     make that flat's door BREACHED (before its room loads)
@@ -71,6 +74,24 @@ var _shop = null
 var _bench = null
 
 
+# borderwatch (see the header): the side of the wall the figure may NOT be seen on, and what the watch measured
+const BW_KEY_TINT := Color(8.0, 0.0, 8.0, 1.0)   # over-bright magenta: a lit sprite pixel stays far above the scene's own near-black reds (they have no blue)
+const BW_WALL_H := 173.0     # the rows a stairwell's wall holds: its art's 144 from the opening top, then the corridor floor band to its bottom edge (435 - 262; docs/Y_PLANES.md)
+var _bw_side := ""
+var _bw_edge := 0.0
+var _bw_y0 := -1.0e9          # the rows of the wall the border belongs to (world y): a figure on the OTHER floor of the pan frame is not behind this wall
+var _bw_y1 := 1.0e9
+var _bw_frames := 0          # frames drawn while the pan ran
+var _bw_seen := 0            # key pixels on the ALLOWED side (the detector sees the figure)
+var _bw_seen_frames := 0     # pan frames with at least one key pixel anywhere
+var _bw_leaks := 0           # key pixels beyond the edge, summed over frames
+var _bw_leak_frames := 0
+var _bw_far := 0.0           # the furthest world x beyond the edge a key pixel was seen at
+var _bw_worst := -1          # the pan-frame number of the worst leak (its PNG is saved)
+var _bw_worst_n := 0
+var _bw_size_note := ""
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS    # the tutorial pauses the tree; keep driving it
 	for a in OS.get_cmdline_user_args():
@@ -92,7 +113,7 @@ func _ready() -> void:
 	for step in _steps:
 		await _do(step.strip_edges())
 	print("scene_capture: %d frames -> %s" % [_n, _out])
-	get_tree().quit(0)
+	get_tree().quit(_borderwatch_report())
 
 
 func _player() -> Node:
@@ -449,8 +470,31 @@ func _do(step: String) -> void:
 					pn.set(p[3], int(pv))
 				elif typeof(pcur) == TYPE_FLOAT:
 					pn.set(p[3], float(pv))
+				elif typeof(pcur) == TYPE_COLOR:
+					pn.set(p[3], Color.from_string(pv, Color.WHITE))           # "ff00ff" / "#ff00ff"
 				else:
 					pn.set(p[3], pv)
+			await _frames(1)
+		"borderwatch":
+			# borderwatch:<right|left>:<edge_x|down|up>[:<y0>:<y1>] - the edge is a world x, or `down` / `up`: the post's inner edge the descent / the climb is cut at, with the rows of the wall that
+			# crossing's pan frame shows it on (StairPan's own constants, so the tool never repeats a number: the climb's wall is the floor it leaves, the descent's the floor it arrives on, one band lower)
+			var bw_edge: float = float(p[2])
+			var bw_y0 := -1.0e9
+			var bw_y1 := 1.0e9
+			if p[2] == "down":
+				bw_edge = StairPan.DOWN_POST_X_RIGHT if p[1] == "right" else StairPan.DOWN_POST_X_LEFT
+				bw_y0 = StairPan.DOWN_OPENING_TOP + StairPan.FLOOR_BAND_H + StairPan.SPACING_ADJUST
+				bw_y1 = bw_y0 + BW_WALL_H
+			elif p[2] == "up":
+				bw_edge = StairPan.UP_POST_X_RIGHT if p[1] == "right" else StairPan.UP_POST_X_LEFT
+				bw_y0 = StairPan.UP_OPENING_TOP
+				bw_y1 = bw_y0 + BW_WALL_H
+			if p.size() > 4:
+				bw_y0 = float(p[3])
+				bw_y1 = float(p[4])
+			_bw_y0 = bw_y0
+			_bw_y1 = bw_y1
+			_borderwatch_start(p[1], bw_edge)
 			await _frames(1)
 		"setting":
 			# setting:<property>:<value> — set a SettingsManager field IN MEMORY (bool / int / float parsed by the field's own type, else a string); nothing is written to the settings file
@@ -737,6 +781,108 @@ func _do(step: String) -> void:
 			await _frames(1)
 		_:
 			push_warning("scene_capture: unknown step " + step)
+
+
+## borderwatch: watch every frame drawn from now on (the signal fires after each draw, whatever the steps are doing).
+func _borderwatch_start(side: String, edge: float) -> void:
+	if side != "right" and side != "left":
+		push_warning("scene_capture: borderwatch: the side is right or left, not " + side)
+		return
+	_bw_side = side
+	_bw_edge = edge
+	var pl: Node = _player()
+	if pl != null:
+		pl.modulate = BW_KEY_TINT                                      # the whole figure (body, hand-drawn overlay, anything hung on him) goes the key colour
+	else:
+		push_warning("scene_capture: borderwatch: no player to tint - run it after the floor is loaded")
+	var hud: Node = get_node_or_null("/root/HUD")
+	if hud is CanvasLayer:
+		(hud as CanvasLayer).visible = false                           # the portrait's blood is a key-coloured red too, and a HUD pixel has no world x
+	if not RenderingServer.frame_post_draw.is_connected(_borderwatch_frame):
+		RenderingServer.frame_post_draw.connect(_borderwatch_frame)
+
+
+func _borderwatch_frame() -> void:
+	if _bw_side == "" or not StairPan.panning:
+		return
+	var img: Image = get_viewport().get_texture().get_image()
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	var data: PackedByteArray = img.get_data()
+	var ct: Transform2D = get_viewport().get_canvas_transform()
+	var inv: Transform2D = ct.affine_inverse()
+	var vs: Vector2 = get_viewport().get_visible_rect().size
+	if _bw_size_note == "":
+		_bw_size_note = "image %dx%d, viewport %dx%d, canvas scale %.3f" % [w, h, int(vs.x), int(vs.y), ct.x.x]
+		if int(vs.x) != w or int(vs.y) != h:
+			push_warning("scene_capture: borderwatch: the image is not the viewport's size - the world mapping would be off")
+	_bw_frames += 1
+	var sx_edge: float = (ct * Vector2(_bw_edge, 0.0)).x
+	var right: bool = _bw_side == "right"
+	# the forbidden columns: those whose centre maps to a world x beyond the edge (0.01 px of slack for float noise)
+	var scale_x: float = ct.x.x
+	var slack: float = 0.01 * absf(scale_x)
+	var x0: int = 0
+	var x1: int = w
+	if right:
+		x0 = clampi(int(floor(sx_edge + slack - 0.5)) + 1, 0, w)
+	else:
+		x1 = clampi(int(ceil(sx_edge - slack - 0.5)), 0, w)
+	var leaks := 0
+	var far_world: float = _bw_edge
+	var seen := 0
+	# the rows: those whose centre maps into the wall's rows (world y0 .. y1)
+	var r0: int = clampi(int(ceil((ct * Vector2(0.0, _bw_y0)).y - 0.5)), 0, h)
+	var r1: int = clampi(int(ceil((ct * Vector2(0.0, _bw_y1)).y - 0.5)), 0, h)
+	# the allowed side, a sample is enough to see him: the 400 px of columns beside the edge, every 2nd pixel of every 2nd row
+	var a0: int = maxi(0, x0 - 400) if right else x1
+	var a1: int = x0 if right else mini(w, x1 + 400)
+	for y in range(r0, r1):
+		var row: int = y * w * 4
+		if y % 2 == 0:
+			for x in range(a0, a1, 2):
+				var i: int = row + x * 4
+				if data[i + 1] <= 1 and ((data[i] >= 24 and data[i + 2] >= 24) or data[i] >= 96 or data[i + 2] >= 96):    # a key pixel: red AND blue lit, NO green (or one of them very bright: a hit flash takes the blue out)
+					seen += 1
+		for x in range(x0, x1):                                        # the forbidden side: every pixel
+			var j: int = row + x * 4
+			if data[j + 1] <= 1 and ((data[j] >= 24 and data[j + 2] >= 24) or data[j] >= 96 or data[j + 2] >= 96):
+				leaks += 1
+				var wx: float = (inv * Vector2(x + 0.5, y + 0.5)).x
+				if (right and wx > far_world) or (not right and wx < far_world):
+					far_world = wx
+	_bw_seen += seen
+	if seen > 0 or leaks > 0:
+		_bw_seen_frames += 1
+	if leaks > 0:
+		_bw_leaks += leaks
+		_bw_leak_frames += 1
+		if leaks > _bw_worst_n:
+			_bw_worst_n = leaks
+			_bw_worst = _bw_frames
+			_bw_far = far_world
+			img.save_png("%s/leak_worst.png" % _out)
+
+
+func _borderwatch_report() -> int:
+	if _bw_side == "":
+		return 0
+	var verdict := "CLEAN"
+	var code := 0
+	if _bw_frames == 0 or _bw_seen == 0:
+		verdict = "BLIND - the watch never saw the figure (no pan ran, or the tint did not take): this proves nothing"
+		code = 1
+	elif _bw_leaks > 0:
+		verdict = "LEAK"
+		code = 1
+	var far_note: String = "  furthest=%.2f" % _bw_far if _bw_leaks > 0 else ""
+	print("borderwatch: %s  side=%s edge=%.1f rows=%.0f..%.0f  pan_frames=%d (with the figure in them: %d)  key_px_seen_on_the_allowed_side=%d  key_px_beyond_the_edge=%d in %d frames%s  [%s]" % [
+		verdict, _bw_side, _bw_edge, _bw_y0, _bw_y1, _bw_frames, _bw_seen_frames, _bw_seen, _bw_leaks, _bw_leak_frames, far_note, _bw_size_note])
+	if _bw_leaks > 0:
+		print("borderwatch: the worst frame (pan frame %d, %d px) is saved as %s/leak_worst.png" % [_bw_worst, _bw_worst_n, _out])
+	return code
 
 
 func _frames(n: int) -> void:
