@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "e87df478-5c40-4852-86ff-ca9a38ac655f",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "north-east"
+  ],
+  "seed": 1,
+  "action_description": "tipping sideways over the top until the body is horizontal in the air, then letting go and dropping straight down, the arms flying up above the head, the legs trailing below the body, falling fast",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "3f4aecef-2246-4c53-82c8-96bd5e1d52a4"
+}

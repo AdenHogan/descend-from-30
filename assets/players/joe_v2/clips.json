@@ -107,6 +107,54 @@
     -2
    ]
   },
+  "vault_up": {
+   "file": "clip_vault_up.png",
+   "what": "the banister vault, part 1, back view: reach, spring, the body tipping over sideways to horizontal (legs to the right; flipped for the left stairwell)",
+   "source": "vault_up",
+   "source_frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "job": "88fa83ae-bcc3-455b-b3d7-e220855b595d",
+   "frames": 9,
+   "fps": 16.0,
+   "loop": false,
+   "drive": "scrub",
+   "pinned": 0,
+   "offset": [
+    -12,
+    -4
+   ]
+  },
+  "vault_over": {
+   "file": "clip_vault_over.png",
+   "what": "the banister vault, part 2, back three-quarter view: over the top, the body horizontal with the arms up, then dropping (flipped for the left stairwell)",
+   "source": "vault_over",
+   "source_frames": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "job": "e87df478-5c40-4852-86ff-ca9a38ac655f",
+   "frames": 5,
+   "fps": 16.0,
+   "loop": false,
+   "drive": "scrub",
+   "pinned": 0,
+   "offset": [
+    -12,
+    -4
+   ]
+  },
   "grab": {
    "file": "clip_grab.png",
    "what": "searching a shelf or a drawer, standing: the hand reaches in and out",

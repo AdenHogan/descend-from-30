@@ -7,9 +7,12 @@ var failures: int = 0
 var _clips_n: int = 0                      # how many clips assets/players/joe_v2/clips.json has (the overlay carries them all beside the idle, the walk and the run)
 
 # Joe's clips (owner 2026-12-07), by the name the overlay plays them under: a template animation's own name, or a POSE the player script asks for. The list is the contract: clips.json must have exactly these.
-const CLIP_KEYS := ["walk_up", "walk_up_diag", "stairs_up", "stairs_down", "grab", "grab_up", "dying_idle", "dying_walk", "crouch_down", "crouch_idle", "crouch_grab", "crouch_grab_up", "pack_kneel", "pack_open", "crouch_walk", "hurt", "death"]
+const CLIP_KEYS := ["walk_up", "walk_up_diag", "stairs_up", "stairs_down", "grab", "grab_up", "dying_idle", "dying_walk", "crouch_down", "crouch_idle", "crouch_grab", "crouch_grab_up", "pack_kneel", "pack_open", "crouch_walk", "hurt", "death", "vault_up", "vault_over"]
 # the ones drawn upright (or walking), whose upper body is centred on the hip column so the flip turns him about himself; the kneeling, crouched and falling ones lean away from it by design
 const UPRIGHT_CLIPS := ["walk_up", "walk_up_diag", "stairs_up", "stairs_down", "grab", "dying_idle", "dying_walk", "crouch_walk"]
+# Round 53q: the banister vault's two strips leave the floor line BY DESIGN (the climb onto and over the rail, the drop behind it): the clip -> the first frame whose boots need not be on the cell's bottom row. `vault_up` starts
+# standing (frames 0-3 are on the floor row, the strip's own spring is frame 4 on); `vault_over` is the body already in the air (no frame stands). Every other rule (a frame is not empty, not cut by its cell) holds for all of them.
+const AIRBORNE_FROM := {"vault_up": 4, "vault_over": 0}
 # Round 53o: the stair pan's two LANDING TURNS show strips that are not clips - walk.json's side-profile walk under the name `walk_side` (the climb's second stretch, the descent's first) and the plain walk's own strip under
 # `walk_down_diag` (the descent's last) - kept on the overlay beside the clips, asked for by name and scrubbed by the body (docs/Y_PLANES.md "A stairs clip"). `walk_side` rides on every overlay that has the clips;
 # `walk_down_diag` only when a walk strip exists (it IS that walk). They are the ONLY animations an overlay may carry beyond the idle, the gaits and the clips.
@@ -231,8 +234,9 @@ func _test_pixellab_gaits(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOver
 
 
 ## The problems of one Joe strip of `n` 108 px cells (an empty list = none): a frame with nothing in it, a figure that touches the edge of its cell (the engine would show it cut), or a frame whose lowest pixel is not on
-## the cell's bottom row (a figure standing, kneeling or lying ON the floor line; one that hovers or sinks is wrong).
-func _strip_problems(img: Image, n: int) -> Array:
+## the cell's bottom row (a figure standing, kneeling or lying ON the floor line; one that hovers or sinks is wrong). `airborne_from` >= 0 (the vault's strips, `AIRBORNE_FROM`): from that frame on the figure may be off the
+## floor line - the jump leaves it - and the frames before it must still stand on it.
+func _strip_problems(img: Image, n: int, airborne_from: int = -1) -> Array:
 	var out: Array = []
 	if img.get_width() != n * 108 or img.get_height() != 108:
 		return ["the strip is %d x %d, not %d cells of 108" % [img.get_width(), img.get_height(), n]]
@@ -244,9 +248,16 @@ func _strip_problems(img: Image, n: int) -> Array:
 		if r.position.x <= 0 or r.position.x + r.size.x >= 108 or r.position.y <= 0:
 			out.append("frame %d touches the edge of its cell (x %d..%d, top %d)" % [i, r.position.x, r.position.x + r.size.x - 1, r.position.y])
 		var lowest: int = r.position.y + r.size.y - 1
-		if lowest != 107:
+		if lowest != 107 and (airborne_from < 0 or i < airborne_from):
 			out.append("frame %d's lowest row is %d, not the floor row 107" % [i, lowest])
 	return out
+
+
+## How far apart (px) the figures of two frames are: the centres of their used rects (frame `ia` of the strip `a`, frame `ib` of the strip `b`, 108 px cells).
+func _join_gap(a: Image, ia: int, b: Image, ib: int) -> float:
+	var ra: Rect2i = a.get_region(Rect2i(ia * 108, 0, 108, 108)).get_used_rect()
+	var rb: Rect2i = b.get_region(Rect2i(ib * 108, 0, 108, 108)).get_used_rect()
+	return (Vector2(ra.position) + Vector2(ra.size) * 0.5).distance_to(Vector2(rb.position) + Vector2(rb.size) * 0.5)
 
 
 ## How far (px) the middle of the UPPER body (the top 60 % of the figure) is from the hip column (54), worst over the frames: the flip turns the figure about that column.
@@ -307,7 +318,7 @@ func _test_clips(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOverlay) -> v
 		var tex := sf.get_frame_texture(k, 0)
 		check(tex is AtlasTexture and String((tex as AtlasTexture).atlas.resource_path).ends_with("joe_v2/" + String(e["file"])), "%s ...cut from %s" % [tag, e["file"]])
 		var img: Image = (tex as AtlasTexture).atlas.get_image()
-		var problems := _strip_problems(img, n)
+		var problems := _strip_problems(img, n, int(AIRBORNE_FROM.get(k, -1)))
 		check(problems.is_empty(), "%s %d cells of 108: every frame on the floor row, none cut by its cell%s" % [tag, n, "" if problems.is_empty() else " - " + "; ".join(PackedStringArray(problems))])
 		if UPRIGHT_CLIPS.has(k):
 			var worst := _worst_centre(img, n)
@@ -318,6 +329,28 @@ func _test_clips(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOverlay) -> v
 	bad.fill_rect(Rect2i(108, 30, 10, 78), Color.WHITE)                   # frame 1: on the floor row, but touching the left edge of its cell
 	var bp := _strip_problems(bad, 2)
 	check(bp.size() == 2, "the strip check can fail: a figure hovering one row above the floor and one touching its cell's edge are both reported (%s)" % "; ".join(PackedStringArray(bp)))
+	# ...and the airborne exemption (round 53q) is no hole in it: a jump's strip may leave the floor FROM its airborne frame on, never before it, and an edge-touching or empty frame is reported all the same
+	var jump := Image.create(324, 108, false, Image.FORMAT_RGBA8)
+	jump.fill_rect(Rect2i(40, 30, 20, 78), Color.WHITE)                   # frame 0: standing on the floor row
+	jump.fill_rect(Rect2i(148, 20, 20, 70), Color.WHITE)                  # frame 1: in the air, bottom row 89
+	jump.fill_rect(Rect2i(256, 10, 40, 30), Color.WHITE)                  # frame 2: higher still
+	check(_strip_problems(jump, 3, 1).is_empty() and _strip_problems(jump, 3).size() == 2, "the strip check: a jump that leaves the floor from frame 1 is clean when frame 1 is its airborne frame, and its two airborne frames are reported when it is not")
+	check(_strip_problems(jump, 3, 2).size() == 1 and _strip_problems(jump, 3, 0).is_empty(), "...frame 1 in the air before the airborne frame (2) is reported, and a strip that is airborne from its first frame (the drop) needs no floor frame")
+	var held := Image.create(216, 108, false, Image.FORMAT_RGBA8)
+	held.fill_rect(Rect2i(40, 20, 20, 70), Color.WHITE)                   # frame 0: in the air...
+	held.fill_rect(Rect2i(108, 30, 10, 60), Color.WHITE)                  # frame 1: ...and touching its cell's left edge
+	check(_strip_problems(held, 2, 0).size() == 1, "...an airborne strip still reports a frame cut by its cell (%s)" % "; ".join(PackedStringArray(_strip_problems(held, 2, 0))))
+	# the drop starts where the climb ends (round 53q): the first frame of `vault_over` and the last of `vault_up` are drawn on the same cell grid, so the figure may not jump across it between them
+	if clips.has("vault_up") and clips.has("vault_over"):
+		var up_img: Image = (sf.get_frame_texture("vault_up", 0) as AtlasTexture).atlas.get_image()
+		var over_img: Image = (sf.get_frame_texture("vault_over", 0) as AtlasTexture).atlas.get_image()
+		var gap_px := _join_gap(up_img, int(clips["vault_up"]["frames"]) - 1, over_img, 0)
+		check(gap_px <= 20.0, "the drop's first frame starts where the climb's last frame ends: their figures' centres are %.1f px apart (the bound is 20 px - the strips came from two takes, so the join is a quick change of pose, not a jump across the cell)" % gap_px)
+	var far_a := Image.create(108, 108, false, Image.FORMAT_RGBA8)
+	far_a.fill_rect(Rect2i(10, 10, 20, 20), Color.WHITE)
+	var far_b := Image.create(108, 108, false, Image.FORMAT_RGBA8)
+	far_b.fill_rect(Rect2i(70, 70, 20, 20), Color.WHITE)
+	check(_join_gap(far_a, 0, far_b, 0) > 70.0 and _join_gap(far_a, 0, far_a, 0) == 0.0, "the join check can fail: two figures a cell apart are %.0f px apart, one frame against itself 0" % _join_gap(far_a, 0, far_b, 0))
 	# ---- which drawing a move up the screen asks for
 	var steep := Vector2(cos(deg_to_rad(PlayerRig.UP_STRAIGHT_DEG + 1.0)), -sin(deg_to_rad(PlayerRig.UP_STRAIGHT_DEG + 1.0))) * 20.0
 	var slant := Vector2(cos(deg_to_rad(PlayerRig.UP_STRAIGHT_DEG - 1.0)), -sin(deg_to_rad(PlayerRig.UP_STRAIGHT_DEG - 1.0))) * 20.0

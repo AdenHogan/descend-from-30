@@ -58,6 +58,15 @@ CLIPS = {
                      'what': 'going UP a flight, back view: the knee lifted and the foot placed higher with each stride (scrubbed by the height climbed, a pass of the strip per TWO steps)'},
     'stairs_down':  {'src': 'stairs_down', 'frames': list(range(1, 9)), 'loop': True, 'fps': 12.0, 'drive': 'scrub', 'pin': False, 'anchor': 'settle',
                      'what': 'going DOWN a flight, front view: a careful drop onto each step (scrubbed by the height descended, a pass of the strip per step, mirrored on every other step)'},
+    # round 53q (owner 2026-12-10: "the animation for jumping over the balcony at the stairwell, the leap over the bannister next to the staircase. N rotation to move up, grab the top of the bannister and then
+    # vault over it, asset, now in NE or NW rotation depending on left or right stairwell, falls down behind the railing ... don't worry yet about the landing animation"): TWO takes, scrubbed by the vault's beats
+    # (`StairPan._vault`). `vault_up` is the BACK view (frame 0 = standing, then the arms reach out and up, the spring, the body tipping over sideways to lie horizontal - legs to the right); `vault_over` the BACK
+    # THREE-QUARTER view (the engine flips it for the left stairwell, as it flips the climb's NE walk): its first frames (0-3: standing, tipping back) are what `vault_up` already did, so the clip starts at frame 4,
+    # the body horizontal with the arms up, and carries it down behind the rail. 'raw' anchoring: the service's own placement under ONE offset (the body rises and tips inside its frames).
+    'vault_up':     {'src': 'vault_up', 'frames': list(range(9)), 'loop': False, 'fps': 16.0, 'drive': 'scrub', 'pin': False, 'anchor': 'raw',
+                     'what': 'the banister vault, part 1, back view: reach, spring, the body tipping over sideways to horizontal (legs to the right; flipped for the left stairwell)'},
+    'vault_over':   {'src': 'vault_over', 'frames': [4, 5, 6, 7, 8], 'loop': False, 'fps': 16.0, 'drive': 'scrub', 'pin': False, 'anchor': 'raw',
+                     'what': 'the banister vault, part 2, back three-quarter view: over the top, the body horizontal with the arms up, then dropping (flipped for the left stairwell)'},
     'grab':         {'src': 'search', 'frames': list(range(1, 9)), 'loop': True, 'fps': 10.0, 'drive': 'own', 'pin': True, 'anchor': 'settle',
                      'what': 'searching a shelf or a drawer, standing: the hand reaches in and out'},
     'dying_idle':   {'src': 'dying_idle', 'frames': list(range(1, 9)), 'loop': True, 'fps': 6.0, 'drive': 'own', 'pin': True, 'anchor': 'settle',
@@ -121,6 +130,11 @@ LEGACY = {
 # is the gate: after the erasing, a blue component of at most STRAY_MAX pixels that touches no other blue and sits STRAY_ABOVE rows or more above the figure's lowest pixel (jeans are at the feet) REFUSES the build.
 STRAYS = {
     'stairs_up': [(0, (42, 66, 43, 67)), (2, (44, 55, 45, 61)), (7, (47, 41, 48, 42))],
+}
+# ...and `FILLS` (round 53q, the banister vault: two specks UNDER THE CHIN of the horizontal body, between the head and the collar, where a hole would show the scene through the figure): (frame, box, n) - the box
+# holds exactly n opaque blue pixels (a speck is not a rectangle; a changed source or scale fails loudly), and each is painted with the commonest opaque non-blue colour of the ring around the box instead of erased.
+FILLS = {
+    'vault_up': [(7, (42, 33, 45, 35), 6), (8, (40, 31, 41, 32), 4)],
 }
 STRAY_MAX = 40
 STRAY_ABOVE = 14
@@ -311,7 +325,7 @@ def stray_problems(built):
     for name, cells in built.items():
         for i, cell in enumerate(cells):
             for n, box in blue_specks(cell):
-                out.append('%s frame %d: a stray blue speck of %d px at x%d-%d y%d-%d (jeans are at the feet: erase it by listing it in STRAYS, or look at the frame)' % (name, i, n, box[0], box[2], box[1], box[3]))
+                out.append('%s frame %d: a stray blue speck of %d px at x%d-%d y%d-%d (jeans are at the feet: erase it by listing it in STRAYS (or paint it over in FILLS), or look at the frame)' % (name, i, n, box[0], box[2], box[1], box[3]))
     return out
 
 
@@ -326,6 +340,26 @@ def fix_strays(name, cells):
                 if not _blue(px[x, y]):
                     raise SystemExit('REFUSED (the stray list): %s frame %d, x%d y%d is %s, not opaque blue - the source or the scale changed; look at the frame and fix STRAYS' % (name, frame, x, y, px[x, y]))
                 px[x, y] = (0, 0, 0, 0)
+        fixed[frame] = cell
+    for frame, (x0, y0, x1, y1), n in FILLS.get(name, []):
+        cell = fixed[frame].copy()
+        px = cell.load()
+        mine = [(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1) if _blue(px[x, y])]
+        if len(mine) != n:
+            raise SystemExit('REFUSED (the fill list): %s frame %d: x%d-%d y%d-%d holds %d opaque blue pixels, not the %d listed - the source or the scale changed; look at the frame and fix FILLS' % (name, frame, x0, x1, y0, y1, len(mine), n))
+        ring = {}
+        for y in range(y0 - 1, y1 + 2):
+            for x in range(x0 - 1, x1 + 2):
+                if x0 <= x <= x1 and y0 <= y <= y1:
+                    continue
+                p = px[x, y]
+                if p[3] >= 128 and not _blue(p):
+                    ring[p] = ring.get(p, 0) + 1
+        if not ring:
+            raise SystemExit('REFUSED (the fill list): %s frame %d: nothing opaque and not blue around x%d-%d y%d-%d to paint with' % (name, frame, x0, x1, y0, y1))
+        paint = max(sorted(ring), key=lambda c: ring[c])
+        for x, y in mine:
+            px[x, y] = paint
         fixed[frame] = cell
     return fixed
 
@@ -361,6 +395,8 @@ def build():
             ('  (kept the service\'s own head on frames %s)' % kept) if kept else ''))
         if STRAYS.get(name):
             report.append('%-13s erased %d stray blue specks (frames %s)' % (name, len(STRAYS[name]), ', '.join(str(f) for f, _b in STRAYS[name])))
+        if FILLS.get(name):
+            report.append('%-13s painted over %d stray blue specks (frames %s)' % (name, len(FILLS[name]), ', '.join(str(f) for f, _b, _n in FILLS[name])))
     problems = stray_problems(built)
     if problems:
         raise SystemExit('REFUSED (the stray-speck gate): ' + '; '.join(problems))
@@ -450,6 +486,25 @@ def selftest():
         check(len(found) == len(STRAYS['stairs_up']) and all(('frame %d:' % f) in found[k] for k, (f, _b) in enumerate(STRAYS['stairs_up'])),
               'the climb strip as the service drew it is REFUSED for exactly its listed specks (%d found, %d listed)' % (len(found), len(STRAYS['stairs_up'])))
         check(stray_problems({'stairs_up': fix_strays('stairs_up', raw)}) == [], 'the climb strip with them erased has none')
+    # ...and the FILL list (round 53q, the vault's climb): refused for exactly its listed specks as drawn, clean once they are painted over, and a list whose counts no longer match the art is refused
+    vault = load_response(CLIPS['vault_up']['src'])
+    if vault is None:
+        check(False, 'the saved response of the vault climb (vault_up) is missing')
+    else:
+        raw = build_cells(CLIPS['vault_up'], vault)[0]
+        found = stray_problems({'vault_up': raw})
+        check(len(found) == len(FILLS['vault_up']) and all(('frame %d:' % f) in found[k] for k, (f, _b, _n) in enumerate(FILLS['vault_up'])),
+              'the vault climb as the service drew it is REFUSED for exactly its listed specks (%d found, %d listed)' % (len(found), len(FILLS['vault_up'])))
+        check(stray_problems({'vault_up': fix_strays('vault_up', raw)}) == [], 'the vault climb with them painted over has none')
+        saved_fills = FILLS['vault_up']
+        FILLS['vault_up'] = [(f, b, n + 1) for f, b, n in saved_fills]
+        try:
+            fix_strays('vault_up', raw)
+            refused = False
+        except SystemExit:
+            refused = True
+        FILLS['vault_up'] = saved_fills
+        check(refused, 'a fill list whose pixel counts no longer match the art is REFUSED (the source or the scale changed)')
 
     def figure(blue_boxes):
         im = Image.new('RGBA', (CELL, CELL), (0, 0, 0, 0))

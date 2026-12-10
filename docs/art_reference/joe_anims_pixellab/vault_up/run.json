@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "88fa83ae-bcc3-455b-b3d7-e220855b595d",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "north"
+  ],
+  "seed": 1,
+  "action_description": "reaching both hands up and out in front and gripping, then hauling the whole body upward, the knees lifting, swinging both legs up and over to the right, the body rising and turning sideways as it goes over the top",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "2551aeaf-2837-49f3-b4a8-b4d2e91c8446"
+}

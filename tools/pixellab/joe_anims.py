@@ -126,6 +126,16 @@ RECIPES = {
     'stairs_down': {'how': 'custom', 'dir': 'south', 'frames': 8, 'keep_first': False, 'seed': 1,
                     'text': 'stepping down carefully, lowering one foot down ahead of the body and bending the knee to take each drop, the body sinking a little with every step, the arms held slightly out for balance',
                     'note': 'going DOWN a flight, front view: a careful drop onto each step (played scrubbed by the height descended)'},
+    # --- round 53q (owner 2026-12-10: "the animation for jumping over the balcony at the stairwell, the leap over the bannister next to the staircase. N rotation to move up, grab the top of the bannister and then
+    # vault over it, asset, now in NE or NW rotation depending on left or right stairwell, falls down behind the railing ... don't worry yet about the landing animation"). TWO takes, because the view changes at the
+    # top of the vault (the way the climb's landing turns from N to NE): the BACK view reaches, grips and hauls the body over; the BACK THREE-QUARTER view (the engine flips it for the left stairwell) goes over and
+    # drops. The walk up to the rail is `walk_up` already. The words are the movement only: no rail, no stairs, no well (a described place is drawn into the picture - measured on the search clips).
+    'vault_up':   {'how': 'custom', 'dir': 'north', 'frames': 8, 'keep_first': False, 'seed': 1,
+                   'text': 'reaching both hands up and out in front and gripping, then hauling the whole body upward, the knees lifting, swinging both legs up and over to the right, the body rising and turning sideways as it goes over the top',
+                   'note': 'the banister vault, part 1, back view: reach, grip, haul the body up and swing the legs over to the right'},
+    'vault_over': {'how': 'custom', 'dir': 'north-east', 'frames': 8, 'keep_first': False, 'seed': 1,
+                   'text': 'tipping sideways over the top until the body is horizontal in the air, then letting go and dropping straight down, the arms flying up above the head, the legs trailing below the body, falling fast',
+                   'note': 'the banister vault, part 2, back three-quarter view (flipped for the left stairwell): over the top, let go, drop'},
 }
 
 DESCRIPTION_NOTE = 'the stored character keeps its own look: no description is sent'

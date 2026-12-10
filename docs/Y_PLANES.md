@@ -221,6 +221,11 @@ floor (owner round 31e — the corridor art's filler band used to show above a s
   player steps up 10, climbs to feet 357 (origin 324) on the half-wall's cap, hops 6 and falls; the slice shader
   hides every pixel in the band `stair_pan.vault_gap` = [357, 262 + one floor] (the cap down to the floor below's
   opening top), so they drop behind the wall and out of the lintel below feet first, landing on origin 386 (+ one floor).
+  **Round 53q - Joe's own drawings of it** (`stair_pan.vault_drawn`: his overlay has `walk_up`, `vault_up` and `vault_over`; anyone else keeps all of the above): the step up is his back-view walk (own clock); the climb is `vault_up` scrubbed over `VAULT_UP_TIME`
+  0.56 s - the strip's cells carry the rise (it is placed raw: the boots leave the floor line on its frame 4 and the figure ends horizontal, its lowest pixel about 8 px above the cap), so the BODY stays at origin 376 (step 10 up from 386) and is NOT tweened to the cap, or the rise
+  would count twice; the hop is gone (the strip's spring is the hop). The drop is `vault_over` scrubbed from the frame the body lets go (the fall is the same gravity, from 376 now) to `vault_swap_y()` = `VAULT_RAIL_TOP + VAULT_UPRIGHT_TOP` = 357 + 48 = **405**, the body y at
+  which the upright idle he lands as (crown 48 px above the origin: its top row is 28 of the cell's 108, the cell's bottom edge 32 below the origin) lies wholly under the cap - and so does the strip's last frame (crown at 363) - so the swap to the idle is made inside the hidden band,
+  never in view. While the drop is drawn it is seen ABOVE the cap in front of the open well of the floor he leaves (no louvred wall there: the post's x limit is NOT armed yet, it goes on at the swap); the hidden band is armed from the let-go. Left-hand stairwell: `flip_h` (the mirror; NW).
 - Owner-confirmed DOWN dark-shaft inner box (fire): centre 146, half-width 26 →
   x [120, 172] (left); right mirror centre 1203. Broader stair zone kept clear
   of corridor fire: x [100, 235] (left) / [1114, 1249] (right).
@@ -243,6 +248,7 @@ All relative to a floor's standing line. DOWN and UP are separate on purpose.
 | `UP_SHRED_FOOT`       | 14    | cut below the red line (ascent)                  |
 | `UP_SHAFT_TOP`        | 44    | above the stand line where the UP opening ends   |
 | `DOWN_OPENING_TOP`    | 262   | the floor BELOW's UP opening top edge (its stair art's top, under the lintel): the descent cuts everything above it (262 + the pan's 192 = **454** in the pan's frame) from the landing turn until the head is under it (round 53m) |
+| `VAULT_UPRIGHT_TOP`   | 48    | (round 53q) the banister vault: world px from the body's origin up to the crown of his drawn UPRIGHT idle (the idle strip's top row 28 of 108, measured on the live overlay by `stair_transition_test`); `vault_swap_y()` = `VAULT_RAIL_TOP` + this = 405: from there the upright figure is wholly under the cap |
 | `UP_OPENING_TOP`      | 262   | the player's OWN floor's UP opening top edge (the same art, NO pan offset: going up the pan's frame is this floor's): the ascent cuts everything above it from the first step of the flight, through the start of the turn (round 53n) |
 | `DOWN_POST_X_RIGHT`   | 1177  | world **x** (not a y): the newel post's INNER edge at a RIGHT-end stairwell, the floor the descent ARRIVES on - nothing of him is drawn beyond it (the louvred wall) from the landing turn to the end of the pan; also the banister vault's landing (round 53n) |
 | `DOWN_POST_X_LEFT`    | 173   | the same at a LEFT-end stairwell: nothing before it                                                                                          |

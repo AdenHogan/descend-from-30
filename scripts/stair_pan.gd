@@ -595,6 +595,20 @@ const VAULT_HOP_TIME := 0.12
 const VAULT_GRAVITY := 1500.0         # px/s² — the fall, so its pace follows its length
 const VAULT_LAND_TIME := 0.42         # crouched on landing before standing
 
+# THE VAULT, DRAWN (owner round 53q: "the animation for jumping over the balcony at the stairwell, the leap over the bannister next to the staircase. N rotation to move up, grab the top of the bannister and then vault over it,
+# asset, now in NE or NW rotation depending on left or right stairwell, falls down behind the railing ... don't worry yet about the landing animation"). Joe's own drawings (Pixel Lab, assets/players/joe_v2/clips.json): his
+# back-view walk for the step to the rail, VAULT_UP_POSE (N: both hands up to the rail, the haul, the body rolled over the top to the horizontal) and VAULT_OVER_POSE (NE at a right-hand stairwell; at a left-hand one the same strip
+# mirrored, NW: that body going down behind the rail). Both are SCRUBBED by the pan, an exact fraction on every frame, never played on their own clock. The climb's strip is placed RAW - its own rise (the cells carry the
+# whole climb onto and over the rail) is the figure's, so the BODY stays on its feet line for it, or the rise would be counted twice. The drop's strip is drawn only for the stretch of the fall that can be seen: the hidden
+# band (`vault_gap`) takes every pixel below the rail's top line, and the moment he is wholly behind it (`vault_swap_y`) he is the upright idle he lands from - the landing is the old crouch (owner: "not yet").
+# Whoever has no such drawings (another character; Joe with his clips off) keeps the crouch and the hop exactly as they were. Own constants, not the stairs' (CLAUDE.md: split, don't share).
+const VAULT_STEP_POSE := "walk_up"        # the step to the banister: his back-view walk, on its own clock
+const VAULT_UP_POSE := "vault_up"         # the climb (9 frames, scrubbed over VAULT_UP_TIME)
+const VAULT_OVER_POSE := "vault_over"     # the drop behind the rail (5 frames, scrubbed from the body's let-go to its swap)
+const VAULT_UP_TIME := 0.56               # one pass of the climb's strip at the pace it was drawn at (9 frames at 16 fps)
+const VAULT_POSE_TTL := 0.5               # how long the overlay keeps a vault pose nobody has asked for again (each beat asks on every frame of it)
+const VAULT_UPRIGHT_TOP := 48.0           # world px from the body's origin up to the top of his upright drawing (the hand-drawn idle's top row is 28 of its 108 px cell, the cell's bottom edge 32 below the origin: 76 - 28)
+
 
 func vault_gap(floor_offset: float) -> Vector2:
 	# The band the falling player is hidden in: from this floor's handrail (they drop BEHIND it) to the floor below's stair opening
@@ -602,10 +616,36 @@ func vault_gap(floor_offset: float) -> Vector2:
 	return Vector2(VAULT_RAIL_TOP, VAULT_OPENING_TOP + floor_offset)
 
 
+## Whether the body is drawn by Joe's own vault clips (round 53q): his overlay is on it and carries all three drawings. Anyone else - another character, or Joe with his clips off - keeps the crouch and the hop.
+static func vault_drawn(sprite: Node) -> bool:
+	var o = PlayerRig.overlay_of(sprite)
+	if o == null or o.sprite_frames == null:
+		return false
+	for pose in [VAULT_STEP_POSE, VAULT_UP_POSE, VAULT_OVER_POSE]:
+		if not o.sprite_frames.has_animation(pose):
+			return false
+	return true
+
+
+## Whether a jump from the body's x is over a LEFT-hand stairwell's banister (his strips are drawn for a right-hand well - NE - and mirrored for a left-hand one - NW): the same side test as the post's (`_post_band`).
+static func vault_at_left_end(x: float) -> bool:
+	return x <= (SPAWN_LEFT_BOTTOM.x + SPAWN_RIGHT_BOTTOM.x) * 0.5
+
+
+## The body's y at which the drop is over for the eye (round 53q): the first y at which the upright figure he lands as, drawn on the body's origin, lies wholly below the rail's top line - so wholly inside the hidden band.
+## The drop's strip is drawn until then, and the swap to the idle is made behind the band, never in view.
+static func vault_swap_y() -> float:
+	return VAULT_RAIL_TOP + VAULT_UPRIGHT_TOP
+
+
 func _vault(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector2,
 		floor_offset: float, dest_y: float, injury: int) -> void:
+	var drawn: bool = vault_drawn(sprite)                                     # Joe's own clips (round 53q), else the old crouch and hop
 	# (1) Step up to the banister.
 	_play_walk(sprite, 0.0)
+	if drawn:
+		sprite.flip_h = vault_at_left_end(player.global_position.x)          # (the strips face a right-hand well; a left-hand one is their mirror)
+		PlayerRig.set_pose(sprite, VAULT_STEP_POSE, 3.0, -1.0)               # his back-view walk, on its own clock
 	var start_y: float = player.global_position.y
 	var step := create_tween().set_parallel(true)
 	step.tween_property(player, "global_position:y", start_y - VAULT_APPROACH, 0.22) \
@@ -615,28 +655,38 @@ func _vault(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector2
 	await step.finished
 	if not is_instance_valid(player) or not is_instance_valid(pan_cam):
 		return
-	# (2) Up onto the rail: crouched, feet on the handrail.
-	if sprite != null and sprite.sprite_frames != null and sprite.sprite_frames.has_animation("crouch_idle"):
-		sprite.play("crouch_idle")
-	var on_rail: float = VAULT_RAIL_TOP - VAULT_FEET
-	var climb := create_tween()
-	climb.tween_property(player, "global_position:y", on_rail, VAULT_CLIMB_TIME) \
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	await climb.finished
-	if not is_instance_valid(player) or not is_instance_valid(pan_cam):
-		return
-	# (3) Over: a little hop, then the drop behind the handrail. The camera follows the fall down one floor.
-	_play_idle(sprite)
-	var hop := create_tween()
-	hop.tween_property(player, "global_position:y", on_rail - VAULT_HOP, VAULT_HOP_TIME) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	await hop.finished
-	if not is_instance_valid(player) or not is_instance_valid(pan_cam):
-		return
+	if drawn:
+		# (2)+(3) Up, over the rail, and onto the top of it: his own drawing of it, scrubbed. The body stays on its feet line - the strip's cells carry the climb (VAULT_UP_POSE above).
+		_vault_pose(0.0, sprite, VAULT_UP_POSE)
+		var up := create_tween()
+		up.tween_method(_vault_pose.bind(sprite, VAULT_UP_POSE), 0.0, 1.0, VAULT_UP_TIME)
+		await up.finished
+		if not is_instance_valid(player) or not is_instance_valid(pan_cam):
+			return
+	else:
+		# (2) Up onto the rail: crouched, feet on the handrail.
+		if sprite != null and sprite.sprite_frames != null and sprite.sprite_frames.has_animation("crouch_idle"):
+			sprite.play("crouch_idle")
+		var on_rail: float = VAULT_RAIL_TOP - VAULT_FEET
+		var climb := create_tween()
+		climb.tween_property(player, "global_position:y", on_rail, VAULT_CLIMB_TIME) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		await climb.finished
+		if not is_instance_valid(player) or not is_instance_valid(pan_cam):
+			return
+		# (3) Over: a little hop, then the drop behind the handrail. The camera follows the fall down one floor.
+		_play_idle(sprite)
+		var hop := create_tween()
+		hop.tween_property(player, "global_position:y", on_rail - VAULT_HOP, VAULT_HOP_TIME) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		await hop.finished
+		if not is_instance_valid(player) or not is_instance_valid(pan_cam):
+			return
 	# The drop is seen below the lintel of the floor below's UP stairs, and the post's limit holds for all of it (round 53n: the rendered border check saw the idle arm 1.9 px over the
-	# post on the last frames of the fall, before the landing's limit was armed). The hidden band is the gap; the post is the same x limit as the landing's.
+	# post on the last frames of the fall, before the landing's limit was armed). The hidden band is the gap; the post is the same x limit as the landing's. Joe's drawn drop is seen ABOVE the rail first,
+	# in front of the open well of the floor he leaves (no louvred wall there, so no post to be behind): the limit waits until the strip is over and he is out of sight (`_vault_drop_pose`).
 	var post: Vector2 = _post_band(player.global_position.x, DOWN_POST_X_RIGHT, DOWN_POST_X_LEFT)
-	_set_shred(sprite, 999999.0, 1.0, post)
+	_set_shred(sprite, 999999.0, 1.0, Vector2(-999999.0, 999999.0) if drawn else post)
 	var gap := vault_gap(floor_offset)
 	if _shred_mat != null:
 		_shred_mat.set_shader_parameter("gap_top", gap.x)
@@ -651,6 +701,11 @@ func _vault(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector2
 	fall.tween_property(player, "global_position:y", dest_y, t_land).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if sprite != null:
 		fall.tween_property(sprite, "scale", base_scale, t_land)
+	if drawn:
+		# His drawing of the drop: its first frame is up the frame the body lets go, its last when the body is wholly behind the rail (`vault_swap_y`), where `_vault_drop_pose` hands him over to the idle.
+		var t_swap: float = minf(sqrt(2.0 * maxf(vault_swap_y() - top_y, 1.0) / VAULT_GRAVITY), t_land)
+		_vault_drop_pose(0.0, sprite, post)
+		fall.tween_method(_vault_drop_pose.bind(sprite, post), 0.0, 1.0, t_swap)
 	await fall.finished
 	if not is_instance_valid(player):
 		return
@@ -666,6 +721,28 @@ func _vault(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector2
 	if is_instance_valid(sprite) and is_instance_valid(player):
 		sprite.scale = base_scale
 		_play_idle(sprite)
+
+
+## Ask the overlay for one of the vault's drawings at the fraction `f` of its strip. A tween's method: it asks on every frame of its beat, so the pose never lapses and nothing plays on its own clock.
+func _vault_pose(f: float, sprite, pose: String) -> void:
+	if sprite != null and is_instance_valid(sprite):
+		PlayerRig.set_pose(sprite, pose, VAULT_POSE_TTL, clampf(f, 0.0, 1.0))
+
+
+## The drop's drawing, scrubbed over the stretch of the fall he can be seen in (`f` 0 -> 1 as the body falls from where it let go to `vault_swap_y`). At the end - wholly behind the rail, hidden by the band - he is the upright
+## idle he lands from: the pose cleared, unmirrored (the old vault never mirrored him), and the post's x limit goes on for the rest of the fall: the way out of the band, in the floor below's stairwell mouth.
+func _vault_drop_pose(f: float, sprite, post: Vector2) -> void:
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	if f < 0.9999:
+		_vault_pose(f, sprite, VAULT_OVER_POSE)
+		return
+	_play_idle(sprite)
+	if sprite is AnimatedSprite2D:
+		sprite.flip_h = false
+	if _shred_mat != null and sprite.material == _shred_mat:
+		_shred_mat.set_shader_parameter("shaft_min", post.x)
+		_shred_mat.set_shader_parameter("shaft_max", post.y)
 
 
 func _vault_land(player: Node2D, sprite: Node, base_scale: Vector2, injury: int) -> void:
