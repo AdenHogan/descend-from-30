@@ -147,7 +147,7 @@ func _ready() -> void:
 	animated_sprite.play("Idle")
 	EnemyFeet.lift_sprite(self, animated_sprite)   # drawn feet on the player's line, alive or dead (round 33)
 	GroundShadow.attach(self, animated_sprite)     # the contact shadow under the feet (scripts/ground_shadow.gd)
-	ai_tell = AiTell.attach(self, 112.0)
+	ai_tell = AiTell.attach(self, 112.0, animated_sprite)         # over the DRAWN head (112 is only the fallback for art that cannot be read)
 	player = get_tree().get_first_node_in_group("player")
 	add_to_group("zombie")
 	add_to_group("big_zombie")

@@ -2020,6 +2020,28 @@ func head_top_position() -> Vector2:
 	return Vector2(f.x, f.y - h * clampf(depth, 0.5, 1.0))
 
 
+const ENEMY_FEET := preload("res://scripts/enemy_feet.gd")           # the drawn top of a sprite's art (the measure the tells hang on too)
+
+## Where the top of the DRAWN head is (world px): what a speech bubble, a prompt or a mark over the head stands on (owner round 54b: "text boxes when the player is speaking… usually overlap the head
+## of the player"). `head_top_position` above is the BODY's height - the shots' hit-box reads it, and it was measured on the template rig (59 px) - but Joe is DRAWN 80 px tall, and a bubble hung on
+## 59 covered his whole face. This reads the highest opaque pixel of the sprite that is on screen (Joe's overlay while it draws, else the template's) through its own scale, so a crouch, a kneel at
+## the pack, a vault and the back plane's / the balcony's smaller figure carry it with them. With no art to read it is `head_top_position`.
+func drawn_head_top_position() -> Vector2:
+	var spr: AnimatedSprite2D = animated_sprite
+	var ov = get_node_or_null("HandDrawnOverlay")
+	if ov is AnimatedSprite2D and is_instance_valid(ov) and (ov as AnimatedSprite2D).visible:
+		spr = ov
+	var y: float = ENEMY_FEET.drawn_top_world(spr)
+	if not is_finite(y):
+		return head_top_position()
+	return Vector2(feet_position().x, y)
+
+
+## +1 when the figure faces right, -1 left (the way the sprite is turned).
+func facing_sign() -> float:
+	return -1.0 if animated_sprite != null and animated_sprite.flip_h else 1.0
+
+
 func feet_position() -> Vector2:
 	# Where the player's FEET touch the floor (collision-bottom) — the plane every actor stands on
 	# (419 in a corridor). Things left where the player stood (their corpse) are placed by feet,

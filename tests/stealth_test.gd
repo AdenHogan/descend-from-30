@@ -897,9 +897,9 @@ func _test_prompt() -> void:
 	check(not t.contains("{") and not t.to_lower().contains("crouch"), "…with the key written as the player's own, and nothing about crouching or moving up")
 	var pill := HUD.world_prompt_panel(spot)
 	var cam: Camera2D = get_viewport().get_camera_2d()
-	var head_y: float = (p.head_top_position().y - cam.get_screen_center_position().y) * cam.zoom.y + HUD.SCREEN_H / 2.0
+	var head_y: float = (p.drawn_head_top_position().y - cam.get_screen_center_position().y) * cam.zoom.y + HUD.SCREEN_H / 2.0
 	check(pill != null and pill.visible and pill.position.y + pill.size.y <= head_y + 1.0 and head_y - (pill.position.y + pill.size.y) < 14.0 * cam.zoom.y + HUD.WORLD_PROMPT_GAP + 4.0,
-		"…hanging right over the player's head, not up the wall (the pill's foot is %.0f px over it)" % (head_y - (pill.position.y + pill.size.y) if pill != null else -1.0))
+		"…hanging right over the player's DRAWN head, not up the wall (the pill's foot is %.0f px over it)" % (head_y - (pill.position.y + pill.size.y) if pill != null else -1.0))
 	p.is_crouching = true
 	await _pframes(4)
 	check(spot.prompt_text() == t, "crouched it says exactly the same (no stance to learn)")
@@ -917,7 +917,7 @@ func _test_prompt() -> void:
 	check(p.conceal == Stealth.HIDDEN and spot.prompt_text() == "[%s] Come out" % key, "inside, the prompt says how to come out: '[E] Come out' ('%s')" % spot.prompt_text())
 	var pill2 := HUD.world_prompt_panel(spot)
 	var cam2: Camera2D = get_viewport().get_camera_2d()
-	var head_y2: float = (p.head_top_position().y - cam2.get_screen_center_position().y) * cam2.zoom.y + HUD.SCREEN_H / 2.0
+	var head_y2: float = (p.drawn_head_top_position().y - cam2.get_screen_center_position().y) * cam2.zoom.y + HUD.SCREEN_H / 2.0
 	check(pill2 != null and head_y2 - (pill2.position.y + pill2.size.y) >= 0.0 and head_y2 - (pill2.position.y + pill2.size.y) < 14.0 * cam2.zoom.y + HUD.WORLD_PROMPT_GAP + 4.0,
 		"…right over their head (owner: \"the text for come out is just too damn high\"): the foot of the pill is %.0f px over it" % (head_y2 - (pill2.position.y + pill2.size.y) if pill2 != null else -1.0))
 	# a scavenge-stance player at a wardrobe whose search is still live: [interact] is the search's, so no hide prompt

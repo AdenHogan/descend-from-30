@@ -55,6 +55,109 @@ static func drawn_bottom(spr: AnimatedSprite2D) -> float:
 	return spr.position.y + (spr.offset.y + top_left + float(row + 1)) * spr.scale.y
 
 
+# --- the drawn TOP (owner round 54b: "the ? is usually at the top of the screen, far from the head"; "text boxes… overlap the head of the player") ---------------------
+# A mark, a bubble or a prompt that hangs over a head must stand on the head that is DRAWN, not on a number somebody measured once: the tells hung a hand-set 92 px over every
+# Servant's origin (its head tops out ~34 px over it: the mark floated ~58 px above, at the top of the screen) and the speech bubble on a 59 px head (Joe is drawn 80). The highest
+# opaque pixel of the art is read once per frame (cached by the SpriteFrames' instance id: no strong reference, and an ObjectID is never reused) and every marker asks it.
+
+static var _top_cache: Dictionary = {}         # SpriteFrames instance id -> {"anim#frame" / "anim": Vector2(highest opaque row centred on the frame, highest opaque row from its top edge)}; INF = nothing opaque / unreadable
+
+const STAND_PREFIXES := ["Idle", "Walk"]        # the stance a creature wears while it is thinking: its mark is read against these
+
+
+## The highest opaque pixel of ONE frame, in texels: x = counted from the frame's centre (a centred sprite), y = from its top edge. (INF, INF) when the frame is empty or cannot be read.
+static func _top_of_frame(sf: SpriteFrames, anim: StringName, i: int) -> Vector2:
+	var cache: Dictionary = _top_cache.get(sf.get_instance_id(), {})
+	var key := "%s#%d" % [anim, i]
+	if cache.has(key):
+		return cache[key]
+	var v := Vector2(INF, INF)
+	var tex: Texture2D = sf.get_frame_texture(anim, i)
+	if tex != null:
+		var img: Image = tex.get_image()
+		if img != null and not img.is_empty():
+			if img.is_compressed():
+				img.decompress()
+			var found := false
+			for y in img.get_height():
+				for x in img.get_width():
+					if img.get_pixel(x, y).a > 0.5:
+						v = Vector2(float(y) - float(img.get_height()) * 0.5, float(y))
+						found = true
+						break
+				if found:
+					break
+	cache[key] = v
+	_top_cache[sf.get_instance_id()] = cache
+	return v
+
+
+## The highest opaque pixel over every frame of one animation (a step's nod, a breath's rise: the mark clears all of them).
+static func _top_of_anim(sf: SpriteFrames, anim: StringName) -> Vector2:
+	if sf == null or not sf.has_animation(anim):
+		return Vector2(INF, INF)
+	var cache: Dictionary = _top_cache.get(sf.get_instance_id(), {})
+	var key := String(anim)
+	if cache.has(key):
+		return cache[key]
+	var best := Vector2(INF, INF)
+	for i in sf.get_frame_count(anim):
+		var v := _top_of_frame(sf, anim, i)
+		best = Vector2(minf(best.x, v.x), minf(best.y, v.y))
+	cache = _top_cache.get(sf.get_instance_id(), {})
+	cache[key] = best
+	_top_cache[sf.get_instance_id()] = cache
+	return best
+
+
+## The animations a creature stands and walks in: "Idle" and every "Walk…" (art with neither: its first animation - Godot lists the names alphabetically).
+static func stance_animations(sf: SpriteFrames) -> Array:
+	var out: Array = []
+	if sf == null:
+		return out
+	var names: PackedStringArray = sf.get_animation_names()
+	for a in names:
+		for pre in STAND_PREFIXES:
+			if String(a).begins_with(pre):
+				out.append(a)
+				break
+	if out.is_empty() and not names.is_empty():
+		out.append(names[0])
+	return out
+
+
+## The sprite's drawn TOP in its body's space (px; negative = above the origin): the highest opaque pixel over the frames it stands and walks in, through the sprite's own offset /
+## centring / scale / position. INF when there is no art to read - the caller keeps the number it already had.
+static func drawn_top(spr: AnimatedSprite2D) -> float:
+	if spr == null or spr.sprite_frames == null:
+		return INF
+	var best := Vector2(INF, INF)
+	for a in stance_animations(spr.sprite_frames):
+		var v := _top_of_anim(spr.sprite_frames, a)
+		best = Vector2(minf(best.x, v.x), minf(best.y, v.y))
+	var t: float = best.x if spr.centered else best.y
+	if not is_finite(t):
+		return INF
+	return spr.position.y + (spr.offset.y + t) * spr.scale.y
+
+
+## Where the top of whatever `spr` is drawing RIGHT NOW sits, in WORLD px (INF when unreadable): a loop (an idle, a walk, a run) by its highest frame, so a bubble hung on it holds still
+## through the step's bob; a one-shot (a kneel, a vault, a crouch-down) by the frame on screen, so the mark follows the head down.
+static func drawn_top_world(spr: AnimatedSprite2D) -> float:
+	if spr == null or spr.sprite_frames == null or not spr.sprite_frames.has_animation(spr.animation):
+		return INF
+	var sf: SpriteFrames = spr.sprite_frames
+	var v: Vector2
+	if sf.get_animation_loop(spr.animation):
+		v = _top_of_anim(sf, spr.animation)
+	else:
+		v = _top_of_frame(sf, spr.animation, clampi(spr.frame, 0, maxi(0, sf.get_frame_count(spr.animation) - 1)))
+	var t: float = v.x if spr.centered else v.y
+	if not is_finite(t):
+		return INF
+	return spr.global_position.y + (spr.offset.y + t) * absf(spr.global_scale.y)
+
+
 ## Raise `spr` so its drawn feet sit where the player's do. Returns the lift applied (px, whole).
 static func lift_sprite(body: Node, spr: AnimatedSprite2D) -> float:
 	if body == null or spr == null:

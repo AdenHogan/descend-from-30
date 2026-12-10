@@ -43,6 +43,7 @@ extends Node
 #   eqstyle:<square|rounded|circle>  shape of the in-hand box;  wear:<0..1>  wear the selected item to that fraction
 #   kill             kill the player now (player._die → the real Game.game_over flow)
 #   hit:<group>[:<amount>[:<type>]]  damage the first live member of a group as a swing would (default 99, "bludgeon") - to look at a death (the Bloated's burst and the halves that come out of it)
+#   tell:<group>:<alert|search|fear>[:<seconds>]  hang a tell mark (! ? …) over the first live member of a group that carries one - to look at where it sits against the head it belongs to
 #   touch:<on|off>   force the phone's on-screen controls on / off (docs/CONTROLS.md)
 #   hp:<n>           set health
 #   joeclips:<on|off>  Joe's Pixel Lab clips (the vault's, the balcony jump's, the stairs'): off = what he had before them - for a "before" take of a pan that now plays them (the game's default is on)
@@ -373,6 +374,9 @@ func _do(step: String) -> void:
 		"speak":
 			HUD.show_dialogue(p[1].replace("_", " "), "", false, 30.0)
 			await _frames(2)
+			var sp = _player()
+			print("speak: bubble %s (tail %s) over the head at screen %s; player faces %s" % [HUD.dialogue_panel.get_global_rect(), HUD.dialogue_tail.visible if HUD.dialogue_tail != null else "-",
+				get_viewport().get_canvas_transform() * sp.drawn_head_top_position() if sp != null and sp.has_method("drawn_head_top_position") else "-", sp.facing_sign() if sp != null and sp.has_method("facing_sign") else "-"])
 		"hud":
 			if HUD.has_method(p[1]):
 				HUD.call(p[1])
@@ -549,6 +553,24 @@ func _do(step: String) -> void:
 			if pl != null and pl.has_method("_die"):
 				pl._die()           # the real death path (anim → Game.game_over)
 			await _frames(1)
+		"tell":
+			# tell:<group>:<alert|search|fear>[:<seconds>] — hang that mark ("!" "?" "…") over every live member of a group that carries one (round 54b: to look at where a tell sits against the head it belongs to).
+			# NB the tutorial's teaching beats PAUSE the tree, and a tell pops in on its own clock: look at one in a run without the tutorial (--tutorial=0)
+			var marked: Array = []
+			for n in get_tree().get_nodes_in_group(p[1]):
+				if not is_instance_valid(n):
+					continue
+				var t = n.get("ai_tell")
+				if t == null:
+					t = n.get("tell")
+				if t != null and is_instance_valid(t):
+					t.show_mark(p[2], float(p[3]) if p.size() > 3 else 30.0)
+					marked.append([n, t])
+			await _frames(2)
+			var ct: Transform2D = get_viewport().get_canvas_transform()
+			for m in marked:
+				if is_instance_valid(m[0]) and is_instance_valid(m[1]):
+					print("tell: %s '%s' shown=%s visible_in_tree=%s world %s -> screen %s (actor %s at world %s -> screen %s)" % [m[0].name, m[1].kind, m[1].is_showing(), m[1].is_visible_in_tree(), m[1].global_position, ct * m[1].global_position, m[0].name, m[0].global_position, ct * m[0].global_position])
 		"hit":
 			# hit:<group>[:<amount>[:<type>]] — damage the first live member of a group as a swing would (default 99, "bludgeon"): to look at a death (the Bloated's burst and the halves that come out of it)
 			for n in get_tree().get_nodes_in_group(p[1]):

@@ -12,6 +12,8 @@ extends Node2D
 # call `show_mark(kind)` when the behaviour changes — a repeated call with the same kind just keeps it up.
 
 const FONT := preload("res://assets/fonts/PixelOperator8.ttf")
+const EnemyFeet := preload("res://scripts/enemy_feet.gd")
+const GAP := 5.0                 # world px between the top of the drawn head and the foot of the mark (owner round 54b: it hung ~58 px over a Servant, at the top of the screen)
 const KINDS := {
 	"alert":  {"glyph": "!", "color": Color(0.95, 0.30, 0.24)},
 	"search": {"glyph": "?", "color": Color(0.96, 0.78, 0.30)},
@@ -24,16 +26,30 @@ const RISE_PX := 3.0             # it bobs up this far while shown
 var kind: String = ""            # "" = nothing shown
 var _t: float = 0.0
 var _hold: float = 0.0
+var _sprite: AnimatedSprite2D = null   # the sprite the mark rides on while it shows (null: it hangs where `attach` put it). A Seam hovers and wobbles ~30 px over its body: a mark left where it spawned sat UNDER its head
 
 
-## Hangs a tell on `actor`, `lift` px above its origin (the actor's head). Returns it.
-static func attach(actor: Node2D, lift: float = 70.0) -> AiTell:
+## Hangs a tell on `actor`. With the actor's `sprite` the mark stands `GAP` px over the top of what that sprite DRAWS (the highest opaque pixel of its Idle / Walk art, through the sprite's own
+## offset and scale - `EnemyFeet.drawn_top`), so a Bloated's mark is on a Bloated and a Deep's is on a Deep, whatever the art does; without one (or with art that cannot be read) it hangs
+## `lift` px above the actor's origin, the old hand-set way. Returns it.
+static func attach(actor: Node2D, lift: float = 70.0, sprite: AnimatedSprite2D = null) -> AiTell:
 	var t := AiTell.new()
 	t.name = "AiTell"
-	t.position = Vector2(0, -lift)
+	var top: float = EnemyFeet.drawn_top(sprite)
+	t.position = Vector2(0, top - GAP) if is_finite(top) else Vector2(0, -lift)
+	t._sprite = sprite if is_finite(top) else null
 	t.z_index = 3
 	actor.add_child(t)
 	return t
+
+
+## Stands the mark on the head as it is drawn THIS frame (a hover, a wobble, a pulse, a stair's squash all move the sprite; the art's own top is cached, so this is a lookup).
+func _follow() -> void:
+	if _sprite == null or not is_instance_valid(_sprite):
+		return
+	var top: float = EnemyFeet.drawn_top(_sprite)
+	if is_finite(top):
+		position = Vector2(position.x, top - GAP)
 
 
 func _ready() -> void:
@@ -51,6 +67,7 @@ func show_mark(new_kind: String, hold: float = HOLD) -> void:
 		_t = 0.0
 	kind = new_kind
 	_hold = hold
+	_follow()
 	set_process(true)
 	queue_redraw()
 
@@ -72,6 +89,7 @@ func _process(delta: float) -> void:
 	if _hold <= -FADE:
 		clear()
 		return
+	_follow()
 	queue_redraw()
 
 

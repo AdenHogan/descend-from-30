@@ -534,7 +534,13 @@ func _prompt_ceiling_y() -> float:
 	var pl = get_tree().get_first_node_in_group("player")
 	if pl == null or not is_instance_valid(pl):
 		return -INF
-	var head: Vector2 = pl.head_top_position() if pl.has_method("head_top_position") else pl.global_position + Vector2(0, -26)
+	var head: Vector2
+	if pl.has_method("drawn_head_top_position"):
+		head = pl.drawn_head_top_position()           # the DRAWN head (round 54b): on the body's number a pill held for Joe was pulled 21 px down onto his face
+	elif pl.has_method("head_top_position"):
+		head = pl.head_top_position()
+	else:
+		head = pl.global_position + Vector2(0, -26)
 	return head.y - PROMPT_MAX_RISE
 
 
@@ -594,6 +600,7 @@ const DIALOGUE_W := 260.0               # the bubble's text column (a resident's
 const BUBBLE_HEAD_GAP := 3.0            # screen px between the top of the head and the tip of the tail
 const BUBBLE_TAIL_H := 9.0              # the tail's height (scripts/bubble_tail.gd)
 const BUBBLE_TAILED_SLACK := 6.0        # a bubble stacked more than this above its own head spot has been pushed up out of reach of it: no tail
+const BUBBLE_SIDE_SHIFT := 0.3          # the PLAYER's bubble stands this fraction of its own width off to the side the figure is NOT facing: up and beside the head with its tail leaning in, so the face and the way ahead stay in view (owner round 54b)
 const SPEAKER_HEAD_DY := -56.0          # world px above somebody ELSE's origin (the merchant's) where their head is
 var dialogue_tail: Control = null
 var feedback_tail: Control = null
@@ -679,15 +686,24 @@ func _position_dialogue() -> void:
 func _bubble_layout(sz: Vector2, speaker_at: Vector2, me: Control, also_avoid: Array) -> Dictionary:
 	var pos := Vector2((SCREEN_W - sz.x) * 0.5, 96.0)
 	var tip := Vector2.INF
+	var shift := 0.0                                        # sideways, screen px: only the player's own bubble leans off to one side
 	var player = get_tree().get_first_node_in_group("player")
 	if speaker_at != Vector2.INF:
 		tip = get_viewport().get_canvas_transform() * (speaker_at + Vector2(0, SPEAKER_HEAD_DY))
 	elif player != null and is_instance_valid(player):
-		var head_world: Vector2 = player.head_top_position() if player.has_method("head_top_position") else player.global_position + Vector2(0, -26)
+		var head_world: Vector2
+		if player.has_method("drawn_head_top_position"):    # the DRAWN head (Joe is 80 px tall, the body's number 59: a bubble hung on that covered his face)
+			head_world = player.drawn_head_top_position()
+		elif player.has_method("head_top_position"):
+			head_world = player.head_top_position()
+		else:
+			head_world = player.global_position + Vector2(0, -26)
 		tip = get_viewport().get_canvas_transform() * head_world
+		if player.has_method("facing_sign"):
+			shift = -float(player.facing_sign()) * sz.x * BUBBLE_SIDE_SHIFT
 	if tip != Vector2.INF:
 		tip.y -= BUBBLE_HEAD_GAP
-		pos = Vector2(tip.x - sz.x * 0.5, tip.y - BUBBLE_TAIL_H - sz.y)
+		pos = Vector2(tip.x - sz.x * 0.5 + shift, tip.y - BUBBLE_TAIL_H - sz.y)
 	var home := pos.y
 	pos = Vector2(clampf(pos.x, 8.0, SCREEN_W - sz.x - 8.0), clampf(pos.y, 8.0, SCREEN_H - sz.y - 8.0))
 	var r := Rect2(pos, sz)

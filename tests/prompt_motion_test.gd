@@ -232,7 +232,7 @@ func _walk_and_watch(player: Node, action: String, until_x: float, max_s: float)
 		var cam: Camera2D = get_viewport().get_camera_2d()
 		if cam == null:
 			return
-		var head: Vector2 = player.head_top_position()
+		var head: Vector2 = player.drawn_head_top_position()
 		for s in get_tree().get_nodes_in_group("stealth_spot"):
 			if not is_instance_valid(s) or not s.has_method("prompt_text") or s.prompt_text() == "":
 				continue

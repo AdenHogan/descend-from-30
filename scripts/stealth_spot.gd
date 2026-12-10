@@ -467,8 +467,10 @@ func _process(_delta: float) -> void:
 		p.enter_hide(self)
 
 
-## Where the prompt hangs: the top of the player's head (a bath's curtain rail or a wardrobe's top is not where a person looks).
+## Where the prompt hangs: the top of the player's DRAWN head (a bath's curtain rail or a wardrobe's top is not where a person looks; round 54b: the body's 59 px put the pill across Joe's face, he is drawn 80).
 func _over_head(p: Node2D) -> Vector2:
+	if p.has_method("drawn_head_top_position"):
+		return p.drawn_head_top_position()
 	return p.head_top_position() if p.has_method("head_top_position") else p.global_position + Vector2(0.0, -26.0)
 
 

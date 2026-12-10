@@ -215,7 +215,7 @@ func _ready() -> void:
 	_build_weapon()
 	_build_audio()
 	_build_bubble()
-	tell = AiTell.attach(self, 70.0)
+	tell = AiTell.attach(self, 70.0, animated_sprite)              # over the DRAWN head (70 is only the fallback for art that cannot be read)
 	if bool(rec.get("dead", false)):
 		_lie_dead()
 		return
