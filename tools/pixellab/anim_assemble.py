@@ -67,6 +67,11 @@ CLIPS = {
                      'what': 'the banister vault, part 1, back view: reach, spring, the body tipping over sideways to horizontal (legs to the right; flipped for the left stairwell)'},
     'vault_over':   {'src': 'vault_over', 'frames': [4, 5, 6, 7, 8], 'loop': False, 'fps': 16.0, 'drive': 'scrub', 'pin': False, 'anchor': 'raw',
                      'what': 'the banister vault, part 2, back three-quarter view: over the top, the body horizontal with the arms up, then dropping (flipped for the left stairwell)'},
+    # round 53r (owner 2026-12-10: "Might as well try to tie up the stairs entirely while we're at it eh, and that's the leap"): the vault's LANDING, the one 53q left alone. The view the idle and the crouch
+    # are drawn in (south-east): frame 0 standing, 1-2 the knees taking the impact, 2-5 a low squat with a hand touching down and the head up, 6-8 rising to standing. Scrubbed by the pan's touchdown
+    # (`StairPan._vault_land`); the agreed head is pinned on every frame (the head is up, the face shows).
+    'vault_land':   {'src': 'vault_land', 'frames': list(range(9)), 'loop': False, 'fps': 16.0, 'drive': 'scrub', 'pin': True, 'anchor': 'raw',
+                     'what': "the banister vault's LANDING: the knees take the impact, a low squat with a hand down, then straightening up (south-east view; scrubbed by the pan's touchdown)"},
     'grab':         {'src': 'search', 'frames': list(range(1, 9)), 'loop': True, 'fps': 10.0, 'drive': 'own', 'pin': True, 'anchor': 'settle',
                      'what': 'searching a shelf or a drawer, standing: the hand reaches in and out'},
     'dying_idle':   {'src': 'dying_idle', 'frames': list(range(1, 9)), 'loop': True, 'fps': 6.0, 'drive': 'own', 'pin': True, 'anchor': 'settle',

@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "015a7641-cd5d-4256-8afc-86ee7e0fe129",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "landing from a drop onto both feet, the knees bending sharply to take the impact and the body dropping low with the back straight and the head held up, one hand touching down for balance, then rising slowly back to standing",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "bdb7ca11-d12b-467f-81a8-1c4fec3f9182"
+}

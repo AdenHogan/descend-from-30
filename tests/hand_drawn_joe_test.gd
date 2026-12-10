@@ -7,7 +7,7 @@ var failures: int = 0
 var _clips_n: int = 0                      # how many clips assets/players/joe_v2/clips.json has (the overlay carries them all beside the idle, the walk and the run)
 
 # Joe's clips (owner 2026-12-07), by the name the overlay plays them under: a template animation's own name, or a POSE the player script asks for. The list is the contract: clips.json must have exactly these.
-const CLIP_KEYS := ["walk_up", "walk_up_diag", "stairs_up", "stairs_down", "grab", "grab_up", "dying_idle", "dying_walk", "crouch_down", "crouch_idle", "crouch_grab", "crouch_grab_up", "pack_kneel", "pack_open", "crouch_walk", "hurt", "death", "vault_up", "vault_over"]
+const CLIP_KEYS := ["walk_up", "walk_up_diag", "stairs_up", "stairs_down", "grab", "grab_up", "dying_idle", "dying_walk", "crouch_down", "crouch_idle", "crouch_grab", "crouch_grab_up", "pack_kneel", "pack_open", "crouch_walk", "hurt", "death", "vault_up", "vault_over", "vault_land"]
 # the ones drawn upright (or walking), whose upper body is centred on the hip column so the flip turns him about himself; the kneeling, crouched and falling ones lean away from it by design
 const UPRIGHT_CLIPS := ["walk_up", "walk_up_diag", "stairs_up", "stairs_down", "grab", "dying_idle", "dying_walk", "crouch_walk"]
 # Round 53q: the banister vault's two strips leave the floor line BY DESIGN (the climb onto and over the rail, the drop behind it): the clip -> the first frame whose boots need not be on the cell's bottom row. `vault_up` starts

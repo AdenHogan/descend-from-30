@@ -78,7 +78,9 @@ func _ready() -> void:
 	await _test_stairs_clip_wiring()
 	await _test_flight_driver()
 	await _test_live_crossings()
-	await _test_vault_plain()
+	await _test_vault_plain([StairPan.VAULT_UP_POSE, StairPan.VAULT_LAND_POSE], "without his drawings: the old crouch, hop and landing")
+	await _test_vault_plain([StairPan.VAULT_LAND_POSE], "without his landing's strip: his climb and drop, then the old crouch and squash")
+	await _test_vault_plain([StairPan.VAULT_UP_POSE], "without his climb's strip: the old hop, then his landing")
 	await _test_live_balcony()
 	Engine.time_scale = 1.0
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
@@ -126,7 +128,9 @@ func _new_stats() -> Dictionary:
 		"vt_on": false, "vt_left": false, "vt_seq": [], "vt_pose": "", "vt_scrub": -1.0, "vt_step": 0, "vt_step_scrubbed": 0,
 		"vt_up": 0, "vt_up_free": 0, "vt_up_back": 0, "vt_up_first": NAN, "vt_up_last": 0.0, "vt_up_y0": NAN, "vt_up_dy": 0.0, "vt_up_bottom": NAN,
 		"vt_over": 0, "vt_over_free": 0, "vt_over_back": 0, "vt_over_first": NAN, "vt_over_last": 0.0, "vt_over_late": 0, "vt_over_ungapped": 0, "vt_over_cut": 0,
-		"vt_swap_y": NAN, "vt_swap_flip": true, "vt_drawn_wrong": 0, "vt_flip_wrong": 0, "vt_shown": {}, "vt_min_y": INF}
+		"vt_swap_y": NAN, "vt_swap_flip": true, "vt_drawn_wrong": 0, "vt_flip_wrong": 0, "vt_shown": {}, "vt_min_y": INF,
+		# ...and his drawn LANDING (round 53r): `vt_land*` its frames, asks, the body's stillness, how long it ran and whether it was mirrored; `vt_squash_any` the frames (in any pose) the old crouch's squash was laid on him (`vt_base_x`: his scale at the start)
+		"vt_land": 0, "vt_land_free": 0, "vt_land_back": 0, "vt_land_first": NAN, "vt_land_last": 0.0, "vt_land_y0": NAN, "vt_land_dy": 0.0, "vt_land_time": 0.0, "vt_land_flip": 0, "vt_squash_any": 0, "vt_base_x": NAN, "pose_at_end": "?"}
 
 
 ## What the LAST frame drew, read at the top of the next one (a coroutine woken by `process_frame` runs before that frame's `_process`s, and after the tail - timers, tweens - of the one
@@ -373,8 +377,12 @@ func _sample_vault(spr, ov, st: Dictionary) -> void:
 	var prev: String = st["vt_pose"]
 	var prev_scrub: float = st["vt_scrub"]
 	var mine: bool = pose == StairPan.VAULT_STEP_POSE or pose == StairPan.VAULT_UP_POSE or pose == StairPan.VAULT_OVER_POSE
+	if is_nan(st["vt_base_x"]):
+		st["vt_base_x"] = absf(spr.scale.x)
+	elif absf(spr.scale.x) > st["vt_base_x"] * 1.05:                         # (the fall's depth scale only ever shrinks him: wider than he started is the old landing's squash, 1.12)
+		st["vt_squash_any"] += 1
 	# what the overlay drew in the frame that just ended: the pose the last sample saw, at the fraction it saw
-	if (prev == StairPan.VAULT_UP_POSE or prev == StairPan.VAULT_OVER_POSE) and prev_scrub >= 0.0 and ov.sprite_frames != null and ov.sprite_frames.has_animation(prev):
+	if (prev == StairPan.VAULT_UP_POSE or prev == StairPan.VAULT_OVER_POSE or prev == StairPan.VAULT_LAND_POSE) and prev_scrub >= 0.0 and ov.sprite_frames != null and ov.sprite_frames.has_animation(prev):
 		var n: int = ov.sprite_frames.get_frame_count(prev)
 		if String(ov.animation) != prev or int(ov.frame) != clampi(int(floor(prev_scrub * float(n))), 0, n - 1):
 			st["vt_drawn_wrong"] += 1
@@ -423,6 +431,22 @@ func _sample_vault(spr, ov, st: Dictionary) -> void:
 		var lim_min = m.get_shader_parameter("shaft_min") if m != null else null
 		if (lim_max != null and float(lim_max) < 100000.0) or (lim_min != null and float(lim_min) > -100000.0):
 			st["vt_over_cut"] += 1
+	elif pose == StairPan.VAULT_LAND_POSE:
+		st["vt_land"] += 1
+		st["vt_land_time"] += get_process_delta_time()
+		if scrub < 0.0:
+			st["vt_land_free"] += 1
+		else:
+			if pose == prev and scrub < prev_scrub - 0.0001:
+				st["vt_land_back"] += 1
+			if is_nan(st["vt_land_first"]):
+				st["vt_land_first"] = scrub
+			st["vt_land_last"] = maxf(st["vt_land_last"], scrub)
+		if is_nan(st["vt_land_y0"]):
+			st["vt_land_y0"] = y
+		st["vt_land_dy"] = maxf(st["vt_land_dy"], absf(y - st["vt_land_y0"]))
+		if bool(spr.flip_h):
+			st["vt_land_flip"] += 1
 	elif prev == StairPan.VAULT_OVER_POSE and is_nan(st["vt_swap_y"]):
 		st["vt_swap_y"] = y
 		st["vt_swap_flip"] = bool(spr.flip_h)
@@ -578,6 +602,7 @@ func _run_crossing(spr, ov, st: Dictionary, panning_of = null) -> void:
 		await get_tree().process_frame
 		_sample(spr, ov, st)
 	check(not panning_of.panning and not Transition.busy, "the crossing finished (%d frames)" % st["frames"])
+	st["pose_at_end"] = String(ov.pose) if is_instance_valid(ov) else "?"      # (read the frame the crossing is over: a pose nobody cleared would lapse by itself within half a second, so it is NOT read after the tail below)
 	for i in 12:                                    # (the tail of the hand-over: a few plain frames, never a pending coroutine at quit)
 		await get_tree().process_frame
 
@@ -630,8 +655,8 @@ func _verdict_vault_post(st: Dictionary, what: String, needs_over: bool = true, 
 ## Joe's own drawings of the banister vault on a crossing (round 53q; read `_sample_vault`): the back-view walk to the rail, the climb, the drop, then the plain idle - each fault a mutation of the wiring produces
 ## has a check of its own, and none can pass on a pose that never showed (the frame counts).
 func _verdict_vault_clips(st: Dictionary, what: String, left: bool) -> void:
-	var want_seq: Array = [StairPan.VAULT_STEP_POSE, StairPan.VAULT_UP_POSE, StairPan.VAULT_OVER_POSE, ""]
-	check(st["vt_seq"] == want_seq, "%s: his drawings, in order: the back-view walk to the rail, the climb, the drop - then the plain idle, and nothing else between them (%s)" % [what, str(st["vt_seq"])])
+	var want_seq: Array = [StairPan.VAULT_STEP_POSE, StairPan.VAULT_UP_POSE, StairPan.VAULT_OVER_POSE, "", StairPan.VAULT_LAND_POSE]
+	check(st["vt_seq"] == want_seq, "%s: his drawings, in order: the back-view walk to the rail, the climb, the drop, the plain idle for the fall below, his landing, and nothing else between them (%s)" % [what, str(st["vt_seq"])])
 	check(st["vt_step"] >= 3 and st["vt_step_scrubbed"] == 0, "%s: ...the step to the rail was his walk on its own clock for %d frames (%d of them an exact fraction: it would freeze)" % [what, st["vt_step"], st["vt_step_scrubbed"]])
 	check(st["vt_up"] >= 20 and st["vt_up_free"] == 0 and st["vt_up_back"] == 0, "%s: ...the climb was on screen for %d frames, every ask an exact fraction (%d were free) and never backwards (%d)" % [what, st["vt_up"], st["vt_up_free"], st["vt_up_back"]])
 	check(st["vt_up_first"] <= 0.1 and st["vt_up_last"] >= 0.9, "%s: ...from the first frame of its strip to the last (%.3f to %.3f)" % [what, st["vt_up_first"], st["vt_up_last"]])
@@ -641,17 +666,28 @@ func _verdict_vault_clips(st: Dictionary, what: String, left: bool) -> void:
 	check(st["vt_over_first"] <= 0.35 and st["vt_over_last"] >= 0.8, "%s: ...from the first frame of its strip to the last (%.3f to %.3f)" % [what, st["vt_over_first"], st["vt_over_last"]])
 	var up_seen := 0
 	var over_seen := 0
+	var land_seen := 0
 	for k in st["vt_shown"]:
 		if String(k).begins_with(StairPan.VAULT_UP_POSE + "#"):
 			up_seen += 1
 		elif String(k).begins_with(StairPan.VAULT_OVER_POSE + "#"):
 			over_seen += 1
-	check(up_seen >= 7 and over_seen >= 4, "%s: ...and the strips reached the screen frame by frame (%d of the climb's 9 frames, %d of the drop's 5 were drawn)" % [what, up_seen, over_seen])
+		elif String(k).begins_with(StairPan.VAULT_LAND_POSE + "#"):
+			land_seen += 1
+	check(up_seen >= 7 and over_seen >= 4 and land_seen >= 7, "%s: ...and the strips reached the screen frame by frame (%d of the climb's 9 frames, %d of the drop's 5, %d of the landing's 9 were drawn)" % [what, up_seen, over_seen, land_seen])
 	check(st["vt_drawn_wrong"] == 0, "%s: ...on EVERY frame the overlay drew the frame the fraction asked for (%d frames it did not)" % [what, st["vt_drawn_wrong"]])
 	check(st["vt_over_late"] == 0 and not is_nan(st["vt_swap_y"]) and st["vt_swap_y"] >= StairPan.vault_swap_y() - 0.01, "%s: ...the drop drawn only while the body was above y %.1f (where the upright figure he lands as is wholly behind the rail) and gone on the first frame at or below it (%d frames late; swapped at y %.1f)" % [what, StairPan.vault_swap_y(), st["vt_over_late"], st["vt_swap_y"]])
 	check(st["vt_over_ungapped"] == 0, "%s: ...the hidden band armed on every frame of the drop (%d frames it was not): he goes down BEHIND the rail" % [what, st["vt_over_ungapped"]])
 	check(st["vt_over_cut"] == 0, "%s: ...with no x limit on him while the drop is drawn (%d frames): he is in front of the open well of the floor he leaves, and the post's limit goes on once he is out of sight" % [what, st["vt_over_cut"]])
 	check(st["vt_flip_wrong"] == 0 and st["vt_swap_flip"] == false, "%s: ...facing %s on every frame of the three (%d frames wrong), and unmirrored once the plain idle is back (flip %s)" % [what, "left (NW)" if left else "right (NE)", st["vt_flip_wrong"], str(st["vt_swap_flip"])])
+	# his landing (round 53r): scrubbed from the touchdown, frame by frame, over the strip's own pace, the body still, no squash on top, unmirrored at either stairwell (as the old landing was)
+	check(st["vt_land"] >= 20 and st["vt_land_free"] == 0 and st["vt_land_back"] == 0, "%s: ...the landing was on screen for %d frames, every ask an exact fraction (%d were free) and never backwards (%d)" % [what, st["vt_land"], st["vt_land_free"], st["vt_land_back"]])
+	check(st["vt_land_first"] <= 0.1 and st["vt_land_last"] >= 0.9, "%s: ...from the first frame of its strip to the last (%.3f to %.3f)" % [what, st["vt_land_first"], st["vt_land_last"]])
+	check(absf(st["vt_land_time"] - StairPan.VAULT_LAND_DRAWN_TIME) < 0.12, "%s: ...over %.2f s of the engine's own time, the length it was made for (%.2f s)" % [what, st["vt_land_time"], StairPan.VAULT_LAND_DRAWN_TIME])
+	check(st["vt_land_dy"] < 0.5, "%s: ...with the body still while it played (it had landed: moved %.2f px)" % [what, st["vt_land_dy"]])
+	check(st["vt_squash_any"] == 0, "%s: ...and the old crouch's squash not laid on top of it (%d frames stretched wider than he began)" % [what, st["vt_squash_any"]])
+	check(st["vt_land_flip"] == 0, "%s: ...unmirrored at either stairwell, as the old landing was (%d frames mirrored)" % [what, st["vt_land_flip"]])
+	check(st["pose_at_end"] == "", "%s: ...and his plain idle is back the moment it is over, cleared by the pan and not left to lapse (the pose on him then: '%s')" % [what, st["pose_at_end"]])
 
 
 ## The view each flight of a crossing shows, in order (round 53p): "down" - the descent's two flights, the upper floor's (he leaves it: his back view) then the lower floor's (he arrives: his front view); "up" - the climb's three,
@@ -1669,6 +1705,7 @@ func _test_live_crossings() -> void:
 	check(t != null and t.banister != null, "floor 15 again: a down stairwell with its banister")
 	if t == null or t.banister == null:
 		return
+	_heal(player)
 	player.global_position = Vector2(t.banister_x(), 386.0)
 	t._vault_confirm_time = -100.0
 	check(not t.vault_banister(), "the first press only warns")
@@ -1696,6 +1733,7 @@ func _test_live_crossings() -> void:
 	var t4 = _live_stair(get_tree().current_scene, "down")
 	check(t4 != null and t4.banister != null and t4.global_position.x < 600.0, "floor 14: a down stairwell with its banister at the LEFT end")
 	if t4 != null and t4.banister != null:
+		_heal(player)
 		player.global_position = Vector2(t4.banister_x(), 386.0)
 		t4._vault_confirm_time = -100.0
 		check(not t4.vault_banister(), "the first press at the left end only warns")
@@ -1719,6 +1757,16 @@ func _test_live_crossings() -> void:
 	WorldState.god_mode = true
 
 
+## Joe on his feet again (health back to the top, nothing dying): each live vault costs him 1-2 steps of health (`randi_range(VAULT_INJURY_MIN, VAULT_INJURY_MAX)`, the real injury), and what he met earlier in this process (a hit by anything
+## on the way) is carried in `WorldState.player_health` - a few of those and the second vault leaves him DYING, hunched in `dying_idle` that his own script asks for every frame: round 53r read that as a pose left on him
+## and the next fixtures could not jump. A fixture that reads his pose starts him healthy.
+func _heal(p) -> void:
+	p.health_state = 0
+	WorldState.player_health = 0
+	p.is_dying = false
+	WorldState.is_dying = false
+
+
 ## Who gets Joe's own drawing of the banister vault, which side it is drawn for, and where the drop is over (round 53q): the unit checks under the live crossings' frame-by-frame ones.
 func _test_vault_math() -> void:
 	print("[the banister vault's drawing: who gets it, which side, where the drop is over]")
@@ -1735,11 +1783,21 @@ func _test_vault_math() -> void:
 		check(not StairPan.vault_drawn(spr), "...without his '%s' he is not: the vault is drawn only when he has all three (the old crouch and hop otherwise)" % pose)
 	ov.sprite_frames = HandDrawnOverlay.joe_frames("se2", "se", false)
 	check(not StairPan.vault_drawn(spr), "...nor with his clips off")
+	check(not StairPan.vault_land_drawn(spr), "...and no landing of his either")
+	# his landing is drawn on its own strip: independent of the climb's and the drop's (one taken away leaves the other)
+	ov.sprite_frames = HandDrawnOverlay.joe_frames("se2", "se", true)
+	check(StairPan.vault_land_drawn(spr) and StairPan.vault_land_drawn(p), "Joe with his clips on lands by his own drawing (asked of the sprite and of the player alike)")
+	ov.sprite_frames.remove_animation(StairPan.VAULT_LAND_POSE)
+	check(not StairPan.vault_land_drawn(spr) and StairPan.vault_drawn(spr), "...without his landing's strip he is not, and the climb and the drop are still his own")
+	ov.sprite_frames = HandDrawnOverlay.joe_frames("se2", "se", true)
+	ov.sprite_frames.remove_animation(StairPan.VAULT_UP_POSE)
+	check(StairPan.vault_land_drawn(spr) and not StairPan.vault_drawn(spr), "...and without his climb's strip his landing is still drawn (the old hop, then his landing)")
 	var bare := Node2D.new()
 	var bare_spr := AnimatedSprite2D.new()
 	bare.add_child(bare_spr)
 	add_child(bare)
 	check(not StairPan.vault_drawn(bare_spr) and not StairPan.vault_drawn(bare) and not StairPan.vault_drawn(null), "...and a figure with no overlay at all (another character) is not")
+	check(not StairPan.vault_land_drawn(bare_spr) and not StairPan.vault_land_drawn(bare) and not StairPan.vault_land_drawn(null), "...nor is it landed by a drawing of his (round 53r)")
 	bare.free()
 	# which side: his strips are drawn for a right-hand well and mirrored for a left-hand one - where the post's limit is on the left
 	check(StairPan.vault_at_left_end(StairPan.SPAWN_LEFT_BOTTOM.x) and not StairPan.vault_at_left_end(StairPan.SPAWN_RIGHT_BOTTOM.x), "a jump from the left-hand arrival spot (x %.0f) is over a left-hand banister, one from the right-hand spot (x %.0f) is not" % [StairPan.SPAWN_LEFT_BOTTOM.x, StairPan.SPAWN_RIGHT_BOTTOM.x])
@@ -1763,6 +1821,20 @@ func _test_vault_math() -> void:
 			if c >= 0:
 				idle_top = mini(idle_top, c)
 	var above: float = -(cell_top + float(idle_top) * s)                                # the idle's top, above the origin
+	# his landing (round 53r): its length is the strip's own (9 frames at 16 fps), and it starts and ends STANDING as tall as the idle - the hand-over from the idle (the fall) into it, and from it back to the idle (the scene), shows no jump
+	var n_land: int = ov.sprite_frames.get_frame_count(StairPan.VAULT_LAND_POSE)
+	var strip_time: float = float(n_land) / ov.sprite_frames.get_animation_speed(StairPan.VAULT_LAND_POSE)
+	check(absf(StairPan.VAULT_LAND_DRAWN_TIME - strip_time) < 0.05, "VAULT_LAND_DRAWN_TIME (%.2f s) is the landing strip's own length (%d frames at %.0f fps = %.2f s)" % [StairPan.VAULT_LAND_DRAWN_TIME, n_land, ov.sprite_frames.get_animation_speed(StairPan.VAULT_LAND_POSE), strip_time])
+	var land_tops: Array = []
+	for i in [0, n_land - 1]:
+		ov.animation = StairPan.VAULT_LAND_POSE
+		ov.frame = i
+		var lt := 108
+		for c in _cols(ov)[0]:
+			if c >= 0:
+				lt = mini(lt, c)
+		land_tops.append(lt)
+	check(absi(land_tops[0] - idle_top) <= 3 and absi(land_tops[1] - idle_top) <= 3, "...and it starts and ends standing as tall as the idle (its crowns at rows %d and %d of 108, the idle's at %d)" % [land_tops[0], land_tops[1], idle_top])
 	check(StairPan.VAULT_UPRIGHT_TOP >= above - 0.01 and StairPan.VAULT_UPRIGHT_TOP <= above + 2.0, "VAULT_UPRIGHT_TOP (%.1f) is the upright idle's top above the body's origin as the live overlay draws it (%.1f)" % [StairPan.VAULT_UPRIGHT_TOP, above])
 	check(StairPan.vault_swap_y() - above >= StairPan.VAULT_RAIL_TOP - 0.01, "...so from vault_swap_y (%.1f) the whole of the idle is below the rail's top line (its crown at y %.1f, the line at %.1f)" % [StairPan.vault_swap_y(), StairPan.vault_swap_y() - above, StairPan.VAULT_RAIL_TOP])
 	ov.animation = StairPan.VAULT_OVER_POSE
@@ -1778,9 +1850,10 @@ func _test_vault_math() -> void:
 
 
 ## The OLD vault, for whoever has no drawings of it (another character; Joe with his clips off) - round 53q made the drawn one Joe's alone: the crouch on the rail and the hop, the BODY climbing to the rail itself, no vault pose asked
-## for, and the same landing. Run as Joe with his climb's strip taken off his overlay (the overlay stays, so the same sampler reads the same figure).
-func _test_vault_plain() -> void:
-	print("[the banister vault without his drawings: the old crouch and hop]")
+## for; round 53r his landing is a drawing of its own, kept apart from the climb's and the drop's, so each is run here WITHOUT the strips in `remove` (the old way for that part, the drawn way for the rest). Run as Joe with those
+## strips taken off his overlay (the overlay stays, so the same sampler reads the same figure).
+func _test_vault_plain(remove: Array, label: String) -> void:
+	print("[the banister vault %s]" % label)
 	var found := false
 	for sd in range(5150, 6150):
 		WorldState.master_seed = sd
@@ -1812,9 +1885,14 @@ func _test_vault_plain() -> void:
 	check(ov != null and t != null and t.banister != null, "floor 15: Joe, and a down stairwell with its banister")
 	if ov == null or t == null or t.banister == null:
 		return
-	check(StairPan.vault_drawn(spr), "(with his drawings he would be drawn by them)")
-	ov.sprite_frames.remove_animation(StairPan.VAULT_UP_POSE)
-	check(not StairPan.vault_drawn(spr), "...and without his climb's strip he is not")
+	var climb_drawn: bool = not remove.has(StairPan.VAULT_UP_POSE)
+	var land_drawn: bool = not remove.has(StairPan.VAULT_LAND_POSE)
+	_heal(player)                                                            # (and one the live crossings left dying)
+	ov.sprite_frames = HandDrawnOverlay.joe_frames(PlayerRig.joe_walk, PlayerRig.joe_run, PlayerRig.joe_clips)      # (the player the group hands back FIRST may be one an earlier run took strips off)
+	check(StairPan.vault_drawn(spr) and StairPan.vault_land_drawn(spr), "(with his drawings he would be drawn by them)")
+	for pose in remove:
+		ov.sprite_frames.remove_animation(pose)
+	check(StairPan.vault_drawn(spr) == climb_drawn and StairPan.vault_land_drawn(spr) == land_drawn, "...and without %s he is drawn as the strips he has say (climb and drop %s, landing %s)" % [str(remove), str(climb_drawn), str(land_drawn)])
 	player.global_position = Vector2(t.banister_x(), 386.0)
 	t._vault_confirm_time = -100.0
 	check(not t.vault_banister(), "the first press only warns")
@@ -1823,11 +1901,24 @@ func _test_vault_plain() -> void:
 	check(t.vault_banister(), "the second press jumps")
 	await _run_crossing(spr, ov, st)
 	await get_tree().create_timer(StairPan.VAULT_LAND_TIME + 0.1).timeout
-	check(st["vt_seq"].is_empty() and st["vt_flip_wrong"] == 0, "no drawing of the vault was asked for (%s)" % str(st["vt_seq"]))
+	var want_seq: Array = []
+	if climb_drawn:
+		want_seq = [StairPan.VAULT_STEP_POSE, StairPan.VAULT_UP_POSE, StairPan.VAULT_OVER_POSE, ""]
+	if land_drawn:
+		want_seq.append(StairPan.VAULT_LAND_POSE)
+	check(st["vt_seq"] == want_seq and st["vt_flip_wrong"] == 0, "the drawings asked for were exactly the ones he has (%s; wanted %s)" % [str(st["vt_seq"]), str(want_seq)])
 	var hop_top: float = StairPan.VAULT_RAIL_TOP - StairPan.VAULT_FEET - StairPan.VAULT_HOP
-	check(st["vt_min_y"] <= hop_top + 0.5, "the body climbed onto the rail and hopped itself (its highest y %.1f; the hop's top is %.1f)" % [st["vt_min_y"], hop_top])
+	if climb_drawn:
+		check(st["vt_min_y"] >= 386.0 - StairPan.VAULT_APPROACH - 0.5, "the body never climbed itself (its highest y %.1f): the strip's cells carry the rise" % st["vt_min_y"])
+	else:
+		check(st["vt_min_y"] <= hop_top + 0.5, "the body climbed onto the rail and hopped itself (its highest y %.1f; the hop's top is %.1f)" % [st["vt_min_y"], hop_top])
+	if land_drawn:
+		check(st["vt_squash_any"] == 0, "his landing carried the impact, no squash on top (%d frames stretched)" % st["vt_squash_any"])
+	else:
+		check(st["vt_squash_any"] >= 1, "the old landing's squash was laid on him (%d frames stretched)" % st["vt_squash_any"])
 	check(WorldState.current_floor == 14, "...and landed on floor 14 (%d)" % WorldState.current_floor)
-	check(spr.material == null and ov.material == null and not player.is_cutscene and not spr.flip_h, "...both clean after the fall, unmirrored, the controls back")
+	check(spr.material == null and ov.material == null and not player.is_cutscene and not spr.flip_h and st["pose_at_end"] == "", "...both clean after the fall, unmirrored, no pose left on him the frame it ended, the controls back (the pose then: '%s')" % st["pose_at_end"])
+	ov.sprite_frames = HandDrawnOverlay.joe_frames(PlayerRig.joe_walk, PlayerRig.joe_run, PlayerRig.joe_clips)      # (all his strips back for whoever runs next)
 
 
 func _test_live_balcony() -> void:

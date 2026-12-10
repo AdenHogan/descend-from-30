@@ -155,6 +155,32 @@
     -4
    ]
   },
+  "vault_land": {
+   "file": "clip_vault_land.png",
+   "what": "the banister vault's LANDING: the knees take the impact, a low squat with a hand down, then straightening up (south-east view; scrubbed by the pan's touchdown)",
+   "source": "vault_land",
+   "source_frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "job": "015a7641-cd5d-4256-8afc-86ee7e0fe129",
+   "frames": 9,
+   "fps": 16.0,
+   "loop": false,
+   "drive": "scrub",
+   "pinned": 5,
+   "offset": [
+    -12,
+    -4
+   ]
+  },
   "grab": {
    "file": "clip_grab.png",
    "what": "searching a shelf or a drawer, standing: the hand reaches in and out",

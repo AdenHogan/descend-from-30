@@ -136,6 +136,12 @@ RECIPES = {
     'vault_over': {'how': 'custom', 'dir': 'north-east', 'frames': 8, 'keep_first': False, 'seed': 1,
                    'text': 'tipping sideways over the top until the body is horizontal in the air, then letting go and dropping straight down, the arms flying up above the head, the legs trailing below the body, falling fast',
                    'note': 'the banister vault, part 2, back three-quarter view (flipped for the left stairwell): over the top, let go, drop'},
+    # --- round 53r (owner 2026-12-10, after 53q: "Might as well try to tie up the stairs entirely while we're at it eh, and that's the leap"): the vault's LANDING, deferred in 53q. In the view the idle and the crouch are
+    # drawn in (south-east: he lands upright and facing the camera, as the old crouch did), ONE take: a standing start, the knees taking the impact, the body low, then straightening. The words keep the head UP and
+    # the back straight (a bent head is what made the first crouch-search and the first pack take come back as a hair-bowl: the agreed head cannot be laid on it) and say nothing of a floor or a place.
+    'vault_land': {'how': 'custom', 'dir': 'south-east', 'frames': 8, 'keep_first': False, 'seed': 1,
+                   'text': 'landing from a drop onto both feet, the knees bending sharply to take the impact and the body dropping low with the back straight and the head held up, one hand touching down for balance, then rising slowly back to standing',
+                   'note': 'the banister vault\'s LANDING: the knees take the impact, a low squat, then standing up (south-east view, the idle\'s own)'},
 }
 
 DESCRIPTION_NOTE = 'the stored character keeps its own look: no description is sent'
