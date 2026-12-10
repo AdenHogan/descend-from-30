@@ -72,6 +72,16 @@ const JUMP_CLIMB_FEET := 315.0           # the feet line he climbs from: a step 
 const JUMP_CLIMB_SCALE := 0.70           # his size there (the room's perspective: (315 - 224) / 129 = 0.705)
 const JUMP_UPRIGHT_TOP := 48.0           # world px, at scale 1, from the body's origin up to the crown of his upright idle (the stairs' VAULT_UPRIGHT_TOP: stair_transition_test measures it on the live overlay)
 const JUMP_GRAVITY := 2.0 * STACK_OFFSET / (JUMP_TIME * JUMP_TIME)    # the drop falls as fast as the old slide did (a quad ease-in over one floor in JUMP_TIME): 889 px/s²
+# THE THUD (round 54a; the owner, asked whether the balcony fall should be heard like the banister vault's: "A thud yes"): the very sound the vault's touchdown makes (`StairPan._vault_land` - one of these five plank
+# impacts, on the SFX bus, at the body), played as the injury lands. EVERY jump makes it - drawn or not, whoever jumps - and a rope does not. No stealth NOISE goes with it: the vault emits one the dead can hear
+# (`WorldState.emit_noise`) and this pan never has - whether a balcony fall should be heard by them is a gameplay call the owner has not made.
+const JUMP_THUDS := [
+	preload("res://assets/audio/impacts/impactPlank_medium_000.ogg"),
+	preload("res://assets/audio/impacts/impactPlank_medium_001.ogg"),
+	preload("res://assets/audio/impacts/impactPlank_medium_002.ogg"),
+	preload("res://assets/audio/impacts/impactPlank_medium_003.ogg"),
+	preload("res://assets/audio/impacts/impactPlank_medium_004.ogg"),
+]
 
 const SHRED_SHADER := """
 shader_type canvas_item;
@@ -328,6 +338,9 @@ func pan_down(target_apartment: String, slot: int, roped: bool) -> void:
 		if settle != null:
 			await settle.finished
 
+		# A jump thuds as it lands, whoever jumped and however it is drawn (a rope does not): with the injury and its flash, the moment the body is down.
+		if not roped:
+			_jump_thud(player)
 		# THE INJURY LANDS HERE — at touchdown, synced with the hurt flare, so the HP
 		# and portrait drop exactly as the body hits (not early during the fall). We
 		# flash the OLD player red too, so it's already in the held frame and the red
@@ -411,6 +424,7 @@ func _jump_land(player: Node2D, sprite: Node, scene: Node, settle: Tween, land_p
 		if player.has_method("flash_hurt"):
 			player.flash_hurt()
 		WorldState.balcony_pending_injury = 0
+	_jump_thud(player)                                                     # (the vault's own thud, on the frame the body touches down - as the injury is)
 	WorldState.balcony_arrival_hurt = false
 	_jump_pose(0.0, sprite, land_pose)
 	var land := scene.create_tween()
@@ -424,6 +438,20 @@ func _jump_land(player: Node2D, sprite: Node, scene: Node, settle: Tween, land_p
 			return false
 	_jump_idle(sprite)
 	return true
+
+
+## THE JUMP'S THUD (round 54a): one of the vault's five plank impacts, a one-shot at the body on the SFX bus (the Master bus if a layout has none), put on the player's own parent so it dies with the scene when the swap comes
+## (the landing lasts longer than the sound, so it has finished by then). Nothing is heard by the dead: no `emit_noise` (see `JUMP_THUDS`).
+func _jump_thud(player: Node2D) -> void:
+	if player == null or not is_instance_valid(player) or player.get_parent() == null:
+		return
+	var sfx := AudioStreamPlayer2D.new()
+	sfx.stream = JUMP_THUDS[randi() % JUMP_THUDS.size()]
+	sfx.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+	player.get_parent().add_child(sfx)
+	sfx.global_position = player.global_position
+	sfx.finished.connect(sfx.queue_free)
+	sfx.play()
 
 
 ## Ask the overlay for one of the jump's drawings at the fraction `f` of its strip. A tween's method: it asks on every frame of its beat, so the pose never lapses and nothing plays on its own clock.

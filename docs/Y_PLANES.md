@@ -187,13 +187,21 @@ unchanged (the hop onto the handrail, the slide, the old touchdown). The drawn j
   off). The injury and the red flash land on its FIRST frame (HP, portrait and figure agree), `balcony_arrival_hurt`
   stays false so the fresh Joe the scene swap brings is not flashed a second time (the old touchdown and the rope's
   slip keep it true); he ends as the plain idle, unmirrored, which the held frame and the fresh Joe both are.
-- The pan runs about 1.3 s longer than the old one (≈ 3.0 s against ≈ 1.7 s). No sound or noise was added (the old pan
-  had none).
+- The pan runs about 1.3 s longer than the old one (≈ 3.0 s against ≈ 1.7 s).
+- **the thud** (the owner, asked whether the fall should be heard like the vault's: "A thud yes"): the banister
+  vault's own sound - one of its five plank impacts (`impactPlank_medium_000-004`, `BalconyPan.JUMP_THUDS`), a one-shot
+  at the body on the SFX bus (Master while no SFX bus exists, as for the vault), on the player's own parent - played on
+  the frame the body touches down, the same frame as the injury: a drawn landing's first frame, or the old touchdown's
+  injury. EVERY jump makes it, whoever jumps and however it is drawn; a ROPE does not. **No stealth noise** goes with
+  it: the vault emits one the dead can hear (`emit_noise`), this pan never has, and whether a balcony fall should be
+  heard by them is a gameplay call the owner has not made.
 - Not matched, by design: the clip's banister is chest-high (~57-61 cell px), the balcony's railing waist-high (22 px
   above its foot), so at the grab his hands are a few px above the railing's top. Read in captures as a leap; not
   measured on a real monitor.
-Checks: `stair_transition_test` (`_test_balcony_math`, `_test_balcony_jump` ×6 - god, hurt, hurt without the fall strip,
-hurt without either landing strip, hurt without the climb's strip, a rope - and `-- --only=balcony` runs them alone).
+Checks: `stair_transition_test` (`_test_balcony_math`, `_test_balcony_jump` ×7 - god, hurt, hurt without the fall strip,
+hurt without either landing strip, hurt without the climb's strip, the same in god mode, a rope - and `-- --only=balcony` runs them alone;
+`_verdict_balcony_thud`: one plank impact per jump, none for the rope, playing, at the body, on the floor line, with the
+landing's first frame / the old touchdown's injury).
 
 ---
 

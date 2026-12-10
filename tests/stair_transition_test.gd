@@ -51,11 +51,12 @@ extends Node
 #   - THE BALCONY JUMP (round 54a, the owner: "That fall animation and drop down, can you implement it into the balcony drop too. We'll fit rope animations in another time"): a JUMP off a balcony by a Joe who has
 #     the vault's clips is drawn by them - his back-view step to the railing, the climb over it, the drop behind it, then his landing on the balcony below (the fall onto his backside when the jump's injury is applied,
 #     the squat when it is not). The rope, another character, and a Joe without the strips keep the hop and the slide. Pure parts (who is drawn, which landing, where the drop is over, the dials against the strips
-#     and the room's own geometry) and six REAL drops through the real `enter_balcony_plane` / `_do_balcony_descent` - a jump under god mode, a jump that hurts, a hurting jump without the backside strip, one
-#     with neither landing strip, one without the climb's strip (the whole old pan), a rope - each frame by frame: the order of the drawings, an exact fraction on every frame, the frame drawn the one the
+#     and the room's own geometry) and seven REAL drops through the real `enter_balcony_plane` / `_do_balcony_descent` - a jump under god mode, a jump that hurts, a hurting jump without the backside strip, one
+#     with neither landing strip, one without the climb's strip (the whole old pan), the same under god mode, a rope - each frame by frame: the order of the drawings, an exact fraction on every frame, the frame drawn the one the
 #     fraction names, the body still for the climb on its spot, the slice off until the climb is done and armed on every frame of the drop, the drop drawn only above the swap line and the plain idle from it, the
 #     landing on the lower balcony's floor line and its time, the injury and its flash on the landing's FIRST frame (none before it, none for a jump that does not hurt, the arrival not flashing him twice), no
-#     pose left on him, no stairs clip asked, the end spot and size the same as the old pan's.
+#     pose left on him, no stairs clip asked, the end spot and size the same as the old pan's. THE THUD (the owner, asked whether the fall should be heard like the vault's: "A thud yes"): every jump makes the
+#     vault's own plank impact - ONE, playing, at the body on the lower balcony's floor line, on the frame of the injury (a drawn landing's first frame, or the old touchdown's) - and a rope makes none.
 # Run: godot --headless res://tests/stair_transition_test.tscn   (`-- --only=balcony` runs the balcony drop's checks alone)
 
 var failures: int = 0
@@ -109,8 +110,8 @@ func _finish() -> void:
 	get_tree().quit(1 if failures > 0 else 0)
 
 
-## The balcony jump's checks (round 54a): the pure parts, then six real drops - a jump under god mode, a jump that hurts, a hurting jump without the backside strip, one with neither landing strip, one without the climb's strip
-## (the whole old pan, his landing strips not used), and a rope.
+## The balcony jump's checks (round 54a): the pure parts, then seven real drops - a jump under god mode, a jump that hurts, a hurting jump without the backside strip, one with neither landing strip, one without the climb's strip
+## (the whole old pan, his landing strips not used), the same under god mode (the old pan with nothing to hurt), and a rope.
 func _test_balcony_tests() -> void:
 	await _test_balcony_math()
 	await _test_balcony_jump("a jump that does not hurt (god mode): his drawn step, climb and drop, then the squat", [], false)
@@ -118,6 +119,7 @@ func _test_balcony_tests() -> void:
 	await _test_balcony_jump("a jump that hurts, without his backside strip: his step, climb and drop, then the squat", [BalconyPan.JUMP_FALL_POSE], true)
 	await _test_balcony_jump("a jump that hurts, with neither landing strip: his step, climb and drop, then the old touchdown", [BalconyPan.JUMP_FALL_POSE, BalconyPan.JUMP_LAND_POSE], true)
 	await _test_balcony_jump("a jump that hurts, without his climb's strip: the whole old pan, his landing strips not used", [BalconyPan.JUMP_UP_POSE], true)
+	await _test_balcony_jump("a jump with nothing to hurt (god mode), without his climb's strip: the whole old pan, no injury", [BalconyPan.JUMP_UP_POSE], false)
 	await _test_balcony_jump("a rope descent: the whole old pan, whatever strips he has", [], false, true)
 
 
@@ -176,6 +178,8 @@ func _new_stats() -> Dictionary:
 		"bc_over": 0, "bc_over_free": 0, "bc_over_back": 0, "bc_over_first": NAN, "bc_over_last": 0.0, "bc_over_late": 0, "bc_over_unarmed": 0, "bc_over_mismatch": 0, "bc_swap_y": NAN, "bc_swap_flip": true,
 		"bc_land": 0, "bc_land_free": 0, "bc_land_back": 0, "bc_land_first": NAN, "bc_land_last": 0.0, "bc_land_time": 0.0, "bc_land_x0": NAN, "bc_land_y0": NAN, "bc_land_dx": 0.0, "bc_land_dy": 0.0, "bc_land_flip": 0,
 		"bc_hp_early": 0, "bc_hp_first": -1, "bc_hit_first": false, "bc_hp_last": -1, "bc_arrival": 0,
+		# the jump's thud (see `_sample_balcony`): every plank impact seen on the body's scene by instance, and what the first one was like on the frame it appeared
+		"bc_thuds": {}, "bc_thud_land": -1, "bc_thud_y": NAN, "bc_thud_gap": NAN, "bc_thud_playing": false, "bc_thud_bus": "", "bc_thud_file": "", "bc_thud_hp": -1,
 		"bc_last_pos": Vector2.ZERO, "bc_last_scale": NAN, "bc_last_pose": "?", "bc_last_anim": "", "bc_last_flip": true}
 
 
@@ -618,6 +622,21 @@ func _sample_balcony(spr, ov, st: Dictionary) -> void:
 	elif prev == BalconyPan.JUMP_OVER_POSE and is_nan(st["bc_swap_y"]):
 		st["bc_swap_y"] = y
 		st["bc_swap_flip"] = bool(spr.flip_h)
+	# THE THUD: a one-shot plank impact on the scene the body is in - the banister vault's own sound; each is counted once (by instance) and the first is read on the frame it appears (`bc_thud_land`: the landing
+	# frames on screen by then - 1 when it comes with a drawn landing's first frame, 0 when there is none; `bc_thud_hp`: his health that frame, which the injury has already moved if it comes with it)
+	var holder: Node = player.get_parent()
+	if holder != null:
+		for c in holder.get_children():
+			if c is AudioStreamPlayer2D and c.stream != null and String(c.stream.resource_path).begins_with("res://assets/audio/impacts/impactPlank_medium_00") and not st["bc_thuds"].has(c.get_instance_id()):
+				st["bc_thuds"][c.get_instance_id()] = true
+				if st["bc_thuds"].size() == 1:
+					st["bc_thud_land"] = int(st["bc_land"])
+					st["bc_thud_y"] = y
+					st["bc_thud_gap"] = c.global_position.distance_to(player.global_position)
+					st["bc_thud_playing"] = bool(c.playing)
+					st["bc_thud_bus"] = String(c.bus)
+					st["bc_thud_file"] = String(c.stream.resource_path).get_file()
+					st["bc_thud_hp"] = hp
 	st["bc_pose"] = pose
 	st["bc_scrub"] = scrub
 	st["bc_last_pos"] = player.global_position
@@ -2340,6 +2359,16 @@ func _test_balcony_math() -> void:
 	var fps_fall: float = ov.sprite_frames.get_animation_speed(BalconyPan.JUMP_FALL_POSE)
 	var fall_strip: float = float(ov.sprite_frames.get_frame_count(BalconyPan.JUMP_FALL_POSE)) / fps_fall
 	check(BalconyPan.JUMP_FALL_TIME > fall_strip and BalconyPan.JUMP_FALL_TIME <= 3.0 * fall_strip, "JUMP_FALL_TIME (%.2f s) is slower than the backside strip's own pace (%d frames at %.0f fps = %.2f s) but not by more than three times" % [BalconyPan.JUMP_FALL_TIME, ov.sprite_frames.get_frame_count(BalconyPan.JUMP_FALL_POSE), fps_fall, fall_strip])
+	# the thud's five takes: all there, all sounds, all the vault's plank impacts (a literal count: the vault's own five)
+	var thud_ok: bool = BalconyPan.JUMP_THUDS.size() == 5
+	for t in BalconyPan.JUMP_THUDS:
+		thud_ok = thud_ok and t is AudioStream and String(t.resource_path).get_file().begins_with("impactPlank_medium_00")
+	check(thud_ok, "the jump's thud has the vault's five plank impacts to choose from (%d, all sounds)" % BalconyPan.JUMP_THUDS.size())
+	BalconyPan._jump_thud(null)                                              # (a thud asked for nobody, or for a body that stands in no scene, is nothing - not an error: the engine's error line fails the gate)
+	var orphan := Node2D.new()
+	BalconyPan._jump_thud(orphan)
+	check(orphan.get_child_count() == 0 and orphan.get_parent() == null, "a thud for a body in no scene is not made (nothing was added to it)")
+	orphan.free()
 	p.free()
 
 
@@ -2417,6 +2446,32 @@ func _verdict_balcony_injury(st: Dictionary, what: String, hurt: bool, drawn_lan
 	var flag_wanted: bool = hurt and not drawn_land
 	check((st["bc_arrival"] >= 1) == flag_wanted, "%s: ...the arrival %s flash the fresh Joe (`balcony_arrival_hurt` was up on %d frames)" % [what, "does" if flag_wanted else "does NOT", st["bc_arrival"]])
 	check(WorldState.balcony_pending_injury == 0, "%s: ...and no injury is left waiting (%d)" % [what, WorldState.balcony_pending_injury])
+
+
+## The jump's THUD (round 54a; the owner: "A thud yes"): ONE plank impact - the banister vault's own sound, one of its five takes - on the frame the body touches down, at the body, PLAYING, on the bus the vault's thud uses and never
+## the enemies' or the music's; with a drawn landing's first frame, or - with none - with the old touchdown's injury; and NONE for a rope. `jump`: a jump (not a rope). `drawn_land`: it lands on a drawing of his own. `hurt`: the
+## jump's real injury was rolled and spent. (No stealth noise goes with it, and none is checked: this pan has never emitted one.)
+func _verdict_balcony_thud(st: Dictionary, what: String, jump: bool, drawn_land: bool, hurt: bool) -> void:
+	var n: int = st["bc_thuds"].size()
+	if not jump:
+		check(n == 0, "%s: a rope descent makes no thud (%d plank impacts on its scene)" % [what, n])
+		return
+	check(n == 1, "%s: the jump thudded ONCE as it landed (%d plank impacts on its scene)" % [what, n])
+	if n == 0:
+		return
+	check(bool(st["bc_thud_playing"]), "%s: ...and it is PLAYING, not merely made" % what)
+	var floor_y: float = BalconyPan.STACK_OFFSET + BalconyPan.PLANE_Y
+	check(absf(st["bc_thud_y"] - floor_y) < 0.05, "%s: ...with the body down on the lower balcony's floor line (y %.1f, wanted %.1f), not while he falls" % [what, st["bc_thud_y"], floor_y])
+	check(st["bc_thud_gap"] < 1.0, "%s: ...at the body (%.2f px from it)" % [what, st["bc_thud_gap"]])
+	var bus_wanted: String = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+	check(st["bc_thud_bus"] == bus_wanted and st["bc_thud_bus"] != Game.ENEMY_BUS and st["bc_thud_bus"] != Game.MUSIC_BUS, "%s: ...on the bus the vault's thud uses ('%s'), not the enemies' or the music's (it was '%s')" % [what, bus_wanted, st["bc_thud_bus"]])
+	check(["impactPlank_medium_000.ogg", "impactPlank_medium_001.ogg", "impactPlank_medium_002.ogg", "impactPlank_medium_003.ogg", "impactPlank_medium_004.ogg"].has(st["bc_thud_file"]), "%s: ...one of the vault's five plank impacts (%s)" % [what, st["bc_thud_file"]])
+	if drawn_land:
+		check(st["bc_thud_land"] >= 1 and st["bc_thud_land"] <= 2, "%s: ...with the first frame of his landing drawing (it had been on screen for %d frames)" % [what, st["bc_thud_land"]])
+	else:
+		check(st["bc_thud_land"] == 0, "%s: ...with no landing drawing on screen, there being none (%d frames of one)" % [what, st["bc_thud_land"]])
+		if hurt:
+			check(int(st["bc_thud_hp"]) > int(st["bc_hp0"]), "%s: ...on the frame the old touchdown spends the injury (his health %d, it was %d before the jump)" % [what, st["bc_thud_hp"], st["bc_hp0"]])
 
 
 ## Where every drop ends, whichever way it was drawn: on the lower balcony's floor line at the balcony's size - the framing the fresh room's arrival matches.
@@ -2513,6 +2568,7 @@ func _test_balcony_jump(label: String, remove: Array, hurt: bool, rope: bool = f
 		check(st["bc_seq"] == [], "%s: no drawing of the jump was asked for - the old pan (%s)" % [what, str(st["bc_seq"])])
 		check(st["bc_min_y"] <= BalconyPan.RAIL_Y + 0.5, "%s: ...the body hopped onto the railing itself (its highest y %.1f; the railing's is %.1f)" % [what, st["bc_min_y"], BalconyPan.RAIL_Y])
 	_verdict_balcony_injury(st, what, hurt and not rope, drawn and want_land != "")
+	_verdict_balcony_thud(st, what, not rope, drawn and want_land != "", hurt and not rope)
 	_verdict_balcony_end(st, what)
 	check(WorldState.current_floor == 22, "landed a floor down (%d)" % WorldState.current_floor)
 	var fresh = get_tree().get_first_node_in_group("player")
