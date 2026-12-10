@@ -191,6 +191,30 @@ static func panel(ci: CanvasItem, rect: Rect2, alpha: float = 1.0, corners: int 
 		brackets(ci, rect, fade(accent, alpha), arm, 4.0, corners, 2.0)
 
 
+## A CHIP: the small, soft plate for a glance (the found-item tag and the SEARCHING word beside a node; owner round 54b: "the boxes that appear are pretty ugly and clunky and rectangular, and large").
+## Fully rounded ends (the radius is capped at half the shorter side), dark glass a little see-through, a thin brass edge, a soft drop shadow, NO brackets - it reads as a label hung in the room,
+## not a window laid over it. Drawn with one shared StyleBoxFlat (anti-aliased by the engine), so the corners are smooth at any size.
+const CHIP_RADIUS := 15.0
+const CHIP_FILL := Color(0.060, 0.042, 0.026, 0.90)
+static var _chip_box: StyleBoxFlat = null
+
+
+static func chip(ci: CanvasItem, rect: Rect2, alpha: float = 1.0, edge: Color = BRASS_DIM) -> void:
+	if _chip_box == null:
+		_chip_box = StyleBoxFlat.new()
+		_chip_box.set_border_width_all(2)
+		_chip_box.shadow_size = 6
+		_chip_box.shadow_offset = Vector2(0.0, 3.0)
+		_chip_box.anti_aliasing = true
+		_chip_box.anti_aliasing_size = 1.0
+	var r: int = int(minf(CHIP_RADIUS, minf(rect.size.x, rect.size.y) * 0.5))
+	_chip_box.set_corner_radius_all(r)
+	_chip_box.bg_color = fade(CHIP_FILL, alpha)
+	_chip_box.border_color = fade(edge, alpha * 0.9)
+	_chip_box.shadow_color = Color(0.0, 0.0, 0.0, 0.38 * alpha)
+	ci.draw_style_box(_chip_box, rect)
+
+
 ## A card: fill, 1-px edge. `lit` brightens the edge to brass (hover / chosen).
 static func card(ci: CanvasItem, rect: Rect2, fill: Color = CARD, edge: Color = EDGE, alpha: float = 1.0) -> void:
 	ci.draw_rect(rect, fade(fill, alpha))

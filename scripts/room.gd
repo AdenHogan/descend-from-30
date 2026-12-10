@@ -3,6 +3,7 @@ extends Node
 var apartment_id: String = WorldState.current_apartment_id
 var interactables: Array = []
 var selected_index: int = 0
+var _node_pick := NodePick.new()       # which node [interact] answers (follows the player; a Tab / wheel / click choice is pinned until they walk on)
 # BalconyPan backdrop mode: build THIS apartment (instead of the current one) as
 # passive scenery — modules + balcony art, no player/door/loot/enemies. Set both
 # BEFORE add_child(), like building_floors' setup_floor/passive.
@@ -3112,12 +3113,28 @@ func _process(_delta: float) -> void:
 
 	selected_index = clamp(selected_index, 0, nearby.size() - 1)
 
-	if Input.is_action_just_pressed("ui_focus_next"):
-		selected_index = (selected_index + 1) % nearby.size()
-	if Input.is_action_just_pressed("ui_focus_prev"):
-		selected_index = (selected_index - 1 + nearby.size()) % nearby.size()
+	# WHICH node [interact] answers follows the player: the nearest in reach, a put-away one standing aside (scripts/node_pick.gd); Tab / the wheel / a click is a choice that stands until they walk on
+	# (owner round 54b: after a find, walking to the next drawer left the first one selected - E took the old item again and the closed one was only reachable with Tab).
+	var picker := get_tree().get_first_node_in_group("player") as Node2D
+	var picker_pos: Vector2 = picker.global_position if picker != null else Vector2.ZERO
+	var tab: int = 1 if Input.is_action_just_pressed("ui_focus_next") else (-1 if Input.is_action_just_pressed("ui_focus_prev") else 0)
+	_select_nearest(nearby, picker_pos, get_tree().get_first_node_in_group("loot_ui"), tab)
 
 	nearby[selected_index].is_selected = true
+
+
+## Set `selected_index` (into the non-empty `nearby`) for this frame: Tab / back-Tab (`tab` = +1 / -1) step to the next / previous node and PIN that choice; otherwise the choice follows the player
+## (scripts/node_pick.gd). Split out of `_process` so tests/node_pick_test.gd can drive the real thing over stub nodes.
+func _select_nearest(nearby: Array, picker_pos: Vector2, loot_ui: Node, tab: int = 0) -> void:
+	if nearby.is_empty():
+		selected_index = 0
+		return
+	selected_index = clampi(selected_index, 0, nearby.size() - 1)
+	if tab != 0:
+		selected_index = posmod(selected_index + tab, nearby.size())
+		_node_pick.pin(nearby[selected_index], picker_pos.x)
+	else:
+		selected_index = clampi(_node_pick.follow(nearby, picker_pos, loot_ui, selected_index), 0, nearby.size() - 1)
 
 
 func _input(event: InputEvent) -> void:
@@ -3145,6 +3162,8 @@ func _input(event: InputEvent) -> void:
 		var clicked_index = _get_clicked_interactable(nearby, mouse_world) if not nearby.is_empty() else -1
 		if clicked_index >= 0:
 			selected_index = clicked_index
+			if player != null:
+				_node_pick.pin(nearby[selected_index], player.global_position.x)
 			WorldState.interaction_handled = false
 			if player != null and player.has_method("auto_stance_for_anchor"):
 				player.auto_stance_for_anchor(nearby[selected_index].global_position.y)
@@ -3169,12 +3188,12 @@ func _input(event: InputEvent) -> void:
 	# item_next / item_prev (the wheel, LB / RB) pick between scavenge nodes only while there is a choice;
 	# with one in reach they stay the player's item cycle, so the event is left alone.
 	if nearby.size() > 1 and not event.is_echo():
-		if event.is_action_pressed("item_next"):
-			selected_index = (selected_index + 1) % nearby.size()
-			get_viewport().set_input_as_handled()
-			return
-		if event.is_action_pressed("item_prev"):
-			selected_index = (selected_index - 1 + nearby.size()) % nearby.size()
+		if event.is_action_pressed("item_next") or event.is_action_pressed("item_prev"):
+			var step: int = 1 if event.is_action_pressed("item_next") else -1
+			selected_index = posmod(selected_index + step, nearby.size())
+			var wheeler := get_tree().get_first_node_in_group("player") as Node2D
+			if wheeler != null:
+				_node_pick.pin(nearby[selected_index], wheeler.global_position.x)
 			get_viewport().set_input_as_handled()
 			return
 

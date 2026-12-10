@@ -4,12 +4,14 @@ extends CanvasLayer
 # world. Let's put the box in the game world too, smaller, beside the node, when a player walks back up to a node they have searched but did not take" / "this hammer box is too much").
 # While a search runs there is no panel at all: a small SEARCHING hangs above the node and its letters light S to G (scripts/search_word.gd), so the player and the room stay in view;
 # when the last letter is lit it resolves where it hangs — and either the result tag appears BESIDE THE NODE (something found) or a one-line "Nothing." is said (nothing).
-# The tag — small, dark glass with brass corners (scripts/lamp.gd), standing in the world beside the node it came from — says only what the player needs: the one-word kind, the name, a
-# line of fact where there is one (where a key opens; how many rounds) and, for a weapon, ONLY the numbers that differ from the one in hand (at most two). It is taken by:
+# The tag — a small soft rounded chip (Lamp.chip: dark glass, a thin brass edge, no corner brackets), standing in the world beside the node it came from, on the side AWAY from the player —
+# says only what the player needs: the icon, the name, the key, a line of fact where there is one (where a key opens; how many rounds) and, for a weapon, ONLY the numbers that differ from
+# the one in hand (at most two). (Round 54b, the owner: "ugly and clunky and rectangular, and large"; "when you find something and try to move slightly to search another node, that
+# original box doesn't go away and it's hard to select another node".) It is taken by:
 #   • pressing E / interact, or
 #   • double-clicking it, or
 #   • dragging it onto your pack (the backpack button, bottom-right — there is no bar or hotbar),
-# and LEFT by walking away, by clicking anywhere in the world off the tag, or — stepped up at
+# and LEFT by stepping away (a few pixels: MOVE_LEASH - a tag that stayed up while the player went to the next drawer locked every other node), by clicking anywhere in the world off the tag, or — stepped up at
 # set-back furniture, where there's no walking — by any movement key (player.gd steps you down and
 # calls leave()). Searching again re-opens it. No Take/Leave buttons. The panel must ALWAYS be
 # leavable: a full inventory once trapped the player up at a bookshelf (owner playtest — S and clicks
@@ -23,10 +25,15 @@ const RingGeo := preload("res://scripts/ring_geo.gd")
 const DRAG_THRESHOLD = 8.0
 const DOUBLE_CLICK_TIME = 0.35
 const CLICK_NODE_SLOP := 64.0              # screen px: a click this close to a node's orb is a click ON it
-const PANEL_W = 300.0
-const PAD := 14.0                      # the glass's margin round its contents
-const ICON_BOX := 68.0                 # the 56-px icon at exactly 1x on a dark well
-const TAG_GAP := 26.0                  # screen px between the node and the tag beside it
+const PANEL_W = 168.0                  # the chip's least width (it grows to its words)
+const PAD := 10.0                      # the chip's margin round its contents (a little more on the rounded end)
+const ICON_BOX := 60.0                 # the 56-px icon at exactly 1x on a round dark well
+const NAME_PX := 22                    # the item's name (the board's 26 is for a whole screen)
+const NAME_MAX := 176.0                # a name or a line of fact wraps beyond this width
+const COMPARE_W := 176.0               # a weapon's two numbers (LampRows) need this much
+const TAG_GAP := 34.0                  # screen px between the node and the tag beside it (clear of the hand the player reaches to it with)
+const TAG_RISE := 6.0                  # the tag's foot stands this far above the node's centre, so it never covers the orb
+const MOVE_LEASH := 14.0               # world px the player may shift from where they stood when the search / tag opened before it is put away (they have walked on)
 const TAG_MARGIN := 8.0                # the tag is kept this far inside the screen
 const WORD_RISE := 34.0                # how far above the node the SEARCHING word hangs (screen px)
 const SCREEN_W = 1152.0
@@ -62,6 +69,7 @@ var _preview: Dictionary = {}          # the PREVIEW tag (same parts as the resu
 var _preview_layer: CanvasLayer = null # its own layer, for the same reason as the word's: it shows while this one is closed
 var _preview_node: Node = null
 var _preview_sig: String = ""
+var _stand_x: float = 0.0              # where the player stood when this search / tag opened (the leash is measured from here)
 
 # drag / double-click
 var drag_armed = false
@@ -133,6 +141,8 @@ func _build_ui() -> void:
 
 
 ## One tag's parts, built under `host`: {panel, glass, icon, icon_row, kind, name, fact, compare, hint}. Hidden until something fills and shows it.
+## A CHIP (round 54b): the icon on a round dark well, and beside it the name over the key (and a line of fact when there is one); a weapon's two numbers sit under them. The one-word kind is
+## still filled (tests and the codex read it) but not shown - the icon and the name already say what it is.
 func _make_tag(host: Control) -> Dictionary:
 	var tag := PanelContainer.new()
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -141,29 +151,33 @@ func _make_tag(host: Control) -> Dictionary:
 	tag.visible = false
 	host.add_child(tag)
 	var gl := LampGlass.new()
+	gl.chip = true
 	tag.add_child(gl)
 	var pad := MarginContainer.new()
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in ["left", "right", "top", "bottom"]:
-		pad.add_theme_constant_override("margin_" + side, int(PAD))
+	pad.add_theme_constant_override("margin_left", int(PAD))
+	pad.add_theme_constant_override("margin_right", int(PAD) + 6)
+	pad.add_theme_constant_override("margin_top", int(PAD) - 2)
+	pad.add_theme_constant_override("margin_bottom", int(PAD) - 2)
 	tag.add_child(pad)
 
 	var vbox := VBoxContainer.new()
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_theme_constant_override("separation", 8)
+	vbox.add_theme_constant_override("separation", 6)
 	pad.add_child(vbox)
 
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 10)
 	vbox.add_child(row)
-	var well := PanelContainer.new()                    # the thing sits on a dark well with a thin brass-brown edge, as on the board
+	var well := PanelContainer.new()                    # the thing sits on a round dark well
 	well.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	well.custom_minimum_size = Vector2(ICON_BOX, ICON_BOX)
+	well.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var well_style := StyleBoxFlat.new()
-	well_style.bg_color = Lamp.WELL
-	well_style.border_color = Lamp.EDGE
-	well_style.set_border_width_all(1)
+	well_style.bg_color = Lamp.fade(Lamp.WELL, 0.85)
+	well_style.set_corner_radius_all(int(ICON_BOX * 0.5))
+	well_style.anti_aliasing = true
 	well.add_theme_stylebox_override("panel", well_style)
 	row.add_child(well)
 	var pic := TextureRect.new()
@@ -177,28 +191,37 @@ func _make_tag(host: Control) -> Dictionary:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 0)
+	col.add_theme_constant_override("separation", 1)
 	row.add_child(col)
 	var kind := _lamp_label("", "label", Lamp.PX_LABEL - 2, Lamp.LABEL)
+	kind.visible = false
 	col.add_child(kind)
-	var nm := _lamp_label("", "head", Lamp.PX_NAME, Lamp.TEXT)
-	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	nm.custom_minimum_size = Vector2(PANEL_W - 2.0 * PAD - ICON_BOX - 12.0, 0)
+	var nm := _lamp_label("", "head", NAME_PX, Lamp.TEXT)
 	col.add_child(nm)
-	var fact := _lamp_label("", "body", Lamp.PX_BODY - 2, Lamp.BODY)
-	fact.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	fact.custom_minimum_size = Vector2(PANEL_W - 2.0 * PAD - ICON_BOX - 12.0, 0)
+	var fact := _lamp_label("", "body", Lamp.PX_LABEL - 2, Lamp.BODY)
 	fact.visible = false
 	col.add_child(fact)
+	var hint := _lamp_label("", "label", Lamp.PX_LABEL - 2, Lamp.BRASS)             # the keys, in brass: "[E]  TAKE"
+	col.add_child(hint)
 
 	var cmp := LampRows.new()
-	cmp.custom_minimum_size = Vector2(PANEL_W - 2.0 * PAD, 0)
+	cmp.custom_minimum_size = Vector2(COMPARE_W, 0)
 	cmp.visible = false
 	vbox.add_child(cmp)
-
-	var hint := _lamp_label("", "label", Lamp.PX_LABEL, Lamp.BRASS)             # the keys, in brass: "[E]  TAKE"
-	vbox.add_child(hint)
 	return {"panel": tag, "glass": gl, "icon": pic, "icon_row": row, "kind": kind, "name": nm, "fact": fact, "compare": cmp, "hint": hint}
+
+
+## A label that hugs its words, wrapping only beyond `max_w` (an auto-wrapping label alone shrinks to its widest word and stacks the rest).
+func _fit_label(l: Label, max_w: float) -> void:
+	var f: Font = l.get_theme_font("font")
+	var px: int = l.get_theme_font_size("font_size")
+	var w: float = f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x if f != null else 0.0
+	if w > max_w:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = max_w
+	else:
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.custom_minimum_size.x = 0.0
 
 
 func _lamp_label(text: String, kind: String, px: int, col: Color) -> Label:
@@ -241,20 +264,24 @@ func _show_panel(on: bool) -> void:
 		_place_tag(panel, anchor_node)
 
 
-## Stand `tag` in the world beside `node` — to its right, or to its left when the right would leave the screen — a little above its middle, kept inside the screen (screen px via the canvas
-## transform, never current_scene). With no node it stands beside the player instead, never in the middle of the screen.
+## Stand `tag` in the world beside `node` - on the side AWAY from the player (so it never lies across the person who is looking in), or on the other side when that would leave the screen - with
+## its foot a little above the node's middle, kept inside the screen (screen px via the canvas transform, never current_scene). With no node it stands beside the player instead, never in the
+## middle of the screen.
 func _place_tag(tag: PanelContainer, node: Node) -> void:
 	var src: Node2D = node as Node2D if node != null and is_instance_valid(node) else null
+	var player := get_tree().get_first_node_in_group("player") as Node2D
 	if src == null:
-		src = get_tree().get_first_node_in_group("player") as Node2D
+		src = player
 	var sz: Vector2 = tag.size
 	var at := Vector2(SCREEN_W * 0.5, SCREEN_H * 0.4)
+	var ct: Transform2D = get_viewport().get_canvas_transform()
 	if src != null:
-		at = get_viewport().get_canvas_transform() * src.global_position
-	var x: float = at.x + TAG_GAP
-	if x + sz.x > SCREEN_W - TAG_MARGIN:
-		x = at.x - TAG_GAP - sz.x
-	tag.position = Vector2(clampf(x, TAG_MARGIN, maxf(TAG_MARGIN, SCREEN_W - sz.x - TAG_MARGIN)), clampf(at.y - sz.y * 0.5 - 6.0, TAG_MARGIN, maxf(TAG_MARGIN, SCREEN_H - sz.y - TAG_MARGIN)))
+		at = ct * src.global_position
+	var left_of_node: bool = player != null and src != player and (ct * player.global_position).x > at.x + 4.0       # the player stands to the node's right: the tag goes to its left
+	var x: float = at.x - TAG_GAP - sz.x if left_of_node else at.x + TAG_GAP
+	if x + sz.x > SCREEN_W - TAG_MARGIN or x < TAG_MARGIN:
+		x = at.x + TAG_GAP if left_of_node else at.x - TAG_GAP - sz.x
+	tag.position = Vector2(clampf(x, TAG_MARGIN, maxf(TAG_MARGIN, SCREEN_W - sz.x - TAG_MARGIN)), clampf(at.y - sz.y - TAG_RISE, TAG_MARGIN, maxf(TAG_MARGIN, SCREEN_H - sz.y - TAG_MARGIN)))
 
 
 ## `node` = the scavenge node being searched (the SEARCHING word hangs over it); without it the node is looked up by name.
@@ -271,6 +298,8 @@ func open(item_id: String, anchor_name: String, apartment_id: String, node: Node
 	current_apartment_id = apartment_id
 	current_key_target = ""
 	anchor_node = node if node != null and is_instance_valid(node) else get_tree().get_root().find_child(anchor_name, true, false)
+	var stander := get_tree().get_first_node_in_group("player") as Node2D
+	_stand_x = stander.global_position.x if stander != null else 0.0
 	get_tree().call_group("player", "face_search_node", anchor_node)            # the player turns toward what they are searching (player.gd `face_search_node`)
 
 	if WorldState.is_anchor_a_key(apartment_id, anchor_name):
@@ -377,6 +406,8 @@ func _fill_tag(parts: Dictionary, item_id: String, key_target: String, apt: Stri
 	fl.text = fact
 	fl.visible = fact != ""
 	fl.add_theme_color_override("font_color", fact_col)
+	_fit_label(nm, NAME_MAX)
+	_fit_label(fl, NAME_MAX)
 	parts["hint"].text = SettingsManager.localize("[{interact}]  TAKE")
 	_fill_compare(parts["compare"], d, item_id, key_target, cabinet)
 
@@ -469,12 +500,13 @@ func _process(delta: float) -> void:
 	if panel.visible:
 		_place_tag(panel, anchor_node)   # it follows the node as the camera moves
 
-	# Walk away = leave. (Skip while actively dragging the item to a slot.)
+	# Walk away = leave. (Skip while actively dragging the item to a slot.) The leash is a few pixels from where the player stood, not the node's whole reach: a tag that stayed up while they
+	# stepped to the next drawer kept `loot_open` set, and every other node was dead to them until they were a node-and-a-half away (owner round 54b). It also ends a search they have walked off.
 	if not drag_active and anchor_node != null and is_instance_valid(anchor_node):
 		var player = get_tree().get_first_node_in_group("player")
 		if player != null:
 			var dist = anchor_node.global_position.distance_to(player.global_position)
-			if dist > anchor_node.INTERACT_DISTANCE * 1.5:
+			if dist > anchor_node.INTERACT_DISTANCE * 1.5 or absf(player.global_position.x - _stand_x) > MOVE_LEASH:
 				_close(false)
 				return
 
@@ -517,13 +549,35 @@ func preview_target() -> Node:
 	for a in get_tree().get_nodes_in_group("scavenge_anchor"):
 		if not is_instance_valid(a) or not a.visible or not bool(a.get("is_in_range")) or a.has_meta("ruin_scrap"):
 			continue
-		if _dismissed.has(a.get_instance_id()) or not holds_takeable(a):
+		if _dismissed.has(a.get_instance_id()) or not holds_takeable(a) or _selected_elsewhere(a):
 			continue
 		var d: float = a.global_position.distance_to(player.global_position)
 		if d < best_d:
 			best_d = d
 			best = a
 	return best
+
+
+## Another node in reach is the one [interact] answers right now (the room's `is_selected`, the nearest: scripts/node_pick.gd): the tag stands only beside the node the player is AT, never
+## over the next one's orb while they go to it (owner round 54b). A node with no `is_selected` (a stub, a drop) is never "elsewhere".
+func _selected_elsewhere(a: Node) -> bool:
+	if _flag(a, "is_selected"):
+		return false
+	for o in get_tree().get_nodes_in_group("scavenge_anchor"):
+		if o != a and is_instance_valid(o) and _flag(o, "is_selected") and _flag(o, "is_in_range"):
+			return true
+	return false
+
+
+## A bool property of a node that may not have it at all (a test's stub): false then. (`bool(null)` is an error.)
+static func _flag(n: Object, prop: String) -> bool:
+	var v = n.get(prop)
+	return typeof(v) == TYPE_BOOL and v == true
+
+
+## Was this node's tag put away (the player stepped off, Esc, a click off it)? The room does not offer it to [interact] while another node is in reach (scripts/node_pick.gd).
+func is_put_away(node: Node) -> bool:
+	return node != null and is_instance_valid(node) and _dismissed.has(node.get_instance_id())
 
 
 ## A searched node that still holds something the player can take (a locked cabinet's gun is behind glass: not yet).
@@ -813,6 +867,7 @@ func _take() -> bool:
 func _say_full(_hint: String) -> void:
 	name_label.text = "Inventory full"
 	name_label.add_theme_color_override("font_color", Lamp.RED)
+	_fit_label(name_label, NAME_MAX)
 	hint_label.text = "MAKE ROOM"
 	Ledger.play("deny", -12.0, 0.4)
 
@@ -836,7 +891,7 @@ func _is_rounds() -> bool:
 
 
 func _rounds_hint() -> String:
-	return "[{interact}]  TAKE      [{item_use}]  LOAD"
+	return "[{interact}]  TAKE\n[{item_use}]  LOAD"
 
 
 ## "Which gun?": a row for each gun with room in its magazine, keyed 1, 2, 3 - the number key or a click loads it. The one in hand is first.

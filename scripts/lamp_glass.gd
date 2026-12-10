@@ -6,6 +6,7 @@ extends Control
 
 var corners: int = Lamp.TL | Lamp.BR
 var accent: Color = Lamp.BRASS
+var chip: bool = false              # a small soft rounded plate (Lamp.chip) instead of the board's brass-cornered glass: the found-item tag beside a node
 
 
 func _ready() -> void:
@@ -15,4 +16,7 @@ func _ready() -> void:
 
 
 func _draw() -> void:
+	if chip:
+		Lamp.chip(self, Rect2(Vector2.ZERO, size))
+		return
 	Lamp.panel(self, Rect2(Vector2.ZERO, size), 1.0, corners, 16.0, accent, Lamp.BRASS_DIM)

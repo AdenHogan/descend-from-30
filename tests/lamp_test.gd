@@ -35,6 +35,7 @@ func _ready() -> void:
 	await _test_loot_panel()
 	await _test_found_tag_in_the_world()
 	await _test_tag_dismissal()
+	await _test_tag_leash()
 	await _test_rings()
 	await _test_workbench()
 	await _test_shop()
@@ -320,6 +321,96 @@ func _test_tag_dismissal() -> void:
 	await _frames(2)
 
 
+## The live tag and a running search are on a leash of a few pixels (owner round 54b: "when you find something and try to move slightly to search another node, that original searched item box
+## doesn't go away and it's hard to select another node that is closed"): step off and it is put away, `loot_open` is free for the next node, and a standing tag is only ever beside the node the room
+## has chosen for [interact] - never over the next one's orb while the player walks to it.
+func _test_tag_leash() -> void:
+	print("[the tag and a search are put away when the player steps off]")
+	WorldState.new_game()
+	WorldState.is_scavenge_mode = true
+	WorldState.inventory.clear()
+	HUD.selected_slot = -1
+	var loot = load("res://scripts/loot_ui.gd").new()
+	add_child(loot)
+	var player = load("res://scenes/player.tscn").instantiate()
+	add_child(player)
+	var a := StubScript.new()
+	a.name = "anchor_lh_a"
+	a.apartment_id = "9993"
+	a.add_to_group("scavenge_anchor")
+	add_child(a)
+	a.global_position = Vector2(300.0, 220.0)
+	a.is_in_range = true
+	var b := StubScript.new()
+	b.name = "anchor_lh_b"
+	b.apartment_id = "9993"
+	b.add_to_group("scavenge_anchor")
+	add_child(b)
+	b.global_position = Vector2(350.0, 220.0)
+	b.is_in_range = true
+	await _frames(3)
+	WorldState.set_anchor_item("9993", "anchor_lh_a", "014")
+	WorldState.mark_anchor_searched("9993", "anchor_lh_a")
+	var left_of_a := Vector2(270.0, 220.0)
+	player.global_position = left_of_a
+	loot.open("014", "anchor_lh_a", "9993", a)
+	await _frames(3)
+	check(loot.visible and loot.has_item and WorldState.loot_open, "the tag is up for the node the player is at")
+	var node_screen: Vector2 = get_viewport().get_canvas_transform() * a.global_position
+	check(loot.panel.size.x <= 240.0 and loot.panel.size.y <= 100.0, "…a small chip, not a window: %dx%d (the old tag was 300 wide and 125 tall)" % [int(loot.panel.size.x), int(loot.panel.size.y)])
+	check(loot.panel.position.x > node_screen.x and loot.panel.position.y + loot.panel.size.y <= node_screen.y + 0.5,
+		"the player stands on its left: the tag is on its right (away from them) and above its middle, never on top of the orb (tag %d..%d, %d..%d; node %d, %d)" % [
+		int(loot.panel.position.x), int(loot.panel.position.x + loot.panel.size.x), int(loot.panel.position.y), int(loot.panel.position.y + loot.panel.size.y), int(node_screen.x), int(node_screen.y)])
+	loot.leave()
+	player.global_position = Vector2(330.0, 220.0)
+	loot.open("014", "anchor_lh_a", "9993", a)
+	await _frames(3)
+	check(loot.panel.position.x + loot.panel.size.x < node_screen.x, "…the player on its right: the tag goes to its left (%d..%d; node %d)" % [int(loot.panel.position.x), int(loot.panel.position.x + loot.panel.size.x), int(node_screen.x)])
+	# the leash
+	var stand_x: float = player.global_position.x
+	player.global_position = Vector2(stand_x + loot.MOVE_LEASH - 3.0, 220.0)
+	loot._process(0.016)
+	check(loot.visible and WorldState.loot_open, "a small shuffle (%d px, under the %d px leash) leaves it up" % [int(loot.MOVE_LEASH - 3.0), int(loot.MOVE_LEASH)])
+	player.global_position = Vector2(stand_x + loot.MOVE_LEASH + 3.0, 220.0)
+	loot._process(0.016)
+	check(not loot.visible and not WorldState.loot_open, "a step past the leash puts it away and gives the world back (the next node is no longer locked out)")
+	check(loot.is_put_away(a) and not loot.is_put_away(b) and not loot.is_put_away(null), "…and that node stands aside: [interact] answers the next closed one")
+	# a running search is on the same leash
+	player.global_position = left_of_a
+	loot.open("014", "anchor_lh_b", "9993", b)
+	loot._process(0.3)
+	check(loot.is_revealing and loot.search_word.visible and WorldState.loot_open, "a search is running")
+	player.global_position = Vector2(left_of_a.x + loot.MOVE_LEASH + 3.0, 220.0)
+	loot._process(0.016)
+	check(not loot.is_revealing and not loot.visible and not loot.search_word.visible and not WorldState.loot_open, "walking off mid-search ends it and takes the word with it (nothing is left locked)")
+	# the standing tag follows the node the room chose, not the nearest one
+	for nm in ["anchor_lh_a", "anchor_lh_b"]:
+		WorldState.set_anchor_item("9993", nm, "006")
+		WorldState.mark_anchor_searched("9993", nm)
+	a.is_in_range = false
+	b.is_in_range = false
+	loot._process(0.016)                                                               # (the put-away list forgets nodes out of reach)
+	a.is_in_range = true
+	b.is_in_range = true
+	player.global_position = left_of_a                                                  # nearer to a (30 px) than to b (80 px)
+	b.is_selected = true
+	loot._process(0.016)
+	check(loot.preview_showing_for(b) and not loot.preview_showing_for(a), "the room chose the second node for [interact]: its tag stands there, not over the first")
+	b.is_selected = false
+	a.is_selected = true
+	loot._process(0.016)
+	check(loot.preview_showing_for(a) and not loot.preview_showing_for(b), "…and the other way round")
+	a.is_selected = false
+	loot._process(0.016)
+	check(loot.preview_showing_for(a), "with no node chosen (a stub, no room choosing) the nearest one's tag stands, as before")
+	WorldState.inventory.clear()
+	player.queue_free()
+	a.queue_free()
+	b.queue_free()
+	loot.queue_free()
+	await _frames(2)
+
+
 ## The found-item tag stands IN THE WORLD beside its node (owner round 48l: "put the box in the game world too, smaller, beside the node"), and shows by itself when the player walks back up
 ## to a node they searched but did not empty; [interact] then takes it in one press.
 func _test_found_tag_in_the_world() -> void:
@@ -351,7 +442,7 @@ func _test_found_tag_in_the_world() -> void:
 	check(not WorldState.loot_open and not loot.visible, "…and it is a glance, not a lock: nothing is open, nothing is blocked")
 	check(loot._preview["name"].text == "Bandages" and loot._preview["hint"].text.contains("TAKE"), "it names the thing and says the key (%s / %s)" % [loot._preview["name"].text, loot._preview["hint"].text])
 	check(tag.position.x > anchor.global_position.x and absf((tag.position.y + tag.size.y * 0.5) - anchor.global_position.y) < tag.size.y, "it stands beside the node (the tag at %.0f, %.0f; the node at 300, 220)" % [tag.position.x, tag.position.y])
-	check(tag.size.x <= 320.0 and tag.size.y <= 190.0, "…small: %dx%d (the old centred panel was 380 wide)" % [int(tag.size.x), int(tag.size.y)])
+	check(tag.size.x <= 240.0 and tag.size.y <= 100.0, "…a small chip: %dx%d (the old tag was 300 wide and 125 tall; the first one 380)" % [int(tag.size.x), int(tag.size.y)])
 	anchor.global_position = Vector2(1100.0, 220.0)                                    # near the right edge: the tag goes to the node's LEFT, on the screen
 	loot._process(0.016)
 	check(tag.position.x + tag.size.x < 1100.0 and tag.position.x >= 0.0, "near the screen's edge it stands on the other side of the node (%.0f..%.0f)" % [tag.position.x, tag.position.x + tag.size.x])
