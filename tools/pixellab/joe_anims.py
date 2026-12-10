@@ -142,6 +142,12 @@ RECIPES = {
     'vault_land': {'how': 'custom', 'dir': 'south-east', 'frames': 8, 'keep_first': False, 'seed': 1,
                    'text': 'landing from a drop onto both feet, the knees bending sharply to take the impact and the body dropping low with the back straight and the head held up, one hand touching down for balance, then rising slowly back to standing',
                    'note': 'the banister vault\'s LANDING: the knees take the impact, a low squat, then standing up (south-east view, the idle\'s own)'},
+    # --- round 53s (owner 2026-12-10, on the landing's back burner: "Screw it, do the falling on the arse and getting up to idle. That sounds like a cute animation to have in place. Let's try it"): the landing of a fall
+    # that HURTS (the squat above stays for one that does not): in the idle's view, he drops onto his backside, sits a moment with his hands behind him, then pushes himself up to standing. The head is held UP (see
+    # the note above: a bowed head comes back as a hair-bowl the agreed head cannot be laid on) and nothing names a floor or a place. The last job the trial's balance paid for (1.75 -> 0.75): no retry.
+    'vault_fall': {'how': 'custom', 'dir': 'south-east', 'frames': 8, 'keep_first': False, 'seed': 1,
+                   'text': 'falling back and sitting down hard on the backside with the legs out in front, both hands pressed down behind for support and the head held up, then pushing up with both hands, getting the feet under the body and rising to standing',
+                   'note': 'the banister vault\'s LANDING when the fall hurts: he sits down hard on his backside, hands behind him, then pushes himself up to standing (south-east view, the idle\'s own)'},
 }
 
 DESCRIPTION_NOTE = 'the stored character keeps its own look: no description is sent'

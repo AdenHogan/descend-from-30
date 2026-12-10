@@ -72,6 +72,14 @@ CLIPS = {
     # (`StairPan._vault_land`); the agreed head is pinned on every frame (the head is up, the face shows).
     'vault_land':   {'src': 'vault_land', 'frames': list(range(9)), 'loop': False, 'fps': 16.0, 'drive': 'scrub', 'pin': True, 'anchor': 'raw',
                      'what': "the banister vault's LANDING: the knees take the impact, a low squat with a hand down, then straightening up (south-east view; scrubbed by the pan's touchdown)"},
+    # round 53s (owner 2026-12-10: "Screw it, do the falling on the arse and getting up to idle. That sounds like a cute animation to have in place. Let's try it"): the landing of a fall that HURTS (the squat above stays for one
+    # that does not). The idle's own view (south-east): frame 0 standing, 1 tipping back off his feet (the one frame in the air), 2-5 sitting on the floor with the legs out in front and a hand behind him, 6-7 pulling the
+    # legs in and pushing up, 8 standing. Scrubbed by the pan's touchdown (`StairPan._vault_land`). 'raw' placement: the sitting frames rest on the floor row as the service drew them, the tip is a little above it.
+    # His FACE on the impact (owner 2026-12-10, after the first look: "If we can change one thing. The eyes when hitting the ground. Should close and have a pained open mouth"): frames 2-3 the cry (eyes shut, the
+    # mouth wide open), 4 the cry fading (shut, the mouth open less), 5 a wince (shut, no mouth), 6 on the eyes are open again; 0, 1 and 8 keep the agreed head exactly (`joe_gait.face`, drawn on the pinned head).
+    'vault_fall':   {'src': 'vault_fall', 'frames': list(range(9)), 'loop': False, 'fps': 16.0, 'drive': 'scrub', 'pin': True, 'anchor': 'raw',
+                     'face': {2: 'yell', 3: 'yell', 4: 'ow', 5: 'shut'},
+                     'what': "the banister vault's LANDING when the fall hurts: he tips back and sits down hard on his backside, a hand behind him, then pushes himself up to standing (south-east view; scrubbed by the pan's touchdown)"},
     'grab':         {'src': 'search', 'frames': list(range(1, 9)), 'loop': True, 'fps': 10.0, 'drive': 'own', 'pin': True, 'anchor': 'settle',
                      'what': 'searching a shelf or a drawer, standing: the hand reaches in and out'},
     'dying_idle':   {'src': 'dying_idle', 'frames': list(range(1, 9)), 'loop': True, 'fps': 6.0, 'drive': 'own', 'pin': True, 'anchor': 'settle',
@@ -200,15 +208,23 @@ def prepare(spec, resp):
     """The clip's frames, in order: palette-snapped, the agreed head pinned where it fits. Returns (frames, pinned count, unpinned frame numbers)."""
     pal = T.palette()
     raw = raw_frames(resp)
+    faces = spec.get('face') or {}                # {clip frame: a key of joe_gait.FACES}: the agreed head's expression on the frames whose story needs one (round 53s)
     out, pinned, kept = [], 0, []
     for i in spec['frames']:
         f = T.snap(raw[i], pal)
+        pinned_here = False
         if spec['pin']:
             try:
                 f, _rep = G.pin_head(f)
                 pinned += 1
+                pinned_here = True
             except ValueError:
                 kept.append(i)                    # the eyes cannot be matched, or a head bent between the shoulders: this frame keeps the service's own head
+        state = faces.get(len(out))
+        if state:
+            if not pinned_here:
+                raise SystemExit('REFUSED (the face): frame %d of %s is meant to carry the face %r, but the agreed head could not be pinned on it (a face is only ever drawn on the agreed head)' % (len(out), spec['src'], state))
+            f = G.face(f, state)
         out.append(f)
     return out, pinned, kept
 
@@ -390,6 +406,8 @@ def build():
                  'loop': spec['loop'], 'drive': spec['drive'], 'pinned': pinned, 'offset': [ox, oy]}
         if spec.get('loop_from'):
             entry['loop_from'] = int(spec['loop_from'])               # the first frames play once (an intro), then the rest loops
+        if spec.get('face'):
+            entry['faces'] = {str(k): v for k, v in sorted(spec['face'].items())}      # which frames carry an expression of their own (`joe_gait.FACES`)
         if spec.get('gait'):
             step = max(G.foot_spread(f) for f in frames)
             entry['step_native'] = step
@@ -398,6 +416,8 @@ def build():
         report.append('%-13s %d frames at %4.1f fps %-7s %-4s head pinned on %d of %d frames%s' % (
             name, len(frames), spec['fps'], 'loop' if spec['loop'] else 'once', spec['drive'], pinned, len(frames) if spec['pin'] else 0,
             ('  (kept the service\'s own head on frames %s)' % kept) if kept else ''))
+        if spec.get('face'):
+            report.append('%-13s the face drawn on frames %s' % (name, ', '.join('%d (%s)' % (k, v) for k, v in sorted(spec['face'].items()))))
         if STRAYS.get(name):
             report.append('%-13s erased %d stray blue specks (frames %s)' % (name, len(STRAYS[name]), ', '.join(str(f) for f, _b in STRAYS[name])))
         if FILLS.get(name):
@@ -528,6 +548,58 @@ def selftest():
     check(blue_specks(figure([(43, 50, 43, 92)])) == [], 'blue that runs down to the jeans is the jeans, not a speck')
     check(blue_specks(figure([(30, 50, 39, 59)])) == [], 'a blue patch of 100 px is too big to be a speck')
     check(blue_specks(figure([(30, 96, 31, 97)])) == [], 'a small blue patch beside the feet is where jeans are')
+    # THE FACE (round 53s) CAN FAIL: the fall's impact frames carry the agreed head's expression and exactly the face's own pixels differ from the pinned head; every other frame keeps the agreed head as the pin laid it
+    fall = load_response(CLIPS['vault_fall']['src'])
+    if fall is None:
+        check(False, 'the saved response of the backside fall (vault_fall) is missing')
+    else:
+        faces = CLIPS['vault_fall'].get('face') or {}
+        plain, _p, _k = prepare(dict(CLIPS['vault_fall'], face={}), fall)
+        faced, _p, _k = prepare(CLIPS['vault_fall'], fall)
+        check(len(faces) >= 3 and all(k in range(len(plain)) for k in faces) and 0 not in faces and len(plain) - 1 not in faces,
+              'the backside fall draws a face on %d of its %d frames, never on the first and last (they are the idle\'s own standing head, for a hand-over without a jump)' % (len(faces), len(plain)))
+        bare = [k for k in range(len(plain)) if k not in faces]
+        check(all(plain[k].tobytes() == faced[k].tobytes() for k in bare), 'the %d frames with no face of their own carry the agreed head exactly as the pin laid it' % len(bare))
+        for k, state in sorted(faces.items()):
+            ea = G.eye_anchor(plain[k])
+            fs = G.FACES[state]
+            want = {(ea[0] + bx + dx, ea[1]) for bx in G.FACE_EYE_X for dx in (0, 1)} if fs['eyes'] == 'shut' else set()
+            if fs['mouth']:
+                mx, mw, mh = fs['mouth']
+                want |= {(ea[0] + mx + dx, ea[1] + G.FACE_MOUTH_ROW + dy) for dy in range(mh) for dx in range(mw)}
+            pa, pb = plain[k].load(), faced[k].load()
+            got = {(x, y) for y in range(plain[k].height) for x in range(plain[k].width) if pa[x, y] != pb[x, y]}
+            check(got == want and len(want) > 0, 'frame %d (%s): exactly the face\'s own %d pixels changed (%d did), nothing else of the head or the body' % (k, state, len(want), len(got)))
+            black = sum(1 for (x, y) in want if pb[x, y][:3] == (0, 0, 0))
+            lids = sum(1 for (x, y) in want if y == ea[1] and pb[x, y][:3] == (240, 216, 190))
+            check(lids == (4 if fs['eyes'] == 'shut' else 0) and black == (len(want) - lids), 'frame %d (%s): the eyes are shut (the %d upper-row pixels are skin) and the mouth is pure black (%d pixels)' % (k, state, lids, black))
+        # the refusals: a face is never drawn on a head the pin did not lay
+        def refused(img, state='yell'):
+            try:
+                G.face(img, state)
+                return False
+            except ValueError:
+                return True
+        k0 = min(faces) if faces else 0
+        check(refused(Image.new('RGBA', plain[k0].size, (0, 0, 0, 0))), 'no face on an empty frame (no eyes to find)')
+        hair = plain[k0].copy()
+        ea = G.eye_anchor(hair)
+        hair.putpixel((ea[0] + 2, ea[1] + G.FACE_MOUTH_ROW), (118, 104, 58, 255))               # the jacket's colour where the mouth would go
+        check(refused(hair), 'no mouth onto anything but the face\'s skin (the jacket\'s colour under the eyes refuses the face)')
+        moved = plain[k0].copy()
+        for dy in (0, 1):
+            for dx in (0, 1):
+                moved.putpixel((ea[0] + 4 + dx, ea[1] + dy), (240, 216, 190, 255))             # the right eye taken off its place...
+        for dy in (0, 1):
+            for dx in (0, 1):
+                moved.putpixel((ea[0] + 5 + dx, ea[1] + dy), (0, 0, 0, 255))                    # ...and put back one column along
+        check(G.eye_anchor(moved) is not None and refused(moved), 'no face on a head whose eyes are not where the agreed head has them (they are still two blocks of black, one column out)')
+        try:
+            prepare(dict(CLIPS['vault_fall'], pin=False), fall)
+            unpinned = False
+        except SystemExit:
+            unpinned = True
+        check(unpinned, 'a frame the agreed head was not pinned on is REFUSED a face (the build stops)')
     return 1 if bad else 0
 
 

@@ -244,6 +244,55 @@ def pin_head(img, shift=(0, 0)):
     return out, {'dx': dx, 'dy': dy, 'cleared_head': cleared_head, 'cleared_other': cleared_other, 'changed': changed}
 
 
+# ---- the face: an expression for the frames whose story needs one ----------------------------------------------------------------------------------------------
+# Owner 2026-12-10, of the fall onto his backside: "The eyes when hitting the ground. Should close and have a pained open mouth." The agreed head is two 2 x 2 black eyes and NO mouth (the face is skin),
+# pinned unchanged on every frame; so an expression is the agreed head with its eyes and mouth redrawn, in the palette's own colours and at the same places relative to the eyes on every frame it is asked for -
+# never the service's own face (a head it draws shut-eyed would be a different Joe). Eyes SHUT: each 2 x 2 block keeps its lower row (a dash, the lid line) and its upper row is the face's light skin.
+# A mouth is pure black (the eyes' own black), put on the skin below the eyes: (x from the eyes' left column, width, height). Everything else of the head is left exactly as the pin laid it.
+FACE_EYE_X = (0, 4)             # the eyes' left columns from the eye anchor: two blocks, 2 wide each, 4 columns apart
+FACE_LID = 'k'                  # an eye shut: the block's upper row becomes this skin (the agreed face's light skin), the lower row stays black
+FACE_MOUTH_ROW = 3              # the mouth's top row, from the eyes' top row: the skin runs 3 rows below the eyes (the chin's row is the 5th)
+FACE_SKIN = 'ki'                # the only colours a mouth may be put on (the face's two skins): a mouth over hair, the collar or an outline means the head is not where the eyes say
+FACES = {
+    'shut': {'eyes': 'shut', 'mouth': None},         # eyes shut, mouth as the agreed face has it (none): a wince
+    'yell': {'eyes': 'shut', 'mouth': (2, 3, 2)},    # eyes shut, the mouth wide open: the cry at the impact
+    'ow': {'eyes': 'shut', 'mouth': (3, 2, 2)},      # eyes shut, the mouth open less: the cry fading
+}
+
+
+def face(img, state):
+    """`img` (a frame with the agreed head pinned on it) with the face drawn as FACES[state], and no other pixel changed. Raises ValueError when the head is not the agreed head where the eyes say it is (no
+    two 2 x 2 eyes 4 columns apart, or a mouth that would land on anything but the face's skin): a face is never drawn on a head the pin did not lay."""
+    spec = FACES[state]
+    ea = eye_anchor(img)
+    if ea is None or ea[2] != EYE_PIXELS:
+        raise ValueError('face %r: no agreed head on this frame (its eyes are not two 2 x 2 blocks of pure black)' % state)
+    ex, ey = ea[0], ea[1]
+    T.palette()
+    import joe_clean as J
+    lets = _letters()
+    out = img.copy()
+    px = out.load()
+    for bx in FACE_EYE_X:
+        for dx in (0, 1):
+            for dy in (0, 1):
+                if px[ex + bx + dx, ey + dy][:3] != (0, 0, 0):
+                    raise ValueError('face %r: the eyes are not where the agreed head has them (4 columns apart)' % state)
+    if spec['eyes'] == 'shut':
+        for bx in FACE_EYE_X:
+            for dx in (0, 1):
+                px[ex + bx + dx, ey] = tuple(J.PAL[FACE_LID]) + (255,)
+    if spec['mouth']:
+        mx, mw, mh = spec['mouth']
+        for dy in range(mh):
+            for dx in range(mw):
+                x, y = ex + mx + dx, ey + FACE_MOUTH_ROW + dy
+                if lets.get(px[x, y][:3]) not in tuple(FACE_SKIN) or px[x, y][3] < 128:
+                    raise ValueError('face %r: the mouth would land on something that is not the face\'s skin (%d, %d): the head is not where the eyes say' % (state, x, y))
+                px[x, y] = (0, 0, 0, 255)
+    return out
+
+
 def frames_from_response(resp, pin=True):
     """Everything a build needs from one saved job response, free: the raw frames, the palette-snapped ones, the head-pinned ones and the settled frames (the walk stays on the spot, the boots on one row)."""
     raw = [PL.from_b64(i) for i in image_list(resp)]

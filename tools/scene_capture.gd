@@ -517,6 +517,9 @@ func _do(step: String) -> void:
 			await _frames(2)
 		"hp":
 			WorldState.player_health = int(p[1])
+		"god":
+			# god:1 / god:0 — god mode on or off (round 53s: the banister's jump costs health, and so lands on his backside, only outside it; inside it the landing is the squat)
+			WorldState.god_mode = p.size() > 1 and p[1] == "1"
 		"kill":
 			WorldState.god_mode = false
 			var pl = _player()

@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "74448ccd-8f4d-475f-9818-65a5d796a68c",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "falling back and sitting down hard on the backside with the legs out in front, both hands pressed down behind for support and the head held up, then pushing up with both hands, getting the feet under the body and rising to standing",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "58f7c8d0-5234-4ce0-a02d-ce2f98844799"
+}

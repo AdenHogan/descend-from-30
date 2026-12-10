@@ -616,6 +616,18 @@ const VAULT_UPRIGHT_TOP := 48.0           # world px from the body's origin up t
 const VAULT_LAND_POSE := "vault_land"
 const VAULT_LAND_DRAWN_TIME := 0.56       # one pass of the landing's strip at the pace it was drawn at (9 frames at 16 fps); the old crouch's VAULT_LAND_TIME is not shared (CLAUDE.md: split, don't share)
 
+# THE LANDING OF A FALL THAT HURTS, DRAWN (round 53s; the owner, on the squat's back burner and then "Screw it, do the falling on the arse and getting up to idle. That sounds like a cute animation to have in place. Let's try it"): when the
+# jump's injury is applied (`vault_hurts`: any injury outside god mode - every real jump) the touchdown is VAULT_FALL_POSE instead of the squat: he tips back off his feet, sits down hard with a hand behind him, then pushes himself up to the
+# idle's own standing frame. Scrubbed over VAULT_FALL_DRAWN_TIME, in the idle's view and unmirrored at either stairwell like the squat. It is 66 px wide against the idle's 30 and the post's limit sits 15 px from the body, so the BODY is carried
+# AWAY from the post while he sits (at most VAULT_FALL_SLIDE px, `vault_fall_slide`: out over the first quarter of the strip, back over the last third) and ends where it began, the live scene's arrival spot: nothing of the sitting figure is
+# left on the wall's side of the post for the hard border to cut (`stair_transition_test` measures the strip and holds the slide to it). The squat remains the landing of a fall that does not hurt (none exists until a fall-mitigation upgrade
+# does) and of a Joe without this strip; whoever has neither keeps the crouch, the squash and VAULT_LAND_TIME.
+const VAULT_FALL_POSE := "vault_fall"
+const VAULT_FALL_DRAWN_TIME := 1.2        # seconds: the strip's own pace (9 frames at 16 fps) is 0.56 s, too quick to read a fall, a sit and a getting up; at 1.2 each frame lasts 0.13 s
+const VAULT_FALL_SLIDE := 22.0            # px the body is carried away from the post at most: the sitting figure reaches 36 px toward one side of the body (measured on the strip), the post's limit is 15 px from it, and one px is spare
+const VAULT_FALL_SLIDE_OUT := 0.25        # the fraction of the strip by which the slide has reached its full amount (he is tipping back; the strip's frame 2, at 0.22, is the first that sits)
+const VAULT_FALL_SLIDE_BACK := 0.68       # ...and the fraction at which it starts to come back, to nothing by the last frame (his standing frame is the live scene's idle, on the arrival spot)
+
 
 func vault_gap(floor_offset: float) -> Vector2:
 	# The band the falling player is hidden in: from this floor's handrail (they drop BEHIND it) to the floor below's stair opening
@@ -640,6 +652,28 @@ static func vault_land_drawn(sprite: Node) -> bool:
 	return o != null and o.sprite_frames != null and o.sprite_frames.has_animation(VAULT_LAND_POSE)
 
 
+## Whether the jump's injury is applied (round 53s; `_vault_land` damages by exactly this rule): any injury at all, outside god mode.
+static func vault_hurts(injury: int) -> bool:
+	return injury > 0 and not WorldState.god_mode
+
+
+## The drawing the touchdown plays (round 53s): `VAULT_FALL_POSE` when the fall hurts and his overlay carries it, else `VAULT_LAND_POSE` when it carries that (a fall that does not hurt, or no fall drawing), else "" - the old crouch and squash.
+static func vault_land_pose_for(sprite: Node, injury: int) -> String:
+	var o = PlayerRig.overlay_of(sprite)
+	if o == null or o.sprite_frames == null:
+		return ""
+	if vault_hurts(injury) and o.sprite_frames.has_animation(VAULT_FALL_POSE):
+		return VAULT_FALL_POSE
+	if o.sprite_frames.has_animation(VAULT_LAND_POSE):
+		return VAULT_LAND_POSE
+	return ""
+
+
+## The share (0 to 1) of `VAULT_FALL_SLIDE` the body is carried away from the post by at the fraction `f` of the backside landing: out over the first VAULT_FALL_SLIDE_OUT of it, held, back to nothing from VAULT_FALL_SLIDE_BACK on.
+static func vault_fall_slide(f: float) -> float:
+	return minf(smoothstep(0.0, VAULT_FALL_SLIDE_OUT, f), 1.0 - smoothstep(VAULT_FALL_SLIDE_BACK, 1.0, f))
+
+
 ## Whether a jump from the body's x is over a LEFT-hand stairwell's banister (his strips are drawn for a right-hand well - NE - and mirrored for a left-hand one - NW): the same side test as the post's (`_post_band`).
 static func vault_at_left_end(x: float) -> bool:
 	return x <= (SPAWN_LEFT_BOTTOM.x + SPAWN_RIGHT_BOTTOM.x) * 0.5
@@ -654,7 +688,7 @@ static func vault_swap_y() -> float:
 func _vault(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector2,
 		floor_offset: float, dest_y: float, injury: int) -> void:
 	var drawn: bool = vault_drawn(sprite)                                     # Joe's own clips (round 53q), else the old crouch and hop
-	var land_drawn: bool = vault_land_drawn(sprite)                           # his own landing (round 53r), else the old crouch and squash
+	var land_pose: String = vault_land_pose_for(sprite, injury)               # his own landing - the fall onto his backside when it hurts (53s), the squat when it does not (53r) - else the old crouch and squash ("")
 	# (1) Step up to the banister.
 	_play_walk(sprite, 0.0)
 	if drawn:
@@ -730,10 +764,19 @@ func _vault(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector2
 		# idle arm is 1.9 px wider than the mouth, so that is all the live scene shows over the post as it takes over (he stands in FRONT of the stairs there, as he always did).
 		_to_ceiling_clip(sprite, -999999.0, post)
 	# (5) Touchdown: the hurt lands WITH the body (as the balcony jump's), loud, crouched for a beat.
-	_vault_land(player, sprite, base_scale, injury, land_drawn)
-	if land_drawn:
+	_vault_land(player, sprite, base_scale, injury, land_pose)
+	if land_pose == VAULT_FALL_POSE:
+		# He tips back and sits (carried away from the post, `vault_fall_slide`), then gets up to stand on the arrival spot.
+		var base_x: float = player.global_position.x
+		var away: float = 1.0 if vault_at_left_end(base_x) else -1.0           # the post is on the left at a left-hand stairwell, so away is +x there
+		var tumble := create_tween()
+		tumble.tween_method(_vault_fall_step.bind(player, sprite, base_x, away), 0.0, 1.0, VAULT_FALL_DRAWN_TIME)
+		await tumble.finished
+		if is_instance_valid(player):
+			player.global_position.x = base_x                                   # (the last step leaves it here already; a tween cut short must not leave him off the arrival spot)
+	elif land_pose != "":
 		var land := create_tween()
-		land.tween_method(_vault_pose.bind(sprite, VAULT_LAND_POSE), 0.0, 1.0, VAULT_LAND_DRAWN_TIME)
+		land.tween_method(_vault_pose.bind(sprite, land_pose), 0.0, 1.0, VAULT_LAND_DRAWN_TIME)
 		await land.finished
 	else:
 		await get_tree().create_timer(VAULT_LAND_TIME).timeout
@@ -746,6 +789,14 @@ func _vault(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector2
 func _vault_pose(f: float, sprite, pose: String) -> void:
 	if sprite != null and is_instance_valid(sprite):
 		PlayerRig.set_pose(sprite, pose, VAULT_POSE_TTL, clampf(f, 0.0, 1.0))
+
+
+## One step of the backside landing (a tween's method): the strip at the fraction `f` of it, and the body carried away from the post by `vault_fall_slide(f)` of VAULT_FALL_SLIDE; `away` is -1 at a right-hand stairwell (the post is on
+## the right) and +1 at a left-hand one.
+func _vault_fall_step(f: float, player: Node2D, sprite, base_x: float, away: float) -> void:
+	if player != null and is_instance_valid(player):
+		player.global_position.x = base_x + away * VAULT_FALL_SLIDE * vault_fall_slide(f)
+	_vault_pose(f, sprite, VAULT_FALL_POSE)
 
 
 ## The drop's drawing, scrubbed over the stretch of the fall he can be seen in (`f` 0 -> 1 as the body falls from where it let go to `vault_swap_y`). At the end - wholly behind the rail, hidden by the band - he is the upright
@@ -764,7 +815,7 @@ func _vault_drop_pose(f: float, sprite, post: Vector2) -> void:
 		_shred_mat.set_shader_parameter("shaft_max", post.y)
 
 
-func _vault_land(player: Node2D, sprite: Node, base_scale: Vector2, injury: int, drawn_land: bool = false) -> void:
+func _vault_land(player: Node2D, sprite: Node, base_scale: Vector2, injury: int, land_pose: String = "") -> void:
 	if injury > 0 and not WorldState.god_mode and player.has_method("take_damage"):
 		player.take_damage(injury)
 		if player.has_method("flash_hurt"):
@@ -778,8 +829,8 @@ func _vault_land(player: Node2D, sprite: Node, base_scale: Vector2, injury: int,
 	sfx.finished.connect(sfx.queue_free)
 	sfx.play()
 	if sprite != null and is_instance_valid(sprite):
-		if drawn_land:
-			_vault_pose(0.0, sprite, VAULT_LAND_POSE)      # his own landing, from its first frame, on the frame the body touches down; the tween in `_vault` takes it from here
+		if land_pose != "":
+			_vault_pose(0.0, sprite, land_pose)            # his own landing, from its first frame, on the frame the body touches down; the tween in `_vault` takes it from here
 			return
 		if sprite.sprite_frames != null and sprite.sprite_frames.has_animation("crouch_idle"):
 			sprite.play("crouch_idle")

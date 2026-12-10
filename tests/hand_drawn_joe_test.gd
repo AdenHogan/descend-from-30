@@ -7,12 +7,15 @@ var failures: int = 0
 var _clips_n: int = 0                      # how many clips assets/players/joe_v2/clips.json has (the overlay carries them all beside the idle, the walk and the run)
 
 # Joe's clips (owner 2026-12-07), by the name the overlay plays them under: a template animation's own name, or a POSE the player script asks for. The list is the contract: clips.json must have exactly these.
-const CLIP_KEYS := ["walk_up", "walk_up_diag", "stairs_up", "stairs_down", "grab", "grab_up", "dying_idle", "dying_walk", "crouch_down", "crouch_idle", "crouch_grab", "crouch_grab_up", "pack_kneel", "pack_open", "crouch_walk", "hurt", "death", "vault_up", "vault_over", "vault_land"]
+const CLIP_KEYS := ["walk_up", "walk_up_diag", "stairs_up", "stairs_down", "grab", "grab_up", "dying_idle", "dying_walk", "crouch_down", "crouch_idle", "crouch_grab", "crouch_grab_up", "pack_kneel", "pack_open", "crouch_walk", "hurt", "death", "vault_up", "vault_over", "vault_land", "vault_fall"]
 # the ones drawn upright (or walking), whose upper body is centred on the hip column so the flip turns him about himself; the kneeling, crouched and falling ones lean away from it by design
 const UPRIGHT_CLIPS := ["walk_up", "walk_up_diag", "stairs_up", "stairs_down", "grab", "dying_idle", "dying_walk", "crouch_walk"]
 # Round 53q: the banister vault's two strips leave the floor line BY DESIGN (the climb onto and over the rail, the drop behind it): the clip -> the first frame whose boots need not be on the cell's bottom row. `vault_up` starts
 # standing (frames 0-3 are on the floor row, the strip's own spring is frame 4 on); `vault_over` is the body already in the air (no frame stands). Every other rule (a frame is not empty, not cut by its cell) holds for all of them.
 const AIRBORNE_FROM := {"vault_up": 4, "vault_over": 0}
+# Round 53s: the backside landing has ONE frame in the air - frame 1, tipping back off his feet - and rests on the floor row in every other (the sitting frames sit on it, the rising ones stand on it): the clip -> the frames
+# whose figure need not reach the cell's bottom row. A frame in the list may float; every other frame of the strip must still be on the floor row.
+const AIRBORNE_FRAMES := {"vault_fall": [1]}
 # Round 53o: the stair pan's two LANDING TURNS show strips that are not clips - walk.json's side-profile walk under the name `walk_side` (the climb's second stretch, the descent's first) and the plain walk's own strip under
 # `walk_down_diag` (the descent's last) - kept on the overlay beside the clips, asked for by name and scrubbed by the body (docs/Y_PLANES.md "A stairs clip"). `walk_side` rides on every overlay that has the clips;
 # `walk_down_diag` only when a walk strip exists (it IS that walk). They are the ONLY animations an overlay may carry beyond the idle, the gaits and the clips.
@@ -235,8 +238,8 @@ func _test_pixellab_gaits(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOver
 
 ## The problems of one Joe strip of `n` 108 px cells (an empty list = none): a frame with nothing in it, a figure that touches the edge of its cell (the engine would show it cut), or a frame whose lowest pixel is not on
 ## the cell's bottom row (a figure standing, kneeling or lying ON the floor line; one that hovers or sinks is wrong). `airborne_from` >= 0 (the vault's strips, `AIRBORNE_FROM`): from that frame on the figure may be off the
-## floor line - the jump leaves it - and the frames before it must still stand on it.
-func _strip_problems(img: Image, n: int, airborne_from: int = -1) -> Array:
+## floor line - the jump leaves it - and the frames before it must still stand on it. `airborne_frames` (round 53s, `AIRBORNE_FRAMES`): the frames NAMED may float and no other may.
+func _strip_problems(img: Image, n: int, airborne_from: int = -1, airborne_frames: Array = []) -> Array:
 	var out: Array = []
 	if img.get_width() != n * 108 or img.get_height() != 108:
 		return ["the strip is %d x %d, not %d cells of 108" % [img.get_width(), img.get_height(), n]]
@@ -248,7 +251,7 @@ func _strip_problems(img: Image, n: int, airborne_from: int = -1) -> Array:
 		if r.position.x <= 0 or r.position.x + r.size.x >= 108 or r.position.y <= 0:
 			out.append("frame %d touches the edge of its cell (x %d..%d, top %d)" % [i, r.position.x, r.position.x + r.size.x - 1, r.position.y])
 		var lowest: int = r.position.y + r.size.y - 1
-		if lowest != 107 and (airborne_from < 0 or i < airborne_from):
+		if lowest != 107 and (airborne_from < 0 or i < airborne_from) and not airborne_frames.has(i):
 			out.append("frame %d's lowest row is %d, not the floor row 107" % [i, lowest])
 	return out
 
@@ -318,7 +321,7 @@ func _test_clips(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOverlay) -> v
 		var tex := sf.get_frame_texture(k, 0)
 		check(tex is AtlasTexture and String((tex as AtlasTexture).atlas.resource_path).ends_with("joe_v2/" + String(e["file"])), "%s ...cut from %s" % [tag, e["file"]])
 		var img: Image = (tex as AtlasTexture).atlas.get_image()
-		var problems := _strip_problems(img, n, int(AIRBORNE_FROM.get(k, -1)))
+		var problems := _strip_problems(img, n, int(AIRBORNE_FROM.get(k, -1)), AIRBORNE_FRAMES.get(k, []))
 		check(problems.is_empty(), "%s %d cells of 108: every frame on the floor row, none cut by its cell%s" % [tag, n, "" if problems.is_empty() else " - " + "; ".join(PackedStringArray(problems))])
 		if UPRIGHT_CLIPS.has(k):
 			var worst := _worst_centre(img, n)
@@ -336,6 +339,9 @@ func _test_clips(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOverlay) -> v
 	jump.fill_rect(Rect2i(256, 10, 40, 30), Color.WHITE)                  # frame 2: higher still
 	check(_strip_problems(jump, 3, 1).is_empty() and _strip_problems(jump, 3).size() == 2, "the strip check: a jump that leaves the floor from frame 1 is clean when frame 1 is its airborne frame, and its two airborne frames are reported when it is not")
 	check(_strip_problems(jump, 3, 2).size() == 1 and _strip_problems(jump, 3, 0).is_empty(), "...frame 1 in the air before the airborne frame (2) is reported, and a strip that is airborne from its first frame (the drop) needs no floor frame")
+	# ...and so is the single-frame exemption (round 53s): the frames NAMED may float and no other may
+	check(_strip_problems(jump, 3, -1, [1]).size() == 1 and _strip_problems(jump, 3, -1, [1, 2]).is_empty(), "the strip check: a strip may float on the frames it names only (frame 2 is still reported when only frame 1 is named, nothing when both are)")
+	check(_strip_problems(jump, 3, -1, [0, 2]).size() == 1, "...and naming the wrong frames (0 and 2) leaves the floating one (1) reported (%s)" % "; ".join(PackedStringArray(_strip_problems(jump, 3, -1, [0, 2]))))
 	var held := Image.create(216, 108, false, Image.FORMAT_RGBA8)
 	held.fill_rect(Rect2i(40, 20, 20, 70), Color.WHITE)                   # frame 0: in the air...
 	held.fill_rect(Rect2i(108, 30, 10, 60), Color.WHITE)                  # frame 1: ...and touching its cell's left edge

@@ -8,7 +8,7 @@
 # (no figure pixel beyond the edge, and the figure was seen); exit 1 = a LEAK, a BLIND watch (it never saw him - that proves nothing) or a script error.
 #
 #   tools/stair_border_check.sh [seed [crossing ...]]     (about 50 s a crossing; needs xvfb-run + a GL driver - not part of the headless gate;
-#                                                          crossings: descent_right descent_left climb_right climb_left vault_right vault_left, default all six)
+#                                                          crossings: descent_right descent_left climb_right climb_left vault_right vault_left vault_soft_right vault_soft_left, default all eight)
 #
 # The frames of each crossing's worst leak are kept in the crossing's folder under $OUT (default /tmp/stair_border) as leak_worst.png.
 set -u
@@ -21,10 +21,10 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 export XDG_DATA_HOME=$OUT/xdg_data XDG_CONFIG_HOME=$OUT/xdg_cfg XDG_CACHE_HOME=$OUT/xdg_cache
 LOAD="newgame,healthy,floor:%d,scene:res://scenes/building_floors.tscn,w:60,clear,x:%d,face:%s"
 status=0
-cross() {   # name floor x face side edge(down|up) [presses: 1 = the stairs, 2 = the banister's jump (a deliberate second press)]
-	local name=$1 floor=$2 x=$3 face=$4 side=$5 edge=$6 presses=${7:-1}
+cross() {   # name floor x face side edge(down|up) [presses: 1 = the stairs, 2 = the banister's jump (a deliberate second press)] [god: 1 = god mode on, the jump costs nothing]
+	local name=$1 floor=$2 x=$3 face=$4 side=$5 edge=$6 presses=${7:-1} god=${8:-0}
 	[ "$ONLY" != "  " ] && [[ "$ONLY" != *" $name "* ]] && return
-	local steps; steps=$(printf "$LOAD" "$floor" "$x" "$face"),borderwatch:$side:$edge,w:20,a:move_up
+	local steps; steps=$(printf "$LOAD" "$floor" "$x" "$face"),god:$god,borderwatch:$side:$edge,w:20,a:move_up
 	[ "$presses" -ge 2 ] && steps="$steps,w:20,a:move_up"
 	steps="$steps,rec:270:30"
 	local log="$OUT/$name.log"
@@ -41,8 +41,10 @@ cross descent_right  15  1185 right  right  down     # floor 15's down stair is 
 cross descent_left   16  168  left   left   down     # floor 16's down stair is at the left end
 cross climb_right    14  1150 right  right  up       # floor 14's up stair is at the right end
 cross climb_left     15  200  left   left   up       # floor 15's up stair is at the left end
-cross vault_right    15  1162 right  right  down  2  # the jump over the banister lands on the same arrival (floor 14's up stair), without the turn
+cross vault_right    15  1162 right  right  down  2  # the jump over the banister lands on the same arrival (floor 14's up stair), without the turn: a real jump costs health, so he lands on his backside (round 53s)
 cross vault_left     14  188  left   left   down  2
+cross vault_soft_right 15 1162 right right  down  2 1  # the same two jumps in god mode, which costs nothing: the landing is the squat (round 53r) - the fall that does not hurt
+cross vault_soft_left  14 188  left  left   down  2 1
 # NOT watched, on purpose: the floor the jump LEAVES (measured: the figure steps up to the banister in front of an open rail and a dark well - no louvred wall to be behind, the same arm that is 6 px over the rail's
 # post there is simply in front of it) - and the floor a climb ARRIVES on and the floor a descent LEAVES (no post is defined there; docs/Y_PLANES.md "THE POST"). The lobby's and the hallway's own stairs are not run either.
 [ "$status" -eq 0 ] && echo "STAIR BORDER: every crossing CLEAN" || echo "STAIR BORDER: FAILED (see above)"

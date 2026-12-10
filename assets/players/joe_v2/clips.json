@@ -181,6 +181,38 @@
     -4
    ]
   },
+  "vault_fall": {
+   "file": "clip_vault_fall.png",
+   "what": "the banister vault's LANDING when the fall hurts: he tips back and sits down hard on his backside, a hand behind him, then pushes himself up to standing (south-east view; scrubbed by the pan's touchdown)",
+   "source": "vault_fall",
+   "source_frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "job": "74448ccd-8f4d-475f-9818-65a5d796a68c",
+   "frames": 9,
+   "fps": 16.0,
+   "loop": false,
+   "drive": "scrub",
+   "pinned": 9,
+   "offset": [
+    -12,
+    -4
+   ],
+   "faces": {
+    "2": "yell",
+    "3": "yell",
+    "4": "ow",
+    "5": "shut"
+   }
+  },
   "grab": {
    "file": "clip_grab.png",
    "what": "searching a shelf or a drawer, standing: the hand reaches in and out",
