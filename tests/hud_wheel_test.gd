@@ -130,8 +130,14 @@ func _test_identity_and_stamina() -> void:
 	HUD.update_mode_indicator()
 	mc = HUD.mode_tip_content()
 	check(mc["current"] == "combat" and "you are here" in mc["combat"]["head"], "…and follows a switch to combat")
-	check("sprint" in mc["scavenge"]["body"].to_lower() and "search" in mc["scavenge"]["body"].to_lower() and "swing" in mc["combat"]["body"].to_lower(),
-		"it says what each mode is for (search / slow + quiet / no sprint; fight / sprint)")
+	var scav_body: String = mc["scavenge"]["body"].to_lower()
+	var combat_body: String = mc["combat"]["body"].to_lower()
+	check("search" in scav_body and "quiet" in scav_body and "slow" in scav_body and "swing" in combat_body and "sprint" in combat_body,
+		"it says what each mode is for (scavenge: slow, quiet, search; combat: swing, sprint)")
+	var tip_chars: int = mc["hint"].length()
+	for k in ["scavenge", "combat"]:
+		tip_chars += mc[k]["head"].length() + mc[k]["body"].length()
+	check(tip_chars <= 160, "…in a few words, not a paragraph (owner round 54b): %d characters in all" % tip_chars)
 	check(mc["hint"].contains(HUD.action_key_name("mode_toggle", "F")), "…and names the CURRENT switch key (%s)" % mc["hint"])
 	HUD.mode_label.mouse_entered.emit()
 	HUD._process(0.3)

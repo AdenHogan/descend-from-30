@@ -1234,7 +1234,7 @@ var tip_mouse_override = null          # tests only: a Vector2 stands in for the
 # --- the MODE row (name + mode) and its tooltip ---------------------------------------------------
 
 const MODE_TIP_DELAY := 0.15
-const MODE_TIP_W := 290.0
+const MODE_TIP_W := 224.0             # (was 290 for the paragraphs; round 54b: a few words fit a narrow box)
 const MODE_COL_SCAV := Color(0.55, 0.9, 0.5)
 const MODE_COL_COMBAT := Color(0.95, 0.4, 0.34)
 const MODE_PAD := 20.0                  # the pill's side padding + border, so the label has room to sit inside its box
@@ -1340,17 +1340,17 @@ func _mode_tip_label(box: Node, size: int, col: Color) -> Label:
 
 
 ## What the two modes are, for the tooltip. Public + a plain function of the current mode so a test can read it.
-## Every claim here is a rule in player.gd / interactable.gd (slow + quiet scavenging, no sprint / shove / swing,
-## searching only in scavenge; full pace + sprint + shove + swing in combat).
+## Owner round 54b: "way too much text… heavily reduced" - one short line a mode and the key, nothing else. Every claim is still a rule in player.gd / interactable.gd
+## (scavenging is slow and quiet and the only mode a node can be searched in; combat is full pace with the swing, the shot, the shove and the sprint).
 func mode_tip_content() -> Dictionary:
 	var key: String = action_key_name("mode_toggle", "F")
 	var scav: bool = WorldState.is_scavenge_mode
 	return {
 		"scavenge": {"head": "SCAVENGE" + ("   ◂ you are here" if scav else ""),
-			"body": "Searching mode. Loot nodes can only be searched here. You move slowly and quietly (about half speed, a small noise ring) and can't sprint, shove or swing a weapon — pressing attack with one drawn switches you to combat."},
+			"body": "Slow and quiet. Search nodes here."},
 		"combat": {"head": "COMBAT" + ("" if scav else "   ◂ you are here"),
-			"body": "Fighting mode. Swing, shoot and shove, walk at full pace and sprint (sprinting is loud). Moving here wears your stamina down — slowly walking, fast sprinting — and an empty bar can't swing. A shove costs a FULL bar (half for Joe, who has two), and the bar waits a moment before it fills again. Nothing can be searched from here — switch to scavenge first."},
-		"hint": "Click here or press [%s] to switch. It takes a moment — you can't move while you do." % key,
+			"body": "Full pace. Swing, shoot, shove, sprint."},
+		"hint": "Click or press [%s] to switch." % key,
 		"current": "scavenge" if scav else "combat",
 	}
 
