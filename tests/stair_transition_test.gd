@@ -48,10 +48,20 @@ extends Node
 #     frame, facing the walk), and on all four REAL stairs crossings: the stretches in order (never the second view first), no frame of the plain walk between the flight and the turn, each stretch from its first frame,
 #     an exact fraction, never backwards, played through its span, the facing the way he walks on every frame (a climb: right at the right-end stairwell, left at the left; a descent the other way about), his x really
 #     moving that way, the strips reaching the screen. The vault and the balcony ask for neither.
-# Run: godot --headless res://tests/stair_transition_test.tscn
+#   - THE BALCONY JUMP (round 54a, the owner: "That fall animation and drop down, can you implement it into the balcony drop too. We'll fit rope animations in another time"): a JUMP off a balcony by a Joe who has
+#     the vault's clips is drawn by them - his back-view step to the railing, the climb over it, the drop behind it, then his landing on the balcony below (the fall onto his backside when the jump's injury is applied,
+#     the squat when it is not). The rope, another character, and a Joe without the strips keep the hop and the slide. Pure parts (who is drawn, which landing, where the drop is over, the dials against the strips
+#     and the room's own geometry) and six REAL drops through the real `enter_balcony_plane` / `_do_balcony_descent` - a jump under god mode, a jump that hurts, a hurting jump without the backside strip, one
+#     with neither landing strip, one without the climb's strip (the whole old pan), a rope - each frame by frame: the order of the drawings, an exact fraction on every frame, the frame drawn the one the
+#     fraction names, the body still for the climb on its spot, the slice off until the climb is done and armed on every frame of the drop, the drop drawn only above the swap line and the plain idle from it, the
+#     landing on the lower balcony's floor line and its time, the injury and its flash on the landing's FIRST frame (none before it, none for a jump that does not hurt, the arrival not flashing him twice), no
+#     pose left on him, no stairs clip asked, the end spot and size the same as the old pan's.
+# Run: godot --headless res://tests/stair_transition_test.tscn   (`-- --only=balcony` runs the balcony drop's checks alone)
 
 var failures: int = 0
 const SW := preload("res://scripts/stairwell.gd")
+const BalconyGeo := preload("res://scripts/balcony_geo.gd")
+const ModuleGeo := preload("res://scripts/module_geo.gd")
 
 
 func check(cond: bool, label: String) -> void:
@@ -67,6 +77,10 @@ func _ready() -> void:
 	WorldState.new_game()
 	WorldState.is_first_run = false
 	WorldState.opener_seen = true
+	if OS.get_cmdline_user_args().has("--only=balcony"):                     # (a dev filter, for checking a change to the balcony drop alone: `godot --headless res://tests/stair_transition_test.tscn -- --only=balcony`; the gate runs it all)
+		await _test_balcony_tests()
+		_finish()
+		return
 	await _test_overlay_mirror()
 	await _test_pan_material_helpers()
 	_test_ceiling_line()
@@ -85,10 +99,26 @@ func _ready() -> void:
 	await _test_vault_plain([StairPan.VAULT_FALL_POSE], "a fall that hurts, without his backside strip: his climb and drop, then the squat", true)
 	await _test_vault_plain([StairPan.VAULT_FALL_POSE, StairPan.VAULT_LAND_POSE], "a fall that hurts, with neither landing strip: his climb and drop, then the old crouch and squash", true)
 	await _test_vault_plain([StairPan.VAULT_UP_POSE], "a fall that hurts, without his climb's strip: the old hop, then the backside landing", true)
-	await _test_live_balcony()
+	await _test_balcony_tests()
+	_finish()
+
+
+func _finish() -> void:
 	Engine.time_scale = 1.0
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+## The balcony jump's checks (round 54a): the pure parts, then six real drops - a jump under god mode, a jump that hurts, a hurting jump without the backside strip, one with neither landing strip, one without the climb's strip
+## (the whole old pan, his landing strips not used), and a rope.
+func _test_balcony_tests() -> void:
+	await _test_balcony_math()
+	await _test_balcony_jump("a jump that does not hurt (god mode): his drawn step, climb and drop, then the squat", [], false)
+	await _test_balcony_jump("a jump that hurts: his drawn step, climb and drop, then the backside landing", [], true)
+	await _test_balcony_jump("a jump that hurts, without his backside strip: his step, climb and drop, then the squat", [BalconyPan.JUMP_FALL_POSE], true)
+	await _test_balcony_jump("a jump that hurts, with neither landing strip: his step, climb and drop, then the old touchdown", [BalconyPan.JUMP_FALL_POSE, BalconyPan.JUMP_LAND_POSE], true)
+	await _test_balcony_jump("a jump that hurts, without his climb's strip: the whole old pan, his landing strips not used", [BalconyPan.JUMP_UP_POSE], true)
+	await _test_balcony_jump("a rope descent: the whole old pan, whatever strips he has", [], false, true)
 
 
 # ----- helpers --------------------------------------------------------------------------------------------------------------------------------------------------
@@ -137,7 +167,16 @@ func _new_stats() -> Dictionary:
 		"vt_land": 0, "vt_land_free": 0, "vt_land_back": 0, "vt_land_first": NAN, "vt_land_last": 0.0, "vt_land_y0": NAN, "vt_land_dy": 0.0, "vt_land_time": 0.0, "vt_land_flip": 0, "vt_squash_any": 0, "vt_base_x": NAN, "pose_at_end": "?",
 		# ...and (round 53s) the landing's SIDEWAYS motion, whichever of the two landings it is: `vt_x_prev` where the body was before it touched down, `vt_land_base_x` that spot as the landing began, `vt_land_slide_wrong` the frames the
 		# body was not exactly where the slide of the fraction asked for puts it (the squat's slide is none), `vt_land_dx_peak` the furthest it got (signed), `vt_land_dx_last` how far from the spot it was on the last frame, `vt_x_end` where the crossing left it
-		"vt_x_prev": NAN, "vt_land_base_x": NAN, "vt_land_slide_wrong": 0, "vt_land_dx_peak": 0.0, "vt_land_dx_last": 0.0, "vt_x_end": NAN}
+		"vt_x_prev": NAN, "vt_land_base_x": NAN, "vt_land_slide_wrong": 0, "vt_land_dx_peak": 0.0, "vt_land_dx_last": 0.0, "vt_x_end": NAN,
+		# the balcony jump's drawn poses (round 54a; see `_sample_balcony`). `bc_on` arms the sampler, `bc_base` is the sprite's scale before he stepped out (the plane's depth scales are fractions of it), `bc_cx` the balcony's
+		# centre, `bc_hp0` his health step before the jump
+		"bc_on": false, "bc_base": 1.0, "bc_cx": NAN, "bc_hp0": 0, "bc_seq": [], "bc_pose": "", "bc_scrub": -1.0, "bc_shown": {}, "bc_drawn_wrong": 0, "bc_flip_wrong": 0, "bc_min_y": INF,
+		"bc_step": 0, "bc_step_scrubbed": 0, "bc_early_armed": 0,
+		"bc_up": 0, "bc_up_free": 0, "bc_up_back": 0, "bc_up_first": NAN, "bc_up_last": 0.0, "bc_up_off": 0, "bc_up_scale_wrong": 0, "bc_up_bottom": NAN,
+		"bc_over": 0, "bc_over_free": 0, "bc_over_back": 0, "bc_over_first": NAN, "bc_over_last": 0.0, "bc_over_late": 0, "bc_over_unarmed": 0, "bc_over_mismatch": 0, "bc_swap_y": NAN, "bc_swap_flip": true,
+		"bc_land": 0, "bc_land_free": 0, "bc_land_back": 0, "bc_land_first": NAN, "bc_land_last": 0.0, "bc_land_time": 0.0, "bc_land_x0": NAN, "bc_land_y0": NAN, "bc_land_dx": 0.0, "bc_land_dy": 0.0, "bc_land_flip": 0,
+		"bc_hp_early": 0, "bc_hp_first": -1, "bc_hit_first": false, "bc_hp_last": -1, "bc_arrival": 0,
+		"bc_last_pos": Vector2.ZERO, "bc_last_scale": NAN, "bc_last_pose": "?", "bc_last_anim": "", "bc_last_flip": true}
 
 
 ## What the LAST frame drew, read at the top of the next one (a coroutine woken by `process_frame` runs before that frame's `_process`s, and after the tail - timers, tweens - of the one
@@ -148,6 +187,7 @@ func _sample(spr, ov, st: Dictionary) -> void:
 		return
 	_sample_stairs_pose(spr, ov, st)
 	_sample_vault(spr, ov, st)
+	_sample_balcony(spr, ov, st)
 	if spr.material is ShaderMaterial:
 		st["armed"] += 1
 		if ov.material != spr.material:
@@ -474,6 +514,117 @@ func _sample_vault(spr, ov, st: Dictionary) -> void:
 		st["vt_x_prev"] = x
 	st["vt_pose"] = pose
 	st["vt_scrub"] = scrub
+
+
+## The balcony jump's DRAWN poses (round 54a), read at the top of each frame of the pan (`bc_on` arms it; what the last frame drew - see `_sample`). It keeps the ORDER of the poses (`bc_seq`: every change, the plain idle as ""),
+## and for the climb, the drop and the landing: every ask an exact fraction, never backwards, the frame the overlay drew the one the fraction named (`bc_drawn_wrong`, `bc_shown`: the strips reach the screen). The CLIMB is on the
+## body's own spot (`bc_up_off`: frames not exactly at the climb's feet line and the balcony's centre; `bc_up_scale_wrong`: not at the climb's size) with the slice still OFF for the step and the climb (`bc_early_armed`) and ends with
+## the whole of him above the railing's top line (`bc_up_bottom`); the DROP wears the very slice the sprite does (`bc_over_unarmed`: not armed at the pan's two lines, `bc_over_mismatch`), is drawn only while the body is above
+## `jump_swap_y()` (`bc_over_late`) and gives way to the plain idle, unmirrored, on the first frame at or below it (`bc_swap_y`, `bc_swap_flip`); the LANDING is on the lower balcony's floor line and still (`bc_land_x0` / `y0`,
+## `bc_land_dx` / `dy`), unmirrored (`bc_land_flip`), over `bc_land_time` of the engine's own time. Health: `bc_hp_early` frames before the landing began on which his health had already moved, `bc_hp_first` / `bc_hit_first` his health
+## step and `is_hit` on the landing's FIRST frame, `bc_hp_last` on the last one; `bc_arrival` frames the pan's `balcony_arrival_hurt` was up (the flag that flashes the FRESH Joe on arrival). `bc_last_*`: the last frame's
+## body, size, pose, animation and facing - what the held frame over the scene swap shows. Every ask of the five poses is a mirrored figure if `flip_h` was left on (`bc_flip_wrong`). `bc_min_y`: the highest the body got.
+func _sample_balcony(spr, ov, st: Dictionary) -> void:
+	if not st["bc_on"] or not BalconyPan.panning:
+		return
+	var player: Node2D = spr.get_parent()
+	var x: float = player.global_position.x
+	var y: float = player.global_position.y
+	var pose: String = String(ov.pose)
+	var scrub: float = ov._pose_scrub
+	var prev: String = st["bc_pose"]
+	var prev_scrub: float = st["bc_scrub"]
+	var hp: int = int(player.health_state)
+	var landing: bool = pose == BalconyPan.JUMP_LAND_POSE or pose == BalconyPan.JUMP_FALL_POSE
+	var mine: bool = landing or pose == BalconyPan.JUMP_STEP_POSE or pose == BalconyPan.JUMP_UP_POSE or pose == BalconyPan.JUMP_OVER_POSE
+	st["bc_min_y"] = minf(st["bc_min_y"], y)
+	st["bc_hp_last"] = hp
+	if WorldState.balcony_arrival_hurt:
+		st["bc_arrival"] += 1
+	if st["bc_land"] == 0 and not landing and hp != int(st["bc_hp0"]):
+		st["bc_hp_early"] += 1
+	# what the overlay drew in the frame that just ended: the pose the last sample saw, at the fraction it saw
+	if (prev == BalconyPan.JUMP_UP_POSE or prev == BalconyPan.JUMP_OVER_POSE or prev == BalconyPan.JUMP_LAND_POSE or prev == BalconyPan.JUMP_FALL_POSE) and prev_scrub >= 0.0 and ov.sprite_frames != null and ov.sprite_frames.has_animation(prev):
+		var n: int = ov.sprite_frames.get_frame_count(prev)
+		if String(ov.animation) != prev or int(ov.frame) != clampi(int(floor(prev_scrub * float(n))), 0, n - 1):
+			st["bc_drawn_wrong"] += 1
+		else:
+			st["bc_shown"]["%s#%d" % [prev, int(ov.frame)]] = true
+			if prev == BalconyPan.JUMP_UP_POSE and int(ov.frame) == n - 1:
+				st["bc_up_bottom"] = _lowest_y(ov)
+	if pose != prev:
+		st["bc_seq"].append(pose)
+	if mine and bool(spr.flip_h):
+		st["bc_flip_wrong"] += 1
+	if (pose == BalconyPan.JUMP_STEP_POSE or pose == BalconyPan.JUMP_UP_POSE) and spr.material != null:
+		st["bc_early_armed"] += 1
+	if pose == BalconyPan.JUMP_STEP_POSE:
+		st["bc_step"] += 1
+		if scrub >= 0.0:
+			st["bc_step_scrubbed"] += 1
+	elif pose == BalconyPan.JUMP_UP_POSE:
+		st["bc_up"] += 1
+		if scrub < 0.0:
+			st["bc_up_free"] += 1
+		else:
+			if pose == prev and scrub < prev_scrub - 0.0001:
+				st["bc_up_back"] += 1
+			if is_nan(st["bc_up_first"]):
+				st["bc_up_first"] = scrub
+			st["bc_up_last"] = maxf(st["bc_up_last"], scrub)
+		if absf(y - (BalconyPan.JUMP_CLIMB_FEET - BalconyGeo.PLAYER_FEET_OFF)) > 0.05 or absf(x - float(st["bc_cx"])) > 0.05:
+			st["bc_up_off"] += 1
+		if absf(spr.scale.y / float(st["bc_base"]) - BalconyPan.JUMP_CLIMB_SCALE) > 0.005:
+			st["bc_up_scale_wrong"] += 1
+	elif pose == BalconyPan.JUMP_OVER_POSE:
+		st["bc_over"] += 1
+		if scrub < 0.0:
+			st["bc_over_free"] += 1
+		else:
+			if pose == prev and scrub < prev_scrub - 0.0001:
+				st["bc_over_back"] += 1
+			if is_nan(st["bc_over_first"]):
+				st["bc_over_first"] = scrub
+			st["bc_over_last"] = maxf(st["bc_over_last"], scrub)
+		if y >= BalconyPan.jump_swap_y():
+			st["bc_over_late"] += 1
+		var m := spr.material as ShaderMaterial
+		var band_top = m.get_shader_parameter("band_top") if m != null else null
+		var band_bottom = m.get_shader_parameter("band_bottom") if m != null else null
+		if band_top == null or band_bottom == null or not is_equal_approx(float(band_top), BalconyPan.SHRED_TOP) or not is_equal_approx(float(band_bottom), BalconyPan.SHRED_BOTTOM):
+			st["bc_over_unarmed"] += 1
+		if ov.material != spr.material:
+			st["bc_over_mismatch"] += 1
+	elif landing:
+		st["bc_land"] += 1
+		st["bc_land_time"] += get_process_delta_time()
+		if scrub < 0.0:
+			st["bc_land_free"] += 1
+		else:
+			if pose == prev and scrub < prev_scrub - 0.0001:
+				st["bc_land_back"] += 1
+			if is_nan(st["bc_land_first"]):
+				st["bc_land_first"] = scrub
+			st["bc_land_last"] = maxf(st["bc_land_last"], scrub)
+		if is_nan(st["bc_land_y0"]):
+			st["bc_land_x0"] = x
+			st["bc_land_y0"] = y
+			st["bc_hp_first"] = hp
+			st["bc_hit_first"] = bool(player.is_hit)
+		st["bc_land_dx"] = maxf(st["bc_land_dx"], absf(x - st["bc_land_x0"]))
+		st["bc_land_dy"] = maxf(st["bc_land_dy"], absf(y - st["bc_land_y0"]))
+		if bool(spr.flip_h):
+			st["bc_land_flip"] += 1
+	elif prev == BalconyPan.JUMP_OVER_POSE and is_nan(st["bc_swap_y"]):
+		st["bc_swap_y"] = y
+		st["bc_swap_flip"] = bool(spr.flip_h)
+	st["bc_pose"] = pose
+	st["bc_scrub"] = scrub
+	st["bc_last_pos"] = player.global_position
+	st["bc_last_scale"] = spr.scale.y / float(st["bc_base"])
+	st["bc_last_pose"] = pose
+	st["bc_last_anim"] = String(spr.animation)
+	st["bc_last_flip"] = bool(spr.flip_h)
 
 
 ## The world y of the lowest pixel of the overlay's CURRENT drawn frame (the cell is centred on the node), or NAN for an empty one.
@@ -2096,8 +2247,191 @@ func _test_vault_plain(remove: Array, label: String, hurt: bool = false) -> void
 	_heal_all()                                                              # (and the jump's real injury goes no further: 1-2 steps of health are carried by WorldState into every scene after this one)
 
 
-func _test_live_balcony() -> void:
-	print("[a real balcony drop with Joe]")
+## The balcony jump's drawing as pure parts (round 54a): who is drawn by it, which landing he is dealt, where the drop is over, and the dials held to the strips and to the room's own geometry - the unit checks under the live
+## drops' frame-by-frame ones.
+func _test_balcony_math() -> void:
+	print("[the balcony jump's drawing: who gets it, which landing, where the drop is over]")
+	var p := _joe()
+	var spr: AnimatedSprite2D = p.get_node("AnimatedSprite2D")
+	var ov = p.get_node_or_null("HandDrawnOverlay")
+	check(ov != null and BalconyPan.jump_drawn(spr) and BalconyPan.jump_drawn(p), "Joe with his clips on is drawn by his own clips for a jump (asked of the sprite and of the player alike)")
+	if ov == null:
+		p.free()
+		return
+	for pose in [BalconyPan.JUMP_STEP_POSE, BalconyPan.JUMP_UP_POSE, BalconyPan.JUMP_OVER_POSE]:
+		ov.sprite_frames = HandDrawnOverlay.joe_frames(PlayerRig.joe_walk, PlayerRig.joe_run, PlayerRig.joe_clips)
+		ov.sprite_frames.remove_animation(pose)
+		check(not BalconyPan.jump_drawn(spr), "...without his '%s' he is not: a jump is drawn only when he has all three (the old hop and slide otherwise)" % pose)
+	ov.sprite_frames = HandDrawnOverlay.joe_frames(PlayerRig.joe_walk, PlayerRig.joe_run, false)
+	check(not BalconyPan.jump_drawn(spr), "...nor with his clips off")
+	var bare := Node2D.new()
+	var bare_spr := AnimatedSprite2D.new()
+	bare.add_child(bare_spr)
+	add_child(bare)
+	check(not BalconyPan.jump_drawn(bare_spr) and not BalconyPan.jump_drawn(bare) and not BalconyPan.jump_drawn(null), "...and a figure with no overlay at all (another character) is not")
+	check(BalconyPan.jump_land_pose(bare_spr, true) == "" and BalconyPan.jump_land_pose(bare, false) == "" and BalconyPan.jump_land_pose(null, true) == "", "...nor is it dealt a landing")
+	bare.free()
+	# which landing: the fall when it hurts and he has the strip, else the squat when he has that, else none (the touchdown the pan always had)
+	ov.sprite_frames = HandDrawnOverlay.joe_frames(PlayerRig.joe_walk, PlayerRig.joe_run, PlayerRig.joe_clips)
+	check(BalconyPan.jump_land_pose(spr, true) == BalconyPan.JUMP_FALL_POSE and BalconyPan.jump_land_pose(p, true) == BalconyPan.JUMP_FALL_POSE, "Joe with his clips on, hurt by the jump, lands on his backside (asked of the sprite and of the player alike)")
+	check(BalconyPan.jump_land_pose(spr, false) == BalconyPan.JUMP_LAND_POSE, "...a jump that does not hurt lands in the squat")
+	ov.sprite_frames.remove_animation(BalconyPan.JUMP_FALL_POSE)
+	check(BalconyPan.jump_land_pose(spr, true) == BalconyPan.JUMP_LAND_POSE, "...without his backside strip a hurt jump lands in the squat")
+	ov.sprite_frames.remove_animation(BalconyPan.JUMP_LAND_POSE)
+	check(BalconyPan.jump_land_pose(spr, true) == "" and BalconyPan.jump_land_pose(spr, false) == "", "...and without either strip the touchdown the pan always had (no pose asked for)")
+	ov.sprite_frames = HandDrawnOverlay.joe_frames(PlayerRig.joe_walk, PlayerRig.joe_run, PlayerRig.joe_clips)
+	ov.sprite_frames.remove_animation(BalconyPan.JUMP_LAND_POSE)
+	check(BalconyPan.jump_land_pose(spr, true) == BalconyPan.JUMP_FALL_POSE and BalconyPan.jump_land_pose(spr, false) == "", "...and with the backside strip alone it is drawn when it hurts and the old way when it does not (no squat to fall back on)")
+	# whether the landing is the hurting one: a pending injury, outside god mode (the pan's own rule since the rope's slip)
+	var god_was: bool = WorldState.god_mode
+	var pending_was: int = WorldState.balcony_pending_injury
+	WorldState.god_mode = false
+	WorldState.balcony_pending_injury = 1
+	var hurts_1: bool = BalconyPan.jump_hurts()
+	WorldState.balcony_pending_injury = 2
+	var hurts_2: bool = BalconyPan.jump_hurts()
+	WorldState.balcony_pending_injury = 0
+	var hurts_0: bool = BalconyPan.jump_hurts()
+	WorldState.balcony_pending_injury = 2
+	WorldState.god_mode = true
+	var hurts_god: bool = BalconyPan.jump_hurts()
+	WorldState.god_mode = god_was
+	WorldState.balcony_pending_injury = pending_was
+	check(hurts_1 and hurts_2 and not hurts_0 and not hurts_god, "a jump hurts for any pending injury above 0 (1 and 2 do, 0 does not) outside god mode, and never in it (got %s %s %s %s)" % [str(hurts_1), str(hurts_2), str(hurts_0), str(hurts_god)])
+	# the dials against the room's own geometry
+	check(BalconyGeo.EDGE_Y < BalconyPan.JUMP_CLIMB_FEET and BalconyPan.JUMP_CLIMB_FEET < BalconyGeo.FEET, "the climb's feet line (%.0f) is a step in front of the railing's foot (%.0f), behind the balcony's own floor line (%.0f)" % [BalconyPan.JUMP_CLIMB_FEET, BalconyGeo.EDGE_Y, BalconyGeo.FEET])
+	check(BalconyGeo.RAIL_SCALE <= BalconyPan.JUMP_CLIMB_SCALE and BalconyPan.JUMP_CLIMB_SCALE <= BalconyGeo.SCALE, "...his size there (%.2f) is between the railing's (%.2f) and the balcony's (%.2f)" % [BalconyPan.JUMP_CLIMB_SCALE, BalconyGeo.RAIL_SCALE, BalconyGeo.SCALE])
+	var persp: float = lerpf(BalconyGeo.RAIL_SCALE, BalconyGeo.SCALE, (BalconyPan.JUMP_CLIMB_FEET - BalconyGeo.EDGE_Y) / (BalconyGeo.FEET - BalconyGeo.EDGE_Y))
+	check(absf(BalconyPan.JUMP_CLIMB_SCALE - persp) < 0.02, "...and it is what the room's perspective gives that feet line (%.3f; the dial is %.2f)" % [persp, BalconyPan.JUMP_CLIMB_SCALE])
+	check(is_equal_approx(BalconyPan.JUMP_GRAVITY, 2.0 * BalconyPan.STACK_OFFSET / (BalconyPan.JUMP_TIME * BalconyPan.JUMP_TIME)), "the drop falls as fast as the old slide did - one floor in %.1f s from rest (%.0f px/s², the dial is %.0f)" % [BalconyPan.JUMP_TIME, 2.0 * BalconyPan.STACK_OFFSET / (BalconyPan.JUMP_TIME * BalconyPan.JUMP_TIME), BalconyPan.JUMP_GRAVITY])
+	check(BalconyPan.SHRED_TOP < BalconyPan.jump_swap_y() and BalconyPan.jump_swap_y() < BalconyPan.SHRED_BOTTOM, "the swap is made inside the hidden band (railing %.0f < %.1f < the lower doorway's lintel %.0f)" % [BalconyPan.SHRED_TOP, BalconyPan.jump_swap_y(), BalconyPan.SHRED_BOTTOM])
+	# where the drop is over, measured on the live overlay (not from numbers copied out of the art): from `jump_swap_y` the upright figure he lands as - and the drop's last frame - is wholly below the railing's top line at his climbing size
+	ov.sprite_frames = HandDrawnOverlay.joe_frames(PlayerRig.joe_walk, PlayerRig.joe_run, PlayerRig.joe_clips)
+	spr.play("idle")
+	ov._process(0.0)
+	var s: float = absf(ov.scale.y)
+	var cell_top: float = ov.global_position.y - 54.0 * s - p.global_position.y        # the cell's top edge from the body's origin (-76 at rest)
+	var idle_top := 108
+	for i in ov.sprite_frames.get_frame_count("idle"):
+		ov.animation = "idle"
+		ov.frame = i
+		for c in _cols(ov)[0]:
+			if c >= 0:
+				idle_top = mini(idle_top, c)
+	var above: float = -(cell_top + float(idle_top) * s)                                # the idle's top, above the origin
+	check(BalconyPan.JUMP_UPRIGHT_TOP >= above - 0.01 and BalconyPan.JUMP_UPRIGHT_TOP <= above + 2.0, "JUMP_UPRIGHT_TOP (%.1f) is the upright idle's top above the body's origin as the live overlay draws it (%.1f)" % [BalconyPan.JUMP_UPRIGHT_TOP, above])
+	var swap: float = BalconyPan.jump_swap_y()
+	check(swap - above * BalconyPan.JUMP_CLIMB_SCALE >= BalconyPan.SHRED_TOP - 0.01, "...so from jump_swap_y (%.1f) the whole of the idle at the climb's size is below the railing's top line (its crown at y %.1f, the line at %.1f)" % [swap, swap - above * BalconyPan.JUMP_CLIMB_SCALE, BalconyPan.SHRED_TOP])
+	ov.animation = BalconyPan.JUMP_OVER_POSE
+	ov.frame = ov.sprite_frames.get_frame_count(BalconyPan.JUMP_OVER_POSE) - 1
+	var over_top := 108
+	for c in _cols(ov)[0]:
+		if c >= 0:
+			over_top = mini(over_top, c)
+	var over_crown: float = swap + (cell_top + float(over_top) * s) * BalconyPan.JUMP_CLIMB_SCALE
+	check(over_crown >= BalconyPan.SHRED_TOP - 0.01, "...and so is the drop's last frame, drawn on the body at that y (its crown at y %.1f): it is hidden before the strip ends, never cut in view" % over_crown)
+	# the times against the strips: the climb and the squat at the pace they were drawn at, the fall slower than its strip's own pace (too quick to read a fall, a sit and a getting up) but not by more than three times
+	var fps_up: float = ov.sprite_frames.get_animation_speed(BalconyPan.JUMP_UP_POSE)
+	var climb_strip: float = float(ov.sprite_frames.get_frame_count(BalconyPan.JUMP_UP_POSE)) / fps_up
+	check(absf(BalconyPan.JUMP_CLIMB_TIME - climb_strip) < 0.05, "JUMP_CLIMB_TIME (%.2f s) is the climb strip's own length (%d frames at %.0f fps = %.2f s)" % [BalconyPan.JUMP_CLIMB_TIME, ov.sprite_frames.get_frame_count(BalconyPan.JUMP_UP_POSE), fps_up, climb_strip])
+	var fps_land: float = ov.sprite_frames.get_animation_speed(BalconyPan.JUMP_LAND_POSE)
+	var squat_strip: float = float(ov.sprite_frames.get_frame_count(BalconyPan.JUMP_LAND_POSE)) / fps_land
+	check(absf(BalconyPan.JUMP_SQUAT_TIME - squat_strip) < 0.05, "JUMP_SQUAT_TIME (%.2f s) is the squat strip's own length (%d frames at %.0f fps = %.2f s)" % [BalconyPan.JUMP_SQUAT_TIME, ov.sprite_frames.get_frame_count(BalconyPan.JUMP_LAND_POSE), fps_land, squat_strip])
+	var fps_fall: float = ov.sprite_frames.get_animation_speed(BalconyPan.JUMP_FALL_POSE)
+	var fall_strip: float = float(ov.sprite_frames.get_frame_count(BalconyPan.JUMP_FALL_POSE)) / fps_fall
+	check(BalconyPan.JUMP_FALL_TIME > fall_strip and BalconyPan.JUMP_FALL_TIME <= 3.0 * fall_strip, "JUMP_FALL_TIME (%.2f s) is slower than the backside strip's own pace (%d frames at %.0f fps = %.2f s) but not by more than three times" % [BalconyPan.JUMP_FALL_TIME, ov.sprite_frames.get_frame_count(BalconyPan.JUMP_FALL_POSE), fps_fall, fall_strip])
+	p.free()
+
+
+## The balcony jump's own drawings on a crossing (round 54a; read `_sample_balcony`): the step to the railing, the climb, the drop and the plain idle for the floor below - each fault a mutation of the wiring produces has a check
+## of its own, and none can pass on a pose that never showed (the frame counts). `land_pose`: the landing he is dealt ("" = the touchdown the pan always had, after a drawn climb and drop).
+func _verdict_balcony_drawn(st: Dictionary, what: String, land_pose: String, hurt: bool) -> void:
+	var want_seq: Array = [BalconyPan.JUMP_STEP_POSE, BalconyPan.JUMP_UP_POSE, BalconyPan.JUMP_OVER_POSE, ""]
+	if land_pose != "":
+		want_seq.append(land_pose)
+	var seq: Array = st["bc_seq"].duplicate()
+	if land_pose != "" and seq.size() == want_seq.size() + 1 and seq[seq.size() - 1] == "":
+		seq.pop_back()                                                       # (the plain idle he ends on: the frame the pan waits for the picture)
+	check(seq == want_seq, "%s: his drawings, in order: the back-view walk to the railing, the climb, the drop, the plain idle for the floor below%s, and nothing else between them (%s)" % [what, ", his landing" if land_pose != "" else "", str(st["bc_seq"])])
+	check(st["bc_step"] >= 3 and st["bc_step_scrubbed"] == 0, "%s: ...the step to the railing was his walk on its own clock for %d frames (%d of them an exact fraction: it would freeze)" % [what, st["bc_step"], st["bc_step_scrubbed"]])
+	check(st["bc_up"] >= 12 and st["bc_up_free"] == 0 and st["bc_up_back"] == 0, "%s: ...the climb was on screen for %d frames, every ask an exact fraction (%d were free) and never backwards (%d)" % [what, st["bc_up"], st["bc_up_free"], st["bc_up_back"]])
+	check(st["bc_up_first"] <= 0.1 and st["bc_up_last"] >= 0.9, "%s: ...from the first frame of its strip to the last (%.3f to %.3f)" % [what, st["bc_up_first"], st["bc_up_last"]])
+	var climb_y: float = BalconyPan.JUMP_CLIMB_FEET - BalconyGeo.PLAYER_FEET_OFF
+	check(st["bc_up_off"] == 0, "%s: ...with the BODY on the climb's spot all through it - x %.0f, y %.1f (%d frames it was not): the strip's cells carry the rise, so it is not counted twice" % [what, st["bc_cx"], climb_y, st["bc_up_off"]])
+	check(st["bc_up_scale_wrong"] == 0, "%s: ...at the size the room's perspective gives that feet line (%.2f of his size on the corridor; %d frames not)" % [what, BalconyPan.JUMP_CLIMB_SCALE, st["bc_up_scale_wrong"]])
+	check(st["bc_min_y"] >= climb_y - 0.5, "%s: ...and the body never went higher than that spot (its highest y %.1f)" % [what, st["bc_min_y"]])
+	check(st["bc_early_armed"] == 0, "%s: ...with the slice OFF for the step and the climb (%d frames it was on): his legs are below the railing's top line for half of it, and he is still on the balcony" % [what, st["bc_early_armed"]])
+	check(not is_nan(st["bc_up_bottom"]) and st["bc_up_bottom"] <= BalconyPan.SHRED_TOP, "%s: ...and it ends with the whole of him above the railing's top line (his lowest pixel at y %.1f, the line at %.1f): nothing of him is cut the moment the slice goes on" % [what, st["bc_up_bottom"], BalconyPan.SHRED_TOP])
+	check(st["bc_over"] >= 5 and st["bc_over_free"] == 0 and st["bc_over_back"] == 0, "%s: ...the drop was on screen for %d frames, every ask an exact fraction (%d were free) and never backwards (%d)" % [what, st["bc_over"], st["bc_over_free"], st["bc_over_back"]])
+	check(st["bc_over_first"] <= 0.35 and st["bc_over_last"] >= 0.8, "%s: ...from the first frame of its strip to the last (%.3f to %.3f)" % [what, st["bc_over_first"], st["bc_over_last"]])
+	var up_seen := 0
+	var over_seen := 0
+	for k in st["bc_shown"]:
+		if String(k).begins_with(BalconyPan.JUMP_UP_POSE + "#"):
+			up_seen += 1
+		elif String(k).begins_with(BalconyPan.JUMP_OVER_POSE + "#"):
+			over_seen += 1
+	check(up_seen >= 7 and over_seen >= 4, "%s: ...and the strips reached the screen frame by frame (%d of the climb's 9 frames, %d of the drop's 5 were drawn)" % [what, up_seen, over_seen])
+	check(st["bc_drawn_wrong"] == 0, "%s: ...on EVERY frame the overlay drew the frame the fraction asked for (%d frames it did not)" % [what, st["bc_drawn_wrong"]])
+	check(st["bc_over_late"] == 0 and not is_nan(st["bc_swap_y"]) and st["bc_swap_y"] >= BalconyPan.jump_swap_y() - 0.01, "%s: ...the drop drawn only while the body was above y %.1f (where the upright figure he lands as is wholly behind the railing) and gone on the first frame at or below it (%d frames late; swapped at y %.1f)" % [what, BalconyPan.jump_swap_y(), st["bc_over_late"], st["bc_swap_y"]])
+	check(st["bc_over_unarmed"] == 0 and st["bc_over_mismatch"] == 0, "%s: ...the slice armed at the pan's two lines on every frame of the drop, the figure wearing the very one the sprite does (%d frames not armed, %d not the same): he goes down BEHIND the railing" % [what, st["bc_over_unarmed"], st["bc_over_mismatch"]])
+	check(st["bc_flip_wrong"] == 0 and st["bc_swap_flip"] == false, "%s: ...facing right on every frame of his drawings (%d frames mirrored: a balcony has no side to be on), and unmirrored once the plain idle is back (flip %s)" % [what, st["bc_flip_wrong"], str(st["bc_swap_flip"])])
+	# the last frame before the scene swap - the one the held frame is made of: his plain idle, unmirrored, nothing drawn left on him; after the pan's OLD touchdown of a jump that hurt it is that touchdown's own hurt frame (`flash_hurt`), as it always was
+	var end_anim: String = "hurt" if (land_pose == "" and hurt) else "idle"
+	check(st["bc_last_pose"] == "" and st["bc_last_anim"] == end_anim and st["bc_last_flip"] == false, "%s: ...and the last frame before the scene swap, the one the held frame is made of, is unmirrored with no drawing left on him, in his '%s' animation (pose '%s', animation '%s', flip %s)" % [what, end_anim, st["bc_last_pose"], st["bc_last_anim"], str(st["bc_last_flip"])])
+
+
+## His landing on the lower balcony (round 54a): scrubbed from the touchdown frame by frame over the time it is given, the body still on the lower balcony's floor line at the balcony's centre, unmirrored.
+func _verdict_balcony_landing(st: Dictionary, what: String, land_pose: String) -> void:
+	var fall: bool = land_pose == BalconyPan.JUMP_FALL_POSE
+	var land_time: float = BalconyPan.JUMP_FALL_TIME if fall else BalconyPan.JUMP_SQUAT_TIME
+	check(st["bc_land"] >= 12 and st["bc_land_free"] == 0 and st["bc_land_back"] == 0, "%s: the landing (%s) was on screen for %d frames, every ask an exact fraction (%d were free) and never backwards (%d)" % [what, land_pose, st["bc_land"], st["bc_land_free"], st["bc_land_back"]])
+	check(st["bc_land_first"] <= 0.1 and st["bc_land_last"] >= 0.9, "%s: ...from the first frame of its strip to the last (%.3f to %.3f)" % [what, st["bc_land_first"], st["bc_land_last"]])
+	check(absf(st["bc_land_time"] - land_time) < 0.12, "%s: ...over %.2f s of the engine's own time, the time it is given (%.2f s)" % [what, st["bc_land_time"], land_time])
+	var floor_y: float = BalconyPan.STACK_OFFSET + BalconyPan.PLANE_Y
+	check(absf(st["bc_land_y0"] - floor_y) < 0.05 and absf(st["bc_land_x0"] - st["bc_cx"]) < 0.05, "%s: ...on the lower balcony's floor line at its centre - (%.1f, %.1f), wanted (%.1f, %.1f)" % [what, st["bc_land_x0"], st["bc_land_y0"], st["bc_cx"], floor_y])
+	check(st["bc_land_dx"] < 0.05 and st["bc_land_dy"] < 0.05, "%s: ...with the body still while it played (moved %.2f px sideways, %.2f up or down): the drawing carries the fall" % [what, st["bc_land_dx"], st["bc_land_dy"]])
+	check(st["bc_land_flip"] == 0, "%s: ...unmirrored (%d frames mirrored)" % [what, st["bc_land_flip"]])
+	var land_seen := 0
+	for k in st["bc_shown"]:
+		if String(k).begins_with(land_pose + "#"):
+			land_seen += 1
+	check(land_seen >= 7, "%s: ...and the strip reached the screen frame by frame (%d of its 9 frames were drawn)" % [what, land_seen])
+
+
+## The injury and its flash (round 54a). `hurt`: the jump's real injury was rolled and spent. `drawn_land`: it lands on a drawing of his own - then it is spent on that drawing's FIRST frame (none before it, the flash on him
+## with it) and the fresh Joe the scene swap brings is NOT flashed again; otherwise the pan's old touchdown spends it and the arrival flashes the fresh Joe (`balcony_arrival_hurt` is up).
+func _verdict_balcony_injury(st: Dictionary, what: String, hurt: bool, drawn_land: bool) -> void:
+	var hp0: int = int(st["bc_hp0"])
+	var hp_last: int = int(st["bc_hp_last"])
+	if hurt:
+		check(hp_last > hp0 and hp_last <= hp0 + 2, "%s: the jump's injury was spent - one or two steps of health (%d -> %d)" % [what, hp0, hp_last])
+	else:
+		check(hp_last == hp0, "%s: a drop that does not hurt spent none (%d -> %d)" % [what, hp0, hp_last])
+	if drawn_land:
+		check(st["bc_hp_early"] == 0, "%s: ...none of it before the landing began (%d frames of the step, climb or drop on which his health had already moved)" % [what, st["bc_hp_early"]])
+		if hurt:
+			check(st["bc_hp_first"] > hp0 and st["bc_hit_first"], "%s: ...it was spent on the landing's FIRST frame, the red flash on him with it (health %d -> %d, flash %s)" % [what, hp0, st["bc_hp_first"], str(st["bc_hit_first"])])
+		else:
+			check(st["bc_hp_first"] == hp0 and not st["bc_hit_first"], "%s: ...and a landing that does not hurt has no flash on him (health %d -> %d, flash %s)" % [what, hp0, st["bc_hp_first"], str(st["bc_hit_first"])])
+	var flag_wanted: bool = hurt and not drawn_land
+	check((st["bc_arrival"] >= 1) == flag_wanted, "%s: ...the arrival %s flash the fresh Joe (`balcony_arrival_hurt` was up on %d frames)" % [what, "does" if flag_wanted else "does NOT", st["bc_arrival"]])
+	check(WorldState.balcony_pending_injury == 0, "%s: ...and no injury is left waiting (%d)" % [what, WorldState.balcony_pending_injury])
+
+
+## Where every drop ends, whichever way it was drawn: on the lower balcony's floor line at the balcony's size - the framing the fresh room's arrival matches.
+func _verdict_balcony_end(st: Dictionary, what: String) -> void:
+	var end := Vector2(st["bc_cx"], BalconyPan.STACK_OFFSET + BalconyPan.PLANE_Y)
+	check(st["bc_last_pos"].distance_to(end) < 0.05 and absf(st["bc_last_scale"] - BalconyGeo.SCALE) < 0.005, "%s: the last frame he was on the lower balcony's floor line at its size - (%.1f, %.1f) at %.3f, wanted (%.1f, %.1f) at %.3f" % [what, st["bc_last_pos"].x, st["bc_last_pos"].y, st["bc_last_scale"], end.x, end.y, BalconyGeo.SCALE])
+
+
+## A real drop off a real balcony (round 54a: "That fall animation and drop down, can you implement it into the balcony drop too"): Joe with his clips (minus the strips in `remove`) steps out through the real
+## `enter_balcony_plane`, and jumps (or, with `rope`, climbs down) through the real `_do_balcony_descent`, sampled frame by frame (`_sample_balcony`). `hurt`: god mode OFF for the jump, so its real injury (1-2 steps) is rolled and
+## spent; the others run under god mode. What each is expected to show follows from the arguments alone: a jump by a Joe who has the step, the climb and the drop is drawn by them, and lands on the fall when it hurts and he has
+## that strip, else on the squat when he has that, else the touchdown the pan always had; everything else (a rope, a Joe without one of the three) is the old pan - no pose asked, the body hopping onto the railing itself.
+func _test_balcony_jump(label: String, remove: Array, hurt: bool, rope: bool = false) -> void:
+	print("[the balcony drop %s]" % label)
+	var what: String = label.split(":")[0]                                   # (the short name each check line carries)
 	_heal_all()                                                              # (whatever the fixtures before this one left on him)
 	await _free_strays()
 	WorldState.god_mode = true
@@ -2106,6 +2440,8 @@ func _test_live_balcony() -> void:
 	WorldState.current_floor = 23
 	WorldState.current_apartment_id = "2301"
 	WorldState.spawn_source = "door"
+	WorldState.balcony_pending_injury = 0
+	WorldState.balcony_arrival_hurt = false
 	var stub := Node.new()
 	get_tree().root.add_child.call_deferred(stub)
 	await get_tree().process_frame
@@ -2119,16 +2455,68 @@ func _test_live_balcony() -> void:
 	if player == null or not BalconyPan.can_pan():
 		return
 	check(player.get_parent() == room, "the Joe the drop flies is the live room's own (his scene: %s)" % (str(player.get_parent().scene_file_path.get_file()) if player.get_parent() != null else "none"))
+	for z in get_tree().get_nodes_in_group("zombie"):                        # (nothing in the flat to hit him: the checks below read his health)
+		z.queue_free()
 	var spr: AnimatedSprite2D = player.get_node("AnimatedSprite2D")
 	var ov = player.get_node_or_null("HandDrawnOverlay")
 	check(ov != null and spr.material == null and ov.material == null, "Joe's figure is the overlay and nothing is cutting him")
 	if ov == null:
 		return
-	player.on_balcony_plane = true
+	ov.sprite_frames = HandDrawnOverlay.joe_frames(PlayerRig.joe_walk, PlayerRig.joe_run, PlayerRig.joe_clips)      # (the player the group hands back may be one an earlier run took strips off)
+	for pose in remove:
+		ov.sprite_frames.remove_animation(pose)
+	# what he is expected to show, from the arguments alone (the pan's own helpers are not asked: a mutation of them must not move the expectation with it)
+	var has_three: bool = not (remove.has(BalconyPan.JUMP_STEP_POSE) or remove.has(BalconyPan.JUMP_UP_POSE) or remove.has(BalconyPan.JUMP_OVER_POSE))
+	var drawn: bool = has_three and not rope
+	var want_land := ""
+	if drawn:
+		if hurt and not remove.has(BalconyPan.JUMP_FALL_POSE):
+			want_land = BalconyPan.JUMP_FALL_POSE
+		elif not remove.has(BalconyPan.JUMP_LAND_POSE):
+			want_land = BalconyPan.JUMP_LAND_POSE
+	# out onto the balcony the way the game does it: at the balcony's centre, through the real step up onto its plane (which takes the sprite's size at that moment as the one the plane's depth scales are fractions of)
+	var slot := 0
+	var bx: float = float(ModuleGeo.LEFT_WALL_X) + float(slot * ModuleGeo.WIDTH) + BalconyGeo.CENTER_DX
+	var deadline: int = Time.get_ticks_msec() + 5000
+	while player.is_cutscene and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	player.global_position.x = bx
+	var base: float = spr.scale.y
+	await player.enter_balcony_plane(bx, WorldState.balcony_below("2301"), slot)
+	check(player.on_balcony_plane and not player.is_cutscene and absf(spr.scale.y / base - BalconyGeo.SCALE) < 0.005, "Joe is out on the balcony, at its size (%.3f of his own)" % (spr.scale.y / base))
+	if not player.on_balcony_plane:
+		return
+	for z in get_tree().get_nodes_in_group("zombie"):
+		z.queue_free()
+	_heal(player)
+	WorldState.stamina = WorldState.get_max_stamina()
+	if rope:
+		check((WorldState.get_max_stamina() - WorldState.BALCONY_STAMINA_COST) / maxf(WorldState.get_max_stamina(), 1.0) >= WorldState.BALCONY_SLIP_SAFE, "a full bar leaves a rope climb no chance of a slip (so the rope's run is the same every time)")
+	spr.flip_h = true                                                        # (facing left, as he may be out there: the drawn jump is drawn facing right and sets it so)
 	var st := _new_stats()
-	player._do_balcony_descent("2301", 0, true)
+	st["bc_on"] = true
+	st["bc_base"] = base
+	st["bc_cx"] = bx
+	st["bc_hp0"] = int(player.health_state)
+	WorldState.god_mode = not hurt                                           # (a drop that hurts needs the real injury: god mode takes the roll away)
+	player._do_balcony_descent("2301", slot, not rope)
 	check(BalconyPan.panning, "the drop starts the balcony pan")
 	await _run_crossing(spr, ov, st, BalconyPan)
-	_verdict(st, "off the balcony")
-	_verdict_no_stairs_clip(st, "off the balcony")
+	WorldState.god_mode = true
+	_verdict(st, what)
+	_verdict_no_stairs_clip(st, what)
+	if drawn:
+		_verdict_balcony_drawn(st, what, want_land, hurt and not rope)
+		if want_land != "":
+			_verdict_balcony_landing(st, what, want_land)
+	else:
+		check(st["bc_seq"] == [], "%s: no drawing of the jump was asked for - the old pan (%s)" % [what, str(st["bc_seq"])])
+		check(st["bc_min_y"] <= BalconyPan.RAIL_Y + 0.5, "%s: ...the body hopped onto the railing itself (its highest y %.1f; the railing's is %.1f)" % [what, st["bc_min_y"], BalconyPan.RAIL_Y])
+	_verdict_balcony_injury(st, what, hurt and not rope, drawn and want_land != "")
+	_verdict_balcony_end(st, what)
 	check(WorldState.current_floor == 22, "landed a floor down (%d)" % WorldState.current_floor)
+	var fresh = get_tree().get_first_node_in_group("player")
+	check(fresh != null and is_instance_valid(fresh) and fresh.on_balcony_plane, "the fresh Joe the scene swap brings is out on the lower balcony's plane")
+	if drawn and want_land != "" and fresh != null and is_instance_valid(fresh):
+		check(not fresh.is_hit, "...and not flashing red a second time: the landing's flash was the drawing's")
+	_heal_all()                                                              # (the real injury goes no further: 1-2 steps of health are carried by WorldState into every scene after this one)

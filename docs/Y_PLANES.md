@@ -163,6 +163,38 @@ doorway's lintel — they reappear at the top of the lower doorway), drop to the
 415), hop over it onto the lower balcony (origin 446). The rope is clipped by the same band. (Before
 round 14: a placeholder door drawn over the room, feet 328, scale 0.88, slice 272..402.)
 
+**Round 54a — Joe's own drawings of the JUMP** (the owner: "That fall animation and drop down, can you implement it
+into the balcony drop too. We'll fit rope animations in another time"). `BalconyPan.jump_drawn(sprite)`: his overlay
+has `walk_up`, `vault_up` and `vault_over`. A ROPE, another character and a Joe without them keep everything above
+unchanged (the hop onto the handrail, the slide, the old touchdown). The drawn jump:
+- **the step + climb replace the hop onto the handrail**: his back-view step (`walk_up` on its own clock, 0.25 s) from
+  the balcony's origin 286 to the climb spot - feet **315** (`JUMP_CLIMB_FEET`, a step in front of the railing's foot
+  310), origin **282**, drawn × **0.70** (`JUMP_CLIMB_SCALE`; the room's perspective gives 0.709) - then `vault_up`
+  scrubbed over 0.56 s (`JUMP_CLIMB_TIME`) with the BODY still: the strip's cells carry the rise (counted twice he would
+  end above the rail). The climb's last frame has its lowest pixel at y 271.6, ABOVE the handrail's 288, so nothing is
+  cut when the slice arms - it is armed AFTER the climb, as it always was, and is OFF for the step and the climb (his
+  legs are below 288 for half of it). The facing is forced right (`flip_h` false): a balcony has no side to be on.
+- **the drop** replaces the slide: gravity from y 282 to the lower handrail's origin 415 at the OLD slide's own pace
+  (`JUMP_GRAVITY` = 2 · 160 / 0.6² = 889 px/s², ~0.55 s), `vault_over` scrubbed over the stretch that can be seen -
+  until the body reaches `jump_swap_y()` = 288 + `JUMP_UPRIGHT_TOP` (48) × 0.70 = **321.6**, where the upright idle he
+  lands as is wholly behind the railing (its crown at exactly 288; the strip's last frame at 292.2) and the slice
+  hides it: from there he is the plain idle, his size easing 0.70 → 0.67 on the way, hidden. `JUMP_UPRIGHT_TOP` is
+  the idle's crown above the origin, measured on the live overlay by `stair_transition_test`.
+- **the landing** on the lower balcony (origin 446, × 0.74; the hop onto it is the old one): the FALL onto his backside
+  (`vault_fall`, `JUMP_FALL_TIME` 1.2 s) when the jump's injury is applied (every real jump: `jump_hurts()` = a pending
+  injury outside god mode), the SQUAT (`vault_land`, `JUMP_SQUAT_TIME` 0.56 s) when it is not, the old touchdown when
+  he has neither strip. The body is still for it (the drawing carries the fall; no slide - there is no post to keep
+  off). The injury and the red flash land on its FIRST frame (HP, portrait and figure agree), `balcony_arrival_hurt`
+  stays false so the fresh Joe the scene swap brings is not flashed a second time (the old touchdown and the rope's
+  slip keep it true); he ends as the plain idle, unmirrored, which the held frame and the fresh Joe both are.
+- The pan runs about 1.3 s longer than the old one (≈ 3.0 s against ≈ 1.7 s). No sound or noise was added (the old pan
+  had none).
+- Not matched, by design: the clip's banister is chest-high (~57-61 cell px), the balcony's railing waist-high (22 px
+  above its foot), so at the grab his hands are a few px above the railing's top. Read in captures as a leap; not
+  measured on a real monitor.
+Checks: `stair_transition_test` (`_test_balcony_math`, `_test_balcony_jump` ×6 - god, hurt, hurt without the fall strip,
+hurt without either landing strip, hurt without the climb's strip, a rope - and `-- --only=balcony` runs them alone).
+
 ---
 
 ## 2. Spawn / arrival planes (`building_floors.gd`, `stair_pan.gd` — must match)

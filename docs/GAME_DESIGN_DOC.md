@@ -259,6 +259,9 @@ Breach rooms are "nests" with a story told in generated art (the door, the kill,
 ### 7.7 Traversal (BUILT)
 Stairs (pan), **balcony descent** (rope/clothes lash or a jump), **banister vault**, **elevator** (maintenance room
 fuse box takes 3 fuses → single-use, 5-floor jump in an animated car; `MAINTENANCE_ELEVATOR.md`), the backpack kneel from any plane.
+Joe's own drawings (Pixel Lab clips, `JOE_SPRITE.md`) carry the **banister vault** (rounds 53q-53s: the climb, the drop, the
+squat or backside-fall landing) and, since round 54a, the **balcony JUMP** with the very same clips (`Y_PLANES.md` "Round 54a");
+the balcony's ROPE descent and its slip are still the stand-in (the owner: "We'll fit rope animations in another time").
 
 ### 7.8 Light, time and atmosphere (BUILT)
 Real PointLight2D lighting on a time-of-day ambient (morning near-fully lit, afternoon dusk, night near-black), sconces

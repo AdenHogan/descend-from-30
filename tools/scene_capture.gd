@@ -45,6 +45,8 @@ extends Node
 #   hit:<group>[:<amount>[:<type>]]  damage the first live member of a group as a swing would (default 99, "bludgeon") - to look at a death (the Bloated's burst and the halves that come out of it)
 #   touch:<on|off>   force the phone's on-screen controls on / off (docs/CONTROLS.md)
 #   hp:<n>           set health
+#   joeclips:<on|off>  Joe's Pixel Lab clips (the vault's, the balcony jump's, the stairs'): off = what he had before them - for a "before" take of a pan that now plays them (the game's default is on)
+#   balcony:<apartment>:<slot>[:rope]  the player steps out onto that balcony of the flat he is in (the real `enter_balcony_plane`, the floor below built behind him) and commits to the drop: a jump, or with `rope` the rope's descent (round 54a); `rec` after it
 #   ws:<prop>:<val>  set any WorldState field (e.g. ws:current_apartment_id:2003, ws:dev_hazard_mode:3)
 #   prop:<group>:<node path>:<prop>:<val>  set a property on a node under the group's first member ("." = the member itself): take ONE part away and measure the rest (prop:flyer:AnimatedSprite2D:visible:0)
 #   setting:<prop>:<val>  set a SettingsManager field in memory, never saved (e.g. setting:reduce_flashing:1 - the calmer Seam and fuse box); an unknown name is a warning, not a silent pass
@@ -65,6 +67,8 @@ extends Node
 # Other args: --tutorial=1|0 (first-run tutorial on/off), --seed=<n>.
 
 const RingGeo := preload("res://scripts/ring_geo.gd")
+const ModuleGeo := preload("res://scripts/module_geo.gd")
+const BalconyGeo := preload("res://scripts/balcony_geo.gd")
 var _out := "/tmp/cap"
 var _steps: PackedStringArray = []
 var _tutorial := true
@@ -160,6 +164,25 @@ func _do(step: String) -> void:
 			if jr != null:
 				HandDrawnOverlay.set_gait(jr, PlayerRig.joe_walk, PlayerRig.joe_run)
 			await _frames(2)
+		"joeclips":
+			# joeclips:on / off - Joe's Pixel Lab clips (PlayerRig.joe_clips; off = what he had before them, for a "before" take of a pan that now plays them; the game's default is on)
+			PlayerRig.joe_clips = p.size() < 2 or p[1] != "off"
+			var jc = _player()
+			if jc != null:
+				HandDrawnOverlay.set_gait(jc, PlayerRig.joe_walk, PlayerRig.joe_run)
+			await _frames(2)
+		"balcony":
+			# balcony:<apartment>:<slot>[:rope] - step out onto that balcony of the flat the player is in (the real `enter_balcony_plane`, the floor below built behind him) and commit to the drop: a jump, or with `rope` the rope's descent
+			var pb = _player()
+			if pb != null and p.size() > 2:
+				var slot_b: int = int(p[2])
+				var bx: float = float(ModuleGeo.LEFT_WALL_X + slot_b * ModuleGeo.WIDTH) + BalconyGeo.CENTER_DX
+				pb.global_position.x = bx
+				await _frames(2)
+				await pb.enter_balcony_plane(bx, WorldState.balcony_below(p[1]), slot_b)
+				await _frames(6)
+				pb._do_balcony_descent(p[1], slot_b, p.size() < 4 or p[3] != "rope")
+			await _frames(1)
 		"walkrec":
 			# walkrec:<action>[+<action>...]:<frames>[:<every>] — hold one or more actions (`move_right+sprint` is a run) while recording every <every>th frame (`rec` only watches; `hold` keeps a shot every 10th frame)
 			var acts: PackedStringArray = p[1].split("+")

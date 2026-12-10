@@ -51,6 +51,28 @@ const MODULE_WIDTH := float(ModuleGeo.WIDTH)
 const ROOM_BAND_TOP := 215.0   # == room.ROOM_BAND_TOP (checked by apartment_window_test)
 const ROOM_BAND_H := 160.0
 
+# THE JUMP, DRAWN (round 54a; the owner, after the banister vault: "That fall animation and drop down, can you implement it into the balcony drop too. We'll fit rope animations in another time"). A JUMP (no rope) is played by
+# Joe's own drawings - the ones the banister vault wears (assets/players/joe_v2/clips.json) - in place of the hop onto the handrail and the plain slide: he steps up to the railing on his back-view walk (JUMP_STEP_POSE, its own
+# clock), hauls himself onto and over it (JUMP_UP_POSE, scrubbed over JUMP_CLIMB_TIME with the BODY still: the strip's cells carry the rise, so moving the body as well would count it twice) and drops behind it (JUMP_OVER_POSE,
+# scrubbed from the let-go to `jump_swap_y()`, the body y at which the upright figure he falls as lies wholly behind the railing: from there the slice hides him and he is the plain idle). The touchdown on the floor below
+# is his landing: the fall onto his backside (JUMP_FALL_POSE) when the jump's injury is applied - every real jump - or the squat (JUMP_LAND_POSE) when it is not (god mode), the injury and its red flash landing on the
+# first frame of it. All of it unmirrored (a balcony has no side to be on). THE ROPE IS UNTOUCHED (the owner: rope animations another time): a roped descent, and a jump by anyone without these drawings (another
+# character; Joe with his clips off), keep the hop and the slide below exactly as they were. Own constants, not the stairs' (CLAUDE.md: split, don't share).
+const JUMP_STEP_POSE := "walk_up"        # the step to the railing: his back-view walk, on its own clock
+const JUMP_UP_POSE := "vault_up"         # the climb (9 frames, scrubbed over JUMP_CLIMB_TIME)
+const JUMP_OVER_POSE := "vault_over"     # the drop behind the railing (5 frames, scrubbed from the let-go to `jump_swap_y()`)
+const JUMP_LAND_POSE := "vault_land"     # the touchdown of a jump that does not hurt: the squat (9 frames)
+const JUMP_FALL_POSE := "vault_fall"     # the touchdown of a jump that hurts: onto his backside, then up (9 frames)
+const JUMP_STEP_TIME := 0.25
+const JUMP_CLIMB_TIME := 0.56            # one pass of the climb's strip at the pace it was drawn at (9 frames at 16 fps)
+const JUMP_FALL_TIME := 1.2              # the backside landing: its strip's own pace (0.56 s) is too quick to read a fall, a sit and a getting up (the stairs' pace)
+const JUMP_SQUAT_TIME := 0.56            # the squat, at the pace it was drawn at
+const JUMP_POSE_TTL := 0.5               # how long the overlay keeps a drawing nobody has asked for again (each beat asks on every frame of it)
+const JUMP_CLIMB_FEET := 315.0           # the feet line he climbs from: a step in front of the railing's foot (EDGE_Y 310)
+const JUMP_CLIMB_SCALE := 0.70           # his size there (the room's perspective: (315 - 224) / 129 = 0.705)
+const JUMP_UPRIGHT_TOP := 48.0           # world px, at scale 1, from the body's origin up to the crown of his upright idle (the stairs' VAULT_UPRIGHT_TOP: stair_transition_test measures it on the live overlay)
+const JUMP_GRAVITY := 2.0 * STACK_OFFSET / (JUMP_TIME * JUMP_TIME)    # the drop falls as fast as the old slide did (a quad ease-in over one floor in JUMP_TIME): 889 px/s²
+
 const SHRED_SHADER := """
 shader_type canvas_item;
 uniform float band_top = -999999.0;
@@ -132,6 +154,39 @@ func clear_prefetch() -> void:
 	_pref_apartment = ""
 
 
+## Whether a jump is drawn by Joe's own clips (round 54a): his overlay is on the body and carries the step, the climb and the drop. Anyone else - another character, or Joe with his clips off - keeps the hop and the slide.
+static func jump_drawn(sprite: Node) -> bool:
+	var o = PlayerRig.overlay_of(sprite)
+	if o == null or o.sprite_frames == null:
+		return false
+	for pose in [JUMP_STEP_POSE, JUMP_UP_POSE, JUMP_OVER_POSE]:
+		if not o.sprite_frames.has_animation(pose):
+			return false
+	return true
+
+
+## The drawing the touchdown plays (round 54a): the fall onto his backside when the jump's injury is applied and his overlay carries it, else the squat when it carries that, else "" - no landing drawing, the touchdown the pan always had.
+static func jump_land_pose(sprite: Node, hurts: bool) -> String:
+	var o = PlayerRig.overlay_of(sprite)
+	if o == null or o.sprite_frames == null:
+		return ""
+	if hurts and o.sprite_frames.has_animation(JUMP_FALL_POSE):
+		return JUMP_FALL_POSE
+	if o.sprite_frames.has_animation(JUMP_LAND_POSE):
+		return JUMP_LAND_POSE
+	return ""
+
+
+## The body y (world) from which the drop's drawing is over (round 54a): the first y at which his upright idle, drawn on the body's origin at his climbing size, lies wholly below the railing's top line - inside the hidden band.
+static func jump_swap_y() -> float:
+	return SHRED_TOP + JUMP_UPRIGHT_TOP * JUMP_CLIMB_SCALE
+
+
+## Whether the jump's injury is applied at touchdown (round 54a; the pan's own rule since the rope's slip): a pending injury, outside god mode.
+static func jump_hurts() -> bool:
+	return WorldState.balcony_pending_injury > 0 and not WorldState.god_mode
+
+
 func pan_down(target_apartment: String, slot: int, roped: bool) -> void:
 	# WorldState has ALREADY flipped to the target floor/apartment
 	# (descend_from_balcony) — this is pure presentation; the commit reloads
@@ -197,15 +252,22 @@ func pan_down(target_apartment: String, slot: int, roped: bool) -> void:
 	# (1) Back to the far edge and up onto the handrail (still fully visible, in front) — drawn a
 	# touch smaller again, the rail is further back than the balcony line.
 	var depth := player.has_method("_set_plane_depth")
-	var hop = scene.create_tween().set_parallel(true)
-	hop.tween_property(player, "global_position", Vector2(x, RAIL_Y), RAIL_HOP_TIME) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	if depth:
-		hop.tween_method(player._set_plane_depth, BalconyGeo.SCALE, BalconyGeo.RAIL_SCALE, RAIL_HOP_TIME)
-	await hop.finished
-	if not is_instance_valid(player):
-		panning = false
-		return
+	# A JUMP by a Joe who has his drawings (JUMP_* above): his step to the railing and his climb over it in place of the hop. A rope never is.
+	var drawn: bool = not roped and jump_drawn(sprite)
+	if drawn:
+		if not await _jump_climb(player, sprite, scene, x, depth):
+			panning = false
+			return
+	else:
+		var hop = scene.create_tween().set_parallel(true)
+		hop.tween_property(player, "global_position", Vector2(x, RAIL_Y), RAIL_HOP_TIME) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		if depth:
+			hop.tween_method(player._set_plane_depth, BalconyGeo.SCALE, BalconyGeo.RAIL_SCALE, RAIL_HOP_TIME)
+		await hop.finished
+		if not is_instance_valid(player):
+			panning = false
+			return
 
 	# THE SLICE (armed now, up on the rail): everything of the sprite between the two lines is
 	# discarded, so going down the outside they sink behind the railing and come back into view in
@@ -216,17 +278,22 @@ func pan_down(target_apartment: String, slot: int, roped: bool) -> void:
 
 	# (2) Down the outside of the building — a rope shimmy, or gravity when jumping — to the lower
 	# balcony's handrail.
-	var slide = scene.create_tween()
 	var low_rail := Vector2(x, STACK_OFFSET + RAIL_Y)
-	if roped:
-		slide.tween_property(player, "global_position", low_rail, ROPE_TIME).set_trans(Tween.TRANS_LINEAR)
+	if drawn:
+		if not await _jump_drop(player, sprite, scene, low_rail.y, depth):
+			panning = false
+			return
 	else:
-		slide.tween_property(player, "global_position", low_rail, JUMP_TIME) \
-			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await slide.finished
-	if not is_instance_valid(player):
-		panning = false
-		return
+		var slide = scene.create_tween()
+		if roped:
+			slide.tween_property(player, "global_position", low_rail, ROPE_TIME).set_trans(Tween.TRANS_LINEAR)
+		else:
+			slide.tween_property(player, "global_position", low_rail, JUMP_TIME) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		await slide.finished
+		if not is_instance_valid(player):
+			panning = false
+			return
 	# (2b) Over that rail and down onto the lower balcony's floor (in front of its railing again).
 	var over = scene.create_tween().set_parallel(true)
 	over.tween_property(player, "global_position", Vector2(x, STACK_OFFSET + PLANE_Y), OVER_RAIL_TIME) \
@@ -243,24 +310,34 @@ func pan_down(target_apartment: String, slot: int, roped: bool) -> void:
 	# frame the fresh room re-locks to (room._frame_camera), so the held-frame
 	# hand-off is seamless. The player stays out on the plane; the arrival scene
 	# puts its player on the same plane (arrive_on_balcony_plane).
+	var settle: Tween = null
 	if cam != null:
 		var view_h: float = 648.0 / maxf(cam.zoom.y, 0.01)
 		var lock_center: float = ROOM_BAND_TOP + STACK_OFFSET + view_h / 2.0
-		var settle = scene.create_tween()
+		settle = scene.create_tween()
 		settle.tween_property(cam, "position:y", lock_center - player.global_position.y, LAND_TIME) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		await settle.finished
+	# A drawn jump lands on his own drawing (JUMP_FALL_POSE when the injury is applied, JUMP_LAND_POSE when it is not): the injury and its flash land with the first frame of it, the
+	# camera settles under it (`_jump_land`). Whoever has no landing drawing - and every rope - keeps the touchdown below.
+	var land_pose: String = jump_land_pose(sprite, jump_hurts()) if drawn else ""
+	if land_pose != "":
+		if not await _jump_land(player, sprite, scene, settle, land_pose):
+			panning = false
+			return
+	else:
+		if settle != null:
+			await settle.finished
 
-	# THE INJURY LANDS HERE — at touchdown, synced with the hurt flare, so the HP
-	# and portrait drop exactly as the body hits (not early during the fall). We
-	# flash the OLD player red too, so it's already in the held frame and the red
-	# is continuous when the fresh (also-flashed) player is revealed.
-	if WorldState.balcony_pending_injury > 0 and not WorldState.god_mode:
-		player.take_damage(WorldState.balcony_pending_injury)
-		if player.has_method("flash_hurt"):
-			player.flash_hurt()
-		WorldState.balcony_arrival_hurt = true
-		WorldState.balcony_pending_injury = 0
+		# THE INJURY LANDS HERE — at touchdown, synced with the hurt flare, so the HP
+		# and portrait drop exactly as the body hits (not early during the fall). We
+		# flash the OLD player red too, so it's already in the held frame and the red
+		# is continuous when the fresh (also-flashed) player is revealed.
+		if WorldState.balcony_pending_injury > 0 and not WorldState.god_mode:
+			player.take_damage(WorldState.balcony_pending_injury)
+			if player.has_method("flash_hurt"):
+				player.flash_hurt()
+			WorldState.balcony_arrival_hurt = true
+			WorldState.balcony_pending_injury = 0
 	await _drawn()   # make sure the final pose/flare is on screen
 
 	# HOLD THE LAST FRAME across the scene swap. change_scene_to_file frees the
@@ -286,6 +363,91 @@ func pan_down(target_apartment: String, slot: int, roped: bool) -> void:
 				ncam.force_update_scroll()
 		await _drawn()
 		cover.queue_free()
+
+
+## THE JUMP'S STEP AND CLIMB (round 54a): he faces the railing on his back-view walk, steps up to its foot (the feet line `JUMP_CLIMB_FEET`, a touch smaller as the room's perspective has it) and hauls himself onto and over it. The strip
+## is scrubbed by time, an exact fraction on every frame; the body stays on its feet line for it, and the slice is NOT armed yet (his legs are below the railing's top line for the first half of it). False when the player was freed meanwhile.
+func _jump_climb(player: Node2D, sprite: Node, scene: Node, x: float, depth: bool) -> bool:
+	sprite.flip_h = false                                                  # (a balcony has no side to be on: the strips are drawn facing right, and the fresh Joe the scene swap brings is unmirrored too)
+	PlayerRig.set_pose(sprite, JUMP_STEP_POSE, 3.0, -1.0)                  # his back-view walk, on its own clock
+	var step := scene.create_tween().set_parallel(true)
+	step.tween_property(player, "global_position", Vector2(x, JUMP_CLIMB_FEET - BalconyGeo.PLAYER_FEET_OFF), JUMP_STEP_TIME) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if depth:
+		step.tween_method(player._set_plane_depth, BalconyGeo.SCALE, JUMP_CLIMB_SCALE, JUMP_STEP_TIME)
+	await step.finished
+	if not is_instance_valid(player):
+		return false
+	_jump_pose(0.0, sprite, JUMP_UP_POSE)
+	var up := scene.create_tween()
+	up.tween_method(_jump_pose.bind(sprite, JUMP_UP_POSE), 0.0, 1.0, JUMP_CLIMB_TIME)
+	await up.finished
+	return is_instance_valid(player)
+
+
+## THE JUMP'S DROP (round 54a): gravity from where the climb let go to the lower balcony's handrail (the old slide's own pace, `JUMP_GRAVITY`), his drop drawing scrubbed for the stretch of it that can be seen - the slice (armed by now) takes
+## every pixel below the railing's top line, and the moment he is wholly behind it (`jump_swap_y`) he is the upright idle he lands as. His size settles to the handrail's on the way, hidden, so the hop onto the floor below starts
+## from where the old one did. False when the player was freed meanwhile.
+func _jump_drop(player: Node2D, sprite: Node, scene: Node, low_y: float, depth: bool) -> bool:
+	var top_y: float = player.global_position.y
+	var t_land: float = sqrt(2.0 * maxf(low_y - top_y, 1.0) / JUMP_GRAVITY)
+	var t_swap: float = minf(sqrt(2.0 * maxf(jump_swap_y() - top_y, 1.0) / JUMP_GRAVITY), t_land)
+	var fall := scene.create_tween().set_parallel(true)
+	fall.tween_property(player, "global_position:y", low_y, t_land).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if depth:
+		fall.tween_method(player._set_plane_depth, JUMP_CLIMB_SCALE, BalconyGeo.RAIL_SCALE, t_land)
+	_jump_drop_pose(0.0, sprite)
+	fall.tween_method(_jump_drop_pose.bind(sprite), 0.0, 1.0, t_swap)
+	await fall.finished
+	return is_instance_valid(player)
+
+
+## THE JUMP'S TOUCHDOWN (round 54a): the injury and its red flash land with the first frame of his landing drawing - the HP, the portrait and the figure agree, as the old touchdown's did - the drawing is scrubbed over its own
+## time and the camera settles under it. He ends standing (its last frame is the idle's own), so the held frame and the fresh Joe the scene swap brings are the same figure; and the fresh Joe is NOT flashed again
+## (`balcony_arrival_hurt` stays false: the flash was the drawing's, and it has worn off by the end of it). False when the player was freed meanwhile.
+func _jump_land(player: Node2D, sprite: Node, scene: Node, settle: Tween, land_pose: String) -> bool:
+	if jump_hurts():
+		player.take_damage(WorldState.balcony_pending_injury)
+		if player.has_method("flash_hurt"):
+			player.flash_hurt()
+		WorldState.balcony_pending_injury = 0
+	WorldState.balcony_arrival_hurt = false
+	_jump_pose(0.0, sprite, land_pose)
+	var land := scene.create_tween()
+	land.tween_method(_jump_pose.bind(sprite, land_pose), 0.0, 1.0, JUMP_FALL_TIME if land_pose == JUMP_FALL_POSE else JUMP_SQUAT_TIME)
+	await land.finished
+	if not is_instance_valid(player):
+		return false
+	if settle != null and settle.is_running():
+		await settle.finished
+		if not is_instance_valid(player):
+			return false
+	_jump_idle(sprite)
+	return true
+
+
+## Ask the overlay for one of the jump's drawings at the fraction `f` of its strip. A tween's method: it asks on every frame of its beat, so the pose never lapses and nothing plays on its own clock.
+func _jump_pose(f: float, sprite, pose: String) -> void:
+	if sprite != null and is_instance_valid(sprite):
+		PlayerRig.set_pose(sprite, pose, JUMP_POSE_TTL, clampf(f, 0.0, 1.0))
+
+
+## The drop's drawing over the stretch of the fall he can be seen in (`f` 0 -> 1 from the let-go to `jump_swap_y`); at the end - wholly behind the railing, hidden by the slice - the upright idle he lands as.
+func _jump_drop_pose(f: float, sprite) -> void:
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	if f < 0.9999:
+		_jump_pose(f, sprite, JUMP_OVER_POSE)
+	else:
+		_jump_idle(sprite)
+
+
+## The plain idle, unmirrored, no drawing asked for: what the fresh Joe the scene swap brings is.
+func _jump_idle(sprite) -> void:
+	if sprite != null and is_instance_valid(sprite):
+		sprite.play("idle")
+		PlayerRig.set_pose(sprite, "")
+		sprite.flip_h = false
 
 
 ## "The picture is on screen" — one rendered frame later. A HEADLESS run has no renderer and never emits `frame_post_draw`, so the pan
