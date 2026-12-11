@@ -157,6 +157,14 @@ else
 	echo "FAIL   logo — run: python3 tools/art/logo.py"; head -6 "$LOG_DIR/_logo.log"
 	bad=$((bad + 1))
 fi
+# THE TITLE MENU'S WORDS (owner round 54b: "the font of the play game settings and exit text... don't match with the font style of the games logo"): assets/title/menu_*.png + menu_words.json
+# are exactly what tools/art/title_menu.py draws - the logo's own lettering (its outlines, its cream, its wear) at the menu's size - and nothing else sits in assets/title.
+if python3 tools/art/title_menu.py --check >"$LOG_DIR/_title_menu.log" 2>&1; then
+	echo "ok     title menu ($(tail -1 "$LOG_DIR/_title_menu.log" | sed 's/^TITLE MENU: //'))"
+else
+	echo "FAIL   title menu — run: python3 tools/art/title_menu.py"; head -6 "$LOG_DIR/_title_menu.log"
+	bad=$((bad + 1))
+fi
 # JOE'S PIXEL LAB WALKS AND RUN (owner 2026-12-07): assets/players/joe_v2/walk_se.png / walk_e.png (the two quick-look walks), walk_se2.png (the stored-character 3/4 walk, the game's default) and run_se.png (the
 # 3/4 run, the game's default) / walk.json / walk_preview.png are exactly what tools/pixellab/walk_assemble.py builds from the saved paid responses in docs/art_reference/joe_walk_pixellab and
 # docs/art_reference/joe_gait_pixellab (it never calls the service), so the strips cannot be hand-edited or drift from the numbers the overlay plays them by; it also runs the head-pin self-test

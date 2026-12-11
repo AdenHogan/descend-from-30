@@ -1,0 +1,31 @@
+{
+ "cap_px": 28,
+ "pad_px": 3,
+ "scale": 2,
+ "words": {
+  "EXIT": {
+   "baseline": 62,
+   "cap_top": 6,
+   "h": 68,
+   "ink_x": 6,
+   "png": "menu_exit.png",
+   "w": 150
+  },
+  "PLAY": {
+   "baseline": 62,
+   "cap_top": 6,
+   "h": 68,
+   "ink_x": 6,
+   "png": "menu_play.png",
+   "w": 175
+  },
+  "SETTINGS": {
+   "baseline": 62,
+   "cap_top": 6,
+   "h": 68,
+   "ink_x": 6,
+   "png": "menu_settings.png",
+   "w": 331
+  }
+ }
+}

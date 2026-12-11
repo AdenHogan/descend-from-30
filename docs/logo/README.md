@@ -135,7 +135,9 @@ Cream `#eee6d6` · night ink `#18101c` · the hand runs from `#b42622` (thin) to
 `assets/logo/logo_full_dark.png` (transparent, 2400 x 1452) at scale 0.185 (444 x 269 on the 1152 x 648 screen), centred on (262.6, 188) — the LEFT column, with Play / Settings / Exit
 left-aligned under it, DESCEND's first letter on the same line as the buttons' text (x 51; `title_test` measures it from the texture's pixels) — drawn LINEAR + MIPMAPPED (`texture_filter = 4`; the
 PNG's import has `mipmaps/generate=true` — the project default is nearest, which would shred a 2400 px image shrunk 5x), above a soft dark shade column (`Menu/Root/LeftShade`) so it reads over the
-live hallway behind it (docs/OPENING.md "The title"). `title_test` locks it. **The menu is set in Aldrich** (round 48n; round 48i made it Barlow Condensed to match the 30, the owner then asked for it to match DESCEND FROM): Play / Settings / Exit, 34 px, 2 px glyph spacing, the first letter on the same line as DESCEND's (x 51).
+live hallway behind it (docs/OPENING.md "The title"). `title_test` locks it. **The menu is the logo's lettering** (round 48n set it in plain Aldrich to match DESCEND FROM; round 54b, the owner: "too clean and modern and don't match with the font style of the games logo", made the words
+the logo's own compact, worn cream letters — `tools/art/title_menu.py` → `assets/title/menu_*.png`, painted by `scripts/title_word.gd`; docs/OPENING.md "The menu"): Play / Settings / Exit, 28 px capitals, the first letter on the same line as DESCEND's (x 51).
+Those pictures live in `assets/title/`, NOT in `assets/logo/` (`logo.py --check` refuses any extra file there); `title_menu.py --check` guards that folder the same way.
 
 **The handprint's drips (round 50m):** `Menu/Logo/Drips` is made by `title_screen.gd` from `TitleDrips` (`scripts/title_drips.gd`) when `TitleDrips.ENABLED`; see "The drips". It is a child of the Logo sprite, so
 it hides with the menu (the profile screen over the hall) and its drops are in the logo's own pixels; a falling drop stays about 35 px under the heel, in clear air, nowhere near the buttons.

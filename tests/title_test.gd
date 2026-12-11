@@ -118,6 +118,8 @@ func _ready() -> void:
 	chk(s.get_node_or_null("Hall") != null and s.get_node_or_null("Profiles") is CanvasLayer, "the title hosts the Hall and the Profiles layer")
 	chk(s.get_node_or_null("Menu/Root/LeftShade") is ColorRect, "a shade column keeps the left readable")
 
+	await _test_words(s, logo)
+
 	await _test_hall(s)
 
 	# Settings is the same rebinding menu the pause screen uses.
@@ -129,6 +131,135 @@ func _ready() -> void:
 	s.free()
 	print("=== %s (%d failures) ===" % ["ALL PASSED" if fails == 0 else "FAILED", fails])
 	get_tree().quit(1 if fails > 0 else 0)
+
+
+# THE MENU WORDS (owner round 54b: "I am not fond of the font of the play game settings and exit text on the title screen. They look too clean and modern and don't match with
+# the font style of the games logo"): PLAY / SETTINGS / EXIT are the LOGO'S OWN lettering - compact, worn, warm cream, made by tools/art/title_menu.py from the logo's pipeline -
+# painted by scripts/title_word.gd, a real Button that hides its own font behind the picture. Everything the picture's layout needs is in assets/title/menu_words.json.
+func _test_words(s: Node, logo: Sprite2D) -> void:
+	var WordScript: Script = load("res://scripts/title_word.gd")
+	var meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/title/menu_words.json"))
+	chk(meta is Dictionary and meta.get("words", null) is Dictionary, "assets/title/menu_words.json reads - the sidecar says where the ink sits")
+	if not (meta is Dictionary and meta.get("words", null) is Dictionary):
+		return
+	var scale := float(meta.get("scale", 0))
+	chk(scale >= 1.0 and is_equal_approx(scale, roundf(scale)), "the pictures are drawn at a whole number of picture pixels per menu pixel (scale %s)" % str(scale))
+	var rows := {}                                           # word -> [cap_top, baseline, h] - a set shares one geometry
+	var origins_y := {}
+	# the logo's cream, read off its own pixels (the same test as the ink edge above): DESCEND's solid warm letters
+	var cream_sum := Vector3.ZERO
+	var cream_n := 0
+	if logo != null and logo.texture != null:
+		var limg: Image = logo.texture.get_image()
+		for yy in range(0, limg.get_height(), 5):
+			for xx in range(0, limg.get_width(), 5):
+				var lp := limg.get_pixel(xx, yy)
+				if lp.a > 0.97 and lp.r > 0.85 and lp.g > 0.8 and lp.b > 0.7 and lp.r - lp.b < 0.25:
+					cream_sum += Vector3(lp.r, lp.g, lp.b)
+					cream_n += 1
+	chk(cream_n > 200, "found the logo's cream to compare the words against (%d samples)" % cream_n)
+	var cream := cream_sum / maxf(float(cream_n), 1.0)
+
+	var words := {"PlayButton": "PLAY", "SettingsButton": "SETTINGS", "ExitButton": "EXIT"}
+	for nm in words:
+		var word: String = words[nm]
+		var b: Button = s.get_node("Menu/Root/Buttons/" + nm)
+		chk(b.get_script() == WordScript, "%s is a TitleWord (the Button that paints the logo-lettered picture)" % nm)
+		if b.get_script() != WordScript:
+			continue
+		chk(b.prepare() and b.has_picture(), "%s found its picture (scripts/title_word.gd reads assets/title/menu_words.json)" % nm)
+		var info = meta["words"].get(word, null)
+		chk(info is Dictionary, "the sidecar lists %s" % word)
+		if not (info is Dictionary) or b.picture() == null:
+			continue
+		chk(b.picture().resource_path == "res://assets/title/%s" % String(info["png"]),
+			"%s paints %s (got '%s')" % [nm, String(info["png"]), b.picture().resource_path])
+		chk(b.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR, "%s shrinks its picture smoothly (linear), not with the pixel-art filter" % nm)
+		# the words are still the button's own text (the tests above, a screen reader, the fallback) - only its COLOURS are hidden behind the picture
+		chk(b.text == word, "%s still reads '%s' to anything that asks" % [nm, word])
+		var clear := true
+		for c in WordScript.TEXT_COLOURS:
+			if b.get_theme_color(c).a > 0.0:
+				clear = false
+		chk(clear, "%s draws no font of its own over the picture (every text colour is clear)" % nm)
+
+		# the sidecar tells the truth about the picture the engine decoded
+		var img: Image = b.picture().get_image()
+		chk(img.get_width() == int(info["w"]) and img.get_height() == int(info["h"]),
+			"%s's picture is the size the sidecar says (%dx%d vs %sx%s)" % [nm, img.get_width(), img.get_height(), str(info["w"]), str(info["h"])])
+		var first := -1
+		var solid_sum := Vector3.ZERO
+		var solid_n := 0
+		for xx in range(img.get_width()):
+			for yy in range(img.get_height()):
+				var p := img.get_pixel(xx, yy)
+				if first < 0 and p.a8 > 8:
+					first = xx
+				if p.a8 > 250:
+					solid_sum += Vector3(p.r, p.g, p.b)
+					solid_n += 1
+		chk(first == int(info["ink_x"]), "%s's ink starts at picture column %d, as the sidecar says (%s)" % [nm, first, str(info["ink_x"])])
+		chk(solid_n > 200, "%s has real ink in it (%d solid pixels)" % [nm, solid_n])
+		# the cream is the logo's: the same warm white, not the old cool grey
+		var mine := solid_sum / maxf(float(solid_n), 1.0)
+		chk(cream_n > 200 and absf(mine.x - cream.x) < 0.06 and absf(mine.y - cream.y) < 0.06 and absf(mine.z - cream.z) < 0.06,
+			"%s is the logo's cream (%.2f %.2f %.2f vs the logo's %.2f %.2f %.2f)" % [nm, mine.x, mine.y, mine.z, cream.x, cream.y, cream.z])
+		chk(mine.x > mine.z + 0.04, "%s is WARM (red above blue), not the old cool grey" % nm)
+
+		# the layout: the first letter's ink on the button's left edge (the menu's left edge is DESCEND's), the capitals centred in the row, the picture inside the row
+		b.size = Vector2(260.0, 42.0)
+		var o: Vector2 = b.origin()
+		chk(is_equal_approx(o.x + float(info["ink_x"]) / scale, 0.0), "%s's first letter starts on the button's left edge (origin x %.1f, ink %s/%s)" % [nm, o.x, str(info["ink_x"]), str(scale)])
+		var top: float = o.y + float(info["cap_top"]) / scale
+		var gap_below: float = b.size.y - (o.y + float(info["baseline"]) / scale)
+		chk(absf(top - gap_below) <= 1.0, "%s's capitals are centred in the row (%.1f above, %.1f below)" % [nm, top, gap_below])
+		chk(o.y >= 0.0 and o.y + float(info["h"]) / scale <= b.size.y and o.x + float(info["w"]) / scale <= b.size.x,
+			"%s's picture stays inside its row (%s at %s)" % [nm, str(Vector2(float(info["w"]), float(info["h"])) / scale), str(o)])
+		chk(o == o.round(), "%s sits on whole pixels (%s) so the shrink samples the same texels every frame" % [nm, str(o)])
+		rows[word] = [int(info["cap_top"]), int(info["baseline"]), int(info["h"])]
+		origins_y[word] = o.y
+	# a set shares one geometry: the three words have the same capital height and sit on the same line
+	var geo: Array = rows.values()
+	chk(geo.size() == 3 and geo[0] == geo[1] and geo[1] == geo[2], "PLAY / SETTINGS / EXIT share one cap line, baseline and height (%s)" % str(rows))
+	var ys: Array = origins_y.values()
+	chk(ys.size() == 3 and ys[0] == ys[1] and ys[1] == ys[2], "the three words are drawn at one height in their rows (%s)" % str(origins_y))
+
+	# the state -> tint rule: idle dim, hovered / focused lit, pressed blood (the old font's three colours, now on the picture)
+	var idle: Color = WordScript.tint_for(false, false)
+	var lit: Color = WordScript.tint_for(true, false)
+	var down: Color = WordScript.tint_for(false, true)
+	chk(lit.get_luminance() > idle.get_luminance() + 0.1, "a lit word is clearly brighter than an idle one (%.2f vs %.2f)" % [lit.get_luminance(), idle.get_luminance()])
+	chk(idle.get_luminance() > 0.5, "an idle word is dim but still easy to read (%.2f)" % idle.get_luminance())
+	chk(down.r > 2.0 * down.g and down.r > 2.0 * down.b, "a pressed word goes blood red %s" % str(down))
+	chk(WordScript.tint_for(true, true) == down, "pressed wins over lit")
+
+	# WIRED to the button's own state: a real TitleWord in the tree is lit while it has focus, dim once it lets go, and its picture is really painted
+	var w := Button.new()
+	w.set_script(WordScript)
+	w.text = "PLAY"
+	add_child(w)
+	await get_tree().process_frame
+	chk(w.has_picture(), "a TitleWord made in code loads its picture on entering the tree")
+	chk(w.current_tint() == idle, "unfocused, un-hovered: idle %s" % str(w.current_tint()))
+	w.grab_focus()
+	chk(w.has_focus() and w.current_tint() == lit, "focused: lit (the title gives PLAY the focus on opening) %s" % str(w.current_tint()))
+	w.release_focus()
+	chk(not w.has_focus() and w.current_tint() == idle, "focus lost: back to idle")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	chk(w.draw_count >= 1, "the picture is actually painted (drawn %d times)" % w.draw_count)
+	w.free()
+
+	# no way to a blank menu: a word with no picture listed keeps the font the scene gave it (and says so), instead of vanishing
+	var lost := Button.new()
+	lost.set_script(WordScript)
+	lost.text = "NOWHERE"
+	lost.add_theme_color_override("font_color", Color(0.72, 0.72, 0.76, 1))
+	add_child(lost)
+	await get_tree().process_frame
+	chk(not lost.has_picture(), "a word the sidecar does not list has no picture")
+	chk(lost.get_theme_color("font_color").a > 0.9, "... and keeps its own font colour, so it still shows (a menu never goes blank)")
+	lost.free()
 
 
 # THE LIVE HALL (owner round 48g): built from the game's own pieces, in the dark, alive, and it never touches the player's state.
