@@ -193,14 +193,24 @@ func _test_descent_core() -> void:
 	check(WorldState.is_balcony_roped("2603", 1), "rope_balcony marks it roped")
 	check(not WorldState.is_balcony_roped("2603", 0), "only the roped slot is roped")
 
-	# Slip chance follows stamina bands.
+	# Slip chance follows WHERE the climb's cost comes out of (round 54c): above the reserve = safe; out of the reserve but payable = moderate; not payable in full = high.
 	var maxs = WorldState.get_max_stamina()
-	WorldState.stamina = maxs * 0.8
+	var line: float = WorldState.get_reserve_line()
+	var climb: float = WorldState.BALCONY_STAMINA_COST
+	WorldState.stamina = maxs
 	check(WorldState.balcony_slip_chance() == 0.0, "rested = safe climb")
-	WorldState.stamina = maxs * 0.45
+	WorldState.stamina = line + climb
+	check(WorldState.balcony_slip_chance() == 0.0, "a climb that leaves the bar ON the line is still safe (%.0f)" % WorldState.stamina)
+	WorldState.stamina = line + climb - 0.5
 	check(absf(WorldState.balcony_slip_chance() - WorldState.BALCONY_SLIP_CHANCE_MODERATE) < 0.001,
-		"mid stamina = moderate slip chance")
-	WorldState.stamina = maxs * 0.1
+		"a climb that dips into the reserve = moderate slip chance")
+	WorldState.stamina = climb + 1.0
+	check(absf(WorldState.balcony_slip_chance() - WorldState.BALCONY_SLIP_CHANCE_MODERATE) < 0.001,
+		"…all the way down to the last point it can pay (the climb + the sliver)")
+	WorldState.stamina = climb
+	check(absf(WorldState.balcony_slip_chance() - WorldState.BALCONY_SLIP_CHANCE_HIGH) < 0.001,
+		"a bar that cannot pay the climb in full = high slip chance")
+	WorldState.stamina = 3.0
 	check(absf(WorldState.balcony_slip_chance() - WorldState.BALCONY_SLIP_CHANCE_HIGH) < 0.001,
 		"low stamina = high slip chance")
 

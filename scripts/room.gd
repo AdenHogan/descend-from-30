@@ -2285,7 +2285,7 @@ var _tut_curiosity_said: bool = false
 
 func _tut_can_start_wake(player: Node) -> bool:
 	# Never start the scene over something else that owns the player (a search panel, the pack, a listen, a stance swap).
-	return not (player.is_cutscene or player.is_dead or player.is_dying or player.is_listening or player.is_switching_mode \
+	return not (player.is_cutscene or player.is_dead or player.is_dying or player.is_listening or player.is_switching_mode or player.is_exhausted \
 		or WorldState.loot_open or str(player.pack_phase) != "" or get_tree().paused)
 
 

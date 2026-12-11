@@ -14,10 +14,12 @@ upgrades stack on top and nothing is ever written directly into a stat.
 
 | id | Name (owner-set: Joe, Vivianne, Alex, Amina) | Identity | Strengths | Weakness |
 |---|---|---|---|---|
-| `blond_man` | Joe (the Tenant) | Steady all-rounder | **Two shoves from a full bar, where everyone else gets one** (`push_charges` +1, on every floor from 30 — round 49r); melee −15% stamina | none — the baseline |
-| `blond_woman` | Vivianne (the Neighbour) | Endurance + quiet | Sprint drain −20%; stamina regen +15%; 15% quieter | Sprints 12% slower |
-| `bald_man` | Alex (the Super) | Knows the building by sound | Hears the **EXACT** enemy count at doors + down the stairwell; listens 25% faster; melee −10% stamina | Unlucky: ~20% more enemies per floor |
-| `dark_woman` | Amina (the Nurse) | Lucky hands, shaky aim | Scavenge spots hold something +8% more often; rare finds likelier, junk rarer | −15% gun hit chance |
+| `blond_man` | Joe (the Tenant) | Steady all-rounder | **Shoves cost 12 points, where everyone else pays 16** (`push_cost` ×0.75: eight from a full bar, and the one emergency shove still leaves him 8 — round 54c); melee −15% stamina | none — the baseline |
+| `blond_woman` | Vivianne (the Neighbour) | Endurance + quiet | Sprint drain −20% (2.4 a second); a **36-point reserve** (`reserve_line` +16: two emergency shoves); 15% quieter | Sprints 12% slower |
+| `bald_man` | Alex (the Super) | Knows the building by sound | Hears the **EXACT** enemy count at doors + down the stairwell; listens 25% faster; melee −30% stamina | Unlucky: ~20% more enemies per floor; shoves cost 18 (about 12% more) |
+| `dark_woman` | Amina (the Nurse) | Lucky hands, shaky aim | **Running costs a third less** (2 a second); scavenge spots hold something +8% more often; rare finds likelier, junk rarer | −15% gun hit chance |
+
+The stamina column (round 54c, `docs/STAMINA.md`): the bar is 100 points and only rest and items refill it; the bottom 20 is the reserve; a shove is 16, a swing 7 / 10 / 13 by weapon, a run 3 a second and a combat-pace walk 1 a second. Every number above is one multiplier or addition in the stat fold; nothing is written into the character.
 
 **Stories (owner round 37):** each character also opens their run on their own cue and carries a personal quest — Joe is
 always the tutorial character; Alex hears a scream and finds Mr Hale on 29; Vivianne chases her black cat; Amina is hungry
@@ -26,13 +28,12 @@ and locked out. See docs/CHARACTER_STORIES.md.
 ## The owner's brief → what was built
 
 - **White male (blond_man)** — "all-rounder, two more pushes from the stamina bar, less melee
-  drain" → built as asked. His push edge was a ×0.70 push cost (3 pushes into 5); since owner rounds 49q / 49r a shove needs a FULL bar and wipes it, on every floor (docs/STEALTH_SPACES.md §8), so his edge is the second charge — two shoves from a full bar — and the cost multiplier is gone. The Brawler perk gives another character that second charge.
+  drain" → built as asked. His push edge was a ×0.70 push cost (3 pushes into 5); in rounds 49q-49r a shove took a FULL bar, so his edge was a second charge; **since round 54c stamina is a 100-point resource** (`docs/STAMINA.md`) and the edge is back to a cheaper shove: 12 points where the rest pay 16 (`push_cost` ×0.75), so eight from a full bar and still just one emergency shove out of the reserve (it leaves him 8).
 - **White female (blond_woman)** — "slightly less stamina drain, slower run speed" → built as
-  asked (sprint drain + regen), plus **quieter movement** (Claude's addition, to give her a
-  distinct stealth identity: slow-but-enduring-and-quiet). Only the SPRINT is slower, not walking.
+  asked (sprint drain), plus **quieter movement** (Claude's addition, to give her a
+  distinct stealth identity: slow-but-enduring-and-quiet). Only the SPRINT is slower, not walking. Her old +15% regen is gone with the regen itself (round 54c): the owner's brief for the new system gave her **a higher reserve line** instead (36 points, "enough for two emergency pushes").
 - **Black male (bald_man)** — "improved hearing: exact enemy counts in apartments / downstairs;
-  less melee drain; more enemy spawns (less luck)" → built. His melee perk is smaller (−10%) than
-  the Tenant's (−15%) so the two don't overlap. Exact hearing re-voices the (already truthful)
+  less melee drain; more enemy spawns (less luck)" → built. **Round 54c:** the owner asked for "less push but more weapon swings": his swings cost 30% less (the biggest melee cut) and his shoves cost 18 points (×1.125), the dearest. Exact hearing re-voices the (already truthful)
   listen report as a number; a BREACH room keeps its "something big" read, since its count is a
   stand-in. Extra enemies: counts are small ints, so ×1.2 uses **seeded fractional rounding**
   (2 × 1.2 = 2.4 → 3 on 40% of floors) — deterministic per (floor, run), so the spawner, a
@@ -40,13 +41,13 @@ and locked out. See docs/CHARACTER_STORIES.md.
 - **Indian female (dark_woman)** — "more desirable items (luck), more missed gun shots" → built.
   Luck reweights each scavenge pool by item `rarity` (1 rare … 4 junk) via
   `LUCK_RARITY_WEIGHT` {1: ×1.6, 2: ×1.2, 3: ×1.0, 4: ×0.55}; pool contents only, so draws stay
-  seeded/deterministic. Plus the existing `scavenge_bonus` (+8% find rate).
+  seeded/deterministic. Plus the existing `scavenge_bonus` (+8% find rate). **Round 54c:** the owner also asked for "only 1 point reduction for run": running costs a third less (2 a second against everyone's 3).
 
 ## New stats added for this (all via the fold)
 
-`melee_cost`, `sprint_speed`, `enemy_count` (mult) and `loot_luck` (add) (`push_cost` was one until round 49r: the shove's cost is now the bar over `push_charges`) — getters
+`melee_cost`, `sprint_speed`, `enemy_count` (mult) and `loot_luck` (add), and since round 54c `push_cost` (mult, the shove's points: 16 × it), `reserve_line` (add, points) and the upgrades-only `walk_cost`, `ice_potency`, `collapse_time` — getters
 `get_melee_cost_mult` / `get_sprint_speed_mult` / `get_enemy_count_mult`
-/ `get_loot_luck`. They're also usable by future UPGRADES (e.g. a "Lucky" boon = `loot_luck`).
+/ `get_loot_luck` / `push_cost()` / `get_reserve_line()`. They're also usable by future UPGRADES (e.g. a "Lucky" boon = `loot_luck`). (`push_charges` and `get_push_charges` were retired in round 54c.)
 
 ## Testing note
 

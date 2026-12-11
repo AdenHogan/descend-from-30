@@ -533,7 +533,7 @@ func _process(delta: float) -> void:
 		# could fight a zombie while the barricade kept tearing itself down).
 		var player = get_tree().get_first_node_in_group("player")
 		if player != null and (player.is_attacking or player.is_pushing
-				or player.is_switching_mode or player.is_listening):
+				or player.is_switching_mode or player.is_listening or player.is_exhausted):
 			_pause_barricade_removal()
 			HUD.show_feedback("Barricade removal interrupted.")
 			return
@@ -732,7 +732,7 @@ func _tick_force(delta: float) -> bool:
 	# body_exited) cancels — a force is a committed heave, no partial progress.
 	var player = get_tree().get_first_node_in_group("player")
 	if player != null and (player.is_attacking or player.is_pushing
-			or player.is_switching_mode or player.is_listening):
+			or player.is_switching_mode or player.is_listening or player.is_exhausted):
 		_cancel_force()
 		HUD.show_feedback("Forcing interrupted.")
 		return false

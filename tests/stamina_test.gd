@@ -1,15 +1,14 @@
 extends Node
 
-# What moving costs in stamina (owner round 49d: "stamina is no longer a thing to be overly concerned about… bump degeneration for running by
-# 20%… moving in combat should also hit stamina, but it needs to be a gradual reduction considering that it is a faster movement pace").
-#   • sprinting drains STAMINA_SPRINT_DRAIN a second — 20 % more than the old 12;
-#   • walking at the COMBAT pace drains STAMINA_COMBAT_WALK_DRAIN a second — gradual (about a fifth of a sprint) — and nothing comes back while it does;
-#   • the slow scavenge walk, a crouch and god mode cost nothing (and the first two recover);
-#   • every rate runs through the character's / the upgrades' sprint-drain multiplier, so the check reads it (a random cast deals any of the four).
-# And the SHOVE (owner round 49q: "why hide when you can just push? push should come at a cost"; round 49r: "it needs to be baked in from go otherwise players will feel a bait and switch"):
-# on EVERY floor - 30, the tutorial and the descent alike, whatever the descent ramp says - a shove needs a FULL bar (a character with two charges: half a bar), wipes it out (or half),
-# and the bar then waits a long beat before it fills again - a bar that has refilled to 99 % does not shove. Joe (the Tenant) has two charges, the Brawler perk gives another
-# character two; everyone else one.
+# STAMINA IS A RESOURCE (owner round 54c; docs/STAMINA.md): spent by running, walking at the combat pace, swinging, shoving and the dive roll; refilled ONLY by rest, items and - in the
+# SCAVENGE stance, in the reserve at the bottom of the bar - the reserve refill. Run it to ZERO and the character COLLAPSES. This suite pins:
+#   • the table of numbers (scripts/stamina_rules.gd) and each of the four characters' own (push / swing / run / reserve);
+#   • what moving costs (a combat walk, a run), what is free (the scavenge walk, a crouch, god mode), and that nothing comes back above the line;
+#   • the reserve refill: scavenge stance only, from the first frame, up to the line and no further;
+#   • the SLIVER: a swing, a shove or a roll needs its cost + 1 and can never be what empties the bar (an emergency shove from a full reserve leaves 4 / 8 / 2 / 4);
+#   • the COLLAPSE: zero by moving = down for the collapse time, no movement, no shove, no stance change, the things can still hurt; up in the scavenge stance with what refilled;
+#   • the bar always holds the reserve and one shove; a max-stamina perk hands over the points it adds; dropping a load no longer refills the bar; an Ice Pack is 25 and is not burned at a full bar.
+# Every character has its own numbers, so a live-player check reads the getters (a random cast deals any of the four); the table checks deal each of the four on purpose.
 # Run: godot --headless res://tests/stamina_test.tscn
 
 var failures: int = 0
@@ -27,18 +26,19 @@ func check(cond: bool, label: String) -> void:
 func _ready() -> void:
 	print("=== stamina test ===")
 	await _setup()
-	_test_numbers()
-	await _test_sprint_cost()
-	await _test_combat_walk()
+	_test_table()
+	_test_characters()
+	await _test_costs()
 	await _test_free_movement()
-	await _test_empty_bar()
-	await _test_sprint_floor()
-	await _test_push_every_floor()
-	await _test_push_charges()
+	await _test_refill()
+	await _test_sliver_and_shoves()
+	await _test_collapse()
+	await _test_bar_and_items()
 	WorldState.dev_ramp_override = -1
 	Input.action_release("move_right")
 	Input.action_release("sprint")
 	p.queue_free()
+	await get_tree().process_frame
 	WorldState.god_mode = false
 	WorldState.is_scavenge_mode = false
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
@@ -66,137 +66,16 @@ func _run(sec: float) -> float:
 	return t
 
 
-## Start a fresh measurement: this much stamina, no recovery delay pending, back at the start of the corridor.
+## Start a fresh measurement: this much stamina, on their feet, back at the start of the corridor.
 func _reset(stam: float) -> void:
+	p.is_exhausted = false
+	p.exhaust_timer = 0.0
+	p.is_pushing = false
+	p.push_timer = 0.0
+	p.is_attacking = false
 	WorldState.stamina = stam
-	p.stamina_recovery_timer = 0.0
 	p.global_position = Vector2(300, 386)
 	p.velocity = Vector2.ZERO
-
-
-func _test_numbers() -> void:
-	print("[the numbers]")
-	var P = load("res://scripts/player.gd")
-	check(is_equal_approx(P.STAMINA_SPRINT_DRAIN, 12.0 * 1.2), "a sprint costs 20 %% more than the old 12 a second (%.1f)" % P.STAMINA_SPRINT_DRAIN)
-	check(P.STAMINA_COMBAT_WALK_DRAIN > 0.0 and P.STAMINA_COMBAT_WALK_DRAIN * 3.0 < P.STAMINA_SPRINT_DRAIN, "walking in combat costs something, but gradually — under a third of a sprint (%.1f)" % P.STAMINA_COMBAT_WALK_DRAIN)
-
-
-func _test_sprint_cost() -> void:
-	print("[sprinting]")
-	var mult: float = WorldState.get_sprint_drain_mult()
-	_reset(WorldState.get_max_stamina())
-	Input.action_press("move_right")
-	Input.action_press("sprint")
-	var s0: float = WorldState.stamina
-	var t: float = await _run(1.0)
-	var rate: float = (s0 - WorldState.stamina) / t
-	Input.action_release("sprint")
-	Input.action_release("move_right")
-	check(p.velocity.x > 200.0 or WorldState.stamina < s0, "it really sprinted")
-	check(absf(rate - 14.4 * mult) <= 14.4 * mult * 0.08, "a sprint drains %.1f a second (expected %.1f with this character's multiplier %.2f)" % [rate, 14.4 * mult, mult])
-
-
-func _test_combat_walk() -> void:
-	print("[walking at the combat pace]")
-	var mult: float = WorldState.get_sprint_drain_mult()
-	WorldState.is_scavenge_mode = false
-	p.is_crouching = false
-	_reset(WorldState.get_max_stamina())
-	Input.action_press("move_right")
-	var s0: float = WorldState.stamina
-	var t: float = await _run(2.0)
-	var rate: float = (s0 - WorldState.stamina) / t
-	var moved: float = p.global_position.x - 300.0
-	Input.action_release("move_right")
-	check(moved > 150.0, "it walked at the combat pace (%.0f px in %.1f s)" % [moved, t])
-	check(absf(rate - 3.0 * mult) <= 3.0 * mult * 0.10, "combat walking drains %.2f a second (expected %.2f)" % [rate, 3.0 * mult])
-	check(rate * 3.0 < 14.4 * mult, "…gradually: well under a third of a sprint")
-	# nothing comes back while it keeps walking: the bar only ever goes down
-	_reset(50.0)
-	Input.action_press("move_right")
-	var lowest_ok := true
-	var prev: float = WorldState.stamina
-	var elapsed := 0.0
-	while elapsed < 2.0:
-		await get_tree().physics_frame
-		elapsed += get_physics_process_delta_time()
-		if WorldState.stamina > prev + 0.001:
-			lowest_ok = false
-		prev = WorldState.stamina
-	Input.action_release("move_right")
-	check(lowest_ok and WorldState.stamina < 50.0, "no stamina comes back while it walks in combat mode (50 → %.1f)" % WorldState.stamina)
-
-
-func _test_free_movement() -> void:
-	print("[the slow walk, a crouch and god mode cost nothing]")
-	# scavenge walking recovers
-	WorldState.is_scavenge_mode = true
-	p.is_crouching = false
-	_reset(50.0)
-	Input.action_press("move_right")
-	await _run(2.5)
-	Input.action_release("move_right")
-	check(WorldState.stamina > 55.0, "walking in scavenge mode costs nothing and the bar recovers (50 → %.1f)" % WorldState.stamina)
-	# a crouch walk in combat mode recovers too
-	WorldState.is_scavenge_mode = false
-	p.is_crouching = true
-	_reset(50.0)
-	Input.action_press("move_right")
-	await _run(2.5)
-	Input.action_release("move_right")
-	check(WorldState.stamina > 55.0, "crouch-walking in combat mode costs nothing (50 → %.1f)" % WorldState.stamina)
-	p.is_crouching = false
-	# god mode drains nothing
-	WorldState.god_mode = true
-	_reset(60.0)
-	Input.action_press("move_right")
-	await _run(1.5)
-	Input.action_press("sprint")
-	await _run(1.0)
-	Input.action_release("sprint")
-	Input.action_release("move_right")
-	check(WorldState.stamina >= 59.9, "god mode: walking and sprinting in combat mode drain nothing (%.1f)" % WorldState.stamina)
-	WorldState.god_mode = false
-	# standing still in combat mode recovers
-	_reset(50.0)
-	await _run(2.5)
-	check(WorldState.stamina > 55.0, "standing still in combat mode recovers (50 → %.1f)" % WorldState.stamina)
-
-
-func _test_empty_bar() -> void:
-	print("[an empty bar]")
-	WorldState.is_scavenge_mode = false
-	_reset(0.0)
-	Input.action_press("move_right")
-	await _run(2.0)
-	check(WorldState.stamina <= 0.001, "walking on in combat mode keeps it at nothing — it does not creep back (%.2f)" % WorldState.stamina)
-	check(p.global_position.x - 300.0 > 150.0, "…and it is no slower: the cost is the bar, not the pace")
-	Input.action_release("move_right")
-	await _run(2.2)
-	check(WorldState.stamina > 3.0, "stop, and it recovers (%.1f)" % WorldState.stamina)
-
-
-func _test_sprint_floor() -> void:
-	print("[the sprint's re-engage floor is where it was: 2.4]")
-	var P = load("res://scripts/player.gd")
-	check(is_equal_approx(P.STAMINA_SPRINT_MIN, 12.0 * 0.2), "unchanged from the old 12 x 0.2 (%.2f)" % P.STAMINA_SPRINT_MIN)
-	WorldState.is_scavenge_mode = false
-	_reset(2.0)
-	Input.action_press("move_right")
-	Input.action_press("sprint")
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	var low: bool = p.is_running
-	Input.action_release("sprint")
-	await get_tree().physics_frame
-	_reset(4.0)
-	Input.action_press("sprint")
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	var ok: bool = p.is_running
-	Input.action_release("sprint")
-	Input.action_release("move_right")
-	check(not low and ok, "below 2.4 a sprint will not start; above it, it does (low %s, ok %s)" % [str(low), str(ok)])
 
 
 ## Deal a playthrough whose first run is `cid` (the cast is a seeded draw), with no upgrades.
@@ -205,16 +84,187 @@ func _play_as(cid: String) -> void:
 	WorldState.god_mode = false
 	WorldState.is_scavenge_mode = false
 	WorldState.active_upgrades.clear()
+	WorldState.permanent_perks.clear()                      # (the sandbox profile may keep perks from another suite: exact numbers need a bare character)
+	WorldState.quest_upgrades.clear()
 	for sd in range(1, 5000):
 		WorldState.master_seed = sd
 		if WorldState.run_character(1) == cid:
 			break
 	WorldState.current_run = 1
 	WorldState.stamina = WorldState.get_max_stamina()
-	p.global_position = Vector2(300, 386)
-	p.stamina_recovery_timer = 0.0
-	p.is_pushing = false
-	p.push_timer = 0.0
+	_reset(WorldState.stamina)
+
+
+func _near(a: float, b: float, tol: float = 0.02) -> bool:
+	return absf(a - b) <= tol
+
+
+func _test_table() -> void:
+	print("[the table of numbers]")
+	var R = StaminaRules
+	check(R.BAR == 100.0 and R.RESERVE_LINE == 20.0 and R.PUSH_COST == 16.0 and R.SLIVER == 1.0, "a bar of 100, a reserve of 20, a shove of 16, a sliver of 1")
+	check(is_equal_approx(5.0 * R.PUSH_COST + R.RESERVE_LINE, R.BAR), "five shoves above the reserve and one out of it: 5 x 16 + 20 = 100")
+	check(R.swing_base("knife") == 7.0 and R.swing_base("sword") == 10.0 and R.swing_base("bat") == 13.0, "a swing is 7 / 10 / 13 (knife / sword / bat)")
+	check(R.swing_base("bat") < R.PUSH_COST and R.swing_base("knife") < R.swing_base("sword") and R.swing_base("sword") < R.swing_base("bat"), "every swing is under a shove, and a bigger weapon costs more")
+	check(R.WALK_DRAIN == 1.0 and R.RUN_DRAIN == 3.0 and R.REFILL_RATE == 4.0 and R.COLLAPSE_TIME == 3.0, "walk 1, run 3, refill 4, collapse 3 s")
+	check(is_equal_approx(R.RUN_DRAIN / 300.0 / (R.WALK_DRAIN / 150.0), 1.5), "per distance a run costs half as much again as a combat walk (300 px/s against 150)")
+	check(R.COLLAPSE_TIME * R.REFILL_RATE < R.RESERVE_LINE, "a collapse refills about 12, under the line: they get up still inside the reserve")
+	# the pure rules can FAIL
+	check(R.can_pay(10.0, 9.0) and not R.can_pay(10.0, 10.0) and not R.can_pay(10.0, 9.5) and R.can_pay(10.0, 9.0 - 0.00001), "a payment needs its cost + a sliver: 10 pays 9, not 9.5, not 10")
+	check(is_equal_approx(R.pay(10.0, 9.0), 1.0) and R.pay(3.0, 9.0) == 0.0, "paying leaves the sliver (and never goes under zero)")
+	check(R.in_reserve(20.0, 20.0) and R.in_reserve(3.0, 20.0) and not R.in_reserve(20.5, 20.0), "the line itself is in the reserve")
+	check(R.can_pay_above_reserve(40.0, 16.0, 20.0) and R.can_pay_above_reserve(36.0, 16.0, 20.0) and not R.can_pay_above_reserve(35.9, 16.0, 20.0) and not R.can_pay_above_reserve(20.0, 16.0, 20.0),
+		"optional work is payable only from ABOVE the reserve (36 pays 16 and lands on the line; 35.9 does not)")
+	check(R.refill(5.0, 20.0, 4.0, 1.0) == 9.0 and R.refill(19.0, 20.0, 4.0, 1.0) == 20.0 and R.refill(20.0, 20.0, 4.0, 1.0) == 20.0 and R.refill(60.0, 20.0, 4.0, 1.0) == 60.0,
+		"the refill climbs to the line, stops on it, and does nothing above it")
+	check(R.drain(5.0, 3.0, 1.0) == 2.0 and R.drain(1.0, 3.0, 1.0) == 0.0, "a drain never goes under zero")
+	check(R.is_collapse(0.0) and not R.is_collapse(0.01), "only an empty bar is a collapse")
+	check(R.payments(100.0, 16.0) == 6 and R.payments(20.0, 16.0) == 1 and R.payments(17.0, 16.0) == 1 and R.payments(16.9, 16.0) == 0, "payments counts the shoves a bar holds with the sliver rule (100 holds six)")
+
+
+func _test_characters() -> void:
+	print("[the four characters' numbers]")
+	# cid: [push, bat swing, run, reserve line, shoves out of a full reserve, what is left after them, shoves in a full bar]
+	var rows := {
+		"blond_man": [12.0, 13.0 * 0.85, 3.0, 20.0, 1, 8.0, 8],
+		"blond_woman": [16.0, 13.0, 2.4, 36.0, 2, 4.0, 6],
+		"bald_man": [18.0, 13.0 * 0.70, 3.0, 20.0, 1, 2.0, 5],
+		"dark_woman": [16.0, 13.0, 2.0, 20.0, 1, 4.0, 6],
+	}
+	for cid in rows.keys():
+		_play_as(cid)
+		var r: Array = rows[cid]
+		var line: float = WorldState.get_reserve_line()
+		var push: float = WorldState.push_cost()
+		var n: int = StaminaRules.payments(line, push)
+		var left: float = line - float(n) * push
+		check(WorldState.current_character() == cid, "(setup) dealt %s" % cid)
+		check(_near(push, r[0]) and _near(WorldState.swing_cost("bat"), r[1]) and _near(WorldState.get_run_drain(), r[2]) and _near(line, r[3]),
+			"%s: shove %.1f, bat swing %.2f, run %.2f a second, reserve %.0f" % [cid, push, WorldState.swing_cost("bat"), WorldState.get_run_drain(), line])
+		check(n == r[4] and _near(left, r[5]), "%s: %d emergency shove%s out of a full reserve, leaving %.0f" % [cid, n, "" if n == 1 else "s", left])
+		check(StaminaRules.payments(WorldState.get_max_stamina(), push) == r[6], "%s: %d shoves in a full bar of %.0f" % [cid, StaminaRules.payments(WorldState.get_max_stamina(), push), WorldState.get_max_stamina()])
+		check(_near(WorldState.get_walk_drain(), 1.0) and _near(WorldState.get_refill_rate(), 4.0) and _near(WorldState.get_collapse_time(), 3.0) and _near(WorldState.get_ice_points(), 25.0),
+			"%s: a combat walk 1, the refill 4, a collapse 3 s, an Ice Pack 25" % cid)
+	_play_as("blond_woman")
+	check(WorldState.has_trait_flag("exact_hearing") == false and WorldState.get_stamina_regen_mult() == 1.0, "(Vivianne's old +15 % regen is gone: the refill is the same 4 a second for all)")
+	_play_as("bald_man")
+	check(WorldState.has_trait_flag("exact_hearing"), "(the Super keeps his exact hearing)")
+
+
+func _test_costs() -> void:
+	print("[what moving costs]")
+	_play_as("blond_man")
+	WorldState.active_upgrades.clear()
+	var run_rate: float = WorldState.get_run_drain()
+	var walk_rate: float = WorldState.get_walk_drain()
+	WorldState.is_scavenge_mode = false
+	p.is_crouching = false
+	_reset(WorldState.get_max_stamina())
+	Input.action_press("move_right")
+	Input.action_press("sprint")
+	var s0: float = WorldState.stamina
+	var t: float = await _run(1.0)
+	var rate: float = (s0 - WorldState.stamina) / t
+	Input.action_release("sprint")
+	Input.action_release("move_right")
+	check(p.velocity.x > 200.0 or WorldState.stamina < s0, "it really ran")
+	check(absf(rate - run_rate) <= run_rate * 0.08, "a run drains %.2f a second (expected %.2f)" % [rate, run_rate])
+	# a walk at the combat pace
+	_reset(WorldState.get_max_stamina())
+	Input.action_press("move_right")
+	s0 = WorldState.stamina
+	t = await _run(2.0)
+	rate = (s0 - WorldState.stamina) / t
+	var moved: float = p.global_position.x - 300.0
+	Input.action_release("move_right")
+	check(moved > 150.0, "it walked at the combat pace (%.0f px in %.1f s)" % [moved, t])
+	check(absf(rate - walk_rate) <= walk_rate * 0.10, "a combat walk drains %.2f a second (expected %.2f)" % [rate, walk_rate])
+	# nothing comes back while it walks, even in the reserve
+	_reset(15.0)
+	Input.action_press("move_right")
+	var prev: float = WorldState.stamina
+	var never_up := true
+	var elapsed := 0.0
+	while elapsed < 1.5:
+		await get_tree().physics_frame
+		elapsed += get_physics_process_delta_time()
+		if WorldState.stamina > prev + 0.001:
+			never_up = false
+		prev = WorldState.stamina
+	Input.action_release("move_right")
+	check(never_up and WorldState.stamina < 15.0, "no stamina comes back while it walks in combat mode (15 → %.2f)" % WorldState.stamina)
+
+
+func _test_free_movement() -> void:
+	print("[the slow walk, a crouch, a stand and god mode cost nothing - and nothing refills above the line]")
+	var line: float = WorldState.get_reserve_line()
+	WorldState.is_scavenge_mode = true
+	p.is_crouching = false
+	_reset(60.0)
+	Input.action_press("move_right")
+	await _run(2.0)
+	Input.action_release("move_right")
+	check(absf(WorldState.stamina - 60.0) < 0.001, "walking in scavenge mode above the line costs nothing and refills nothing (60 → %.3f)" % WorldState.stamina)
+	WorldState.is_scavenge_mode = false
+	p.is_crouching = true
+	_reset(60.0)
+	Input.action_press("move_right")
+	await _run(2.0)
+	Input.action_release("move_right")
+	check(absf(WorldState.stamina - 60.0) < 0.001, "crouch-walking in combat mode costs nothing (60 → %.3f)" % WorldState.stamina)
+	_reset(60.0)
+	await _run(2.0)
+	check(absf(WorldState.stamina - 60.0) < 0.001, "standing still in combat mode above the line changes nothing (60 → %.3f)" % WorldState.stamina)
+	p.is_crouching = false
+	# ... and a stand in COMBAT mode inside the reserve refills nothing either: the refill is a scavenge-stance thing
+	_reset(line - 8.0)
+	await _run(2.0)
+	check(absf(WorldState.stamina - (line - 8.0)) < 0.001, "standing in combat mode inside the reserve refills NOTHING (%.2f → %.3f)" % [line - 8.0, WorldState.stamina])
+	WorldState.god_mode = true
+	_reset(60.0)
+	Input.action_press("move_right")
+	await _run(1.5)
+	Input.action_press("sprint")
+	await _run(1.0)
+	Input.action_release("sprint")
+	Input.action_release("move_right")
+	check(WorldState.stamina >= 59.99 and not p.is_exhausted, "god mode: walking and running in combat mode drain nothing (%.1f)" % WorldState.stamina)
+	_reset(0.0)
+	Input.action_press("move_right")
+	await _run(0.5)
+	Input.action_release("move_right")
+	check(not p.is_exhausted, "god mode: not even an empty bar collapses")
+	WorldState.god_mode = false
+
+
+func _test_refill() -> void:
+	print("[the reserve refill: scavenge stance, inside the reserve, from the first frame, to the line and no further]")
+	var line: float = WorldState.get_reserve_line()
+	var rate: float = WorldState.get_refill_rate()
+	WorldState.is_scavenge_mode = true
+	p.is_crouching = false
+	_reset(3.0)
+	var t: float = await _run(0.5)
+	check(WorldState.stamina > 3.0 + rate * t * 0.7, "it starts at once - no pause (3 → %.2f in %.2f s)" % [WorldState.stamina, t])
+	t += await _run(1.0)
+	check(absf((WorldState.stamina - 3.0) - rate * t) <= rate * t * 0.1, "…at %.1f a second (3 → %.2f in %.2f s)" % [rate, WorldState.stamina, t])
+	_reset(line - 2.0)
+	await _run(2.0)
+	check(absf(WorldState.stamina - line) < 0.001, "…and stops ON the line (%.3f of %.0f)" % [WorldState.stamina, line])
+	_reset(line + 5.0)
+	await _run(2.0)
+	check(absf(WorldState.stamina - (line + 5.0)) < 0.001, "…and does nothing above it: stamina above the line only comes from rest and items (%.3f)" % WorldState.stamina)
+	# walking in the scavenge stance refills too (the slow walk is free), a collapse-free way to recover on the move
+	_reset(2.0)
+	Input.action_press("move_right")
+	await _run(1.5)
+	Input.action_release("move_right")
+	check(WorldState.stamina > 2.0 + rate * 1.5 * 0.7 and p.global_position.x > 330.0, "walking in scavenge mode inside the reserve refills as it goes (2 → %.2f)" % WorldState.stamina)
+	# the refill rate is the regen stat: a perk that says +25 % speeds it up
+	WorldState.active_upgrades = ["U_regen_s"]
+	check(is_equal_approx(WorldState.get_refill_rate(), StaminaRules.REFILL_RATE * 1.25), "Quick Recovery speeds the refill up (%.2f a second)" % WorldState.get_refill_rate())
+	WorldState.active_upgrades.clear()
+	WorldState.is_scavenge_mode = false
 
 
 func _shove() -> void:
@@ -223,103 +273,259 @@ func _shove() -> void:
 	p._do_push()
 
 
-## The shove is ONE rule: the same on floor 30 (the tutorial's floor), floor 29, the ramp's middle and the deep floors, and whatever the ramp is forced to.
-func _test_push_every_floor() -> void:
-	print("[a shove needs a FULL bar, wipes it, and the bar waits - on every floor]")
-	_play_as("blond_woman")                                  # (one charge: not the Tenant, no perk)
-	check(WorldState.get_push_charges() == 1, "(setup) one charge (%d)" % WorldState.get_push_charges())
-	var bar: float = WorldState.get_max_stamina()
-	check(is_equal_approx(WorldState.push_cost(), bar) and WorldState.push_min_stamina() > bar - 0.01 and WorldState.push_min_stamina() < bar, "a shove costs the whole bar (%.1f of %.1f) and needs all of it" % [WorldState.push_cost(), bar])
-	# the same on every floor, and the ramp - forced either way - changes nothing
+func _test_sliver_and_shoves() -> void:
+	print("[the sliver: nothing but running out of breath empties the bar]")
+	_play_as("dark_woman")
+	var push: float = WorldState.push_cost()
+	WorldState.current_floor = 20
+	WorldState.stamina = push
+	_shove()
+	check(WorldState.stamina == push and not p.is_pushing, "a bar holding exactly a shove's price will not shove (%.2f)" % WorldState.stamina)
+	WorldState.stamina = push + 0.99
+	_shove()
+	check(WorldState.stamina == push + 0.99, "…nor one a hair short of cost + 1 (%.2f)" % WorldState.stamina)
+	WorldState.stamina = push + 1.0
+	_shove()
+	check(_near(WorldState.stamina, 1.0, 0.001) and p.is_pushing, "cost + 1 shoves and leaves the sliver (%.3f)" % WorldState.stamina)
+	# the same on every floor, whatever the descent ramp says (owner rounds 49q / 49r: baked in from the first floor)
 	for ramp in [-1.0, 0.0, 1.0]:
 		WorldState.dev_ramp_override = ramp
 		for fl in [30, 29, 28, 27, 26, 25, 20, 5, 1]:
 			WorldState.current_floor = fl
-			WorldState.stamina = bar
-			p.stamina_recovery_timer = 0.0
+			WorldState.stamina = 100.0
 			_shove()
-			check(WorldState.stamina <= 0.001 and p.stamina_recovery_timer >= WorldState.PUSH_RECOVERY - 0.01,
-				"floor %d (ramp %s): a full bar goes in one shove (%.2f left) and waits %.2f s" % [fl, str(ramp), WorldState.stamina, p.stamina_recovery_timer])
-			WorldState.stamina = bar * 0.99
+			check(_near(WorldState.stamina, 100.0 - push, 0.001), "floor %d (ramp %s): a shove from a full bar costs exactly %.0f (%.2f left)" % [fl, str(ramp), push, WorldState.stamina])
+			WorldState.stamina = push + 0.5
+			var before: float = WorldState.stamina
 			_shove()
-			check(is_equal_approx(WorldState.stamina, bar * 0.99), "floor %d (ramp %s): a bar at 99 %% will not shove (%.2f)" % [fl, str(ramp), WorldState.stamina])
+			check(WorldState.stamina == before, "floor %d (ramp %s): …and nothing from a bar a shove short" % [fl, str(ramp)])
 	WorldState.dev_ramp_override = -1
-	# the first floors in particular (the tutorial's floor is 30)
-	for fl in [30, 29]:
-		WorldState.current_floor = fl
-		WorldState.stamina = 12.0
-		_shove()
-		check(WorldState.stamina == 12.0, "floor %d: a bar at 12 does NOT shove any more (the old rule let it; %.1f)" % [fl, WorldState.stamina])
-	WorldState.current_floor = 20
-	WorldState.stamina = bar
-	p.stamina_recovery_timer = 0.0
+	# the bar says why
+	WorldState.stamina = 3.0
 	_shove()
-	check(WorldState.stamina <= 0.001, "a shove from a full bar leaves nothing (%.2f)" % WorldState.stamina)
-	check(p.stamina_recovery_timer >= WorldState.PUSH_RECOVERY - 0.01, "…and stamina does not start to come back for a long beat (%.2f s, the old rest was %.1f)" % [p.stamina_recovery_timer, p.STAMINA_RECOVERY_DELAY])
-	# the beat is real: it refills only after it
-	var t0: float = WorldState.stamina
-	await _run(1.5)
-	check(WorldState.stamina <= t0 + 0.5, "…and for the first second and a half there is none (%.2f)" % WorldState.stamina)
-	# a bar that has refilled to 99 % does not shove; a full one does
-	WorldState.stamina = bar * 0.99
-	var shown_before := HUD.feedback_label.text
-	_shove()
-	check(is_equal_approx(WorldState.stamina, bar * 0.99), "a bar at 99 %% will not shove: it needs ALL of it, regenerating or not (%.2f of %.2f)" % [WorldState.stamina, bar])
-	check(HUD.feedback_label.text == "I need my wind back to shove.", "…and says why ('%s')" % HUD.feedback_label.text)
-	WorldState.stamina = 5.0
-	_shove()
-	check(HUD.feedback_label.text == "Too exhausted to push.", "…a spent bar says it is spent ('%s')" % HUD.feedback_label.text)
-	WorldState.stamina = bar
-	_shove()
-	check(WorldState.stamina <= 0.001, "…and a full bar shoves again")
-	# a quick second shove is not doubled: the bar itself is the limit
-	WorldState.stamina = bar
-	p.is_pushing = false
-	p._do_push()
-	check(WorldState.stamina <= 0.001, "(a quick second shove from a full bar takes the bar, not a doubled bar)")
+	check(HUD.feedback_label.text == "I need my wind back to shove.", "a refused shove says why ('%s')" % HUD.feedback_label.text)
 	# god mode pays nothing
 	WorldState.god_mode = true
 	WorldState.stamina = 3.0
-	HUD.feedback_label.text = ""
 	_shove()
-	check(WorldState.stamina == 3.0 and not HUD.feedback_label.text.begins_with("Too exhausted"), "god mode shoves from anything, for nothing")
+	check(WorldState.stamina == 3.0 and p.is_pushing, "god mode shoves from anything, for nothing")
 	WorldState.god_mode = false
-
-
-## Two charges (Joe; the Brawler perk for anyone): two shoves from a full bar, none from half of one.
-func _test_push_charges() -> void:
-	print("[two charges: Joe, and the Brawler perk]")
-	_play_as("blond_man")
-	WorldState.current_floor = 30                            # (the tutorial's floor: Joe's two shoves are there from the first step)
-	var bar: float = WorldState.get_max_stamina()
-	check(WorldState.get_push_charges() == 2, "Joe (the Tenant) has two shoves in a full bar")
-	check(is_equal_approx(WorldState.push_cost(), bar * 0.5), "…each half the bar (%.1f)" % WorldState.push_cost())
-	WorldState.stamina = bar
-	_shove()
-	check(absf(WorldState.stamina - bar * 0.5) < 0.01, "the first takes half (%.1f left)" % WorldState.stamina)
-	_shove()
-	check(WorldState.stamina <= 0.001, "…the second takes the rest, with no refill between")
-	_shove()
-	check(WorldState.stamina <= 0.001, "…and there is no third")
-	WorldState.stamina = bar * 0.49
-	var before: float = WorldState.stamina
-	_shove()
-	check(is_equal_approx(WorldState.stamina, before), "less than half a bar will not shove (%.1f)" % WorldState.stamina)
-	WorldState.stamina = bar * 0.5
-	_shove()
-	check(WorldState.stamina <= 0.5, "…half a bar will")
-	# another character, one charge — and the Brawler perk makes it two
+	# the emergency shove, character by character: out of a FULL reserve, as many as the line holds, never to zero
+	for cid in ["blond_man", "blond_woman", "bald_man", "dark_woman"]:
+		_play_as(cid)
+		WorldState.current_floor = 20
+		var line: float = WorldState.get_reserve_line()
+		WorldState.stamina = line
+		var done := 0
+		while done < 4:
+			var b: float = WorldState.stamina
+			_shove()
+			if WorldState.stamina == b:
+				break
+			done += 1
+			check(WorldState.stamina >= 1.0 - 0.001, "%s: shove %d out of the reserve leaves %.1f - never zero" % [cid, done, WorldState.stamina])
+		check(done == StaminaRules.payments(line, WorldState.push_cost()), "%s: %d emergency shove%s from a full reserve of %.0f" % [cid, done, "" if done == 1 else "s", line])
+	# a swing: paid in points, needs its cost + 1, leaves at least the sliver
 	_play_as("dark_woman")
-	WorldState.current_floor = 29
-	check(WorldState.get_push_charges() == 1, "everyone else has one")
-	WorldState.active_upgrades = ["B_brawler"]
-	check(WorldState.get_push_charges() == 2, "…the Brawler perk gives them a second")
-	bar = WorldState.get_max_stamina()
-	WorldState.stamina = bar
-	_shove()
-	check(absf(WorldState.stamina - bar * 0.5) < 0.01, "…and a shove then takes half the bar (%.1f left)" % WorldState.stamina)
-	WorldState.active_upgrades.clear()
+	WorldState.inventory.clear()
+	WorldState.add_to_inventory("002")
+	var inst = WorldState.get_instance_at(0)
+	var wtype: String = p._get_weapon_type(inst.get_data())
+	var cost: float = WorldState.swing_cost(wtype) * inst.perk_mult("stamina")
+	check(cost > 0.0 and cost < WorldState.push_cost(), "(setup) a %s swing costs %.1f, under a shove (%.1f)" % [wtype, cost, WorldState.push_cost()])
+	p.is_attacking = false
+	WorldState.stamina = cost
+	p._do_melee_attack(inst, 0)
+	check(WorldState.stamina == cost and not p.is_attacking, "a bar holding exactly a swing's price will not swing (%.2f)" % WorldState.stamina)
+	WorldState.stamina = cost + 1.0
+	p._do_melee_attack(inst, 0)
+	check(_near(WorldState.stamina, 1.0, 0.001) and p.is_attacking, "cost + 1 swings and leaves the sliver (%.3f)" % WorldState.stamina)
+	p.is_attacking = false
+	p.attack_cooldown_timer = 0.0
+	WorldState.stamina = 100.0
+	p._do_melee_attack(inst, 0)
+	check(_near(100.0 - WorldState.stamina, cost, 0.001), "from a full bar a swing costs %.2f (%.2f)" % [cost, 100.0 - WorldState.stamina])
+	p.is_attacking = false
+	p.attack_cooldown_timer = 0.0
+	WorldState.inventory.clear()
+	_reset(WorldState.get_max_stamina())
+	# the dive roll costs a shove's price and needs it + the sliver
+	_play_as("dark_woman")
+	WorldState.is_scavenge_mode = false
+	Input.action_press("move_right")
+	Input.action_press("sprint")
+	WorldState.stamina = WorldState.push_cost()
+	check(not p.can_start_roll(), "a roll needs a shove's price + 1: %.1f is not enough" % WorldState.stamina)
+	WorldState.stamina = WorldState.push_cost() + 1.0
+	check(p.can_start_roll(), "…and %.1f is" % WorldState.stamina)
+	p._start_roll()
+	check(_near(WorldState.stamina, 1.0, 0.001), "the roll took a shove's price (%.2f left)" % WorldState.stamina)
+	p._end_roll()
+	Input.action_release("sprint")
+	Input.action_release("move_right")
+
+
+func _fake_answerer() -> Node2D:
+	var s := GDScript.new()
+	s.source_code = "extends Node2D\nfunc interact_ready() -> bool:\n\treturn true\nfunc interact_x() -> float:\n\treturn 300.0\n"
+	s.reload()
+	var n := Node2D.new()
+	n.set_script(s)
+	n.global_position = Vector2(300, 386)
+	return n
+
+
+func _test_collapse() -> void:
+	print("[running out of breath: the collapse]")
 	_play_as("blond_man")
-	WorldState.active_upgrades = ["B_brawler"]
-	check(WorldState.get_push_charges() == 3, "Joe with the Brawler has three: the charges add")
+	var rate: float = WorldState.get_refill_rate()
+	var down_for: float = WorldState.get_collapse_time()
+	WorldState.is_scavenge_mode = false
+	p.is_crouching = false
+	_reset(1.0)
+	var t := 0.0
+	Input.action_press("move_right")
+	Input.action_press("sprint")
+	while not p.is_exhausted and t < 2.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+	Input.action_release("sprint")
+	Input.action_release("move_right")
+	check(p.is_exhausted, "running the last point out collapses the character (after %.2f s)" % t)
+	check(WorldState.stamina < 1.0 + rate * 0.1, "…at an empty bar (%.2f)" % WorldState.stamina)
+	var x0: float = p.global_position.x
+	var timeline: float = 0.0
+	# the arbiter: a press answers nothing while they are down
+	var fake := _fake_answerer()
+	add_child(fake)
+	check(not InteractArbiter.answers(fake), "while they are down nothing answers an [interact] press")
+	# on the floor: no movement, no shove, no stance change - and the things can still hurt
+	Input.action_press("move_right")
+	timeline += await _run(1.0)
+	Input.action_release("move_right")
+	check(absf(p.global_position.x - x0) < 1.0 and p.velocity.x == 0.0, "no movement while they are down, whatever is held (%.1f px)" % absf(p.global_position.x - x0))
+	check(p.is_exhausted, "(still down at %.1f s)" % timeline)
+	check(WorldState.stamina > rate * timeline * 0.7, "the reserve refills while they lie there (%.2f after %.1f s)" % [WorldState.stamina, timeline])
+	var held: float = WorldState.stamina
+	WorldState.stamina = 60.0                      # plenty in the bar: it is the collapse alone that stops a shove or a swing
+	p.is_pushing = false
+	p._do_push()
+	check(not p.is_pushing and WorldState.stamina == 60.0, "no shove from the floor, whatever is in the bar (%.1f)" % WorldState.stamina)
+	WorldState.inventory.clear()
+	WorldState.add_to_inventory("002")
+	HUD.selected_slot = 0
+	p.is_attacking = false
+	p._do_attack_action(false)
+	check(not p.is_attacking and WorldState.stamina == 60.0, "…and no swing (%.1f)" % WorldState.stamina)
+	WorldState.inventory.clear()
+	HUD.selected_slot = -1
+	WorldState.stamina = held
+	check(not p.request_mode_toggle(), "no stance change from the floor")
+	var hp: int = int(p.health_state)
+	p.take_damage(1)
+	check(int(p.health_state) > hp, "the things can still hurt them (health %d → %d)" % [hp, int(p.health_state)])
+	p.health_state = hp
+	WorldState.player_health = hp
+	# up again after the collapse time, in the scavenge stance, with what came back
+	var guard := 0.0
+	while p.is_exhausted and guard < 5.0:
+		await get_tree().physics_frame
+		guard += get_physics_process_delta_time()
+	timeline += guard
+	check(not p.is_exhausted and absf(timeline - down_for) < 0.45, "they are up after about %.1f s (%.2f s)" % [down_for, timeline])
+	check(WorldState.is_scavenge_mode, "…in the scavenge stance")
+	check(absf(WorldState.stamina - minf(rate * down_for, WorldState.get_reserve_line())) < rate * 0.35, "…with what refilled while they were down (%.2f; about %.1f)" % [WorldState.stamina, rate * down_for])
+	check(WorldState.stamina < WorldState.get_reserve_line(), "…still inside the reserve (%.2f of %.0f)" % [WorldState.stamina, WorldState.get_reserve_line()])
+	check(InteractArbiter.answers(fake), "…and a press answers again")
+	fake.free()
+	# walking in combat mode at an empty bar collapses at once; standing at an empty bar does not
+	WorldState.is_scavenge_mode = false
+	_reset(0.0)
+	await _run(1.0)
+	check(not p.is_exhausted, "standing still at an empty bar is not a collapse: zero is reached by MOVING")
+	Input.action_press("move_right")
+	await _run(0.3)
+	Input.action_release("move_right")
+	check(p.is_exhausted, "…the first step at an empty bar is")
+	p.is_exhausted = false
+	# a collapse from a combat walk, not only a run
+	_reset(0.5)
+	Input.action_press("move_right")
+	var t2 := 0.0
+	while not p.is_exhausted and t2 < 2.0:
+		await get_tree().physics_frame
+		t2 += get_physics_process_delta_time()
+	Input.action_release("move_right")
+	check(p.is_exhausted and absf(t2 - 0.5 / WorldState.get_walk_drain()) < 0.15, "a combat walk can run the bar out too (%.2f s for 0.5 at %.1f a second)" % [t2, WorldState.get_walk_drain()])
+	_reset(WorldState.get_max_stamina())
+	WorldState.is_scavenge_mode = false
+
+
+func _test_bar_and_items() -> void:
+	print("[the bar's floor, the perks' points, the load, the Ice Pack]")
+	# the bar always holds the reserve and one shove, however the drawbacks stack
+	_play_as("blond_woman")
+	WorldState.active_upgrades = ["U_db_slotstam", "U_db_glass", "U_db_magstam"]
+	var floor_bar: float = WorldState.get_reserve_line() + WorldState.push_cost()
+	check(_near(WorldState.get_max_stamina(), floor_bar, 0.001), "three drawbacks together cannot shrink the bar under its reserve + one shove (%.0f; the floor is %.0f)" % [WorldState.get_max_stamina(), floor_bar])
 	WorldState.active_upgrades.clear()
+	# a max-stamina perk hands over the points it adds (stamina only comes back by rest and items now)
+	_play_as("dark_woman")
+	WorldState.stamina = 40.0
+	WorldState.resolve_upgrade_offer(20, "U_stam_s")
+	check(_near(WorldState.get_max_stamina(), 115.0, 0.001) and _near(WorldState.stamina, 55.0, 0.001), "+15 max stamina brings 15 points with it (%.0f of %.0f)" % [WorldState.stamina, WorldState.get_max_stamina()])
+	WorldState.stamina = 115.0
+	WorldState.resolve_upgrade_offer(19, "U_db_glass")
+	check(WorldState.stamina <= WorldState.get_max_stamina() + 0.001, "a drawback that shrinks the bar cuts what stood above it (%.1f of %.1f)" % [WorldState.stamina, WorldState.get_max_stamina()])
+	WorldState.active_upgrades.clear()
+	# putting a load down gives the bar its size back and NOTHING else (it used to refill to full)
+	WorldState.packless_rule = true
+	WorldState.new_game()
+	WorldState.stamina = WorldState.get_max_stamina()
+	WorldState.add_to_inventory("002")
+	WorldState.add_to_inventory("006")
+	HUD.refresh_inventory()
+	check(WorldState.is_overloaded(), "(setup) overloaded")
+	WorldState.stamina = 30.0
+	WorldState.inventory.remove_at(1)
+	HUD.refresh_inventory()
+	check(not WorldState.is_overloaded() and absf(WorldState.stamina - 30.0) < 0.001, "putting the load down does NOT refill the bar (%.1f; it snapped back to full before)" % WorldState.stamina)
+	WorldState.inventory.clear()
+	WorldState.packless_rule = false
+	# an Ice Pack: 25 a use, two uses, and not burned at a full bar
+	_play_as("dark_woman")
+	WorldState.inventory.clear()
+	WorldState.add_to_inventory("011")
+	WorldState.stamina = 30.0
+	p.use_item(0)
+	check(_near(WorldState.stamina, 55.0, 0.001), "an Ice Pack restores 25 (30 → %.1f)" % WorldState.stamina)
+	WorldState.stamina = WorldState.get_max_stamina()
+	var doses: int = int(WorldState.inventory[0].current_durability)
+	p.use_item(0)
+	check(WorldState.inventory.size() == 1 and int(WorldState.inventory[0].current_durability) == doses, "…and a use is not burned at a full bar")
+	WorldState.inventory.clear()
+	# resting is still a full bar
+	_play_as("dark_woman")
+	WorldState.rest_available = true
+	WorldState.stamina = 5.0
+	p.do_rest()
+	check(_near(WorldState.stamina, WorldState.get_max_stamina(), 0.001), "a rest is a full bar (%.0f)" % WorldState.stamina)
+	# the balcony: a climb costs 12 and is safe only when it comes out of stamina above the reserve
+	_play_as("dark_woman")
+	var line: float = WorldState.get_reserve_line()
+	WorldState.stamina = line + WorldState.BALCONY_STAMINA_COST
+	check(WorldState.balcony_slip_chance() == 0.0, "a climb paid from above the reserve cannot slip")
+	WorldState.stamina = line + WorldState.BALCONY_STAMINA_COST - 1.0
+	check(is_equal_approx(WorldState.balcony_slip_chance(), WorldState.BALCONY_SLIP_CHANCE_MODERATE), "one that dips into the reserve can")
+	WorldState.stamina = WorldState.BALCONY_STAMINA_COST
+	check(is_equal_approx(WorldState.balcony_slip_chance(), WorldState.BALCONY_SLIP_CHANCE_HIGH), "one the bar cannot pay in full almost always does")
+	check(WorldState.BALCONY_STAMINA_COST == StaminaRules.CLIMB_COST and StaminaRules.CLIMB_COST == 12.0, "a climb costs 12")
+	WorldState.stamina = 30.0
+	p._pay_climb()
+	check(_near(WorldState.stamina, 18.0, 0.001), "a rope climb from 30 leaves 18")
+	WorldState.stamina = 12.5
+	p._pay_climb()
+	check(_near(WorldState.stamina, 1.0, 0.001), "…one that the bar can only just pay leaves the sliver, never zero (%.2f)" % WorldState.stamina)
+	WorldState.stamina = 0.4
+	p._pay_climb()
+	check(_near(WorldState.stamina, 0.4, 0.001), "…and a bar already under the sliver loses nothing more (%.2f)" % WorldState.stamina)

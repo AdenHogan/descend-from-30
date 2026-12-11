@@ -516,7 +516,7 @@ func _process(delta: float) -> void:
 			_close(false)
 			return
 		var searcher = get_tree().get_first_node_in_group("player")
-		if searcher != null and (searcher.is_switching_mode or searcher.is_pushing or searcher.is_attacking):
+		if searcher != null and (searcher.is_switching_mode or searcher.is_pushing or searcher.is_attacking or searcher.is_exhausted):
 			_close(false)
 			return
 		reveal_timer += delta
@@ -540,7 +540,7 @@ func preview_target() -> Node:
 	if visible or WorldState.loot_open or not WorldState.is_scavenge_mode or get_tree().paused:
 		return null
 	var player = get_tree().get_first_node_in_group("player")
-	if player == null or not is_instance_valid(player) or player.is_dead or player.is_dying or player.is_cutscene or player.is_switching_mode or str(player.pack_phase) != "":
+	if player == null or not is_instance_valid(player) or player.is_dead or player.is_dying or player.is_cutscene or player.is_switching_mode or player.is_exhausted or str(player.pack_phase) != "":
 		return null
 	if _pack_open():
 		return null

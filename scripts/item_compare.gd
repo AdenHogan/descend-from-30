@@ -49,7 +49,7 @@ static func profile(inst) -> Dictionary:
 		var dmg: int = int(P.WEAPON_DAMAGE.get(kind, 1)) + int(inst.perk_add("damage"))
 		var cd: float = float(P.WEAPON_COOLDOWN.get(kind, 0.5)) * inst.perk_mult("cooldown")
 		var reach: float = float(P.WEAPON_RANGES.get(kind, 40.0)) + inst.perk_add("reach")
-		var cost: float = float(P.WEAPON_STAMINA_COST.get(kind, 15.0)) * inst.perk_mult("stamina")
+		var cost: float = StaminaRules.swing_base(kind) * inst.perk_mult("stamina")
 		stats.append({"id": "damage", "label": "Damage", "value": float(maxi(1, dmg)), "text": "%d" % maxi(1, dmg), "higher_better": true})
 		stats.append({"id": "speed", "label": "Speed", "value": 1.0 / maxf(cd, 0.05), "text": "%.1f /s" % (1.0 / maxf(cd, 0.05)), "higher_better": true})
 		stats.append({"id": "reach", "label": "Reach", "value": reach, "text": "%d" % int(round(reach)), "higher_better": true})

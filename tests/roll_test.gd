@@ -1,8 +1,8 @@
 extends Node
 
 # THE DIVE ROLL (owner 2026-11-17; docs/ENEMY_MOVEMENT.md): sprint + move + the crouch key = a short, low, committed forward roll.
-#   • it needs a sprint, a direction and a FULL bar (what a shove needs); without them the crouch key just crouches;
-#   • it takes the bar and starts the stamina's wait (like a shove), moves the player about ROLL_DISTANCE and ends standing;
+#   • it needs a sprint, a direction and a shove's price + the sliver in the bar (round 54c: it was a FULL bar); without them the crouch key just crouches;
+#   • it takes a shove's price (never the last point), moves the player about ROLL_DISTANCE and ends standing;
 #   • nothing lands on a rolling player (receive_hit does nothing); a swing and a shove do nothing mid-roll;
 #   • the dead within reach let the roller through; a flyer's bite passes over the rolling (= crouching) player.
 # Run: godot --headless res://tests/roll_test.tscn
@@ -44,8 +44,12 @@ func _ready() -> void:
 	await _frames(2)
 	WorldState.stamina = full
 	check(p.can_start_roll(), "sprinting and moving with a full bar: a roll is on offer")
-	WorldState.stamina = WorldState.push_min_stamina() * 0.5
-	check(not p.can_start_roll(), "less than a shove's price is not enough (a character with two shove charges needs half a bar, so this is trait-aware)")
+	WorldState.stamina = WorldState.push_cost() * 0.5
+	check(not p.can_start_roll(), "less than a shove's price is not enough")
+	WorldState.stamina = WorldState.push_cost()
+	check(not p.can_start_roll(), "…nor exactly a shove's price (a roll, like a shove, needs its cost + the sliver)")
+	WorldState.stamina = WorldState.push_cost() + 1.0
+	check(p.can_start_roll(), "…but the price + 1 is enough (the character's own price: %.1f)" % WorldState.push_cost())
 	WorldState.stamina = full
 	# a dead thing in reach lets the roller through
 	var z = load("res://scenes/enemy_zombie_standard.tscn").instantiate()
@@ -57,7 +61,7 @@ func _ready() -> void:
 	p._start_roll()
 	check(p.is_rolling and p.is_crouching, "the roll starts and the player is LOW")
 	check(absf(WorldState.stamina - maxf(before - WorldState.push_cost(), 0.0)) < 0.01, "it takes a shove's price of the bar (stamina %.1f of %.1f)" % [WorldState.stamina, full])
-	check(p.stamina_recovery_timer >= WorldState.push_recovery_delay() - 0.001, "...and the stamina's wait starts, like a shove")
+	check(WorldState.stamina > 0.0, "...and never the last point (%.1f left)" % WorldState.stamina)
 	check(z.passable_to_player, "the thing in reach is made passable to the roller")
 	var hp0: int = WorldState.player_health
 	p.receive_hit(1)

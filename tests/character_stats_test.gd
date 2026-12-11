@@ -64,11 +64,13 @@ func CharacterPanelScript():
 
 
 func _test_tenant() -> void:
-	print("[The Tenant — all-rounder: two shoves in a bar, cheaper swings]")
+	print("[The Tenant — all-rounder: cheaper shoves (two more from a bar), cheaper swings]")
 	_play_as("blond_man")
 	var bar: float = WorldState.get_max_stamina()
-	check(WorldState.get_push_charges() == 2, "two shoves from a full bar (one more than anyone else: %d)" % WorldState.get_push_charges())
-	check(_near(WorldState.push_cost(), bar * 0.5), "…each half the bar (%.1f of %.1f)" % [WorldState.push_cost(), bar])
+	var anyone: int = StaminaRules.payments(StaminaRules.BAR, StaminaRules.PUSH_COST)
+	check(_near(WorldState.push_cost(), 12.0), "a shove costs a quarter less (12, not 16: %.1f)" % WorldState.push_cost())
+	check(StaminaRules.payments(bar, WorldState.push_cost()) == anyone + 2, "…two more shoves from a full bar than anyone else (%d against %d)" % [StaminaRules.payments(bar, WorldState.push_cost()), anyone])
+	check(StaminaRules.payments(WorldState.get_reserve_line(), WorldState.push_cost()) == 1, "…but still ONE emergency shove out of the reserve")
 	check(_near(WorldState.get_melee_cost_mult(), 0.85), "melee swings cost 15% less")
 	check(_near(WorldState.get_sprint_speed_mult(), 1.0) and _near(WorldState.get_enemy_count_mult(), 1.0),
 		"no weakness — his other stats are baseline")
@@ -78,7 +80,8 @@ func _test_neighbour() -> void:
 	print("[The Neighbour — endurance + quiet, slower sprint]")
 	_play_as("blond_woman")
 	check(_near(WorldState.get_sprint_drain_mult(), 0.80), "sprinting drains 20% less")
-	check(_near(WorldState.get_stamina_regen_mult(), 1.15), "stamina recovers 15% faster")
+	check(_near(WorldState.get_reserve_line(), 36.0) and StaminaRules.payments(WorldState.get_reserve_line(), WorldState.push_cost()) == 2, "a deeper reserve: 36, room for TWO emergency shoves")
+	check(_near(WorldState.get_stamina_regen_mult(), 1.0) and _near(WorldState.get_refill_rate(), 4.0), "the refill itself is the same 4 a second as everyone's (her old +15% regen is gone)")
 	check(_near(WorldState.get_noise_mult(), 0.85), "moves 15% quieter")
 	check(_near(WorldState.get_sprint_speed_mult(), 0.88), "but sprints 12% slower")
 	check(_near(WorldState.get_move_speed_mult(), 1.0), "walking speed itself is untouched (only the sprint)")
@@ -89,6 +92,8 @@ func _test_super() -> void:
 	_play_as("bald_man")
 	check(WorldState.has_trait_flag("exact_hearing"), "has exact hearing")
 	check(_near(WorldState.get_listen_speed_mult(), 0.75), "listens 25% faster")
+	check(_near(WorldState.get_melee_cost_mult(), 0.70), "melee swings cost 30% less")
+	check(_near(WorldState.push_cost(), 18.0) and StaminaRules.payments(WorldState.get_reserve_line(), WorldState.push_cost()) == 1, "but a shove costs 18 and his emergency shove leaves just 2 (%.1f)" % WorldState.push_cost())
 	# Pick a floor whose floor-below actually HAS enemies, so a spoken number is really checked.
 	WorldState.current_floor = 15
 	for f in range(3, 30):
@@ -127,6 +132,7 @@ func _test_nurse() -> void:
 	print("[The Nurse — lucky finds, shaky aim]")
 	_play_as("dark_woman")
 	check(_near(WorldState.get_body_bonus(), -0.15), "15% lower chance to hit with a gun")
+	check(_near(WorldState.get_run_drain(), 2.0), "running costs her 2 a second, not 3 (%.2f)" % WorldState.get_run_drain())
 	check(_near(WorldState.get_scavenge_bonus(), 0.08), "scavenge spots hold something 8% more often")
 	check(WorldState.luck_weight(1) > 1.0 and WorldState.luck_weight(4) < 1.0,
 		"rare items weighted up, junk weighted down")
@@ -154,14 +160,14 @@ func _test_player_costs() -> void:
 	await get_tree().physics_frame
 	WorldState.stamina = WorldState.get_max_stamina()
 	p._do_push()
-	check(_near(WorldState.get_max_stamina() - WorldState.stamina, WorldState.get_max_stamina() * 0.5),
-		"a Tenant push costs half the bar (%.1f of %.1f)" % [WorldState.get_max_stamina() - WorldState.stamina, WorldState.get_max_stamina()])
+	check(_near(WorldState.get_max_stamina() - WorldState.stamina, 12.0),
+		"a Tenant push costs 12 (%.1f of %.1f)" % [WorldState.get_max_stamina() - WorldState.stamina, WorldState.get_max_stamina()])
 	# Melee swing cost.
 	WorldState.inventory.clear()
 	WorldState.add_to_inventory("002")
 	var inst = WorldState.get_instance_at(0)
 	var wtype: String = p._get_weapon_type(inst.get_data())
-	var expected: float = float(p.WEAPON_STAMINA_COST.get(wtype, 15.0)) * 0.85
+	var expected: float = StaminaRules.swing_base(wtype) * 0.85
 	p.is_attacking = false
 	WorldState.stamina = WorldState.get_max_stamina()
 	p._do_melee_attack(inst, 0)

@@ -26,7 +26,7 @@ const SIGHT := 340.0                    # one screen of corridor each way
 const MERCHANT_X := 1029.5              # the lift (the merchant lives in it)
 const LOBBY_EXIT_X := 654.0
 const REACH := 65.0                     # a hammer ("bat") — player.WEAPON_RANGES
-const SWING_COST := 26.0                # …and its stamina — player.WEAPON_STAMINA_COST
+const SWING_COST := 13.0                # …and its stamina — StaminaRules.SWING_COST (a bat; the stamina rebuild of round 54c retunes the bot's whole stamina brain in a later step)
 const PUSH_COST := 28.0
 const FLOOR_TIMEOUT := 150.0            # game seconds on one floor before the bot calls itself stuck
 const MAX_RUN_TIME := 5400.0
@@ -837,7 +837,7 @@ func _note_weapon(inst) -> void:
 	if p == null or not p.WEAPON_RANGES.has(ty):
 		return
 	_cur_reach = float(p.WEAPON_RANGES[ty])
-	_cur_cost = float(p.WEAPON_STAMINA_COST[ty])
+	_cur_cost = StaminaRules.swing_base(ty)
 
 
 ## Nothing to fight: walk (sprint when the way is clear and there is wind to spare) to the down stairs and take them.

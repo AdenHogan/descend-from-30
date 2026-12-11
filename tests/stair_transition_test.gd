@@ -2546,7 +2546,7 @@ func _test_balcony_jump(label: String, remove: Array, hurt: bool, rope: bool = f
 	_heal(player)
 	WorldState.stamina = WorldState.get_max_stamina()
 	if rope:
-		check((WorldState.get_max_stamina() - WorldState.BALCONY_STAMINA_COST) / maxf(WorldState.get_max_stamina(), 1.0) >= WorldState.BALCONY_SLIP_SAFE, "a full bar leaves a rope climb no chance of a slip (so the rope's run is the same every time)")
+		check(WorldState.balcony_slip_chance() == 0.0, "a full bar leaves a rope climb no chance of a slip (so the rope's run is the same every time)")
 	spr.flip_h = true                                                        # (facing left, as he may be out there: the drawn jump is drawn facing right and sets it so)
 	var st := _new_stats()
 	st["bc_on"] = true

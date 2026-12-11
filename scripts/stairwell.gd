@@ -491,7 +491,7 @@ func _tick_pry(delta: float) -> void:
 	# Any other committed action cancels the pry (no partial progress banked).
 	var player = get_tree().get_first_node_in_group("player")
 	if player != null and (player.is_attacking or player.is_pushing
-			or player.is_switching_mode or player.is_listening):
+			or player.is_switching_mode or player.is_listening or player.is_exhausted):
 		_cancel_pry("Prying interrupted.")
 		return
 	pry_timer -= delta

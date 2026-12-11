@@ -62,6 +62,8 @@ static func answers(me: Node, assume_ready: bool = false) -> bool:
 		return false                     # the loot panel is modal: its own [interact] takes the item, and nothing behind it answers too
 	if _player_hidden(me):
 		return false                     # a hidden player's [interact] brings them OUT (player.gd); it must not also open the door beside the wardrobe
+	if _player_down(me):
+		return false                     # out of breath, on the floor (player.is_exhausted, docs/STAMINA.md): nothing answers a press until they are up
 	if not assume_ready and not _ready(me):
 		return false
 	return _better_than(me) == null
@@ -94,6 +96,14 @@ static func _better_than(me: Node) -> Node:
 		if _less(_key(n, px), mine):
 			return n
 	return null
+
+
+static func _player_down(me: Node) -> bool:
+	var tree: SceneTree = me.get_tree()
+	if tree == null:
+		return false
+	var pl: Node = _player_of(_world(me), tree)
+	return pl != null and "is_exhausted" in pl and bool(pl.is_exhausted)
 
 
 static func _player_hidden(me: Node) -> bool:

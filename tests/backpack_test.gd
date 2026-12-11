@@ -83,20 +83,20 @@ func _test_overload() -> void:
 	check(WorldState.is_overloaded(), "a second item overloads")
 	check(is_equal_approx(WorldState.get_max_stamina(), full * WorldState.OVERLOAD_STAMINA_MULT), "max stamina is cut in half (%.0f)" % WorldState.get_max_stamina())
 	check(WorldState.stamina <= WorldState.get_max_stamina() + 0.01, "current stamina is cut down with it at once (%.0f)" % WorldState.stamina)
-	# the regen ceiling is the halved max too
+	# the bar's ceiling is the halved max too
 	WorldState.stamina = 10.0
-	check(WorldState.stamina < WorldState.get_max_stamina(), "(room to regenerate up to the halved max)")
-	# put the second item down: stamina shoots straight back to FULL
+	check(WorldState.stamina < WorldState.get_max_stamina(), "(room in the bar up to the halved max)")
+	# put the second item down: the bar gets its SIZE back and nothing else (round 54c: it used to snap back to FULL - a free refill for anyone who dropped a bag)
 	WorldState.inventory.remove_at(1)
 	HUD.refresh_inventory()
 	check(not WorldState.is_overloaded(), "back to one item: no longer overloaded")
-	check(is_equal_approx(WorldState.stamina, full) and is_equal_approx(WorldState.get_max_stamina(), full), "stamina snaps back to FULL (%.0f)" % WorldState.stamina)
+	check(is_equal_approx(WorldState.get_max_stamina(), full) and is_equal_approx(WorldState.stamina, 10.0), "the bar is its full size again but NOT refilled (%.0f of %.0f)" % [WorldState.stamina, WorldState.get_max_stamina()])
 	# taking the backpack lifts it too
 	_give("006")
 	HUD.refresh_inventory()
 	check(WorldState.is_overloaded(), "overloaded again")
 	WorldState.take_backpack()
-	check(not WorldState.is_overloaded() and is_equal_approx(WorldState.stamina, full), "the backpack ends the overload, stamina full")
+	check(not WorldState.is_overloaded() and is_equal_approx(WorldState.get_max_stamina(), full) and is_equal_approx(WorldState.stamina, 10.0), "the backpack ends the overload: the size is back, the contents are what they were (%.0f)" % WorldState.stamina)
 	# with the rule off nothing ever overloads
 	WorldState.packless_rule = false
 	WorldState.new_game()

@@ -134,6 +134,9 @@ func _test_medical_doses() -> void:
 	check(WorldState.inventory.is_empty(), "the last bandage clears the slot")
 	WorldState.add_to_inventory("011")
 	WorldState.add_to_inventory("011")
+	p.use_item(0)      # a full bar refuses it (round 54c, "I'm not winded."): the dose is NOT burned
+	check(WorldState.inventory.size() == 1 and WorldState.inventory[0].count == 2 and WorldState.inventory[0].current_durability == 2, "an ice pack at a full bar is refused and keeps its dose")
+	WorldState.stamina = 40.0      # winded
 	p.use_item(0)
 	check(WorldState.inventory.size() == 1 and WorldState.inventory[0].count == 2 and WorldState.inventory[0].current_durability == 1, "an ice pack stack spends a dose the same way")
 	world.queue_free()

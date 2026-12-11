@@ -20,14 +20,14 @@ const DEV_MODE = true
 # lv3 → off), so each can be tested in a vacuum without overlap. Stairwell ENEMIES
 # are NOT a hazard — they're normal enemy seeding (WorldState.stair_enemy_count).
 
-# Stamina
-# Owner round 49d: "since our changes to the stamina bar… stamina is no longer a thing to be overly concerned about… bump degeneration for running
-# by 20%… moving in combat should also hit stamina, but it needs to be a gradual reduction considering that it is a faster movement pace."
-const STAMINA_SPRINT_DRAIN = 14.4          # per second of sprinting (was 12.0: +20%)
+# Stamina (round 54c: a RESOURCE, not a timer - docs/STAMINA.md; every number is a dial in scripts/stamina_rules.gd, folded with the character's and the upgrades' modifiers in WorldState)
+# Running, walking at the combat pace, swinging, shoving and the dive roll SPEND it; rest, an Ice Pack and - in the scavenge stance only - the reserve refill give it back. Run or walk it to ZERO
+# and the character COLLAPSES: no movement for a few seconds while the things can still reach them (`is_exhausted`, `_begin_collapse`, `_exhausted_tick`). A swing, a shove, a roll or a climb can
+# never take the bar to zero (cost + a sliver, StaminaRules.can_pay), so a collapse only ever comes from running out of breath, never from fighting.
 # THE DIVE ROLL (owner 2026-11-17: "a forward roll when running and press crouch… it rolls the player lower so they dive under things. Fully wipes out the stamina bar, just
 # like a push would… roll past an enemy without taking damage, but it's not a big distance, so if they mis-roll they could end up in a pack of enemies or too close to another
 # enemy with no stamina. Risk v reward"). Sprint + move + the crouch key: a short low forward roll. NOTHING can hurt you while it lasts, the dead let you through, a flyer passes
-# over you (you are low), and it costs what a shove costs: the bar, and the stamina's wait before it comes back. Docs: docs/ENEMY_MOVEMENT.md "The dive roll".
+# over you (you are low), and it costs what a shove costs (WorldState.push_cost(), round 54c: it was the whole bar). Docs: docs/ENEMY_MOVEMENT.md "The dive roll".
 const ROLL_TIME := 0.46
 const ROLL_DISTANCE := 118.0               # px: not a big distance
 var is_rolling := false
@@ -35,11 +35,8 @@ var _roll_t := 0.0
 var _roll_dir := 1.0
 var _roll_was_crouching := false
 
-const STAMINA_SPRINT_MIN = 2.4             # the stamina sprint needs to (re)engage — it was STAMINA_SPRINT_DRAIN * 0.2 while that was 12.0
-const STAMINA_COMBAT_WALK_DRAIN = 3.0      # per second of walking at the COMBAT pace (150 px/s, nearly twice scavenge's): about a fifth of a sprint's
-const STAMINA_PASSIVE_RATE = 10.0
-const STAMINA_RECOVERY_DELAY = 0.8
-var stamina_recovery_timer: float = 0.0
+var is_exhausted := false                  # out of breath: down on the floor, no movement, the things can still reach us (WorldState.get_collapse_time() seconds)
+var exhaust_timer: float = 0.0
 
 # Weapon attack
 const WEAPON_RANGES = {
@@ -51,11 +48,6 @@ const WEAPON_DAMAGE = {
 	"knife": 1,
 	"sword": 1,
 	"bat": 3
-}
-const WEAPON_STAMINA_COST = {
-	"knife": 8.0,
-	"sword": 16.0,
-	"bat": 26.0
 }
 const WEAPON_COOLDOWN = {
 	"knife": 0.3,
@@ -382,6 +374,10 @@ func _physics_process(delta: float) -> void:
 		_move_locked()
 		return
 
+	if is_exhausted:
+		_exhausted_tick(delta)         # out of breath: down on the floor for a few seconds, no movement, the things can still reach us (docs/STAMINA.md)
+		return
+
 	if is_switching_mode:
 		mode_switch_timer -= delta
 		velocity.x = 0
@@ -485,9 +481,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			_hide_phase()
 		direction = 0
-	# Sprint requires a small stamina floor to (re)engage. Without this, stamina
-	# ticking a sliver above 0 between frames lets sprint flicker back on at zero.
-	var can_sprint_stamina = WorldState.stamina > STAMINA_SPRINT_MIN or WorldState.god_mode
+	# A run needs breath in the bar - anything above zero. It is spent a frame at a time (`_stamina_tick`) and the bar running out IS the collapse, so there is no floor to hover on.
+	var can_sprint_stamina = WorldState.stamina > 0.0 or WorldState.god_mode
 	var is_sprinting = Input.is_action_pressed("sprint") and not is_crouching and not WorldState.is_scavenge_mode and can_sprint_stamina
 
 	if not WorldState.is_scavenge_mode:
@@ -512,24 +507,11 @@ func _physics_process(delta: float) -> void:
 	WorldState.sync_overload()      # a load with no backpack halves the stamina bar the same frame
 	# Actively running (sprint gait, moving): lets the player DASH through fire unburned.
 	is_running = is_sprinting and direction != 0 and (WorldState.stamina > 0 or WorldState.god_mode)
-	# Walking at the COMBAT pace (the fast one) wears stamina down slowly; the slow scavenge walk and a crouch cost nothing. Nothing comes back
-	# while it does (like a sprint), so a player who keeps walking in combat mode arrives with a low bar — and an empty one cannot swing or shove.
-	var combat_walking: bool = direction != 0 and not is_pushing and not is_sprinting and not is_crouching and not WorldState.is_scavenge_mode
-	if is_sprinting and direction != 0 and WorldState.stamina > 0 and not WorldState.god_mode:
-		WorldState.stamina = max(WorldState.stamina - STAMINA_SPRINT_DRAIN * WorldState.get_sprint_drain_mult() * delta, 0.0)
-		stamina_recovery_timer = maxf(stamina_recovery_timer, STAMINA_RECOVERY_DELAY)
-		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
-	elif combat_walking and not WorldState.god_mode:
-		if WorldState.stamina > 0.0:
-			WorldState.stamina = max(WorldState.stamina - STAMINA_COMBAT_WALK_DRAIN * WorldState.get_sprint_drain_mult() * delta, 0.0)
-			HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
-		stamina_recovery_timer = maxf(stamina_recovery_timer, STAMINA_RECOVERY_DELAY)
-	else:
-		if stamina_recovery_timer > 0:
-			stamina_recovery_timer -= delta
-		elif WorldState.stamina < WorldState.get_max_stamina():
-			WorldState.stamina = min(WorldState.stamina + STAMINA_PASSIVE_RATE * WorldState.get_stamina_regen_mult() * delta, WorldState.get_max_stamina())
-			HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
+	_stamina_tick(delta, direction, is_sprinting)
+	if is_exhausted:                # that step used the last of the breath: down this frame, not the next
+		velocity.x = 0
+		_move_locked()
+		return
 
 	if direction > 0:
 		animated_sprite.flip_h = false
@@ -695,15 +677,92 @@ func _sync_gait_cadence() -> void:
 		_gait_synced = false
 
 
+## ONE FRAME OF STAMINA (docs/STAMINA.md, scripts/stamina_rules.gd). Running and walking at the COMBAT pace spend it; the SCAVENGE stance refills the reserve (and only the reserve: up to the
+## line); nothing else touches it - a crouch-walk and a stand in combat stance neither cost nor refill. A step that takes the bar to ZERO is the collapse. God mode pays and collapses nothing.
+func _stamina_tick(delta: float, direction: float, sprinting: bool) -> void:
+	if WorldState.god_mode:
+		return
+	var before: float = WorldState.stamina
+	var spent := false
+	if direction != 0 and sprinting:
+		spent = true
+		WorldState.stamina = StaminaRules.drain(WorldState.stamina, WorldState.get_run_drain(), delta)
+	elif direction != 0 and not is_pushing and not is_crouching and not WorldState.is_scavenge_mode:
+		spent = true
+		WorldState.stamina = StaminaRules.drain(WorldState.stamina, WorldState.get_walk_drain(), delta)
+	elif WorldState.is_scavenge_mode:
+		WorldState.stamina = StaminaRules.refill(WorldState.stamina, WorldState.get_reserve_line(), WorldState.get_refill_rate(), delta)
+	if WorldState.stamina != before:
+		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
+	if spent and StaminaRules.is_collapse(WorldState.stamina):
+		_begin_collapse()
+
+
+## The rope climb's price (StaminaRules.CLIMB_COST): never the last point - a climb is not a collapse.
+func _pay_climb() -> void:
+	WorldState.stamina = StaminaRules.after_climb(WorldState.stamina, WorldState.BALCONY_STAMINA_COST)
+	HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
+
+
+## Out of breath: the character goes down. No movement, no swing, no shove, no stance change for `get_collapse_time()` seconds (the reserve refills meanwhile, as in the scavenge stance),
+## the things can still reach them - and they get up in the SCAVENGE stance with what came back. Not a death and not a hit: nothing is lost but the seconds.
+func _begin_collapse() -> void:
+	if is_exhausted or WorldState.god_mode or is_dead or is_dying:
+		return
+	is_exhausted = true
+	exhaust_timer = WorldState.get_collapse_time()
+	is_running = false
+	is_pushing = false
+	push_timer = 0.0
+	is_attacking = false
+	attack_cooldown_timer = 0.0
+	_attack_buffered_until = -1.0
+	_clear_move_target()
+	velocity.x = 0
+	HUD.show_feedback("Out of breath!", true)
+
+
+func _exhausted_tick(delta: float) -> void:
+	exhaust_timer -= delta
+	var before: float = WorldState.stamina
+	WorldState.stamina = StaminaRules.refill(WorldState.stamina, WorldState.get_reserve_line(), WorldState.get_refill_rate(), delta)
+	if WorldState.stamina != before:
+		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
+	velocity.x = 0
+	_move_locked()
+	_exhausted_pose()
+	if exhaust_timer <= 0.0:
+		_end_collapse()
+
+
+func _end_collapse() -> void:
+	is_exhausted = false
+	exhaust_timer = 0.0
+	if not WorldState.is_scavenge_mode:
+		WorldState.is_scavenge_mode = true          # up on their feet in the slow, quiet stance: a run for it is not on the cards
+		HUD.update_mode_indicator()
+	_set_pose("")
+	animated_sprite.play("idle")
+
+
+## THE COLLAPSE'S LOOK is a PLACEHOLDER (docs/STAMINA.md "Art"): Joe's doubled-over drawing (the dying clip's hold) and, for everyone else, the template's crouch. A real "exhausted"
+## clip is a Pixel Lab job once the owner subscribes (one generation for Joe, about five for the cast).
+func _exhausted_pose() -> void:
+	_set_pose("dying_idle")
+	var frames: SpriteFrames = animated_sprite.sprite_frames
+	if frames != null and frames.has_animation("crouch_idle") and animated_sprite.animation != "crouch_idle":
+		animated_sprite.play("crouch_idle")
+
+
 ## True when a sprinting, moving player may dive-roll right now: it needs the same bar a shove needs.
 func can_start_roll() -> bool:
-	if is_rolling or is_crouching or is_attacking or is_pushing or is_hit or is_dead or is_dying or is_cutscene or on_balcony_plane or hide_spot != null:
+	if is_rolling or is_crouching or is_attacking or is_pushing or is_hit or is_dead or is_dying or is_exhausted or is_cutscene or on_balcony_plane or hide_spot != null:
 		return false
 	if WorldState.is_scavenge_mode or pack_phase != "" or is_listening or is_switching_mode or escaping:
 		return false
 	if not Input.is_action_pressed("sprint") or Input.get_axis("move_left", "move_right") == 0.0:
 		return false
-	return WorldState.god_mode or WorldState.stamina >= WorldState.push_min_stamina()
+	return WorldState.can_pay_stamina(WorldState.push_cost())
 
 
 func _start_roll() -> void:
@@ -718,8 +777,7 @@ func _start_roll() -> void:
 	animated_sprite.flip_h = _roll_dir < 0.0
 	_clear_move_target()
 	if not WorldState.god_mode:
-		WorldState.stamina = maxf(WorldState.stamina - WorldState.push_cost(), 0.0)
-		stamina_recovery_timer = maxf(stamina_recovery_timer, WorldState.push_recovery_delay())
+		WorldState.stamina = StaminaRules.pay(WorldState.stamina, WorldState.push_cost())
 		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
 	WorldState.emit_noise(global_position, WorldState.NOISE_RADIUS["run"] * WorldState.get_noise_mult(), 0.5)
 	_roll_pass_through()
@@ -965,7 +1023,7 @@ func _zombie_body_radius(zombie: Node) -> float:
 	return 10.0
 
 func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
-	if is_attacking or is_rolling:
+	if is_attacking or is_rolling or is_exhausted:
 		return
 	var item_data = instance.get_data()
 	var weapon_type = _get_weapon_type(item_data)
@@ -974,19 +1032,14 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 	if instance.is_depleted:
 		HUD.show_feedback("It's broken — repair it with a toolbox or at a workbench.", true)
 		return
-	var stamina_cost = WEAPON_STAMINA_COST.get(weapon_type, 15.0) * WorldState.get_melee_cost_mult() \
-		* instance.perk_mult("stamina")          # workbench perk (Featherweight)
-	# Attacking requires at least 2 bars (25%). In the red zone you can move but not swing.
-	if WorldState.stamina < WorldState.get_max_stamina() * 0.25 and not WorldState.god_mode:
-		HUD.show_feedback("Too exhausted to swing.", true)
-		return
-	if WorldState.stamina < stamina_cost and not WorldState.god_mode:
-		HUD.show_feedback("Too exhausted to swing.", true)
+	var stamina_cost: float = WorldState.swing_cost(weapon_type) * instance.perk_mult("stamina")          # workbench perk (Featherweight)
+	# A swing is paid in points (a knife 7, a sword 10, a bat 13 - all under a shove) and needs its cost + a sliver in the bar: a swing can never be what empties it.
+	if not WorldState.can_pay_stamina(stamina_cost):
+		HUD.show_feedback("Too winded to swing.", true)
 		return
 
 	if not WorldState.god_mode:
-		WorldState.stamina = max(WorldState.stamina - stamina_cost, 0.0)
-		stamina_recovery_timer = maxf(stamina_recovery_timer, STAMINA_RECOVERY_DELAY)
+		WorldState.stamina = StaminaRules.pay(WorldState.stamina, stamina_cost)
 		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
 
 	is_attacking = true
@@ -1256,19 +1309,15 @@ func _calculate_gun_outcome(distance: float, damaged: bool = false, instance: It
 
 
 func _do_push() -> void:
-	if is_rolling:
+	if is_rolling or is_exhausted:
 		return
-	# THE SHOVE COSTS A BAR, ON EVERY FLOOR (owner rounds 49q / 49r): it needs a FULL bar (a character with two charges needs half), takes it all (or half), and stamina then waits a long
-	# beat before it comes back - a bar that has regenerated to 99 % does not shove. Not on the descent ramp: floor 30 and the tutorial play by the same rule as floor 5.
-	if WorldState.stamina < WorldState.push_min_stamina() and not WorldState.god_mode:
-		if WorldState.stamina < 10.0:
-			HUD.show_feedback("Too exhausted to push.", true)
-		else:
-			HUD.show_feedback("I need my wind back to shove.", true)
+	# THE SHOVE IS A POINT PRICE, ON EVERY FLOOR (round 54c; owner rounds 49q / 49r made it the same rule on floor 30 and the tutorial as on floor 5): `WorldState.push_cost()` (16; the
+	# Tenant 12, the Super 18) and the cost + a sliver in the bar - so a shove is five from a full bar and ONE more out of the reserve, and never the thing that empties it.
+	if not WorldState.can_pay_stamina(WorldState.push_cost()):
+		HUD.show_feedback("I need my wind back to shove.", true)
 		return
 	if not WorldState.god_mode:
-		WorldState.stamina = max(WorldState.stamina - WorldState.push_cost(), 0.0)
-		stamina_recovery_timer = maxf(stamina_recovery_timer, WorldState.push_recovery_delay())
+		WorldState.stamina = StaminaRules.pay(WorldState.stamina, WorldState.push_cost())
 		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
 	is_pushing = true
 	push_timer = PUSH_DURATION
@@ -1341,7 +1390,7 @@ func _make_way_through(target: Node, side: float) -> void:
 func request_mode_toggle() -> bool:
 	# Public: start the scavenge↔combat switch (same as pressing F). Called by
 	# the HUD mode button so mouse players don't need the key.
-	if is_switching_mode or is_dead or is_dying or is_listening or is_cutscene:
+	if is_switching_mode or is_dead or is_dying or is_listening or is_cutscene or is_exhausted:
 		return false
 	if WorldState.loot_open:
 		return false
@@ -2210,6 +2259,8 @@ func _throw_can(slot_index: int) -> void:
 
 
 func _do_attack_action(from_mouse: bool) -> void:
+	if is_exhausted:
+		return                          # on the floor, gasping: no swing, no shot, no throw
 	var slot = HUD.selected_slot
 	if slot < 0 or slot >= WorldState.inventory.size():
 		HUD.show_feedback("No weapon selected.", true)
@@ -2337,7 +2388,10 @@ func use_item(slot_index: int) -> void:
 				HUD.selected_slot = -1
 			HUD.refresh_inventory()
 	elif item_data["is_speed_boost"]:
-		restore_stamina(WorldState.get_max_stamina() * 0.35)
+		if WorldState.stamina >= WorldState.get_max_stamina() - 0.01 and not WorldState.god_mode:
+			HUD.show_feedback("I'm not winded.")       # a use must not be burned on a full bar (the same rule as a bandage at full health)
+			return
+		restore_stamina(WorldState.get_ice_points())
 		HUD.show_feedback("Stamina restored.")
 		if instance.spend_dose():
 			WorldState.remove_from_inventory(slot_index)
@@ -3030,9 +3084,10 @@ func _do_balcony_descent(apartment_id: String, slot: int, is_jump: bool) -> void
 		# (Fall-mitigation upgrades hook in here later.)
 		injury = randi_range(1, 2)
 	else:
-		WorldState.stamina = maxf(WorldState.stamina - WorldState.BALCONY_STAMINA_COST, 0.0)
-		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
-		if randf() < WorldState.balcony_slip_chance():
+		# The slip chance asks where the climb's cost comes OUT of, so it is read BEFORE the cost is paid (it was read after, off the bar's remainder, until round 54c).
+		var slip_chance: float = WorldState.balcony_slip_chance()
+		_pay_climb()
+		if randf() < slip_chance:
 			injury = 1   # a slip is a single knock
 			HUD.show_feedback("Lost your grip!")
 	var target = WorldState.descend_from_balcony(apartment_id)

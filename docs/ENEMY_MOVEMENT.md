@@ -252,7 +252,7 @@ Owner: "I've had a thought with the crawler blob, when it dies it should explode
 without taking damage, but it's not a big distance, so if they mis-roll they could end up in a pack of enemies or too close to another enemy with no stamina. Risk v reward."
 
 - **Input**: sprint held + a direction held + the crouch key (`crouch_toggle`). Anything less and the key just toggles the crouch. Not in scavenge stance, hiding, mid-swing / shove / hit, on a balcony or in a cutscene.
-- **Cost**: the same as a shove — `WorldState.push_cost()` (a full bar for a one-charge character) and `push_recovery_delay()` before stamina starts back; it needs `push_min_stamina()` to begin. A roll noise as loud as a run.
+- **Cost**: the same as a shove — `WorldState.push_cost()` (16 points of the 100-point bar; Joe 12, Alex 18 — round 54c, `docs/STAMINA.md`), and like a shove it needs that cost PLUS a sliver (`StaminaRules.can_pay`), so a roll can never be what empties the bar. There is no pause before stamina starts back any more: nothing refills it above the reserve line but rest and items. A roll noise as loud as a run.
 - **Distance / time**: `ROLL_DISTANCE` 118 px in `ROLL_TIME` 0.46 s, committed (no steering, no stopping), the sheet's 7-frame `roll` stretched to fit.
 - **Nothing lands**: `_begin_hit` refuses while `is_rolling`; no swing, shot or shove from inside it. The dead within reach become passable for the whole roll (`_roll_pass_through`; an enemy's `_try_resolidify` waits while the player rolls),
   and firm up again once you are clear — end a roll INSIDE a pack and you are stood among them with an empty bar.

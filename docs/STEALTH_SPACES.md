@@ -93,6 +93,8 @@ A **second Y line behind a low piece**: `[W]` crouched at a cover-eligible piece
 
 ## 8. Why hide when you can push? (owner round 49q — "the final piece of the gameplay loop puzzle")
 
+> **SUPERSEDED by round 54c — `docs/STAMINA.md`.** Stamina is now a 100-point resource that only rest and items refill; a shove costs 16 points (Joe 12, Alex 18), five from a full bar, with one emergency shove left in the reserve, and the "wipes a whole bar", "two charges" and "pause after a shove" rules below are GONE (`push_charges`, `PUSH_RECOVERY`, `push_min_stamina` were removed). The point of this section — a shove is a real cost, so hiding is the better answer to a crowd — stands, and is now enforced by the bar running out, not by a pause. Kept as history.
+
 A shove used to cost 28 of 100 and could be thrown again and again, so any crowd could be shoved through and hiding was never the better choice. The shove now **costs a bar and then a pause, on every floor from the first** (owner round 49r: *"it needs to be baked in from go otherwise players will feel a bait and switch for no reason, like they are being nerfed in real time"* — round 49q had put it on the descent ramp, floor 25 down; that was my reading of the round-49n instruction, not the owner's, and it is gone: no `descent_ramp` anywhere in the shove, floor 30 and the tutorial included):
 
 - **A shove needs a FULL bar and wipes it** (`WorldState.push_cost()`: the whole bar divided by the character's `get_push_charges()`; `push_min_stamina()`: a hair under the cost, so a bar that has refilled to 99 % still says *"I need my wind back to shove."*). A bar below 10 says *"Too exhausted to push."*

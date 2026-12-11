@@ -1,0 +1,103 @@
+class_name StaminaRules
+extends RefCounted
+
+## THE STAMINA RULES - ONE table of numbers and the pure rules that read them (owner round 54c; the whole design is in docs/STAMINA.md).
+##
+## Stamina is a RESOURCE, like health, not a timer: running, walking at the combat pace, swinging, shoving and the dive roll SPEND it, and it comes back from only three
+## places - REST (a full bar at a merchant floor's rest slot, and at the start of every run), ITEMS (an Ice Pack), and the RESERVE REFILL: the bottom 20 % of the bar is an
+## emergency section that refills by itself, but ONLY while the character is in the SCAVENGE stance (slow, quiet, searching) - so "fight, back off, wait to full" is gone.
+##
+##   the bar            100   (the old scale, so a perk that said "+30 max" keeps its meaning)
+##   the reserve line    20   (the emergency section: stamina at or under the line is "in the reserve")
+##   a shove             16   (five shoves above the reserve + one emergency shove: 5 x 16 + 20 = 100)
+##   a swing           7 / 10 / 13  (knife / sword / bat - all under a shove, so a fight keeps going)
+##   walking, combat    1 a second       running   3 a second  (1.5 x a walk's cost per DISTANCE: it is twice as fast)
+##   scavenge walking   free
+##   the refill         4 a second, in the reserve, in the scavenge stance, from the first frame, up to the line and no further
+##   a collapse         running or combat-walking can spend the reserve to ZERO; zero = COLLAPSE: 3 s on the floor, no movement, the things still reach you; you
+##                      get up in the scavenge stance with whatever refilled meanwhile (about 12).
+##   the sliver         a swing, a shove, a roll or a climb can NEVER take you to zero - it needs its cost + 1 point - so a collapse only ever comes from running out
+##                      of breath, never from fighting. (An emergency shove from a full reserve leaves 4; the Tenant 8; the Super 2.)
+##
+## Every number the game spends is a DIAL here; `WorldState` folds a character's / upgrade's modifier on top (get_run_drain, push_cost, swing_cost...) and `player.gd` applies
+## them per frame. Nothing outside this file re-types a figure - tests read the same constants, so a retune is one line and the tests follow it.
+
+const BAR := 100.0
+const RESERVE_LINE := 20.0
+const PUSH_COST := 16.0
+const SWING_COST := {"knife": 7.0, "sword": 10.0, "bat": 13.0}
+const SWING_COST_OTHER := 10.0          # a weapon type the table does not name (there is none today)
+const WALK_DRAIN := 1.0                 # per second of walking at the COMBAT pace (150 px/s)
+const RUN_DRAIN := 3.0                  # per second of running (300 px/s)
+const REFILL_RATE := 4.0                # per second, in the reserve, scavenge stance only
+const COLLAPSE_TIME := 3.0
+const SLIVER := 1.0
+const CLIMB_COST := 12.0                # a balcony climb on a rope (a jump costs none: it costs injury)
+const ICE_PACK_POINTS := 25.0           # one use of an Ice Pack (the item has two uses)
+
+## ADRENALINE (the Adrenaline Junkie upgrade): in the reserve, a run costs nothing for SURGE_TIME seconds, then it wears off, then it needs SURGE_COOLDOWN before it can start again.
+const SURGE_TIME := 10.0
+const SURGE_WARN := 2.0                 # the last seconds of a surge: the bar flickers (it is about to wear off)
+const SURGE_COOLDOWN := 60.0
+
+const EPS := 0.0001
+
+
+## What a swing of this weapon costs BEFORE any character / upgrade / workbench modifier.
+static func swing_base(weapon_type: String) -> float:
+	return float(SWING_COST.get(weapon_type, SWING_COST_OTHER))
+
+
+## May `cost` be paid from `stamina` without reaching zero? (cost + the sliver: a swing, a shove, a roll or a climb can never be the thing that empties the bar.)
+static func can_pay(stamina: float, cost: float) -> bool:
+	return stamina + EPS >= cost + SLIVER
+
+
+## What is left after paying `cost` (never under zero; `can_pay` is the gate, this is only arithmetic).
+static func pay(stamina: float, cost: float) -> float:
+	return maxf(stamina - cost, 0.0)
+
+
+## At or under the reserve line: the emergency section of the bar. (A refill ends exactly ON the line, which counts as in the reserve.)
+static func in_reserve(stamina: float, line: float) -> bool:
+	return stamina <= line + EPS
+
+
+## Optional work (tearing the boards off a flat's door) may be paid ONLY from stamina above the reserve: the cost must leave the bar at or over the line, so in the reserve
+## the character is locked out of it, tool or no tool. (The balcony's slip chance reads the same line: a climb paid from above the reserve cannot slip.)
+static func can_pay_above_reserve(stamina: float, cost: float, line: float) -> bool:
+	return stamina - cost >= line - EPS
+
+
+## One frame of the reserve refill: up to the line and no further, and not at all above it.
+static func refill(stamina: float, line: float, rate: float, dt: float) -> float:
+	if stamina >= line:
+		return stamina
+	return minf(stamina + rate * dt, line)
+
+
+## What a rope climb leaves in the bar: its cost is paid, but the climb is never what takes the bar to zero (a climb is not a collapse) - it leaves at least the sliver, or what little there was.
+static func after_climb(stamina: float, cost: float) -> float:
+	return maxf(stamina - cost, minf(stamina, SLIVER))
+
+
+## One frame of a running / walking drain: never under zero.
+static func drain(stamina: float, rate: float, dt: float) -> float:
+	return maxf(stamina - rate * dt, 0.0)
+
+
+## Out of breath: the bar is empty (the drain clamps at exactly zero).
+static func is_collapse(stamina: float) -> bool:
+	return stamina <= 0.0
+
+
+## How many `cost`-sized payments in a row `stamina` can make with the sliver rule (the shoves left in the bar; also the bar's own segments).
+static func payments(stamina: float, cost: float) -> int:
+	if cost <= 0.0:
+		return 0
+	return maxi(0, floori((stamina - SLIVER + EPS) / cost))
+
+
+## Free running: the surge is on and the character is in the reserve.
+static func free_run(surge_left: float, stamina: float, line: float) -> bool:
+	return surge_left > 0.0 and in_reserve(stamina, line)

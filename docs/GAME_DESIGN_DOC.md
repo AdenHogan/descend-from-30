@@ -94,7 +94,11 @@ gives a guaranteed Hammer → descend to 29 (one-way on the first run).
 ### 4.1 Movement, planes and stamina (BUILT)
 Side-scroll walk / sprint / crouch on a fixed **feet line (419)**; **depth planes** the player steps between:
 the **back plane** (step up to furniture in a flat), the **balcony plane**, and door approach / exit walks.
-Stamina gates sprinting, pushing and melee; it is a modifier-fold stat (never written directly). **Rest (T):** once
+**Stamina is a depletable resource, like health (round 54c; `STAMINA.md`)** — a 100-point bar that running (3 a second), a combat-pace walk (1 a second),
+swings (7 / 10 / 13 by weapon), shoves (16), the dive roll, a rope climb (12) and tearing a flat door's boards (a shove's worth, half with a tool) spend, and that only **rest**
+and **items** (the Ice Pack, 25 points a use) refill. The bottom 20 points are the **reserve**: in it, and only in the scavenge stance, the bar refills (4 a second, up to the
+line) so the character is never stranded with an unusable bar; running the bar to zero is a **collapse** (about 3 seconds down, the things still reach you). Each character
+bends the numbers (Joe cheap shoves, Vivianne a deeper reserve and cheaper running, Alex cheap swings and dear shoves, Amina cheap running). It is a modifier-fold stat (never written directly). **Rest (T):** once
 per merchant-floor grant it refills stamina and *the building shifts* (enemies reseed); pried stairwell crossings cost
 a rest slot (`STAIR_BARRICADES.md`). Click-to-move / click-to-scavenge, an approach-walk to doors, a Y-pin that
 keeps the player on the plane, and an **anti-stuck valve** (holding into a body for 0.5 s phases you through it)
@@ -364,6 +368,7 @@ quest system and the deep narrative.
 | Inventory items "weapons, keys, consumables" | + scrap, bank notes, crafting parts, ammo, throwables, fuses, 39 items |
 | Session ends on lobby exit or death | Same, but only the **third** character ends it; a mid-arc death leaves a recoverable corpse |
 | Healing via consumables only | Same, plus rest (stamina only — the building shifts) |
+| Stamina regenerates by itself (walk away and it fills) | **A depletable 100-point resource (round 54c, `STAMINA.md`)**: only rest and items refill it, apart from a small reserve refill (the bottom 20, scavenge stance only) so you are never stranded; running it to zero is a collapse |
 | Demo excluded multi-character / upgrades / NPCs / quests | Built, except a general quest system |
 | The building's paper and rooms told an outbreak story (EVACUATE / OUTBREAK front pages, a curfew and a quarantine notice, a stores list, a safe-zone map, tally marks, MISSING posters, a prepper's radio room) | **Removed** (round 47i): the event is sudden and happening now — the paper is the building's ordinary notices, the rooms are ordinary lives (a bedsit, a houseshare, a radio hobbyist's study); `context_audit.py` fails the gate if any of it returns |
 

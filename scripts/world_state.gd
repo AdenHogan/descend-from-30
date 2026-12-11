@@ -17,13 +17,11 @@ const BALCONY_COLUMN_CHANCE = 0.5
 # further down). Tops in a column are spaced >= this many floors apart so pairs
 # never touch — a bottom is never also a top.
 const BALCONY_PAIR_PERIOD = 6
-# Descending a balcony: the climb costs stamina, and doing it tired risks losing
-# grip and falling the rest of the way (a lighter injury than a deliberate jump).
-const BALCONY_STAMINA_COST = 25.0
-const BALCONY_SLIP_SAFE = 0.60          # stamina fraction at/above which the climb is safe
-const BALCONY_SLIP_MODERATE = 0.30      # between this and SAFE: a moderate slip chance
+# Descending a balcony on a rope: the climb costs stamina (StaminaRules.CLIMB_COST), and doing it winded risks losing grip and falling the rest of the way (a lighter injury than a
+# deliberate jump). Round 54c: the slip chance reads where the climb's cost comes OUT of - above the reserve (safe), out of the reserve (moderate), not payable at all (high).
+const BALCONY_STAMINA_COST = StaminaRules.CLIMB_COST
 const BALCONY_SLIP_CHANCE_MODERATE = 0.35
-const BALCONY_SLIP_CHANCE_HIGH = 0.70   # below MODERATE stamina
+const BALCONY_SLIP_CHANCE_HIGH = 0.70
 # A lashed rope stays tied to the balcony (persists), so re-descending — this run
 # or a later one — needs no rope. Keyed "apartmentId:slot".
 var roped_balconies: Dictionary = {}
@@ -2569,35 +2567,35 @@ var upgrade_offers: Dictionary = {}  # "run:floor" -> {"offer": [id,id,id], "res
 # Balance: every character has a clear identity; three trade a strength for a real weakness,
 # the Tenant is the steady all-rounder with modest perks and none.
 const CHARACTER_TRAITS := {
-	"blond_man": {   # The Tenant — all-rounder, the brawler's stamina
+	"blond_man": {   # The Tenant — all-rounder, the brawler's stamina: cheap shoves (about two more from a bar) and cheap swings, one emergency shove like everyone
 		"tagline": "Steady all-rounder. Shoves and swings for longer.",
-		"perks": ["Two shoves from a full bar (everyone else gets one)", "Melee swings cost 15% less stamina"],
+		"perks": ["Shoves cost a quarter less stamina", "Melee swings cost 15% less stamina"],
 		"flaws": [],
-		"mods": {"push_charges": {"add": 1}, "melee_cost": {"mult": 0.85}},
+		"mods": {"push_cost": {"mult": 0.75}, "melee_cost": {"mult": 0.85}},
 		"flags": [],
 	},
-	"blond_woman": {  # The Neighbour — endurance + quiet, but not quick
+	"blond_woman": {  # The Neighbour — endurance + quiet, but not quick: a deeper reserve (two emergency shoves), cheaper running
 		"tagline": "Endures and moves quietly — but she's no sprinter.",
-		"perks": ["Sprinting drains 20% less stamina", "Stamina recovers 15% faster", "Moves 15% quieter"],
+		"perks": ["Sprinting drains 20% less stamina", "A deeper emergency reserve: room for two shoves", "Moves 15% quieter"],
 		"flaws": ["Sprints 12% slower"],
-		"mods": {"sprint_drain": {"mult": 0.80}, "stamina_regen": {"mult": 1.15},
+		"mods": {"sprint_drain": {"mult": 0.80}, "reserve_line": {"add": 16.0},
 			"noise_mult": {"mult": 0.85}, "sprint_speed": {"mult": 0.88}},
 		"flags": [],
 	},
-	"bald_man": {     # The Super — knows every pipe and floorboard; the building doesn't like him
+	"bald_man": {     # The Super — knows every pipe and floorboard; the building doesn't like him: swings cheaply, shoves dear
 		"tagline": "Knows this building by sound. It knows him too.",
 		"perks": ["Hears the EXACT number of enemies behind doors and down the stairs",
-			"Listens 25% faster", "Melee swings cost 10% less stamina"],
-		"flaws": ["Unlucky: about 20% more enemies on each floor"],
-		"mods": {"listen_speed": {"mult": 0.75}, "melee_cost": {"mult": 0.90},
+			"Listens 25% faster", "Melee swings cost 30% less stamina"],
+		"flaws": ["Unlucky: about 20% more enemies on each floor", "Shoves cost about 12% more stamina"],
+		"mods": {"listen_speed": {"mult": 0.75}, "melee_cost": {"mult": 0.70}, "push_cost": {"mult": 1.125},
 			"enemy_count": {"mult": 1.20}},
 		"flags": ["exact_hearing"],
 	},
-	"dark_woman": {   # The Nurse — lucky hands, shaky aim
+	"dark_woman": {   # The Nurse — lucky hands, shaky aim, steady breath: a run costs her a third less
 		"tagline": "Lucky hands, shaky aim.",
-		"perks": ["Scavenge spots hold something 8% more often", "Rare finds are likelier, junk rarer"],
+		"perks": ["Running costs a third less stamina", "Scavenge spots hold something 8% more often", "Rare finds are likelier, junk rarer"],
 		"flaws": ["15% lower chance to hit with a gun"],
-		"mods": {"scavenge_bonus": {"add": 0.08}, "loot_luck": {"add": 1.0},
+		"mods": {"sprint_drain": {"mult": 2.0 / 3.0}, "scavenge_bonus": {"add": 0.08}, "loot_luck": {"add": 1.0},
 			"body_bonus": {"add": -0.15}},
 		"flags": [],
 	},
@@ -2650,7 +2648,9 @@ func _apply_stat(stat: String, base: float) -> float:
 
 
 func get_max_stamina() -> float:
-	var m: float = max(_apply_stat("max_stamina", 100.0), 20.0)
+	# The bar always has room for the reserve AND one shove above it, whatever drawbacks stack on it (Pack Mule, Glass Cannon and Loadbearer together would otherwise leave a bar
+	# the reserve alone filled). It was `max(…, 20.0)` before round 54c.
+	var m: float = maxf(_apply_stat("max_stamina", StaminaRules.BAR), get_reserve_line() + push_cost())
 	return m * OVERLOAD_STAMINA_MULT if is_overloaded() else m
 
 
@@ -2664,7 +2664,8 @@ var _overloaded_last: bool = false
 
 ## Keep stamina in step with the load: called after every inventory change (HUD.refresh_inventory) and each
 ## physics frame by the player, so it can never be missed. Becoming overloaded cuts stamina down to the halved
-## maximum at once; putting the load down (or taking a pack) sends stamina straight back up to FULL.
+## maximum at once; putting the load down (or taking a pack) gives the bar its SIZE back and nothing else - round 54c: it used to send
+## stamina straight back up to FULL, a free refill for anyone who dropped a bag, now that the bar only refills by rest and items.
 func sync_overload() -> void:
 	var now: bool = is_overloaded()
 	if now == _overloaded_last:
@@ -2674,8 +2675,7 @@ func sync_overload() -> void:
 		stamina = minf(stamina, get_max_stamina())
 		HUD.show_feedback("Overloaded - your stamina is halved. Put something down, or find a bag.")
 	else:
-		stamina = get_max_stamina()
-		HUD.show_feedback("Lighter - your stamina is back.")
+		HUD.show_feedback("Lighter - you can breathe again.")
 	HUD.update_stamina(stamina, get_max_stamina())
 
 func get_inventory_slots() -> int:
@@ -2698,8 +2698,58 @@ func take_backpack() -> void:
 	HUD.update_backpack_state()
 
 
-func get_stamina_regen_mult() -> float: return _upgrade_stat_mult("stamina_regen")
-func get_sprint_drain_mult() -> float: return _upgrade_stat_mult("sprint_drain")
+func get_stamina_regen_mult() -> float: return _upgrade_stat_mult("stamina_regen")      # (round 54c: it speeds up the RESERVE refill - the only refill there is)
+func get_sprint_drain_mult() -> float: return _upgrade_stat_mult("sprint_drain")        # (the RUN's cost only: a combat walk has its own, `walk_cost`)
+
+
+## THE STAMINA NUMBERS (docs/STAMINA.md): every figure is a dial in `StaminaRules`; a character's trait or an upgrade folds on top through the ordinary stat fold (base x mults + adds).
+## The reserve line: where the emergency section of the bar ends (Vivianne +16, Steady Breath +8, Deep Reserve +16).
+func get_reserve_line() -> float:
+	return maxf(0.0, _apply_stat("reserve_line", StaminaRules.RESERVE_LINE))
+
+
+## At or under the reserve line right now?
+func stamina_in_reserve() -> bool:
+	return StaminaRules.in_reserve(stamina, get_reserve_line())
+
+
+## What a shove costs (and the dive roll, and - bare-handed - tearing the boards off a flat's door): the Tenant 12, the Super 18, everyone else 16; Brace takes a quarter off.
+func push_cost() -> float:
+	return StaminaRules.PUSH_COST * _upgrade_stat_mult("push_cost")
+
+
+## What one swing of this weapon type costs, before the workbench's own perk (the player multiplies that in: it needs the item). The Tenant -15 %, the Super -30 %.
+func swing_cost(weapon_type: String) -> float:
+	return StaminaRules.swing_base(weapon_type) * get_melee_cost_mult()
+
+
+## Stamina a second while running (the Neighbour 2.4, the Nurse 2) and while walking at the combat pace (Easy Pace halves it).
+func get_run_drain() -> float:
+	return StaminaRules.RUN_DRAIN * get_sprint_drain_mult()
+
+
+func get_walk_drain() -> float:
+	return StaminaRules.WALK_DRAIN * _upgrade_stat_mult("walk_cost")
+
+
+## The reserve refill, points a second (scavenge stance only; Quick Recovery and kin speed it up).
+func get_refill_rate() -> float:
+	return StaminaRules.REFILL_RATE * get_stamina_regen_mult()
+
+
+## Seconds on the floor after running out of breath.
+func get_collapse_time() -> float:
+	return StaminaRules.COLLAPSE_TIME * _upgrade_stat_mult("collapse_time")
+
+
+## What one use of an Ice Pack restores (Cold Hands: half as much again).
+func get_ice_points() -> float:
+	return StaminaRules.ICE_PACK_POINTS * _upgrade_stat_mult("ice_potency")
+
+
+## May `cost` be paid right now without reaching zero? (God mode pays nothing and is never refused.)
+func can_pay_stamina(cost: float) -> bool:
+	return god_mode or StaminaRules.can_pay(stamina, cost)
 func get_move_speed_mult() -> float: return _upgrade_stat_mult("move_speed")
 func get_melee_damage_bonus() -> int: return int(_upgrade_stat_add("melee_damage"))
 func get_push_mult() -> float: return _upgrade_stat_mult("push_force")
@@ -2762,10 +2812,12 @@ func resolve_upgrade_offer(floor_num: int, chosen_id: String) -> void:
 		get_upgrade_offer(floor_num)
 	upgrade_offers[key]["resolved"] = true
 	if chosen_id != "" and chosen_id not in active_upgrades:
+		var bar_before: float = get_max_stamina()
 		active_upgrades.append(chosen_id)
 		note_perk_acquired(chosen_id)
-		# A max-stamina change must not leave current stamina above the new cap.
-		stamina = min(stamina, get_max_stamina())
+		# A bigger bar comes with the points it adds (a perk that says "+30" hands you 30, not an empty 30: stamina only refills by rest and items now); a smaller bar cuts
+		# whatever stood above it.
+		stamina = clampf(stamina + maxf(get_max_stamina() - bar_before, 0.0), 0.0, get_max_stamina())
 
 
 func emit_noise(pos: Vector2, radius: float, duration: float = 1.0, cross_floor: bool = true) -> void:
@@ -3395,11 +3447,11 @@ func rope_balcony(apartment_id: String, slot: int) -> void:
 
 
 func balcony_slip_chance() -> float:
-	# Chance of losing grip mid-climb, from current stamina (recover before you go).
-	var frac = stamina / max(get_max_stamina(), 1.0)
-	if frac >= BALCONY_SLIP_SAFE:
+	# Chance of losing grip mid-climb, from where the climb's cost would come OUT of (recover before you go): from above the reserve = safe; out of the reserve, but payable = a
+	# moderate chance; not payable in full = high. (It read the bar's fraction until round 54c.)
+	if StaminaRules.can_pay_above_reserve(stamina, BALCONY_STAMINA_COST, get_reserve_line()):
 		return 0.0
-	elif frac >= BALCONY_SLIP_MODERATE:
+	elif StaminaRules.can_pay(stamina, BALCONY_STAMINA_COST):
 		return BALCONY_SLIP_CHANCE_MODERATE
 	return BALCONY_SLIP_CHANCE_HIGH
 
@@ -3569,11 +3621,9 @@ const TOOLBOX_POOL_DEEP := 0.5  # a node pool's toolbox weight at full ramp (was
 const TOOLBOX_CHARGES_EASY := 3 # a toolbox found at ramp 0 mends this many times; at full ramp one
 const MAINT_TOOLBOX_EASY := 0.36    # a maintenance node's chance of a toolbox at ramp 0 ...
 const MAINT_TOOLBOX_DEEP := 0.18    # ... and at full ramp (the fuse / scrap / notes shares keep their widths either way)
-# PUSH COSTS A BAR, FROM THE FIRST FLOOR (owner round 49q: "push should really come at a cost. Push and stamina doesn't even begin to regen immediately, it takes a moment. So hiding to
-# allow enemies to pass, that needs to be a viable solution"; owner round 49r: "it needs to be baked in from go otherwise players will feel a bait and switch for no reason, like they are
-# being nerfed in real time"): a shove spends the WHOLE bar (so a crowd cannot be shoved through - at zero you can neither swing, shove nor sprint) and stamina waits `PUSH_RECOVERY`
-# seconds before it starts to come back. NOT on the descent ramp: it is the same rule on floor 30, in the tutorial and on every floor below.
-const PUSH_RECOVERY := 2.5          # seconds before stamina starts to come back after a shove
+# THE SHOVE COSTS STAMINA, FROM THE FIRST FLOOR (owner rounds 49q / 49r: "it needs to be baked in from go otherwise players will feel a bait and switch for no reason, like they are being
+# nerfed in real time"): the same rule on floor 30, in the tutorial and on every floor below, NOT on the descent ramp. Round 54c replaced "a shove takes the whole bar" with a
+# POINT price (`push_cost()` below: 16, five from a full bar and an emergency sixth out of the reserve) - docs/STAMINA.md.
 # Tests and A/B bot sweeps force a ramp on EVERY floor (0 = the old rules, 1 = the new): -1 = off. Never saved, never set by the game.
 var dev_ramp_override: float = -1.0
 
@@ -3586,28 +3636,6 @@ func descent_ramp(floor_num: int) -> float:
 
 func reach_bonus_for(floor_num: int) -> float:
 	return REACH_BONUS_PX * descent_ramp(floor_num)
-
-
-## How many shoves a FULL bar holds: 1 for everyone, +1 for Joe (the Tenant) and for a perk that says so (`push_charges`, a stat). Owner round 49q: "push needs full stamina to use and wipes
-## it out. Joe gets two, and we can even skill upgrade this so other characters can get two. Anyone not Joe gets one push and stamina depleted."
-func get_push_charges() -> int:
-	return maxi(1, roundi(1.0 + _upgrade_stat_add("push_charges")))
-
-
-## What one shove costs, in stamina: the bar divided by the shoves a bar holds - the WHOLE bar for one charge, half for Joe's two. The same on every floor (round 49r).
-func push_cost() -> float:
-	return get_max_stamina() / float(get_push_charges())
-
-
-## The least stamina a shove needs: its own cost - so with one charge the bar must be FULL, and regenerating is not enough until it is whole again (a shove with a bar that is back
-## to 99 % is refused).
-func push_min_stamina() -> float:
-	return push_cost() - 0.001
-
-
-## How long stamina waits after a shove before it starts to come back.
-func push_recovery_delay() -> float:
-	return PUSH_RECOVERY
 
 
 func toolbox_pool_scale(floor_num: int) -> float:
