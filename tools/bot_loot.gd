@@ -441,7 +441,7 @@ func _work_door(p) -> bool:
 		st = WorldState.DoorState.OPEN
 	var near: bool = d.player_nearby
 	if not near:
-		bot.want_scav = false
+		bot.want_scav = true                     # (the approach is a scavenge walk, free; an open door draws the weapon on arrival)
 		_walk_to(p, d.global_position.x)
 		return true
 	# in reach of the door
@@ -531,6 +531,12 @@ func _force_or_unlock(p, d, st: int) -> bool:
 		bot.tap("item_context")
 		_count_door("locks_forced", apt)
 		return true
+	# the boards are optional work paid from ABOVE the reserve (docs/STAMINA.md): without the wind to spare the flat is left alone
+	if (st == WorldState.DoorState.BARRICADED_FORCEABLE or st == WorldState.DoorState.BARRICADED_LOCKED) and d.has_method("can_afford_removal") and not d.can_afford_removal():
+		done[apt] = "no wind to spare for the boards"
+		count("boards_too_winded")
+		cur_door = null
+		return false
 	# shut-forceable / barricaded: the best melee tool in hand, then X
 	var bm := best_melee_slot()
 	if bm < 0:
@@ -559,7 +565,7 @@ func _walk_to(p, x: float) -> void:
 	var dx: float = x - p.global_position.x
 	if absf(dx) > 8.0:
 		bot._walk(signf(dx))
-		bot._sprint(absf(dx) > 220.0 and WorldState.stamina > WorldState.get_max_stamina() * 0.7)
+		bot._sprint(false)                       # (a run is 3 a second: the looter walks - free in the scavenge stance)
 	else:
 		bot._walk(0.0)
 		bot._sprint(false)

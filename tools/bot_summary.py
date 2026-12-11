@@ -446,6 +446,33 @@ def anomaly_section(name, docs, done):
     return "\n".join(out)
 
 
+def character_section(name, docs):
+    """Per CHARACTER (round 54c, the stamina rebuild): how deep each of the four got, how it spent its breath, and how often it needed a rest / a pack / collapsed.
+    The owner's target is that the four finish within about 10 % of each other, so the last column is the mean depth against the all-character mean."""
+    by = defaultdict(list)
+    for d in docs:
+        for r in d.get("runs", []):
+            by[r.get("character", "?")].append(r)
+    if not by:
+        return ""
+    allmean = statistics.mean([30 - int(r.get("deepest", 30)) for rs in by.values() for r in rs]) or 1.0
+    out = ["", "### %s: by character (floors descended = 30 - deepest; spent / refilled / restored are stamina points a run)" % name, "",
+           "| character | runs | mean floors | median floors | spent | refilled | restored | rests | packs | collapses | in reserve s | scav s | vs all |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for ch in sorted(by):
+        rs = by[ch]
+        fl = [30 - int(r.get("deepest", 30)) for r in rs]
+        def m(k):
+            return statistics.mean([float(r.get(k, 0) or 0) for r in rs])
+        def act(k):
+            return statistics.mean([float((r.get("act_s") or {}).get(k, 0.0)) for r in rs])
+        scav = act("scav_walk") + act("scav_still")
+        out.append("| %s | %d | %.1f | %d | %.0f | %.0f | %.0f | %.1f | %.1f | %.1f | %.0f | %.0f | %+.0f %% |" % (
+            ch, len(rs), statistics.mean(fl), 30 - int(statistics.median([int(r.get("deepest", 30)) for r in rs])), m("spent"), m("refilled"), m("restored"),
+            m("rests"), m("packs"), m("collapses"), act("in_reserve"), scav, 100.0 * (statistics.mean(fl) / allmean - 1.0)))
+    return "\n".join(out) + "\n"
+
+
 def main():
     if len(sys.argv) < 2:
         print(__doc__)
@@ -468,6 +495,7 @@ def main():
         if only and name not in only:
             continue
         print(summarise(name, groups[name]))
+        print(character_section(name, groups[name]))
         ls = loot_sections(name, groups[name], done)
         if ls:
             print(ls)

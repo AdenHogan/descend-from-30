@@ -129,7 +129,7 @@ func _kit() -> void:
 	print("\n== THE KIT AT THE LOBBY")
 	var mx: float = WorldState.get_max_stamina()
 	print("  perks: %s" % str(WorldState.active_upgrades))
-	print("  stamina: max %.0f, regen x%.2f (=%.1f a second after a %.1f s pause: a full bar in %.1f s), sprint drain x%.2f (=%.1f a second: a full bar lasts %.1f s)" % [mx, WorldState.get_stamina_regen_mult(), 10.0 * WorldState.get_stamina_regen_mult(), 0.8, mx / (10.0 * WorldState.get_stamina_regen_mult()), WorldState.get_sprint_drain_mult(), 14.4 * WorldState.get_sprint_drain_mult(), mx / (14.4 * WorldState.get_sprint_drain_mult())])
+	print("  stamina: max %.0f, reserve line %.0f (refills %.1f a second in the scavenge stance), a shove %.0f, run %.1f a second, combat walk %.1f a second" % [mx, WorldState.get_reserve_line(), WorldState.get_refill_rate(), WorldState.push_cost(), WorldState.get_run_drain(), WorldState.get_walk_drain()])
 	var Player = load("res://scripts/player.gd")
 	for it in WorldState.inventory:
 		if it == null:

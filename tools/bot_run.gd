@@ -26,8 +26,10 @@ const SIGHT := 340.0                    # one screen of corridor each way
 const MERCHANT_X := 1029.5              # the lift (the merchant lives in it)
 const LOBBY_EXIT_X := 654.0
 const REACH := 65.0                     # a hammer ("bat") — player.WEAPON_RANGES
-const SWING_COST := 13.0                # …and its stamina — StaminaRules.SWING_COST (a bat; the stamina rebuild of round 54c retunes the bot's whole stamina brain in a later step)
-const PUSH_COST := 28.0
+const REST_BELOW := 0.5                 # THE STAMINA BRAIN (round 54c, docs/STAMINA.md): rest when a slot is banked and the bar is under this share of its full size…
+const REST_BEFORE_REFRESH := 0.85       # …or under this one when the NEXT floor is a merchant floor (its slot would replace this one, so spend it now)
+const PACK_BELOW := 0.3                 # an Ice Pack under this share when no rest is banked (or at any share when out of wind with something coming)
+const COMBAT_HOLD := 1.5                # the stance stays drawn this long after the last threat (do not draw and sheathe at every gap in a fight)
 const FLOOR_TIMEOUT := 150.0            # game seconds on one floor before the bot calls itself stuck
 const MAX_RUN_TIME := 5400.0
 const MAX_RUN_TIME_LOOT := 21600.0      # a character that searches every flat is on the clock for hours of game time
@@ -36,13 +38,15 @@ const GUN_MIN_RANGE := 70.0
 # What the bot prefers at the merchant (survival for a fighter with a fixed kit); anything not listed scores 0, drawbacks are penalised.
 const UPGRADE_SCORE := {
 	"U_heal": 9, "U_melee_m": 9, "U_melee_s": 7, "U_stam_l": 8, "U_stam_m": 6, "U_speed_m": 6, "U_regen_m": 6, "U_quiet_m": 6,
-	"U_speed_s": 5, "U_regen_s": 4, "U_stam_s": 4, "U_quiet_s": 4, "U_sprint_m": 4, "U_sprint_s": 3, "U_push": 3, "U_slot": 2,
+	"U_speed_s": 5, "U_regen_s": 4, "U_stam_s": 4, "U_quiet_s": 4, "U_sprint_m": 2, "U_sprint_s": 1, "U_push": 3, "U_slot": 2,
 	"U_acc": 2, "U_head_m": 2, "U_head_s": 1, "U_mag_s": 1, "U_mag_m": 1, "U_listen": 1, "U_fortune": 1, "U_nightvision": 2,
-	"U_db_glass": 2, "U_db_speedquiet": -1, "U_db_headslow": -3, "U_db_quietweak": -3, "U_db_regenslow": -1,
+	"U_db_glass": 0, "U_db_speedquiet": -1, "U_db_headslow": -3, "U_db_quietweak": -3, "U_db_regenslow": -1,
+	# the stamina rebuild's perks (round 54c): a deeper reserve is the emergency tank, an easy pace is what a fight's walking costs, the rest are small
+	"U_reserve_m": 7, "U_reserve_s": 5, "U_walk": 4, "U_brace": 3, "U_cold": 3, "U_soft": 1,
 }
 const BOON_SCORE := {
-	"B_rage": 9, "B_lungs": 8, "B_adrenaline": 7, "B_second_wind": 6, "B_brawler": 5, "B_breath": 5, "B_light": 4, "B_steady": 2,
-	"B_senses": 1, "B_eye": 0,
+	"B_rage": 9, "B_lungs": 8, "B_adrenaline": 7, "B_second_wind": 6, "B_brawler": 5, "B_breath": 5, "B_light": 2, "B_steady": 2,
+	"B_senses": 1, "B_eye": 0, "B_gasp": 6,
 }
 
 # --- configuration ---
@@ -128,7 +132,12 @@ var _shop_floor: int = -1
 var _floor_enter_t: float = 0.0
 var _no_progress_t: float = 0.0
 var _last_x: float = 0.0
-var _kite_until: float = 0.0
+var _combat_until: float = 0.0          # (the stamina brain) the stance stays drawn until here
+var _recovering: bool = false           # (the stamina brain) out of wind in a fight: backing off in the scavenge stance until the reserve holds two swings
+var _rest_gate: float = 0.0
+var _pack_gate: float = 0.0
+var _stam_last: float = -1.0            # last tick's bar, for the spend / refill / restore accounting
+var _was_down: bool = false
 var _exit_gate: float = 0.0
 var _leave_t: float = 0.0
 var _door_wait: float = 0.0
@@ -349,6 +358,8 @@ func _physics_process(delta: float) -> void:
 	_swing_gate = maxf(0.0, _swing_gate - delta)
 	_push_gate = maxf(0.0, _push_gate - delta)
 	_heal_gate = maxf(0.0, _heal_gate - delta)
+	_rest_gate = maxf(0.0, _rest_gate - delta)
+	_pack_gate = maxf(0.0, _pack_gate - delta)
 	_stairs_gate = maxf(0.0, _stairs_gate - delta)
 	_stance_gate = maxf(0.0, _stance_gate - delta)
 	_slot_gate = maxf(0.0, _slot_gate - delta)
@@ -499,6 +510,40 @@ func _physics_process(delta: float) -> void:
 			_release_all()
 
 
+## The stamina ledger of the run (the per-character table of bot_summary.py reads it): what was spent, what the reserve gave back, what a rest or a pack restored, and the seconds spent
+## in each way of moving - so a character's finish can be read against how it spent its breath.
+func _account_stamina(p) -> void:
+	var s: float = WorldState.stamina
+	if _stam_last >= 0.0:
+		var d: float = s - _stam_last
+		if d < 0.0:
+			run_rec["spent"] = float(run_rec.get("spent", 0.0)) - d
+		elif d > 6.0:
+			run_rec["restored"] = float(run_rec.get("restored", 0.0)) + d
+		elif d > 0.0:
+			run_rec["refilled"] = float(run_rec.get("refilled", 0.0)) + d
+	_stam_last = s
+	var moving: bool = _kb.get("move_left", false) or _kb.get("move_right", false)
+	var key := "still"
+	if p.get("is_exhausted") == true:
+		key = "down"
+	elif WorldState.is_scavenge_mode:
+		key = "scav_walk" if moving else "scav_still"
+	elif moving and _kb.get("sprint", false):
+		key = "run"
+	elif moving:
+		key = "combat_walk"
+	var act: Dictionary = run_rec.get("act_s", {})
+	act[key] = float(act.get(key, 0.0)) + dt
+	if WorldState.stamina_in_reserve():
+		act["in_reserve"] = float(act.get("in_reserve", 0.0)) + dt
+	run_rec["act_s"] = act
+	var down: bool = p.get("is_exhausted") == true
+	if down and not _was_down:
+		run_rec["collapses"] = int(run_rec.get("collapses", 0)) + 1
+	_was_down = down
+
+
 ## Each tick: damage / heals / kills / stamina and the rolling timeline.
 func _observe(p) -> void:
 	if floor_rec.is_empty():
@@ -513,6 +558,7 @@ func _observe(p) -> void:
 	_last_health = hs
 	floor_rec["hp_worst"] = maxi(int(floor_rec.get("hp_worst", 0)), hs)
 	floor_rec["stamina_min"] = minf(float(floor_rec.get("stamina_min", 999.0)), WorldState.stamina)
+	_account_stamina(p)
 	# kills: a zombie we saw alive that is now dead (freed ones left with the scene — not a kill)
 	var ids: Array = _known.keys()
 	for id in ids:
@@ -551,10 +597,10 @@ func _on_floor_change(f: int, p) -> void:
 	_floor_enter_t = t
 	_no_progress_t = 0.0
 	_last_x = p.global_position.x
-	_kite_until = 0.0
 	_shop_state = "none"
 	_shop_floor = f
 	_known.clear()
+	_recovering = false
 	if loot != null:
 		loot.on_floor_change(f)
 	if watch != null and f >= 1 and f % 3 == 0 and not god_no_saveload:
@@ -607,6 +653,8 @@ func _play_floor(p, f: int) -> void:
 	_manage_kit(p, zs)
 	if _try_heal(p, zs):
 		return
+	if _try_breath(p, zs, threat, f):
+		return
 	# a barricaded stairwell needs a crowbar. liberty: hand one over now · fallback: only once the floor's doors have been tried ·
 	# found: never (the bot is stuck here, and the report says so)
 	if st != null and WorldState.is_stair_blocked(_choke(st)) and not WorldState.has_crowbar() and crowbar_mode != "found":
@@ -649,26 +697,16 @@ func _play_floor(p, f: int) -> void:
 	else:
 		_fight_since = -1.0
 	if threat != null:
-		want_scav = false                     # a fight is fought drawn: without this the door-work's "scavenge" stance and the fight's drew-the-weapon stance toggle for ever
-		_fight(p, threat, zs)
+		_fight(p, threat, zs)                 # (it sets the stance itself: drawn, or the scavenge stance while it backs off to get its breath)
 		_stuck_watch(p, true)
 		return
-	_kite_until = 0.0
+	_recovering = false
 	if loot != null and loot_mode != "none" and not (st != null and st.is_prying):
 		if loot.corridor_tick(p, get_tree().current_scene):
 			_stuck_watch(p, false)
 			return
-	if rest_mode and WorldState.rest_available and threat == null and WorldState.stamina < WorldState.get_max_stamina() * 0.7 and not p.is_attacking and _stairs_gate <= 0.0:
-		_stairs_gate = 1.0
-		var rest_ev := InputEventAction.new()
-		rest_ev.action = "rest"
-		rest_ev.pressed = true
-		get_viewport().push_input(rest_ev)
-		if loot != null:
-			loot.count("rests")
 	if elevator_mode and loot != null and WorldState.can_ride_elevator() and f >= 8 and not (f in WorldState.MERCHANT_FLOORS) and _ride_elevator(p):
 		return
-	want_scav = false
 	_advance(p, st, zs)
 	_stuck_watch(p, false)
 
@@ -715,23 +753,23 @@ func _fight(p, z, zs: Array) -> void:
 	var dirx: float = signf(dx) if absf(dx) > 14.0 else (1.0 if facing_right else -1.0)
 	var edge := _edge(p, z)
 	var stam: float = WorldState.stamina
-	var max_stam: float = WorldState.get_max_stamina()
-	var winded: bool = stam < max_stam * 0.25 + 1.0 or stam < _cur_cost
 	var ty := _type_of(z)
 	_sprint(false)
-	# winded and nothing is actually coming for us (the dead in reach are standing idle): catch the breath where we stand — kiting away from
-	# an idle body only ping-pongs against whatever walks us back (the looter's walk to its node)
+	# THE STAMINA BRAIN (docs/STAMINA.md). "Winded" is exactly "cannot pay ONE swing": past that the bar is the reserve alone, and the reserve only refills in the SCAVENGE stance. So a fight is
+	# fought drawn while the bar lasts; once it does not the bot sheathes, backs off if there is room (the scavenge walk is free, 80 px/s against their 40, and the refill runs while it walks)
+	# or stands and breathes, and goes back in when the reserve holds two swings. It never sprints in a fight (3 a second) except the runner, whose whole point is the run.
+	var winded: bool = not StaminaRules.can_pay(stam, _cur_cost)
 	if winded:
-		var active := false
-		for o in zs:
-			# "after US": a body in `attack` that is biting a SURVIVOR (an endless performative fight, round 41) is not coming for the bot. Counting it kept
-			# a winded bot kiting for 150 s on an idle-for-it corridor - and since round 49d walking in combat mode stops the bar recovering, the kite
-			# could never end (7 of 18 `none` playthroughs of the round-49n sweep sat in it, the same spot under every rule set)
-			if _edge(p, o) < 260.0 and str(o.get("state")) in ["chase", "attack", "hit"] and (_on_me(p, o) or _edge(p, o) < 90.0):
-				active = true
-		if not active:
-			_walk(0.0)
-			return
+		_recovering = true
+	elif _recovering and stam >= _recover_target():
+		_recovering = false
+	want_scav = _recovering
+	_combat_until = 0.0 if _recovering else t + COMBAT_HOLD          # (a fight that ends mid-recovery goes on in the scavenge stance, with no draw-and-sheathe after it)
+	var active := false
+	for o in zs:
+		# "after US": a body in `attack` that is biting a SURVIVOR (an endless performative fight, round 41) is not coming for the bot
+		if _edge(p, o) < 260.0 and str(o.get("state")) in ["chase", "attack", "hit"] and (_on_me(p, o) or _edge(p, o) < 90.0):
+			active = true
 	# the gun: for the ones that are worst to meet with a hammer, while it has rounds and they are not in our face
 	var gun_slot := _slot_of_gun()
 	var gun_ok: bool = (ty in ["big", "spitter"]) or (z.get("is_corridor_boss") == true) or not _armed()
@@ -739,6 +777,8 @@ func _fight(p, z, zs: Array) -> void:
 	var unarmed_gun: bool = gun_slot >= 0 and not _armed()          # nothing else to hit with: the gun, at any range
 	if gun_slot >= 0 and ((gun_ok and edge > GUN_MIN_RANGE) or unarmed_gun or (winded and edge < 160.0) or cornered_winded) and edge < 240.0:
 		if _select(gun_slot):
+			want_scav = false                       # (a shot is fired drawn: the attack key would draw it anyway, and the stance would flap back)
+			_combat_until = t + COMBAT_HOLD
 			if (dirx > 0.0) != facing_right:
 				_walk(dirx)
 				return
@@ -752,18 +792,22 @@ func _fight(p, z, zs: Array) -> void:
 	# the hammer
 	var w := _best_hammer_slot()
 	if w < 0:
+		want_scav = false
 		_brawl(p, z, zs)
 		return
 	if not _select(w):
 		_walk(0.0)
 		return
 	_note_weapon(WorldState.inventory[w])
-	# shove: two or more on us, or a big one in our face, and the wind for it
+	winded = not StaminaRules.can_pay(stam, _cur_cost)          # (the weapon in hand sets the price)
+	# shove: two or more on us, or a big one in our face, and the wind for it (the character's own price: Joe 12, Alex 18, the rest 16)
 	var adjacent := 0
 	for o in zs:
 		if absf(o.global_position.x - p.global_position.x) < 55.0:
 			adjacent += 1
-	if (adjacent >= 2 or (ty == "big" and edge < 50.0)) and stam >= PUSH_COST and _push_gate <= 0.0 and not p.is_pushing and not p.is_attacking:
+	if (adjacent >= 2 or (ty == "big" and edge < 50.0)) and StaminaRules.can_pay(stam, WorldState.push_cost()) and _push_gate <= 0.0 and not p.is_pushing and not p.is_attacking:
+		want_scav = false                           # (a shove is a combat move)
+		_combat_until = t + COMBAT_HOLD
 		if (dirx > 0.0) != facing_right:
 			_walk(dirx)
 			return
@@ -772,14 +816,18 @@ func _fight(p, z, zs: Array) -> void:
 		floor_rec["pushes"] = int(floor_rec["pushes"]) + 1
 		run_rec["pushes"] = int(run_rec["pushes"]) + 1
 		return
-	# out of wind: walk away from it until there is some (they are slower than we are)
-	if winded and style == "fighter" and edge < 140.0 and _room_behind(p, dirx):
-		_kite_until = t + 1.2
-	if t < _kite_until and style == "fighter":
-		floor_rec["kite_s"] = float(floor_rec["kite_s"]) + get_physics_process_delta_time()
-		_walk(-dirx)
-		_sprint(WorldState.stamina > 12.0 and edge < 90.0)
+	# out of wind (or still getting it back): sheathe and breathe. Back away while there is room and it is close, else stand and let the reserve fill;
+	# a body ON us with the wind for a swing is fought now (waiting for two swings' worth with something chewing on us is worse than the one we can pay)
+	if _recovering and (winded or (edge > 30.0 and _room_behind(p, dirx))):
+		want_scav = true
+		if style == "fighter" and active and edge < 140.0 and _room_behind(p, dirx):
+			floor_rec["kite_s"] = float(floor_rec["kite_s"]) + get_physics_process_delta_time()
+			_walk(-dirx)
+		else:
+			_walk(0.0)
 		return
+	want_scav = false
+	_combat_until = t + COMBAT_HOLD
 	if (dirx > 0.0) != facing_right:
 		_walk(dirx)                           # one step to turn round
 		return
@@ -790,7 +838,7 @@ func _fight(p, z, zs: Array) -> void:
 			_walk(0.0)                        # let it come: the first swing is ours (but not for ever)
 		else:
 			_walk(dirx)
-			_sprint(style == "runner" and edge > 160.0 and WorldState.stamina > 40.0)
+			_sprint(style == "runner" and edge > 160.0 and stam > WorldState.get_reserve_line() + 20.0)
 		return
 	_walk(0.0)
 	if _swing_gate <= 0.0 and not p.is_attacking and not winded:
@@ -798,6 +846,11 @@ func _fight(p, z, zs: Array) -> void:
 		_press_attack()
 		floor_rec["swings"] = int(floor_rec["swings"]) + 1
 		run_rec["swings"] = int(run_rec["swings"]) + 1
+
+
+## How much the reserve must hold before a bot that sheathed to breathe goes back in: two swings (never more than the whole reserve, which is all the scavenge stance refills).
+func _recover_target() -> float:
+	return minf(WorldState.get_reserve_line(), 2.0 * _cur_cost + StaminaRules.SLIVER)
 
 
 ## No working melee weapon left (and nothing worth a round): get through. Shove what stands in the way, keep pushing for the stairs — the
@@ -809,13 +862,13 @@ func _brawl(p, z, zs: Array) -> void:
 	var edge := _edge(p, z)
 	var facing_right: bool = not p.animated_sprite.flip_h
 	var stam: float = WorldState.stamina
-	if edge < 50.0 and stam >= PUSH_COST and _push_gate <= 0.0 and not p.is_pushing and (dx > 0.0) == facing_right:
+	if edge < 50.0 and StaminaRules.can_pay(stam, WorldState.push_cost()) and _push_gate <= 0.0 and not p.is_pushing and (dx > 0.0) == facing_right:
 		_push_gate = 1.3
 		tap("push", 0.3)
 		floor_rec["pushes"] = int(floor_rec["pushes"]) + 1
 		run_rec["pushes"] = int(run_rec["pushes"]) + 1
 	_walk(goal_dir if goal_dir != 0.0 else signf(dx))
-	_sprint(stam > 25.0)
+	_sprint(stam > WorldState.get_reserve_line() + 8.0)      # (a run is 3 a second: not out of the reserve)
 	# on the steps already: take them (anything that chases follows, as it would a person)
 	if st != null and absf(_goal_x(st) - p.global_position.x) < 24.0 and _stairs_gate <= 0.0 and not st.is_prying:
 		_stairs_gate = 0.3
@@ -827,7 +880,7 @@ func _armed() -> bool:
 
 
 var _cur_reach: float = REACH
-var _cur_cost: float = SWING_COST
+var _cur_cost: float = StaminaRules.swing_base("bat")
 
 
 ## The reach and stamina cost of the melee weapon in hand (the game's own tables).
@@ -837,10 +890,12 @@ func _note_weapon(inst) -> void:
 	if p == null or not p.WEAPON_RANGES.has(ty):
 		return
 	_cur_reach = float(p.WEAPON_RANGES[ty])
-	_cur_cost = StaminaRules.swing_base(ty)
+	_cur_cost = WorldState.swing_cost(ty) * inst.perk_mult("stamina")          # (what the player charges: the trait, then the weapon's own workbench perk)
 
 
-## Nothing to fight: walk (sprint when the way is clear and there is wind to spare) to the down stairs and take them.
+## Nothing to fight: walk to the down stairs and take them. THE NEW WALK (docs/STAMINA.md): in the scavenge stance a walk is FREE (80 px/s, and they are slower), a combat walk
+## is 1 a second and a run 3, so the fighter walks scavenge-stance while nothing has threatened it for COMBAT_HOLD seconds, and runs only to cross fire. The runner keeps its
+## run (and its wind hysteresis) - that is its personality.
 func _advance(p, st, zs: Array) -> void:
 	if st == null:
 		_release_all()
@@ -849,14 +904,15 @@ func _advance(p, st, zs: Array) -> void:
 	var x: float = p.global_position.x
 	var far: bool = absf(goal - x) > 200.0
 	var burning := _fire_ahead(p, signf(goal - x))
-	var wind_ok: bool = WorldState.stamina > WorldState.get_max_stamina() * (0.45 if _kb.get("sprint", false) else 0.7)       # (hysteresis: start at 70%, drop out at 45%)
-	_sprint(((zs.is_empty() and far and wind_ok) or burning) and WorldState.stamina > 8.0)
+	var line: float = WorldState.get_reserve_line()
+	var wind_ok: bool = WorldState.stamina > line + (WorldState.get_max_stamina() - line) * (0.35 if _kb.get("sprint", false) else 0.6)       # (hysteresis: start at 60 % of what is above the reserve, drop out at 35 %)
+	var run_it: bool = (burning and WorldState.stamina > 8.0) or (style == "runner" and zs.is_empty() and far and wind_ok)
+	want_scav = not run_it and t >= _combat_until
+	_sprint(run_it)
 	if _stairs_gate <= 0.0:
 		_stairs_gate = 0.3
 		if not st.is_prying:
 			st.request_auto_descend()
-	else:
-		pass
 	if not p.has_move_target and absf(goal - x) > 6.0:
 		_walk(signf(goal - x))
 	elif p.has_move_target:
@@ -900,6 +956,55 @@ func _manage_kit(p, _zs: Array) -> void:
 		p.request_mode_toggle()
 	if loot != null:
 		loot.maintain_kit(p, _zs)
+
+
+## THE BREATH (docs/STAMINA.md): stamina comes back from only three places, so a thoughtful player spends them like health items - a REST when the bar is low and a slot is banked (and never lets
+## the next merchant floor's slot replace an unspent one), an ICE PACK when it is low and there is no rest to take. Both are fair in a fight once the reserve is all that is left.
+func _rest_wanted(f: int, frac: float) -> bool:
+	if not WorldState.rest_available:
+		return false
+	if rest_mode:
+		return frac < 0.7                      # COVERAGE: the building shift a rest causes is a world rebuild worth exercising
+	return frac < REST_BELOW or ((f - 1) in WorldState.MERCHANT_FLOORS and frac < REST_BEFORE_REFRESH)
+
+
+func _ice_slot() -> int:
+	for i in WorldState.inventory.size():
+		var inst = WorldState.inventory[i]
+		if inst != null and inst.get_data().get("is_speed_boost", false):
+			return i
+	return -1
+
+
+func _try_breath(p, _zs: Array, threat, f: int) -> bool:
+	if _rest_gate > 0.0 or p.is_attacking or p.is_pushing or p.is_switching_mode or p.is_exhausted or WorldState.loot_open:
+		return false
+	var stam: float = WorldState.stamina
+	var frac: float = stam / maxf(WorldState.get_max_stamina(), 1.0)
+	var in_trouble: bool = threat != null and not StaminaRules.can_pay(stam, _cur_cost) and WorldState.stamina_in_reserve()
+	if _rest_wanted(f, frac) and (threat == null or in_trouble) and _stairs_gate <= 0.0:
+		_rest_gate = 1.5
+		_stairs_gate = 1.0
+		var rest_ev := InputEventAction.new()
+		rest_ev.action = "rest"
+		rest_ev.pressed = true
+		get_viewport().push_input(rest_ev)
+		run_rec["rests"] = int(run_rec.get("rests", 0)) + 1
+		if loot != null:
+			loot.count("rests")
+		return true
+	var slot := _ice_slot()
+	if slot >= 0 and _pack_gate <= 0.0 and not WorldState.rest_available and (frac < PACK_BELOW or in_trouble) \
+			and WorldState.get_max_stamina() - stam >= WorldState.get_ice_points() * 0.7:
+		_pack_gate = 1.0
+		_release_all()
+		p.use_item(slot)
+		run_rec["packs"] = int(run_rec.get("packs", 0)) + 1
+		if loot != null:
+			loot.count("ice_packs")
+		_event("PACK", "floor %d: an Ice Pack at %d of %d" % [f, int(stam), int(WorldState.get_max_stamina())])
+		return true
+	return false
 
 
 func _try_heal(p, zs: Array) -> bool:
