@@ -23,7 +23,7 @@
 | 008 | Clothes | is_tool | single use | 3.0 | This is no time for fashion, but clothing could provide new opportunities for the descent. |
 | 009 | Torn Clothes | is_health_item | single use, heals 1 state | 2.0 | This fabric is no good for making ropes, but they sure could come in handy as a bandage! |
 | 010 | Painkillers | is_health_item | 2 uses, heals 1 state each use | 2.0 | Not feeling your finest? Take a chill pill. Or an actual pill. Seriously, it will help. |
-| 011 | Ice Pack | is_speed_boost | 2 uses, restores run ability | 2.0 | For light sprains and minor injuries, the faithful ice pack has helped many a swollen ankle. |
+| 011 | Ice Pack | is_speed_boost | 2 uses, restores 25 stamina a use (round 54c: stamina is a resource - an Ice Pack is its medicine) | 2.0 | For light sprains and minor injuries, the faithful ice pack has helped many a swollen ankle. |
 | 012 | Golf Club | is_weapon, can_force_lock | 7 uses | 1.0 | Get a hole in one… zombie skull! A sturdy club can bash brains and locks, no polo shirt required! |
 | 013 | Cricket Bat | is_weapon, can_force_lock | 10 uses | 1.0 | This is no test match, this is survival, and a good cricket bat will make light work of wickets, locks, and skulls. |
 | 014 | Baseball Bat | is_weapon, can_force_lock | 8 uses | 2.0 | Batter, batter, swing… The baseball bat is a quality blunt force instrument, perfect for bashing brains and doors. |
@@ -62,7 +62,7 @@ Spawn weights per room module (0 = never spawns there):
 | 008 | Clothes | 3 | 0 | 1 | 0 | 1 | 0 |
 | 009 | Torn Clothes | 2 | 0 | 1 | 0 | 1 | 1 |
 | 010 | Painkillers | 1 | 0 | 3 | 1 | 0 | 0 |
-| 011 | Ice Pack | 0 | 0 | 2 | 0 | 1 | 2 |
+| 011 | Ice Pack | 2 | 2 | 3 | 1 | 1 | 2 |
 | 012 | Golf Club | 1 | 0 | 0 | 0 | 2 | 0 |
 | 013 | Cricket Bat | 0 | 0 | 0 | 1 | 2 | 0 |
 | 014 | Baseball Bat | 1 | 0 | 0 | 0 | 2 | 0 |

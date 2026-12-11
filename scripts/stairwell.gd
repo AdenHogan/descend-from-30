@@ -608,6 +608,11 @@ func vault_refusal(who) -> String:
 	return ""
 
 
+## What the jump over the banister costs in injury states: one or two knocks, Soft Landing takes a state off, and god mode takes none.
+func vault_injury() -> int:
+	return 0 if WorldState.god_mode else WorldState.fall_injury(randi_range(VAULT_INJURY_MIN, VAULT_INJURY_MAX))
+
+
 func vault_banister() -> bool:
 	var who = get_tree().get_first_node_in_group("player")
 	match vault_refusal(who):
@@ -645,7 +650,7 @@ func _perform_vault(who) -> void:
 	WorldState.spawn_source = "stair"
 	WorldState.follower_streak = 0          # nothing follows you over a banister
 	var target_floor: int = WorldState.current_floor - 1
-	var injury := 0 if WorldState.god_mode else randi_range(VAULT_INJURY_MIN, VAULT_INJURY_MAX)
+	var injury := vault_injury()
 	if StairPan.can_pan(target_floor, stair_side, "down"):
 		StairPan.pan_to_floor(target_floor, "down", injury)
 		return

@@ -1661,7 +1661,7 @@ func hand_context() -> Dictionary:
 			if d.get("is_molotov", false) or d.get("is_throwable", false):
 				return {"label": "THROW", "action": "item_use"}
 			if d.get("is_speed_boost", false):
-				return {"label": "DRINK", "action": "item_use"}
+				return {"label": "USE", "action": "item_use"}              # (an Ice Pack: it is pressed on, not drunk)
 			if d.get("can_repair", false):
 				return {"label": "FIX", "action": "item_use"}
 	if not WorldState.is_scavenge_mode:

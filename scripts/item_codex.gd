@@ -84,7 +84,7 @@ static func wear_text(d: Dictionary) -> String:
 			return "One use per dose that actually heals — none is spent at full health."
 		return "Used up when it heals. None is spent at full health."
 	if d.get("is_speed_boost", false):
-		return "One use per dose (restores a third of your stamina)."
+		return "One use per dose: restores %d stamina. None is spent at a full bar." % int(StaminaRules.ICE_PACK_POINTS)
 	if d.get("can_repair", false):
 		return "One use per repair. Mends a damaged gun or rebuilds a broken weapon or tool."
 	if d.get("is_extinguisher", false):

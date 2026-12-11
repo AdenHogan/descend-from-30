@@ -164,7 +164,7 @@ them… like a new game plus, certain upgrades can only happen there"*. All data
   | **Bell-Ringer** | melee | 25% a hit knocks an ordinary enemy flat |
   | **Stopping Power** | gun | 30% a landed shot knocks an ordinary enemy flat |
   | **Home Run** | melee | every hit shoves the enemy back (a real push) |
-  | **Second Wind** | both | 30% of max stamina back on a kill |
+  | **Second Wind** | both | 30% a kill gives back what the swing cost (a gun's kill: a knife's swing; never a share of the bar - docs/STAMINA.md) |
   | **Mended** | melee | a killing blow costs no durability |
   | **Cleave** | melee | a swing also strikes a second enemy (not offered if it already sweeps) |
   | **Quick Hands** | gun | fires 30% faster |

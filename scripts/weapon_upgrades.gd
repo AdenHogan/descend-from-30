@@ -165,8 +165,8 @@ const PERKS := {
 # setting it on fire — real upgrades that make a weapon special"). Offered in pairs at every level-up
 # that has no tree perk; a weapon never gets the same mod twice. `proc` = what it does on a landed
 # hit / kill (player._weapon_mods_on_hit): ignite (WeaponAffliction burn), bleed (a wound), knockdown
-# (an ordinary enemy — not a big/boss — is knocked flat), shove (a real push), kill_stamina (a kill
-# refunds that share of max stamina), kill_mend (a killing blow costs no durability). `chance` grows
+# (an ordinary enemy — not a big/boss — is knocked flat), shove (a real push), kill_stamina (a kill has
+# its chance to give back a swing's worth of stamina - what the killing swing cost, never more), kill_mend (a killing blow costs no durability). `chance` grows
 # by `per_tier` with each heirloom tier the weapon reaches — heirlooms make their specials sing.
 # Plain stat mods use `mods` / `flags` like any perk.
 const MODS := {
@@ -183,7 +183,7 @@ const MODS := {
 	"X_homerun": {"name": "Home Run", "pool": ["melee"], "proc": "shove", "chance": 1.0, "per_tier": 0.0, "title": "shove",
 		"desc": "Every hit shoves the enemy back, like a push."},
 	"X_wind": {"name": "Second Wind", "pool": ["melee", "gun"], "proc": "kill_stamina", "chance": 0.30, "per_tier": 0.05, "title": "wind",
-		"desc": "A kill with it gives back %d%% of your stamina."},
+		"desc": "A kill with it has a %d%% chance to give back a swing's worth of stamina."},
 	"X_mend": {"name": "Mended", "pool": ["melee"], "proc": "kill_mend", "chance": 1.0, "per_tier": 0.0, "title": "T_temper",
 		"desc": "A killing blow doesn't wear it."},
 	"X_cleave": {"name": "Cleave", "pool": ["melee"], "flags": ["sweep"], "title": "T_reach",

@@ -8,7 +8,9 @@ extends Node
 #   • the SLIVER: a swing, a shove or a roll needs its cost + 1 and can never be what empties the bar (an emergency shove from a full reserve leaves 4 / 8 / 2 / 4);
 #   • the COLLAPSE: zero by moving = down for the collapse time, no movement, no shove, no stance change, the things can still hurt; up in the scavenge stance with what refilled;
 #   • the bar always holds the reserve and one shove; a max-stamina perk hands over the points it adds; dropping a load no longer refills the bar; an Ice Pack is 25 and is not burned at a full bar;
-#   • a flat door's boards: a shove's worth (half with a tool), paid as the work is done and never twice, and only from stamina ABOVE the reserve.
+#   • a flat door's boards: a shove's worth (half with a tool), paid as the work is done and never twice, and only from stamina ABOVE the reserve;
+#   • the upgrades (stage C): the agreed numbers of every stamina perk, the reserve and its cap, Easy Pace / Brace / Cold Hands / Soft Landing on the live getters, ADRENALINE (the surge's
+#     clock: free running in the reserve for 10 s, a 60 s cooldown, every other cost unchanged), LAST GASP (the first collapse after a rest does not happen), the Ice Pack's data.
 # Every character has its own numbers, so a live-player check reads the getters (a random cast deals any of the four); the table checks deal each of the four on purpose.
 # Run: godot --headless res://tests/stamina_test.tscn
 
@@ -36,6 +38,10 @@ func _ready() -> void:
 	await _test_collapse()
 	await _test_bar_and_items()
 	await _test_door_boards()
+	await _test_upgrades()
+	await _test_adrenaline()
+	await _test_last_gasp()
+	_test_ice_pack_data()
 	WorldState.dev_ramp_override = -1
 	Input.action_release("move_right")
 	Input.action_release("sprint")
@@ -474,9 +480,10 @@ func _test_bar_and_items() -> void:
 	# a max-stamina perk hands over the points it adds (stamina only comes back by rest and items now)
 	_play_as("dark_woman")
 	WorldState.stamina = 40.0
+	var sw_add: float = float(WorldState.UPGRADE_POOL["U_stam_s"]["mods"]["max_stamina"]["add"])          # (read off the pool: a re-cut of the perk must not need this test edited)
 	WorldState.resolve_upgrade_offer(20, "U_stam_s")
-	check(_near(WorldState.get_max_stamina(), 115.0, 0.001) and _near(WorldState.stamina, 55.0, 0.001), "+15 max stamina brings 15 points with it (%.0f of %.0f)" % [WorldState.stamina, WorldState.get_max_stamina()])
-	WorldState.stamina = 115.0
+	check(_near(WorldState.get_max_stamina(), 100.0 + sw_add, 0.001) and _near(WorldState.stamina, 40.0 + sw_add, 0.001), "+%.0f max stamina brings %.0f points with it (%.0f of %.0f)" % [sw_add, sw_add, WorldState.stamina, WorldState.get_max_stamina()])
+	WorldState.stamina = 100.0 + sw_add
 	WorldState.resolve_upgrade_offer(19, "U_db_glass")
 	check(WorldState.stamina <= WorldState.get_max_stamina() + 0.001, "a drawback that shrinks the bar cuts what stood above it (%.1f of %.1f)" % [WorldState.stamina, WorldState.get_max_stamina()])
 	WorldState.active_upgrades.clear()
@@ -670,5 +677,316 @@ func _test_door_boards() -> void:
 	check(_near(door.removal_cost(false), 12.0, 0.001) and _near(door.removal_cost(true), 6.0, 0.001), "Joe pays 12 bare-handed and 6 with a tool")
 	door.queue_free()
 	await get_tree().process_frame
+	WorldState.inventory.clear()
+	HUD.selected_slot = -1
+
+
+# ---- ROUND 54c, STAGE C: THE UPGRADES --------------------------------------------------------------------------------------------------------------------------------------------
+
+## One perk (a merchant upgrade or a run boon) and one number of its mods, read off the pool the way the stat fold reads them.
+func _perk(id: String) -> Dictionary:
+	if WorldState.UPGRADE_POOL.has(id):
+		return WorldState.UPGRADE_POOL[id]
+	return Progression.RUN_BOONS.get(id, {})
+
+
+func _mod(id: String, stat: String, key: String, fallback: float) -> float:
+	return float(_perk(id).get("mods", {}).get(stat, {}).get(key, fallback))
+
+
+## One step of the player's physics for the adrenaline clock: it ticks the clock first, then the legs spend (the order `Player._physics_process` uses).
+func _step(dt: float, direction: float, sprinting: bool) -> void:
+	WorldState.tick_surge(dt)
+	p._stamina_tick(dt, direction, sprinting)
+
+
+func _test_upgrades() -> void:
+	print("[the stamina upgrades: the agreed numbers, and what each does to the live getters]")
+	# THE AGREED NUMBERS, pinned here on purpose: a re-cut is a deliberate edit of this block, docs/STAMINA.md and docs/PERKS.md together (the generated table is progression_test's).
+	check(_mod("U_stam_s", "max_stamina", "add", 0.0) == 10.0 and _mod("U_stam_m", "max_stamina", "add", 0.0) == 20.0 and _mod("U_stam_l", "max_stamina", "add", 0.0) == 35.0
+		and _mod("B_lungs", "max_stamina", "add", 0.0) == 25.0, "the bar's steps are +10 / +20 / +35 and Big Lungs +25 (a point is worth far more now it only comes back by rest and items)")
+	check(_mod("U_reserve_s", "reserve_line", "add", 0.0) == 8.0 and _mod("U_reserve_m", "reserve_line", "add", 0.0) == 16.0, "Steady Breath deepens the reserve by 8, Deep Reserve by 16")
+	check(_mod("U_walk", "walk_cost", "mult", 1.0) == 0.5 and _mod("U_brace", "push_cost", "mult", 1.0) == 0.75 and _mod("U_cold", "ice_potency", "mult", 1.0) == 1.5 and _mod("U_soft", "fall_ease", "add", 0.0) == 1.0,
+		"Easy Pace x0.5, Brace x0.75, Cold Hands x1.5, Soft Landing one state")
+	check(_mod("U_regen_s", "stamina_regen", "mult", 1.0) == 1.25 and _mod("U_regen_m", "stamina_regen", "mult", 1.0) == 1.5 and _mod("B_second_wind", "stamina_regen", "mult", 1.0) == 1.6,
+		"the regen perks keep their multipliers - they only speed the RESERVE refill now, so they are worth less (desirability 1 / 2 / 2)")
+	check(int(_perk("U_regen_s").get("d", 0)) == 1 and int(_perk("U_regen_m").get("d", 0)) == 2 and int(_perk("B_second_wind").get("d", 0)) == 2, "…and their desirability says so")
+	check(_mod("U_db_regenslow", "adrenaline", "add", 0.0) == 1.0 and _mod("U_db_regenslow", "move_speed", "mult", 1.0) == 0.85 and bool(_perk("U_db_regenslow").get("drawback", false))
+		and _mod("U_db_regenslow", "stamina_regen", "mult", 1.0) == 1.0, "Adrenaline Junkie is the surge for -15% move speed - still a drawback perk, no longer a regen perk")
+	check(_mod("B_gasp", "last_gasp", "add", 0.0) == 1.0, "Last Gasp is a run boon")
+	for id in ["U_reserve_s", "U_reserve_m", "U_walk", "U_brace", "U_cold", "U_soft", "B_gasp", "U_db_regenslow"]:
+		var e: Dictionary = _perk(id)
+		check(not e.is_empty() and str(e.get("name", "")) != "" and str(e.get("desc", "")) != "" and typeof(e.get("d", null)) == TYPE_INT and (id.begins_with("B_") or typeof(e.get("w", null)) == TYPE_INT),
+			"%s is a whole perk: a name, a description, its desirability (and its rarity)" % id)
+	# what the player READS agrees with what the fold does (the description is checked against the constants it quotes)
+	var junkie: String = str(_perk("U_db_regenslow").get("desc", ""))
+	check(junkie.contains("%d s" % int(StaminaRules.SURGE_TIME)) and junkie.contains("%d s" % int(StaminaRules.SURGE_COOLDOWN)) and junkie.contains("15%"), "Adrenaline Junkie's text quotes the real figures (%s)" % junkie)
+	check(str(_perk("U_reserve_s").get("desc", "")).contains("+8") and str(_perk("U_reserve_m").get("desc", "")).contains("+16") and str(_perk("U_stam_s").get("desc", "")).contains("+10")
+		and str(_perk("U_stam_m").get("desc", "")).contains("+20") and str(_perk("U_stam_l").get("desc", "")).contains("+35") and str(_perk("B_lungs").get("desc", "")).contains("+25"), "the stat text says what the numbers do")
+	# --- the reserve: Steady Breath, Deep Reserve and the cap
+	_play_as("dark_woman")
+	check(WorldState.get_reserve_line() == 20.0, "(base) the Nurse's reserve line is 20")
+	WorldState.active_upgrades = ["U_reserve_s"]
+	check(_near(WorldState.get_reserve_line(), 28.0, 0.001), "Steady Breath: 20 -> %.0f" % WorldState.get_reserve_line())
+	WorldState.active_upgrades = ["U_reserve_s", "U_reserve_m"]
+	check(_near(WorldState.get_reserve_line(), 44.0, 0.001), "…with Deep Reserve as well: 44 (%.0f)" % WorldState.get_reserve_line())
+	_play_as("blond_woman")
+	WorldState.active_upgrades = ["U_reserve_s", "U_reserve_m"]
+	check(_near(WorldState.get_reserve_line(), StaminaRules.RESERVE_MAX, 0.001), "the Neighbour's 36 + 24 would be 60: the reserve stops at half the bar (%.0f)" % WorldState.get_reserve_line())
+	check(WorldState.get_max_stamina() >= WorldState.get_reserve_line() + WorldState.push_cost(), "…and the bar still holds the reserve and a shove (%.0f)" % WorldState.get_max_stamina())
+	WorldState.is_scavenge_mode = true
+	_reset(0.0)
+	for i in 200:
+		p._stamina_tick(0.1, 0.0, false)               # twenty seconds standing in the scavenge stance
+	check(_near(WorldState.stamina, StaminaRules.RESERVE_MAX, 0.01), "the refill climbs to the deepened line and stops there (%.1f)" % WorldState.stamina)
+	# --- Easy Pace: a combat walk costs half, a run is not touched
+	_play_as("dark_woman")
+	WorldState.is_scavenge_mode = false
+	p.is_crouching = false
+	_reset(60.0)
+	for i in 20:
+		p._stamina_tick(0.1, 1.0, false)
+	check(_near(WorldState.stamina, 60.0 - 2.0 * StaminaRules.WALK_DRAIN, 0.001), "(base) two seconds of combat walking cost 2 (%.2f)" % WorldState.stamina)
+	WorldState.active_upgrades = ["U_walk"]
+	_reset(60.0)
+	for i in 20:
+		p._stamina_tick(0.1, 1.0, false)
+	check(_near(WorldState.stamina, 59.0, 0.001), "Easy Pace: the same walk costs half (%.2f)" % WorldState.stamina)
+	check(_near(WorldState.get_run_drain(), 2.0, 0.0001), "…and a run costs what it did (the Nurse's 2 a second)")
+	# --- Brace: a shove, the roll and the boards cost a quarter less; it stacks with Brawler
+	WorldState.active_upgrades = ["U_brace"]
+	check(_near(WorldState.push_cost(), 12.0, 0.001), "Brace: a shove costs 12 instead of 16 (%.2f)" % WorldState.push_cost())
+	_reset(40.0)
+	p._do_push()
+	check(_near(WorldState.stamina, 28.0, 0.001), "…a live shove from 40 leaves 28 (%.2f)" % WorldState.stamina)
+	_reset(40.0)
+	p._start_roll()
+	check(_near(WorldState.stamina, 28.0, 0.001), "…the dive roll is priced the same (%.2f)" % WorldState.stamina)
+	p._end_roll()
+	var door = await _boarded_door("2010")
+	HUD.selected_slot = -1
+	check(_near(door.removal_cost(false), 12.0, 0.001) and _near(door.removal_cost(true), 6.0, 0.001), "…and so are a flat's boards: 12 bare-handed, 6 with a tool")
+	door.queue_free()
+	await get_tree().process_frame
+	WorldState.active_upgrades = ["U_brace", "B_brawler"]
+	check(_near(WorldState.push_cost(), 16.0 * 0.75 * 0.8, 0.001), "Brace stacks with Brawler (%.2f)" % WorldState.push_cost())
+	# --- Cold Hands: Ice Packs restore half as much again
+	_play_as("dark_woman")
+	WorldState.active_upgrades = ["U_cold"]
+	check(_near(WorldState.get_ice_points(), 37.5, 0.001), "Cold Hands: an Ice Pack restores 37.5 (%.1f)" % WorldState.get_ice_points())
+	WorldState.inventory.clear()
+	WorldState.add_to_inventory("011")
+	WorldState.stamina = 30.0
+	p.use_item(0)
+	check(_near(WorldState.stamina, 67.5, 0.001), "…a live dose takes 30 to 67.5 (%.1f)" % WorldState.stamina)
+	WorldState.inventory.clear()
+	# --- Soft Landing: a drop hurts one state less
+	_play_as("dark_woman")
+	var plain := {}
+	for i in 200:
+		plain[p.jump_injury()] = true
+	check(plain.size() == 2 and plain.has(1) and plain.has(2) and p.slip_injury() == 1, "a balcony jump hurts one or two states, a slip one (%s)" % str(plain.keys()))
+	WorldState.active_upgrades = ["U_soft"]
+	var soft := {}
+	for i in 200:
+		soft[p.jump_injury()] = true
+	check(soft.size() == 2 and soft.has(0) and soft.has(1) and p.slip_injury() == 0, "Soft Landing: a jump hurts nothing or one state, a slip nothing (%s)" % str(soft.keys()))
+	check(WorldState.fall_injury(0) == 0 and WorldState.get_fall_ease() == 1, "…and never under zero")
+	# the balcony descent changes the scene, so a test cannot run it: its two injury lines are linted instead (the banister's live jump is banister_test's)
+	var src: String = FileAccess.get_file_as_string("res://scripts/player.gd")
+	var at: int = src.find("func _do_balcony_descent(")
+	var body: String = src.substr(at, 2400) if at >= 0 else ""
+	check(body.contains("injury = jump_injury()") and body.contains("injury = slip_injury()"), "the balcony descent takes its injury from jump_injury() and slip_injury()")
+	WorldState.active_upgrades.clear()
+
+
+func _test_adrenaline() -> void:
+	print("[Adrenaline Junkie: in the reserve a run is free for 10 s, then it wears off, then 60 s before the next]")
+	var R = StaminaRules
+	# the clock and its rules on their own
+	var st: Array = R.surge_step(10.0, 0.0, 4.0)
+	check(_near(st[0], 6.0, 0.0001) and st[1] == 0.0, "a surge counts down (10 -> 6 after 4 s)")
+	st = R.surge_step(1.0, 0.0, 1.5)
+	check(st[0] == 0.0 and _near(st[1], R.SURGE_COOLDOWN, 0.0001), "a surge that runs out starts the cooldown in the same step")
+	st = R.surge_step(0.0, 60.0, 15.0)
+	check(st[0] == 0.0 and _near(st[1], 45.0, 0.0001), "the cooldown runs down while nothing is on")
+	st = R.surge_step(5.0, 0.0, 1.0)
+	check(st[1] == 0.0, "…and not while a surge is on")
+	check(R.can_start_surge(0.0, 0.0, 10.0, 20.0) and not R.can_start_surge(5.0, 0.0, 10.0, 20.0) and not R.can_start_surge(0.0, 3.0, 10.0, 20.0)
+		and not R.can_start_surge(0.0, 0.0, 50.0, 20.0) and not R.can_start_surge(0.0, 0.0, 0.0, 20.0), "it starts only with none running, off cooldown, in the reserve and with breath left")
+	check(R.free_run(3.0, 10.0, 20.0) and not R.free_run(0.0, 10.0, 20.0) and not R.free_run(3.0, 30.0, 20.0), "running is free only while a surge is on AND the bar is in the reserve")
+	check(R.SURGE_TIME == 10.0 and R.SURGE_COOLDOWN == 60.0 and R.SURGE_WARN == 2.0 and R.SURGE_WARN < R.SURGE_TIME, "ten seconds on, sixty off, the last two flicker")
+	# a character WITHOUT the perk: a run in the reserve costs as ever and starts nothing
+	_play_as("dark_woman")                              # run 2 a second, reserve line 20
+	WorldState.is_scavenge_mode = false
+	p.is_crouching = false
+	_reset(10.0)
+	check(not WorldState.has_adrenaline() and not WorldState.try_start_surge(), "(without the perk) nothing to start")
+	_step(0.25, 1.0, true)
+	check(_near(WorldState.stamina, 9.5, 0.0001) and WorldState.surge_left == 0.0, "…a run in the reserve costs and starts no surge (%.2f)" % WorldState.stamina)
+	# with it: the first run frame in the reserve starts the surge and is free; so is everything up to ten seconds
+	WorldState.active_upgrades = ["U_db_regenslow"]
+	check(WorldState.has_adrenaline(), "(with the perk)")
+	_reset(10.0)
+	for i in 40:
+		_step(0.25, 1.0, true)
+	check(_near(WorldState.stamina, 10.0, 0.0001), "ten seconds of running in the reserve cost nothing (%.2f)" % WorldState.stamina)
+	check(_near(WorldState.surge_left, 0.25, 0.0001) and WorldState.surge_cooldown == 0.0, "(a quarter of a second of the surge is left)")
+	_step(0.25, 1.0, true)
+	check(WorldState.surge_left == 0.0 and _near(WorldState.surge_cooldown, R.SURGE_COOLDOWN, 0.0001), "at ten seconds it wears off and the cooldown starts (%.2f)" % WorldState.surge_cooldown)
+	check(_near(WorldState.stamina, 9.5, 0.0001), "…and the run costs again from that very step (%.2f)" % WorldState.stamina)
+	# the cooldown: nothing starts while it runs; it runs down while they stand
+	for i in 236:                                       # 59 s
+		WorldState.tick_surge(0.25)
+	check(_near(WorldState.surge_cooldown, 1.0, 0.0001), "(59 s on) the cooldown has a second left")
+	_reset(10.0)
+	_step(0.25, 1.0, true)
+	check(WorldState.surge_left == 0.0 and _near(WorldState.stamina, 9.5, 0.0001), "a run before the cooldown ends is not free and starts nothing (%.2f)" % WorldState.stamina)
+	for i in 4:
+		WorldState.tick_surge(0.25)
+	check(WorldState.surge_cooldown == 0.0, "the cooldown is over")
+	_reset(10.0)
+	_step(0.25, 1.0, true)
+	check(_near(WorldState.surge_left, R.SURGE_TIME, 0.0001) and _near(WorldState.stamina, 10.0, 0.0001), "…and the next run in the reserve starts a new surge")
+	# above the reserve a run is no surge; one that carries on INTO the reserve starts it at the line
+	WorldState.reset_surge()
+	_reset(50.0)
+	_step(0.25, 1.0, true)
+	check(WorldState.surge_left == 0.0 and _near(WorldState.stamina, 49.5, 0.0001), "above the reserve a run costs and starts no surge (%.2f)" % WorldState.stamina)
+	_reset(21.0)
+	_step(0.25, 1.0, true)
+	_step(0.25, 1.0, true)
+	check(_near(WorldState.stamina, 20.0, 0.0001) and WorldState.surge_left == 0.0, "(setup) a run that has just reached the line (%.2f)" % WorldState.stamina)
+	_step(0.25, 1.0, true)
+	check(WorldState.surge_left > 0.0 and _near(WorldState.stamina, 20.0, 0.0001), "…carries on into the reserve: the surge starts and the run is free")
+	# the surge only frees a run INSIDE the reserve: an Ice Pack that lifts the bar over the line ends the free running (the clock keeps counting)
+	WorldState.stamina = 60.0
+	check(not WorldState.run_is_free() and WorldState.surge_left > 0.0, "an Ice Pack over the line: not free any more, though the surge is still on")
+	_step(0.25, 1.0, true)
+	check(_near(WorldState.stamina, 59.5, 0.0001), "…the run costs again (%.2f)" % WorldState.stamina)
+	# everything else still costs mid-surge: a combat walk, a shove, the roll
+	WorldState.reset_surge()
+	WorldState.surge_left = 5.0
+	_reset(10.0)
+	p._stamina_tick(0.25, 1.0, false)
+	check(_near(WorldState.stamina, 10.0 - 0.25 * WorldState.get_walk_drain(), 0.0001), "a combat walk still costs mid-surge (%.2f)" % WorldState.stamina)
+	_reset(40.0)
+	p._do_push()
+	check(_near(WorldState.stamina, 40.0 - WorldState.push_cost(), 0.0001), "…a shove still costs (%.2f)" % WorldState.stamina)
+	_reset(40.0)
+	p._start_roll()
+	check(_near(WorldState.stamina, 40.0 - WorldState.push_cost(), 0.0001), "…and so does the dive roll (%.2f)" % WorldState.stamina)
+	p._end_roll()
+	# the crash: ten free seconds on three points, then the surge is spent and the run dries them out
+	WorldState.reset_surge()
+	_reset(3.0)
+	for i in 40:
+		_step(0.25, 1.0, true)
+	check(not p.is_exhausted and _near(WorldState.stamina, 3.0, 0.0001), "ten seconds on three points and no collapse (%.2f)" % WorldState.stamina)
+	var ticks := 0
+	while not p.is_exhausted and ticks < 40:
+		_step(0.25, 1.0, true)
+		ticks += 1
+	check(p.is_exhausted and ticks == 6, "…then the surge is spent and they run dry: down after %d steps" % ticks)
+	# the clock runs in EVERY state, not only while the legs move (a collapse, a hiding place, a switch of stance)
+	_reset(10.0)
+	WorldState.reset_surge()
+	WorldState.surge_left = 5.0
+	p.is_exhausted = true
+	p.exhaust_timer = 30.0
+	var passed: float = await _run(1.0)
+	check(_near(WorldState.surge_left, 5.0 - passed, 0.05), "the clock keeps running while they lie on the floor (%.2f after %.2f s)" % [WorldState.surge_left, passed])
+	_reset(10.0)
+	# a rest settles the clock; a new game and a load start it at rest
+	WorldState.surge_left = 4.0
+	WorldState.surge_cooldown = 33.0
+	WorldState.rest_available = true
+	p.do_rest()
+	check(WorldState.surge_left == 0.0 and WorldState.surge_cooldown == 0.0, "a rest settles the clock")
+	WorldState.surge_left = 4.0
+	WorldState.surge_cooldown = 33.0
+	WorldState.new_game()
+	check(WorldState.surge_left == 0.0 and WorldState.surge_cooldown == 0.0, "a new game starts it at rest")
+	WorldState.active_upgrades.clear()
+
+
+func _test_last_gasp() -> void:
+	print("[Last Gasp: the first collapse after each rest does not happen]")
+	_play_as("dark_woman")
+	check(not WorldState.has_last_gasp() and not WorldState.take_last_gasp() and WorldState.last_gasp_armed, "without the boon there is no last gasp to take (and asking spends nothing)")
+	WorldState.active_upgrades = ["B_gasp"]
+	check(WorldState.has_last_gasp() and WorldState.last_gasp_armed, "with the boon it starts armed")
+	WorldState.is_scavenge_mode = false
+	p.is_crouching = false
+	_reset(0.2)
+	p.is_running = true
+	p._stamina_tick(0.5, 1.0, true)                    # a run (2 a second) that would take the last 0.2 under zero
+	check(not p.is_exhausted, "the breath runs out and the character does NOT go down")
+	check(_near(WorldState.stamina, StaminaRules.SLIVER, 0.0001), "…they stay up on ONE point (%.2f)" % WorldState.stamina)
+	check(WorldState.is_scavenge_mode and not p.is_running, "…out of the run and into the scavenge stance, so the reserve starts to refill")
+	check(not WorldState.last_gasp_armed, "…and the boon is spent")
+	check(HUD.feedback_label.text.contains("Last gasp"), "…and they are told (%s)" % HUD.feedback_label.text)
+	p._stamina_tick(1.0, 0.0, false)
+	check(_near(WorldState.stamina, 1.0 + StaminaRules.REFILL_RATE, 0.01), "the refill begins at once (%.2f)" % WorldState.stamina)
+	# the second time, with no rest between, they go down
+	WorldState.is_scavenge_mode = false
+	_reset(0.2)
+	p._stamina_tick(0.5, 1.0, true)
+	check(p.is_exhausted, "a second time, with no rest between, they go down")
+	# a rest arms it again
+	_reset(10.0)
+	WorldState.rest_available = true
+	p.do_rest()
+	check(WorldState.last_gasp_armed, "a rest arms it again")
+	WorldState.is_scavenge_mode = false
+	_reset(0.2)
+	p._stamina_tick(0.5, 1.0, true)
+	check(not p.is_exhausted and _near(WorldState.stamina, 1.0, 0.0001), "…and it works again")
+	# an unarmed boon does nothing; a new game arms it
+	WorldState.last_gasp_armed = false
+	WorldState.new_game()
+	check(WorldState.last_gasp_armed, "a new game arms it")
+	# the NEXT character (the time skip) walks in fresh too: the boon armed again, and no adrenaline running or cooling down
+	_play_as("dark_woman")
+	WorldState.last_gasp_armed = false
+	WorldState.surge_left = 4.0
+	WorldState.surge_cooldown = 9.0
+	var arc_over: bool = WorldState.advance_run()
+	check(not arc_over and WorldState.last_gasp_armed, "the next character (advance_run) starts with the boon armed")
+	check(WorldState.surge_left == 0.0 and WorldState.surge_cooldown == 0.0, "…and no adrenaline clock running or cooling down")
+	# a save keeps it spent; the adrenaline clock is not saved at all
+	_play_as("dark_woman")
+	WorldState.active_upgrades = ["B_gasp"]
+	WorldState.last_gasp_armed = false
+	WorldState.surge_left = 4.0
+	WorldState.surge_cooldown = 9.0
+	WorldState.save_game("res://scenes/hallway.tscn")
+	WorldState.last_gasp_armed = true
+	WorldState.surge_left = 7.0
+	WorldState.load_game()
+	check(not WorldState.last_gasp_armed, "a spent Last Gasp is still spent after a save and a load")
+	check(WorldState.surge_left == 0.0 and WorldState.surge_cooldown == 0.0, "the adrenaline clock is never saved: a load starts it at rest")
+	WorldState.active_upgrades.clear()
+	WorldState.last_gasp_armed = true
+
+
+func _test_ice_pack_data() -> void:
+	print("[the Ice Pack: turns up in every kind of room, and says what it does]")
+	var missing: Array = []
+	for r in ["bedroom", "kitchen", "bathroom", "study", "living_room", "dining_room"]:
+		if not ItemData.get_spawn_pool_for_room(r).has("Ice Pack"):
+			missing.append(r)
+	check(missing.is_empty(), "an Ice Pack can turn up in every room type (missing from %s)" % str(missing))
+	var d: Dictionary = ItemData.get_item("011")
+	check(bool(d.get("is_speed_boost", false)) and int(d.get("max_durability", 0)) == 2, "it is still the two-dose stamina item")
+	var raw: String = FileAccess.get_file_as_string("res://data/Items.json")
+	check(raw.contains("restores %d stamina a use" % int(StaminaRules.ICE_PACK_POINTS)) and not raw.contains("restores run ability"), "its data says what it restores (%d), not the old 'run ability'" % int(StaminaRules.ICE_PACK_POINTS))
+	check(ItemCodex.wear_text(d).contains("%d stamina" % int(StaminaRules.ICE_PACK_POINTS)) and not ItemCodex.wear_text(d).contains("third"), "the codex says so too (%s)" % ItemCodex.wear_text(d))
+	# the touch overlay's big button names what the hand does: an Ice Pack is USED (it is pressed on, not drunk)
+	WorldState.inventory.clear()
+	WorldState.add_to_inventory("011")
+	HUD.selected_slot = 0
+	var ctx: Dictionary = HUD.hand_context()
+	check(ctx.get("label", "") == "USE" and ctx.get("action", "") == "item_use", "an Ice Pack in hand: the hand's verb is USE, on the use action (%s)" % str(ctx))
 	WorldState.inventory.clear()
 	HUD.selected_slot = -1

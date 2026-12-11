@@ -323,12 +323,15 @@ func _test_upgrades() -> void:
 	check(WorldState.get_inventory_slots() == 5, "base inventory is 5 slots")
 
 	# Modifier folding: multiplicative first, then additive.
-	WorldState.active_upgrades = ["U_stam_m"]  # +30 add
-	check(is_equal_approx(WorldState.get_max_stamina(), 130.0), "additive stamina folds (+30)")
-	WorldState.active_upgrades = ["U_db_glass"]  # x0.7
-	check(is_equal_approx(WorldState.get_max_stamina(), 70.0), "multiplicative stamina folds (x0.7)")
-	WorldState.active_upgrades = ["U_stam_m", "U_db_glass"]  # 100*0.7 + 30 = 100
-	check(is_equal_approx(WorldState.get_max_stamina(), 100.0), "mult-then-add order (100*0.7+30=100)")
+	# (the figures are read off the pool, so a re-cut of a perk - round 54c made Marathoner +20 - never needs this edited; the fold order is what is pinned)
+	var marathon: float = float(WorldState.UPGRADE_POOL["U_stam_m"]["mods"]["max_stamina"]["add"])
+	var glass: float = float(WorldState.UPGRADE_POOL["U_db_glass"]["mods"]["max_stamina"]["mult"])
+	WorldState.active_upgrades = ["U_stam_m"]  # an add
+	check(is_equal_approx(WorldState.get_max_stamina(), 100.0 + marathon), "additive stamina folds (+%.0f)" % marathon)
+	WorldState.active_upgrades = ["U_db_glass"]  # a mult
+	check(is_equal_approx(WorldState.get_max_stamina(), 100.0 * glass), "multiplicative stamina folds (x%.1f)" % glass)
+	WorldState.active_upgrades = ["U_stam_m", "U_db_glass"]  # 100*0.7 + 20 = 90
+	check(is_equal_approx(WorldState.get_max_stamina(), 100.0 * glass + marathon), "mult-then-add order (100*%.1f+%.0f=%.0f)" % [glass, marathon, 100.0 * glass + marathon])
 	check(WorldState.get_melee_damage_bonus() == 2, "drawback's benefit half also applies")
 
 	WorldState.active_upgrades = ["U_slot"]

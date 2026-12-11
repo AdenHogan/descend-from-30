@@ -31,9 +31,37 @@ func _ready() -> void:
 	_test_one_hint_at_a_time()
 	await _test_live_vault()
 	await _test_live_vault(true)       # round 54c: the same jump, over a barricade
+	await _test_live_vault(false, true)       # round 54c: the same jump with Soft Landing (twice, so the fall is not left to a die roll)
+	_test_soft_landing_roll()
 	Engine.time_scale = 1.0
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+## The fall's roll on its own (no scene): one or two states, Soft Landing takes one off, god mode takes none. 200 rolls cannot all land on one face by chance (0.5^200).
+func _test_soft_landing_roll() -> void:
+	print("[the vault's injury roll, with and without Soft Landing]")
+	WorldState.permanent_perks.clear()
+	WorldState.quest_upgrades.clear()
+	WorldState.god_mode = false
+	var sw = SW.new()
+	WorldState.active_upgrades = []
+	var plain := {}
+	for i in 200:
+		plain[sw.vault_injury()] = true
+	check(plain.has(SW.VAULT_INJURY_MIN) and plain.has(SW.VAULT_INJURY_MAX) and plain.size() == 2, "a bare character takes one or two states (%s)" % str(plain.keys()))
+	WorldState.active_upgrades = ["U_soft"]
+	var soft := {}
+	for i in 200:
+		soft[sw.vault_injury()] = true
+	check(soft.has(SW.VAULT_INJURY_MIN - 1) and soft.has(SW.VAULT_INJURY_MAX - 1) and soft.size() == 2, "Soft Landing takes a state off: nothing or one (%s)" % str(soft.keys()))
+	WorldState.active_upgrades = ["U_soft", "U_soft", "U_soft"]
+	check(sw.vault_injury() == 0, "…and never under zero, however many are stacked")
+	WorldState.active_upgrades = []
+	WorldState.god_mode = true
+	check(sw.vault_injury() == 0, "god mode takes none")
+	WorldState.god_mode = false
+	sw.free()
 
 
 func _live_down(root: Node, fnum: int = -1) -> Node:
@@ -202,8 +230,12 @@ func _test_fall_geometry() -> void:
 	bf.free()
 
 
-func _test_live_vault(barricaded: bool = false) -> void:
-	print("[a real jump from floor 15%s: two presses, a pan down, landed on the arrival spot, hurt]" % (" OVER A BARRICADE" if barricaded else ""))
+func _test_live_vault(barricaded: bool = false, soft: bool = false) -> void:
+	print("[a real jump from floor 15%s%s: two presses, a pan down, landed on the arrival spot, %s]" % [" OVER A BARRICADE" if barricaded else "", " WITH TWO SOFT LANDINGS" if soft else "", "unhurt" if soft else "hurt"])
+	# Exact injuries need a bare character (a perk the sandbox profile kept would shave the fall), and two Soft Landings take BOTH of the fall's one-or-two states off, so the landing is deterministic.
+	WorldState.permanent_perks.clear()
+	WorldState.quest_upgrades.clear()
+	WorldState.active_upgrades = ["U_soft", "U_soft"] if soft else []
 	var found := false
 	for sd in range(5150, 6150):
 		WorldState.master_seed = sd
@@ -274,7 +306,10 @@ func _test_live_vault(barricaded: bool = false) -> void:
 	var arrive: Vector2 = StairPan.dest_spawn(14, true)
 	check(player.global_position.distance_to(arrive) < 1.0,
 		"on the arrival spot %s (at %s)" % [arrive, player.global_position])
-	check(hurt >= SW.VAULT_INJURY_MIN and hurt <= SW.VAULT_INJURY_MAX, "hurt by the fall (%d)" % hurt)
+	if soft:
+		check(hurt == 0, "two Soft Landings take both states off the fall: it hurts nothing (%d)" % hurt)
+	else:
+		check(hurt >= SW.VAULT_INJURY_MIN and hurt <= SW.VAULT_INJURY_MAX, "hurt by the fall (%d)" % hurt)
 	check(not player.is_cutscene, "control handed back")
 	var spr: AnimatedSprite2D = player.get_node("AnimatedSprite2D")
 	check(spr.material == null or not (spr.material is ShaderMaterial and spr.material.shader.code.contains("cut_y")),

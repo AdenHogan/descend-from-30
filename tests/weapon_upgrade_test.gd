@@ -1071,12 +1071,28 @@ func _test_special_mod_effects() -> void:
 	hr.perks = ["X_homerun"]
 	p._weapon_mods_on_hit(hr, z, never)
 	check(z.velocity.x > 0.0 and z.state == "hit", "Home Run: every hit shoves it back (%.0f)" % z.velocity.x)
+	# SECOND WIND (round 54c, docs/STAMINA.md): stamina is a resource now, so a kill has its CHANCE to give back what the swing cost - a swing's worth, never a share of the bar.
 	var wind := _knife(5)
 	wind.perks = ["X_wind"]
 	WorldState.stamina = 10.0
 	z.is_dead = true
 	p._weapon_mods_on_hit(wind, z, never)
-	check(is_equal_approx(WorldState.stamina, 10.0 + WorldState.get_max_stamina() * 0.30), "Second Wind: a kill gives back 30%% stamina")
+	check(is_equal_approx(WorldState.stamina, 10.0), "Second Wind: the roll failed, nothing comes back (%.2f)" % WorldState.stamina)
+	var knife_swing: float = WorldState.swing_cost("knife") * wind.perk_mult("stamina")
+	p._weapon_mods_on_hit(wind, z, always)
+	check(is_equal_approx(WorldState.stamina, 10.0 + knife_swing) and knife_swing < StaminaRules.PUSH_COST,
+		"Second Wind: a kill gives back the swing's cost (%.2f of a %.2f swing), far under a shove - not 30%% of the bar" % [WorldState.stamina - 10.0, knife_swing])
+	WorldState.stamina = WorldState.get_max_stamina() - 1.0
+	p._weapon_mods_on_hit(wind, z, always)
+	check(is_equal_approx(WorldState.stamina, WorldState.get_max_stamina()), "…and never past a full bar")
+	var shooter := _gun(3, ["X_wind"])
+	WorldState.stamina = 10.0
+	p._weapon_mods_on_hit(shooter, z, always)
+	check(is_equal_approx(WorldState.stamina, 10.0 + WorldState.swing_cost("knife")), "a gun's kill (a shot costs nothing) gives back a KNIFE's swing (%.2f)" % (WorldState.stamina - 10.0))
+	var plain := _knife(5)
+	WorldState.stamina = 10.0
+	p._weapon_mods_on_hit(plain, z, always)
+	check(is_equal_approx(WorldState.stamina, 10.0), "a weapon without the perk gives nothing back")
 	z.is_dead = false
 	var tut = load("res://scenes/enemy_zombie_standard.tscn").instantiate()
 	tut.tutorial_scripted = true

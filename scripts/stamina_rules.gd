@@ -34,6 +34,7 @@ const COLLAPSE_TIME := 3.0
 const SLIVER := 1.0
 const CLIMB_COST := 12.0                # a balcony climb on a rope (a jump costs none: it costs injury)
 const ICE_PACK_POINTS := 25.0           # one use of an Ice Pack (the item has two uses)
+const RESERVE_MAX := 50.0               # however many perks deepen the reserve (Vivianne 36 + Steady Breath 8 + Deep Reserve 16 would be 60), half the bar is the most that refills by itself
 
 ## ADRENALINE (the Adrenaline Junkie upgrade): in the reserve, a run costs nothing for SURGE_TIME seconds, then it wears off, then it needs SURGE_COOLDOWN before it can start again.
 const SURGE_TIME := 10.0
@@ -101,3 +102,29 @@ static func payments(stamina: float, cost: float) -> int:
 ## Free running: the surge is on and the character is in the reserve.
 static func free_run(surge_left: float, stamina: float, line: float) -> bool:
 	return surge_left > 0.0 and in_reserve(stamina, line)
+
+
+## The reserve line once every modifier has folded in: never under zero, never over RESERVE_MAX.
+static func clamp_line(line: float) -> float:
+	return clampf(line, 0.0, RESERVE_MAX)
+
+
+## One frame of the adrenaline clock: [left, cooldown] after `dt` more seconds. A surge that runs out starts its cooldown in the same step; a cooldown only runs down while no surge is on.
+static func surge_step(left: float, cooldown: float, dt: float) -> Array:
+	if left > 0.0:
+		left -= dt
+		if left <= 0.0:
+			return [0.0, SURGE_COOLDOWN]
+		return [left, cooldown]
+	return [0.0, maxf(cooldown - dt, 0.0)]
+
+
+## May a surge start now? None running, off cooldown, and a run under way in the reserve (an empty bar cannot run at all).
+static func can_start_surge(left: float, cooldown: float, stamina: float, line: float) -> bool:
+	return left <= 0.0 and cooldown <= 0.0 and stamina > 0.0 and in_reserve(stamina, line)
+
+
+## SECOND WIND (the workbench proc): a kill gives back what the killing swing cost - a swing's worth, never more. This names the weapon whose swing is refunded: its own, except that a shot
+## costs no stamina, so a gun's kill gives back a KNIFE's swing (the caller prices it - the character's trait and perks fold in there, as they do for a real swing).
+static func wind_weapon(weapon_type: String) -> String:
+	return "knife" if weapon_type == "gun" else weapon_type

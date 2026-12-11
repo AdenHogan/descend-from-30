@@ -84,7 +84,7 @@
       "ITEM_NAME": "Ice Pack",
       "ITEM_DESCRIPTION": "For light sprains and minor injuries, the faithful ice pack has helped many a swollen ankle.",
       "VALUE_PROPERTY": "is_speed_boost",
-      "PROPERTY_DURABILITY": "2 uses, restores run ability",
+      "PROPERTY_DURABILITY": "2 uses, restores 25 stamina a use",
       "PROPERTY_SPAWN_RARITY": 2,
       "PROPERTY_WEIGHT_SIZE": null
     },
@@ -395,10 +395,10 @@
       "dining_room": 0
     },
     "Ice Pack": {
-      "bedroom": 0,
-      "kitchen": 0,
-      "bathroom": 2,
-      "study": 0,
+      "bedroom": 2,
+      "kitchen": 2,
+      "bathroom": 3,
+      "study": 1,
       "living_room": 1,
       "dining_room": 2
     },

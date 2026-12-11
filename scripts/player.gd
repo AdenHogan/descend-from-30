@@ -338,6 +338,7 @@ func _physics_process(delta: float) -> void:
 			is_hit = false
 			animated_sprite.modulate = Color(1, 1, 1, 1)
 	_torch_tick(delta)
+	WorldState.tick_surge(delta)          # the Adrenaline Junkie clock runs in every state - hiding, collapsed, mid-switch - not only while the legs move
 	if is_dead:
 		return
 
@@ -685,8 +686,10 @@ func _stamina_tick(delta: float, direction: float, sprinting: bool) -> void:
 	var before: float = WorldState.stamina
 	var spent := false
 	if direction != 0 and sprinting:
-		spent = true
-		WorldState.stamina = StaminaRules.drain(WorldState.stamina, WorldState.get_run_drain(), delta)
+		WorldState.try_start_surge()             # ADRENALINE: a run in the reserve, with the perk and off cooldown, starts the surge...
+		if not WorldState.run_is_free():         # ...and while it lasts (and the bar stays in the reserve) the run costs nothing
+			spent = true
+			WorldState.stamina = StaminaRules.drain(WorldState.stamina, WorldState.get_run_drain(), delta)
 	elif direction != 0 and not is_pushing and not is_crouching and not WorldState.is_scavenge_mode:
 		spent = true
 		WorldState.stamina = StaminaRules.drain(WorldState.stamina, WorldState.get_walk_drain(), delta)
@@ -709,6 +712,9 @@ func _pay_climb() -> void:
 func _begin_collapse() -> void:
 	if is_exhausted or WorldState.god_mode or is_dead or is_dying:
 		return
+	if WorldState.take_last_gasp():          # the run boon: the first collapse after each rest does not happen
+		_last_gasp()
+		return
 	is_exhausted = true
 	exhaust_timer = WorldState.get_collapse_time()
 	is_running = false
@@ -720,6 +726,18 @@ func _begin_collapse() -> void:
 	_clear_move_target()
 	velocity.x = 0
 	HUD.show_feedback("Out of breath!", true)
+
+
+## LAST GASP: the breath that would have floored the character is spent instead. They stay on their feet on ONE point, drop out of the run and into the scavenge stance (so the reserve
+## starts to refill at once, and a run for it is not on the cards), and keep control: nothing is lost but the boon, until the next rest.
+func _last_gasp() -> void:
+	WorldState.stamina = StaminaRules.SLIVER
+	HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
+	is_running = false
+	if not WorldState.is_scavenge_mode:
+		WorldState.is_scavenge_mode = true
+		HUD.update_mode_indicator()
+	HUD.show_feedback("Last gasp - still on your feet.", true)
 
 
 func _exhausted_tick(delta: float) -> void:
@@ -1022,6 +1040,12 @@ func _zombie_body_radius(zombie: Node) -> float:
 			return shape_node.shape.size.x * 0.5
 	return 10.0
 
+## What one swing of this weapon costs THIS character, in points (docs/STAMINA.md): the weapon type's price, then the character's trait (the Tenant -15 %, the Super -30 %), then the
+## workbench perk Featherweight. The swing pays it and Second Wind gives it back, so both read this ONE function.
+func _swing_cost(instance: ItemInstance, weapon_type: String) -> float:
+	return WorldState.swing_cost(weapon_type) * instance.perk_mult("stamina")
+
+
 func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 	if is_attacking or is_rolling or is_exhausted:
 		return
@@ -1032,7 +1056,7 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 	if instance.is_depleted:
 		HUD.show_feedback("It's broken — repair it with a toolbox or at a workbench.", true)
 		return
-	var stamina_cost: float = WorldState.swing_cost(weapon_type) * instance.perk_mult("stamina")          # workbench perk (Featherweight)
+	var stamina_cost: float = _swing_cost(instance, weapon_type)
 	# A swing is paid in points (a knife 7, a sword 10, a bat 13 - all under a shove) and needs its cost + a sliver in the bar: a swing can never be what empties it.
 	if not WorldState.can_pay_stamina(stamina_cost):
 		HUD.show_feedback("Too winded to swing.", true)
@@ -1158,9 +1182,12 @@ func _weapon_mods_on_hit(instance: ItemInstance, target: Node, roll: Callable = 
 		if not WeaponUpgrades.procs(instance, "shove").is_empty() and target.has_method("receive_push"):
 			target.receive_push(signf(target.global_position.x - global_position.x) * PUSH_FORCE * WorldState.get_push_mult())
 	else:
+		# SECOND WIND (the workbench proc): a kill has its chance to give back what the swing cost - a swing's worth, never more (a shot costs nothing, so a gun's kill gives back a knife's swing).
 		for m in WeaponUpgrades.procs(instance, "kill_stamina"):
-			WorldState.stamina = minf(WorldState.get_max_stamina(), WorldState.stamina + WorldState.get_max_stamina() * m[1])
-			HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
+			if dice.call() < m[1]:
+				restore_stamina(_swing_cost(instance, StaminaRules.wind_weapon(_get_weapon_type(instance.get_data()))))
+				HUD.show_feedback("Second wind.")
+			break
 
 
 # A melee blow's damage after the weapon's perks: Skull Splitter can drop an ORDINARY enemy
@@ -1973,6 +2000,8 @@ func do_rest() -> void:
 	WorldState.rest_count += 1
 	WorldState.last_rest_floor = WorldState.current_floor
 	WorldState.stamina = WorldState.get_max_stamina()
+	WorldState.last_gasp_armed = true       # a rest arms the Last Gasp boon again...
+	WorldState.reset_surge()                # ...and settles the adrenaline clock (no surge running, none cooling down)
 	HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
 	_reseed_zombies()
 	HUD.show_feedback("You rest. The building shifts.")
@@ -3074,21 +3103,28 @@ func _lash_and_descend(apartment_id: String, slot: int) -> void:
 	_do_balcony_descent(apartment_id, slot, false)
 
 
+## What a drop costs in injury states. A deliberate jump hurts, but not brutally - one or two knocks; a slip off the rope is a single knock. Soft Landing takes a state off either.
+func jump_injury() -> int:
+	return WorldState.fall_injury(randi_range(1, 2))
+
+
+func slip_injury() -> int:
+	return WorldState.fall_injury(1)
+
+
 func _do_balcony_descent(apartment_id: String, slot: int, is_jump: bool) -> void:
 	# Committing to the drop — clear any lingering warning so it never carries
 	# over into the pan or the floor below.
 	HUD.hide_dialogue()
 	var injury := 0
 	if is_jump:
-		# A deliberate jump hurts, but not brutally — one or two knocks.
-		# (Fall-mitigation upgrades hook in here later.)
-		injury = randi_range(1, 2)
+		injury = jump_injury()
 	else:
 		# The slip chance asks where the climb's cost comes OUT of, so it is read BEFORE the cost is paid (it was read after, off the bar's remainder, until round 54c).
 		var slip_chance: float = WorldState.balcony_slip_chance()
 		_pay_climb()
 		if randf() < slip_chance:
-			injury = 1   # a slip is a single knock
+			injury = slip_injury()
 			HUD.show_feedback("Lost your grip!")
 	var target = WorldState.descend_from_balcony(apartment_id)
 	if target == "":

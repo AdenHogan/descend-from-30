@@ -750,6 +750,12 @@ var rest_count: int = 0
 # merchant-floor rest is forfeited instead (so a crossing always costs exactly
 # one rest opportunity, wherever it happens). Per-run; saved/loaded.
 var rest_forfeit_pending: bool = false
+# ADRENALINE (the Adrenaline Junkie upgrade, docs/STAMINA.md): seconds of free running left, and seconds until the next surge may start. Per-run and never saved - a load, a new
+# game and a new character all start both at zero.
+var surge_left: float = 0.0
+var surge_cooldown: float = 0.0
+# LAST GASP (the run boon): the first collapse after each rest does not happen. Armed at the start of a run and by every rest; spent by the collapse it cancels. Per-run; saved / loaded.
+var last_gasp_armed: bool = true
 var active_upgrades: Array = []
 var available_upgrades: Array = []
 var saved_player_x: float = 0.0
@@ -1221,6 +1227,8 @@ func new_game() -> void:
 	rest_available = true
 	rest_count = 0
 	rest_forfeit_pending = false
+	reset_surge()
+	last_gasp_armed = true
 	active_upgrades.clear()
 	available_upgrades.clear()
 	# A new PLAYTHROUGH starts with no wallet / scrap (both used to survive a second New Game
@@ -1352,6 +1360,8 @@ func advance_run() -> bool:
 	rest_available = true
 	rest_count = 0
 	rest_forfeit_pending = false
+	reset_surge()                           # a new character starts with no adrenaline running and none cooling down...
+	last_gasp_armed = true                  # ...and with their Last Gasp (if they have one) ready
 	wallet_balance = 0                      # per-run (recoverable from the corpse later)
 	scrap = 0                               # per-run too (the corpse carries it; the unlock stays)
 	available_upgrades.clear()
@@ -2507,13 +2517,21 @@ func sell_item(slot_index: int, floor_num: int) -> bool:
 # absolute — the description states both halves.
 const UPGRADE_POOL = {
 	# ---- Stamina (weighted common — the bread-and-butter pick) ----
-	"U_stam_s": {"name": "Second Wind", "desc": "+15 max stamina", "w": 6, "d": 2, "drawback": false, "mods": {"max_stamina": {"add": 15}}},
-	"U_stam_m": {"name": "Marathoner", "desc": "+30 max stamina", "w": 4, "d": 3, "drawback": false, "mods": {"max_stamina": {"add": 30}}},
-	"U_stam_l": {"name": "Iron Lungs", "desc": "+50 max stamina", "w": 2, "d": 4, "drawback": false, "mods": {"max_stamina": {"add": 50}}},
-	"U_regen_s": {"name": "Quick Recovery", "desc": "+25% stamina regen", "w": 5, "d": 2, "drawback": false, "mods": {"stamina_regen": {"mult": 1.25}}},
-	"U_regen_m": {"name": "Deep Breaths", "desc": "+50% stamina regen", "w": 3, "d": 3, "drawback": false, "mods": {"stamina_regen": {"mult": 1.5}}},
+	# Round 54c (docs/STAMINA.md): the bar is 100 points that come back ONLY from rest and items, so a point is worth far more than it was - the max-stamina steps are smaller (+10 / +20 /
+	# +35) and the regen perks only speed the RESERVE refill (the bottom of the bar, in the scavenge stance), so they are worth less. The reserve, the combat walk, the shove, the Ice
+	# Packs and the fall each have a perk of their own now.
+	"U_stam_s": {"name": "Second Wind", "desc": "+10 max stamina", "w": 6, "d": 2, "drawback": false, "mods": {"max_stamina": {"add": 10}}},
+	"U_stam_m": {"name": "Marathoner", "desc": "+20 max stamina", "w": 4, "d": 3, "drawback": false, "mods": {"max_stamina": {"add": 20}}},
+	"U_stam_l": {"name": "Iron Lungs", "desc": "+35 max stamina", "w": 2, "d": 4, "drawback": false, "mods": {"max_stamina": {"add": 35}}},
+	"U_regen_s": {"name": "Quick Recovery", "desc": "Your reserve refills 25% faster", "w": 5, "d": 1, "drawback": false, "mods": {"stamina_regen": {"mult": 1.25}}},
+	"U_regen_m": {"name": "Deep Breaths", "desc": "Your reserve refills 50% faster", "w": 3, "d": 2, "drawback": false, "mods": {"stamina_regen": {"mult": 1.5}}},
 	"U_sprint_s": {"name": "Efficient Stride", "desc": "-20% sprint stamina cost", "w": 4, "d": 2, "drawback": false, "mods": {"sprint_drain": {"mult": 0.8}}},
 	"U_sprint_m": {"name": "Featherfoot", "desc": "-35% sprint stamina cost", "w": 2, "d": 3, "drawback": false, "mods": {"sprint_drain": {"mult": 0.65}}},
+	"U_reserve_s": {"name": "Steady Breath", "desc": "+8 reserve stamina (the part that refills by itself)", "w": 4, "d": 3, "drawback": false, "mods": {"reserve_line": {"add": 8}}},
+	"U_reserve_m": {"name": "Deep Reserve", "desc": "+16 reserve stamina (the part that refills by itself)", "w": 2, "d": 4, "drawback": false, "mods": {"reserve_line": {"add": 16}}},
+	"U_walk": {"name": "Easy Pace", "desc": "Walking in combat stance costs half the stamina", "w": 3, "d": 3, "drawback": false, "mods": {"walk_cost": {"mult": 0.5}}},
+	"U_brace": {"name": "Brace", "desc": "Shoves and tearing off boards cost 25% less stamina", "w": 3, "d": 3, "drawback": false, "mods": {"push_cost": {"mult": 0.75}}},
+	"U_cold": {"name": "Cold Hands", "desc": "Ice Packs restore 50% more stamina", "w": 3, "d": 3, "drawback": false, "mods": {"ice_potency": {"mult": 1.5}}},
 	# ---- Inventory (weighted more common per the doc) ----
 	"U_slot": {"name": "Deep Pockets", "desc": "+1 inventory slot", "w": 7, "d": 5, "drawback": false, "mods": {"inventory_slots": {"add": 1}}},
 	# ---- Movement ----
@@ -2532,6 +2550,7 @@ const UPGRADE_POOL = {
 	# ---- Utility ----
 	"U_listen": {"name": "Keen Ear", "desc": "-30% listen time", "w": 3, "d": 2, "drawback": false, "mods": {"listen_speed": {"mult": 0.7}}},
 	"U_heal": {"name": "Field Medic", "desc": "Healing items restore +1 state", "w": 3, "d": 4, "drawback": false, "mods": {"heal_bonus": {"add": 1}}},
+	"U_soft": {"name": "Soft Landing", "desc": "A fall (a balcony jump, the banister) hurts one state less", "w": 3, "d": 4, "drawback": false, "mods": {"fall_ease": {"add": 1}}},
 	"U_scav_s": {"name": "Scavenger", "desc": "+8% scavenge find rate", "w": 4, "d": 3, "drawback": false, "mods": {"scavenge_bonus": {"add": 0.08}}},
 	"U_scav_m": {"name": "Sticky Fingers", "desc": "+15% scavenge find rate", "w": 2, "d": 4, "drawback": false, "mods": {"scavenge_bonus": {"add": 0.15}}},
 	"U_quiet_s": {"name": "Soft Soles", "desc": "-20% movement noise", "w": 4, "d": 2, "drawback": false, "mods": {"noise_mult": {"mult": 0.8}}},
@@ -2549,7 +2568,8 @@ const UPGRADE_POOL = {
 	"U_db_quietweak": {"name": "Careful Steps", "desc": "-40% movement noise, but -1 melee damage", "w": 2, "d": 1, "drawback": true, "mods": {"noise_mult": {"mult": 0.6}, "melee_damage": {"add": -1}}},
 	"U_db_scavloud": {"name": "Rummager", "desc": "+15% scavenge rate, but +30% movement noise", "w": 2, "d": 2, "drawback": true, "mods": {"scavenge_bonus": {"add": 0.15}, "noise_mult": {"mult": 1.3}}},
 	"U_db_magstam": {"name": "Loadbearer", "desc": "+12 magazine capacity, but -20% max stamina", "w": 1, "d": 2, "drawback": true, "mods": {"mag_capacity": {"add": 12}, "max_stamina": {"mult": 0.8}}},
-	"U_db_regenslow": {"name": "Adrenaline Junkie", "desc": "+50% stamina regen, but -15% move speed", "w": 2, "d": 2, "drawback": true, "mods": {"stamina_regen": {"mult": 1.5}, "move_speed": {"mult": 0.85}}},
+	# The id keeps its old name (saves and kept perks name it); the perk is new (round 54c): once the bar is in the reserve a run costs NOTHING for 10 s, then it wears off for 60 s.
+	"U_db_regenslow": {"name": "Adrenaline Junkie", "desc": "Running in the reserve is free for 10 s (then 60 s to recover), but -15% move speed", "w": 2, "d": 3, "drawback": true, "mods": {"adrenaline": {"add": 1.0}, "move_speed": {"mult": 0.85}}},
 }
 
 # Per-visit upgrade offer state (seeded pairs; resolution persists per visit).
@@ -2703,9 +2723,9 @@ func get_sprint_drain_mult() -> float: return _upgrade_stat_mult("sprint_drain")
 
 
 ## THE STAMINA NUMBERS (docs/STAMINA.md): every figure is a dial in `StaminaRules`; a character's trait or an upgrade folds on top through the ordinary stat fold (base x mults + adds).
-## The reserve line: where the emergency section of the bar ends (Vivianne +16, Steady Breath +8, Deep Reserve +16).
+## The reserve line: where the emergency section of the bar ends (Vivianne +16, Steady Breath +8, Deep Reserve +16) - at most half the bar, however they stack (StaminaRules.RESERVE_MAX).
 func get_reserve_line() -> float:
-	return maxf(0.0, _apply_stat("reserve_line", StaminaRules.RESERVE_LINE))
+	return StaminaRules.clamp_line(_apply_stat("reserve_line", StaminaRules.RESERVE_LINE))
 
 
 ## At or under the reserve line right now?
@@ -2745,6 +2765,59 @@ func get_collapse_time() -> float:
 ## What one use of an Ice Pack restores (Cold Hands: half as much again).
 func get_ice_points() -> float:
 	return StaminaRules.ICE_PACK_POINTS * _upgrade_stat_mult("ice_potency")
+
+
+## ADRENALINE (the Adrenaline Junkie upgrade; docs/STAMINA.md): a run that starts - or runs on - in the reserve costs nothing for SURGE_TIME seconds, then it wears off and needs SURGE_COOLDOWN
+## before it can begin again. The clock runs here (the player ticks it every physics frame, whatever else it is doing); the bar reads `surge_left` to glow and flicker.
+func has_adrenaline() -> bool:
+	return _upgrade_stat_add("adrenaline") > 0.0
+
+
+func tick_surge(delta: float) -> void:
+	if surge_left <= 0.0 and surge_cooldown <= 0.0:
+		return
+	var step: Array = StaminaRules.surge_step(surge_left, surge_cooldown, delta)
+	surge_left = float(step[0])
+	surge_cooldown = float(step[1])
+
+
+## A run is under way (the player says so): start a surge if one may start. True when it did.
+func try_start_surge() -> bool:
+	if not has_adrenaline() or not StaminaRules.can_start_surge(surge_left, surge_cooldown, stamina, get_reserve_line()):
+		return false
+	surge_left = StaminaRules.SURGE_TIME
+	return true
+
+
+## Is running free right now? (A surge is on and the bar is in the reserve: climb back over the line and the run costs again, though the surge keeps counting down.)
+func run_is_free() -> bool:
+	return StaminaRules.free_run(surge_left, stamina, get_reserve_line())
+
+
+func reset_surge() -> void:
+	surge_left = 0.0
+	surge_cooldown = 0.0
+
+
+## LAST GASP (the run boon): the first collapse after each rest does not happen - the character stays on their feet on one point. Spent here; a rest (or a new run) arms it again.
+func has_last_gasp() -> bool:
+	return _upgrade_stat_add("last_gasp") > 0.0
+
+
+func take_last_gasp() -> bool:
+	if not last_gasp_armed or not has_last_gasp():
+		return false
+	last_gasp_armed = false
+	return true
+
+
+## SOFT LANDING: the injury a drop (the banister, a balcony jump or slip) deals after the upgrade takes its states off - never under zero.
+func get_fall_ease() -> int:
+	return maxi(0, int(_upgrade_stat_add("fall_ease")))
+
+
+func fall_injury(raw: int) -> int:
+	return maxi(0, raw - get_fall_ease())
 
 
 ## May `cost` be paid right now without reaching zero? (God mode pays nothing and is never refused.)
@@ -6584,6 +6657,7 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		"rest_available": rest_available,
 		"rest_count": rest_count,
 		"rest_forfeit_pending": rest_forfeit_pending,
+		"last_gasp_armed": last_gasp_armed,
 		"paradise_apartments": paradise_apartments,
 		"anchor_items": anchor_items,
 		"searched_anchors": searched_anchors,
@@ -6708,6 +6782,8 @@ func load_game() -> String:
 	rest_available = data["rest_available"]
 	rest_count = data["rest_count"]
 	rest_forfeit_pending = data.get("rest_forfeit_pending", false)
+	last_gasp_armed = bool(data.get("last_gasp_armed", true))      # (a save from before the boon: armed)
+	reset_surge()                                                  # the adrenaline clock is never saved: a load starts it at rest
 	paradise_apartments = data["paradise_apartments"]
 	anchor_items = data["anchor_items"]
 	searched_anchors = data["searched_anchors"]

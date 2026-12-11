@@ -24,13 +24,15 @@ const BOON_WEIGHT := 3                   # how often a former boon turns up besi
 
 const RUN_BOONS := {
 	"B_adrenaline": {"name": "Adrenaline", "d": 4, "desc": "+20% move speed", "mods": {"move_speed": {"mult": 1.20}}},
-	"B_second_wind": {"name": "Catch Your Breath", "d": 3, "desc": "+60% stamina regen", "mods": {"stamina_regen": {"mult": 1.60}}},
+	"B_second_wind": {"name": "Catch Your Breath", "d": 2, "desc": "Your reserve refills 60% faster", "mods": {"stamina_regen": {"mult": 1.60}}},
 	"B_rage": {"name": "Rage", "d": 4, "desc": "+2 melee damage", "mods": {"melee_damage": {"add": 2}}},
 	"B_steady": {"name": "Steady Nerves", "d": 3, "desc": "+12% headshot, +10% body-hit chance",
 		"mods": {"headshot_bonus": {"add": 0.12}, "body_bonus": {"add": 0.10}}},
 	"B_breath": {"name": "Holding Breath", "d": 3, "desc": "-40% movement noise", "mods": {"noise_mult": {"mult": 0.60}}},
 	"B_eye": {"name": "Sharp Eye", "d": 3, "desc": "+15% scavenge find rate", "mods": {"scavenge_bonus": {"add": 0.15}}},
-	"B_lungs": {"name": "Big Lungs", "d": 3, "desc": "+40 max stamina", "mods": {"max_stamina": {"add": 40}}},
+	"B_lungs": {"name": "Big Lungs", "d": 3, "desc": "+25 max stamina", "mods": {"max_stamina": {"add": 25}}},
+	# Round 54c: once after every rest, running out of breath does not floor you - you stay on your feet on one point (the stance still drops to scavenge, so the refill starts).
+	"B_gasp": {"name": "Last Gasp", "d": 4, "desc": "Once after every rest, running out of breath doesn't floor you", "mods": {"last_gasp": {"add": 1.0}}},
 	"B_light": {"name": "Light Feet", "d": 3, "desc": "-40% sprint stamina cost", "mods": {"sprint_drain": {"mult": 0.60}}},
 	"B_brawler": {"name": "Brawler", "d": 3, "desc": "Shoves cost 20% less stamina, and shove 50% harder",
 		"mods": {"push_cost": {"mult": 0.80}, "push_force": {"mult": 1.50}}},
