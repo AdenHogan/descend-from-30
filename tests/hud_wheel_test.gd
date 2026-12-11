@@ -168,10 +168,10 @@ func _test_identity_and_stamina() -> void:
 		bar._process(1.0 / 60.0)
 	check(absf(bar.shown - 0.9) < 0.01 and not bar.is_recharging(), "…and it fills smoothly back up (%.3f)" % bar.shown)
 	var Bar = preload("res://scripts/hud_stamina.gd")
-	check(Bar.colour_for(0.8) == Bar.CALM and Bar.colour_for(0.5) == Bar.CALM, "plenty of stamina reads calm, not alarming")
-	check(Bar.colour_for(0.2) != Bar.CALM and Bar.colour_for(0.02).r > Bar.colour_for(0.02).g, "…warming to red only as it runs low")
+	check(Bar.reserve_colour(1.0) == Bar.BANKED and Bar.BANKED != Bar.CALM, "plenty of breath reads calm: the cells are gold and a whole reserve is a different, quieter brass (round 54d: tests/stamina_bar_test.gd has the rest)")
+	check(Bar.reserve_colour(0.3) != Bar.reserve_colour(1.0) and Bar.reserve_colour(0.02).r > Bar.reserve_colour(0.02).g, "…warming to red only as the reserve runs out")
 	HUD.update_stamina(3.0, 100.0)
-	check(bar.is_spent(), "a spent player is flagged (the bar pulses)")
+	check(bar.in_reserve(), "a spent player is flagged: the bar is down to its reserve")
 	# real time: a slowed game must not freeze it
 	Engine.time_scale = 0.2
 	var before: float = bar.shown

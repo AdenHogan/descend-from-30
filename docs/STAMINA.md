@@ -1,6 +1,6 @@
 # Stamina: a resource, not a timer (round 54c)
 
-**Status:** stage A (the rules core, the four characters, the collapse), stage B (a flat door's boards, the banister jump over a stairwell barricade) and stage C (the upgrades, the Adrenaline surge, Last Gasp, the Ice Pack) are BUILT; stages D (the bar's look) and E (the bot's balance sweep) are still to do. Every number lives in ONE table, `scripts/stamina_rules.gd`; `WorldState` folds a character's or an upgrade's modifier on top; `player.gd` applies it per frame. `tests/stamina_test.gd` pins all of it.
+**Status:** stage A (the rules core, the four characters, the collapse), stage B (a flat door's boards, the banister jump over a stairwell barricade) and stage C (the upgrades, the Adrenaline surge, Last Gasp, the Ice Pack) and stage D (the bar's look, code-drawn for now) are BUILT; stage E (the bot's balance sweep and the retune) is still to do. Every number lives in ONE table, `scripts/stamina_rules.gd`; `WorldState` folds a character's or an upgrade's modifier on top; `player.gd` applies it per frame. `tests/stamina_test.gd` pins all of it.
 
 ## Why (the owner, 2026-12-11)
 
@@ -64,13 +64,38 @@ Every perk below is an ordinary entry in `WorldState.UPGRADE_POOL` or `Progressi
 - **Second Wind, the workbench proc `X_wind`.** A kill has a chance (30 % + 5 % a tier) to give back **one swing's cost**, never a share of the bar; a gun's kill gives back a knife's swing (`StaminaRules.wind_weapon`). It cannot refund more than the swing cost.
 - **The Ice Pack.** Two uses of 25 points each, none spent at a full bar. It turns up in every kind of room now (a share of a room's finds: bathroom 12.5 %, bedroom 4.8 %, kitchen 6.5 %, dining room 5.7 %, study 2.4 %, living room 2.2 %: on a par with Bandages and Painkillers in the bathroom and rarer elsewhere); the pack ring's action reads USE, and the codex says what a dose restores.
 
+## The bar (stage D; BUILT, code-drawn for now)
+
+The owner: no numbers on screen, "we can certainly improve the stamina bar look", and the Pixel Lab subscription will bring a UI rework that redoes the bar again. So this is a **code-drawn interim**, built so that re-skinning it later does not touch what it MEANS. It stays the name row's 5 px underline (`hud_wheel_test` pins it thin, at most 6 px high, spanning the name and the stance chip: about 150 px with COMBAT, wider with SCAVENGE); what changed is what it shows.
+
+**It reads in shoves.** The bottom block is the **reserve**, a deeper brass, set off from the rest by a 2 px notch. Above it the bar is cut into push-sized **cells**: one cell is one shove, so "five shoves from a full bar" is simply five cells. The cuts are measured off the character's own numbers every frame (`get_reserve_line()`, `push_cost()`, `get_max_stamina()`), so another character, a perk or a boon re-cuts them: the default 100 / 20 / 16 gives five cells; Joe's shove of 12 gives seven narrower ones; Vivianne's reserve of 36 gives four; Alex's 18 gives five with a part-cell on top. A cell narrower than 3 px keeps no divider (a very deep bar stays readable).
+
+| what is happening | what the bar does |
+|---|---|
+| spending, filling | the fill eases toward the true value; a lighter **tail** trails what was just spent and then closes; a highlight **sweeps** along a refill (an Ice Pack, a rest) |
+| in the reserve | the lit block warms from brass through amber to red as it empties |
+| running it down | in the reserve with the points still falling (a run, a combat walk, an emergency shove): the block and the frame **pulse hot** |
+| catching breath | the reserve refilling (the scavenge stance, or down on the floor): a slow **breath**, the block swelling lighter and settling |
+| a collapse | **one flash** across the bar, then it sits dim with a red edge until they are up |
+| Adrenaline | a gold **glow** round the bar while a run is free; it **flickers** for the surge's last 2 seconds |
+
+**Reduce flashing** (`SettingsManager.reduce_flashing`) turns the collapse's white-hot flash into a soft red wash and the flicker into a gentle fade that never goes dark. The other motions are slow (a pulse 0.55 s, a breath 3.2 s, a throb 1.1 s). The bar's own flash and flicker were NOT measured against WCAG 2.3.1 (`docs/FLASHING.md` measured only the Seam, the fuse box and the fire); they are a few pixels at 1x.
+
+**No new words.** The stance tooltip stays one line a mode (the owner's round 54b cut), and the only breath words anywhere are the existing ones ("Out of breath!", "Too winded to swing.", "I'm not winded.", "Last gasp - still on your feet."). A one-line hint the first time the reserve is entered is the owner's call.
+
+**Logic and look are apart** (so the Pixel Lab pass replaces the look and keeps the logic): `scripts/hud_stamina.gd` holds the pure functions (`segment_edges`, `reserve_colour`, `breath`, `flicker`, `flash_wash`, `effects`: the five flags the look reads), the bar's state (`set_values`, `set_context`, `fx`) and `paint(w, h)`, which is the ONLY place a colour or a size is chosen: it returns `[Rect2, Color]` back to front and `_draw` just draws the list. `HUD._feed_stamina_bar()` feeds it every frame, because a free Adrenaline run changes no stamina and so fires no event; it also re-syncs the points when the bar has drifted from the truth (a perk that changed the bar's size, a value set without an event). A reskin replaces `paint()` and its constants; the checks that pin the logic stay, and the ones that sample painted colours move with the new paint.
+
+**Seeing it.** `tools/stamina_bar_gifs.sh OUT_DIR` draws the real script on the engine's own renderer (xvfb + GL) into a captioned contact sheet (every look, the four characters' cuts, the reduce-flashing versions) and a GIF of a spell of play; `tools/scene_capture.tscn` plays it in the live HUD (`ws:stamina:N`, `ws:surge_left:N`, `ws:is_scavenge_mode:1` + `hud:update_mode_indicator`, `prop:player:.:is_exhausted:1`). The round 54d captures sampled the live HUD's pixels: the brass reserve 181,133,69, the gold cells 219,204,140, the amber 237,148,56, the Adrenaline frame 191,168,99 and the down frame 158,43,38 are exactly the design colours.
+
+**Not built** (owner calls): a surge **cooldown** indicator (the 60 s before it can fire again is not drawn); a taller or wider bar, which waits for the UI rework; the collapse's pose (see Art).
+
 ## Art (placeholders)
 
-The collapse's pose is a **placeholder**: Joe's doubled-over `dying_idle` clip, everyone else's template crouch. A real "exhausted" clip is a Pixel Lab job: about one generation for Joe and about five for the cast. The free trial has 0.75 of 40 generations left, so it waits for the owner's subscription (Steam's AI disclosure applies). The bar is code-drawn for now; the owner will rework it with the Pixel Lab pass. Keep the bar's logic (`hud_stamina.gd`'s `set_values`) apart from its look.
+The collapse's pose is a **placeholder**: Joe's doubled-over `dying_idle` clip, everyone else's template crouch. A real "exhausted" clip is a Pixel Lab job: about one generation for Joe and about five for the cast. The free trial has 0.75 of 40 generations left, so it waits for the owner's subscription (Steam's AI disclosure applies). The bar is code-drawn for now; the owner will rework it with the Pixel Lab pass. The bar's logic is already kept apart from its look (see "The bar").
 
 ## What is tested
 
-`tests/stamina_test.gd` (the table, the four characters' numbers, what moving costs, the refill rules, the sliver on shoves / swings / rolls, the collapse, the bar's floor, perks' points, overload, the Ice Pack, the climb, and since stage C every upgrade's agreed number and live effect, the Adrenaline clock, Last Gasp, the Ice Pack's data), `banister_test` (Soft Landing on a live vault and on the injury roll), `weapon_upgrade_test` (Second Wind's refund), with the old suites' stamina checks (`roll`, `character_stats`, `balcony`, `backpack`, `stair_transition`) moved to the new rules. Every rule above was mutation-checked: a deliberately broken rule fails the suite (22 mutations; the one that survives is the redundant second guard on a swing from the floor).
+`tests/stamina_test.gd` (the table, the four characters' numbers, what moving costs, the refill rules, the sliver on shoves / swings / rolls, the collapse, the bar's floor, perks' points, overload, the Ice Pack, the climb, and since stage C every upgrade's agreed number and live effect, the Adrenaline clock, Last Gasp, the Ice Pack's data), `banister_test` (Soft Landing on a live vault and on the injury roll), `weapon_upgrade_test` (Second Wind's refund), with the old suites' stamina checks (`roll`, `character_stats`, `balcony`, `backpack`, `stair_transition`) moved to the new rules. Since stage D, `tests/stamina_bar_test.gd` (141 checks: the cells for each character's shove, the reserve's colour, the five flags and who wins when two meet, the flicker and the flash, the bar's state and its behaviour in TIME, the painted rectangles sampled like pixels, reduce flashing, and the HUD's per-frame feed against the four real characters) and `hud_wheel_test`'s bar block. Every rule above was mutation-checked: a deliberately broken rule fails the suite (22 mutations; the one that survives is the redundant second guard on a swing from the floor). The bar was mutation-checked the same way (106 deliberately broken versions of `hud_stamina.gd` and the HUD's feed: 105 fail the suite; the one that survives is the HUD's own clamp of the points, which `set_values` repeats, so it changes nothing anyone can see).
 
 ## Open for the owner
 

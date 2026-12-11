@@ -825,8 +825,9 @@ func _create_context_menu() -> void:
 	$Control.add_child(context_menu)
 
 func _create_stamina_bar() -> void:
-	# ONE continuous bar (hud_stamina.gd) under the portrait's name — it drains and refills smoothly off
-	# the same stamina numbers as always; nothing about the drain or regen changed.
+	# ONE bar (hud_stamina.gd) under the portrait's name - it drains and refills smoothly, reads in shoves (a reserve block, then push-sized cells) and shows what the breath is doing
+	# (docs/STAMINA.md "The bar"). The stamina itself arrives through update_stamina(); what the numbers MEAN (the reserve line, a shove, the stance, the Adrenaline clock, a collapse)
+	# is fed every frame by _feed_stamina_bar().
 	stamina_bar = preload("res://scripts/hud_stamina.gd").new()
 	stamina_bar.position = Vector2(IDENT_TEXT_X, IDENT_ROW_Y + 26.0)
 	stamina_bar.size = Vector2(STAMINA_BAR_W, STAMINA_BAR_H)
@@ -917,6 +918,22 @@ func update_wallet() -> void:
 func update_stamina(current: float, maximum: float) -> void:
 	if stamina_bar != null and stamina_bar.has_method("set_values"):
 		stamina_bar.set_values(current, maximum)
+
+
+## The stamina bar's context, every frame: the reserve line, what one shove costs THIS character, the stance, the Adrenaline surge's clock and whether the player is down on the
+## floor. Event-driven `update_stamina` only fires when the points CHANGE, and a free (Adrenaline) run changes none - so the glow and the flicker would never repaint. The points
+## themselves are re-synced here too whenever the bar has drifted from the truth (a perk that changed the bar's size, a value set without an event): it can never show a stale bar.
+func _feed_stamina_bar() -> void:
+	if stamina_bar == null or not stamina_bar.has_method("set_context"):
+		return
+	var maximum: float = WorldState.get_max_stamina()
+	var points: float = clampf(WorldState.stamina, 0.0, maximum)
+	if absf(points - stamina_bar.cur_pts) > 0.0005 or not is_equal_approx(maximum, stamina_bar.max_pts):
+		stamina_bar.set_values(points, maximum)
+	var pl = get_tree().get_first_node_in_group("player")
+	var down_v = pl.get("is_exhausted") if pl != null and is_instance_valid(pl) else null     # a stand-in in the group (a test's, a cut-scene double) has no breath of its own: read it as "not down"
+	var is_down: bool = typeof(down_v) == TYPE_BOOL and down_v
+	stamina_bar.set_context(WorldState.get_reserve_line(), WorldState.push_cost(), WorldState.is_scavenge_mode, WorldState.surge_left, is_down)
 
 # --- smoke fog (reduced visibility while standing in a blaze's smoke) --------
 var smoke_fog_rect: TextureRect = null
@@ -1020,6 +1037,7 @@ func _update_smoke_fog(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_fade_identity_over_player(delta)
+	_feed_stamina_bar()
 	if _mode_hover and mode_tip != null and not mode_tip.visible:
 		_mode_hover_t += delta
 		if _mode_hover_t >= MODE_TIP_DELAY:
