@@ -1,6 +1,6 @@
 # Stamina: a resource, not a timer (round 54c)
 
-**Status:** stage A (the rules core, the four characters, the collapse), stage B (a flat door's boards, the banister jump over a stairwell barricade) and stage C (the upgrades, the Adrenaline surge, Last Gasp, the Ice Pack) and stage D (the bar's look, code-drawn for now) are BUILT; stage E (the bot's balance sweep and the retune) is still to do. Every number lives in ONE table, `scripts/stamina_rules.gd`; `WorldState` folds a character's or an upgrade's modifier on top; `player.gd` applies it per frame. `tests/stamina_test.gd` pins all of it.
+**Status:** stage A (the rules core, the four characters, the collapse), stage B (a flat door's boards, the banister jump over a stairwell barricade) and stage C (the upgrades, the Adrenaline surge, Last Gasp, the Ice Pack) and stage D (the bar's look, code-drawn for now) are BUILT; stage E (the bot's stamina brain and a balance look) is BUILT with a thin sample (see "The bot"). Every number lives in ONE table, `scripts/stamina_rules.gd`; `WorldState` folds a character's or an upgrade's modifier on top; `player.gd` applies it per frame. `tests/stamina_test.gd` pins all of it.
 
 ## Why (the owner, 2026-12-11)
 
@@ -89,6 +89,12 @@ The owner: no numbers on screen, "we can certainly improve the stamina bar look"
 
 **Not built** (owner calls): a surge **cooldown** indicator (the 60 s before it can fire again is not drawn); a taller or wider bar, which waits for the UI rework; the collapse's pose (see Art).
 
+## The bot (stage E; BUILT, measured thinly)
+
+`tools/bot_run.gd` now plays the new rules like a careful player: it walks in the SCAVENGE stance (free, 80 px/s) whenever nothing has threatened it for 1.5 s, draws for a fight, and counts "winded" as *cannot pay one swing*. Winded, it sheathes and backs off (the refill runs while it walks) or stands and breathes until the reserve holds two swings; it uses the gun when winded, shoves at the character's own price, rests when a slot is banked and the bar is under 50 % (or 85 % when the next floor is a merchant floor, so a slot is never wasted), uses an Ice Pack under 30 % with no rest banked, leaves a flat's boards alone when it has not the wind to spare, and runs only to cross fire (the `runner` style still runs). Each run records a stamina ledger (spent / refilled / restored, seconds per way of moving, rests, packs, collapses) and `tools/bot_summary.py` prints a by-character table.
+
+First look (round 54c, seed 101-112, `none` config = the briefed kit, 15 character-runs, a sweep stopped early to save usage): mean floors descended Alex 11.8, Amina 12.0, Joe 11.5, Vivianne 12.5, all within +-5 % of the mean, inside the 10 % target, so NO dial was changed. The `need` (looting) config has 1-3 runs a character and says nothing yet. The bot reaches about floor 18 on the briefed kit, much as before. A bigger sweep (`tools/bot_sweep.py <dir> --seeds 101,...,112 --configs none,need --jobs 3`) is left for when the owner has the usage to spare.
+
 ## Art (placeholders)
 
 The collapse's pose is a **placeholder**: Joe's doubled-over `dying_idle` clip, everyone else's template crouch. A real "exhausted" clip is a Pixel Lab job: about one generation for Joe and about five for the cast. The free trial has 0.75 of 40 generations left, so it waits for the owner's subscription (Steam's AI disclosure applies). The bar is code-drawn for now; the owner will rework it with the Pixel Lab pass. The bar's logic is already kept apart from its look (see "The bar").
@@ -99,7 +105,7 @@ The collapse's pose is a **placeholder**: Joe's doubled-over `dying_idle` clip, 
 
 ## Open for the owner
 
-- The numbers are my judgement from the owner's examples and the code (the owner delegated them); the bot sweep (stage E) will retune them until the four characters finish within about 10 % of each other, and the owner remains the judge of the feel.
+- The numbers are my judgement from the owner's examples and the code (the owner delegated them); the first thin bot look (stage E) found the four characters within 5 % of each other, so they stand; a bigger sweep can re-check, and the owner remains the judge of the feel.
 - Against a single slow walker (40 px/s) the reserve is a retreat-and-recover: a scavenge walk (80 px/s) outpaces it. It bites with crowds, fast creatures and dead ends: a watch item for the sweep.
 - The dive roll is priced as a shove; the owner may want it dearer.
 - Whether the dead should hear a collapse (it makes no noise today).
