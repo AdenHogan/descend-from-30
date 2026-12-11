@@ -309,6 +309,8 @@ The event is **sudden and happening NOW** — one day, morning to night, three c
   behind them. Corpses/world-drops stay at z 0 too (on the floor).
 - **Everything that answers an [interact] press joins `InteractArbiter.GROUP` (round 53e).** The nearest member answers, one per frame; a node that calls `InteractArbiter.take(` but is not in the group is invisible to the others and a press goes to whichever node runs first (loose drops were like this for four rounds). `floor15_test` lints it. A hiding-place / door / lift / drop / body is a member with `interact_ready` / `interact_x` / `interact_rank` (`docs/STEALTH_SPACES.md`).
 
+- **Anything that hangs over or beside a creature (a tell mark, a speech bubble, a prompt pill) reads the DRAWN head, never a hand-set number (round 54b: "?" marks floated ~58 px over their heads and the bubble covered Joe's face).** `EnemyFeet.drawn_top` / `drawn_top_world` (the highest opaque pixel of the art on screen) and `Player.drawn_head_top_position()`; `Player.head_top_position()` stays the body's 59 px because it is the SHOTS' hit-box. `tests/marker_place_test` scans the art independently (its `KINDS` list is every creature that carries a tell - add a new one there, and re-run it after re-drawing a figure; do not judge by eye).
+
 ## Testing / verification
 
 Headless Godot is available in cloud sessions (installed by the environment

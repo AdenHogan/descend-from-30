@@ -84,6 +84,12 @@ better / worse; everything is drawing — nothing in the kit decides anything.
   the timer runs (a very quiet tick as each comes on). When the last is lit it resolves where it hangs: **found** = the whole word flares warm white and lifts away as the result panel arrives;
   **nothing** = the letters go grey and sink and a line is said in passing ("Nothing."). Walking away takes it at once. The search's length, what it finds and the cancel rules are `loot_ui`'s and
   unchanged. `tools/scene_capture` steps: `loot:<apt>:<anchor>[:<fraction>]` (a fraction holds the search there), `anchors` (lists a room's nodes), `ringmenu:<k>`, `ringdrag:<k>[:out]`.
+- **Round 54b — the tag is a CHIP, stands on the far side, and is on a leash (owner: "pretty ugly and clunky and rectangular, and large… moving slightly to search another node, that original searched item box doesn't go away and it's hard to select another node"; this SUPERSEDES the 300 px width and the right-of-the-node placement above).**
+  `Lamp.chip` / `LampGlass.chip` (`lamp.gd`: `CHIP_RADIUS`, `CHIP_FILL`): a pill of soft dark glass with a thin brass edge, no brackets; the tag is a round icon well + a column — the name (22 px), a line of fact only when there is one, the brass `[E] TAKE` hint
+  (a gun's rounds: two lines, TAKE / LOAD), a weapon's `LampRows` under it — about 181 x 76 for a plain item, 206 x 76 for a bat (was 300 x 125; `lamp_test` holds a chip to 240 x 100). It stands on the side of its node AWAY from the player (`TAG_GAP` 34, so the reaching hand is clear),
+  its foot `TAG_RISE` above the orb, flipped / clamped to stay on screen. **A 14 px leash** (`MOVE_LEASH`, from the x the player stood at when it opened) puts a live tag AND a running search away the moment the player steps off; the node then stands aside (`is_put_away`) until the player leaves its reach,
+  and the standing PREVIEW only shows beside the node the room has chosen for [interact] (`_selected_elsewhere`). **Which node [interact] answers now follows the player** (`scripts/node_pick.gd`, `NodePick`, used by `room._select_nearest`): the nearest in reach, put-away nodes standing aside, 4 px of hysteresis; Tab, the wheel and a click pin a choice until the player walks 6 px on.
+  The SEARCHING word sits on the same pill (`search_word.gd`: 18 px, `PLATE_H` 28). `node_pick_test` + `lamp_test` hold all of it (12 mutants killed). Judged only in engine captures — the leash, the pick and the chip's size are the owner's call in play.
 
 ## Tested
 
