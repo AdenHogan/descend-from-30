@@ -534,7 +534,10 @@ func _commit_pry() -> void:
 # the balcony jump — vaults it: StairPan drops the player down the well, and they land on the floor below exactly where the stairs
 # would have put them (that floor's up-stair arrival spot is straight under the well: 148+40 = 188, 1202-40 = 1162), hurt 1-2.
 # Same gates as the stairs, except: a follower can't come with you (you jumped), and something on the steps doesn't stop you
-# (you go over it). A barricaded stairwell still refuses — the well's choked with the same junk, so the crowbar keeps its job.
+# (you go over it). A BARRICADED stairwell does not stop it either (round 54c, owner: "the issue here is the potential for softlock"): the
+# pile sits on the steps (barricade_prop.gd `on_steps`) and the banister beside it stays clear, so the jump is the way past it with no
+# crowbar and no hands: it costs the fall (1-2 states, less with Soft Landing) instead of the pry's rest slot and building shift, and the
+# barricade stays up - climbing back UP still needs a crowbar or hands.
 const BANISTER_OFFSET := 40.0          # the banister half's centre, from the DOWN trigger toward the corridor
 const BANISTER_HALF_W := 16.0
 const BANISTER_TRIGGER_H := 43.0
@@ -599,8 +602,7 @@ func vault_refusal(who) -> String:
 		return "ground"
 	if TutorialManager.stairs_locked():
 		return "tutorial"
-	if WorldState.is_stair_blocked(_choke_floor()):
-		return "barricade"
+	# (No "barricade" refusal any more: the pile is on the steps, the banister is clear - see the header above.)
 	if StairPan.panning:
 		return "busy"
 	return ""
@@ -614,16 +616,16 @@ func vault_banister() -> bool:
 		"tutorial":
 			_herd_back(who)
 			return false
-		"barricade":
-			TutorialManager.say("The well's choked with the barricade's junk — nowhere to land. It has to be cleared from the stairs first (a crowbar, or my hands).")
-			return false
 	# A real drop: a DELIBERATE second press within the window, as at a balcony with no rope.
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _vault_confirm_time > VAULT_CONFIRM_WINDOW:
 		_vault_confirm_time = now
 		if WorldState.is_first_run and WorldState.current_floor == 30:
 			TutorialManager.say(TutorialManager.LINES["stairs_choice"])
-		HUD.show_feedback("A long drop down the well — press [%s] again to jump." % TutorialManager.key("move_up"))
+		if WorldState.is_stair_blocked(_choke_floor()):
+			HUD.show_feedback("The stairs are choked, but the banister's clear. A long drop - press [%s] again to jump." % TutorialManager.key("move_up"))
+		else:
+			HUD.show_feedback("A long drop down the well — press [%s] again to jump." % TutorialManager.key("move_up"))
 		return false
 	_vault_confirm_time = -100.0
 	_perform_vault(who)

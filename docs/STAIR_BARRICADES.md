@@ -83,6 +83,17 @@ of the stairs, so where and when you cross is a real decision.
    stamina to the exhausted floor, the dead milling at the far landing. Nothing is consumed. `stairwell.gd` (`pry_by_hand`),
    `WorldState.cross_blocked_stair(..., by_hand)`; `stair_block_test._hand_pry`.
 
+2c. **The banister jump goes over a barricade (owner 2026-12-11, round 54c — "the issue here is the potential for softlock"; no crowbar is added to the maintenance rooms).**
+   A DOWN stairwell has a banister beside its steps (round 31e, `stairwell.gd`); until round 54c a barricade refused the jump ("the well's choked
+   with the barricade's junk"). Now the pile sits **ON THE STEPS**: on a down stairwell it is one crate wide, three high, its centre 4 px off the stair trigger toward the wall
+   (`barricade_prop.gd` `on_steps`, `STEPS_SHIFT`; measured: x 120..169 on the left, clear of the banister's 172..204 and inside the corridor's walls), where it was two wide and
+   covered most of the banister. The jump is then simply allowed (`vault_refusal` no longer returns `"barricade"`; the first press says *"The stairs are choked, but the
+   banister's clear. A long drop - press [W] again to jump."*). **What it costs:** the fall - 1-2 states of injury (`VAULT_INJURY_MIN/MAX`; the Soft Landing perk of round 54c's stage C is to take one off) - and
+   nothing else: no building shift, no rest slot, no spent bar (the hand-pry's price). **The barricade stays up**: climbing back UP the same stairwell still needs a crowbar or hands,
+   and the UP stairwell keeps the wide pile (it has no banister). A barricade is therefore never a dead end going DOWN, with or without a crowbar, and the hand-pry
+   (2b) stays the way to clear the stairwell for good (and to take a follower or a rest-free crossing back up). `banister_test` (a live jump over a real seeded barricade: no seed
+   re-roll, no rest slot, bar untouched, barricade still up), `building_floors_test` (the pile measured against the banister zone and the walls).
+
 3. **The Crowbar is a TOOL, not a weapon.** Tagged `is_tool, is_crowbar`.
    It can't attack, force locks, or de-barricade — its one job is the stairwell
    pry. **No durability; consumed on use** (`single_use`). Findable in rooms

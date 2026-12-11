@@ -3,7 +3,9 @@ extends Node
 # THE BANISTER (owner round 31e): "If it's a down stairwell rather than having a wall we should have a bannister that players can
 # jump down just like with a balcony. If they jump down they can get hurt but their landing would be in the correct position for
 # arrival on the next floor down." Checks: every DOWN stairwell carries a banister zone exactly over the floor below's arrival
-# spot; the jump needs two presses; it's refused in the same states as the stairs (and by a barricade); a real jump pans down a
+# spot; the jump needs two presses; it's refused in the same states as the stairs (NOT by a barricade since round 54c: the pile sits on
+# the steps, the banister is the way past it - a second live jump goes over a real barricade and checks it cost no rest slot, no building
+# shift and no stamina, and left the barricade up); a real jump pans down a
 # floor, lands on the arrival spot, hurts 1-2 (none in god mode), takes no follower and hands control back clean.
 # Run: godot --headless res://tests/banister_test.tscn
 
@@ -28,6 +30,7 @@ func _ready() -> void:
 	_test_fall_geometry()
 	_test_one_hint_at_a_time()
 	await _test_live_vault()
+	await _test_live_vault(true)       # round 54c: the same jump, over a barricade
 	Engine.time_scale = 1.0
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
@@ -199,14 +202,25 @@ func _test_fall_geometry() -> void:
 	bf.free()
 
 
-func _test_live_vault() -> void:
-	print("[a real jump from floor 15: two presses, a pan down, landed on the arrival spot, hurt]")
+func _test_live_vault(barricaded: bool = false) -> void:
+	print("[a real jump from floor 15%s: two presses, a pan down, landed on the arrival spot, hurt]" % (" OVER A BARRICADE" if barricaded else ""))
+	var found := false
 	for sd in range(5150, 6150):
 		WorldState.master_seed = sd
-		if not WorldState.is_stair_blocked(15) and WorldState.fire_intensity(15) <= 0 and WorldState.fire_intensity(14) <= 0 \
+		if WorldState.is_stair_blocked(15) == barricaded and WorldState.fire_intensity(15) <= 0 and WorldState.fire_intensity(14) <= 0 \
 				and WorldState.stair_enemy_count(15) == 0:
+			found = true
 			break
+	check(found, "setup: a seed where floor 15's stairwell is %s" % ("BARRICADED (a real seeded one)" if barricaded else "clear"))
+	WorldState.dev_hazard_mode = WorldState.DEV_HAZARD_NONE
 	WorldState.god_mode = false
+	# What a hand-pried crossing would have cost - the jump must cost none of it (round 54c).
+	var seed0: int = WorldState.master_seed
+	var rest0: bool = WorldState.rest_available
+	var forfeit0: bool = WorldState.rest_forfeit_pending
+	WorldState.stamina = 77.0
+	if barricaded:
+		check(WorldState.is_stair_blocked(15) and not WorldState.is_stair_block_cleared(15), "setup: the stairwell is barricaded and not cleared")
 	WorldState.current_floor = 15
 	WorldState.spawn_source = "stair"
 	WorldState.stair_spawn_side = WorldState.canonical_stair_arrival_side(15)
@@ -230,14 +244,16 @@ func _test_live_vault() -> void:
 	player.is_cutscene = true
 	check(t.vault_refusal(player) == "busy", "refused mid-cutscene")
 	player.is_cutscene = false
+	# Round 54c: a barricade no longer refuses the jump (the pile is on the steps, the banister is clear) - the way past it with no crowbar.
 	WorldState.dev_hazard_mode = WorldState.DEV_HAZARD_BARRICADE
-	check(t.vault_refusal(player) == "barricade", "refused while the stairwell is barricaded (the crowbar keeps its job)")
-	check(not t.vault_banister() and not StairPan.panning, "a barricaded banister doesn't jump")
+	check(WorldState.is_stair_blocked(15) and t.vault_refusal(player) == "", "a barricaded stairwell does NOT refuse the jump (the pile is on the steps)")
 	WorldState.dev_hazard_mode = WorldState.DEV_HAZARD_NONE
 	check(t.vault_refusal(player) == "", "free to jump otherwise")
 	# Two presses.
 	t._vault_confirm_time = -100.0
 	check(not t.vault_banister(), "the first press only warns")
+	check(HUD.feedback_label.text.contains("long drop") and HUD.feedback_label.text.contains("choked") == barricaded,
+		"…and says what it is%s (%s)" % [" - and that the stairs are choked but the banister is clear" if barricaded else "", HUD.feedback_label.text])
 	check(not StairPan.panning and WorldState.current_floor == 15, "…and nothing moves")
 	var hp0: int = player.health_state
 	var scale0: Vector2 = player.get_node("AnimatedSprite2D").scale
@@ -265,4 +281,10 @@ func _test_live_vault() -> void:
 		"the fall's cut is off the sprite")
 	check(spr.scale.is_equal_approx(scale0), "the sprite is back to full size (%s)" % spr.scale)
 	check(WorldState.follower_node == null, "nothing followed the jump")
+	# A jump costs the fall and NOTHING else - in particular none of what a hand-pry costs (round 54c).
+	check(WorldState.master_seed == seed0, "the building did not shift (a hand-pry would have re-rolled the seed)")
+	check(WorldState.rest_available == rest0 and WorldState.rest_forfeit_pending == forfeit0, "no rest slot spent")
+	check(WorldState.stamina >= 70.0, "not spent: a hand-pry would have left the bar near empty (%.1f)" % WorldState.stamina)
+	if barricaded:
+		check(WorldState.is_stair_blocked(15) and not WorldState.is_stair_block_cleared(15), "the barricade is STILL up: climbing back needs a crowbar or hands")
 	WorldState.god_mode = true

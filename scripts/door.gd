@@ -22,8 +22,7 @@ var removal_fraction: float = 0.0      # 0.0–1.0 progress
 var removal_tool_instance: ItemInstance = null
 var removal_uses_tool: bool = false
 var removal_durability_spent: int = 0
-var removal_stamina_start: float = 0.0
-var removal_stamina_total: float = 0.0
+var removal_stamina_total: float = 0.0     # the points a WHOLE removal costs at the current tier (removal_cost)
 
 # Forcing a door / lock is a short CHANNELED action (not instant) so entries
 # don't snap open the moment you press the key. Interrupted by walking away or
@@ -43,10 +42,10 @@ const BARRICADE_TIME_TOOL: float = 9.0
 const BARRICADE_TIME_BARE: float = 12.0
 # Durability cost of a full tool-assisted removal (double a 1-use force/attack).
 const BARRICADE_DURABILITY_COST: int = 2
-# Stamina drained over a full removal, as a fraction of max stamina. Chosen so a
-# full-stamina player never bottoms out on a single ≤12s removal.
-const BARRICADE_STAMINA_FRACTION_TOOL: float = 1.0 / 3.0
-const BARRICADE_STAMINA_FRACTION_BARE: float = 1.0 / 2.0
+# Stamina (round 54c, docs/STAMINA.md): tearing the boards off costs what a SHOVE costs bare-handed
+# (WorldState.push_cost(): 16 points, Joe 12, Alex 18) and this share of it with a tool. It is OPTIONAL work,
+# so it is only ever paid from stamina ABOVE the reserve line: in the reserve the flat is locked to you, tool or no tool.
+const BARRICADE_STAMINA_TOOL_SHARE: float = 0.5
 # ────────────────────────────────────────────────────────────────────────────
 
 @onready var proximity_label: Label = $ProximityLabel
@@ -453,6 +452,8 @@ func _base_prompt_text() -> String:
 			if is_removing_barricade:
 				return apartment_id + " - Tearing the boards off"
 			var saved = WorldState.barricade_progress.get(apartment_id, 0.0)
+			if not can_afford_removal():
+				return apartment_id + " - " + _winded_text(saved, false)
 			if saved > 0.0:
 				return apartment_id + " - Barricade damaged  [{item_context}] Continue removal"
 			return apartment_id + " - Barricaded  [{item_context}] Remove barricade"
@@ -460,6 +461,8 @@ func _base_prompt_text() -> String:
 			if is_removing_barricade:
 				return apartment_id + " - Tearing the boards off"
 			var saved = WorldState.barricade_progress.get(apartment_id, 0.0)
+			if not can_afford_removal():
+				return apartment_id + " - " + _winded_text(saved, true)
 			if saved > 0.0:
 				return apartment_id + " - Barricade damaged  [{item_context}] Continue removal"
 			return apartment_id + " - Barricaded + Locked  [{item_context}] Remove barricade"
@@ -813,14 +816,39 @@ func _force_damages_gun(instance: ItemInstance, item_data: Dictionary) -> bool:
 	return true
 
 
+## What a WHOLE removal costs this character in stamina points (round 54c, docs/STAMINA.md): a shove's worth bare-handed, half of that
+## with a tool. (Joe's shove is 12, the rest's 16, Alex's 18; Brace-type upgrades cheapen it through push_cost.)
+func removal_cost(with_tool: bool) -> float:
+	return WorldState.push_cost() * (BARRICADE_STAMINA_TOOL_SHARE if with_tool else 1.0)
+
+
+## What is still to PAY on this door: the part already torn off was paid for when it was done (a banked removal is never charged twice).
+func _removal_left_to_pay(with_tool: bool) -> float:
+	var banked: float = clampf(float(WorldState.barricade_progress.get(apartment_id, 0.0)), 0.0, 1.0)
+	return removal_cost(with_tool) * (1.0 - banked)
+
+
+## The boards are OPTIONAL work, so the rest of the job must be payable from stamina ABOVE the reserve line (`stamina - cost >= line`):
+## in the reserve the flat is locked to the character, tool or no tool (owner 2026-12-11). God mode is exempt.
+func can_afford_removal() -> bool:
+	if WorldState.god_mode:
+		return true
+	return StaminaRules.can_pay_above_reserve(WorldState.stamina, _removal_left_to_pay(_has_removal_tool()), WorldState.get_reserve_line())
+
+
+## The prompt when the character has not the wind to spare for the boards (no key shown: there is nothing to press).
+func _winded_text(saved: float, locked: bool) -> String:
+	if saved > 0.0:
+		return "Barricade damaged  Too winded to go on"
+	return ("Barricaded + Locked" if locked else "Barricaded") + "  Too winded to tear it down"
+
+
 func _attempt_barricade_removal() -> void:
 	if is_removing_barricade:
 		return
-	# Removing a barricade requires at least 3 bars (37.5%) — must be out of the
-	# red zone. If you exhausted yourself to zero, you wait until stamina recovers
-	# into yellow before you can start again.
-	if WorldState.stamina < WorldState.max_stamina * 0.375 and not WorldState.god_mode:
-		HUD.show_feedback("Too exhausted — recover first.", true)
+	# Round 54c: the boards cost stamina (a shove's worth bare-handed, half with a tool) and only stamina ABOVE the reserve may pay it.
+	if not can_afford_removal():
+		HUD.show_feedback("I haven't got the strength to spare for this.", true)
 		return
 
 	removal_uses_tool = _has_removal_tool()
@@ -834,11 +862,8 @@ func _attempt_barricade_removal() -> void:
 		var slot = HUD.selected_slot
 		removal_tool_instance = WorldState.get_instance_at(slot)
 
-	# Stamina: drain a fixed fraction of max across the full removal, written as an
-	# absolute target each frame so player.gd's passive regen can't fight it.
-	removal_stamina_start = WorldState.stamina
-	var stam_frac = BARRICADE_STAMINA_FRACTION_TOOL if removal_uses_tool else BARRICADE_STAMINA_FRACTION_BARE
-	removal_stamina_total = WorldState.max_stamina * stam_frac
+	# Stamina is paid as the work is done (_tick_barricade_removal): the share of the job done each frame is what it costs.
+	removal_stamina_total = removal_cost(removal_uses_tool)
 
 	is_removing_barricade = true
 	_sync_overlay_to_progress()
@@ -847,9 +872,21 @@ func _attempt_barricade_removal() -> void:
 
 
 func _tick_barricade_removal(delta: float) -> void:
-	removal_fraction += delta / removal_duration
-	removal_fraction = clamp(removal_fraction, 0.0, 1.0)
+	var before: float = removal_fraction
+	var after: float = clampf(before + delta / removal_duration, 0.0, 1.0)
+	# Stamina (round 54c): pay for the share of the job done THIS frame. What an earlier try banked was paid for then, so a resumed
+	# removal is never charged twice (the old code re-charged the whole banked fraction on its first tick). It is optional work, so only
+	# stamina ABOVE the reserve may pay it: if that cannot be done the work stops here and what is done is banked.
+	var pay: float = removal_stamina_total * (after - before)
+	if not WorldState.god_mode and not StaminaRules.can_pay_above_reserve(WorldState.stamina, pay, WorldState.get_reserve_line()):
+		_pause_barricade_removal()
+		HUD.show_feedback("I haven't got the strength to spare for this.")
+		return
+	removal_fraction = after
 	WorldState.barricade_progress[apartment_id] = removal_fraction
+	if not WorldState.god_mode and pay > 0.0:
+		WorldState.stamina = maxf(WorldState.stamina - pay, 0.0)
+		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
 	# Tearing a barricade apart is 10/10 loud, continuously.
 	WorldState.emit_noise(global_position, WorldState.NOISE_RADIUS["door_work"], 1.0)
 	rip_sfx_timer -= delta
@@ -874,18 +911,6 @@ func _tick_barricade_removal(delta: float) -> void:
 			if removal_tool_instance.is_depleted:
 				_break_tool_mid_removal()
 				return
-
-	# Stamina — absolute target based on progress.
-	if not WorldState.god_mode:
-		var drained = removal_stamina_total * removal_fraction
-		WorldState.stamina = max(removal_stamina_start - drained, 0.0)
-		HUD.update_stamina(WorldState.stamina, WorldState.max_stamina)
-		# Out of stamina mid-removal: halt and bank progress. The 3-bar start gate
-		# keeps removal locked until stamina recovers into yellow.
-		if WorldState.stamina <= 0.0:
-			_pause_barricade_removal()
-			HUD.show_feedback("Exhausted — catch your breath.")
-			return
 
 	# The boards come off one by one as the work goes on (barricade_boards.gd)
 	if _boards != null:

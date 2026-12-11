@@ -357,6 +357,11 @@ func _spawn_barricade_visuals(floor_num: int) -> void:
 		var prop = BARRICADE_PROP.new()
 		prop.choke_floor = floor_num + int(_BARRICADE_TRIGGERS[tname])
 		prop.global_position = Vector2(t.global_position.x, BARRICADE_FLOOR_Y)
+		# A DOWN stairwell has a banister beside its steps: its pile sits ON the steps (one crate wide, toward the wall) so the banister
+		# stays clear and the jump over the barricade is plainly possible (round 54c; barricade_prop.gd).
+		if int(_BARRICADE_TRIGGERS[tname]) == 0:
+			prop.on_steps = true
+			prop.global_position.x += BARRICADE_PROP.STEPS_SHIFT * (-1.0 if str(t.stair_side) == "left" else 1.0)
 		add_child(prop)
 
 

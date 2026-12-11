@@ -436,6 +436,30 @@ func _test_barricade_visuals() -> void:
 		chokes[p.choke_floor] = true
 	check(chokes.has(15) and chokes.has(16),
 		"props cover the descent stair (15) AND the up-stair back (16)")
+	# Round 54c: the DOWN stairwell's pile sits ON THE STEPS (one crate wide, toward the wall), so the banister beside it - the jump over the
+	# barricade - stays in plain view; the up stairwell (no banister) keeps the wide pile. Measured off the pile's own drawn crates.
+	var down_checked := 0
+	for p in props:
+		var box: Rect2 = p.extent()
+		box.position += p.global_position
+		if p.choke_floor == 15:
+			var down = null
+			for n in bf.get_children():
+				if n is Area2D and n.get("direction") == "down" and n.get("banister") != null and absf(n.global_position.x - p.global_position.x) <= p.STEPS_SHIFT + 0.01:
+					down = n
+			check(down != null and p.on_steps, "the descent pile is the narrow heap on the steps")
+			if down != null:
+				var bzone := Rect2(down.banister_x() - down.BANISTER_HALF_W, 0.0, down.BANISTER_HALF_W * 2.0, 1.0)
+				# A 2 px clearance each side: Rect2.intersects ignores edges that only TOUCH, so a pile sitting exactly on the zone's edge would pass without it.
+				var clear_zone := Rect2(bzone.position.x - 2.0, box.position.y, bzone.size.x + 4.0, box.size.y)
+				check(not box.intersects(clear_zone),
+					"the pile (x %.0f..%.0f) leaves the banister zone (x %.0f..%.0f) clear by 2 px" % [box.position.x, box.end.x, bzone.position.x, bzone.end.x])
+				check(box.position.x >= 115.0 and box.end.x <= 1235.0, "...and stays inside the corridor's walls (115..1235)")
+				check(box.size.x <= p.CRATE_W + 8.0, "...a single column of crates, one crate plus its slide (%.0f px, the wide pile is 88)" % box.size.x)
+				down_checked += 1
+		else:
+			check(not p.on_steps and box.size.x >= p.CRATE_W * 2.0 - 8.0, "the up stairwell's pile is still the wide one (%.0f px)" % box.size.x)
+	check(down_checked == 1, "exactly one descent pile was measured (%d)" % down_checked)
 	bf.queue_free()
 	await get_tree().process_frame
 	# With no barricade (cleared), the props exist but self-hide (visual matches
