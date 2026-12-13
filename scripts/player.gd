@@ -2075,22 +2075,33 @@ func _input(event: InputEvent) -> void:
 
 
 const WHISTLE_RADIUS := 420.0        # a whistle carries as far as door work (WorldState.NOISE_RADIUS), a little under a gunshot's whole floor
-const WHISTLE_COOLDOWN := 2.5
-var _whistle_at: float = -99.0
+const WHISTLE_WINDOW := 10.0         # whistles inside this many seconds are "too much"...
+const WHISTLE_SAFE := 2              # ...the third one in the window gives a hider away: the nearest thing in earshot finds them
+var _whistles: Array = []
 
 
 ## WHISTLE (owner 2026-12-13): call the things over. In the open it is a noise at the player - everything in earshot goes to WHERE it was (EnemyMind.hear), and the cross-floor
 ## pull applies. From a HIDING PLACE it is a lure: the ones that hear it walk through the place you hide and on past it (Stealth.pass_by) without finding you - the way to
-## clear a path or pull a crowd off a door, so stealth has a use of its own. A whistle while one stands too close to the hiding place is still its own business (they saw you go in).
+## clear a path or pull a crowd off a door, so stealth has a use of its own. There is NO cooldown: whistle too often from cover (a third time inside WHISTLE_WINDOW) and the
+## nearest thing in earshot works out where it comes from and finds you.
 func _whistle() -> void:
-	var now_s: float = Time.get_ticks_msec() / 1000.0
-	if is_dead or is_dying or is_cutscene or is_exhausted or is_switching_mode or pack_phase != "" or now_s - _whistle_at < WHISTLE_COOLDOWN:
+	if is_dead or is_dying or is_cutscene or is_exhausted or is_switching_mode or pack_phase != "":
 		return
-	_whistle_at = now_s
+	var now_s: float = Time.get_ticks_msec() / 1000.0
+	_whistles = _whistles.filter(func(t): return now_s - float(t) < WHISTLE_WINDOW)
+	_whistles.append(now_s)
 	if hide_spot != null:
+		var near: Node = null
 		for z in Stealth.threats(self):
-			if absf(z.global_position.x - global_position.x) <= WHISTLE_RADIUS:
+			var d: float = absf(z.global_position.x - global_position.x)
+			if d <= WHISTLE_RADIUS:
+				if near == null or d < absf(near.global_position.x - global_position.x):
+					near = z
 				Stealth.pass_by(z, self)
+		if _whistles.size() > WHISTLE_SAFE and near != null:
+			_whistles.clear()
+			found_hiding(near)
+			return
 		HUD.show_feedback("You whistle, low. Something shuffles past.")
 	else:
 		WorldState.emit_noise(global_position, WHISTLE_RADIUS, 4.0)
