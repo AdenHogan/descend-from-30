@@ -35,6 +35,7 @@ const ACTIONS := [
 	{"id": "push", "label": "Push", "group": "Combat", "kb": ["m:2", "k:V"], "pad": ["j:1", ""], "touch": "PUSH"},
 	{"id": "mode_toggle", "label": "Combat / Scavenge", "group": "Combat", "kb": ["k:F", ""], "pad": ["j:3", ""], "touch": "MODE"},
 	{"id": "listen", "label": "Listen", "group": "Combat", "kb": ["k:R", ""], "pad": ["j:13", ""], "touch": "LISTEN"},
+	{"id": "whistle", "label": "Whistle", "group": "Combat", "kb": ["k:G", ""], "pad": ["", ""]},
 	{"id": "rest", "label": "Rest", "group": "Combat", "kb": ["k:T", ""], "pad": ["j:8", ""]},
 
 	{"id": "interact", "label": "Interact / Enter", "group": "Interact", "kb": ["k:E", ""], "pad": ["j:0", ""], "touch": "USE"},

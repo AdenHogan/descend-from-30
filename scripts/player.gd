@@ -2070,6 +2070,31 @@ func _input(event: InputEvent) -> void:
 			use_item(slot)
 	elif event.is_action_pressed("rest"):
 		do_rest()
+	elif event.is_action_pressed("whistle"):
+		_whistle()
+
+
+const WHISTLE_RADIUS := 420.0        # a whistle carries as far as door work (WorldState.NOISE_RADIUS), a little under a gunshot's whole floor
+const WHISTLE_COOLDOWN := 2.5
+var _whistle_at: float = -99.0
+
+
+## WHISTLE (owner 2026-12-13): call the things over. In the open it is a noise at the player - everything in earshot goes to WHERE it was (EnemyMind.hear), and the cross-floor
+## pull applies. From a HIDING PLACE it is a lure: the ones that hear it walk through the place you hide and on past it (Stealth.pass_by) without finding you - the way to
+## clear a path or pull a crowd off a door, so stealth has a use of its own. A whistle while one stands too close to the hiding place is still its own business (they saw you go in).
+func _whistle() -> void:
+	var now_s: float = Time.get_ticks_msec() / 1000.0
+	if is_dead or is_dying or is_cutscene or is_exhausted or is_switching_mode or pack_phase != "" or now_s - _whistle_at < WHISTLE_COOLDOWN:
+		return
+	_whistle_at = now_s
+	if hide_spot != null:
+		for z in Stealth.threats(self):
+			if absf(z.global_position.x - global_position.x) <= WHISTLE_RADIUS:
+				Stealth.pass_by(z, self)
+		HUD.show_feedback("You whistle, low. Something shuffles past.")
+	else:
+		WorldState.emit_noise(global_position, WHISTLE_RADIUS, 4.0)
+		HUD.show_feedback("You whistle.")
 
 
 # --- Attack press handling (one place for every rule) ---------------------------------------
