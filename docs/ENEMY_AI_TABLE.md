@@ -23,38 +23,48 @@ the plant base all call. A trait is a named behaviour with numbers; a kind lists
 
 | trait | what it does | needs (unchecked) |
 |---|---|---|
-| `flank` | when 2+ of its kind are aware of the player in a corridor, one holds and one goes the long way (the far stair, or a flat's second door) so you are met from both ends | corridor routes between ends; the pan keeps a kind that leaves the floor |
-| `open_doors` | a closed, unlocked flat door is opened after a beat (a noise, a "!"); locked doors and the player's barricades hold it a long time | door state API in `world_state.gd`; `door_ajar_test` |
-| `fear_fire` | will not step into or beside a lit fire cell; stops short and mills; a burning one runs at the player (panic) | fire cell query used by `building_floors` |
+| `flank` | **Two forms (owner 2026-12-17).** (a) *Swing round*: when the AI counts too many of its kind on ONE side of the player, the nearest ones pass the player and take the other side, so the player is met from both. (b) *The long way*: when a gap is held, one goes round by the far stairwell or a flat's second door | whether a thing can pass the player in the lane (depth plane? `passable_to_player`?) — to measure; a "too many on one side" count (`enemy_crowd.gd` already ranks the engaged) |
+| `fire_sense` | **Intelligence about fire (owner 2026-12-17).** Never walks into a lit fire cell or stands beside one; when a Molotov lands it backs away and keeps clear until the fire dies; a creature that is itself ALIGHT **panics and runs** (away from the flames, no attacks while it runs) until it burns out or dies. It may still be burned and die — it can be caught, trapped, or forced through a fire — but it does not choose to stand in one | fire cell query used by `building_floors`; the Molotov's landing event; `enemy_fire.gd` |
 | `heed_noise` | how far a noise draws it (investigate range) and how long it searches | already in `EnemyMind` (`SEARCH_TIME` 4 s) |
 | `herd` | when one spots you, kin within N px turn too (`SPREAD_RANGE` 170 today) | already in `EnemyMind` |
 | `light_shy` / `light_drawn` | the Seam is drawn to light; others see further to a torch (`TORCH_AND_DARK.md`) | `LightSense` |
 | `prey_survivors` | goes for a nearer survivor (Pod: no, `allows_survivor_prey()`) | already there |
 
-### Per kind (proposed; "—" = does not, "=" = as today)
+**A rule, not a trait (owner 2026-12-17): NOTHING opens a closed door or removes a barricade — no kind, no variant, ever.** Doors and barricades are the
+player's safeties and hindrances; an enemy that bypasses them changes the game's design. Enemies reach a flat only through a door that is already open or
+left ajar (`follower_exit.gd`, `door_ajar_test`), and may follow the player in through one. Bloated, Seam and Pod may enter open rooms and follow through an
+ajar door; the Bulb is rooted. The proposed `open_doors` trait and the Deep "breaking" a door are **withdrawn**. This gets its own test (below) so a later
+change cannot add a bypass by accident.
 
-| kind | flank | open_doors | fear_fire | noise | herd | exception to the shared rules |
-|---|---|---|---|---|---|---|
-| **Servant** | yes, pairs only | yes, after a beat (the common door-opener) | **yes** — the baseline that others bend | = | = | none: it IS the rule |
-| **Deep** | — (too slow; it comes straight) | **breaks** a door (slow, loud, a noise others hear) | — (too big to care; it walks through a small fire and burns) | longer search (6 s) | — (a loner) | its noise pulls the floor; cannot be lured by a thrown can alone |
-| **Bloated** | — | — (it flows under / through gaps? OWNER) | — (does not fear fire; it **bursts** if it burns, as it does today) | = | — | pounces; nests on walls (existing); its halves keep the herd trait among themselves |
-| **Seam** | — (it hovers, drifts at random) | — (flies over / ignores doors OWNER) | drawn to light (existing); a lit fire is a lure, not a fear | draws to light, not noise | — | the only kind that ignores the floor plane; stays |
-| **Chimera** | — | — | = | = | — | holds its distance at lash reach (151-180 px) rather than closing; backs off if you close, like the Pod but slower |
-| **Pod** | — | — | **fears fire the most** (already double damage); will not kite into a fire | = | — | kites; ignores survivors |
-| **Bulb** | n/a (rooted) | n/a | n/a (takes double fire; cannot flee) | n/a | n/a | rooted wall; four lobbed globs |
+### Per kind ("—" = does not, "=" = as today)
+
+| kind | flank | fire_sense | noise | herd | exception to the shared rules |
+|---|---|---|---|---|---|
+| **Servant** | yes, both forms | **yes** — the full rule (avoids, backs off a Molotov, panics when alight) | = | = | none: it IS the rule |
+| **Deep** | swing round only (slow; it commits to a side) | yes, but slower to react (big, stubborn): keeps clear of a fire, backs off a Molotov, panics when alight | longer search (6 s) | — (a loner) | its footfalls are a noise others hear; cannot be lured by a thrown can alone |
+| **Bloated** | — | yes (it bursts if it burns, as today); keeps clear, backs off | = | — | pounces; nests on walls (existing); its halves keep `herd` among themselves |
+| **Seam** | — | yes — shies from flame it can feel; still DRAWN to a light that is not fire (a lamp, the torch) | draws to light, not noise | — | the only kind that ignores the floor plane; hovers |
+| **Chimera** | — | yes | = | — | holds its distance at lash reach (151-180 px) rather than closing; backs off if you close |
+| **Pod** | — | **the most** — already takes double fire damage, so it keeps well clear and will not kite into flame | = | — | kites; ignores survivors |
+| **Bulb** | n/a (rooted) | n/a — cannot move; takes double fire and burns where it stands | n/a | n/a | rooted wall; four lobbed globs |
 
 Why this shape: the Servant carries the shared rules in full so every other kind is described as "the Servant, except…". That keeps the table small and the
-exceptions visible. Everything marked **OWNER** is a design call, not an engineering one.
+exceptions visible.
 
-## 3. Open questions for the owner (answer before code)
+## 3. Decisions (owner, 2026-12-17) and what is still open
 
-1. **Flanking in a one-lane corridor.** The world is a side-on corridor with a back plane in flats, so "flank" can only mean *arrive from the other end* (via the
-   far stairwell or a flat's second door). Is that what you want, or should it be simply "they spread out to take the near/far side of a gap"?
-2. **Doors.** Should the Servant open ANY closed unlocked door, or only after it has "!"-spotted you through it / heard you behind it? A door left closed today is
-   a safe place; this changes that. How hard should a locked or barricaded door hold?
-3. **Fear of fire — the flipside.** A thing that fears fire but burns anyway is a panic runner. Do you want panic (a burning one charges, doubling damage as now),
-   or flight (it runs from you)?
-4. **The Bloated and the Seam and doors** (see the table): both are odd shapes; my default is "neither opens a door".
+Decided:
+1. **Flanking:** both forms (above). The "swing round" one is the owner's own addition.
+2. **Doors:** nothing opens a door or removes a barricade. A hard rule with its own test.
+3. **Fire:** panic and run when alight; keep away from fire and from a fresh Molotov; intelligence, not mindless standing.
+4. **Bloated / Seam / Pod / Bulb:** no door-opening (now true of every kind); they may enter open rooms and follow through a door left ajar.
+
+Still open, none blocks step 1:
+- *Can a thing pass the player in the lane?* If the corridor lane is solid for the player's body, "swing round" needs a rule (a short dive past through the
+  depth plane? only past a player who is mid-swing or sprinting?). I will measure how enemies and the player collide before proposing one.
+- *Does a panicking creature attack?* My draft says no while it runs; a cornered one (nowhere to run) fights.
+- *How long does a Molotov scare a creature?* Draft: until the fire's cells are gone plus about a second; creatures farther than ~2 corridor cells ignore it.
+- *Which kinds may follow through an ajar door* — I will read `follower_exit.gd` for any kind restriction and report it, not change it.
 
 ## 4. Variants (the Overgrown Servant first, then the Rot Servant)
 
@@ -62,7 +72,7 @@ A variant is a base kind + an override block in the same JSON, a `skin` (art), a
 
 | | base | stats | behaviour | fire | where |
 |---|---|---|---|---|---|
-| **Overgrown Servant** | Servant | hp x1.6, damage 2 (not 1), speed x0.7, sight 70 | `rooted_near_growth`: idles beside plant growth, wakes only when you come within ~80 px or on a noise; once awake a slow heavy pursuer; `open_doors` off (vines hold it); no `flank` | **fire x2** damage, burn cadence 1.0 s, `fear_fire` panic-charges | Green band (floors 12-6), tied to `plant_sites.gd` |
+| **Overgrown Servant** | Servant | hp x1.6, damage 2 (not 1), speed x0.7, sight 70 | `rooted_near_growth`: idles beside plant growth, wakes only when you come within ~80 px or on a noise; once awake a slow heavy pursuer; no `flank` | **fire x2** damage, burn cadence 1.0 s, `fire_sense` (panics and runs when alight) | Green band (floors 12-6), tied to `plant_sites.gd` |
 | **Rot Servant** | Servant | hp x1.3, damage 2, speed x0.8 | smells blood: `heed_noise` radius x1.5, searches 8 s; `herd` radius x2 | fire x1.5 | Rot band (20-13) |
 
 Art for both is a separate step: a Pixel Lab pitch (cost, style-drift, Steam AI disclosure) the owner approves first; nothing is generated here.
@@ -73,7 +83,7 @@ Every pose is checked against CLAUDE.md "Consistency and logic" 10 (no creature 
 1. **Measure** which `EnemyMind` patterns each kind really runs today (one headless probe per kind; record in this doc). No code change.
 2. `data/enemy_kinds.json` + `EnemyTraits` (read-only helper) with the CURRENT numbers, and a test proving the data equals today's per-script constants
    (a ratchet so the move changes nothing).
-3. One trait at a time, each its own commit and suite: `fear_fire`, `open_doors`, `flank`.
+3. The no-door-bypass test first (a rule that must hold from day one: no kind opens a closed door or removes a barricade), then one trait at a time, each its own commit and suite: `fire_sense`, then `flank`.
 4. Variants: the loader, then the Overgrown Servant end to end on a floor-12 seed.
 5. Tuning (the A-F package in `BALANCE_AUDIT_2026-11-04.md`, the owner's call) after the traits exist.
 
