@@ -16,6 +16,45 @@ and stats**, e.g. a Servant overgrown with plant rot "hits hard but is more fire
   the player in, by a breach flat's entrants, or through a door left ajar (`follower_exit.gd`). No creature flanks (`NPC_AI.md` "Not built").
 - Stats are per-script constants and `_ready` overrides (`SPEED`, `DETECTION_RANGE`, `max_hp`, `ATTACK_*`); the only data-driven part is the spawn tables.
 
+## 1b. Measured (round 55a step 1, 2026-12-18; read off the scripts, no code changed, no suite run)
+
+**Which shared patterns each kind reaches.** The Servant's `_physics_process` owns hear / lose / spot / prey / idle-search / leave. Every other kind except the Deep
+calls `super(delta)` after its own pre-work, so all of them reach it, and none overrides `alert_to_noise` (only the Deep has its own copy: it is a separate script that calls the same `EnemyMind` helpers).
+
+| kind | hear (noise) | lose + search | spot "!" + herd | prey (survivors) | what stops it |
+|---|---|---|---|---|---|
+| Servant | yes | yes | yes | yes | — |
+| Deep | yes (own copy) | yes | yes | yes | — |
+| Bloated | yes | yes | yes | yes | **on a wall / ceiling (`wall_mode`) its tick returns early: no thinking at all** |
+| Bloated half | as the Bloated | as the Bloated | as the Bloated | as the Bloated | — |
+| Seam | yes | yes | yes | yes | its `SPEED` is rewritten every frame (lurching), so "walk to a noise" is lurching too |
+| Chimera | yes | yes | yes | yes (`prey_is_ally` checked) | — |
+| Pod | yes | yes | yes | **no** (`allows_survivor_prey` false) | its kiting runs in its own tick |
+| Bulb | the call is made, but `SPEED = 0` — it can hear and mark "?", it cannot go anywhere | same | spots, marks | **no** | rooted |
+
+So the table's "= as today" entries are true for every kind that can move. Two things to remember when adding traits: a trait added to the Servant tick reaches the
+Bloated, Seam, Chimera, Pod and Bulb for free (the Bulb must be told it is rooted), and the **Deep needs the same edit by hand** (it is a separate script).
+
+**Passing the player (for "swing round").** Enemies ignore each other (`_register_zombie_exceptions`: mutual collision exceptions), but they DO collide with the
+player — unless `passable_to_player` is true, set by `_make_passable_to_player()` (a staggered, knocked-down or burning one; a player mid-dive roll passes
+everything). `_try_resolidify()` takes the exception off again only once the player is HORIZONTALLY clear (`_resolidify_clearance()`: the body's half-width + 21 px),
+a guard that exists because re-solidifying while overlapping once lodged the player (a softlock). So swing-round needs no new physics: a creature that decides to
+cross grants itself the existing exception, walks through, and the existing resolidify drops it once it is behind. What it does NOT have yet is the DECISION
+(the count of kin on each side; `enemy_crowd.gd` ranks the engaged but counts no sides) and a safeguard that a swinging creature is never stuck inside the player.
+
+**Doors and barricades.** `grep` for `open_door`, `unlock`, `door_state` and `barricade` across `enemy_*.gd`, `follower_exit.gd` and `enemy_crowd.gd` finds nothing that
+acts on a door: the owner's rule holds today **by absence**, not by a check. The one thing that looks like an exception is a breach flat's `breach_entrants`
+(`room.gd`): they arrive through a front door that was **torn out when the flat was generated**, not by an enemy. Flat entry is otherwise `came_in_by_the_door`
+(a follower, or a door entrant of a breach flat or a door left ajar). `follower_exit.gd` restricts WHO may go back out by `is_follower` / the `_door_entrant` meta, **not by kind**,
+so any kind that follows or wanders through an ajar door may; the stair-block "horde" and a barricade-keeper are future work. The new test therefore has to assert the
+absence positively: a closed, a locked and a barricaded door each stay as they were with every kind pressed against them for a long time.
+
+**Fire.** Three sources light an enemy, none of which the enemy can see coming: the floor fire (`building_floors._process`: `_fire_field.fire_hot_at(x)`, x only, then
+`on_fire` and `burn_tick`), a Molotov's splash (`molotov_fire.gd`, group `molotov_fire`, `ignite` through `WeaponAffliction`) and a flat's fire (`apartment_fire.gd`).
+They are separate nodes with no common "is there fire at x" query for an enemy. `fire_sense` therefore needs ONE helper (`FireSense.hot_near(scene, x, margin)`) that asks
+all three, and a "just landed" signal from the Molotov (a new group call) so nearby creatures back off in the first frame rather than on their next look. Once `on_fire` is
+true the base already makes a creature passable to the player; panic must not fight that.
+
 ## 2. The proposal: a behaviour set per kind, as DATA
 
 One table, `data/enemy_kinds.json` (kinds and variants together, one source of truth), read by a small `EnemyTraits` helper that the Servant, the Deep and
