@@ -29,7 +29,11 @@ func _ready() -> void:
 	WorldState.current_floor = 12
 	check(EnemyTraits.kinds().size() == WANT.size(), "the table holds exactly the %d kinds (%d)" % [WANT.size(), EnemyTraits.kinds().size()])
 	check(not EnemyTraits.has_kind("zzz") and EnemyTraits.value("zzz", "speed", -7) == -7, "an unknown kind reads as the fallback")
-	check(not EnemyTraits.has_trait("standard", "fire_sense"), "no trait is on a row yet (they arrive one at a time)")
+	var traited: Array = []
+	for k in EnemyTraits.kinds():
+		if not EnemyTraits.value(k, "traits", []).is_empty():
+			traited.append(k)
+	check(traited == ["standard"] and EnemyTraits.has_trait("standard", "fire_sense"), "only the Servant carries a trait so far, fire_sense (%s)" % str(traited))
 	for kind in WANT:
 		var w: Array = WANT[kind]
 		check(EnemyTraits.has_kind(kind), "%s has a row" % kind)

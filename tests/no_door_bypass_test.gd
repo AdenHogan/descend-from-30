@@ -27,7 +27,7 @@ const KINDS := {
 	"crawler_half": "res://scenes/enemy_zombie_crawler_half.tscn", "flyer": "res://scenes/enemy_zombie_flyer.tscn", "longarm": "res://scenes/enemy_zombie_longarm.tscn",
 	"spitter": "res://scenes/enemy_zombie_spitter.tscn", "bulb": "res://scenes/enemy_zombie_bulb.tscn",
 }
-const RUN_FRAMES := 420          # about seven seconds at 60 fps: a noise walk to the door, the 4 s search there, and a while longer
+const RUN_FRAMES := 720          # twelve seconds of PHYSICS frames (60 a second): a noise walk to the door (the slowest kind needs about 5 s), the 4 s search there, and a while longer
 
 
 func check(cond: bool, label: String) -> void:
@@ -47,7 +47,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if str(a).begins_with("--only="):
 			_only = str(a).trim_prefix("--only=").split(",")
-	await get_tree().process_frame
+	await get_tree().physics_frame
 	if _wants("source"):
 		_test_source()
 	if _wants("floor"):
@@ -116,11 +116,11 @@ func _test_floor() -> void:
 		if pl != null:
 			pl.queue_free()                                    # nobody to chase: the only thing to do is the noise
 		for i in range(6):
-			await get_tree().process_frame
+			await get_tree().physics_frame
 		for z in get_tree().get_nodes_in_group("zombie"):
 			if is_instance_valid(z) and bf.is_ancestor_of(z):
 				z.queue_free()                                  # the floor's own dead are not the subjects
-		await get_tree().process_frame
+		await get_tree().physics_frame
 		var doors: Array = []
 		for d in get_tree().get_nodes_in_group("door_interact"):
 			if is_instance_valid(d) and bf.is_ancestor_of(d) and str(d.get("apartment_id")) != "":
@@ -137,12 +137,12 @@ func _test_floor() -> void:
 			subjects.append(z)
 			n += 1
 		for i in range(4):
-			await get_tree().process_frame
+			await get_tree().physics_frame
 		for z in subjects:
 			if is_instance_valid(z) and z.has_method("alert_to_noise"):
 				z.alert_to_noise(30.0, Vector2(float(doors[0].global_position.x), 388.0))     # the noise is AT a closed door
 		for i in range(RUN_FRAMES):
-			await get_tree().process_frame
+			await get_tree().physics_frame
 		var after := _snapshot(bf)
 		check(after["states"] == before["states"], "state %d: no door's state changed" % state)
 		check(after["progress"] == before["progress"], "state %d: no barricade lost any progress" % state)
@@ -155,4 +155,4 @@ func _test_floor() -> void:
 		check(alive >= KINDS.size() - 1, "state %d: the subjects were really there and running (%d of %d alive)" % [state, alive, KINDS.size()])
 		bf.queue_free()
 		for i in range(3):
-			await get_tree().process_frame
+			await get_tree().physics_frame

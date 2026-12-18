@@ -193,6 +193,12 @@ var _seen_valid: bool = false
 var _look_t: float = 0.0
 var _spread_cd: float = 0.0
 var ai_tell: AiTell = null            # the "!" / "?" over my head
+# FIRE SENSE (scripts/fire_sense.gd; only a kind whose row in data/enemy_kinds.json lists the trait): "" | "hold" | "retreat" | "panic"
+var fire_mode: String = ""
+var _fire_t: float = 0.0
+var _fire_x: float = NAN              # the nearest flame it last felt
+var _fire_dir: float = 0.0            # the way a panicking body runs
+var _panic_t: float = 0.0
 var TELL_LIFT := 92.0
 # Thrown-can distraction: overrides chase; the zombie walks to the sound and
 # stays fixated on it for distraction_timer seconds (the can's whole life). While
@@ -1340,6 +1346,8 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(player) and not ENEMY_PLANE.same_plane(self, player):
 		_make_passable_to_player()
 
+	FireSense.before(self, delta)
+
 	match state:
 		"knockdown":
 			velocity.x = 0
@@ -1511,6 +1519,7 @@ func _physics_process(delta: float) -> void:
 						EnemyMind.spotted(self, player)
 				else:
 					prey = null
+	FireSense.after(self, delta)
 	move_and_slide()
 	ENEMY_PLANE.hold(self)
 	_sync_walk_cadence()

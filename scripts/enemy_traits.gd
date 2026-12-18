@@ -43,3 +43,16 @@ static func value(kind: String, key: String, fallback = null):
 static func has_trait(kind: String, trait_name: String) -> bool:
 	var t = value(kind, "traits", [])
 	return t is Array and t.has(trait_name)
+
+
+## Which row a live creature is: the kind whose script it runs ("" for anything not in the table).
+static func kind_of(node: Object) -> String:
+	_load()
+	var sc = node.get_script() if node != null else null
+	if sc == null:
+		return ""
+	var path: String = str(sc.resource_path)
+	for k in _kinds:
+		if str(_kinds[k].get("script", "")) == path:
+			return k
+	return ""
