@@ -43,6 +43,7 @@ originals — the markdown here is canonical for development):
   NPC groundwork. v1 implemented. (Terminology: barricade = debris block pried
   with a crowbar; horde = future live-enemy block; fire = future.)
 
+- `docs/FIRE.md` — **AUDITED (round 55b)**: the one reference for fire: the origin-and-front model across runs (the owner's model, confirmed 2026-12-19: fires continue, spread to the floors above and below, get worse, burn themselves out; no fuel modelling), the corridor field's measured creep, every fire source, what fire does to the player / enemies / places, extinguisher numbers, the plan-against-code departures, and the inputs for the fire-suppression proposal. Read it before touching `fire_field.gd`, `apartment_fire.gd`, `molotov_fire.gd`, `fire_sense.gd` or `WorldState.fire_intensity`.
 - `docs/ART_REQUIREMENTS.md` — brief for contracting pixel artists: the cozy-horror
   tone, the critical conventions (one feet-baseline, author FLAT so the engine's dynamic
   lighting works, face-right + flip), the full asset list by priority, the sectional
