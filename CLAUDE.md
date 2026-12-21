@@ -44,6 +44,7 @@ originals — the markdown here is canonical for development):
   with a crowbar; horde = future live-enemy block; fire = future.)
 
 - `docs/FIRE.md` — **AUDITED (round 55b)**: the one reference for fire: the origin-and-front model across runs (the owner's model, confirmed 2026-12-19: fires continue, spread to the floors above and below, get worse, burn themselves out; no fuel modelling), the corridor field's measured creep, every fire source, what fire does to the player / enemies / places, extinguisher numbers, the plan-against-code departures, and the inputs for the fire-suppression proposal. Read it before touching `fire_field.gd`, `apartment_fire.gd`, `molotov_fire.gd`, `fire_sense.gd` or `WorldState.fire_intensity`.
+- `docs/FIRE_SUPPRESSION.md` — **PROPOSAL (round 55c, awaiting the owner)**: a full-blown (BLAZE) corridor fire becomes a wall the player cannot cross, the extinguisher only stops small outbreaks, and a second maintenance-room panel spends one fuse to flood one floor within five floors (picked on a map); the soft-lock argument (wall only on floors 2-26, clear zones, a sprinkler reserve fuse per room and the census that must prove it), the code order, tests and the owner's open questions. Nothing built.
 - `docs/ART_REQUIREMENTS.md` — brief for contracting pixel artists: the cozy-horror
   tone, the critical conventions (one feet-baseline, author FLAT so the engine's dynamic
   lighting works, face-right + flip), the full asset list by priority, the sectional
