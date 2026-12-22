@@ -150,6 +150,7 @@ func _test_molotov() -> void:
 	print("[molotov: a splash ahead of it is backed away from]")
 	var bf = await _floor()
 	var s = await _creature(bf, "standard", 500.0)
+	s.global_position.x = 500.0                            # (it wanders a little while it settles, and now and then stood inside the burst before it had a chance to back off)
 	s.alert_to_noise(40.0)
 	var start_x: float = s.global_position.x
 	MolotovFire.spawn(bf, Vector2(640.0, 419.0))           # RADIUS 105: the burst reaches x 535, 35 px from the Servant's start

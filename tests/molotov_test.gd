@@ -271,8 +271,9 @@ var is_running := false
 var hits := 0
 func receive_hit(amount: int = 1) -> void:
 	hits += amount
-func receive_burn() -> void:
+func receive_burn(_through_roll: bool = false) -> bool:
 	hits += 1
+	return true
 """
 
 
@@ -320,20 +321,22 @@ func _test_fire_rules() -> void:
 	check(not far.on_fire, "…one well outside it does not")
 	await _frames(40)
 	check(z.on_fire or not is_instance_valid(z) or z.state == "dead", "it keeps burning (or has burned down) while it stands there")
-	# the player burns when walking, not when sprinting (the zombies go first: they'd bite the stub and muddy the count)
+	# the player burns, walking or sprinting (the zombies go first: they'd bite the stub and muddy the count)
 	z.queue_free()
 	far.queue_free()
 	await get_tree().process_frame
 	var pl := _stub_player(Vector2(300, 386))
 	# (the splash lives LIFETIME 12 s and these waits are a burn interval long: keep it young so it is still there for the next check)
 	f._t = 1.0
+	await _frames(6)
+	check(pl.hits == 1, "the first touch of it burns at once (%d)" % pl.hits)
 	await _frames(int(WorldState.FIRE_BURN_INTERVAL * 60.0) + 12)
-	check(pl.hits >= 1, "the player standing in it takes a burn tick (%d in ~%.1f s)" % [pl.hits, WorldState.FIRE_BURN_INTERVAL + 0.2])
+	check(pl.hits == 2, "…and again after an interval of standing in it (%d in ~%.1f s)" % [pl.hits, WorldState.FIRE_BURN_INTERVAL + 0.3])
 	var h0: int = pl.hits
 	pl.is_running = true
 	f._t = 1.0
-	await _frames(int(WorldState.FIRE_BURN_INTERVAL * 60.0 * 1.4))
-	check(pl.hits == h0, "…but sprinting THROUGH it takes none")
+	await _frames(int(WorldState.FIRE_BURN_INTERVAL * 60.0 * 1.2))
+	check(pl.hits == h0 + 1, "…and sprinting pays the same toll (owner 2026-12-22; it was free): %d" % (pl.hits - h0))
 	pl.is_running = false
 	pl.global_position = Vector2(300.0 + f.RADIUS + 80.0, 386)
 	var h1: int = pl.hits

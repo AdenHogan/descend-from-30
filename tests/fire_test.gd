@@ -266,6 +266,8 @@ func _test_stair_douse_on_floor() -> void:
 	# the stairwell alight + the whole corridor from it on
 	ff.ignite_span(ff.FIRE_MIN_X, ff.FIRE_MAX_X)
 	check(ff.stair_fire_lit(), "the stairwell is alight")
+	for i in ff.cell_count:
+		ff.vigour[i] = 1             # the last of the three jets a blaze takes (how many it takes: fire_suppression_test)
 	var p = fl.get_node("Player")
 	for z in get_tree().get_nodes_in_group("zombie"):
 		if fl.is_ancestor_of(z):
@@ -909,7 +911,7 @@ func _test_apartment_fire_box() -> void:
 ## Real corridor, real player: what a stretch of fire costs. (The player's own physics is off so `is_running` can be set by hand and the
 ## player stays where it was put.)
 func _test_burn_on_floor() -> void:
-	print("[fire damage on a real floor: half a stage a tick, one tick every FIRE_BURN_INTERVAL, none running or at the licks]")
+	print("[fire damage on a real floor: half a stage a tick, on the first touch and every FIRE_BURN_INTERVAL after, running or not; none at the licks]")
 	WorldState.new_game()
 	WorldState.tutorial_completed = true
 	WorldState.is_first_run = false
@@ -959,31 +961,30 @@ func _test_burn_on_floor() -> void:
 	while t < WorldState.FIRE_BURN_INTERVAL * 0.9:
 		await get_tree().physics_frame
 		t += dt
-	check(int(p.health_state) == h0 and p.burn_points == 0, "just short of one interval: nothing yet (%.1f s)" % t)
-	while t < WorldState.FIRE_BURN_INTERVAL + 0.4:
-		await get_tree().physics_frame
-		t += dt
-	check(p.burn_points == 1 and int(p.health_state) == h0, "one interval: a half-stage tick — flinch, but the portrait holds (%.1f s, points %d, stage %d)" % [t, p.burn_points, int(p.health_state)])
+	check(p.burn_points == 1 and int(p.health_state) == h0, "the first touch: a half-stage tick, and only the one short of an interval — flinch, but the portrait holds (%.1f s, points %d, stage %d)" % [t, p.burn_points, int(p.health_state)])
 	check(p.is_hit, "…and the tick is a visible hit (the flash)")
-	while t < WorldState.FIRE_BURN_INTERVAL * float(per_stage) + 0.4:
+	while t < WorldState.FIRE_BURN_INTERVAL * float(per_stage - 1) + 0.4:
 		await get_tree().physics_frame
 		t += dt
-	check(int(p.health_state) == h0 + 1 and p.burn_points == 0, "%d intervals (%.1f s): one whole stage — it used to take 1.1 s (stage %d)" % [per_stage, t, int(p.health_state)])
+	check(int(p.health_state) == h0 + 1 and p.burn_points == 0, "%d ticks (%.1f s): one whole stage — it used to take 1.1 s (stage %d)" % [per_stage, t, int(p.health_state)])
 	check(int(p.health_state) <= h0 + 1, "…and not the four or five stages the old rate would have cost by now")
 
-	# running through it
+	# running through it (the toll: the same rate, owner 2026-12-22)
 	p.health_state = 0
 	WorldState.player_health = 0
 	p.burn_points = 0
 	p.is_running = true
 	t = 0.0
-	while t < WorldState.FIRE_BURN_INTERVAL * float(per_stage) * 1.5:
+	while t < WorldState.FIRE_BURN_INTERVAL * 1.3:
 		await get_tree().physics_frame
 		t += dt
-	check(int(p.health_state) == 0 and p.burn_points == 0, "sprinting through the heart of the fire takes nothing (%.1f s)" % t)
+	check(int(p.health_state) * per_stage + int(p.burn_points) in [1, 2], "sprinting in the heart of the fire pays the toll too (%d points in %.1f s)" % [int(p.health_state) * per_stage + int(p.burn_points), t])
 
 	# standing in the licks
 	p.is_running = false
+	p.health_state = 0
+	WorldState.player_health = 0
+	p.burn_points = 0
 	p.global_position.x = lick
 	t = 0.0
 	while t < WorldState.FIRE_BURN_INTERVAL * float(per_stage) * 1.5:

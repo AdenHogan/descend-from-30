@@ -3360,3 +3360,19 @@ The owner's list (high priority, not combat): moving up (N / NE / NW), searching
 - **Bot brain** (`tools/bot_run.gd`): scavenge-stance walking when clear, winded = cannot pay one swing -> sheathe, back off or breathe to two swings' worth, rests (below 50 %, or 85 % before a merchant floor), Ice Packs (below 30 %), the character's own shove price, boards left alone when unaffordable (`bot_loot.gd`), a per-run stamina ledger, `bot_summary.py` by-character table.
 - **Measured thinly** (seeds 101-112, `none` config, 15 character-runs; the sweep was stopped early on the owner's request to save usage): mean floors Alex 11.8 / Amina 12.0 / Joe 11.5 / Vivianne 12.5, within +-5 % of the mean. No dial changed. `need` config: 1-3 runs a character, not read.
 - **NOT run:** every game suite after the bot commit (bot tools only; the owner asked for fewer tests), the FULL gate (last 2026-12-08).
+
+## Round 55a - per-type AI, the first step (2026-12-14 to 12-17)
+
+- `docs/ENEMY_AI_TABLE.md` (what each kind reaches, the variants plan: Overgrown before Rot), `data/enemy_kinds.json` + `scripts/enemy_traits.gd` (proved equal to the scripts by `enemy_kinds_test`), `no_door_bypass_test` (nothing opens a closed door or lifts a barricade: the owner's rule), `scripts/fire_sense.gd` on the Servant only (keeps clear of fire, backs off a Molotov, panics alight; `fire_sense_test`).
+
+## Round 55b / 55c - the fire audit and the suppression proposal (2026-12-19 / 12-21)
+
+- `docs/FIRE.md` (audit), `docs/FIRE_SUPPRESSION.md` (proposal; replaced by the built version in 55d).
+
+## Round 55d - the blaze wall, the toll, the canister, the sprinklers, the mist (2026-12-22)
+
+- **Everything is in `docs/FIRE_SUPPRESSION.md`** (rules + where each lives + measurements). New: `scripts/burn_clock.gd`, `sprinkler_ui.gd`, `flood_mist.gd`, `tools/art/sprinkler_panel.py`, `tools/blaze_census.tscn`, `tests/fire_suppression_test` (seven mutations checked, all caught), two generated sounds, and the corridor fire's crackle (it had been silent).
+- **Bug fixed: a rest moved the fires.** `shift_building()` re-rolls `master_seed`; fires were drawn from it and the doused cells were cleared, so resting (or prying a barricade) moved, relit or removed them. They now use `fire_seed()` (the game's own seed) and a shift leaves them alone.
+- **Bug fixed: embers in a doorway.** A cell alight under a door draws no floor flame; left alone it was invisible, did not block, and crept back out. It now goes out with the last flame beside it (a blaze only).
+- `fire_sense_test`'s Molotov check flaked (the Servant wandered while it settled and sometimes stood inside the burst): the start is pinned.
+- Rules changed on purpose, tests moved with them: sprinting through fire was free (49d) and now pays (`fire_test`, `molotov_test`); fuse share 28 -> 31 % (`loot_test`).

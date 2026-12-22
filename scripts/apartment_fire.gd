@@ -112,7 +112,7 @@ func _load_textures() -> void:
 
 func _rng() -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
-	r.seed = hash(str(WorldState.master_seed) + "aptfire" + seed_salt + str(WorldState.current_run))
+	r.seed = hash(str(WorldState.fire_seed()) + "aptfire" + seed_salt + str(WorldState.current_run))
 	return r
 
 

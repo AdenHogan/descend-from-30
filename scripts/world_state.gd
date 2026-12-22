@@ -1283,6 +1283,9 @@ func new_game() -> void:
 	elevator_powered = false
 	elevator_fuses_loaded = 0
 	fire_dealt_with.clear()
+	floor_flooded.clear()
+	fire_origin_flooded.clear()
+	mist_said.clear()
 	fire_warned.clear()
 	fire_origin_x.clear()
 	fire_cells.clear()
@@ -3907,6 +3910,8 @@ func is_stair_blocked(floor_num: int) -> bool:
 		return false
 	if is_stair_fire(floor_num):
 		return false   # a fire on this floor overrides a barricade (no doubling up)
+	if is_floor_flooded(floor_num) or int(fire_dealt_with.get(str(floor_num), 0)) == current_run:
+		return false   # ...and putting it out must not conjure one up where the flames stood
 	return _stair_barricade_seeded(floor_num)
 
 
@@ -3946,6 +3951,10 @@ func stair_enemy_count(floor_num: int) -> int:
 # per run (light -> blaze -> charred). Dealing with (fully extinguishing) an
 # origin stops its whole chain for good. Laziness in an early run costs big.
 const FIRE_ORIGIN_CHANCE := 0.12   # floors that catch fire in the run-1 outbreak
+# NO FIRE EVER ON FLOORS 27-30 (owner 2026-12-22: "No need for a new run to start in the gates of hell, that's just not fair"): the building's fires live on these floors and
+# never creep past them - and it is what keeps the BLAZE wall fair, because the first maintenance room (27) is always above every fire.
+const FIRE_FLOOR_TOP := 26
+const FIRE_FLOOR_BOTTOM := 2
 const FIRE_ORIGIN_RUN := 1         # the outbreak run (age = current_run - this)
 const FIRE_LIGHT := 0     # a small fire near the stairwell (spreads if left)
 const FIRE_BLAZE := 1     # most of the floor alight
@@ -3958,7 +3967,10 @@ const FIRE_CHARRED := 2   # burnt-out ruin (no active fire, no loot)
 #     one: Player.receive_burn), so a stage costs 4.4 s in the fire — it was a whole stage every 1.1 s, five stages in five and a half seconds;
 #   • it only lands INSIDE the fire: FIRE_BURN_INSET px in from each end of what is drawn (the tapering licks at the ends hurt nothing), and
 #     nowhere there is no fire drawn (beside a door, in the stairwell's keep-out) — FireField.fire_hot_at / ApartmentFire.fire_hot_at;
-#   • running (sprint) through it takes none (Player.is_running) — in a corridor, an apartment and a Molotov splash alike.
+#   • THE TOLL (owner 2026-12-22, replacing round 49d's free sprint: "A light fire, yes, we can run through it but burn damage will hit for the toll"): the FIRST touch of flame burns
+#     at once, then every FIRE_BURN_INTERVAL while you stay in it, running or not, rolling or not. The clock runs on whether you are in the flames or not, so dashing across two patches
+#     inside one interval costs one tick and dithering at an edge cannot cost more than standing in it. One rule for a corridor, a flat and a Molotov splash: scripts/burn_clock.gd.
+#   • a BLAZE in a corridor cannot be crossed at all (FireField.hold).
 const FIRE_BURN_INTERVAL := 2.2
 const FIRE_BURN_POINTS_PER_STAGE := 2
 const FIRE_BURN_INSET := 14.0
@@ -3970,12 +3982,18 @@ var fire_dealt_with: Dictionary = {}
 
 func _fire_origin_seeded(floor_num: int) -> bool:
 	# Stable across the arc (NOT per-run): this floor is where a fire broke out in
-	# the run-1 outbreak. Floor 30 (tutorial) and floor 1 (lobby) never catch.
-	if floor_num >= 30 or floor_num <= 1:
+	# the run-1 outbreak. Only floors FIRE_FLOOR_BOTTOM..FIRE_FLOOR_TOP ever catch.
+	if floor_num > FIRE_FLOOR_TOP or floor_num < FIRE_FLOOR_BOTTOM:
 		return false
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(str(master_seed) + "fireorigin" + str(floor_num))
+	rng.seed = hash(str(fire_seed()) + "fireorigin" + str(floor_num))
 	return rng.randf() < FIRE_ORIGIN_CHANCE
+
+
+## The seed every fire is drawn from: the playthrough's FIRST seed. `shift_building` (a rest, a pried barricade) re-rolls master_seed to re-shuffle the dead, and the fires used to
+## be re-dealt with it - a rest put a blaze out, or lit one on a floor just passed. A fire does not move because somebody slept (the same lock the cast has: `cast_seed`).
+func fire_seed() -> int:
+	return master_seed if cast_seed == -1 else cast_seed
 
 
 func _fire_origin_dead(floor_num: int) -> bool:
@@ -3991,6 +4009,8 @@ func fire_intensity(floor_num: int) -> int:
 	# the front creeps one floor further out and one stage hotter every run.
 	if floor_num >= 30 or floor_num <= 1:
 		return -1
+	if is_floor_flooded(floor_num):
+		return -1               # the sprinklers put this floor out for the run
 	if dev_hazard_mode == DEV_HAZARD_FIRE or dev_hazard_mode == DEV_HAZARD_FIRE2 or dev_hazard_mode == DEV_HAZARD_FIRE3:
 		# Dev fire: a SINGLE origin (the floor F2 was pressed on), with the LEVEL chosen
 		# straight from the F2 scroll instead of the run counter — lv1 (DEV_HAZARD_FIRE)
@@ -4012,6 +4032,8 @@ func fire_intensity(floor_num: int) -> int:
 		return mini(d_stage, FIRE_CHARRED)
 	if dev_hazard_mode != DEV_HAZARD_NONE:
 		return -1               # some other dev hazard is forced; no fire
+	if floor_num > FIRE_FLOOR_TOP or floor_num < FIRE_FLOOR_BOTTOM:
+		return -1               # (after the dev branch: F2 may still light any floor to look at it)
 	var age: int = current_run - FIRE_ORIGIN_RUN
 	if age < 0:
 		return -1
@@ -4020,12 +4042,72 @@ func fire_intensity(floor_num: int) -> int:
 		for o in [floor_num - d, floor_num + d]:
 			if not _fire_origin_seeded(o) or _fire_origin_dead(o):
 				continue
+			# an origin the SPRINKLERS drowned: its own fire is over for good, and it feeds no new floor - but the floors it had already lit burn on
+			if fire_origin_flooded.has(str(o)) and (d == 0 or d > int(fire_origin_flooded[str(o)]) - FIRE_ORIGIN_RUN):
+				continue
 			var stage: int = min(age - d, FIRE_CHARRED)
 			if stage > best:
 				best = stage
 			if d == 0:
 				break        # floor itself: don't double-count
 	return best
+
+
+# --- fire suppression (docs/FIRE_SUPPRESSION.md) ----------------------------
+# The SPRINKLER panel in every maintenance room: one fuse floods one floor within FLOOD_RADIUS of the room. It deals with THAT floor's fire (its flats too) and with no other's:
+# flooding an origin ends the origin and stops it lighting anything new, while the neighbours it already lit keep burning. A floor the fire only crept onto can catch again next
+# run from its still-burning source - the rule the extinguisher has always had.
+const FLOOD_RADIUS := 5
+var floor_flooded: Dictionary = {}            # "floor:run" -> true. Saved.
+var mist_said: Dictionary = {}                # "floor:run" -> true: the line on walking into it; transient
+var fire_origin_flooded: Dictionary = {}      # origin floor (str) -> the run it was flooded in. Saved, cross-run.
+
+
+func is_floor_flooded(floor_num: int) -> bool:
+	return floor_flooded.get(str(floor_num) + ":" + str(current_run), false)
+
+
+## The floors the panel in the room on `here` can reach, top first.
+func flood_floors(here: int) -> Array:
+	var out: Array = []
+	for f in range(mini(29, here + FLOOD_RADIUS), maxi(FIRE_FLOOR_BOTTOM, here - FLOOD_RADIUS) - 1, -1):
+		out.append(f)
+	return out
+
+
+## Why floor `target` cannot be flooded from `here`, or "" when it can (the player's fuse is asked last, so the panel can still show the map to someone without one).
+func flood_refusal(here: int, target: int) -> String:
+	if absi(target - here) > FLOOD_RADIUS:
+		return "Out of reach. The pipes only run five floors."
+	if is_floor_flooded(target):
+		return "Already flooded."
+	var st := fire_intensity(target)
+	if st < 0:
+		return "Nothing burning there."
+	if st >= FIRE_CHARRED:
+		return "Burnt out. There's nothing left to save."
+	if fuse_count() < 1:
+		return "It needs a fuse."
+	return ""
+
+
+## Spend ONE fuse and flood `target`. False (and nothing spent) when flood_refusal gives a reason.
+func flood_floor(here: int, target: int) -> bool:
+	if flood_refusal(here, target) != "":
+		return false
+	var burned := fire_intensity(target)
+	if not consume_fuses(1):
+		return false
+	if _fire_origin_seeded(target):
+		fire_origin_flooded[str(target)] = current_run
+	floor_flooded[str(target) + ":" + str(current_run)] = true
+	fire_cells.erase(_fire_cells_key(target))
+	# what burned there still shows: a blaze blackens the whole corridor, a small fire the stretch it stood in
+	if burned >= FIRE_BLAZE:
+		fire_scars[str(target)] = 7
+	else:
+		note_fire_scar(target, get_fire_origin_x(target))
+	return true
 
 
 # --- fire placement + spread into apartments -------------------------------
@@ -4083,7 +4165,7 @@ func set_fire_cells(floor_num: int, states: Array, stage: int = -1) -> void:
 
 func fire_spawn_kind(floor_num: int) -> int:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(str(master_seed) + "firespawnkind" + str(floor_num))
+	rng.seed = hash(str(fire_seed()) + "firespawnkind" + str(floor_num))
 	var r := rng.randf()
 	if r < 0.40:
 		return FIRE_SPAWN_DOWN
@@ -4179,7 +4261,7 @@ func fire_stage(floor_num: int) -> int:
 # smelt as you step up to the steps. Worded by the stage of the fire on the floor below.
 const FIRE_WARN_LINES := {
 	FIRE_LIGHT: "Smoke. A thin, bitter thread of it, drifting up the stairwell.",
-	FIRE_BLAZE: "Heat on the stairs. Something below is burning — hard.",
+	FIRE_BLAZE: "Heat on the stairs. Something below is burning — hard. I won't get through that on foot.",
 	FIRE_CHARRED: "Cold ash on the air. Whatever burned down there burned out.",
 }
 var fire_warned: Dictionary = {}          # "floor:run" -> true; transient (a load simply warns once more)
@@ -4314,12 +4396,9 @@ func shift_building() -> void:
 	master_seed = randi()
 	apartment_layouts.clear()
 	anchor_items.clear()
-	# The building rearranged: pending cross-floor pulls and any saved fire spread
-	# are stale now (the fire layout re-rolls with the new seed).
+	# The building rearranged: pending cross-floor pulls are stale now. The FIRES are not: they stay on their floors, as big and as beaten back as they were (fire_seed) —
+	# wiping their spread here put a blaze back at full strength behind a player who had spent a canister on it.
 	pending_stair_pulls.clear()
-	fire_cells.clear()
-	fire_origin_x.clear()
-	apartment_fire_out.clear()
 	# The seed re-rolled, so the old "left this floor" slots no longer map to anything.
 	followed_away.clear()
 	doors_ajar.clear()
@@ -6705,6 +6784,8 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		"elevator_powered": elevator_powered,
 		"elevator_fuses_loaded": elevator_fuses_loaded,
 		"fire_dealt_with": fire_dealt_with,
+		"floor_flooded": floor_flooded,
+		"fire_origin_flooded": fire_origin_flooded,
 		"fire_origin_x": fire_origin_x,
 		"fire_cells": fire_cells,
 		"fire_scars": fire_scars,
@@ -6832,6 +6913,8 @@ func load_game() -> String:
 	elevator_powered = bool(data.get("elevator_powered", false))
 	elevator_fuses_loaded = int(data.get("elevator_fuses_loaded", 0))
 	fire_dealt_with = data.get("fire_dealt_with", {})
+	floor_flooded = data.get("floor_flooded", {}) if data.get("floor_flooded", {}) is Dictionary else {}
+	fire_origin_flooded = data.get("fire_origin_flooded", {}) if data.get("fire_origin_flooded", {}) is Dictionary else {}
 	fire_origin_x = data.get("fire_origin_x", {})
 	fire_cells = data.get("fire_cells", {})
 	fire_scars = {}

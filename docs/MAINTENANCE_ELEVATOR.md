@@ -22,6 +22,10 @@ placed **next to the elevator every 3 floors** (a "maintenance door"). It is:
 - Home to **the upgrade work station** (weapon upgrades — `SCRAP_UPGRADES.md`)
   and **the fuse box** (elevator power, below).
 
+## Fuses → the sprinklers (round 55d)
+
+A second panel takes ONE fuse to flood a burning floor within five: `docs/FIRE_SUPPRESSION.md`. Fuses are 31 % of a room's nodes (was 28 %).
+
 ## Fuses → powering the elevator
 
 **Narrative:** the merchant has taken over the elevator, but that doesn't stop

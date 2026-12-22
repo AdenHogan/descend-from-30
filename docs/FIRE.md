@@ -1,5 +1,8 @@
 # Fire — the one reference (round 55b audit, 2026-12-19)
 
+> **Superseded in part by round 55d (2026-12-22, `docs/FIRE_SUPPRESSION.md`):** no fire on 27-30; a BLAZE is a wall; it takes 3 jets a cell (about three canisters); running through a light fire costs a burn; fires no longer
+> move on a rest; the corridor fire has a sound. Where a line below says otherwise (sections 1, 4, 5, 6 rows 1-2, 8), that page is right. The measurements of the creep still stand; the counts per run are re-measured there.
+
 Until now fire had no document of its own: it lived in `STAIR_BARRICADES.md` ("Hazard 3"), `THREE_RUN_ARC.md` ("Fires"), the round entries of `STATUS_LOG.md` and the comments of
 `fire_field.gd`. This page reads the code as it is and says where it matches the plan, where it does not, and what the numbers are. **Nothing was changed by the audit** (the only code change of
 this round is the enemies' fire intelligence, `scripts/fire_sense.gd`, below). Every number here was read off the scripts or measured headless on 2026-12-19; none of it was played.

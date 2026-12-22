@@ -169,7 +169,7 @@ const APARTMENT_FIRE := preload("res://scripts/apartment_fire.gd")
 const FIRE_BASE_Y_ROOM := 356.0        # room floor line the interior fire rises from (feet ~321+)
 var _apt_fire = null
 var _apt_fire_was_burning: bool = false
-var _fire_dmg_acc: float = 0.0
+var _burn_clock := BurnClock.new()
 
 const ANCHOR_RANGES = {
 	"bedroom": [2, 5],
@@ -528,15 +528,7 @@ func _apartment_fire_process(delta: float) -> void:
 		return
 	var player = get_node_or_null("Player")
 	if player != null and player.has_method("receive_burn"):
-		# standing / walking in the flames burns; running through them does not (the corridor's rule, WorldState "FIRE DAMAGE")
-		var running_thru: bool = ("is_running" in player) and player.is_running
-		if not running_thru and _apt_fire.fire_hot_at(player.global_position.x):
-			_fire_dmg_acc += delta
-			if _fire_dmg_acc >= WorldState.FIRE_BURN_INTERVAL:
-				_fire_dmg_acc = 0.0
-				player.receive_burn()
-		else:
-			_fire_dmg_acc = 0.0
+		_burn_clock.tick(delta, _apt_fire.fire_hot_at(player.global_position.x), player)      # the corridor's rule (WorldState "FIRE DAMAGE")
 	# Enemies catch fire in the room too (skip dead corpses so they never re-light). Only THIS
 	# room's own: the fire test is x-only, and a BalconyPan backdrop (the apartment below) is in
 	# the tree too — its frozen zombies were being burned to death by the fire a floor up.
@@ -585,22 +577,26 @@ func _maintenance_key() -> String:
 	return "MAINT:" + str(WorldState.current_floor) + ":" + str(WorldState.current_run)
 
 
+## 0.28 until 2026-12-22 (owner: "We can increase fuses by 3%" — now that one also floods a floor; not enough to make the lift an easy way down).
+const MAINT_FUSE_SHARE := 0.31
+
+
 func _maintenance_loot(rng: RandomNumberGenerator, floor_num: int = -1) -> String:
 	# A maintenance room is where you find repair gear and spare parts: weighted
 	# to Toolbox (019) and Fuse (020), with the odd bank-notes bundle; sometimes empty.
 	# Owner 2026-11-04 ("drop the % of finding toolboxes by half"): the Toolbox share goes 0.36 -> 0.18; the Fuse, Scrap
-	# and Notes shares are the widths they always were (0.28 / 0.16 / 0.10) and the room is emptier by what the toolbox gives up.
+	# and Notes shares are the widths they always were (MAINT_FUSE_SHARE / 0.16 / 0.10) and the room is emptier by what the toolbox gives up.
 	# Round 49n: the toolbox share is a RAMP over the first descent floors (`WorldState.maintenance_toolbox_share`: 0.36 on floor 29 and above,
 	# 0.18 from floor 25 down) - the first maintenance room is floor 27, so it sits at 0.27.
 	var t: float = WorldState.maintenance_toolbox_share(floor_num if floor_num >= 0 else WorldState.current_floor)
 	var r := rng.randf()
 	if r < t:
 		return "019"   # Toolbox (repairs; one use from floor 25 down, `WorldState.toolbox_charges_for`)
-	elif r < t + 0.28:
+	elif r < t + MAINT_FUSE_SHARE:
 		return "020"   # Fuse (powers the elevator)
-	elif r < t + 0.44:
+	elif r < t + MAINT_FUSE_SHARE + 0.16:
 		return "037"   # Scrap Bag — spare parts, spendable at the workbench right here
-	elif r < t + 0.54:
+	elif r < t + MAINT_FUSE_SHARE + 0.26:
 		return "033"   # Bank Notes
 	return ""          # empty this time
 
@@ -663,6 +659,7 @@ const _WORKBENCH_X := 190.0
 const _FLOOR_Y := 352.0               # floor surface the player stands on
 const _FUSE_BOX_X := 312.0
 const _FUSE_BOX_Y := 290.0            # mid-wall, above the floor (reached horizontally)
+const _SPRINKLER_X := 264.0           # the red sprinkler panel, between the bench and the lift's box (tools/art/sprinkler_panel.py)
 const _STATION_REACH := 50.0          # how close (horizontally) the [E] prompt shows
 var _fuse_box_pos: Vector2 = Vector2.ZERO
 var _fuse_box_active: bool = false
@@ -694,6 +691,7 @@ func _build_maintenance_props() -> void:
 			move_child(art, tm.get_index() + 1)
 		_workbench_pos = Vector2(_WORKBENCH_X, _FLOOR_Y)
 		_fuse_box_pos = Vector2(_FUSE_BOX_X, _FUSE_BOX_Y)
+		_add_sprinkler_panel()
 		_add_fuse_fx()
 		_fuse_box_active = true
 		_refresh_fuse_slots(false)            # built, not changed: whatever is fitted shows settled, with no burst
@@ -737,6 +735,58 @@ func _build_maintenance_props() -> void:
 
 
 ## The box's live layer, over the painted art (same local pixels). If its generated files are missing (never in a shipped build) the three flat slots stand in.
+const SPRINKLER_ART := "res://assets/rooms/sprinkler_panel.png"
+const SPRINKLER_SOUND := preload("res://assets/audio/fire/sprinkler_flood.wav")
+const SPRINKLER_RUN := 5.5                # s the panel shows its fuse burning (the length of the sound)
+var _sprinkler: Sprite2D = null
+var _sprinkler_ui = null
+
+
+func _add_sprinkler_panel() -> void:
+	_sprinkler = Sprite2D.new()
+	_sprinkler.name = "SprinklerPanel"
+	_sprinkler.texture = load(SPRINKLER_ART)
+	_sprinkler.hframes = 2
+	_sprinkler.centered = false
+	_sprinkler.position = Vector2(_SPRINKLER_X - 21.0, MAINTENANCE_ART_POS.y + 22.0)       # its pipe meets the ones under the ceiling
+	_sprinkler.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(_sprinkler)
+	var art = get_node_or_null("MaintenanceArt")
+	if art != null:
+		move_child(_sprinkler, art.get_index() + 1)
+
+
+## The panel's map (scripts/sprinkler_ui.gd): which floor to flood for one fuse.
+func open_sprinklers() -> void:
+	if _sprinkler_ui == null or not is_instance_valid(_sprinkler_ui):
+		_sprinkler_ui = preload("res://scripts/sprinkler_ui.gd").new()
+		_sprinkler_ui.setup(WorldState.current_floor)
+		_sprinkler_ui.flooded.connect(_on_flooded)
+		add_child(_sprinkler_ui)
+	HUD.hide_world_prompt(self)
+	_sprinkler_ui.open()
+
+
+## A floor has gone under. It happens out of sight: the fuse burns white in the panel, the pump winds up and the water goes away down the pipes.
+func _on_flooded(floor_num: int) -> void:
+	HUD.refresh_inventory()
+	HUD.show_feedback("The pipes shudder. Floor %d is under water." % floor_num)
+	var p := AudioStreamPlayer.new()
+	p.stream = SPRINKLER_SOUND
+	p.volume_db = -5.0
+	add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
+	if _sprinkler != null:
+		_sprinkler.frame = 1
+		get_tree().create_timer(SPRINKLER_RUN).timeout.connect(_sprinkler_rest)
+
+
+func _sprinkler_rest() -> void:
+	if _sprinkler != null and is_instance_valid(_sprinkler):
+		_sprinkler.frame = 0
+
+
 func _add_fuse_fx() -> void:
 	var fx: Node2D = FUSE_BOX_FX.new()
 	fx.name = "FuseBoxFx"
@@ -858,7 +908,7 @@ func interact_rank() -> int:
 	return InteractArbiter.RANK_THING
 
 
-## The x of the station the player stands at (the fuse box wins where the two reaches meet, as the prompt does), else INF.
+## The x of the station the player stands at (the nearest), else INF.
 func _station_x() -> float:
 	if not _fuse_box_active:
 		return INF
@@ -866,11 +916,12 @@ func _station_x() -> float:
 	if player == null:
 		return INF
 	var px: float = player.global_position.x
-	if absf(px - _fuse_box_pos.x) < _STATION_REACH:
-		return _fuse_box_pos.x
-	if absf(px - _workbench_pos.x) < _STATION_REACH:
-		return _workbench_pos.x
-	return INF
+	# three stations whose reaches meet: the nearest one answers
+	var best := INF
+	for sx in [_fuse_box_pos.x, _workbench_pos.x, _SPRINKLER_X]:
+		if absf(px - sx) < _STATION_REACH and absf(px - sx) < absf(px - best):
+			best = sx
+	return best
 
 
 func _maintenance_process(_delta: float) -> void:
@@ -883,13 +934,17 @@ func _maintenance_process(_delta: float) -> void:
 	var player = get_node_or_null("Player")
 	if player == null:
 		return
-	var px: float = player.global_position.x
+	var at := _station_x()
 	var e_pressed: bool = Input.is_action_just_pressed("interact") and not TutorialManager.interact_guarded() and InteractArbiter.take(self)
-	if absf(px - _fuse_box_pos.x) < _STATION_REACH:
+	if at == _fuse_box_pos.x:
 		HUD.show_world_prompt(self, _fuse_box_prompt(), _fuse_box_pos + Vector2(0, -38))
 		if e_pressed:
 			_fit_fuses()
-	elif absf(px - _workbench_pos.x) < _STATION_REACH:
+	elif at == _SPRINKLER_X:
+		HUD.show_world_prompt(self, "Sprinklers  [{interact}] Open", Vector2(_SPRINKLER_X, _FUSE_BOX_Y - 58.0))
+		if e_pressed:
+			open_sprinklers()
+	elif at == _workbench_pos.x:
 		HUD.show_world_prompt(self, "Workbench  [{interact}] Upgrade / salvage", _workbench_pos + Vector2(0, -54))
 		if e_pressed:
 			open_workbench()

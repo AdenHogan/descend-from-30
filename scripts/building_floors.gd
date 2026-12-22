@@ -264,6 +264,7 @@ func _ready() -> void:
 		_spawn_fire(floor_num)
 		_apply_fire_scars(floor_num)
 		_spawn_door_fire(floor_num)
+		_spawn_flood_mist(floor_num)
 		# The wall sconces in the backdrop too, so they scroll into view with the floor during
 		# a stair pan instead of popping in at the commit (go_live guards against a re-spawn).
 		_spawn_floor_lighting(floor_num)
@@ -321,6 +322,7 @@ func _ready() -> void:
 	_spawn_merchant(floor_num)                    # AFTER the fire: the merchant answers to THIS floor's flames (see _spawn_merchant)
 	_apply_fire_scars(floor_num)
 	_spawn_door_fire(floor_num)
+	_spawn_flood_mist(floor_num)
 	WorldState.apply_time_tint(self, floor_num)   # ambient darkness the real lights punch through
 	_spawn_floor_lighting(floor_num)              # the wall sconces (the floor's light)
 	_spawn_cat(floor_num)                         # Vivianne's cat, on some floors (round 37)
@@ -710,21 +712,12 @@ func _process(delta: float) -> void:
 			_fire_save_acc = 0.0
 			WorldState.set_fire_cells(_built_floor, _fire_field.export_state(), _fire_field.stage)
 			_note_fire_scars(_built_floor)
-	# Fire damage: standing/walking in flame costs health on a cadence. Fire never BLOCKS —
-	# you can always pass through it. RUNNING (sprint) through it takes NO burn: a dash gets you
-	# across unscathed, so the player chooses — sprint the gauntlet, or walk and take the hits
-	# (owner's call). Walking / standing in it burns.
-	var _running_thru: bool = ("is_running" in player) and player.is_running
+	# Fire damage: a LIGHT fire can always be run through, for a toll (WorldState "FIRE DAMAGE", burn_clock.gd). A BLAZE cannot be crossed at all: the player holds
+	# themselves at its edge (Player._hold_at_blaze -> FireField.hold).
 	if _fire_field != null and player.has_method("receive_burn"):
 		_fire_line_cd = maxf(_fire_line_cd - delta, 0.0)
-		if not _running_thru and _fire_field.fire_hot_at(player.global_position.x):
-			_fire_dmg_acc += delta
-			if _fire_dmg_acc >= WorldState.FIRE_BURN_INTERVAL:
-				_fire_dmg_acc = 0.0
-				player.receive_burn()                     # half a health stage a tick (WorldState "FIRE DAMAGE")
-				_say_fire_line()
-		else:
-			_fire_dmg_acc = 0.0
+		if _burn_clock.tick(delta, _fire_field.fire_hot_at(player.global_position.x), player):
+			_say_fire_line()
 		# Smoke = ATMOSPHERE ONLY now. A fire fills the air with a gradually thickening,
 		# slightly washed-out haze — no crouch, no choke damage, no world-space smoke
 		# clouds (proper smoke art is coming). The fire itself is the threat. Strength
@@ -906,9 +899,10 @@ const FLOOR_LIGHTING := preload("res://scripts/floor_lighting.gd")
 const STAIR_WINDOW := preload("res://scripts/stair_window.gd")
 var _floor_lights = null               # the floor's wall-sconce PointLight2D rig, or null
 
+const BLAZE_LANDING := 90.0            # px of corridor beside the arrival stairs a blaze never takes
 const FIRE_FIELD := preload("res://scripts/fire_field.gd")
 var _fire_field = null                 # the floor's fire, or null
-var _fire_dmg_acc: float = 0.0
+var _burn_clock := BurnClock.new()
 var _fire_save_acc: float = 0.0        # throttles the periodic fire-memory snapshot
 var _sight_acc: float = 0.0            # …and the map's memory of who stands in the corridor
 const SIGHT_EVERY := 2.0
@@ -958,7 +952,7 @@ func _fire_origin_for(floor_num: int) -> float:
 	# fires don't always sit at the same three spots (left stair / dead-centre / right
 	# stair) floor after floor. Clamped to the walkable corridor.
 	var jit := RandomNumberGenerator.new()
-	jit.seed = hash(str(WorldState.master_seed) + "fireoriginjit" + str(floor_num))
+	jit.seed = hash(str(WorldState.fire_seed()) + "fireoriginjit" + str(floor_num))
 	origin_x = clampf(origin_x + (jit.randf() - 0.5) * 240.0, 230.0, 1120.0)
 	WorldState.set_fire_origin_x(floor_num, origin_x)
 	return origin_x
@@ -990,6 +984,19 @@ func _spawn_floor_lighting(floor_num: int) -> void:
 	_floor_lights.setup(floor_num)
 
 
+const FLOOD_MIST := preload("res://scripts/flood_mist.gd")
+
+
+## A floor the sprinklers flooded this run hangs in mist (scripts/flood_mist.gd).
+func _spawn_flood_mist(floor_num: int) -> void:
+	if not WorldState.is_floor_flooded(floor_num) or get_node_or_null("FloodMist") != null:
+		return
+	var mist := FLOOD_MIST.new()
+	mist.name = "FloodMist"
+	mist.setup(floor_num)
+	add_child(mist)
+
+
 func _spawn_fire(floor_num: int) -> void:
 	# Hazard 3: fire on THIS floor (an outbreak origin, or a floor the blaze crept
 	# onto across runs). Breaks out at its seeded origin (down/mid/arrival), and by
@@ -1003,6 +1010,14 @@ func _spawn_fire(floor_num: int) -> void:
 	_fire_field.stage = stage                                   # scales flame size + smoke
 	_set_stair_fire(_fire_field)                                # the third plane: fire in the down stairwell
 	add_child(_fire_field)
+	var up_right: bool = WorldState.stair_down_side(floor_num) == "left"
+	_fire_field.set_ways(SPAWN_RIGHT_BOTTOM.x if up_right else SPAWN_LEFT_BOTTOM.x, SPAWN_LEFT_TOP.x if up_right else SPAWN_RIGHT_TOP.x)
+	if stage == WorldState.FIRE_BLAZE:
+		# a blaze is a wall, so it never stands on the stairs you come down by: there is always ground to arrive on and a way back up
+		if up_right:
+			_fire_field.keep_clear(SPAWN_RIGHT_BOTTOM.x - BLAZE_LANDING, 1300.0)
+		else:
+			_fire_field.keep_clear(0.0, SPAWN_LEFT_BOTTOM.x + BLAZE_LANDING)
 	match stage:
 		WorldState.FIRE_CHARRED:
 			_fire_field.char_all()                              # burnt-out husk — no active fire
@@ -1089,7 +1104,7 @@ func _ignite_light_patch(floor_num: int, origin_x: float) -> void:
 	# so different floors light different cells (not the same fixed shape everywhere).
 	var f = _fire_field
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(str(WorldState.master_seed) + "firelight" + str(floor_num) + str(WorldState.current_run))
+	rng.seed = hash(str(WorldState.fire_seed()) + "firelight" + str(floor_num) + str(WorldState.current_run))
 	var c0: int = f.cell_at(origin_x)
 	f.ignite_span(f.cell_x(c0), f.cell_x(c0))          # the heart always catches
 	# 1-3 nearby cells, chosen by the seed (shuffled offsets), so the patch stays SMALL
@@ -1117,7 +1132,7 @@ func _ignite_blaze_patches(floor_num: int, origin_x: float) -> void:
 	# so the pattern is stable on re-entry but different floor to floor / game to game.
 	var f = _fire_field
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(str(WorldState.master_seed) + "fireblaze" + str(floor_num) + str(WorldState.current_run))
+	rng.seed = hash(str(WorldState.fire_seed()) + "fireblaze" + str(floor_num) + str(WorldState.current_run))
 	# a guaranteed cluster at the breakout origin (its hottest heart)
 	var oc: int = f.cell_at(origin_x)
 	for dc in [-1, 0, 1]:
@@ -1561,6 +1576,7 @@ func go_live() -> void:
 	if _fire_field == null:            # the passive backdrop already built the fire
 		_spawn_fire(floor_num)
 		_spawn_door_fire(floor_num)
+	_spawn_flood_mist(floor_num)       # guarded
 	_apply_fire_scars(floor_num)       # guarded — the backdrop already added its overlay
 	_spawn_merchant(floor_num)
 	WorldState.apply_time_tint(self, floor_num)   # a woken pan backdrop gets its ambient here
@@ -1574,6 +1590,9 @@ func go_live() -> void:
 func _note_floor_arrival(floor_num: int) -> void:
 	# Live build AND stair-pan go_live both land here (see WorldState.note_floor_arrival).
 	WorldState.note_floor_arrival(self, floor_num)
+	if WorldState.is_floor_flooded(floor_num) and not WorldState.mist_said.has(str(floor_num) + ":" + str(WorldState.current_run)):
+		WorldState.mist_said[str(floor_num) + ":" + str(WorldState.current_run)] = true
+		HUD.show_speech("The fire's out. Can't see what's in here with me, though.", 4.0)
 
 
 func _has_own_live_zombies() -> bool:

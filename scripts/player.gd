@@ -72,7 +72,7 @@ enum HealthState {HEALTHY, HURT, INJURED, WOUNDED, SEVERELY_WOUNDED, DYING}
 var health_state: HealthState = HealthState.HEALTHY
 
 var is_crouching = false
-var is_running = false          # actively sprint-moving this frame (read by fire: run THROUGH fire unburned)
+var is_running = false          # actively sprint-moving this frame (a dark hiding spot and a Seam's slash read it; fire does not: BurnClock)
 var burn_points: int = 0        # fire ticks not yet worth a health stage (receive_burn: two make one)
 
 # --- ANTI-STUCK SAFETY NET (owner: "there can be NO blockages preventing a player from
@@ -506,7 +506,7 @@ func _physics_process(delta: float) -> void:
 			is_pushing = false
 
 	WorldState.sync_overload()      # a load with no backpack halves the stamina bar the same frame
-	# Actively running (sprint gait, moving): lets the player DASH through fire unburned.
+	# Actively running (sprint gait, moving).
 	is_running = is_sprinting and direction != 0 and (WorldState.stamina > 0 or WorldState.god_mode)
 	_stamina_tick(delta, direction, is_sprinting)
 	if is_exhausted:                # that step used the last of the breath: down this frame, not the next
@@ -837,13 +837,55 @@ func _move_locked() -> void:
 	# Used by EVERY move path (idle, walk, listen, mode-switch, lashing, dying) so no state
 	# leaks the plane. Balcony/cutscene manage Y themselves, so skip the pin for them.
 	var y := global_position.y
+	var from_x := global_position.x
 	# "Trying to move" = commanded horizontal velocity, and NOT already dealing with the blocker
 	# via combat (attack/push have their own means to clear it, so the net stays out of fights).
 	var wants_move := absf(velocity.x) > 1.0 and not is_pushing and not is_attacking and not is_cutscene
 	move_and_slide()
 	if not on_balcony_plane and not is_cutscene:
 		global_position.y = y
+		_hold_at_blaze(from_x)
 	_update_unjam(wants_move)
+
+
+## A BLAZE cannot be crossed on foot (FireField.hold): walking, sprinting and rolling all stop at the edge of the heat.
+const TOO_HOT_LINES := ["The flames are too hot to pass.", "Too hot. I can't get through that.", "No. Those flames are too hot to pass."]
+const TOO_HOT_EVERY := 6.0
+const RUN_BACK_LINE := "It's all round me. Back the way I came!"
+var _fire_safe_x: float = INF        # the last x stood at outside a blaze's flames on this floor
+var _fire_safe_field: Node = null
+var _too_hot_msec: int = -100000
+
+
+func _hold_at_blaze(from_x: float) -> void:
+	var field := _my_fire_field()
+	if field == null or not field.has_method("hold") or field.get_parent() != get_parent() or field.walls().is_empty():
+		_fire_safe_field = null
+		return
+	if field != _fire_safe_field:
+		_fire_safe_field = field
+		_fire_safe_x = INF
+	var to_x := global_position.x
+	var got: float = field.hold(from_x, to_x, _fire_safe_x)
+	var was_out: bool = not _in_blaze(field, from_x)
+	if was_out:
+		_fire_safe_x = from_x
+	if not is_equal_approx(got, to_x):
+		global_position.x = got
+		velocity.x = 0.0
+		_clear_move_target()
+		if Time.get_ticks_msec() - _too_hot_msec > int(TOO_HOT_EVERY * 1000.0):
+			_too_hot_msec = Time.get_ticks_msec()
+			HUD.show_speech(TOO_HOT_LINES[randi() % TOO_HOT_LINES.size()], 3.0)
+	elif was_out and _in_blaze(field, to_x):
+		HUD.show_speech(RUN_BACK_LINE, 2.5)
+
+
+func _in_blaze(field: Node, x: float) -> bool:
+	for w in field.walls():
+		if x > w.x and x < w.y:
+			return true
+	return false
 
 
 func _update_unjam(wants_move: bool) -> void:
@@ -2237,6 +2279,7 @@ func _try_buffered_attack() -> void:
 
 
 const EXTINGUISHER_SPRAY := preload("res://scripts/extinguisher_spray.gd")
+var _jet_no := 0          # counts the canister jets, so a blaze's cell takes one jet once (FireField.spray_span)
 const HELD_EXTINGUISHER := preload("res://scripts/held_extinguisher.gd")
 
 
@@ -2258,7 +2301,8 @@ func _spawn_extinguisher_spray(dir: float) -> void:
 ## stairwell's fire is its cells), the door-frame flames (separate decals — left alone they read
 ## as fire you "can't put out"), and any enemy set alight by a fire weapon. Floor-fire burning on
 ## an enemy goes out by itself once its ground is doused.
-func douse_span(field: Node, x0: float, x1: float) -> void:
+## `jet` >= 0: one jet of a canister, which only beats a BLAZE back a step (FireField.spray_span); -1 puts the span out outright.
+func douse_span(field: Node, x0: float, x1: float, jet: int = -1) -> void:
 	# Molotov splash fires (MolotovFire) are beaten out by the same jet — they live in the player's own scene, with or without a
 	# corridor fire field.
 	for mf in get_tree().get_nodes_in_group("molotov_fire"):
@@ -2268,13 +2312,17 @@ func douse_span(field: Node, x0: float, x1: float) -> void:
 	if not has_field and not is_inside_tree():
 		return
 	if has_field:
-		if field.has_method("extinguish_span"):
+		if jet >= 0 and field.has_method("spray_span"):
+			field.spray_span(x0, x1, jet)
+		elif field.has_method("extinguish_span"):
 			field.extinguish_span(x0, x1)
 		else:
 			field.extinguish_at((x0 + x1) * 0.5, (x1 - x0) * 0.5)
 	var root: Node = field.get_parent() if has_field else get_parent()
 	for d in get_tree().get_nodes_in_group("door_fire"):
 		if is_instance_valid(d) and d.get_parent() == root and d.global_position.x >= x0 and d.global_position.x <= x1:
+			if has_field and jet >= 0 and field.has_method("burning_near") and field.burning_near(d.global_position.x, 44.0) and field.stage == WorldState.FIRE_BLAZE:
+				continue                 # the blaze beside that door still stands: so do the flames on its frame
 			d.queue_free()
 	for z in get_tree().get_nodes_in_group("zombie"):
 		if is_instance_valid(z) and WorldState.owning_scene_root(z) == root \
@@ -2523,6 +2571,9 @@ func use_item(slot_index: int) -> void:
 		# out at once. Anchored where it was fired (the jet stays where it was sprayed).
 		var nozzle_x := global_position.x
 		var t_prev := 0.0
+		_jet_no += 1
+		var jet := _jet_no
+		var lit_before: int = field.burning_count() if field != null and field.has_method("burning_count") else 0
 		for wave in EXTINGUISH_WAVES:
 			await get_tree().create_timer(float(wave[0]) - t_prev).timeout
 			t_prev = float(wave[0])
@@ -2530,9 +2581,12 @@ func use_item(slot_index: int) -> void:
 				return
 			var a := nozzle_x - dir * EXTINGUISH_BEHIND
 			var b := nozzle_x + dir * float(wave[1])
-			douse_span(field, minf(a, b), maxf(a, b))
+			douse_span(field, minf(a, b), maxf(a, b), jet)
 		var still: bool = field != null and is_instance_valid(field) and field.any_burning()
-		HUD.show_feedback("You beat back the flames." if still else "The fire's out.")
+		if still and field.has_method("walls") and field.stage == WorldState.FIRE_BLAZE and field.burning_count() >= lit_before:
+			HUD.show_feedback("The flames drop, but they hold. This will take a lot more.")
+		else:
+			HUD.show_feedback("You beat back the flames." if still else "The fire's out.")
 	elif item_data.get("is_tool", false) and item_data.get("can_repair", false):
 		# Toolbox: repairs the first repairable item — a damaged gun OR a
 		# broken durability weapon/tool (one toolbox use). Damaged guns take
@@ -2604,13 +2658,20 @@ func receive_hit(amount: int = 1) -> void:
 
 ## One tick of fire (WorldState "FIRE DAMAGE"): the same reaction as any hit — the flash, the hurt pose, the pack slammed shut — but
 ## worth only half a health stage, so it takes FIRE_BURN_POINTS_PER_STAGE ticks to drop the portrait one stage.
-func receive_burn() -> void:
-	if not _begin_hit():
-		return
+## `through_roll`: a dive roll is under a swing, not under a fire - the flames' toll lands on a rolling player too (it just does not break the roll). True when it landed.
+func receive_burn(through_roll: bool = false) -> bool:
+	if through_roll and is_rolling:
+		if is_dead or is_dying or escaping or WorldState.god_mode:
+			return false
+		hit_flash_timer = HIT_FLASH_DURATION
+		animated_sprite.modulate = Color(1, 0, 0, 1)
+	elif not _begin_hit():
+		return false
 	burn_points += 1
 	if burn_points >= WorldState.FIRE_BURN_POINTS_PER_STAGE:
 		burn_points = 0
 		take_damage(1)
+	return true
 
 
 ## The start every hit shares: false when nothing can land (dead / dying / out the door / god mode), else the reaction.
@@ -3259,6 +3320,7 @@ func dev_apply_hazard(mode: int) -> void:
 	WorldState.dev_hazard_mode = mode
 	var is_fire := mode == WorldState.DEV_HAZARD_FIRE or mode == WorldState.DEV_HAZARD_FIRE2 or mode == WorldState.DEV_HAZARD_FIRE3
 	WorldState.dev_fire_origin = WorldState.current_floor if is_fire else -1
+	WorldState.floor_flooded.clear()               # a fire asked for here must show, sprinklers or no
 	WorldState.pending_dev_feedback = "DEV: Hazard → %s" % WorldState.DEV_HAZARD_NAMES[mode]
 	var path := get_tree().current_scene.scene_file_path
 	if path.ends_with("building_floors.tscn"):

@@ -114,7 +114,7 @@ static func row_model(floor_num: int) -> Dictionary:
 		var cells: Array = WorldState.get_fire_cells(floor_num)
 		for i in cells.size():
 			var wx: float = FIRE_FIELD.FIRE_MIN_X + (float(i) + 0.5) * FIRE_FIELD.CELL_W
-			if int(cells[i]) == 1:
+			if FIRE_FIELD.code_burning(int(cells[i])):
 				m["fire"].append(wx)
 			elif int(cells[i]) == 2:
 				m["spent"].append(wx)

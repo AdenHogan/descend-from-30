@@ -36,25 +36,39 @@ const SIM_DT := 0.1               # fixed simulation step
 const MAX_HEAT := 1.2
 
 enum { COOL, BURNING, SPENT }
+const BEATEN := 10                # a SNAPSHOT's code for a burning cell with some of its fight gone: BEATEN + the jets it still takes (never a live state)
+
+
+## Does a snapshot's code mean flames? (the journal's map reads the saved cells)
+static func code_burning(code: int) -> bool:
+	return code == BURNING or code > BEATEN
 
 # Stage (set by building_floors from WorldState.fire_intensity): 0 LIGHT / 1 BLAZE
 # / 2 CHARRED. It scales how BIG the flames are and how choking/low the smoke is —
-# flames only get big and smoke only forces a crouch on a run-2 BLAZE.
+# flames only get big and the smoke low on a run-2 BLAZE.
 const STAGE_LIGHT := 0
 const STAGE_BLAZE := 1
 const STAGE_CHARRED := 2
 
 # Smoke billows past the flames and pools at the ceiling; on a BLAZE it sinks to
-# head height (crouch under it). SMOKE_MARGIN_CELLS = how far past the flames the
+# head height (a look only: nobody has to crouch). SMOKE_MARGIN_CELLS = how far past the flames the
 # choking smoke drifts.
 const SMOKE_MARGIN_CELLS := 3
 const CEILING_Y := 30.0                 # top of the corridor (smoke gathers here)
 const SMOKE_BOTTOM_LIGHT := 150.0       # LIGHT: hugs the ceiling — breathable below
-const SMOKE_BOTTOM_BLAZE := 350.0       # BLAZE: sinks to head height — crouch under it
+const SMOKE_BOTTOM_BLAZE := 350.0       # BLAZE: sinks to head height
 
 # Render layers (child CanvasItems at different z so the player stands INSIDE the
 # fire): back-wall glow behind actors, main flames level with them, an ADDITIVE
 # front glow + licks in front, and smoke on top.
+# A BLAZE IS A WALL (owner 2026-12-22: "no matter how many licks of flame will result in our lock"; "unless a player had let's say three extinguishers on hand, they aren't getting
+# through a large blaze"). Two rules, both only while the stage is BLAZE:
+#   • every burning cell takes BLAZE_SPRAYS jets of an extinguisher before it goes out, dropping lower with each (`vigour`), so a canister clears about one jet's width - enough to
+#     reach a nearby flat - and a whole floor takes about three;
+#   • nobody on foot crosses a stretch of flame that is still lit, however short (`hold`). The one exception is a way OUT: someone cut off from both stairs may run back toward the
+#     stairs they came down by, and pay the toll. The far side stays shut.
+const BLAZE_SPRAYS := 3
+const WALL_PAD := 12.0                  # px short of the drawn flames the heat stops you
 const LYR_BACK := 0
 const LYR_FRONT := 1
 const LYR_SMOKE := 2
@@ -62,8 +76,21 @@ const LYR_SMOKE := 2
 var cell_count: int = 0
 var heat: PackedFloat32Array = PackedFloat32Array()
 var fuel: PackedFloat32Array = PackedFloat32Array()
+var vigour: PackedInt32Array = PackedInt32Array()    # jets a burning cell still takes (see BLAZE_SPRAYS); 1 on anything but a blaze
+var _barred: PackedByteArray = PackedByteArray()     # cells that never burn (the arrival stairs of a blaze: `keep_clear`)
+var _sprayed_by: PackedInt32Array = PackedInt32Array()   # the last jet that hit each cell: one jet is three waves over the same floor and counts once
+var _walls: Array = []
+var _walls_stale := true
+var up_x: float = -1.0                  # the stairs back up / on down (`set_ways`), so `hold` knows who is cut off
+var down_x: float = -1.0
 var floor_num: int = -1
-var stage: int = STAGE_LIGHT
+var stage: int = STAGE_LIGHT:
+	set(v):
+		if v != stage:
+			stage = v
+			_walls_stale = true
+			for i in vigour.size():
+				vigour[i] = _full_vigour()
 # Cap on how many cells the fire may reach by SPREAD within a run — set by the
 # caller per stage. A run-1 LIGHT fire holds as a small patch (it persists, but
 # does NOT creep across the whole floor within the run); the escalation to a
@@ -79,9 +106,15 @@ func _ready() -> void:
 	cell_count = int((FIRE_MAX_X - FIRE_MIN_X) / CELL_W) + 1
 	heat.resize(cell_count)
 	fuel.resize(cell_count)
+	vigour.resize(cell_count)
+	_barred.resize(cell_count)
+	_sprayed_by.resize(cell_count)
 	for i in range(cell_count):
 		heat[i] = 0.0
 		fuel[i] = 1.0
+		vigour[i] = _full_vigour()
+		_barred[i] = 0
+		_sprayed_by[i] = -1
 	_spawn_layers()
 	_spawn_fire_lights()
 	add_to_group("fire_field")
@@ -167,6 +200,8 @@ func cell_x(i: int) -> float:
 func state_of(i: int) -> int:
 	if i < 0 or i >= cell_count:
 		return COOL
+	if _barred[i] != 0:
+		return COOL
 	if fuel[i] <= 0.0:
 		return SPENT
 	if heat[i] >= IGNITE_THRESHOLD:
@@ -176,6 +211,23 @@ func state_of(i: int) -> int:
 
 # --- ignition / control -----------------------------------------------------
 
+func _full_vigour() -> int:
+	return BLAZE_SPRAYS if stage == STAGE_BLAZE else 1
+
+
+## No flame ever stands between these x's (nor creeps there).
+func keep_clear(x0: float, x1: float) -> void:
+	var r := _cells_in(x0, x1)
+	for i in range(r.x, r.y + 1):
+		_barred[i] = 1
+	_walls_stale = true
+
+
+func set_ways(up: float, down: float) -> void:
+	up_x = up
+	down_x = down
+
+
 func ignite_span(x0: float, x1: float) -> void:
 	# Light the cells between x0 and x1 (the seed of the fire — a stairwell, say).
 	var a := cell_at(minf(x0, x1))
@@ -183,6 +235,7 @@ func ignite_span(x0: float, x1: float) -> void:
 	for i in range(a, b + 1):
 		if fuel[i] > 0.0:
 			heat[i] = MAX_HEAT
+	_walls_stale = true
 
 
 func char_all() -> void:
@@ -190,12 +243,51 @@ func char_all() -> void:
 	for i in range(cell_count):
 		heat[i] = 0.0
 		fuel[i] = 0.0
+	_walls_stale = true
 
 
 func extinguish_at(x: float, radius: float) -> void:
 	extinguish_span(x - radius, x + radius)
 
 
+## One JET of an extinguisher over [x0, x1]: takes one jet's worth of fight out of every burning cell in it (once per `jet`, whichever of its waves reaches a cell first) and puts
+## out the ones that had no more. On a light fire that is all of them, as ever; on a blaze it takes BLAZE_SPRAYS.
+func spray_span(x0: float, x1: float, jet: int) -> void:
+	var r := _cells_in(x0, x1)
+	for i in range(r.x, r.y + 1):
+		if state_of(i) != BURNING or _sprayed_by[i] == jet:
+			continue
+		_sprayed_by[i] = jet
+		vigour[i] -= 1
+		if vigour[i] <= 0:
+			heat[i] = 0.0
+			fuel[i] = 0.0
+	_walls_stale = true
+	if stage == STAGE_BLAZE:
+		_snuff_unseen()
+
+
+## Embers left in a doorway, where no flame is drawn, go out with the last flame beside them: whatever is still burning on a blaze can be SEEN and shuts the way.
+func _snuff_unseen() -> void:
+	var i := 0
+	while i < cell_count:
+		if state_of(i) != BURNING:
+			i += 1
+			continue
+		var j := i
+		while j + 1 < cell_count and state_of(j + 1) == BURNING:
+			j += 1
+		var lo := cell_x(i) - CELL_W * 0.5
+		var hi := cell_x(j) + CELL_W * 0.5
+		if not walls().any(func(w): return w.x < hi and w.y > lo):
+			for k in range(i, j + 1):
+				heat[k] = 0.0
+				fuel[k] = 0.0
+			_walls_stale = true
+		i = j + 1
+
+
+## Puts [x0, x1] out outright, however fierce (a door's cells, a test).
 func extinguish_span(x0: float, x1: float) -> void:
 	# A blast of extinguisher over [x0, x1]: put out only the cells that were actually BURNING,
 	# turning them SPENT (ash + smoke — the AFTERMATH marks where fire WAS, not where the spray
@@ -208,6 +300,7 @@ func extinguish_span(x0: float, x1: float) -> void:
 		if state_of(i) == BURNING:
 			heat[i] = 0.0
 			fuel[i] = 0.0
+	_walls_stale = true
 
 
 # The cells a world-x RANGE actually overlaps, as Vector2i(first, last) — (0, -1) (an empty loop)
@@ -295,6 +388,75 @@ func fire_hot_at(x: float) -> bool:
 	return x >= b.x and x <= b.y
 
 
+# --- the wall (a BLAZE only) -------------------------------------------------------------------------------------------------------
+
+## The stretches of corridor a blaze shuts, as Vector2(from, to), left to right: every stretch of flame that is DRAWN, WALL_PAD px either side, and the whole stairwell zone while the
+## stairs themselves burn (the banister beside them is over the same shaft). Never a doorway: nothing is drawn there. Empty for any other stage.
+func walls() -> Array:
+	if not _walls_stale:
+		return _walls
+	_walls_stale = false
+	_walls = []
+	if stage != STAGE_BLAZE:
+		return _walls
+	if stair_fire_lit():
+		_walls.append(Vector2(_stair_keep_lo - 100.0, _stair_keep_hi) if _stair_fire_x < 675.0 else Vector2(_stair_keep_lo, _stair_keep_hi + 100.0))
+	var tongues: Array = tongue_spots()
+	var x := FIRE_MIN_X
+	var x0 := -1.0
+	while x <= FIRE_MAX_X + RUN_STEP:
+		var on := _carpet_at(x)
+		if on and x0 < 0.0:
+			x0 = x
+		elif not on and x0 >= 0.0:
+			var x1 := x - RUN_STEP
+			var seen := x1 - x0 >= MIN_CARPET            # a stub too short for a carpet still shuts the way if a flame stands on it
+			for t in tongues:
+				seen = seen or (float(t["x"]) >= x0 - RUN_STEP and float(t["x"]) <= x1 + RUN_STEP)
+			if seen:
+				_walls.append(Vector2(x0 - WALL_PAD, x1 + WALL_PAD))
+			x0 = -1.0
+		x += RUN_STEP
+	_walls.sort_custom(func(a, b): return a.x < b.x)
+	return _walls
+
+
+## Is somebody at x shut in between flames with no stairs on their side of them? (Coming off a balcony, out of the lift, or with the fire crept in behind them.)
+func cut_off(x: float) -> bool:
+	var lo := -INF
+	var hi := INF
+	for w in walls():
+		if x >= w.x and x <= w.y:
+			return true
+		if w.y < x:
+			lo = maxf(lo, w.y)
+		elif w.x > x:
+			hi = minf(hi, w.x)
+	if up_x >= 0.0 and up_x > lo and up_x < hi:
+		return false
+	return not (down_x >= 0.0 and down_x > lo and down_x < hi and not stair_fire_lit())
+
+
+## How far a body on foot gets going from `from` to `to` in one step: `to`, or the edge of the flames that stop it. `safe` = the last x they stood at outside the flames (INF: never).
+func hold(from: float, to: float, safe: float) -> float:
+	if from == to or walls().is_empty():
+		return to
+	var dir := signf(to - from)
+	var back_up := up_x >= 0.0 and dir == signf(up_x - from)
+	for w in walls():
+		if from > w.x and from < w.y:
+			# in the flames already (they crept over the player, or the player came out into them): out the way they came, or up
+			if safe == INF:
+				return to if back_up else from
+			if dir == signf(safe - from) or (back_up and cut_off(safe)):
+				return to
+			return from
+		var edge: float = w.x if dir > 0.0 else w.y
+		if (from - edge) * dir <= 0.0 and (to - edge) * dir > 0.0:
+			return to if back_up and cut_off(from) else edge
+	return to
+
+
 func any_burning() -> bool:
 	for i in range(cell_count):
 		if state_of(i) == BURNING:
@@ -320,12 +482,21 @@ func export_state() -> Array:
 	out.resize(cell_count)
 	for i in range(cell_count):
 		out[i] = state_of(i)
+		if out[i] == BURNING and vigour[i] < _full_vigour():
+			out[i] = BEATEN + vigour[i]          # a blaze half beaten back is still half beaten back when you return with another canister
 	return out
 
 
 func import_state(states: Array) -> void:
 	# Restore a snapshot: burning cells re-lit, doused/charred cells stay out.
+	_walls_stale = true
 	for i in range(mini(states.size(), cell_count)):
+		vigour[i] = _full_vigour()
+		if int(states[i]) > BEATEN:
+			heat[i] = MAX_HEAT
+			fuel[i] = 1.0
+			vigour[i] = clampi(int(states[i]) - BEATEN, 1, _full_vigour())
+			continue
 		match int(states[i]):
 			BURNING:
 				heat[i] = MAX_HEAT
@@ -346,7 +517,7 @@ func burning_count() -> int:
 	return n
 
 
-# --- smoke (choking layer; crouch under it) ---------------------------------
+# --- smoke (a layer you see, not one you choke in) ---------------------------------
 
 func _smoke_col(i: int) -> bool:
 	# A column carries choking smoke if a burning cell is within the drift margin
@@ -417,17 +588,62 @@ func tick(dt: float) -> void:
 				fuel[i] = maxf(fuel[i] - BURN_RATE * dt, 0.0)
 				if can_spread:
 					var push := SPREAD_RATE * dt
-					if i > 0 and fuel[i - 1] > 0.0:
+					if i > 0 and fuel[i - 1] > 0.0 and _barred[i - 1] == 0:
 						new_heat[i - 1] = minf(new_heat[i - 1] + push * _spread_mult(i - 1), MAX_HEAT)
-					if i < cell_count - 1 and fuel[i + 1] > 0.0:
+					if i < cell_count - 1 and fuel[i + 1] > 0.0 and _barred[i + 1] == 0:
 						new_heat[i + 1] = minf(new_heat[i + 1] + push * _spread_mult(i + 1), MAX_HEAT)
 			COOL:
 				new_heat[i] = maxf(new_heat[i] - COOL_RATE * dt, 0.0)
 	heat = new_heat
+	_walls_stale = true
+
+
+# THE SOUND OF IT: the corridor fire crackles (until 2026-12-22 only a Molotov did). One loop, as loud as the nearest flame is near, deeper and heavier for a blaze. Not in a backdrop.
+const LOOP_SOUND := preload("res://assets/audio/fire/fire_loop.wav")
+const LOOP_NEAR_DB := {STAGE_LIGHT: -15.0, STAGE_BLAZE: -8.0}
+const LOOP_REACH := 620.0
+var _loop: AudioStreamPlayer = null
+
+
+## How loud the fire is at x, 0 (silent) to 1 (standing by it).
+func loudness_at(x: float) -> float:
+	var near := INF
+	for i in range(cell_count):
+		if state_of(i) == BURNING:
+			near = minf(near, absf(cell_x(i) - x))
+	return clampf(1.0 - near / LOOP_REACH, 0.0, 1.0) if near < INF else 0.0
+
+
+func _update_sound(delta: float) -> void:
+	var root := get_parent()
+	var p = root.get_node_or_null("Player") if root != null else null
+	if p == null or root.get("passive") == true:
+		return
+	var loud := loudness_at(p.global_position.x)
+	if _loop == null:
+		if loud <= 0.0:
+			return
+		var st: AudioStreamWAV = LOOP_SOUND.duplicate()
+		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		st.loop_end = int(st.get_length() * st.mix_rate)
+		_loop = AudioStreamPlayer.new()
+		_loop.stream = st
+		_loop.volume_db = -60.0
+		_loop.pitch_scale = 0.8 if stage == STAGE_BLAZE else 1.0
+		add_child(_loop)
+		_loop.play(randf() * 2.0)
+	var want: float = float(LOOP_NEAR_DB.get(stage, -15.0)) + linear_to_db(maxf(loud * loud, 0.001))
+	_loop.volume_db = move_toward(_loop.volume_db, want, delta * 60.0)
+
+
+func _exit_tree() -> void:
+	if _loop != null:
+		_loop.stop()
 
 
 func _process(delta: float) -> void:
 	_t += delta
+	_update_sound(delta)
 	_acc += delta
 	while _acc >= SIM_DT:
 		_acc -= SIM_DT
@@ -630,8 +846,20 @@ func _add_run_span(out: Array, x0: float, x1: float, kit: String, salt: float) -
 	var pw: float = FireArt.run_layout(kit, 1, 0.0)["pw"]
 	var w: float = maxf(x1 - x0, 2.0 * pw)          # never narrower than its two caps
 	var cx: float = clampf((x0 + x1) * 0.5, FIRE_MIN_X + w * 0.5, FIRE_MAX_X - w * 0.5)
+	if kit == "blaze" and _fight_over(x0, x1) <= 1:
+		kit = "light"                               # beaten nearly out: the low fire, so every jet shows
 	out.append({"x0": x0, "x1": x1, "cx": cx, "w": w, "kit": kit, "v": 1 + int(_hash01(sd) * 3.0) % 3, "phase": _hash01(sd * 4.3),
 		"patches": _run_patches(x0, x1, kit, sd)})
+
+
+## The most fight any burning cell of [x0, x1] has left.
+func _fight_over(x0: float, x1: float) -> int:
+	var most := 0
+	var r := _cells_in(x0, x1)
+	for i in range(r.x, r.y + 1):
+		if state_of(i) == BURNING:
+			most = maxi(most, vigour[i])
+	return most
 
 
 ## Small clumps drawn IN FRONT of a long run, a few px lower than its base: they break the long straight bottom line and mask it.
@@ -669,6 +897,9 @@ func tongue_spots() -> Array:
 			var size := "s"
 			if big:
 				size = "xl" if roll > 0.94 else ("l" if roll > 0.5 else "m")
+				var fight := vigour[cell_at(x)]
+				if fight < BLAZE_SPRAYS:
+					size = "m" if fight >= 2 else "s"            # beaten back: lower with every jet
 			else:
 				size = "m" if roll > 0.6 else "s"
 			var names: Array = FireArt.variants("tongue_" + size)
@@ -707,7 +938,7 @@ func wall_fire_spots() -> Array:
 	while x <= FIRE_MAX_X - 30.0:
 		if is_burning_at(x) and not _near_door(x) and not _in_stair_keepout(x):
 			var sd := float(floori(x / 21.0)) + float(floor_num) * 1.3
-			if (x - last_w) >= WALL_FIRE_GAP and _hash01(sd * 2.7) > 0.30 and _cell_kind(x) != 2:
+			if vigour[cell_at(x)] >= _full_vigour() and (x - last_w) >= WALL_FIRE_GAP and _hash01(sd * 2.7) > 0.30 and _cell_kind(x) != 2:
 				var vv := 1 + int(_hash01(sd * 3.3) * 3.0) % 3
 				out.append({"x": x, "name": "wall_%d" % vv, "v": vv, "phase": _hash01(sd * 1.7)})
 				last_w = x

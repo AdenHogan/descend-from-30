@@ -245,7 +245,7 @@ func _test_owner_balance_2026_11_04() -> void:
 			"": n_empty += 1
 	room_script.free()
 	check(absf(float(n_tb) / draws - 0.18) < 0.02, "a maintenance node holds a Toolbox %.0f%% of the time (was 36%%)" % (100.0 * n_tb / draws))
-	check(absf(float(n_fuse) / draws - 0.28) < 0.025 and absf(float(n_scrap) / draws - 0.16) < 0.02, "…while the Fuse (%.0f%%) and the scrap bag (%.0f%%) keep their shares" % [100.0 * n_fuse / draws, 100.0 * n_scrap / draws])
+	check(absf(float(n_fuse) / draws - 0.31) < 0.025 and absf(float(n_scrap) / draws - 0.16) < 0.02, "…the Fuse is 31%% (%.0f%%; +3 points, owner 2026-12-22) and the scrap bag (%.0f%%) keeps its share" % [100.0 * n_fuse / draws, 100.0 * n_scrap / draws])
 	# --- bullets found in the world: the bundle is 15% smaller on average, and the same 3..10 span
 	var LU = load("res://scripts/loot_ui.gd")
 	var total := 0
@@ -373,7 +373,7 @@ func _test_descent_ramp() -> void:
 			n_tb += 1 if got == "019" else 0
 			n_fuse += 1 if got == "020" else 0
 		check(absf(float(n_tb) / n - float(entry[1])) < 0.02, "a floor-%d maintenance node holds a Toolbox %.1f%% of the time (want %.0f%%)" % [entry[0], 100.0 * n_tb / n, 100.0 * float(entry[1])])
-		check(absf(float(n_fuse) / n - 0.28) < 0.02, "...and a Fuse 28%% (got %.1f%%)" % (100.0 * n_fuse / n))
+		check(absf(float(n_fuse) / n - 0.31) < 0.02, "...and a Fuse 31%% (got %.1f%%)" % (100.0 * n_fuse / n))
 	room_script.free()
 
 	# --- bullets: the tutorial's floor and floor 29 roll the old table exactly; the means slide to the new one

@@ -115,7 +115,7 @@ guarantee the player can never be walled in.
   Cans and bottles are noise-and-distraction tools; the Molotov is a weapon.
 - **Crowds** fight from ranked positions, not one blob; the player can always fight their way through.
 - Hits are not instant damage-to-death: the player has six visible health stages (Healthy → Dying), bites hurt,
-  burning enemies hit twice as hard, and fire damages whoever walks (not sprints) through it.
+  burning enemies hit twice as hard, and fire burns whoever goes through it, sprinting or not.
 
 ### 4.3 Health and healing (BUILT)
 Bandages, ice packs, first-aid kits, painkillers and food heal by amounts that upgrades modify. Health shows as a
@@ -257,7 +257,8 @@ Breach rooms are "nests" with a story told in generated art (the door, the kill,
 - **Barricade** — pry with a Crowbar (single-use, ~6 s, loud), or **by hand with no crowbar (18 s, same cost — never a dead end)**; both directions, costs a rest slot and shifts the building.
 - **Horde** — a live-enemy stair block (v1; dev-cycle placeholder type).
 - **Fire** — a spreading, deterministic sim that creeps within a run and **climbs the building across runs** (LIGHT →
-  BLAZE → CHARRED), never self-extinguishes; Extinguishers (every floor) put it out for good; charred apartments are
+  BLAZE → CHARRED), never on floors 27-30. A light fire is crossed for a burn; a BLAZE cannot be passed on foot: about three Extinguishers,
+  a balcony, or one fuse in a maintenance room's **sprinkler panel** (floods one floor within five; `FIRE_SUPPRESSION.md`); charred apartments are
   the scrap faucet; the building warns you; the merchant shelters; flames are the licensed craftpix art, cleaned.
 
 ### 7.7 Traversal (BUILT)

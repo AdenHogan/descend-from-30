@@ -9,9 +9,8 @@ extends Node2D
 # It plays by the SAME rules as the floor fire:
 #   • an enemy standing in it CATCHES (WeaponAffliction.ignite — the burning enemy hits twice as hard and burns down, exactly what a
 #     fire weapon does, and the same mechanism the extinguisher already puts out);
-#   • the PLAYER standing / walking in it takes a burn tick every WorldState.FIRE_BURN_INTERVAL (half a health stage each), only inside
-#     the flames proper (`in_fire(..., burn: true)` pulls the ends of the patch in by FIRE_BURN_INSET); running (sprint) THROUGH it takes
-#     none — "sprint the gauntlet or walk and take the hits";
+#   • the PLAYER touching it is burned at once and again every WorldState.FIRE_BURN_INTERVAL they stay (half a health stage each, running or not: burn_clock.gd), only
+#     inside the flames proper (`in_fire(..., burn: true)` pulls the ends of the patch in by FIRE_BURN_INSET);
 #   • it never blocks anything (no collision at all);
 #   • the fire extinguisher puts it out (`douse`, wired through player.douse_span).
 # SOUND (owner round 30b): the burst FWOOMPs as it lights (`molotov_ignite.wav`; the glass smash is the bottle's own), a steady
@@ -39,7 +38,7 @@ const PLANE_TOL := 46.0             # an actor's feet within this of the floor l
 const TICK := 0.25                  # how often enemies are checked
 
 var _t: float = 0.0
-var _dmg_acc: float = 0.0
+var _burn_clock := BurnClock.new()
 var _tick_acc: float = 0.0
 var _douse_t: float = -1.0          # >= 0 while being put out
 var _light: PointLight2D = null
@@ -162,19 +161,12 @@ func _physics_process(delta: float) -> void:
 		_light.texture_scale = 0.9 + 1.0 * k
 	if not is_burning():
 		return
-	# the player: standing / walking in it burns, running through it doesn't (same rule as the corridor fire)
+	# the player: the same rule as the corridor fire (WorldState "FIRE DAMAGE")
 	var p = get_tree().get_first_node_in_group("player")
-	if p != null and is_instance_valid(p) and WorldState.owning_scene_root(p) == WorldState.owning_scene_root(self) \
-			and in_fire(p.global_position.x, p.global_position.y + 33.0, true) \
-			and not (("is_running" in p) and p.is_running):
-		_dmg_acc += delta
-		if _dmg_acc >= WorldState.FIRE_BURN_INTERVAL:
-			_dmg_acc = 0.0
-			if p.has_method("receive_burn"):
-				p.receive_burn()
-				HUD.show_feedback("It's burning me!")
-	else:
-		_dmg_acc = 0.0
+	var inside: bool = p != null and is_instance_valid(p) and WorldState.owning_scene_root(p) == WorldState.owning_scene_root(self) \
+			and in_fire(p.global_position.x, p.global_position.y + 33.0, true)
+	if _burn_clock.tick(delta, inside, p):
+		HUD.show_feedback("It's burning me!")
 	# enemies: anything standing in it catches (and keeps catching while it stays)
 	_tick_acc += delta
 	if _tick_acc >= TICK:

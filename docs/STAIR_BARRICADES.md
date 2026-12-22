@@ -238,6 +238,8 @@ will hang off.
 
 ## Fire (Hazard 3 — spreading blaze, v2 built)
 
+> Since round 55d a BLAZE cannot be crossed on foot, no fire burns on floors 27-30, and a sprinkler panel floods a floor: `docs/FIRE_SUPPRESSION.md`.
+
 A stairwell fire that **spreads across the floor within a run** AND **climbs the
 building across runs** if the source is never put out. It hurts you if you stand
 in it; the merchant hides from it; an extinguisher is mounted on every floor.
