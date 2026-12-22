@@ -113,6 +113,12 @@ func _test_variant_anchor_pools() -> void:
 	check(same, "every built-in node gets exactly the same pool as before (layout %s)" % str(layout))
 
 
+## A door that pays the PLAIN odds (WorldState.DOOR_LOOT "breached"): what the depth and ramp checks measure. What each door is worth: door_loot_test.
+func _plain_door(apt: String) -> void:
+	WorldState.door_was.erase(apt)
+	WorldState.door_states[apt] = WorldState.DoorState.BREACHED
+
+
 func _test_loot_by_depth() -> void:
 	# LOOT BY DEPTH (owner round 45: floor 29 held three hammers, two knives, a bat, a club, three fuses, two toolboxes…).
 	print("[loot by depth: the top floors pay less]")
@@ -138,6 +144,9 @@ func _test_loot_by_depth() -> void:
 	var crow_lo := 0
 	var junk_hi := 0
 	var junk_lo := 0
+	for a in ["2901", "1001"]:
+		WorldState.get_door_state(a)
+		_plain_door(a)
 	for rt in ["bedroom", "bathroom", "kitchen", "dining_room", "living_room", "study"]:
 		for k in range(POOL_SAMPLE_NODES):
 			for pair in [["2901", false], ["1001", true]]:
@@ -170,6 +179,7 @@ func _test_loot_by_depth() -> void:
 			for i in range(1, 6):
 				var apt := str(f) + "0" + str(i)
 				WorldState.set_door_state(apt, WorldState.DoorState.OPEN)
+				WorldState.door_was.erase(apt)              # (a door that was always open: a barricaded flat may hold more)
 				WorldState.current_apartment_id = apt
 				WorldState.current_floor = f
 				WorldState.spawn_source = ""
@@ -221,6 +231,8 @@ func _test_owner_balance_2026_11_04() -> void:
 	var copies := 0
 	var expect := 0.0
 	var lucky: float = WorldState.luck_weight(1)
+	WorldState.get_door_state("1001")
+	_plain_door("1001")
 	for rt in ["kitchen", "study", "dining_room"]:
 		for k in range(200):
 			var apt := "1001"
@@ -346,6 +358,8 @@ func _test_descent_ramp() -> void:
 	var lucky: float = WorldState.luck_weight(1)
 	var rows := []
 	for f in [29, 25]:
+		WorldState.get_door_state("%d04" % f)
+		_plain_door("%d04" % f)
 		var copies := 0
 		var expect := 0.0
 		for rt in ["kitchen", "study", "dining_room"]:

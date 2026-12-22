@@ -1,6 +1,6 @@
 """Maintenance room art (scenes/maintenance.tscn, every 3rd floor) — one 416 x 176 painted overlay
-over its placeholder tiles: a cross-section frame, a blockwork back wall with pipes, a pegboard over
-a proper WORKBENCH (the scrap upgrade station), a FUSE BOX with its door hanging open (painted by
+over its placeholder tiles: a cross-section frame, a blockwork back wall with pipes, a TOOL RACK over
+a proper WORKBENCH (the scrap upgrade station; both drawn by tools/art/tool_rack.py), a FUSE BOX with its door hanging open (painted by
 tools/art/fuse_box.py: the cabinet and its three EMPTY holders — the cartridge fuses, pilot lamps and
 the electricity are laid over it live by scripts/fuse_box_fx.gd), a wired-glass window, and a crate +
 a tool chest under the two loot nodes.
@@ -21,6 +21,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from pixlib import Canvas, hexc, shade, rrect
 import fuse_box as fuse_box_art
+import tool_rack as tool_rack_art
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 MW, MH = 416, 176
@@ -101,52 +102,11 @@ def pipes(c):
 
 
 def pegboard(c):
-    c.box(50, 38, 136, 86, hexc('9a7a52'), hexc('5a4028'))
-    for y in range(42, 84, 4):
-        for x in range(54, 134, 4):
-            c.put(x, y, hexc('6a5234'))
-    # tools hung up — and one painted outline with nothing in it (something's been taken)
-    c.rect(58, 46, 60, 66, WOOD); c.rect(55, 44, 63, 47, STEEL)                      # hammer
-    c.poly([(70, 46), (84, 46), (84, 50), (74, 70), (70, 70)], STEEL_LT)             # saw
-    c.rect(70, 70, 74, 76, WOOD)
-    c.rect(92, 46, 94, 70, STEEL); c.rect(90, 44, 96, 47, STEEL)                      # wrench
-    for (x0, y0, x1, y1) in ((104, 46, 106, 72),):                                    # the missing one: an outline
-        c.rect(x0 - 3, y0 - 2, x1 + 3, y0 + 2, hexc('e6e0cc'))
-        c.rect(x0 - 2, y0 - 1, x1 + 2, y0 + 1, hexc('9a7a52'))
-        c.vline(x0 - 1, y0 + 2, y1, hexc('e6e0cc')); c.vline(x1 + 1, y0 + 2, y1, hexc('e6e0cc'))
-        c.hline(x0 - 1, x1 + 1, y1, hexc('e6e0cc'))
-    c.rect(116, 46, 118, 64, hexc('c0453a')); c.rect(116, 64, 118, 72, STEEL_LT)      # screwdrivers
-    c.rect(124, 46, 126, 62, hexc('3a6a9a')); c.rect(124, 62, 126, 70, STEEL_LT)
+    tool_rack_art.pegboard(c)
 
 
 def workbench(c):
-    x0, x1, top, base = 49, 137, 110, 144
-    c.shadow(93, base, 46, 2, 110)
-    c.rect(x0, top, x1, top + 4, WOOD_LT)                           # a thick scarred top
-    c.hline(x0, x1, top, shade(WOOD_LT, 1.12))
-    c.hline(x0, x1, top + 4, WOOD_DK)
-    for x in (60, 84, 101, 122):
-        c.line(x, top + 1, x + 5, top + 3, WOOD_DK)
-    for lx in (x0 + 2, x1 - 5):                                     # legs
-        c.rect(lx, top + 5, lx + 3, base, WOOD)
-        c.vline(lx + 3, top + 5, base, WOOD_DK)
-    c.rect(x0 + 2, 132, x1 - 2, 134, WOOD)                          # the lower shelf
-    c.hline(x0 + 2, x1 - 2, 134, WOOD_DK)
-    c.box(62, 122, 82, 131, RED, shade(RED, 0.55))                  # a toolbox on it
-    c.rect(68, 119, 76, 121, shade(RED, 0.6))
-    c.rect(96, 126, 110, 131, hexc('9a7a4e'))                       # a crate of scrap
-    for (x, col) in ((98, STEEL_LT), (102, hexc('8a5a3a')), (106, STEEL)):
-        c.rect(x, 122, x + 2, 126, col)
-    # the vice at the right end, a lamp clamped at the left, bits on the top
-    c.rect(122, 102, 134, 109, STEEL)
-    c.hline(122, 134, 102, STEEL_LT)
-    c.rect(126, 98, 130, 102, STEEL_DK)
-    c.line(130, 105, 138, 105, STEEL_LT)
-    c.line(54, 109, 56, 92, STEEL_DK); c.line(56, 92, 66, 88, STEEL_DK)
-    c.poly([(62, 86), (72, 88), (70, 94), (62, 92)], hexc('3a6a4a'))
-    for (x, col) in ((80, STEEL_LT), (86, hexc('b58f4a')), (92, STEEL), (106, hexc('c0453a'))):
-        c.rect(x, 107, x + 3, 109, col)
-    c.ellipse(100, 108, 3, 1, OIL)
+    tool_rack_art.workbench(c)
 
 
 def fuse_box(c):

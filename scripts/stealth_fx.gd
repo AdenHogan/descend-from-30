@@ -196,10 +196,6 @@ func _breath_out() -> void:
 	p.play()
 
 
-func is_clearing() -> bool:
-	return target <= 0.0
-
-
 func _process(delta: float) -> void:
 	intensity = move_toward(intensity, target, delta * EASE_IN)
 	if player == null or not is_instance_valid(player):

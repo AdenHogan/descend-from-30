@@ -506,6 +506,9 @@ func _on_body_entered(body: Node2D) -> void:
 		if current_state == WorldState.DoorState.BARRICADED_FORCEABLE or \
 		   current_state == WorldState.DoorState.BARRICADED_LOCKED:
 			_sync_overlay_to_progress()
+			if WorldState.current_floor < 30 and not WorldState.hazard_warned(0, "flat_barricade"):         # once a run: what a barricaded flat is worth (WorldState.DOOR_LOOT). PLACEHOLDER line
+				WorldState.mark_hazard_warned(0, "flat_barricade")
+				HUD.show_feedback("Somebody went to a lot of trouble over this door. Might be worth it.")      # (the strip, never the speech bubble: a bubble keeps the pack shut)
 		_refresh_prompt()
 
 

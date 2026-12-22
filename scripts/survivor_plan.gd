@@ -436,10 +436,3 @@ static func _weighted_gift(rng: RandomNumberGenerator, table: Dictionary = GIFTS
 	return _weighted(w, rng)
 
 
-## The dead/alive census for tests and the journal: records for a floor this run that are alive.
-static func living_on_floor(floor_num: int) -> Array:
-	var out: Array = []
-	for r in corridor_records(floor_num):
-		if not bool(r.get("dead", false)):
-			out.append(r)
-	return out

@@ -86,10 +86,6 @@ static func bulb_x(floor_num: int) -> float:
 	return x
 
 
-static func floor_has_bulb(floor_num: int) -> bool:
-	return bulb_x(floor_num) >= 0.0
-
-
 static func _decide(floor_num: int) -> float:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(WorldState.master_seed) + "bulbsite" + str(floor_num) + str(WorldState.current_run))

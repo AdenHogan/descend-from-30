@@ -1,6 +1,5 @@
 extends Area2D
 
-@export var target_scene: String = "res://scenes/building_floors.tscn"
 @export var stair_side: String = "left"
 @export var direction: String = "down"
 

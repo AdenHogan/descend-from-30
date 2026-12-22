@@ -686,8 +686,6 @@ static func _place_window_sink(st: Dictionary, rcp: Dictionary) -> int:
 
 static func _attempt(st: Dictionary, rcp: Dictionary) -> bool:
 	var rng: RandomNumberGenerator = st["rng"]
-	var room: String = st["room"]
-	var style: String = st["style"]
 	var cr: Dictionary = rcp.get("centre", {})
 	st["sink_idx"] = _place_window_sink(st, rcp)
 	st["flank_tag"] = String(rcp.get("flank", {}).get("tag", ""))
@@ -1002,14 +1000,12 @@ static func _fill_run(st: Dictionary, rr: Dictionary) -> void:
 		x = MODULE_W - x
 	var row := -1
 	var placed := 0
-	var last_id := ""
 	var si := int(st.get("sink_idx", -1))                                      # a kitchen's sink is already under its window (`_place_window_sink`): the run grows from it, away from the nearer wall
 	if si >= 0 and "unit" in (st["items"][si] as Dictionary)["tags"]:
 		var sit: Dictionary = st["items"][si]
 		var win_mid := _window_mid(st["ctx"])
 		row = int(sit["y"])
 		placed += 1
-		last_id = String(sit["id"])
 		rtl = win_mid > float(MODULE_W) * 0.5
 		x = int(sit["x"]) if rtl else int(sit["x"]) + int(sit["w"])
 	for guard in range(n * 6 + 16):
@@ -1040,7 +1036,6 @@ static func _fill_run(st: Dictionary, rr: Dictionary) -> void:
 				_add(st, it)
 				x += -int(rec["w"]) if rtl else int(rec["w"])
 				placed += 1
-				last_id = id
 				done = true
 				break
 		if not done:

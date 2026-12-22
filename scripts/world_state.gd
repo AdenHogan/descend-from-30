@@ -697,8 +697,6 @@ func current_survivor_state() -> Array:
 	if String(out[i]) == "":
 		out[i] = "alive"
 	return out
-# Session-only: makes the "who does the game think I am" notice appear once.
-var profile_announced: bool = false
 # First-run opener (locked-out cold open) — plays once at the start of run 1;
 # reset by new_game() and the F7 dev tutorial reset so it can replay.
 var opener_seen: bool = false
@@ -813,6 +811,12 @@ enum DoorState {
 
 var door_states: Dictionary = {}
 var door_keys_consumed: Dictionary = {}
+# flat -> the DoorState its door stood in before the player first opened, forced, unlocked or cleared it (cross-run, saved). What a flat holds follows this, not the door's state
+# now: the door is always OPEN by the time the flat is built, which is why the barricade and the locked-door loot bonuses never paid out until 2026-12-22.
+var door_was: Dictionary = {}
+# flat -> [node, item] the guaranteed piece of a barricaded flat (`room._stock_barricaded_flat`), or [] when its own deal held gear: decided on the first visit and kept, so neither a rest
+# (which re-rolls the seed) nor the next character can be given a second one (cross-run, saved)
+var flat_stock: Dictionary = {}
 var floor_states_seeded: Dictionary = {}
 # Live (unkilled) zombie positions captured at save time, keyed by spawn_key.
 var zombie_positions: Dictionary = {}
@@ -1266,6 +1270,8 @@ func new_game() -> void:
 	balcony_pending_injury = 0
 	door_states.clear()
 	door_keys_consumed.clear()
+	door_was.clear()
+	flat_stock.clear()
 	floor_states_seeded.clear()
 	barricade_progress.clear()
 	stair_blocks_cleared.clear()
@@ -1442,11 +1448,6 @@ const TIME_SUBTITLES := [
 
 func time_of_day() -> String:
 	return run_name(current_run)
-
-
-func time_subtitle() -> String:
-	var i: int = clampi(current_run - 1, 0, TIME_SUBTITLES.size() - 1)
-	return TIME_SUBTITLES[i]
 
 
 # --- Ambient darkness + REAL 2D lighting -------------------------------------
@@ -3554,6 +3555,7 @@ func descend_from_balcony(apartment_id: String) -> String:
 	var state = get_door_state(below)
 	if state in [DoorState.SHUT_LOCKED, DoorState.SHUT_FORCEABLE,
 			DoorState.BARRICADED_FORCEABLE, DoorState.BARRICADED_LOCKED]:
+		_note_door_was(below, DoorState.OPEN)
 		door_states[below] = DoorState.OPEN
 	on_floor_arrived(current_floor)
 	return below
@@ -4825,6 +4827,74 @@ func is_gear_item(item_id: String) -> bool:
 			or d.get("can_force_lock", false) or d.get("is_extinguisher", false))
 
 
+# WHAT A DOOR IS WORTH (owner 2026-12-22: "I rarely need to go into barricaded flats meaning a balance change is needed. Less high profile items and weapons being found in
+# unlocked apartments. They can still be there but certainly a higher percent chance of better loot and building loot in barricaded apartments"). By the door the flat had BEFORE the
+# player broke in (`door_was`):
+#   gear   x the weight of weapons        build  x the weight of BUILDING items (`is_building_item`)        junk  x the weight of junk
+#   fuse   the same for Fuses: moved behind barricades, but the building's total stays level (owner 2026-12-22: "not enough that players have more potential to ride the elevators")
+#   chance the least share of nodes that hold anything (0 = the run's own)        cap  extra gear pieces on top of the floor's cap (`loot_gear_cap`)
+# A barricaded flat that would have dealt no gear at all always holds one piece (`room._stock_barricaded_flat`): nobody tears a barricade down for nothing.
+# A breached flat keeps the plain odds: its leader carries the reward. Floors 28-29 keep the plain odds behind open doors: a fresh character arrives there with nothing.
+const DOOR_LOOT := {
+	"open": {"gear": 0.5, "build": 0.5, "fuse": 0.25, "junk": 1.0, "chance": 0.0, "cap": 0},
+	"shut": {"gear": 0.75, "build": 0.75, "fuse": 0.5, "junk": 1.0, "chance": 0.0, "cap": 0},
+	"locked": {"gear": 1.25, "build": 1.25, "fuse": 1.0, "junk": 0.8, "chance": 0.50, "cap": 0},
+	"barricaded": {"gear": 2.0, "build": 3.0, "fuse": 1.75, "junk": 0.4, "chance": 0.62, "cap": 2},
+	"breached": {"gear": 1.0, "build": 1.0, "fuse": 1.0, "junk": 1.0, "chance": 0.0, "cap": 0},
+}
+const DOOR_LOOT_GRACE_FLOOR := 28
+
+
+func _note_door_was(apartment_id: String, new_state: int) -> void:
+	var old: int = get_door_state(apartment_id)
+	if old != new_state and old != DoorState.OPEN and not door_was.has(apartment_id):
+		door_was[apartment_id] = old
+
+
+func door_loot_tier(apartment_id: String) -> String:
+	var now: int = get_door_state(apartment_id)
+	if now == DoorState.BREACHED:
+		return "breached"
+	match int(door_was.get(apartment_id, now)):
+		DoorState.BARRICADED_FORCEABLE, DoorState.BARRICADED_LOCKED:
+			return "barricaded"
+		DoorState.SHUT_LOCKED:
+			return "locked"
+		DoorState.SHUT_FORCEABLE:
+			return "shut"
+	return "open"
+
+
+func door_loot(apartment_id: String, key: String) -> float:
+	var row: Dictionary = DOOR_LOOT[door_loot_tier(apartment_id)]
+	var v := float(row[key])
+	if v < 1.0 and key in ["gear", "build", "fuse"] and _apartment_floor(apartment_id) >= DOOR_LOOT_GRACE_FLOOR:
+		return 1.0
+	return v
+
+
+## What you use on the BUILDING rather than on the things in it: fuses, the crowbar, toolboxes, screwdrivers, extinguishers, rope.
+func is_building_item(item_id: String) -> bool:
+	var d: Dictionary = ItemData.get_item(item_id)
+	return bool(d.get("is_fuse", false) or d.get("is_crowbar", false) or d.get("can_repair", false) or d.get("can_force_lock", false) or d.get("is_extinguisher", false)) \
+			and not bool(d.get("is_weapon", false)) or item_id == "018"
+
+
+## A pool weight's share for the flat's door. The crowbar is never made rarer (a stairwell must stay passable).
+func door_loot_weight(apartment_id: String, item_id: String) -> float:
+	var d: Dictionary = ItemData.get_item(item_id)
+	if d.get("is_fuse", false):
+		return door_loot(apartment_id, "fuse")
+	if is_building_item(item_id):
+		var b := door_loot(apartment_id, "build")
+		return maxf(b, 1.0) if d.get("is_crowbar", false) else b
+	if d.get("is_weapon", false):
+		return door_loot(apartment_id, "gear")
+	if d.get("is_junk", false):
+		return door_loot(apartment_id, "junk")
+	return 1.0
+
+
 func get_items_for_anchor(anchor_name: String, apartment_id: String, room_type: String = "") -> Array:
 	# room_type: the module the node lives in, when the caller knows it (room.gd does). A module ART
 	# VARIANT places its own nodes on its own furniture under names of its own, which the fixed
@@ -4862,6 +4932,7 @@ func get_items_for_anchor(anchor_name: String, apartment_id: String, room_type: 
 		# The toolbox is half as common from floor 25 down (the descent ramp: the full weight above, a straight line between).
 		if item_id == "019":
 			weight *= toolbox_pool_scale(_apartment_floor(apartment_id))
+		weight *= door_loot_weight(apartment_id, item_id)            # what the door was worth breaking down for
 		var whole = int(floor(weight))
 		for i in range(whole):
 			valid_items.append(item_id)
@@ -5031,6 +5102,7 @@ func set_door_state(apartment_id: String, state: int) -> void:
 	if door_states.get(apartment_id, -1) in [DoorState.SHUT_LOCKED, DoorState.BARRICADED_LOCKED] \
 			and not (state in [DoorState.SHUT_LOCKED, DoorState.BARRICADED_LOCKED]):
 		resident_for(apartment_id)
+	_note_door_was(apartment_id, state)
 	door_states[apartment_id] = state
 
 
@@ -6253,12 +6325,6 @@ func add_key_to_inventory(target_apartment: String) -> bool:
 	return true
 
 
-func get_key_target_at(slot_index: int) -> String:
-	if slot_index < 0 or slot_index >= inventory.size():
-		return ""
-	return inventory[slot_index].target_apartment
-
-
 func set_anchor_key(apartment_id: String, anchor_name: String, target_apartment: String) -> void:
 	var key = apartment_id + ":" + anchor_name
 	anchor_items[key] = "KEY:" + target_apartment
@@ -6663,10 +6729,6 @@ const ZOMBIE_LOOT_POOL = [
 const ZOMBIE_LOOT_CHANCE = 0.18
 
 
-func roll_zombie_loot_id(pos: Vector2, floor_num: int, scene_path: String = "") -> String:
-	return str(roll_zombie_loot(pos, floor_num, scene_path).get("id", ""))
-
-
 ## The loot a standard zombie drops ({} = none). `pos` must be the RESTED floor position (feet - REST_LIFT) — it is
 ## what gets REGISTERED, so a re-entry puts the item back on the floor. (It used to be the zombie's origin, ~49 px up:
 ## the item hung in the air, named and collectable, with no body near it — owner round 34.) `key` is the registry key
@@ -6769,6 +6831,8 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		"balcony_jump_warned": balcony_jump_warned,
 		"door_states": door_states,
 		"door_keys_consumed": door_keys_consumed,
+		"door_was": door_was,
+		"flat_stock": flat_stock,
 		"floor_states_seeded": floor_states_seeded,
 		"stair_blocks_cleared": stair_blocks_cleared,
 		"pending_stair_pulls": pending_stair_pulls,
@@ -6899,6 +6963,8 @@ func load_game() -> String:
 	door_states = data["door_states"]
 	_drop_high_breaches()
 	door_keys_consumed = data["door_keys_consumed"]
+	door_was = data.get("door_was", {})
+	flat_stock = data.get("flat_stock", {})
 	stair_blocks_cleared = data.get("stair_blocks_cleared", {})
 	pending_stair_pulls = data.get("pending_stair_pulls", {})
 	barricade_keeper_state = data.get("barricade_keeper_state", {})
@@ -6961,10 +7027,6 @@ func load_game() -> String:
 	_deserialize_inventory(data["inventory"])
 	_overloaded_last = is_overloaded()      # a saved load is not "becoming" overloaded (no notice)
 	return data["scene_path"]
-
-
-func save_exists() -> bool:
-	return FileAccess.file_exists(slot_save_path())
 
 
 func delete_save() -> void:

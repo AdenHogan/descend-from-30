@@ -120,11 +120,6 @@ func on_searched(apt: String, anchor: String) -> void:
 		play()
 
 
-func on_search_start(apt: String, anchor: String) -> void:
-	if apt == apartment_id and anchor == anchor_name:
-		play()
-
-
 func _centre() -> Vector2:
 	return to_global(Vector2(float(texture.get_width()) / float(maxi(1, hframes)), float(texture.get_height())) * 0.5) if texture != null else global_position
 

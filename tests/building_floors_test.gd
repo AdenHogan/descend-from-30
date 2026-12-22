@@ -30,6 +30,7 @@ func _ready() -> void:
 	await _test_pried_arrival_milling()
 	await _test_stair_pull_rouses_only_near()
 	await _test_barricade_visuals()
+	await _test_warning_leaves_the_pause_menu_alone()
 	await _test_stair_enemy_spawns()
 	await _test_stair_enemy_backdrop()
 	await _test_stair_enemy_return_grounded()
@@ -54,6 +55,27 @@ func _ready() -> void:
 	await _test_door_swing()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+## Esc during the stairwell warning's 0.7 s freeze: when the beat ends the game must not run on under the open menu (round 56).
+func _test_warning_leaves_the_pause_menu_alone() -> void:
+	print("[the warning beat and the pause menu]")
+	var bf = Node2D.new()
+	add_child(bf)
+	bf.set_script(load("res://scripts/building_floors.gd"))      # (the script on a node already in the tree: only the beat, no floor built)
+	bf.set_process(false)
+	bf.set_physics_process(false)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	bf._warn_hazard("...")
+	check(get_tree().paused, "the warning freezes the floor for a beat")
+	PauseMenu.toggle(true)
+	await get_tree().create_timer(0.9, true).timeout
+	check(get_tree().paused and PauseMenu.visible, "Esc during the beat: still paused when it ends")
+	PauseMenu.toggle(false)
+	check(not get_tree().paused, "...and resuming from the menu runs the game again")
+	process_mode = Node.PROCESS_MODE_INHERIT
+	HUD.hide_dialogue()
+	bf.free()
 
 
 func _enabled_stair_triggers(bf: Node) -> Array:
@@ -437,7 +459,7 @@ func _test_barricade_visuals() -> void:
 	check(chokes.has(15) and chokes.has(16),
 		"props cover the descent stair (15) AND the up-stair back (16)")
 	# Round 54c: the DOWN stairwell's pile sits ON THE STEPS (one crate wide, toward the wall), so the banister beside it - the jump over the
-	# barricade - stays in plain view; the up stairwell (no banister) keeps the wide pile. Measured off the pile's own drawn crates.
+	# barricade - stays in plain view; the up stairwell (no banister) keeps the wide pile. Measured off the art the prop draws; every heap is measured, not only the one this building rolls.
 	var down_checked := 0
 	for p in props:
 		var box: Rect2 = p.extent()
@@ -455,10 +477,14 @@ func _test_barricade_visuals() -> void:
 				check(not box.intersects(clear_zone),
 					"the pile (x %.0f..%.0f) leaves the banister zone (x %.0f..%.0f) clear by 2 px" % [box.position.x, box.end.x, bzone.position.x, bzone.end.x])
 				check(box.position.x >= 115.0 and box.end.x <= 1235.0, "...and stays inside the corridor's walls (115..1235)")
-				check(box.size.x <= p.CRATE_W + 8.0, "...a single column of crates, one crate plus its slide (%.0f px, the wide pile is 88)" % box.size.x)
+				check(box.size.x <= p.STEPS_MAX_W, "...a narrow stack (%.0f px)" % box.size.x)
 				down_checked += 1
 		else:
-			check(not p.on_steps and box.size.x >= p.CRATE_W * 2.0 - 8.0, "the up stairwell's pile is still the wide one (%.0f px)" % box.size.x)
+			check(not p.on_steps and box.size.x >= 80.0, "the up stairwell's pile is still the wide one (%.0f px)" % box.size.x)
+	for heap in props[0].HEAPS:
+		var steps_w: float = props[0].ART[heap + "_steps"].get_width()
+		var wide_w: float = props[0].ART[heap + "_wide"].get_width()
+		check(steps_w <= props[0].STEPS_MAX_W and wide_w >= 80.0 and wide_w <= 96.0, "heap %s: %.0f px on the steps, %.0f px across an up stairwell" % [heap, steps_w, wide_w])
 	check(down_checked == 1, "exactly one descent pile was measured (%d)" % down_checked)
 	bf.queue_free()
 	await get_tree().process_frame

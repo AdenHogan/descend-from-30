@@ -1693,6 +1693,30 @@ func _apply_balcony_strip(module: Node, has_balcony: bool) -> void:
 			c.free()
 
 
+## A flat that was barricaded and dealt no gear puts one piece in one of its nodes. Decided once, on the first visit, and kept (`WorldState.flat_stock`).
+func _stock_barricaded_flat(nodes: Array, gear_held: int) -> void:
+	if WorldState.door_loot_tier(apartment_id) != "barricaded" \
+			or WorldState.is_apartment_charred(int(apartment_id.left(apartment_id.length() - 2)), int(apartment_id.right(2))):
+		return
+	var had: Array = WorldState.flat_stock.get(apartment_id, [])
+	if not had.is_empty() and not WorldState.is_anchor_searched(apartment_id, str(had[0])) and not nodes.any(func(n): return str(n["anchor"]) == str(had[0])):
+		WorldState.flat_stock.erase(apartment_id)             # never claimed, and a rest re-laid the rooms without that node: it lies somewhere else now
+	if not WorldState.flat_stock.has(apartment_id):
+		var able: Array = nodes.filter(func(n): return not n["gear"].is_empty() and not n["searched"])
+		var chosen: Array = []
+		if gear_held == 0 and not able.is_empty():
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash(str(WorldState.master_seed) + "stock" + apartment_id)
+			var pick: Dictionary = able[rng.randi() % able.size()]
+			chosen = [str(pick["anchor"]), str(pick["gear"][rng.randi() % pick["gear"].size()])]
+		WorldState.flat_stock[apartment_id] = chosen
+	var kept: Array = WorldState.flat_stock[apartment_id]
+	for n in nodes:
+		if not kept.is_empty() and str(n["anchor"]) == str(kept[0]) and not n["searched"]:
+			WorldState.anchor_amounts.erase(apartment_id + ":" + str(kept[0]))         # (the node may have been dealt a scrap bag)
+			WorldState.set_anchor_item(apartment_id, str(kept[0]), str(kept[1]))
+
+
 func _after_modules_ready() -> void:
 	# Room tutorial hints: place BloodText nodes (scenes/blood_text.tscn) into
 	# the Tutorial room modules in the editor — those modules only load on the
@@ -1711,6 +1735,7 @@ func _after_modules_ready() -> void:
 	# _setup_tutorial_room() (3002/3004/3005) place exactly what's specified.
 	var tutorial_apartment = WorldState.is_first_run and apartment_id in ["3002", "3003", "3004", "3005"]
 
+	var stock_nodes: Array = []  # every ordinary node, for `_stock_barricaded_flat`
 	var gear_held := 0          # gear pieces this FLAT has handed out so far, across its modules (loot by depth: a cap per flat up top)
 	for module in (get_tree().get_nodes_in_group("room_module") if not tutorial_apartment else []):
 		var room_type = ""
@@ -1744,12 +1769,6 @@ func _after_modules_ready() -> void:
 		apt_rng_items.seed = hash(str(WorldState.master_seed) + "items" + apartment_id)
 
 		# Per-apartment loot modifiers, computed once.
-		# Barricaded doors are a time/stamina investment, so reward them with a
-		# spawn-chance bonus (stacks with the locked bonus when both apply).
-		var apt_door_state = WorldState.get_door_state(apartment_id)
-		var is_barricaded = apt_door_state == WorldState.DoorState.BARRICADED_FORCEABLE or \
-							 apt_door_state == WorldState.DoorState.BARRICADED_LOCKED
-		var barricade_bonus = 0.12 if is_barricaded else 0.0
 		# High enemy density burns through weapons and ammo, so bias the item pool
 		# toward combat gear and thin out junk. tier 0 = quiet, 1-3 = denser.
 		var zcount = WorldState.get_apartment_zombie_count(apartment_id)
@@ -1768,14 +1787,11 @@ func _after_modules_ready() -> void:
 
 			# Determine spawn chance based on room type and door state
 			var spawn_chance: float
-			var locked = WorldState.is_locked_apartment(apartment_id)
 			var key_opened = WorldState.was_key_opened(apartment_id)
 			if key_opened:
 				spawn_chance = 0.60  # Key-opened doors: best loot
 			elif is_paradise:
 				spawn_chance = 0.70
-			elif locked:
-				spawn_chance = 0.50  # Locked bonus even if forced
 			else:
 				match WorldState.current_run:
 					1: spawn_chance = 0.40
@@ -1786,7 +1802,8 @@ func _after_modules_ready() -> void:
 					# LOOT BY DEPTH (WorldState): the top floors pay less than the basement (owner round 45)
 					spawn_chance *= WorldState.loot_chance_scale(int(apartment_id.left(apartment_id.length() - 2)))
 
-			spawn_chance = min(spawn_chance + barricade_bonus + WorldState.get_scavenge_bonus(), 0.95)
+			spawn_chance = maxf(spawn_chance, WorldState.door_loot(apartment_id, "chance"))      # a door that had to be broken is worth it (WorldState.DOOR_LOOT)
+			spawn_chance = min(spawn_chance + WorldState.get_scavenge_bonus(), 0.95)
 
 			# A CHARRED apartment is a burnt-out husk — nothing left to scavenge. Zero
 			# the chance (the anchor still consumes its RNG draw so the seeded sequence
@@ -1845,7 +1862,7 @@ func _after_modules_ready() -> void:
 				# gear roll becomes a plain find. Counted on nodes that actually hold something; the extra draw happens
 				# only past the cap, so the sequence is the same on every visit.
 				if not tutorial_apartment and WorldState.is_gear_item(item_id):
-					if gear_held >= WorldState.loot_gear_cap(_fnum):
+					if gear_held >= WorldState.loot_gear_cap(_fnum) + int(WorldState.door_loot(apartment_id, "cap")):
 						var plain: Array = valid_items.filter(func(i): return not WorldState.is_gear_item(i))
 						if not plain.is_empty():
 							item_id = plain[apt_rng_items.randi() % plain.size()]
@@ -1853,6 +1870,10 @@ func _after_modules_ready() -> void:
 						gear_held += 1
 				if passed_spawn_roll and not already_searched:
 					WorldState.set_anchor_item(apartment_id, anchor.name, item_id)
+				stock_nodes.append({"anchor": anchor.name, "gear": valid_items.filter(func(i): return WorldState.is_gear_item(i)), "searched": already_searched})
+
+	if not tutorial_apartment:
+		_stock_barricaded_flat(stock_nodes, gear_held)
 
 	# Gun/bullet pairing (balance): an apartment that rolled a Gun gets a 40%
 	# seeded chance to convert one junk anchor into Bullets, so finding the

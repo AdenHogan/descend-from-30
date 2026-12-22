@@ -225,7 +225,8 @@ Rooms follow a **locked template** (`docs/blueprints/`) so outside artists can d
 ### 7.3 Doors (BUILT)
 Open / locked (key) / weak (force, costs durability — a 2-second channel, loud from the first heave) / barricaded
 (boards torn off one at a time) / breached (a torn-out doorway) — ten door styles by section. Door states decay across
-runs (some locked flats open or barricade; more breaches).
+runs (some locked flats open; more breaches). **What a flat holds follows its door** (round 56, `ITEMS_SHEET.md` "What a door is worth"): barricaded flats carry
+twice the weapons and three times the building items and always one piece of gear; open flats half.
 
 ### 7.4 Residents (BUILT v1 — `RESIDENTS.md`)
 Survivors behind LOCKED doors: **scared** (run, cower, beg), **hostile** (square up, threaten, attack), **trader** (swap

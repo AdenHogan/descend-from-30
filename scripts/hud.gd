@@ -1162,7 +1162,6 @@ func _drop_on_slot(from: int, to: int) -> void:
 	if slot_is_locked(to):
 		return  # can't place into a still-locked slot
 	var from_inst = WorldState.get_instance_at(from)
-	var from_data = from_inst.get_data()
 	# Dropping onto an empty slot reorders to the end.
 	if to >= WorldState.inventory.size():
 		WorldState.move_inventory_slot_to_end(from)

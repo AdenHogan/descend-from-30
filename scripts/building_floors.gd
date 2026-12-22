@@ -374,7 +374,6 @@ func _spawn_barricade_visuals(floor_num: int) -> void:
 # persist via the stair_enemy group + a per-floor key. Count seeded per stairwell
 # (WorldState.stair_enemy_count) — usually 0-1, occasionally a couple, which is naturally
 # a tougher crossing.
-const CORRIDOR_PLANE_Y := 386.0        # the player's corridor origin (feet on 419; == PLAYER_PLANE_Y)
 
 
 # Kept only so the approach-warning loop in _process has a list to read (empty — stair
@@ -892,7 +891,8 @@ func _warn_hazard(text: String) -> void:
 	get_tree().paused = true
 	HUD.show_dialogue(text)
 	await get_tree().create_timer(0.7, true).timeout
-	get_tree().paused = false
+	if not PauseMenu.visible:              # (Esc during the beat: the game stays paused under the menu, which resumes it itself)
+		get_tree().paused = false
 
 
 const FLOOR_LIGHTING := preload("res://scripts/floor_lighting.gd")

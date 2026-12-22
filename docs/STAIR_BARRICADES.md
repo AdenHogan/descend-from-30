@@ -83,9 +83,13 @@ of the stairs, so where and when you cross is a real decision.
    stamina to the exhausted floor, the dead milling at the far landing. Nothing is consumed. `stairwell.gd` (`pry_by_hand`),
    `WorldState.cross_blocked_stair(..., by_hand)`; `stair_block_test._hand_pry`.
 
+2b2. **The heap's look (round 56, owner 2026-12-22: "placeholder junk right now as three squares").** Furniture out of the flats, shoved in: an upended armchair, a wardrobe / filing cabinet / china
+   cabinet on its side, trunks, suitcases, a washing machine, boxes, a board or two wedged across. Three heaps (`a` / `b` / `c`), each WIDE (an up stairwell, 85-91 px) and STEPS (a down stairwell, 50 px at
+   most so the banister stays clear). Every piece is the furniture library's own sprite, let go until it lies on both sides of its centre of gravity, with a dark seam where it bears down (`Heap.settle`; the owner of the first version: "there is a weightless issue there"); a piece with nothing to lie on fails the generator. `tools/art/stair_barricade.py` (`--check` in the gate) ->
+   `assets/corridor/barricade/`; `barricade_prop.gd` picks one from the game's own seed (`fire_seed`, so a rest does not swap the furniture) and the choke, so both ends of a staircase show the same furniture.
 2c. **The banister jump goes over a barricade (owner 2026-12-11, round 54c — "the issue here is the potential for softlock"; no crowbar is added to the maintenance rooms).**
    A DOWN stairwell has a banister beside its steps (round 31e, `stairwell.gd`); until round 54c a barricade refused the jump ("the well's choked
-   with the barricade's junk"). Now the pile sits **ON THE STEPS**: on a down stairwell it is one crate wide, three high, its centre 4 px off the stair trigger toward the wall
+   with the barricade's junk"). Now the pile sits **ON THE STEPS**: on a down stairwell it is one narrow stack, its centre 4 px off the stair trigger toward the wall
    (`barricade_prop.gd` `on_steps`, `STEPS_SHIFT`; measured: x 120..169 on the left, clear of the banister's 172..204 and inside the corridor's walls), where it was two wide and
    covered most of the banister. The jump is then simply allowed (`vault_refusal` no longer returns `"barricade"`; the first press says *"The stairs are choked, but the
    banister's clear. A long drop - press [W] again to jump."*). **What it costs:** the fall - 1-2 states of injury (`VAULT_INJURY_MIN/MAX`; the Soft Landing perk of round 54c's stage C is to take one off) - and

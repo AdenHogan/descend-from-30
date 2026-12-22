@@ -222,11 +222,6 @@ static func can_upgrade(item_id: String) -> bool:
 	return KIND.has(item_id)
 
 
-# Kept for callers that ask "does the bench rework this?" (any weapon on the sheet now).
-static func has_tree(item_id: String) -> bool:
-	return can_upgrade(item_id)
-
-
 static func has_perk_tree(item_id: String) -> bool:
 	return TREES.has(item_id)
 
@@ -367,21 +362,6 @@ static func next_choices(inst) -> Array:
 	if has_perk_tree(inst.item_id) and TREES[inst.item_id].has(inst.level + 1):
 		return TREES[inst.item_id][inst.level + 1]
 	return mod_pair(inst)
-
-
-# What the NEXT level (`inst.level + 1`) GIVES, as one line for the bench (its "COSTS ..." line is separate): the plain first step's own bonus, or a pick (+ a name at Legendary).
-static func gives_text(inst) -> String:
-	var to_level: int = inst.level + 1
-	var parts: PackedStringArray = []
-	if is_plain_step(to_level):
-		parts.append(String(perk(auto_perk(inst.item_id, to_level)).get("desc", "")).trim_suffix("."))
-		parts.append("nothing to choose")
-		return " · ".join(parts)
-	parts.append("a pick of two upgrades")
-	parts.append("+15% durability ceiling (it does not mend)")
-	if to_level == LEGENDARY_LEVEL:
-		parts.append("a NAME: it becomes legendary")
-	return " · ".join(parts)
 
 
 static func step_cost(to_level: int) -> Dictionary:

@@ -31,7 +31,7 @@ originals — the markdown here is canonical for development):
   ring; any hit slams it shut. Built on the quick wheel. Placeholder art (no kneel animation yet). **Round 27:
   the backpack is an in-world ITEM** — runs start with pockets only until it's picked up (see the status entry).
 - `docs/QUEST_LIST.md` — quests 001–011 with outcomes/rewards.
-- `docs/ITEMS_SHEET.md` — item catalog + room spawn pools (design reference;
+- `docs/ITEMS_SHEET.md` — item catalog + room spawn pools + **what a door is worth (round 56: loot by the door a flat HAD, `WorldState.DOOR_LOOT`)** (design reference;
   **`data/Items.json` is the runtime source of truth**).
 - `docs/SOUND_STEALTH.md` — noise model (under the hood) + anchored R-listen
   at doors/stairwells. Agreed + implemented v1; roaming TLOU-style listen
@@ -332,7 +332,7 @@ is the WEEKEND check - see Robustness rule 1. What it covers:
 - Other suites: `gun_combat_test`, `can_throw_test`, `settings_test`,
   `repair_test`, `audio_smoke_test`, `tutorial_test`, `click_move_test`,
   `depth_move_test`, `transition_test`, `force_lock_test`, `loot_test`,
-  `building_floors_test`, `stair_visuals_test`, `profile_test`,
+  `building_floors_test`, `door_loot_test`, `stair_visuals_test`, `profile_test`,
   `profile_ui_test`, `title_test`, `enemy_memory_test`, `floor_adopt_test`,
   `balcony_test`, `hud_prompt_test`, `stair_block_test`, `fire_test`,
   `maintenance_test`, `elevator_test`, `run_arc_test`, `enemy_variety_test`,

@@ -90,10 +90,6 @@ func strict_action() -> String:
 	return _await_action if _awaiting and _await_strict else ""
 
 
-func is_awaiting() -> bool:
-	return _awaiting
-
-
 func is_active() -> bool:
 	# The scripted tutorial only runs on the very first character's Floor 30.
 	return WorldState.is_first_run and WorldState.current_floor == 30

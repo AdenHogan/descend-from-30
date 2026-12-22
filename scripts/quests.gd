@@ -258,7 +258,6 @@ static func populate_flat(room: Node, apt: String, entrance_side: String) -> Arr
 		var table: Dictionary = d.get("world", {})
 		var by_outcome: Dictionary = table.get(outcome(qid), table.get("", {}))
 		specs = by_outcome.get(str(clampi(run, 1, 3)), [])
-	var zi := 0
 	for spec in specs:
 		if spec.has("npc"):
 			var npc: String = str(spec["npc"])

@@ -103,3 +103,25 @@ Spawn weights per room module (0 = never spawns there):
 >   spitter in a boss-less breach room; opens its floor's gun cabinet (target `cab:<apt>`, so it
 >   never opens a front door). Icon: a small brass key on a manila tag (`tools/art/item_icons.py`). Also opens with
 >   a Crowbar (035). See CLAUDE.md "THE GUN CABINET".
+
+## What a door is worth (BUILT, round 56; owner 2026-12-22)
+
+"I rarely need to go into barricaded flats meaning a balance change is needed. Less high profile items and weapons being found in unlocked apartments… certainly a higher percent chance of better loot and building loot in barricaded apartments."
+
+The table is `WorldState.DOOR_LOOT`, by the door a flat had **before the player broke in** (`WorldState.door_was`, saved):
+
+| Door | Weapons | Building items | Fuses | Junk | Least chance a node holds something | Extra gear over the floor's cap |
+|---|---|---|---|---|---|---|
+| Open | x0.5 | x0.5 | x0.25 | x1 | the run's own | 0 |
+| Shut (force it) | x0.75 | x0.75 | x0.5 | x1 | the run's own | 0 |
+| Locked | x1.25 | x1.25 | x1 | x0.8 | 50 % | 0 |
+| **Barricaded** | **x2** | **x3** | **x1.75** | x0.4 | **62 %** | **+2** |
+| Breached | x1 | x1 | x1 | x1 | the run's own | 0 (its leader carries the reward) |
+
+- **Building items** = what is used on the building, not on the things in it: Fuse, Crowbar, Toolbox, Screwdriver, Fire Extinguisher, Rope (`is_building_item`).
+- A barricaded flat that would have dealt no gear **always holds one piece** (`room._stock_barricaded_flat`), except a charred one. It is decided once and kept (`WorldState.flat_stock`, saved): a rest re-rolls the seed and must not deal a second.
+- A Crowbar is never made rarer; floors 28-29 keep the plain odds behind open doors (a fresh character arrives there with nothing).
+- Fuses move behind barricades but the building's total stays level (about 27 expected over three runs, before and after).
+- Once a run, the first barricaded flat the player walks up to gets a line saying it may be worth it (`door.gd`; placeholder wording).
+- Measured, 150 real flats a row: a barricaded flat holds 2.1 weapons and 1.1 building items (90 % have a weapon, 67 % a building item); an open one 0.6 and 0.2 (40 % / 18 %); every flat paid 0.84 and 0.23 before.
+- Re-measure: `godot --headless res://tools/door_loot_census.tscn -- --n=150 --only=barricaded` (the `breached` row is the plain odds every flat paid before). Pinned by `tests/door_loot_test`.

@@ -156,12 +156,6 @@ func rebind(action: String, event: InputEvent) -> void:
 	rebind_slot(action, base, spec)
 
 
-func reset_action(action: String) -> void:
-	if bindings.has(action):
-		bindings[action] = Scheme.defaults_for(action)
-		_commit()
-
-
 func reset_defaults() -> void:
 	_set_defaults()
 	if FileAccess.file_exists(_save_path()):
@@ -205,18 +199,6 @@ func slot_spec(action: String, slot: int) -> String:
 
 func slot_label(action: String, slot: int) -> String:
 	return Scheme.spec_label(slot_spec(action, slot), pad_style())
-
-
-## Every action now bound to this event spec on the same kind of device (menu conflict hints).
-func actions_using(spec: String) -> Array:
-	var out: Array = []
-	var fam := Scheme.family_of(spec)
-	for a in bindings:
-		for s in range(4):
-			if bindings[a][s] == spec and (s >= 2) == (fam == 1):
-				out.append(a)
-				break
-	return out
 
 
 ## First keyboard/mouse binding as readable text ("Left-click", "E") — what the device-blind callers use.
