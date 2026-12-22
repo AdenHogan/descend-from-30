@@ -60,6 +60,7 @@ var with_opener: bool = false           # debugging: leave the cold open ON for 
 var start_run: int = 1                  # debugging: begin as the Nth character (the world has decayed N-1 time skips)
 var keep_going: bool = false            # keep playing after a run-1 death (default: stop there — the brief)
 var give_crowbar: bool = true
+var human: bool = false
 var crowbar_mode: String = "fallback"      # liberty = hand one over at the first barricade · fallback = loot for one first, hand it over when the floor is exhausted · found = never
 var loot_mode: String = "need"             # none (the briefed kit only) · need (loot while the kit is short) · all (every door on the way)
 var god_no_saveload: bool = false      # (debugging) skip the save + load fidelity check at every third floor
@@ -177,6 +178,13 @@ func _ready() -> void:
 			loot_mode = a.substr(7)
 		elif a.begins_with("--apt="):
 			only_apts = a.substr(6).split(",")
+		elif a == "--human":
+			# AS A PERSON WOULD (round 57): scavenges while short, leaves breach rooms alone, tears down a flat's boards for what is behind them, finds its own crowbars or uses its hands.
+			human = true
+			loot_mode = "need"
+			avoid_breach = true
+			give_crowbar = false
+			crowbar_mode = "found"
 		elif a == "--avoid-breach":
 			avoid_breach = true
 		elif a.begins_with("--scrap="):
@@ -220,6 +228,7 @@ func _ready() -> void:
 	loot = BotLoot.new(self, loot_mode)
 	loot.only_apts = only_apts
 	loot.avoid_breach = avoid_breach
+	loot.tears_boards = human
 	watch = BotWatch.new(self)
 	wall_start_ms = Time.get_ticks_msec()
 	set_physics_process(false)
@@ -904,6 +913,8 @@ func _advance(p, st, zs: Array) -> void:
 	var x: float = p.global_position.x
 	var far: bool = absf(goal - x) > 200.0
 	var burning := _fire_ahead(p, signf(goal - x))
+	if _at_a_blaze(p, goal):
+		return
 	var line: float = WorldState.get_reserve_line()
 	var wind_ok: bool = WorldState.stamina > line + (WorldState.get_max_stamina() - line) * (0.35 if _kb.get("sprint", false) else 0.6)       # (hysteresis: start at 60 % of what is above the reserve, drop out at 35 %)
 	var run_it: bool = (burning and WorldState.stamina > 8.0) or (style == "runner" and zs.is_empty() and far and wind_ok)
@@ -953,6 +964,7 @@ func _manage_kit(p, _zs: Array) -> void:
 		if loot != null:
 			loot.count("god_hammers")
 	if WorldState.is_scavenge_mode != want_scav and not p.is_switching_mode and not WorldState.loot_open:
+		_note_flip()
 		p.request_mode_toggle()
 	if loot != null:
 		loot.maintain_kit(p, _zs)
@@ -1376,6 +1388,64 @@ func _room_behind(p, dirx: float) -> bool:
 	return (x - 200.0 > 190.0) if dirx > 0.0 else (x + 200.0 < 1180.0)
 
 
+## The next wall of flame (FireField.walls: a BLAZE cannot be crossed on foot) between two points of this corridor: its near edge, or INF.
+func blaze_edge(from: float, to: float) -> float:
+	var best := INF
+	for fld in get_tree().get_nodes_in_group("fire_field"):
+		if not is_instance_valid(fld) or not fld.has_method("walls") or fld.is_in_group("pan_scenery"):
+			continue
+		for w in fld.walls():
+			var edge: float = w.x if to > from else w.y
+			if (edge - from) * (to - from) >= -400.0 and absf(edge - from) < absf(to - from) and absf(edge - from) < absf(best - from):
+				best = edge
+	return best
+
+
+var _spray_gate: float = 0.0
+
+## At the edge of a blaze: spray it back with a canister. With none left a person would go back up and look for one (or for a fuse for the sprinklers); the bot is handed one, and it is counted.
+func _at_a_blaze(p, goal: float) -> bool:
+	_spray_gate = maxf(0.0, _spray_gate - dt)
+	var edge := blaze_edge(p.global_position.x, goal)
+	if edge == INF or absf(edge - p.global_position.x) > 26.0:
+		return false
+	_walk(0.0)
+	var slot := -1
+	for i in WorldState.inventory.size():
+		if ItemData.get_item(WorldState.inventory[i].item_id).get("is_extinguisher", false) and not WorldState.inventory[i].is_depleted:
+			slot = i
+	if slot < 0:
+		var can := ItemInstance.new()
+		can.setup("036")
+		can.set_meta("bot_gift", true)
+		WorldState.inventory.append(can)
+		floor_rec["notes"].append("extinguisher handed over at a blaze")
+		_event("BLAZE", "floor %d: a wall of flame and no canister - one was handed to the bot" % WorldState.current_floor)
+		if loot != null:
+			loot.count("extinguisher_liberties")
+		return true
+	if _spray_gate <= 0.0 and not p.is_switching_mode and not p.is_hit:
+		_spray_gate = 1.6
+		p.animated_sprite.flip_h = goal < p.global_position.x
+		p.use_item(slot)
+		if loot != null:
+			loot.count("blaze_jets")
+	return true
+
+
+## The fighter wants the drawn stance and the looter the scavenging one: over a body that is busy with a survivor (they fight for show, for ever) and is neither a threat nor out of the way, the two asked in turn and the
+## bot stood changing stance for twelve minutes (round 57, seed 501). Six changes in eight seconds: walk on for a while.
+var _flips: Array = []
+
+func _note_flip() -> void:
+	_flips = _flips.filter(func(x): return t - x < 8.0)
+	_flips.append(t)
+	if _flips.size() >= 6:
+		_flips.clear()
+		_ignore_threats_until = t + 7.0
+		_event("DITHER", "floor %d: six changes of stance in eight seconds - walking on" % WorldState.current_floor)
+
+
 func _fire_ahead(p, dirx: float) -> bool:
 	for fld in get_tree().get_nodes_in_group("fire_field"):
 		if not is_instance_valid(fld):
@@ -1552,6 +1622,7 @@ func stance_settled(scav: bool) -> bool:
 		return true
 	if not _player().is_switching_mode and not WorldState.loot_open and _stance_gate <= 0.0:
 		_stance_gate = 0.6
+		_note_flip()
 		_player().request_mode_toggle()
 	return false
 

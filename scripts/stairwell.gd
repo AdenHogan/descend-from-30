@@ -300,7 +300,7 @@ func _use_stairs() -> void:
 	# One crossing at a time. A second press (or the touch walk's arrival tick) landing while a fade or pan is already
 	# running used to step `current_floor` down again while `Transition.to_scene` ignored the scene change — the floor
 	# counter jumped a floor ahead of the floor that loaded (a crowbar pry then a stale touch walk skipped floor 27).
-	if Transition.busy or StairPan.panning:
+	if Transition.busy or StairPan.panning or get_tree().paused:      # (paused: the journal or the menu opened on this very frame - the crossing would start under it)
 		return
 	# Tutorial run: no going back UP to Floor 30 (its scripted rooms are a
 	# one-way door — actions have consequences). Pause + refuse.

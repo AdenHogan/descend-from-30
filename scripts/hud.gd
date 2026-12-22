@@ -2003,7 +2003,7 @@ func _create_character_panel() -> void:
 
 
 func open_character_panel() -> void:
-	if character_panel != null:
+	if character_panel != null and not Game.between_places():
 		character_panel.open()
 
 func update_mode_indicator() -> void:

@@ -1,12 +1,13 @@
 # Handoff — read this first in a new session
 
-**One page. REWRITE it at the end of each session (never append — the log is `docs/STATUS_LOG.md`).** Updated 2026-12-22 after round **56**: the top section is new; the rest dates from 2026-12-11 and is still right where it does not mention fire.
+**One page. REWRITE it at the end of each session (never append — the log is `docs/STATUS_LOG.md`).** Updated 2026-12-22 after round **57**: the top section is new; the rest dates from 2026-12-11 and is still right where it does not mention fire.
 
 ## Where things stand
 
 - **NOW: the owner's order is enemies, then hazards, then the NPC overhaul.** Done: the per-kind table and the Servant's fire sense (55a), the fire audit (55b), **the fire rebuild (55d: `docs/FIRE_SUPPRESSION.md`** - a BLAZE is a wall, about three canisters or one fuse at the sprinkler panel, the burn toll, no fire on 27-30, the mist). None of it played by the owner yet.
 - **Next:** flanking (the long way round, and swinging past the player when one side is crowded; `docs/ENEMY_AI_TABLE.md`), fire sense for the other kinds, the Overgrown Servant, then Rot, then enemy tuning. Biome art and boss set pieces wait for Pixel Lab credit.
 - **Branch:** `main` holds everything.
+- **Round 57 (2026-12-22):** the stairwell barricade comes apart piece by piece and its rules were tightened (`docs/STAIR_BARRICADES.md` 2b3); a bug hunt (eight rows in `docs/BUG_LEDGER.md`; the new fuzz tool `tools/monkey`); five "human" bot playthroughs, none past floor 14 (`docs/BOT_RUNS.md`). **Waiting on the owner:** how the pry feels; whether to build tipped / leaning / stacked furniture in ransacked flats on the heap's settle solver (offered, not started); whether survivors' staged fights should ever end. **Full gate not run this round.**
 - **Round 56 (2026-12-22):** loot follows the door a flat had (`docs/ITEMS_SHEET.md` "What a door is worth"; the barricade bonus had never paid out: a bug), the stairwell barricades and the tool rack + bench redrawn, a code sweep. **To judge in play:** whether barricades are worth it now and open flats too thin; the placeholder line at the first barricaded flat (`door.gd`); the heaps' look. **Not done:** the descent bot does not know a blaze is a wall.
 - **Last FULL gate: 2026-12-22, clean** (round 56: 118 suites; one failure found, fixed and re-run with 21 others. Before it, round 55d: 117 suites, run three at a time, each with its own `XDG_DATA_HOME`, about 17 minutes; the art checks beside them in a copy). Next one due the weekend of 2026-12-26.
 - **Waiting on the owner (fire):** how the wall, the toll and the mist feel; whether the sounds are good enough or to be bought / recorded; whether being stuck with no fuse, canister or flat happens too often.

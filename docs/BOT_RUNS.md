@@ -326,3 +326,24 @@ crowbars unchanged. The bot still dies in the corridors of floors 25-29, so its 
 
 ## Rounds 49n and 53e — later sweeps (not summarised here)
 `docs/bot_runs/round49n_sweep.md` (the descent ramp, 108 characters) and `docs/bot_runs/round53e_sweep.md` (**a bug-fix pass**: seeds 101-104, `need` / `safe`, 22 characters, none stuck, none past floor 25; two game bugs found - a loose drop outside the interact arbiter's group, and the last ~10 px of a flat that nothing could bite into - and three kinds of anomaly that were the BOT's own presses losing to the arbiter). Since 53e the bot walks up to the thing it means when `InteractArbiter.beaten(node)` (`bot_run.step_up_if_beaten`), closes its own open pack after 1.5 s, and every `[stall]` report lists the arbiter's members (`interact_members`) - read that line before suspecting the game.
+
+## Round 57 — five playthroughs "as if they were human" (the owner's ask)
+`--human` (config `human` in `bot_sweep.py`): the briefed kit, scavenges while short, leaves breach rooms alone, tears down a flat's boards for what is behind them, finds its own crowbars or uses its hands at a stairwell, and
+sprays a blaze back (a canister is handed over, and counted, if it has none). Seeds 501-505, three characters each, the round-56 loot and the round-57 barricades.
+
+| seed | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| 501 | 22 | 27 | 27 |
+| 502 | 28 | 24 | 23 |
+| 503 | **14** | 28 | 24 |
+| 504 | 21 | 24 | 27 |
+| 505 | 27 | 29 | 27 |
+
+**Deepest floor of each character. None of 15 reached the lobby; the median is 27, the best 14.** In line with the older scavenging sweeps (median 25-28), so round 56's loot has not moved the bot.
+* **What ends a run is still running out of things to fight with.** 9 of the 15 died with no working weapon and no rounds. In 208 flats they took 15 melee weapons between them. The Servant dealt 242 of the 285 hits; about 3 in 10 hits were taken inside flats.
+* **Barricades:** 18 floor visits had a barricaded stairwell, 13 were crossed, and on the other five the character died on that floor. Nobody got stuck on one.
+* **Doors:** 160 of the 208 flats entered were already open, 26 forced, 13 locked, 9 barricaded.
+* **No engine errors, nothing lost in 38 save round trips, no blaze met** (so the new blaze handling was not exercised).
+* **The bot, not the game:** (1) unarmed beside a survivor's staged fight it changed stance for twelve minutes (seed 501; seed 504 was starting to): a guard now walks it on, and both seeds were run again. (2) In seed 505 it waited 40 s at a time in two flats with
+  the dead standing idle near it, pressing nothing; no key was held and nothing touched it, so not a soft lock.
+* **What it is not:** a person sneaks, hides, throws things, picks fights and uses the pack; the bot does almost none of that. Read it as a floor under a careful player, not a forecast. Five seeds are a small sample.

@@ -13,6 +13,7 @@ const MELEE_RANK := {"bat": 100, "sword": 60, "knife": 40}
 
 var bot                                   # the bot_run node (untyped: this file is preloaded by it)
 var only_apts: Array = []                 # debugging: loot only these apartments (--apt=2903,2904)
+var tears_boards: bool = false        # --human: a barricaded flat is worth its boards
 var avoid_breach: bool = false            # --avoid-breach: never go into a breach room (a prudent player's rule)
 var mode: String = "need"                 # need = loot while the kit is short · all = every door on the way
 
@@ -309,7 +310,7 @@ func door_blocker(d) -> String:
 				return "locked, no key, nothing to force it"
 			return ""
 		WorldState.DoorState.BARRICADED_FORCEABLE, WorldState.DoorState.BARRICADED_LOCKED:
-			if mode != "all" and not ("crowbar" in needs()):
+			if mode != "all" and not tears_boards and not ("crowbar" in needs()):
 				return "barricaded"
 			if bm < 0 or dura < 4:
 				return "barricaded, weapon too worn"
@@ -407,6 +408,8 @@ func _next_door(p, scene: Node):
 			done[apt] = "filtered (--apt)"
 			continue
 		var why := door_blocker(d)
+		if why == "" and bot.blaze_edge(p.global_position.x, d.global_position.x) != INF:
+			why = "behind a wall of flame"
 		if why != "":
 			done[apt] = why
 			_retry_at[apt] = bot.t + 8.0

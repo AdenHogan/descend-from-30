@@ -20,6 +20,7 @@ func _ready() -> void:
 	await _dead_at_a_door()
 	await _dying_behind_black()
 	await _saved_in_the_beat()
+	await _no_menu_between_places()
 	await _work_at_a_door()
 	await _leave_in_the_fade()
 	_a_save_is_whole()
@@ -43,6 +44,39 @@ func _floor(f: int):
 		z.queue_free()
 	await get_tree().process_frame
 	return get_tree().get_first_node_in_group("player")
+
+
+## Round 57: a menu opened in the death beat (or behind a fade, or mid-pan) could save half a crossing or leave the death behind.
+func _no_menu_between_places() -> void:
+	print("[no menu between places]")
+	var p = await _floor(20)
+	HUD.show_hud()
+	var esc := InputEventKey.new()
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	for how in ["dead", "fade", "stairs", "balcony"]:
+		p.is_dead = how == "dead"
+		Transition.busy = how == "fade"
+		StairPan.panning = how == "stairs"
+		BalconyPan.panning = how == "balcony"
+		Game._input(esc)
+		check(not PauseMenu.visible and not get_tree().paused, "%s: Esc opens no menu" % how)
+		HUD.open_character_panel()
+		check(not HUD.character_panel.visible, "%s: nor does the journal open" % how)
+		PauseMenu.toggle(false)
+	p.is_dead = false
+	Transition.busy = false
+	StairPan.panning = false
+	HUD.open_character_panel()                              # the journal's key and the stairs' in one frame: the crossing waits under the open book, and the book must still shut
+	StairPan.panning = true
+	Game._input(esc)
+	check(not HUD.character_panel.visible and not get_tree().paused, "a journal already open when a crossing begins still closes")
+	StairPan.panning = false
+	BalconyPan.panning = false
+	Game._input(esc)
+	check(PauseMenu.visible, "and in play it opens as ever")
+	Game._input(esc)
+	check(not PauseMenu.visible and not get_tree().paused, "and closes")
 
 
 func _door(state: int):

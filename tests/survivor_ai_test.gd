@@ -100,6 +100,13 @@ func _test_weapon_in_hand() -> void:
 
 # --- harness -------------------------------------------------------------------------------------
 
+## Everything that decides whether a survivor offers Talk, for a failure message (round 57: these checks failed once in a loaded run and said nothing about why).
+func _why_no_talk(d, p) -> String:
+	var b: Node = InteractArbiter._better_than(d)
+	return "%s; seed %d floor %d, player x %.0f, survivor x %.0f, ready %s, loot open %s, down %s, hidden %s, nearer: %s" % [d.behaviour, WorldState.master_seed, WorldState.current_floor, p.global_position.x,
+		d.global_position.x, d.interact_ready(), WorldState.loot_open, InteractArbiter._player_down(d), InteractArbiter._player_hidden(d), "%s @%.0f" % [b.get_script().resource_path.get_file(), b.global_position.x] if b != null else "nothing"]
+
+
 func _corridor(floor_num: int = 12) -> Node:
 	WorldState.new_game()
 	WorldState.is_first_run = false
@@ -435,7 +442,7 @@ func _test_talk_claim() -> void:
 	p.global_position = Vector2(620.0, 386.0)
 	WorldState.is_scavenge_mode = true
 	await _frames(20)
-	check(d.can_talk() and d._talk_near, "(setup) the defender is offering Talk (%s)" % d.behaviour)
+	check(d.can_talk() and d._talk_near, "(setup) the defender is offering Talk (%s)" % _why_no_talk(d, p))
 	check(WorldState.interact_claimed_by_talk() and TutorialManager.interact_guarded(),
 		"the interact press is CLAIMED: doors, the lift and the lobby door (all ask interact_guarded) stand down")
 	check(not TutorialManager.tutorial_guard_active(), "…without borrowing the tutorial's own guard (the survivor's own press still gets through)")
@@ -452,7 +459,7 @@ func _test_talk_claim() -> void:
 	dn.add_to_group("door_interact")
 	p.global_position = Vector2(620.0, 386.0)
 	await _frames(20)
-	check(d._talk_near, "(setup) with no door about, the defender 20 px away offers Talk")
+	check(d._talk_near, "(setup) with no door about, the defender 20 px away offers Talk (%s)" % _why_no_talk(d, p))
 	dn.player_nearby = true
 	dn.global_position = Vector2(628.0, 386.0)          # the door's own centre 8 px away, the defender 20
 	await _frames(40)

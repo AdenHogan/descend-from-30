@@ -230,7 +230,7 @@ func _judge() -> void:
 	visits[sc.scene_file_path.get_file()] = int(visits.get(sc.scene_file_path.get_file(), 0)) + 1
 	var moving: bool = Transition.busy or StairPan.panning or BalconyPan.panning
 	_long("screen never comes back", Transition.busy, 45.0)
-	_long("pan never ends", StairPan.panning or BalconyPan.panning, 20.0)
+	_long("pan never ends", (StairPan.panning or BalconyPan.panning) and not get_tree().paused, 20.0)
 	_long("paused for ever", get_tree().paused, 40.0)
 	if WorldState.current_floor < 0 or WorldState.current_floor > 30:
 		_bad("floor off the building", str(WorldState.current_floor))

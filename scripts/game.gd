@@ -309,9 +309,21 @@ func _input(event: InputEvent) -> void:
 		get_tree().call_group("loot_ui", "leave")
 		get_viewport().set_input_as_handled()
 		return
+	if is_pause and not PauseMenu.visible and between_places():
+		get_viewport().set_input_as_handled()
+		return
 	if is_pause or PauseMenu.visible:
 		PauseMenu.handle_cancel()
 		get_viewport().set_input_as_handled()
+
+
+## Nobody is anywhere yet: the last beat of a death, a black fade, a pan between two floors or balconies. No menu opens in it - Save and Quit here wrote down half a crossing, or went to the
+## title with the game over still running behind it (it then threw the player back into a hallway), and Quit without saving walked away from the death.
+func between_places() -> bool:
+	if Transition.busy or StairPan.panning or BalconyPan.panning:
+		return true
+	var p = get_tree().get_first_node_in_group("player")
+	return p != null and (p.get("is_dead") == true or p.get("escaping") == true)
 
 
 ## The journal key: opens the book, or closes it if it is already open. Refuses while anything else owns the screen.
@@ -323,7 +335,7 @@ func _toggle_journal() -> void:
 		journal.close()
 		get_viewport().set_input_as_handled()
 		return
-	if PauseMenu.visible or get_tree().paused or WorldState.loot_open:
+	if PauseMenu.visible or get_tree().paused or WorldState.loot_open or between_places():
 		return
 	for m in get_tree().get_nodes_in_group("modal_panel"):
 		if m.visible:
