@@ -610,7 +610,7 @@ func _pry_rules(st, who) -> void:
 	st._tick_pry(SW.PRY_TIME * 0.5)
 	check(is_equal_approx(WorldState.stair_pry_done(15), 0.5) and heap._gone == n / 2, "half the work: half the heap is away (%d of %d)" % [heap._gone, n])
 	var away: int = heap._gone
-	for stop in ["is_hit", "is_attacking", "is_pushing", "is_rolling", "is_listening", "is_switching_mode", "is_exhausted", "is_dead", "is_dying", "is_cutscene"]:
+	for stop in ["is_hit", "is_attacking", "is_pushing", "is_rolling", "is_listening", "is_switching_mode", "is_exhausted", "is_dead", "is_cutscene"]:
 		var was: bool = who.get(stop)
 		who.set(stop, true)
 		st._tick_pry(0.01)

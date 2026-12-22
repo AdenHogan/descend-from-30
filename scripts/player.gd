@@ -315,6 +315,9 @@ func _ready() -> void:
 	health_state = HealthState.values()[WorldState.player_health]
 	is_dying = WorldState.is_dying
 	dying_timer = WorldState.dying_timer
+	if health_state == HealthState.DYING and not is_dying:       # (a save made in the death beat: the last step of health always means dying, or they could neither live nor die)
+		is_dying = true
+		WorldState.is_dying = true
 	HUD.update_portrait(health_state)
 	HUD.update_mode_indicator()
 	HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
@@ -363,7 +366,8 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if is_dying:
-		dying_timer -= delta
+		if not Transition.busy:                                  # (never behind a fade: the player is about to be freed with the scene, and the game over with them)
+			dying_timer -= delta
 		WorldState.dying_timer = dying_timer
 		if dying_timer <= 0:
 			_die()
@@ -1489,8 +1493,15 @@ func approach_door(door_global: Vector2, on_arrive: Callable = Callable()) -> vo
 	_set_pose("")
 	animated_sprite.play("idle")
 	is_cutscene = false
-	if on_arrive.is_valid():
+	if on_arrive.is_valid() and not is_dead:
 		on_arrive.call()
+
+
+## Has something taken the hands or the eyes off a long job (a flat's boards, a forced door, a stairwell's barricade)? One rule for all of them: a blow, death, a swing, a shove, a roll,
+## a change of stance, listening, being winded, the pack, a search, a hiding place, a scene that moves the body.
+func hands_taken() -> bool:
+	return is_dead or escaping or is_cutscene or is_hit or is_attacking or is_pushing or is_rolling or is_switching_mode or is_listening or is_exhausted \
+			or pack_phase != "" or WorldState.loot_open or hide_spot != null
 
 
 ## Hold the player still for a scripted scene (the tutorial neighbour getting up): rooted, facing `face_x`, no walk target, idle.
@@ -2483,6 +2494,8 @@ func _molotov_fire_near(reach: float) -> bool:
 
 
 func use_item(slot_index: int) -> void:
+	if is_dead or escaping:
+		return
 	if slot_index < 0 or slot_index >= WorldState.inventory.size():
 		return
 	var instance = WorldState.get_instance_at(slot_index)

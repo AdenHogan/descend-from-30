@@ -12,6 +12,7 @@ const FADE_IN := 0.24
 var rect: ColorRect = null
 var label: Label = null
 var busy: bool = false
+var revealing: bool = false        # the last part of `to_scene`: the new scene is up and only the black is still lifting
 
 # The big-word card (`end_card`: a heading over one line, centred), in the game's pixel font.
 const TITLE_FONT := preload("res://assets/fonts/PixelOperator8-Bold.ttf")
@@ -334,6 +335,11 @@ func to_scene_shift(path: String, caption: String, hold: float = 1.6) -> void:
 func to_scene(path: String) -> void:
 	# Fade out → swap scene → fade in. Fire-and-forget; a second call while a
 	# transition is running is ignored (prevents double-loads from stacked input).
+	# A DEAD player goes nowhere: Game.game_over is on its way and comes for them here (the old player was freed with it, and the run never ended).
+	if _player_is_dead():
+		return
+	while revealing:                               # asked while the last change is still fading in: held until it is up, never dropped (a flat's way out asks only once)
+		await get_tree().process_frame
 	if busy:
 		return
 	busy = true
@@ -343,9 +349,16 @@ func to_scene(path: String) -> void:
 	# Let the new scene's _ready run (spawn player, HUD, etc.) before revealing.
 	await get_tree().process_frame
 	await get_tree().process_frame
+	revealing = true
 	await _fade(0.0, FADE_IN)
+	revealing = false
 	rect.visible = false
 	busy = false
+
+
+func _player_is_dead() -> bool:
+	var p = get_tree().get_first_node_in_group("player")
+	return p != null and p.get("is_dead") == true
 
 
 func _fade(target_alpha: float, dur: float) -> void:

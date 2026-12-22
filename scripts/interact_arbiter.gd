@@ -103,7 +103,7 @@ static func _player_down(me: Node) -> bool:
 	if tree == null:
 		return false
 	var pl: Node = _player_of(_world(me), tree)
-	return pl != null and "is_exhausted" in pl and bool(pl.is_exhausted)
+	return pl != null and (pl.get("is_exhausted") == true or pl.get("is_dead") == true or pl.get("escaping") == true)      # (the dead used to open doors in the death beat, and the freed player took the game over with them)
 
 
 static func _player_hidden(me: Node) -> bool:

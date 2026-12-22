@@ -525,14 +525,13 @@ func _show_pry() -> void:
 
 ## Why the work must stop now ("" = it goes on). It needs both hands and your whole attention: a blow, a step away, a swing, the pack, a search, the crowbar leaving your hands.
 func _pry_stopped(who) -> String:
-	if who == null or who.is_dead or who.is_dying or who.is_cutscene:
+	if who == null or who.is_dead or who.is_cutscene:
 		return "gone"
 	if not pry_by_hand and not WorldState.has_crowbar():
 		return "I need the crowbar for this."
 	if who.is_hit:
 		return "Knocked off it. What's down stays down."
-	if who.is_attacking or who.is_pushing or who.is_rolling or who.is_switching_mode or who.is_listening or who.is_exhausted or who.pack_phase != "" or WorldState.loot_open \
-			or (_pry_age > PRY_MOVE_GRACE and absf(who.velocity.x) > 1.0):
+	if who.hands_taken() or (_pry_age > PRY_MOVE_GRACE and absf(who.velocity.x) > 1.0):
 		return "It can wait. What's down stays down."
 	return ""
 

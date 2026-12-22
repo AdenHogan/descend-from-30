@@ -30,6 +30,7 @@ func _ready() -> void:
 	_test_the_dead()
 	await _test_built("left")
 	await _test_built("right")
+	_test_a_rest_moves_no_walls()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -275,3 +276,29 @@ func _test_built(side: String) -> void:
 	check(far == 0, "no dead stand past the end of the flat (%d)" % far)
 	room.queue_free()
 	await get_tree().process_frame
+
+
+## Round 57 (found by tools/monkey): a rest / a barricade torn down by hand re-rolls the rooms, and a flat already broken into could come back with two of them - laid out for nobody, and shut again by a save.
+func _test_a_rest_moves_no_walls() -> void:
+	print("[a rest moves no walls]")
+	WorldState.new_game()
+	var spans: Dictionary = {}
+	var breached: Array = []
+	for f in range(2, 25):
+		WorldState.seed_floor_door_states(f)
+		for i in range(1, 6):
+			var apt := "%d0%d" % [f, i]
+			spans[apt] = WorldState.apartment_span(apt)
+			if WorldState.get_door_state(apt) == WorldState.DoorState.BREACHED:
+				breached.append(apt)
+	var short: int = 0
+	var moved: int = 0
+	for k in 6:
+		WorldState.shift_building()
+		for apt in breached:
+			short += 1 if WorldState.apartment_span(apt) < 3 else 0
+		for apt in spans:
+			if WorldState.apartment_span(apt) != spans[apt] and not WorldState.is_balcony_column(int(apt.right(1))):
+				moved += 1
+	check(breached.size() >= 3 and short == 0, "%d flats broken into keep three rooms through six rests (%d did not)" % [breached.size(), short])
+	print("  INFO  %d of %d flats changed size (a balcony column that moved)" % [moved, spans.size() * 6])

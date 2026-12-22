@@ -538,8 +538,7 @@ func _process(delta: float) -> void:
 		# Any other player action interrupts the removal (playtest bug: you
 		# could fight a zombie while the barricade kept tearing itself down).
 		var player = get_tree().get_first_node_in_group("player")
-		if player != null and (player.is_attacking or player.is_pushing
-				or player.is_switching_mode or player.is_listening or player.is_exhausted):
+		if _hands_taken(player) or (removal_tool_instance != null and not (removal_tool_instance in WorldState.inventory)):
 			_pause_barricade_removal()
 			HUD.show_feedback("Barricade removal interrupted.")
 			return
@@ -568,7 +567,7 @@ func _process(delta: float) -> void:
 	if not WorldState.is_scavenge_mode:
 		return
 
-	if Input.is_action_just_pressed("item_context"):
+	if Input.is_action_just_pressed("item_context") and not _hands_taken(get_tree().get_first_node_in_group("player")):
 		match current_state:
 			WorldState.DoorState.SHUT_FORCEABLE:
 				_attempt_force()
@@ -607,7 +606,7 @@ func _on_click(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
 	# to click-to-move and you walk over instead.
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	if not player_nearby or _is_sealed():
+	if not player_nearby or _is_sealed() or _hands_taken(get_tree().get_first_node_in_group("player")):
 		return
 	match current_state:
 		WorldState.DoorState.OPEN, WorldState.DoorState.BREACHED:
@@ -628,9 +627,16 @@ func _on_click(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
 				_attempt_barricade_removal()
 
 
+func _hands_taken(player) -> bool:
+	return player != null and player.has_method("hands_taken") and player.hands_taken()
+
+
 func _enter_apartment() -> void:
 	if WorldState.interaction_handled:
 		return
+	var who = get_tree().get_first_node_in_group("player")
+	if who != null and (who.get("is_dead") == true or who.get("is_cutscene") == true or who.get("escaping") == true):
+		return                                       # (approach_door would refuse, and the latch below would then keep every door on the floor shut)
 	WorldState.interaction_handled = true
 	WorldState.current_apartment_id = apartment_id
 	WorldState.spawn_source = "door"
@@ -737,8 +743,7 @@ func _tick_force(delta: float) -> bool:
 	# Returns true while still forcing. Any other action (or walking away, via
 	# body_exited) cancels — a force is a committed heave, no partial progress.
 	var player = get_tree().get_first_node_in_group("player")
-	if player != null and (player.is_attacking or player.is_pushing
-			or player.is_switching_mode or player.is_listening or player.is_exhausted):
+	if _hands_taken(player) or not (force_instance in WorldState.inventory):
 		_cancel_force()
 		HUD.show_feedback("Forcing interrupted.")
 		return false
@@ -847,7 +852,7 @@ func _winded_text(saved: float, locked: bool) -> String:
 
 
 func _attempt_barricade_removal() -> void:
-	if is_removing_barricade:
+	if is_removing_barricade or _hands_taken(get_tree().get_first_node_in_group("player")):
 		return
 	# Round 54c: the boards cost stamina (a shove's worth bare-handed, half with a tool) and only stamina ABOVE the reserve may pay it.
 	if not can_afford_removal():

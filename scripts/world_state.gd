@@ -3255,7 +3255,7 @@ func get_apartment_layout(apartment_id: String) -> Array:
 
 
 # TWO-ROOM FLATS (owner round 49f: "I like the idea of two room apartments mixed among the three room seeds, so the building has more variety"). About three flats in ten have two rooms
-# instead of three: a pure function of the master seed and the flat's number (never of the run, so a flat is the same size all three runs). Never on Floor 30 (the tutorial's flats are fixed),
+# instead of three: a pure function of the GAME's seed (`fire_seed`: a rest re-rolls `master_seed`, and walls do not move while you sleep) and the flat's number (never of the run, so a flat is the same size all three runs). Never on Floor 30 (the tutorial's flats are fixed),
 # never in a balcony column (a balcony pair stacks down the building and its slot is one of three), and never breached (the breach pack is laid out for a long flat: `_may_breach`).
 const TWO_ROOM_CHANCE := 0.30
 
@@ -3265,7 +3265,9 @@ func _seeded_two_room(apartment_id: String) -> bool:
 		return false
 	if is_balcony_column(_apartment_column(apartment_id)):
 		return false
-	return float(posmod(hash(str(master_seed) + "aptspan" + apartment_id), 10000)) / 10000.0 < TWO_ROOM_CHANCE
+	if int(door_states.get(apartment_id, -1)) == DoorState.BREACHED:
+		return false                       # (a rest re-rolls the rooms and may move the balcony column: a flat already broken into keeps its three)
+	return float(posmod(hash(str(fire_seed()) + "aptspan" + apartment_id), 10000)) / 10000.0 < TWO_ROOM_CHANCE
 
 
 ## Two rooms from the shuffled pool — and a home has somewhere to sleep or sit: when neither a bedroom nor a living room was dealt, the second is one of them.
@@ -5656,6 +5658,8 @@ func gun_cabinet_slot(apartment_id: String) -> int:
 	rng.seed = hash(str(master_seed) + "cabinetfloor" + str(floor_num))
 	if rng.randf() >= CABINET_FLOOR_CHANCE:
 		return -1
+	if candidates.is_empty():
+		return -1                                    # (a flat this floor does not have)
 	return raw if candidates[rng.randi() % candidates.size()] == apartment_id else -1
 
 
@@ -6881,10 +6885,18 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		"upgrade_offers": upgrade_offers,
 	}
 	save_profile()   # keep the slot summary (floor / run) in step with the save
-	var file = FileAccess.open(slot_save_path(), FileAccess.WRITE)
-	if file:
-		file.store_string(JSON.stringify(save_data))
-		file.close()
+	# Written beside the old save and swapped in whole: a crash or a power cut while writing leaves the last good save, never half of one.
+	var part: String = slot_save_path() + ".part"
+	var file = FileAccess.open(part, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify(save_data))
+	var whole: bool = file.get_error() == OK
+	file.close()
+	if not whole:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(part))        # (a full disk)
+		return
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(part), ProjectSettings.globalize_path(slot_save_path()))
 
 
 func load_game() -> String:
