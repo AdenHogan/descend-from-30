@@ -87,6 +87,17 @@ of the stairs, so where and when you cross is a real decision.
    cabinet on its side, trunks, suitcases, a washing machine, boxes, a board or two wedged across. Three heaps (`a` / `b` / `c`), each WIDE (an up stairwell, 85-91 px) and STEPS (a down stairwell, 50 px at
    most so the banister stays clear). Every piece is the furniture library's own sprite, let go until it lies on both sides of its centre of gravity, with a dark seam where it bears down (`Heap.settle`; the owner of the first version: "there is a weightless issue there"); a piece with nothing to lie on fails the generator. `tools/art/stair_barricade.py` (`--check` in the gate) ->
    `assets/corridor/barricade/`; `barricade_prop.gd` picks one from the game's own seed (`fire_seed`, so a rest does not swap the furniture) and the choke, so both ends of a staircase show the same furniture.
+2b3. **Taking it apart (round 57, owner 2026-12-22: "apply physics to each item as a distinct unit… they fall down individually and distinctly… breaking and disappearing"; "ensure our process for barricade
+   removal makes sense and runs clearly").** THE HEAP IS THE PROGRESS BAR. A pill at the steps says what the key does, every time (*Pry it open* / *Tear it down by hand* / *Keep prying*). As the work goes on
+   the pieces are pulled away one at a time - the plank, then from the top down, then what stood behind (`turn` in `pieces.json`) - each a RigidBody2D with its own outline and mass, thrown off the front, breaking on
+   the floor into bits of its own picture that fade. They sit on two physics layers of their own and touch nobody. The last piece holds until the job is done; the player is then held (and cannot be hit) for the
+   ~1 s it takes to come down, and the crossing follows.
+   - **Work is kept:** `WorldState.stair_pry` ("floor:run" -> 0..1; saved; shown from both ends of the staircase). Crowbar and hands share it: half done is half done, at the pace of whatever finishes it.
+   - **What stops it** (`stairwell._pry_stopped`): a blow, walking, a swing or shove, a roll, listening, the pack, a search, being winded, the crowbar leaving the pack, dying. Until round 57 a blow, death
+     and the pack did not, and a crowbar dropped halfway gave a free crossing.
+   - **Paid only on crossing** (`_cross_barricade`): the crowbar, or the hand-pry's shift + rest slot + spent bar, go once the last piece is down. Whoever stops or dies first has paid nothing.
+   - The bill is the finisher's: work begun by crowbar and finished by hand is a hand crossing, and the other way round.
+   - `barricade_fall_test` (all six heaps), `stair_block_test` `_pry_rules`; look: `tools/scene_capture` step `pry:<down|up>[:<seconds left>]`.
 2c. **The banister jump goes over a barricade (owner 2026-12-11, round 54c — "the issue here is the potential for softlock"; no crowbar is added to the maintenance rooms).**
    A DOWN stairwell has a banister beside its steps (round 31e, `stairwell.gd`); until round 54c a barricade refused the jump ("the well's choked
    with the barricade's junk"). Now the pile sits **ON THE STEPS**: on a down stairwell it is one narrow stack, its centre 4 px off the stair trigger toward the wall

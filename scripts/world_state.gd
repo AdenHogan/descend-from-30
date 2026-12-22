@@ -857,6 +857,8 @@ var barricade_progress: Dictionary = {}
 const STAIR_BLOCK_CHANCE := 0.18
 # `str(floor)+":"+str(run)` -> true once its barricade has been pried open (per-run).
 var stair_blocks_cleared: Dictionary = {}
+# "floor:run" -> 0..1, how much of that staircase's barricade has been pulled away (stairwell.gd banks it as the work goes; the heap shows it from both floors). Per run, saved.
+var stair_pry: Dictionary = {}
 
 # --- Cross-floor noise pull ------------------------------------------------
 # Significant noise (gunfire / forcing — NOT running) made close to a stairwell
@@ -1275,6 +1277,7 @@ func new_game() -> void:
 	floor_states_seeded.clear()
 	barricade_progress.clear()
 	stair_blocks_cleared.clear()
+	stair_pry.clear()
 	pending_stair_pulls.clear()
 	barricade_keeper_state.clear()
 	elevator_kit_placed.clear()
@@ -1410,6 +1413,7 @@ func advance_run() -> bool:
 	elevator_kit_placed.clear()
 	bulb_sites.clear()                 # (the plants of the last run: this run's are decided afresh, keyed by the new run)
 	stair_blocks_cleared.clear()
+	stair_pry.clear()
 	pending_stair_pulls.clear()
 	pending_pry_arrival_floor = -1
 	barricade_progress.clear()
@@ -4340,6 +4344,15 @@ func is_stair_block_cleared(floor_num: int) -> bool:
 
 func clear_stair_block(floor_num: int) -> void:
 	stair_blocks_cleared[str(floor_num) + ":" + str(current_run)] = true
+	stair_pry.erase(str(floor_num) + ":" + str(current_run))
+
+
+func stair_pry_done(floor_num: int) -> float:
+	return clampf(float(stair_pry.get(str(floor_num) + ":" + str(current_run), 0.0)), 0.0, 1.0)
+
+
+func bank_stair_pry(floor_num: int, done: float) -> void:
+	stair_pry[str(floor_num) + ":" + str(current_run)] = clampf(done, 0.0, 1.0)
 
 
 func note_cross_floor_pull(pos: Vector2, radius: float) -> void:
@@ -6835,6 +6848,7 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		"flat_stock": flat_stock,
 		"floor_states_seeded": floor_states_seeded,
 		"stair_blocks_cleared": stair_blocks_cleared,
+		"stair_pry": stair_pry,
 		"pending_stair_pulls": pending_stair_pulls,
 		"barricade_keeper_state": barricade_keeper_state,
 		"elevator_kit_placed": elevator_kit_placed,
@@ -6966,6 +6980,7 @@ func load_game() -> String:
 	door_was = data.get("door_was", {})
 	flat_stock = data.get("flat_stock", {})
 	stair_blocks_cleared = data.get("stair_blocks_cleared", {})
+	stair_pry = data.get("stair_pry", {})
 	pending_stair_pulls = data.get("pending_stair_pulls", {})
 	barricade_keeper_state = data.get("barricade_keeper_state", {})
 	elevator_kit_placed = data.get("elevator_kit_placed", {})

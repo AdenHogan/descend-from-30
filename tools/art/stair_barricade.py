@@ -8,8 +8,13 @@ Three heaps x two shapes, in assets/corridor/barricade/: `<a|b|c>_wide.png` (a s
 most, so the banister beside it stays clear - docs/STAIR_BARRICADES.md). The same letter is the same furniture, so the two ends of one staircase agree. scripts/barricade_prop.gd draws them,
 bottom centre on the floor line.
 
+EVERY PIECE IS ALSO ITS OWN OBJECT (owner 2026-12-22: "apply physics to each item as a distinct unit. That way when remove the barricade they fall down individually and distinctly"):
+`<heap>_pieces.png` holds the pieces side by side, unshadowed, and pieces.json where each stands, its outline (convex), what it is made of and whether it stands behind the rest. `<heap>_left.png`
+is the heap with 1, 2, 3... of them gone. barricade_prop.gd draws what still stands from the shaded pictures and lets each piece fall as the work reaches it.
+
 Run:  python3 tools/art/stair_barricade.py [--check]
 """
+import json
 import os
 import sys
 
@@ -21,6 +26,8 @@ FURN = os.path.join(ROOT, 'assets', 'furniture')
 OUT = os.path.join(ROOT, 'assets', 'corridor', 'barricade')
 STEPS_MAX_W = 50
 W, H = 160, 140
+# what a piece is made of (its sound and the bits that fly), by the first word its name contains
+MATERIAL = (('filing_cabinet', 'metal'), ('washer', 'metal'), ('china_cabinet', 'glass'), ('armchair', 'soft'), ('suitcase', 'card'), ('box', 'card'), ('', 'wood'))
 FLOOR = 130
 
 
@@ -75,7 +82,9 @@ def piece(name, turn=0, dark=1.0):
     img = img.crop(img.getbbox())
     if turn:
         img = relight(img)
-    return mul(img, dark) if dark != 1.0 else img
+    img = mul(img, dark) if dark != 1.0 else img
+    img.info['mat'] = next(m for k, m in MATERIAL if k in name)
+    return img
 
 
 def board(length, turn, tone=(150, 108, 68)):
@@ -108,6 +117,7 @@ def board(length, turn, tone=(150, 108, 68)):
 class Heap:
     def __init__(self):
         self.img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        self.pieces = []                               # [{img, x, y, mat, back, plank}] in draw order
         self.hold = Image.new('L', (W, H), 0)          # what can carry a piece: the front row and what lies on it, never the shaded furniture stood behind
 
     def _shadow(self, spr, x, y):
@@ -122,7 +132,8 @@ class Heap:
                             r, g, b, a = px[gx, gy]
                             px[gx, gy] = (int(r * f), int(g * f), int(b * f), a)
 
-    def at(self, spr, x, y, carries=True):
+    def at(self, spr, x, y, carries=True, plank=False):
+        self.pieces.append({'img': spr, 'x': x, 'y': y, 'mat': spr.info.get('mat', 'wood'), 'back': not carries, 'plank': plank, 'touch': []})
         self._shadow(spr, x, y)
         self.img.alpha_composite(spr, (x, y))
         if carries:
@@ -166,18 +177,84 @@ class Heap:
             raise SystemExit('BARRICADE: %s at %d has nothing to lie on' % (name, turn))
         _, spr, x, y, touch, t = best
         self.at(spr, x, y + sink)
+        self.pieces[-1]['touch'] = touch
+        self._press(spr, x, y + sink, touch)
+        return t
+
+    def _press(self, spr, x, y, touch):
+        """The weight of a settled piece: a dark line where it bears down."""
         px, sp = self.img.load(), spr.load()
         for sx in touch:                                                      # the weight: a dark seam where it bears down, and shade just under it
-            foot = max(yy for yy in range(spr.height) if sp[sx, yy][3]) + y + sink
+            foot = max(yy for yy in range(spr.height) if sp[sx, yy][3]) + y
             for dy, f in ((0, 0.45), (1, 0.40), (2, 0.62), (3, 0.80)):
                 gx, gy = x + sx, foot + dy
                 if 0 <= gx < W and gy < FLOOR and px[gx, gy][3]:
                     r, g, b, a = px[gx, gy]
                     px[gx, gy] = (int(r * f), int(g * f), int(b * f), a)
-        return t
 
     def done(self):
+        return self
+
+    def picture(self):
         return self.img.crop(self.img.getbbox())
+
+    def order(self):
+        """The order it is pulled apart in: the plank across the front, then from the top down, then what stood behind."""
+        return sorted(range(len(self.pieces)), key=lambda i: (not self.pieces[i]['plank'], self.pieces[i]['back'], self.pieces[i]['y']))
+
+    def left(self):
+        """The heap with 1, 2, 3... pieces pulled away, side by side, each as wide as the whole: the same pieces laid again without the ones that have gone, so no shadow is left of them."""
+        box, order = self.img.getbbox(), self.order()
+        w = box[2] - box[0]
+        strip = Image.new('RGBA', (w * (len(order) - 1), box[3] - box[1]), (0, 0, 0, 0))
+        for k in range(1, len(order)):
+            h = Heap()
+            for i, q in enumerate(self.pieces):
+                if i not in order[:k]:
+                    h.at(q['img'], q['x'], q['y'], not q['back'], q['plank'])
+                    h._press(q['img'], q['x'], q['y'], q['touch'])
+            strip.paste(h.img.crop(box), ((k - 1) * w, 0))
+        return strip
+
+    def record(self):
+        """(the sheet of separate pieces, their records). `at` = the piece's top-left from the heap's origin: the middle of its foot, on the floor."""
+        l, _, rr, b = self.img.getbbox()
+        ox, oy = l + (rr - l) // 2, b
+        sheet = Image.new('RGBA', (sum(q['img'].width + 1 for q in self.pieces), max(q['img'].height for q in self.pieces)), (0, 0, 0, 0))
+        out, x, order = [], 0, self.order()
+        for i, q in enumerate(self.pieces):
+            sheet.paste(q['img'], (x, 0))
+            out.append({'rect': [x, 0, q['img'].width, q['img'].height], 'at': [q['x'] - ox, q['y'] - oy], 'hull': hull(q['img']), 'mat': q['mat'], 'back': q['back'], 'plank': q['plank'], 'turn': order.index(i)})
+            x += q['img'].width + 1
+        return sheet, out
+
+
+def hull(img):
+    """The convex outline of the opaque pixels in the sprite's own px, 1.5 px inside the edge so pieces that press together do not start overlapped; at most 8 corners."""
+    a = img.getchannel('A').load()
+    pts = []
+    for y in range(img.height):
+        xs = [x for x in range(img.width) if a[x, y]]
+        if xs:
+            pts += [(xs[0], y), (xs[-1] + 1, y), (xs[0], y + 1), (xs[-1] + 1, y + 1)]
+    pts = sorted(set(pts))
+
+    def half(ps):
+        o = []
+        for q in ps:
+            while len(o) > 1 and (o[-1][0] - o[-2][0]) * (q[1] - o[-2][1]) - (o[-1][1] - o[-2][1]) * (q[0] - o[-2][0]) <= 0:
+                o.pop()
+            o.append(q)
+        return o[:-1]
+    h = half(pts) + half(pts[::-1])
+    while len(h) > 8:                                                          # drop the corner that cuts the least off
+        def cost(i):
+            (ax, ay), (bx, by), (cx, cy) = h[i - 1], h[i], h[(i + 1) % len(h)]
+            return abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax))
+        h.pop(min(range(len(h)), key=cost))
+    (x0, x1), (y0, y1) = [(min(q[k] for q in h), max(q[k] for q in h)) for k in (0, 1)]
+    cx, cy, fx, fy = (x0 + x1) / 2, (y0 + y1) / 2, 1 - 3 / (x1 - x0), 1 - 3 / (y1 - y0)       # (scaled, not pushed in corner by corner: that dents it)
+    return [[round(cx + (x - cx) * fx, 2), round(cy + (y - cy) * fy, 2)] for x, y in h]
 
 
 def a_wide():
@@ -187,7 +264,7 @@ def a_wide():
     h.floor(piece('wardrobe_wood_walnut_b3', 90), -4)
     h.settle('armchair_club_brown_l35', -90, -20)
     h.settle('suitcase_blue_stickered', 7, 17)
-    h.at(board(66, 17), W // 2 - 32, FLOOR - 36)
+    h.at(board(66, 17), W // 2 - 32, FLOOR - 36, plank=True)
     return h.done()
 
 
@@ -195,7 +272,7 @@ def a_steps():
     h = Heap()
     h.floor(piece('chest_drawers_dark_b3'), 0)
     h.settle('armchair_club_brown_l35', -90, 0)
-    h.at(board(46, 24), W // 2 - 21, FLOOR - 42)
+    h.at(board(46, 24), W // 2 - 21, FLOOR - 42, plank=True)
     return h.done()
 
 
@@ -207,7 +284,7 @@ def b_wide():
     h.floor(piece('trunk_leather_b3'), 24)
     h.settle('boxes_stack_closed_b3', 0, -22)
     h.settle('suitcase_brown', -5, 22)
-    h.at(board(66, -11, (124, 86, 54)), W // 2 - 34, FLOOR - 24)
+    h.at(board(66, -11, (124, 86, 54)), W // 2 - 34, FLOOR - 24, plank=True)
     return h.done()
 
 
@@ -216,7 +293,7 @@ def b_steps():
     h.floor(piece('trunk_leather_b3'), 0)
     h.settle('filing_cabinet_green_b3', 90, 0)
     h.settle('boxes_stack_closed_b3', 0, -4)
-    h.at(board(46, -26, (124, 86, 54)), W // 2 - 21, FLOOR - 56)
+    h.at(board(46, -26, (124, 86, 54)), W // 2 - 21, FLOOR - 56, plank=True)
     return h.done()
 
 
@@ -227,7 +304,7 @@ def c_wide():
     h.floor(piece('washer_unit_white_b3', 0), 27)
     h.settle('armchair_wing_green_l35', -90, -16)
     h.settle('box_cardboard_flat', 0, 26)
-    h.at(board(62, 13), W // 2 - 34, FLOOR - 30)
+    h.at(board(62, 13), W // 2 - 34, FLOOR - 30, plank=True)
     return h.done()
 
 
@@ -236,7 +313,7 @@ def c_steps():
     h.floor(piece('washer_unit_white_b3'), -6)
     h.floor(piece('suitcase_brown', 90, 0.9), 15)
     h.settle('armchair_wing_green_l35', -90, -4)
-    h.at(board(44, 24), W // 2 - 22, FLOOR - 36)
+    h.at(board(44, 24), W // 2 - 22, FLOOR - 36, plank=True)
     return h.done()
 
 
@@ -245,19 +322,35 @@ SHAPES = {'a_wide': a_wide, 'a_steps': a_steps, 'b_wide': b_wide, 'b_steps': b_s
 
 def main():
     check = '--check' in sys.argv
-    bad = []
+    bad, files, records = [], {}, {}
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SHAPES.items():
-        img = fn()
+        h = fn()
+        img = h.picture()
         if name.endswith('_steps') and img.width > STEPS_MAX_W:
             bad.append('%s is %d px wide, over the %d that keeps the banister clear' % (name, img.width, STEPS_MAX_W))
-        path = os.path.join(OUT, name + '.png')
+        sheet, records[name] = h.record()
+        back = Image.new('RGBA', img.size, (0, 0, 0, 0))                       # the pieces put back where they stood must make the picture's own outline, or the heap jumps as it gives
+        for q in records[name]:
+            x, y, w, ht = q['rect']
+            back.alpha_composite(sheet.crop((x, y, x + w, y + ht)), (q['at'][0] + img.width // 2, q['at'][1] + img.height))
+        if back.getchannel('A').tobytes() != img.getchannel('A').tobytes():
+            bad.append('%s: its pieces do not make its picture' % name)
+        files[name + '.png'], files[name + '_pieces.png'], files[name + '_left.png'] = img, sheet, h.left()
+    text = json.dumps(records, indent=1, sort_keys=True) + '\n'
+    for f, img in files.items():
+        path = os.path.join(OUT, f)
         if check:
             if not os.path.exists(path) or Image.open(path).convert('RGBA').tobytes() != img.tobytes():
                 bad.append('out of date: ' + os.path.relpath(path, ROOT))
         else:
-            img.save(path)
+            Image.frombytes('RGBA', img.size, img.tobytes()).save(path)
             print('wrote', os.path.relpath(path, ROOT), img.size)
+    path = os.path.join(OUT, 'pieces.json')
+    if not check:
+        open(path, 'w', encoding='utf8').write(text)
+    elif not os.path.exists(path) or open(path, encoding='utf8').read() != text:
+        bad.append('out of date: ' + os.path.relpath(path, ROOT))
     for b in bad:
         print('BARRICADE: ' + b)
     if not bad and check:

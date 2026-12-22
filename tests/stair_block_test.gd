@@ -571,9 +571,18 @@ func _crowbar_pry(st) -> void:
 		WorldState.current_floor, str(WorldState.is_stair_blocked(st._choke_floor())), str(WorldState.has_crowbar()), str(st.is_prying)])
 	var seed_before: int = WorldState.master_seed
 	var kit_before: int = WorldState.inventory.size()
+	await _pry_rules(st, who)
+	st._begin_pry(false)
 	st.pry_timer = 0.01
 	st._tick_pry(0.05)
-	check(WorldState.is_stair_block_cleared(15), "the pry opens the stairwell for the run")
+	# the last piece comes down before anyone crosses, and nothing is paid until they do; the player is held, and cannot be hit while held
+	var heap = st._barricade_heap()
+	check(heap != null and heap.is_falling(), "the last of the barricade is seen coming down")
+	check(st._fall_t > 0.5 and st._fall_t < 3.0 and WorldState.current_floor == 15, "...and the crossing waits for it (%.2f s, floor %d)" % [st._fall_t, WorldState.current_floor])
+	check(who.is_cutscene and who.untouchable and not who._begin_hit(), "...with the player held, and nothing able to hit them")
+	check(WorldState.has_crowbar() and WorldState.is_stair_blocked(15), "...and nothing is paid yet")
+	st._tick_fall(9.0)
+	check(WorldState.is_stair_block_cleared(15) and WorldState.stair_pry.is_empty(), "the pry opens the stairwell for the run")
 	check(not WorldState.has_crowbar() and WorldState.inventory.size() == kit_before - 1, "...and spends the crowbar and only the crowbar (%d -> %d items)" % [kit_before, WorldState.inventory.size()])
 	check(WorldState.master_seed == seed_before, "...the building does not shift")
 	check(WorldState.rest_available and not WorldState.rest_forfeit_pending, "...no rest slot goes")
@@ -586,7 +595,66 @@ func _crowbar_pry(st) -> void:
 			got_down = true
 			break
 	check(got_down, "...the player ends up on the floor below (floor %d)" % WorldState.current_floor)
+	var now_who = get_tree().get_first_node_in_group("player")
+	check(now_who != null and not now_who.untouchable and not now_who.is_cutscene, "...in control, and can be hit again")
 	WorldState.dev_hazard_mode = WorldState.DEV_HAZARD_NONE
+
+
+## The work itself (round 57): anything that takes your hands or your eyes off it stops it, what is done stays done (this run, both floors, a save), and a stop costs nothing.
+func _pry_rules(st, who) -> void:
+	print("[prying: what stops it, and what is kept]")
+	var heap = st._barricade_heap()
+	var n: int = heap.records(heap.heap_name()).size()
+	check(heap != null and heap._gone == 0, "(setup) this stairwell has its heap, whole")
+	st._pry_age = 0.0
+	st._tick_pry(SW.PRY_TIME * 0.5)
+	check(is_equal_approx(WorldState.stair_pry_done(15), 0.5) and heap._gone == n / 2, "half the work: half the heap is away (%d of %d)" % [heap._gone, n])
+	var away: int = heap._gone
+	for stop in ["is_hit", "is_attacking", "is_pushing", "is_rolling", "is_listening", "is_switching_mode", "is_exhausted", "is_dead", "is_dying", "is_cutscene"]:
+		var was: bool = who.get(stop)
+		who.set(stop, true)
+		st._tick_pry(0.01)
+		who.set(stop, was)
+		check(not st.is_prying, "%s stops it" % stop)
+		st._begin_pry(false)
+		check(st.is_prying and is_equal_approx(st.pry_timer, SW.PRY_TIME * 0.5), "...and the next go picks up where it was (%.2f s left)" % st.pry_timer)
+	who.pack_phase = "open"
+	st._tick_pry(0.01)
+	who.pack_phase = ""
+	check(not st.is_prying, "opening the pack stops it")
+	st._begin_pry(false)
+	who.velocity.x = 40.0
+	st._tick_pry(0.01)
+	check(st.is_prying, "the end of the walk that brought you there does not")
+	st._pry_age = 1.0
+	who.velocity.x = 40.0
+	st._tick_pry(0.01)
+	check(not st.is_prying, "walking off does")
+	who.velocity.x = 0.0
+	st._begin_pry(false)
+	var kit: Array = WorldState.inventory.duplicate()
+	for i in range(WorldState.inventory.size() - 1, -1, -1):
+		if ItemData.get_item(WorldState.inventory[i].item_id).get("is_crowbar", false):
+			WorldState.inventory.remove_at(i)
+	st._tick_pry(0.01)
+	check(not st.is_prying and WorldState.is_stair_blocked(15), "the crowbar leaving the pack stops it: no free crossing")
+	check(st.wanted_hint() == "" or st.wanted_hint() == SW.HINT_HANDS, "...and the pill offers hands")
+	st._begin_pry(true)
+	check(absf(st.pry_timer - SW.HAND_PRY_TIME * 0.5) < 0.1, "by hand the same half is left, at a hand's pace (%.1f s)" % st.pry_timer)
+	st._cancel_pry("")
+	WorldState.inventory.assign(kit)
+	st.player_nearby = true
+	check(st.wanted_hint() == SW.HINT_PRY, "with a crowbar the pill says pry")
+	check(WorldState.is_stair_blocked(15) and heap._gone == away, "after all that it still stands, with what was pulled away still away")
+	var other = heap.get_script().new()                         # the same staircase's heap, as the floor below shows it
+	other.choke_floor = 15
+	add_child(other)
+	check(other._gone == other.pieces_off(0.5) and other._gone > 0 and not other.is_falling(), "the floor at its other end shows it half down too, at rest")
+	other.free()
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(WorldState.stair_pry))
+	WorldState.stair_pry = saved
+	check(absf(WorldState.stair_pry_done(15) - 0.5) < 0.01, "a save keeps it")
+	await get_tree().process_frame
 
 
 ## OWNER ROUND 45 SOFTLOCK: both crowbars were spent on gun cabinets and the stairwell below was barricaded - no way down. A barricade is never a
@@ -631,6 +699,8 @@ func _hand_pry(st) -> void:
 	st.pry_timer = 0.01
 	var seed_before: int = WorldState.master_seed
 	st._tick_pry(0.05)
+	check(WorldState.master_seed == seed_before and WorldState.rest_available, "by hand too, nothing is paid while the last piece falls")
+	st._tick_fall(9.0)
 	check(WorldState.is_stair_block_cleared(15), "the hand pry clears the stairwell for the run")
 	check(not WorldState.rest_available, "...and spends the rest, like a crowbar crossing")
 	check(WorldState.stamina <= WorldState.get_max_stamina() * WorldState.PRY_EXHAUST_FRACTION + 0.01, "...and leaves you spent")

@@ -827,6 +827,18 @@ func _do(step: String) -> void:
 			if sc != null and sc.has_method(p[1]):
 				sc.call(p[1])
 			await _frames(1)
+		"pry":
+			# pry:<down|up> — stand at this floor's barricaded stairwell and finish the pry (`rec:` after it for the collapse)
+			for st in get_tree().current_scene.get_children():
+				if st.has_method("_barricade_heap") and st.process_mode != Node.PROCESS_MODE_DISABLED and st.direction == p[1] and st._barricade_heap() != null:
+					_player().global_position.x = st.global_position.x
+					await _frames(4)
+					st._begin_pry(false)
+					if p.size() > 2:                    # pry:down:<seconds left>
+						st.pry_timer = float(p[2])
+					HUD.hide_dialogue()
+					return
+			push_warning("scene_capture: no barricade " + p[1])
 		_:
 			push_warning("scene_capture: unknown step " + step)
 

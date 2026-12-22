@@ -142,6 +142,7 @@ const EXIT_FADE_SHARE = 0.55    # … and fading into the corridor's dark over t
 const MELEE_PLANE_TOLERANCE = 48.0
 const KNOCK_PAUSE = 0.5
 var is_cutscene: bool = false
+var untouchable: bool = false          # no blow lands (stairwell.gd, while a pried barricade comes down around a held player)
 # Set when the player commits to leaving the building (lobby door): from here the escape can't be
 # undone by a stray hit or the dying countdown — it would otherwise run BOTH the death flow and the
 # exit flow at once.
@@ -2676,7 +2677,7 @@ func receive_burn(through_roll: bool = false) -> bool:
 
 ## The start every hit shares: false when nothing can land (dead / dying / out the door / god mode), else the reaction.
 func _begin_hit() -> bool:
-	if is_dead or is_dying or escaping:
+	if is_dead or is_dying or escaping or untouchable:
 		return false
 	if is_rolling:
 		return false          # nothing lands on a rolling player (the dive roll's whole point)
