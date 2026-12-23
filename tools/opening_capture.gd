@@ -60,6 +60,7 @@ func _ready() -> void:
 	ext.title_text = "DESCEND FROM 30" if with_title else ""
 	ext.run = run
 	add_child(ext)
+	HUD.visible = false          # (the game's own cold open hides it: here nothing else would, and the pack and the portrait lay over the garden)
 	await get_tree().process_frame
 	if not ext.load_ok:
 		print("exterior failed to build")

@@ -43,6 +43,10 @@ standing one.
 - **A test stub lacks the properties a real node has**: `bool(a.get("is_selected"))` is a SCRIPT ERROR (`Nonexistent 'bool' constructor`) when the property is missing - read it through a typed helper (`LootUI._flag(n, prop)`). Round 54b's first `lamp_test` run died on it.
 - **`assets/logo/` and `docs/logo/` refuse any extra file** (`logo.py --check`); other art that borrows the logo's pipeline gets its own folder and its own audit (`assets/title/` + `title_menu.py --check`, in the gate).
 - **A mutation that edits a PNG does nothing until it is re-imported** - the engine loads the imported copy under `.godot/imported/`, not the source file. Run `godot --headless --import` after writing the mutant and again after restoring it (round 54b's cold-grey mutant; `git status` should still be clean afterwards).
+- **The same goes for a look:** after regenerating art, `godot --headless --import` BEFORE a capture, or the picture you judge is the old one (cost two wrong looks in round 59; `scene_capture` and `opening_capture` do not import).
+- **A thing hung behind an opening is placed foot to foot, never by a rounded centre** (round 59): an opening an odd number of rows high has its centre on a half pixel, and rounding leaves a line of what is behind along the sill.
+- **The light at the lobby's way out is in two places**: painted into the picture (`lobby_exit.py LOOKS[run]['glare']`) and laid over it live (`lobby_exit_fx.gd SPILL_COLOR`). Change both.
+- **An art tool's output can depend on another tool's file** (a balcony's burnt version is baked from the balcony, the lobby's view from the opening): after any redraw run every `--check`, not only that tool's.
 - **A `( ... ) &` subshell inside a `run_in_background` Bash call makes the tool report "completed" at once**; start a long run with `nohup` and wait on a sentinel line in its log (`timeout N bash -c 'until grep -q SENTINEL LOG; do sleep 4; done'`) - never edit the files a mutation run is swapping while it runs.
 
 ## How the owner works on a frame (learned the hard way)
