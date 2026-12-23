@@ -26,6 +26,7 @@ func _ready() -> void:
 	max_hp = maxi(1, int(round(max_hp * 0.55)))   # fragile
 	current_hp = max_hp
 	add_to_group("crawler")
+	corpse_kind = "crawler"      # its own burst skin lies there when you come back, not a Servant's body (round 59)
 	SYNC_CADENCE = false         # the blob's own rate: it humps forward in step with its drawn wave (`_physics_process`)
 
 
@@ -90,6 +91,9 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 			_pounce_t -= dt
 			velocity.x = 0.0
 			animated_sprite.play("Idle")
+			if _pounce_t <= 0.0 and not FireSense.path_clear(self, _pounce_dir, pounce_speed * pounce_time):
+				_end_pounce(true)                    # a fire was lit in its way while it coiled
+				return false
 			if _pounce_t <= 0.0:
 				pounce = "leap"
 				_pounce_t = pounce_time
@@ -113,7 +117,8 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 			return true
 	# not pouncing: start one?
 	if _pounce_cd <= 0.0 and hurt_timer <= 0.0 and distance <= detection \
-			and reach < INF and reach <= pounce_max and reach > _pounce_min():
+			and reach < INF and reach <= pounce_max and reach > _pounce_min() \
+			and FireSense.path_clear(self, signf(player.global_position.x - global_position.x), reach):
 		pounce = "wind"
 		_pounce_t = pounce_wind
 		_pounce_dir = signf(player.global_position.x - global_position.x)

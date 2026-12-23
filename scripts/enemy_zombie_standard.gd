@@ -199,6 +199,7 @@ var _fire_t: float = 0.0
 var _fire_x: float = NAN              # the nearest flame it last felt
 var _fire_dir: float = 0.0            # the way a panicking body runs
 var _panic_t: float = 0.0
+var _fire_swing: bool = false         # it was already swinging when this frame began
 var flank := Flank.new()              # swing round / the long way (scripts/flank.gd); does nothing for a kind without the traits
 var TELL_LIFT := 92.0
 # Thrown-can distraction: overrides chase; the zombie walks to the sound and

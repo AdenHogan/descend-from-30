@@ -120,8 +120,9 @@ func _test_helper() -> void:
 		var is_big: bool = kind == "big"
 		check((made.animation == "Death") == is_big and (made.animation == "Dead_Dead") == not is_big, "%s lies in the right pose (%s)" % [t, made.animation])
 		made.free()
-	check(CorpseSprite.kind_of("big") == "big" and CorpseSprite.kind_of("standard") == "standard" and CorpseSprite.kind_of("flyer") == "flyer" and CorpseSprite.kind_of("crawler") == "standard",
-		"a recorded kill lays a big body, the Seam's mark or a standard one — nothing else")
+	check(CorpseSprite.kind_of("big") == "big" and CorpseSprite.kind_of("standard") == "standard" and CorpseSprite.kind_of("flyer") == "flyer" and CorpseSprite.kind_of("crawler") == "crawler" and CorpseSprite.kind_of("longarm") == "longarm" and CorpseSprite.kind_of("nobody") == "standard",
+		"a recorded kill lays its own kind of body; an unknown one lays a standard")
+	_test_whole()
 	# round 50u: a mark is drawn with the material its living sprite has — the Seam's is UNSHADED (light does not take the night's grade), every other body is lit like the room
 	var fm := CorpseSprite.make("flyer")
 	var sm := CorpseSprite.make("standard")
@@ -147,6 +148,31 @@ func _kill_live(parent: Node, scene: String, at: Vector2, key: String) -> Dictio
 	var info := {"dead": bool(z.is_dead), "rect": _seen(spr), "origin": z.global_position, "scale": spr.get_global_transform().get_scale(), "recorded": WorldState.killed_zombies.has(key)}
 	z.free()
 	return info
+
+
+## A BODY IS WHOLE (round 59; owner 2026-12-23: "what does need fixing is the dead body of enemies. The asset is unfinished"): the Servant's and the Deep's were tipped through the floor and cut off at it, the Bloated's ran off
+## both sides of its cell. Every drawn body stays clear of its cell's sides, rests on the last rows, and holds its share of what stood there alive (measured then: 0.52 and 0.48 cut, 0.99 and 0.77 whole).
+func _test_whole() -> void:
+	for t in {"standard": 0.65, "big": 0.60, "crawler": 0.60, "longarm": 0.35, "overgrown": 0.60}:
+		var made := CorpseSprite.make(t)
+		var body: Image = made.sprite_frames.get_frame_texture(made.animation, made.frame).get_image()
+		var alive: Image = made.sprite_frames.get_frame_texture("Idle", 0).get_image()
+		made.free()
+		var r := body.get_used_rect()
+		check(r.position.x >= 2 and r.end.x <= body.get_width() - 2, "%s: its body is not cut at the sides (%d-%d of %d)" % [t, r.position.x, r.end.x, body.get_width()])
+		check(r.end.y >= body.get_height() - 2, "%s: ...and lies on the floor (%d of %d)" % [t, r.end.y, body.get_height()])
+		var want: float = {"standard": 0.65, "big": 0.60, "crawler": 0.60, "longarm": 0.35, "overgrown": 0.60}[t]
+		var share: float = float(_opaque(body)) / float(_opaque(alive))
+		check(share >= want, "%s: ...and is all there (%.2f of the standing figure, at least %.2f)" % [t, share, want])
+
+
+func _opaque(img: Image) -> int:
+	var n := 0
+	for y in range(img.get_height()):
+		for x in range(img.get_width()):
+			if img.get_pixel(x, y).a > 0.0:
+				n += 1
+	return n
 
 
 func _test_corridor() -> void:

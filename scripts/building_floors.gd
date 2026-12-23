@@ -36,6 +36,7 @@ const ENEMY_SCENES := {
 	"zombie_flyer": preload("res://scenes/enemy_zombie_flyer.tscn"),
 	"zombie_longarm": preload("res://scenes/enemy_zombie_longarm.tscn"),
 	"zombie_spitter": preload("res://scenes/enemy_zombie_spitter.tscn"),
+	"zombie_overgrown": preload("res://scenes/enemy_zombie_overgrown.tscn"),    # a VARIANT of the standard (scripts/enemy_variants.gd): floors 12-6, by something growing
 	"zombie_bulb": preload("res://scenes/enemy_zombie_bulb.tscn"),    # NOT a mix roll: scripts/plant_sites.gd says which floors hold one and where (`_spawn_bulb`)
 }
 # Settled origin Y per type (feet on the 419 floor line — MEASURED, see docs/Y_PLANES.md).
@@ -45,6 +46,7 @@ const ENEMY_SCENES := {
 const PRY_ARRIVAL_CLEAR := 330.0
 const ENEMY_SETTLED_Y := {
 	"zombie_standard": 370.0,
+	"zombie_overgrown": 370.0,
 	"zombie_big": 374.0,
 	"zombie_crawler": 374.0,
 	"zombie_flyer": 374.0,
@@ -1375,6 +1377,7 @@ func _spawn_zombies(floor_num: int, as_scenery: bool) -> void:
 		positions = WorldState.get_zombie_positions(zombie_count, floor_rng, band_min, band_max, 388.0)
 	else:
 		positions = WorldState.get_zombie_positions(zombie_count, floor_rng, 265.0, 1105.0, 388.0)
+	var rooted_at: Array = []
 	for pos in positions:
 		var key = str(floor_num) + ":" + str(snappedf(pos.x, 1.0)) + ":" + str(snappedf(pos.y, 1.0))
 		if WorldState.killed_zombies.has(key):
@@ -1386,13 +1389,17 @@ func _spawn_zombies(floor_num: int, as_scenery: bool) -> void:
 		# Enemy VARIETY (docs/THREE_RUN_ARC.md): the escalation table decides this slot's
 		# TYPE — standard / heavy / crawler / long-arm / spitter — by (floor band × run).
 		# Deterministic per position, so a pan backdrop and its live commit pick the SAME type.
-		var etype: String = WorldState.enemy_type_for(floor_num, key)
+		var etype: String = EnemyVariants.dress(floor_num, key, WorldState.enemy_type_for(floor_num, key))
 		var scene = ENEMY_SCENES.get(etype, zombie_scene)
 		var zombie = scene.instantiate()
 		# Spawn STANDING on the floor line (feet 419, this rig's own measured origin) — never at the
 		# seed's 388 and rely on a physics step to lift it: any paused/first frame showed it 18px
 		# sunk. The KEY keeps the seeded 388 so saved kills/memory still match.
-		zombie.global_position = Vector2(pos.x, ENEMY_SETTLED_Y.get(etype, ZOMBIE_SETTLED_Y))
+		var stand: float = pos.x
+		if etype == "zombie_overgrown":                      # it has taken root by a plant (the KEY keeps the seeded x)
+			stand = EnemyVariants.stand_x(floor_num, pos.x, corridor_base_name(floor_num), CORRIDOR_ART_POS.x, rooted_at)
+			rooted_at.append(stand)
+		zombie.global_position = Vector2(stand, ENEMY_SETTLED_Y.get(etype, ZOMBIE_SETTLED_Y))
 		zombie.spawn_key = key
 		zombie.hp_floor = floor_num          # same HP whether you arrive by stairs or a fade
 		if as_scenery:

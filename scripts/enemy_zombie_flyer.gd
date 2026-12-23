@@ -252,7 +252,8 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 			return true
 	if _in_beam:
 		return false                                             # the light holds it off: it does not start a shriek into a torch
-	if _dive_cd <= 0.0 and distance <= detection and reach < INF and reach <= DIVE_RANGE and reach > _attack_reach() + 4.0 and is_instance_valid(player):
+	if _dive_cd <= 0.0 and distance <= detection and reach < INF and reach <= DIVE_RANGE and reach > _attack_reach() + 4.0 and is_instance_valid(player) \
+			and FireSense.path_clear(self, signf(player.global_position.x - global_position.x), DIVE_RANGE):
 		dive = "scream"
 		_dive_t = SCREAM_TIME
 		_dive_dir = signf(player.global_position.x - global_position.x)

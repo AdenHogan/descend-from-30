@@ -1,12 +1,15 @@
 extends Node
 
 # FIRE INTELLIGENCE (round 55a; owner 2026-12-17; scripts/fire_sense.gd, docs/ENEMY_AI_TABLE.md "fire_sense"). Real corridor, real FireField / MolotovFire:
-#   data     the trait is on the Servant's row and no other; a live creature finds its own row
-#   hold     a Servant sent along the corridor at a fire stops short of it and stays out (a Deep, which has no trait, walks into the same fire: the fixture does not stop creatures, the AI does)
+#   data     the trait is on every kind that can walk and not on the Bulb; a live creature finds its own row
+#   hold     a Servant sent along the corridor at a fire stops short of it and stays out (a Deep with its trait taken off walks into the same fire: the fixture does not stop creatures, the AI does)
+#   kinds    every kind that walks does the same (round 59), and each one set alight runs out of the flames
+#   shove    a body shoved INTO the flames goes into them: the sense never overrides a stagger
+#   tactics  the Bloated does not spring and the Seam does not lunge across a fire; the Pod with a fire behind it stands and spits instead of backing into it
 #   molotov  a splash bursting ahead of a Servant makes it back away, and it does not catch fire
 #   panic    a Servant set alight inside a stretch of flame runs for the NEARER edge of it, quicker than it walks, and never starts a swing at a player right beside it
 # Every number below is a LITERAL written here (not read from the game), so a game that loosens a rule fails.
-# Run: godot --headless res://tests/fire_sense_test.tscn   [-- --only=data,hold,molotov,panic]
+# Run: godot --headless res://tests/fire_sense_test.tscn   [-- --only=data,hold,kinds,shove,tactics,molotov,panic]
 
 var failures: int = 0
 var _only: Array = []
@@ -38,6 +41,12 @@ func _ready() -> void:
 		await _test_data()
 	if _wants("hold"):
 		await _test_hold()
+	if _wants("kinds"):
+		await _test_kinds()
+	if _wants("shove"):
+		await _test_shove()
+	if _wants("tactics"):
+		await _test_tactics()
 	if _wants("molotov"):
 		await _test_molotov()
 	if _wants("panic"):
@@ -116,12 +125,13 @@ func _test_data() -> void:
 	for k in EnemyTraits.kinds():
 		if EnemyTraits.has_trait(k, "fire_sense"):
 			with.append(k)
-	check(with == ["standard"], "only the Servant's row lists fire_sense (%s)" % str(with))
+	check(with == ["standard", "big", "crawler", "crawler_half", "flyer", "longarm", "spitter", "overgrown"], "every kind that walks lists fire_sense, the rooted Bulb does not (%s)" % str(with))
 	var bf = await _floor()
 	var s = await _creature(bf, "standard", 300.0)
 	var d = await _creature(bf, "big", 340.0)
 	check(EnemyTraits.kind_of(s) == "standard" and EnemyTraits.kind_of(d) == "big", "a live creature finds its own row (%s, %s)" % [EnemyTraits.kind_of(s), EnemyTraits.kind_of(d)])
-	check(FireSense.enabled(s) and not FireSense.enabled(d), "fire sense is on for the Servant, off for the Deep")
+	var b = await _creature(bf, "bulb", 700.0)
+	check(FireSense.enabled(s) and FireSense.enabled(d) and not FireSense.enabled(b), "fire sense is on for the Servant and the Deep, off for the Bulb")
 	bf.queue_free()
 	await _frames(3)
 
@@ -134,6 +144,9 @@ func _test_hold() -> void:
 	check(edges.x > 540.0 and edges.x < 640.0 and edges.y > edges.x + 60.0, "the fixture's fire is a stretch about %.0f-%.0f" % [edges.x, edges.y])
 	var s = await _creature(bf, "standard", 330.0)
 	var d = await _creature(bf, "big", 300.0)
+	var row: Dictionary = EnemyTraits._kinds["big"]
+	var kept: Array = row["traits"]
+	row["traits"] = []                          # this one Deep feels nothing (the control)
 	s.alert_to_noise(40.0)                      # no source: it KNOWS where the player is, far to the right, beyond the fire
 	d.alert_to_noise(40.0)
 	var closest_s: float = 1.0e9
@@ -144,7 +157,116 @@ func _test_hold() -> void:
 	check(is_instance_valid(s) and s.global_position.x > 400.0, "the Servant did walk toward it (now at %.0f)" % s.global_position.x)
 	check(closest_s >= 40.0, "...and never came within 40 px of the flames (closest %.1f px)" % closest_s)
 	check(is_instance_valid(s) and not s.on_fire, "...and is not alight")
-	check(is_instance_valid(d) and d.global_position.x > edges.x + 20.0, "the Deep, with no fire sense, walked INTO the same fire (at %.0f; the fire starts %.0f)" % [d.global_position.x, edges.x])
+	row["traits"] = kept
+	check(is_instance_valid(d) and d.global_position.x > edges.x + 20.0, "a Deep with its fire sense taken off walked INTO the same fire (at %.0f; the fire starts %.0f)" % [d.global_position.x, edges.x])
+	bf.queue_free()
+	await _frames(3)
+
+
+const WALKERS := ["big", "crawler", "crawler_half", "flyer", "longarm", "spitter", "overgrown"]
+
+
+func _test_kinds() -> void:
+	print("[kinds: every kind that walks keeps out, and runs when alight]")
+	var bf = await _floor()
+	var ff = await _fire(bf, FIRE_FROM, FIRE_TO)
+	var edges := _burn_edges(ff, 650.0)
+	var zs := {}
+	var x := 300.0
+	for k in WALKERS:
+		zs[k] = await _creature(bf, k, x)
+		x += 22.0
+	var from := {}
+	var near := {}
+	for k in WALKERS:
+		from[k] = zs[k].global_position.x
+		near[k] = 1.0e9
+		zs[k].alert_to_noise(60.0)
+	for i in range(1000):
+		await get_tree().physics_frame
+		for k in WALKERS:
+			if is_instance_valid(zs[k]):
+				near[k] = minf(near[k], edges.x - zs[k].global_position.x)
+	for k in WALKERS:
+		var z = zs[k]
+		check(is_instance_valid(z) and not z.is_dead and z.global_position.x > from[k] + 40.0, "%s walked toward the player (%.0f -> %.0f)" % [k, from[k], z.global_position.x if is_instance_valid(z) else -1.0])
+		check(near[k] >= 30.0 and is_instance_valid(z) and not z.on_fire, "%s kept out of the flames (closest %.0f px, alight %s)" % [k, near[k], str(z.on_fire) if is_instance_valid(z) else "gone"])
+	check(near["spitter"] > near["crawler"] + 10.0, "the Pod keeps more room than the Bloated (%.0f against %.0f)" % [near["spitter"], near["crawler"]])
+	# ...and alight, standing in it: out by the nearer edge
+	for k in WALKERS:
+		var z = zs[k]
+		z.max_hp = 40
+		z.current_hp = 40
+		z.global_position.x = edges.x + 24.0
+		z.on_fire = true
+	await _frames(150)
+	for k in WALKERS:
+		check(is_instance_valid(zs[k]) and zs[k].global_position.x < edges.x, "%s, set down alight in the fire, ran out by the nearer edge (at %.0f, the edge %.0f)" % [k, zs[k].global_position.x, edges.x])
+	bf.queue_free()
+	await _frames(3)
+
+
+func _test_shove() -> void:
+	print("[shove: a body pushed at the fire goes at the fire]")
+	var bf = await _floor()
+	var ff = await _fire(bf, FIRE_FROM, FIRE_TO)
+	var edges := _burn_edges(ff, 650.0)
+	var s = await _creature(bf, "standard", 440.0)
+	s.global_position.x = edges.x - 55.0
+	await _frames(12)
+	check(s.fire_mode == "retreat", "55 px from the flames it is backing off (%s)" % s.fire_mode)
+	var x0: float = s.global_position.x
+	s.receive_push(400.0)                       # away from a player on its left
+	check(str(s.state) in ["hit", "knockdown"], "the shove staggers it (%s)" % s.state)
+	var v0: float = absf(s.velocity.x)
+	s.velocity.x = v0
+	await _frames(20)
+	check(v0 > 50.0 and s.global_position.x > x0 + 15.0, "...and carries it toward the flames, not back (%.0f -> %.0f)" % [x0, s.global_position.x])
+	bf.queue_free()
+	await _frames(3)
+
+
+func _test_tactics() -> void:
+	print("[tactics: no spring or lunge across a fire; the Pod does not back into one]")
+	for lit in [false, true]:
+		var bf = await _floor()
+		if lit:
+			await _fire(bf, 640.0, 660.0)
+		var pl = bf.get_node_or_null("Player")
+		var c = await _creature(bf, "crawler", 520.0)
+		var f = await _creature(bf, "flyer", 500.0)
+		pl.global_position = Vector2(760.0, 386.0)
+		c._pounce_cd = 0.0
+		f._dive_cd = 0.0
+		pl.global_position = Vector2(720.0, 386.0)              # 120 off: inside its spring (130)
+		c.global_position.x = 600.0
+		f.global_position.x = 600.0
+		c.alert_to_noise(30.0)
+		f.alert_to_noise(30.0)
+		var sprang := false
+		var lunged := false
+		for i in range(240):
+			await get_tree().physics_frame
+			sprang = sprang or c.pounce != ""
+			lunged = lunged or f.dive != ""
+		check(sprang != lit, "the Bloated %s across %s" % ["does not spring" if lit else "springs", "a fire" if lit else "clear floor"])
+		check(lunged != lit, "the Seam %s across %s" % ["does not lunge" if lit else "lunges", "a fire" if lit else "clear floor"])
+		bf.queue_free()
+		await _frames(3)
+	var bf = await _floor()
+	await _fire(bf, 500.0, 520.0)
+	var pl = bf.get_node_or_null("Player")
+	var p = await _creature(bf, "spitter", 640.0)
+	p.global_position.x = 640.0
+	pl.global_position = Vector2(700.0, 386.0)
+	var lo := 1.0e9
+	var spat := false
+	for i in range(420):
+		await get_tree().physics_frame
+		lo = minf(lo, p.global_position.x)
+		spat = spat or str(p.state) == "attack"
+	check(lo > 560.0 and not p.on_fire, "the Pod, with the player on it, did not back into the fire behind it (furthest back %.0f)" % lo)
+	check(spat, "...it stood and spat instead")
 	bf.queue_free()
 	await _frames(3)
 

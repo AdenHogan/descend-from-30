@@ -10,7 +10,7 @@ var failures: int = 0
 # kind: [speed, detection_range, attack_range, attack_damage (-1 = the Deep, which hard-codes it), attack_wind (-1 likewise)]
 const WANT := {
 	"standard": [40.0, 100.0, 30.0, 1, 0.8], "big": [25.0, 130.0, 50.0, 2, 1.2], "crawler": [26.0, 130.0, 30.0, 2, 0.8], "crawler_half": [62.0, 150.0, 30.0, 1, 0.5],
-	"flyer": [56.0, 220.0, 34.0, 1, 0.8], "longarm": [24.0, 190.0, 151.0, 1, 1.09], "spitter": [30.0, 320.0, 300.0, 1, 0.8], "bulb": [0.0, 300.0, 200.0, 1, 1.0],
+	"flyer": [56.0, 220.0, 34.0, 1, 0.8], "longarm": [24.0, 190.0, 151.0, 1, 1.09], "spitter": [30.0, 320.0, 300.0, 1, 0.8], "bulb": [0.0, 300.0, 200.0, 1, 1.0], "overgrown": [28.0, 70.0, 30.0, 2, 1.0],
 }
 
 
@@ -33,8 +33,8 @@ func _ready() -> void:
 	for k in EnemyTraits.kinds():
 		if not EnemyTraits.value(k, "traits", []).is_empty():
 			traited.append(k)
-	check(traited == ["standard", "big"], "only the Servant and the Deep carry traits so far (%s)" % str(traited))
-	check(EnemyTraits.value("standard", "traits") == ["fire_sense", "swing_round", "long_way"] and EnemyTraits.value("big", "traits") == ["swing_round"], "the Servant has fire_sense and both flanks, the Deep only swings round")
+	check(not traited.has("bulb") and traited.size() == WANT.size() - 1, "every kind but the rooted Bulb carries a trait (%s)" % str(traited))
+	check(EnemyTraits.value("standard", "traits") == ["fire_sense", "swing_round", "long_way"] and EnemyTraits.value("big", "traits") == ["fire_sense", "swing_round"], "the Servant has fire_sense and both flanks, the Deep fire_sense and the swing round")
 	for kind in WANT:
 		var w: Array = WANT[kind]
 		check(EnemyTraits.has_kind(kind), "%s has a row" % kind)

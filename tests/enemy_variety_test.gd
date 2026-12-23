@@ -127,6 +127,9 @@ func _test_big_settle_y() -> void:
 	print("[big zombie settles on the measured line]")
 	WorldState.new_game()
 	WorldState.current_floor = 12
+	while WorldState.fire_intensity(12) >= 0:                  # a building whose own blaze is on this floor turns the creatures round (every kind minds fire since round 59)
+		WorldState.master_seed += 1
+		WorldState.cast_seed = -1
 	var bf = load("res://scenes/building_floors.tscn").instantiate()
 	bf.setup_floor = 12
 	add_child(bf)
@@ -228,6 +231,9 @@ func _test_new_types_settle() -> void:
 	print("[new types settle on the floor line]")
 	WorldState.new_game()
 	WorldState.current_floor = 12
+	while WorldState.fire_intensity(12) >= 0:                  # a building whose own blaze is on this floor turns the creatures round (every kind minds fire since round 59)
+		WorldState.master_seed += 1
+		WorldState.cast_seed = -1
 	var bf = load("res://scenes/building_floors.tscn").instantiate()
 	bf.setup_floor = 12
 	add_child(bf)
@@ -659,6 +665,9 @@ func _hits_on_still_player(kind: String) -> Dictionary:
 	WorldState.tutorial_completed = true
 	WorldState.god_mode = false
 	WorldState.current_floor = 12
+	while WorldState.fire_intensity(12) >= 0:                  # a building whose own blaze is on this floor turns the creatures round (every kind minds fire since round 59)
+		WorldState.master_seed += 1
+		WorldState.cast_seed = -1
 	WorldState.seed_floor_door_states(12)
 	var bf = load("res://scenes/building_floors.tscn").instantiate()
 	add_child(bf)
@@ -800,6 +809,9 @@ func _corridor() -> Node:
 	WorldState.tutorial_completed = true
 	WorldState.god_mode = false
 	WorldState.current_floor = 12
+	while WorldState.fire_intensity(12) >= 0:                  # a building whose own blaze is on this floor turns the creatures round (every kind minds fire since round 59)
+		WorldState.master_seed += 1
+		WorldState.cast_seed = -1
 	WorldState.seed_floor_door_states(12)
 	var bf = load("res://scenes/building_floors.tscn").instantiate()
 	add_child(bf)
@@ -896,13 +908,21 @@ func _test_burning_big_doubles() -> void:
 	big.global_position = Vector2(640, 374)
 	bf.add_child(big)
 	await get_tree().physics_frame
-	big.on_fire = true
-	big.player = p
-	big.state = "attack"
-	big.state_timer = 0.0
-	p.health_state = 0
-	await get_tree().physics_frame
-	check(int(p.health_state) == 4, "an alight big hits for 4 (got %d)" % int(p.health_state))
+	# (round 59: alight, it runs - it only still swings when it is CORNERED. The blow itself is what this check is about, so its fire sense is off for it; then on, and it lets the swing go.)
+	var row: Dictionary = EnemyTraits._kinds["big"]
+	var kept: Array = row["traits"]
+	for sensed in [false, true]:
+		row["traits"] = kept if sensed else []
+		big.on_fire = true
+		big.player = p
+		big.state = "attack"
+		big.state_timer = 0.0
+		p.health_state = 0
+		await get_tree().physics_frame
+		if sensed:
+			check(int(p.health_state) == 0 and str(big.fire_mode) == "panic", "with room to run it drops the swing and runs (%d, %s)" % [int(p.health_state), big.fire_mode])
+		else:
+			check(int(p.health_state) == 4, "an alight big's blow is 4 (got %d)" % int(p.health_state))
 	p.health_state = 0
 	p.is_dying = false
 	WorldState.is_dying = false

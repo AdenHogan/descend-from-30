@@ -108,7 +108,8 @@ func _ai_override(reach: float, _distance: float, _detection: float) -> bool:
 		away = 1.0
 	# no room behind it: a wall it just hit (rooms), or the corridor's end (x bounds, floors 1-29)
 	var cornered: bool = is_on_wall() or (away < 0.0 and global_position.x < KITE_LEFT_END) \
-		or (away > 0.0 and global_position.x > KITE_RIGHT_END)
+		or (away > 0.0 and global_position.x > KITE_RIGHT_END) \
+		or FireSense.fire_on_side(self, away)
 	if cornered:
 		kiting = false             # no room: stand and spit (the base attack choice follows)
 		return false

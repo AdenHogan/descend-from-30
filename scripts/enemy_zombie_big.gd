@@ -114,6 +114,13 @@ var _look_t: float = 0.0
 var _spread_cd: float = 0.0
 var ai_tell: AiTell = null
 var flank := Flank.new()         # swing round (scripts/flank.gd)
+# Fire intelligence (scripts/fire_sense.gd): the same fields the Servant carries.
+var fire_mode: String = ""
+var _fire_t: float = 0.0
+var _fire_x: float = NAN
+var _fire_dir: float = 0.0
+var _panic_t: float = 0.0
+var _fire_swing: bool = false
 
 # Deep-pitched moans — the big one sounds heavier and carries further.
 const MOAN_STREAMS = [
@@ -488,6 +495,7 @@ func _physics_process(delta: float) -> void:
 		moan_player.pitch_scale = randf_range(0.60, 0.72)
 		moan_player.play()
 	EnemySteps.tick(self, delta, 0.62, EnemySteps.DEFAULT_DB + 4.0)        # heavy: lower + a touch louder than the standards
+	FireSense.before(self, delta)
 
 	match state:
 		"hit":
@@ -577,6 +585,7 @@ func _physics_process(delta: float) -> void:
 				else:
 					prey = null
 	flank.tick(self, delta)
+	FireSense.after(self, delta)
 	move_and_slide()
 	_sync_walk_cadence()
 	ENEMY_PLANE.hold(self)

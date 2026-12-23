@@ -60,6 +60,9 @@ func _corridor(floor_num: int = 12, px: float = PX) -> Node:
 	WorldState.current_run = 1
 	WorldState.current_floor = floor_num
 	WorldState.dev_hazard_mode = 0
+	while WorldState.fire_intensity(floor_num) >= 0:                  # a building whose own blaze is on this floor turns the creatures round (every kind minds fire since round 59)
+		WorldState.master_seed += 1
+		WorldState.cast_seed = -1
 	for n in [floor_num, floor_num + 1]:
 		WorldState.clear_stair_block(n)
 	var bf = load("res://scenes/building_floors.tscn").instantiate()

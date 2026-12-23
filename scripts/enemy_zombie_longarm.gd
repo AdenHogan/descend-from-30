@@ -49,6 +49,7 @@ func _ready() -> void:
 	max_hp += 2                      # a heap of cords: sturdier than a Servant (the Stretched it replaces was +1)
 	current_hp = max_hp
 	add_to_group("longarm")
+	corpse_kind = "longarm"      # its own slack heap lies there when you come back (round 59)
 
 
 func _physics_process(delta: float) -> void:

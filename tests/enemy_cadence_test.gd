@@ -19,7 +19,7 @@ func _ready() -> void:
 	print("=== enemy cadence test ===")
 	var host := Node2D.new()
 	add_child(host)
-	for kind in ["standard", "big", "longarm", "spitter", "crawler", "flyer"]:
+	for kind in ["standard", "big", "longarm", "spitter", "crawler", "flyer", "overgrown"]:
 		var z = load("res://scenes/enemy_zombie_%s.tscn" % kind).instantiate()
 		z.hp_floor = 5
 		host.add_child(z)

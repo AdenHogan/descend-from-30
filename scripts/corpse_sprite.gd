@@ -17,6 +17,9 @@ const EnemyFeet := preload("res://scripts/enemy_feet.gd")
 const SCENES := {
 	"standard": "res://scenes/enemy_zombie_standard.tscn",
 	"big": "res://scenes/enemy_zombie_big.tscn",
+	"crawler": "res://scenes/enemy_zombie_crawler.tscn",         # round 59: the Bloated's empty skin and the Chimera's slack heap are drawn bodies now, so they lie as themselves (they used to come back as a Servant's)
+	"longarm": "res://scenes/enemy_zombie_longarm.tscn",
+	"overgrown": "res://scenes/enemy_zombie_overgrown.tscn",     # round 59: the Servant the plants have taken lies in its leaves
 	"flyer": "res://scenes/enemy_zombie_flyer.tscn",     # round 50u: the Seam leaves its own mark (a scorch and a hairline of light), not a husk
 	"spitter": "res://scenes/enemy_zombie_spitter.tscn",     # round 51d: the Pod leaves its dry husk (the end of its shrivel), not a person
 	"bulb": "res://scenes/enemy_zombie_bulb.tscn",           # round 51e: the Bulb leaves its dry husk too (and it blocks nothing: the body is a floor decal)
@@ -25,7 +28,7 @@ const SCENES := {
 static var _kinds: Dictionary = {}     # a SCENES key -> {"frames": SpriteFrames, "scale": Vector2, "feet": float, "material": Material (null for a body drawn lit like any other)}
 
 
-## The body a recorded kill's `type` lays: its own scene's kind where it has one ("big", "flyer", "spitter", "bulb"); every other creature that extends the standard one is recorded, and lies, "standard".
+## The body a recorded kill's `type` lays: its own scene's kind where it has one (every kind has, since round 59; a Bloated's half is keyless and never recorded); an unknown type lies "standard".
 static func kind_of(type: String) -> String:
 	return type if SCENES.has(type) else "standard"
 
