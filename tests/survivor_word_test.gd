@@ -355,6 +355,28 @@ func _test_lay() -> void:
 		await get_tree().process_frame
 	check(short.is_empty(), "14 flats: every promised thing is in a spot you can search (%s)" % str(short))
 	check(rests.is_empty(), "...and still after a rest has dealt them again (%s)" % str(rests))
+	# a flat with a gun cabinet: it lays its own gun over whatever is in it, so nothing promised goes there
+	var cab := 0
+	var lost: Array = []
+	for s in 60:
+		_game(700 + s)
+		for f in range(2, 27):
+			for i in range(1, 6):
+				var a := str(f * 100 + i)
+				if cab < 5 and WorldState.gun_cabinet_state(a) != "none" and WorldState.fire_intensity(f) < 0:
+					cab += 1
+					SurvivorWord.spots()[a] = {"kind": "spot", "items": ["035", "036", "020", "019", "018", "007"], "nodes": {}, "found": [], "run": 1, "from": f}
+					var rc = await _room(a)
+					var has := _holds(rc, a)
+					var rec_c: Dictionary = SurvivorWord.spots()[a]
+					for k in rec_c["nodes"]:
+						if int(has.get(rec_c["items"][int(k)], 0)) < 1:
+							lost.append([a, rec_c["items"][int(k)], rec_c["nodes"][k]])
+					if WorldState.GUN_CABINET_ANCHOR in rec_c["nodes"].values() or rec_c["nodes"].is_empty():
+						lost.append([a, rec_c["nodes"]])
+					rc.free()
+					await get_tree().process_frame
+	check(cab == 5 and lost.is_empty(), "five flats with a gun cabinet: nothing promised is put in it (%d, %s)" % [cab, str(lost)])
 	# found is found
 	_game(320)
 	WorldState.survivor_rule = true

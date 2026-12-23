@@ -1890,7 +1890,8 @@ func _after_modules_ready() -> void:
 						gear_held += 1
 				if passed_spawn_roll and not already_searched:
 					WorldState.set_anchor_item(apartment_id, anchor.name, item_id)
-				stock_nodes.append({"anchor": anchor.name, "node": anchor, "gear": valid_items.filter(func(i): return WorldState.is_gear_item(i)), "searched": already_searched})
+				if str(anchor.name) != WorldState.GUN_CABINET_ANCHOR:              # (the cabinet is locked and lays its own gun after this: a guaranteed piece put there was lost)
+					stock_nodes.append({"anchor": anchor.name, "node": anchor, "gear": valid_items.filter(func(i): return WorldState.is_gear_item(i)), "searched": already_searched})
 
 	if not tutorial_apartment:
 		_stock_barricaded_flat(stock_nodes, gear_held)

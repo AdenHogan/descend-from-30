@@ -57,6 +57,9 @@ func _floor() -> Node:
 	WorldState.current_floor = 12
 	WorldState.current_run = 2
 	WorldState.god_mode = true
+	while WorldState.fire_intensity(12) >= 0:                  # the building's own blaze on this floor put a creature between two fires (1 building in 7)
+		WorldState.master_seed += 1
+		WorldState.cast_seed = -1
 	var bf = load("res://scenes/building_floors.tscn").instantiate()
 	bf.setup_floor = 12
 	add_child(bf)
