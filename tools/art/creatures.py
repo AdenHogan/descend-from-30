@@ -21,6 +21,7 @@ Nothing here names or explains what they are (CLAUDE.md "Context" 4): they are b
 import math
 import random
 import sys
+from contextlib import contextmanager
 
 import people as P
 import creatures_hd as HD
@@ -48,12 +49,62 @@ def one(col):
 def blob(c, cx, cy, rx, ry, t, wet=True, keep=None):
     """A wet, round mass in FOUR hard bands — deep core shadow, shadow, flesh, a lit crescent — and, if it is wet, a white glint where the light
     hits. Hard edges between the bands (it is a cartoon), but enough of them that the thing has weight."""
+    if TURN is not None:
+        return _blob_turned(c, cx, cy, rx, ry, t, wet)
     cx, cy, rx, ry = cx * K, cy * K, max(0.6, rx * K), max(0.6, ry * K)
     for y in range(int(cy - ry - 1), int(cy + ry + 2)):
         for x in range(int(cx - rx - 1), int(cx + rx + 2)):
             nx, ny = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
             if nx * nx + ny * ny > 1.0 or (keep is not None and not keep(x / K, y / K)):
                 continue
+            lit = 0.62 * nx - 0.72 * ny
+            k = 'dd' if lit < -0.78 else ('d' if lit < -0.28 else ('l' if lit > 0.52 else 'm'))
+            if wet and (nx - 0.38) ** 2 + (ny + 0.48) ** 2 < 0.035 and rx > 2.5:
+                k = 'll'
+            c.raw(x, y, t[k])
+
+
+# A BODY GETTING UP (round 59): while TURN = (degrees, where the hip is), everything `blob`, `teeth`, `P.limb` (see `turned`) are asked to draw is swung about the standing drawing's hip and set down
+# with that hip there: the whole trunk, mouth, teeth, arms, in the SAME drawing, lit where it is now (not the finished picture rotated, which shears the pixels and turns the light with it).
+TURN = None
+HIP = (22.0, 40.0)                                          # the hip in the standing drawing (`husk`)
+
+
+def _tp(x, y):
+    """A point of the standing drawing, where the turn puts it."""
+    if TURN is None:
+        return (x, y)
+    a, (hx, hy) = math.radians(TURN[0]), TURN[1]
+    dx, dy = x - HIP[0], y - HIP[1]
+    return (hx + dx * math.cos(a) - dy * math.sin(a), hy + dx * math.sin(a) + dy * math.cos(a))
+
+
+@contextmanager
+def turned(deg, hip):
+    global TURN
+    straight = P.limb
+    TURN = (deg, hip)
+    P.limb = lambda c, a, b, w, t, near=True: straight(c, _tp(*a), _tp(*b), w, t, near=near)
+    try:
+        yield
+    finally:
+        TURN = None
+        P.limb = straight
+
+
+def _blob_turned(c, cx, cy, rx, ry, t, wet):
+    cx, cy = _tp(cx, cy)
+    a = math.radians(TURN[0])
+    ca, sa = math.cos(a), math.sin(a)
+    cx, cy, rx, ry = cx * K, cy * K, max(0.6, rx * K), max(0.6, ry * K)
+    r = max(rx, ry)
+    for y in range(int(cy - r - 1), int(cy + r + 2)):
+        for x in range(int(cx - r - 1), int(cx + r + 2)):
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            nx, ny = (dx * ca + dy * sa) / rx, (-dx * sa + dy * ca) / ry
+            if nx * nx + ny * ny > 1.0:
+                continue
+            nx, ny = nx * ca - ny * sa, nx * sa + ny * ca            # which way this pixel's skin faces NOW
             lit = 0.62 * nx - 0.72 * ny
             k = 'dd' if lit < -0.78 else ('d' if lit < -0.28 else ('l' if lit > 0.52 else 'm'))
             if wet and (nx - 0.38) ** 2 + (ny + 0.48) ** 2 < 0.035 and rx > 2.5:
@@ -85,6 +136,7 @@ def step(q, home, stride, lift):
 def teeth(c, pts, col=(255, 246, 214, 255)):
     """Each tooth a clean 2 x 2 block: big enough to read as a tooth, not a speck."""
     for (x, y) in pts:
+        x, y = _tp(x, y)
         for dx in (0, 1):
             for dy in (0, 1):
                 c.raw(int(x * K) + dx, int(y * K) + dy, col)
@@ -175,6 +227,9 @@ FUNGUS = ('c08a48', '7e4e2a', '3a2216', 'ecc684')
 
 def leaf(c, x, y, ang, ln, w, t):
     """One leaf from its stalk at (x, y): a lit half, a shaded half, a dark midrib. `ang` in degrees, 0 = to the right, 90 = up."""
+    if TURN is not None:
+        x, y = _tp(x, y)
+        ang -= TURN[0]
     a = math.radians(ang)
     dx, dy = math.cos(a), -math.sin(a)
     n = max(4, int(ln * K * 1.5))
@@ -221,6 +276,8 @@ def _grown_front(c, bob, pulse):
         for i, p in enumerate(pts):
             leaf(c, p[0], p[1] + bob, (70, 130, 40, 110, 20)[i % 5] + 4.0 * pulse, 3.4, 2.6, la if i % 2 else lb)
     for x, y in ((19.6, 17.4), (14.4, 18.8), (22.8, 18.4)):                 # three small pale flowers in the moss
+        x, y = _tp(x, y + bob)
+        y -= bob
         for dx, dy in ((-0.7, 0), (0.7, 0), (0, -0.7), (0, 0.7)):
             c.raw(int((x + dx) * K), int((y + dy + bob) * K), (226, 214, 190, 255))
         c.raw(int(x * K), int((y + bob) * K), (206, 150, 52, 255))
@@ -259,22 +316,11 @@ def overgrown(c, ph, pulse, walking, fr):
         GROWN = False
 
 
-def husk(c, ph, pulse, walking, fr):
-    # (owner 2026-11-29: "the basic enemy looks like Mr Blobby... scarier, perhaps remove the eyes, more horrific": it was candy pink with yellow spots and big yellow eyes. Now: grey, bruised, dead flesh,
-    # dark necrotic growths where the bright sacs were, NO eyes, a dark mouth with bone-yellow teeth, veins across the trunk.)
+def _husk_trunk(c, bob, pulse, sway, ph, walking, fr, gap=None, tongue=True):
+    """Everything between its legs and its near arm: the sacs, the trunk, the stump, the veins, the mouth. The standing body and the one getting up off the floor (`husk_rise`) are this one drawing."""
     flesh = pal('76666c', '4c3a4a', '241826', 'a09088')
-    far = pal('5c4654', '3a2a3c', '1c1424', '7c6a6c')
     sac = pal('6a5468', '3c2c46', '1c1426', '9c8498')
-    q = ph if walking else 0.25
-    bob = 1.0 if (walking and (ph % 0.5) < 0.12) else 0.4 * pulse
     sq = 0.5 * pulse                                                                  # it swells and sinks as it breathes
-    f_far, f_near = step(q + 0.5, 24.0, 9.0 if walking else 0.0, 3.0), step(q, 19.0, 9.0 if walking else 0.0, 3.0)
-    hy = 40.0 + bob
-    leg(c, (23.5, hy), (f_far[0], f_far[1] - 1), 3.2, 4.6, 3.4, far, near=False)
-    sway = 2.4 * math.sin(2 * math.pi * ph) if walking else 1.2 * pulse
-    P.limb(c, (25.0, 24.0 + bob), (31.0 + sway, 31.0 + bob), 3.2, far, near=False)
-    P.limb(c, (31.0 + sway, 31.0 + bob), (35.0 + sway, 37.0 + bob), 1.8, one('2a0a22'), near=False)
-    P.limb(c, (35.0 + sway, 37.0 + bob), (33.6 + sway, 40.0 + bob), 1.3, one('2a0a22'), near=False)
     # the sacs on its back: each fills as the other empties, tight and shining (the Overgrown: a bush where they were)
     if GROWN:
         _grown_back(c, bob, pulse, sway)
@@ -287,13 +333,15 @@ def husk(c, ph, pulse, walking, fr):
     blob(c, 22.5, 21.6 + bob, 6.8 + sq * 0.5, 5.4, flesh)
     blob(c, 17.0, 20.2 + bob, 3.4, 2.8, flesh, wet=False)                              # the stump
     blob(c, 17.0, 19.0 + bob, 2.2, 1.2, one('5a0a1a'), wet=False)
-    c.raw(int(17.0 * K), int((18.6 + bob) * K), (176, 44, 60, 255))
+    gx, gy = _tp(17.0, 18.6 + bob)
+    c.raw(int(gx * K), int(gy * K), (176, 44, 60, 255))
     # veins, dark and thick enough to be shapes, running over the shoulder and down the back of the trunk
     veins(c, [(21.0, 20.6 + bob), (19.4, 25.0 + bob), (20.8, 29.0 + bob), (18.6, 34.0 + bob), (19.6, 39.0 + bob)], '3a1626')
     veins(c, [(24.6, 21.4 + bob), (23.0, 24.6 + bob), (24.2, 27.4 + bob)], '4a1c30')
     veins(c, [(16.4, 29.0 + bob), (14.6, 33.0 + bob)], '3a1626')
     # the mouth: it runs from the collar to the belly and it never quite shuts. Wide on the breath, strings across it, a tongue that comes out
-    gap = 2.4 + 1.5 * (0.5 + 0.5 * pulse)
+    if gap is None:
+        gap = 2.4 + 1.5 * (0.5 + 0.5 * pulse)
     blob(c, 25.4, 31.0 + bob, gap + 0.8, 8.2, one('6a3040'), wet=False)                # the lips: dead, split
     blob(c, 25.4, 31.0 + bob, gap, 7.6, one('14040e'), wet=False)
     blob(c, 25.6, 32.0 + bob, gap * 0.55, 5.4, pal('7a1428', '4a0a1c', '22040e', 'b02c40'), wet=False)
@@ -301,12 +349,29 @@ def husk(c, ph, pulse, walking, fr):
     # teeth that are not a row: uneven in height and gap, some missing, one long
     teeth(c, [(25.4 - gap + 0.2 + 0.4 * ((i * 5) % 3 - 1), y + bob) for i, y in enumerate((24.6, 26.4, 29.0, 30.8, 33.6, 36.2)) if i != 3] + [(25.4 + gap - 0.8, y + bob) for i, y in enumerate((25.4, 28.0, 29.8, 32.6, 35.4)) if i != 1], BONE)
     teeth(c, [(25.4 + gap - 1.8, 33.6 + bob)], BONE)
-    if pulse > 0.2 or walking:                                                         # the tongue
+    if (pulse > 0.2 or walking) and tongue:                                            # the tongue
         tl = 5.0 + 3.0 * max(0.0, pulse)
         tx = 26.0 + tl * 0.8
         ty = 31.0 + bob + 2.0 * math.sin(2 * math.pi * (ph * 2 if walking else fr / 6.0))
         P.limb(c, (25.6, 31.4 + bob), (tx, ty), 1.9, pal('7a2a3c', '4a1426', '22060e', 'a8505c'))
         P.limb(c, (tx, ty), (tx + 2.4, ty + 1.8), 1.1, one('8a3a4a'))
+
+
+def husk(c, ph, pulse, walking, fr):
+    # (owner 2026-11-29: "the basic enemy looks like Mr Blobby... scarier, perhaps remove the eyes, more horrific": it was candy pink with yellow spots and big yellow eyes. Now: grey, bruised, dead flesh,
+    # dark necrotic growths where the bright sacs were, NO eyes, a dark mouth with bone-yellow teeth, veins across the trunk.)
+    flesh = pal('76666c', '4c3a4a', '241826', 'a09088')
+    far = pal('5c4654', '3a2a3c', '1c1424', '7c6a6c')
+    q = ph if walking else 0.25
+    bob = 1.0 if (walking and (ph % 0.5) < 0.12) else 0.4 * pulse
+    f_far, f_near = step(q + 0.5, 24.0, 9.0 if walking else 0.0, 3.0), step(q, 19.0, 9.0 if walking else 0.0, 3.0)
+    hy = 40.0 + bob
+    leg(c, (23.5, hy), (f_far[0], f_far[1] - 1), 3.2, 4.6, 3.4, far, near=False)
+    sway = 2.4 * math.sin(2 * math.pi * ph) if walking else 1.2 * pulse
+    P.limb(c, (25.0, 24.0 + bob), (31.0 + sway, 31.0 + bob), 3.2, far, near=False)
+    P.limb(c, (31.0 + sway, 31.0 + bob), (35.0 + sway, 37.0 + bob), 1.8, one('2a0a22'), near=False)
+    P.limb(c, (35.0 + sway, 37.0 + bob), (33.6 + sway, 40.0 + bob), 1.3, one('2a0a22'), near=False)
+    _husk_trunk(c, bob, pulse, sway, ph, walking, fr)
     # (no eyes: it does not look at anything)
     drip(c, 25.4, 38.6 + bob, (fr / 6.0 if not walking else ph * 2), P.rgb('a0243a'), (214, 170, 160, 255))
     leg(c, (18.5, hy), (f_near[0], f_near[1] - 1), 3.6, 5.0, 3.8, flesh)
@@ -889,7 +954,6 @@ def frames(name, kind, glow=True):
 # ============================================================================================================================================
 import json
 import os
-from contextlib import contextmanager
 
 from PIL import Image, ImageDraw
 
@@ -902,6 +966,15 @@ GOO = {'standard': ('b02840', '6a1028', '2a0612'), 'crawler': ('a83a4c', '5a1a28
 GOO['overgrown'] = ('5a4a28', '34301a', '14160c')     # sap and rot, not blood
 GOO['crawler_half'] = GOO['crawler']                  # the same flesh, the same puddle
 ANIMS = (('Idle', 6, 6.0, True), ('Walk', 12, 9.0, True), ('Attack', 10, 12.0, True), ('Hit', 4, 8.0, True), ('Death', 12, 10.0, False), ('Dead_Dead', 1, 1.0, True))
+RISE_FRAMES = 18                                      # the getting up itself; the strip has three before it: lying, and two twitches
+RISE = ('Rise', 3 + RISE_FRAMES, 12.0, False)          # ...and, for the kinds that can be found lying on a flat's floor, the strip that gets them up (`husk_rise`)
+RISES = ('standard', 'overgrown')
+
+
+def anims_of(name):
+    return ANIMS + ((RISE,) if name in RISES else ())
+
+
 # PER-KIND FEEL (a kind only appears here if its drawing needs something the shared transforms below do not give it; every other kind takes the defaults, bit for bit):
 CANVAS_W = {'overgrown': 54, 'longarm': 200, 'spitter': 100, 'bulb': 132, 'flyer': SM.CANVAS_W}                           # design columns of the drawn canvas where the shipped 46 are too narrow (the Chimera's lashes reach 174 px right of its heap: 200 columns x 1.4)
 CANVAS_H = {'longarm': 82, 'spitter': 64, 'bulb': 80, 'flyer': SM.CANVAS_H}                            # ...and design rows where the shipped 58 are too few (the Chimera's cable arches 70 px up; the feet stay on the bottom row)
@@ -1254,6 +1327,110 @@ def chimera_dead(c, X):
     blob(c, x(2), G - 5.8, 1.5, 0.9, one('5a4038'), wet=False)
 
 
+# GETTING UP (round 59, owner: "what does need fixing is the dead body of enemies. The asset is unfinished"). A body on a flat's floor that turns out not to be dead (scripts/enemy_zombie_standard.gd
+# `start_riser`: the tutorial's neighbour, and one now and then after that) was the standing picture turned on its side and squashed to half its width, which is the first of them every new player saw. It
+# is drawn now: the same trunk (`_husk_trunk`) swung about its hip, legs and arms posed. Frame 0 lies there, 1 and 2 are its twitches, then it sits up all of a piece, draws its feet in, pushes itself
+# up bent double, and its knees go back the wrong way under it. Each key: when (0..1), the trunk's turn, the hip (px ahead of where it will stand, px off the floor), near foot and how far its knee is
+# out of line (- up / forward, + back), far foot and knee, near arm (upper, fore, hook, tip: degrees from hanging straight down, + forward), far arm, the mouth.
+RISE_KEYS = (
+    (0.00, -90.0, (-11.0, 8.6), (7.0, 1.0), -0.6, (1.6, 1.0), -5.0, (76.0, 86.0, 98.0, 62.0), (96.0, 66.0, 20.0), 1.1),
+    (0.14, -84.0, (-11.0, 8.4), (7.0, 1.0), -0.8, (1.6, 1.0), -5.2, (70.0, 86.0, 98.0, 62.0), (92.0, 62.0, 16.0), 1.8),
+    (0.36, -12.0, (-11.0, 6.2), (6.6, 1.0), -1.2, (2.0, 1.0), -6.0, (12.0, 26.0, 44.0, -30.0), (36.0, 30.0, -20.0), 4.0),
+    (0.56, 16.0, (-11.6, 6.6), (-3.0, 1.0), -7.6, (2.0, 1.0), -7.6, (34.0, 16.0, 34.0, -30.0), (46.0, 26.0, -20.0), 3.2),
+    (0.76, 38.0, (-6.0, 12.0), (-3.0, 1.0), -5.6, (2.0, 1.0), -6.0, (6.0, 10.0, 30.0, -30.0), (18.0, 14.0, -22.0), 2.5),
+    (0.90, 9.0, (-0.8, 18.2), (-3.0, 1.0), 0.0, (2.0, 1.0), 0.0, (18.0, 26.0, 46.0, -34.0), (40.0, 33.0, -24.0), 3.6),
+    (1.00, 0.0, (0.0, 17.0), (-3.0, 1.0), 3.6, (2.0, 1.0), 3.2, (18.4, 32.0, 48.6, -33.7), (40.6, 33.7, -25.0), 3.15),
+)
+
+
+def _flat_key(k):
+    return [k[1], *k[2], *k[3], k[4], *k[5], k[6], *k[7], *k[8], k[9]]
+
+
+def _rise_pose(u):
+    """The pose at u (0 lying .. 1 stood up): a smooth curve through the keys."""
+    ks = RISE_KEYS
+    i = max(0, min(len(ks) - 2, sum(1 for k in ks if k[0] <= u) - 1))
+    t0, t1 = ks[i][0], ks[i + 1][0]
+    f = max(0.0, min(1.0, (u - t0) / (t1 - t0)))
+    p1, p2 = _flat_key(ks[i]), _flat_key(ks[i + 1])
+    p0 = _flat_key(ks[i - 1]) if i > 0 else p1
+    p3 = _flat_key(ks[i + 2]) if i + 2 < len(ks) else p2
+    s0 = (t1 - t0) / (t1 - ks[i - 1][0]) if i > 0 else 0.0
+    s1 = (t1 - t0) / (ks[i + 2][0] - t0) if i + 2 < len(ks) else 0.0
+    h00, h10, h01, h11 = 2 * f ** 3 - 3 * f * f + 1, f ** 3 - 2 * f * f + f, -2 * f ** 3 + 3 * f * f, f ** 3 - f * f
+    return [h00 * b + h10 * (c - a) * s0 + h01 * c + h11 * (d - b) * s1 for a, b, c, d in zip(p0, p1, p2, p3)]
+
+
+def husk_rise(c, stand_x, u, twitch=0.0):
+    """The Servant getting up: `stand_x` = the column its hip will be over once it is up. `twitch` 0..1: the far hand and the near arm jerk, the mouth comes open."""
+    th, hx, hh, nx, nh, nb, fx, fh, fb, a1, a2, a3, a4, b1, b2, b3, gap = _rise_pose(u)
+    flesh = pal('76666c', '4c3a4a', '241826', 'a09088')
+    far = pal('5c4654', '3a2a3c', '1c1424', '7c6a6c')
+    dark = one('2a0a22')
+    hip = (stand_x + hx, G - hh)
+    with turned(th + 4.0 * twitch, hip):
+        jn, jf, sn, sf = _tp(18.5, 40.0), _tp(23.5, 40.0), _tp(19.0, 24.0), _tp(25.0, 24.0)
+    foot_n, foot_f = (stand_x + nx, G - nh), (stand_x + fx, G - fh)
+
+    def chain(p, bones):
+        out = [p]
+        for ln, deg in bones:
+            a = math.radians(deg)
+            q = (out[-1][0] + ln * math.sin(a), out[-1][1] + ln * math.cos(a))
+            out.append((q[0], min(q[1], G - 0.8)))                                    # (a hand rests on the floor, never in it)
+        return out
+    leg(c, jf, foot_f, fb - 1.6 * twitch, 4.6, 3.4, far, near=False)
+    b = chain(sf, ((9.2, b1 + 34.0 * twitch), (7.2, b2 + 78.0 * twitch), (3.3, b3 + 60.0 * twitch)))
+    P.limb(c, b[0], b[1], 3.2, far, near=False)
+    P.limb(c, b[1], b[2], 1.8, dark, near=False)
+    P.limb(c, b[2], b[3], 1.3, dark, near=False)
+    with turned(th + 4.0 * twitch, hip):
+        _husk_trunk(c, 0.0, 0.0, 0.0, 0.0, False, 0, gap=gap + 1.5 * twitch, tongue=False)
+        if GROWN:
+            _grown_front(c, 0.0, 0.0)
+    leg(c, jn, foot_n, nb, 5.0, 3.8, flesh)
+    up = max(0.0, min(1.0, (u - 0.3) / 0.25))                                         # its feet: toes up while it lies, flat once they are under it
+    for f, n in ((foot_f, False), (foot_n, True)):
+        P.limb(c, (f[0], f[1] + 0.4), (f[0] + 0.6 + 2.4 * up, f[1] - 3.0 * (1.0 - up) + 0.4), 1.8, dark, near=n)
+    if GROWN:
+        root = pal(*ROOT)
+        for f in (foot_f, foot_n):
+            P.limb(c, (f[0], f[1]), (f[0] - 3.4, f[1] + 0.4), 0.9, root)
+    p = chain(sn, ((9.5, a1 + 10.0 * twitch), (9.4, a2 + 22.0 * twitch), (4.5, a3 + 40.0 * twitch), (3.6, a4 + 30.0 * twitch)))
+    P.limb(c, p[0], p[1], 3.8, flesh)
+    P.limb(c, p[1], p[2], 2.8, flesh)
+    blob(c, p[1][0], p[1][1], 2.1, 2.1, flesh, wet=False)
+    if GROWN:
+        _grown_arm(c, p, 0.0)
+        return
+    P.limb(c, p[2], p[3], 1.7, dark)
+    P.limb(c, p[3], p[4], 1.2, dark)
+
+
+def rising(name, k, wide, ch, stand_x):
+    """The Rise strip: lying, two twitches, then RISE_FRAMES of it getting up."""
+    global GROWN, G
+    old, P.CW, P.CH = (P.CW, P.CH), wide, ch
+    g0, G = G, ch / k - 1.0
+    GROWN = name == 'overgrown'
+    out = []
+    try:
+        for u, tw in [(0.0, 0.0), (0.0, 0.5), (0.0, 1.0)] + [((i + 1) / float(RISE_FRAMES), 0.0) for i in range(RISE_FRAMES)]:
+            c = P.Cel()
+            husk_rise(c, stand_x, u, tw)
+            g = GRADE_OF.get(name, name)
+            HD.grade(c.im, g)
+            P._outline(c, (26, 14, 34), 0.8)
+            HD.rim(c.im, g)
+            out.append(c.im)
+        return out
+    finally:
+        P.CW, P.CH = old
+        G = g0
+        GROWN = False
+
+
 BODY_PUDDLE = {'standard': (27.0, -4.0), 'overgrown': (27.0, -4.0), 'big': (33.0, 0.0), 'crawler': (31.0, 0.0), 'crawler_half': (20.0, 0.0), 'longarm': (34.0, 0.0)}       # (half its width, where its middle is) in design px
 BODY_AT = 8                          # the Death frame (of 12) from which the drawn body lies there
 
@@ -1438,7 +1615,10 @@ def build(name):
             return [('Idle', idle), ('Walk', walk), ('Attack', attack), ('Hit', hit), ('Death', death), ('Dead_Dead', [death[-1]])], (wide, ch)
         if name in BODY_PUDDLE and name != 'crawler':
             death = fallen(name, idle, foot, k, wide, ch)
-            return [('Idle', idle), ('Walk', walk), ('Attack', attack), ('Hit', hit), ('Death', death), ('Dead_Dead', [death[-1]])], (wide, ch)
+            sets = [('Idle', idle), ('Walk', walk), ('Attack', attack), ('Hit', hit), ('Death', death), ('Dead_Dead', [death[-1]])]
+            if name in RISES:
+                sets.append(('Rise', rising(name, k, wide, ch, HIP[0] + ox / float(k))))
+            return sets, (wide, ch)
         death = []
         for i in range(12):
             t = i / 11.0
@@ -1502,7 +1682,7 @@ def write_all():
         kdir = os.path.join(OUT, name)
         os.makedirs(kdir, exist_ok=True)
         files = {}
-        for (an, _n, _fps, _loop), (_, fr) in zip(ANIMS, sets):
+        for (an, _n, _fps, _loop), (_, fr) in zip(anims_of(name), sets):
             path = os.path.join(kdir, an + '.png')
             if REGEN or not os.path.exists(path):
                 strip = Image.new('RGBA', (len(fr) * cw, ch), (0, 0, 0, 0))
@@ -1512,12 +1692,12 @@ def write_all():
             with Image.open(path) as im:
                 files[an] = max(1, im.width // cw)
         res = ['[gd_resource type="SpriteFrames" format=3]', '']
-        for (an, _n, _fps, _loop) in ANIMS:
+        for (an, _n, _fps, _loop) in anims_of(name):
             res.append('[ext_resource type="Texture2D" path="res://assets/monsters/%s/%s.png" id="s_%s"]' % (name, an, an))
         res.append('')
         sub = []
         body = []
-        for (an, _n, fps, loop) in ANIMS:
+        for (an, _n, fps, loop) in anims_of(name):
             if an == 'Walk':
                 fps = WALK_FPS.get(name, fps)
             n = files[an]
@@ -1530,8 +1710,8 @@ def write_all():
         res += sub + ['[resource]', 'animations = [%s]' % ', '.join(body), '']
         with open(os.path.join(OUT, name + '_frames.tres'), 'w') as fh:
             fh.write('\n'.join(res))
-        meta[name] = dict(cell=[cw, ch], scale=SCALE[name], feet_row=ch - 1, anims={an: [r, files[an]] for r, (an, _n, _f, _l) in enumerate(ANIMS)},
-                          files={an: 'res://assets/monsters/%s/%s.png' % (name, an) for (an, _n, _f, _l) in ANIMS})
+        meta[name] = dict(cell=[cw, ch], scale=SCALE[name], feet_row=ch - 1, anims={an: [r, files[an]] for r, (an, _n, _f, _l) in enumerate(anims_of(name))},
+                          files={an: 'res://assets/monsters/%s/%s.png' % (name, an) for (an, _n, _f, _l) in anims_of(name)})
         if name == 'spitter':                       # where the Pod's spit leaves the bud, in the pose of the attack's frame 4 (px forward of the body's centre, px above the floor): scripts/enemy_zombie_spitter.gd reads it, tests/pod_test.gd checks it
             mx, mh = pod_muzzle(0.25, ATK_PHASES['spitter'][4], 7)
             meta[name]['muzzle'] = [round(mx, 1), round(mh, 1)]

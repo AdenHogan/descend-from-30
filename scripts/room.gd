@@ -2711,7 +2711,7 @@ func _spawn_riser(frozen: bool) -> Node:
 	var feet: Vector2 = _riser_spot["pos"]
 	var dir: float = _riser_spot["dir"]
 	# its standing origin on the walking line (304 → feet 353); lying, its heels are at `feet`
-	z.position = Vector2(feet.x + dir * z.RISER_HALF, ROOM_STD_ORIGIN_Y)
+	z.position = Vector2(feet.x + dir * z.RISER_HEELS, ROOM_STD_ORIGIN_Y)
 	z.spawn_key = key
 	if frozen:
 		z.add_to_group("pan_scenery")

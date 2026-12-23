@@ -82,8 +82,11 @@ def main():
             if ref.get(k) and n != ref[k][1]:
                 hard.append('parity: %s %s has %d frames, joe has %d' % (who, k, n, ref[k][1]))
     for kind, info in mj.items():
-        if set(info['files']) != {'Idle', 'Walk', 'Attack', 'Hit', 'Death', 'Dead_Dead'}:
-            hard.append('parity: %s lacks one of the six animations' % kind)
+        want = {'Idle', 'Walk', 'Attack', 'Hit', 'Death', 'Dead_Dead'}
+        if kind in ('standard', 'overgrown'):                      # the Servant that lies in a flat and gets up (enemy_zombie_standard.gd `start_riser`): its own strip since round 59
+            want.add('Rise')
+        if set(info['files']) != want:
+            hard.append('parity: %s has the wrong strips (%s)' % (kind, sorted(set(info['files']) ^ want)))
     # ---- loop seams and pops (players)
     figures = {}
     for who in pj['players']:

@@ -251,6 +251,25 @@ func _test_nest_art() -> void:
 	check(WorldState.dead_body_loot("1203", "dead_0_3") == WorldState.dead_body_loot("1203", "dead_0_3"), "...and the same every visit")
 
 
+## What a sprite actually shows, in the world: the box round its solid pixels.
+func _drawn_rect(spr: AnimatedSprite2D) -> Rect2:
+	var tex := spr.sprite_frames.get_frame_texture(spr.animation, spr.frame)
+	var im := tex.get_image()
+	if im.is_compressed():
+		im.decompress()
+	var box := Rect2i()
+	var any := false
+	for y in im.get_height():
+		for x in im.get_width():
+			if im.get_pixel(x, y).a > 0.5:
+				var px := Rect2i(im.get_width() - 1 - x if spr.flip_h else x, y, 1, 1)
+				box = px if not any else box.merge(px)
+				any = true
+	var org := spr.offset - (Vector2(im.get_width(), im.get_height()) * 0.5 if spr.centered else Vector2.ZERO)
+	var k := spr.global_scale
+	return Rect2(spr.global_position + (Vector2(box.position) + org) * k, Vector2(box.size) * k)
+
+
 func _dead_nodes() -> Array:
 	var out := []
 	for m in get_tree().get_nodes_in_group("room_module"):
@@ -580,13 +599,23 @@ func _test_risers() -> void:
 	var z = rs[0]
 	check(z.spawn_key == key and z.riser_phase == "lying" and z.state == "dormant", "it lies dormant (%s / %s)" % [z.riser_phase, z.state])
 	check(not z.get_collision_layer_value(1) and not z.get_collision_mask_value(1), "...no body collision while it lies there")
-	check(absf(absf(z.animated_sprite.rotation) - PI * 0.5) < 0.01, "...on its back (rotation %.2f)" % z.animated_sprite.rotation)
+	# (round 59: the lying body is DRAWN - frame 0 of the Rise strip. It was the standing picture turned through 90 degrees and squashed, legs folded flat, and it was the first of the things a new player ever saw.)
+	var spr: AnimatedSprite2D = z.animated_sprite
+	check(String(spr.animation) == z.RISE_ANIM and spr.frame == 0 and absf(spr.rotation) < 0.001, "...the picture of it lying (%s, frame %d, rotation %.2f)" % [spr.animation, spr.frame, spr.rotation])
 	var feet_y: float = z.global_position.y + z.RISER_FEET
 	# (owner round 48h: the dead lie in front of whoever stands level with them - CorpseDepth sorts a lying riser by its feet row against the player's)
 	var want_z: int = CorpseDepth.Z if CorpseDepth.in_front_of(feet_y, player.feet_position().y) else 0
 	check(z.z_index == want_z, "...sorted against the player by its feet row (feet %.0f vs player %.0f -> z %d, want %d)" % [feet_y, player.feet_position().y, z.z_index, want_z])
-	# the lying body rests on the floor: its drawn extent (a rotated frame) sits above its feet line
-	check(absf(z.animated_sprite.global_position.y - (feet_y - z.RISER_HALF * z.RISER_FLAT)) < 30.0, "...its body rests on the floor (sprite %.0f, feet %.0f)" % [z.animated_sprite.global_position.y, feet_y])
+	# the lying body rests on the floor: the lowest solid row of what is drawn is its feet line, and it is as long as a person and as low as one lying down
+	var ink := _drawn_rect(spr)
+	check(absf(ink.end.y - feet_y) <= 2.0, "...its body rests on the floor (lowest drawn row %.0f, feet %.0f)" % [ink.end.y, feet_y])
+	check(ink.size.x >= 70.0 and ink.size.x <= 104.0 and ink.size.y <= 34.0, "...lying, not standing (drawn %.0f x %.0f)" % [ink.size.x, ink.size.y])
+	# ...where the story round it is drawn for (tools/art/nest.py lays the scene to that spot): its heels there, its head away from them, so it gets up without sliding
+	var spot: Dictionary = room._riser_spot
+	var lie: float = float(spot["dir"])
+	var heels: float = ink.position.x if lie > 0.0 else ink.end.x
+	var crown: float = ink.end.x if lie > 0.0 else ink.position.x
+	check(absf(heels - (spot["pos"] as Vector2).x) <= 3.0 and (crown - heels) * lie > 60.0, "...heels at the scene's spot, head the way it lies (heels %.0f, spot %.0f, head %.0f, dir %.0f)" % [heels, (spot["pos"] as Vector2).x, crown, lie])
 	for i in range(30):
 		await get_tree().physics_frame
 	check(z.riser_phase == "lying", "the player far away: it stays down")
@@ -620,7 +649,7 @@ func _test_risers() -> void:
 		saw_rise = saw_rise or z.riser_phase == "rise"
 	check(saw_twitch and saw_rise and z.riser_phase == "", "it twitches, rises and is up (%.1fs)" % t)
 	check(z.get_collision_layer_value(1) and z.z_index == 1 and z.state in ["chase", "attack", "idle"] and not z.is_in_group("riser"), "...an ordinary zombie now (%s)" % z.state)
-	check(absf(z.animated_sprite.rotation) < 0.001 and z.animated_sprite.scale == z._riser_scale0, "...standing upright, full size")
+	check(absf(z.animated_sprite.rotation) < 0.001 and String(z.animated_sprite.animation) != z.RISE_ANIM, "...standing, on its ordinary strips (%s)" % z.animated_sprite.animation)
 	check(z.alert_timer > 0.0, "...coming for you")
 	# leave: remembered STANDING; back: not lying down again
 	room.queue_free()

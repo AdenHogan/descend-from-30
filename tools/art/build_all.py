@@ -24,7 +24,7 @@ def main():
             sys.exit('%s failed' % s)
     from PIL import Image, ImageDraw
     sc, pad = 2, 6
-    w, h = 320 * sc, 144 * sc
+    w, h = 240 * sc, 144 * sc                      # (a module is 240 wide since round 49j: the sheet still stretched every room to 320)
     sheet = Image.new('RGB', (5 * (w + pad) + pad, len(TYPES) * (h + pad + 12) + pad), (18, 18, 20))
     d = ImageDraw.Draw(sheet)
     prev = os.path.join(ROOT, 'docs', 'art_reference', 'modules')

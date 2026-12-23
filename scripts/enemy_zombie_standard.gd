@@ -747,14 +747,17 @@ func allows_survivor_prey() -> bool:
 # be enemies too? Like our neighbour in the tutorial… get up and reanimate as player gets closer").
 # room.gd lays one where a flat's story left its body (WorldState.apartment_riser): on its back,
 # stiff, no body collision, no AI, no moans. When the player comes near — or it's hit, shoved,
-# distracted, or a loud noise goes off — it twitches, then rises STIFF from the heels (the old
-# horror-film sit-up) and comes for you. Never stuck: each of those wakes it, a hit or a shove brings
+# distracted, or a loud noise goes off — it twitches, then sits up all of a piece (the old horror-film
+# sit-up), draws its feet in, stands, and comes for you. DRAWN since round 59 (the art's "Rise" strip,
+# tools/art/creatures.py husk_rise: lying, two twitches, then the getting up); before that the standing
+# picture was turned on its side and squashed, and the pixels with it. Never stuck: each of those wakes it, a hit or a shove brings
 # it up at once, and it's never remembered lying down (a dormant riser isn't recorded, so it lies
 # there again on return; a risen one is remembered standing, like any other).
 # ---------------------------------------------------------------------------------------------
-const RISER_HALF := 21.0          # half its side-on thickness (7 frame px × 3): the pivot above the heels
+const RISER_HEELS := 15.0         # lying, its heels are this far from where it will stand (its head end 73 the other way: 88 px of it, nest.py RISER_W); measured off the strip, breach_test
 const RISER_FEET := 49.0          # origin → feet (collision-bottom), measured (docs/Y_PLANES.md)
-const RISER_FLAT := 0.5           # lying, it's squashed this much across its body (it lies flat)
+const RISE_ANIM := "Rise"
+const RISE_FIRST := 3             # the strip's first frame of getting up: 0 is lying there, 1 and 2 a twitch
 const RISER_RANGE := 105.0        # |dx| that stirs it (+ a seeded jitter)
 const RISER_RISE_TIME := 1.3
 const TUTORIAL_RISE_TIME := 2.8      # the tutorial neighbour: slow enough to WATCH her get up
@@ -770,7 +773,6 @@ var _riser_range := RISER_RANGE
 var _riser_twitch := 0.7
 var _riser_dy := 0.0              # lying this far off its standing line (the art's spot); 0 once up
 var _riser_pos0 := Vector2.ZERO
-var _riser_scale0 := Vector2.ONE
 
 
 func start_riser(head_dir: float, seed_text: String, lie_dy: float = 0.0) -> void:
@@ -784,16 +786,13 @@ func start_riser(head_dir: float, seed_text: String, lie_dy: float = 0.0) -> voi
 	_riser_twitch = rng.randf_range(0.45, 1.2)
 	_riser_dy = clampf(lie_dy, -24.0, 12.0)
 	_riser_pos0 = animated_sprite.position
-	_riser_scale0 = animated_sprite.scale
 	state = "dormant"
 	velocity = Vector2.ZERO
 	set_collision_layer_value(1, false)
 	set_collision_mask_value(1, false)
 	z_index = 0                                   # on the floor, under the living
-	animated_sprite.play("Idle")
-	animated_sprite.pause()
-	animated_sprite.frame = 0
-	animated_sprite.flip_h = _riser_dir > 0.0     # lying on its back: its face up, not into the floor
+	animated_sprite.stop()
+	animated_sprite.flip_h = _riser_dir > 0.0     # (the strip lies with its head end to the left)
 	_riser_pose(1.0, 0.0)
 	add_to_group("riser")
 
@@ -802,14 +801,16 @@ func is_riser_down() -> bool:
 	return riser_phase == "lying" or riser_phase == "twitch"
 
 
-## k = 1 lying .. 0 upright; jerk = a little extra lift (a twitch).
+## k = 1 lying .. 0 upright; jerk = how far a twitch has gone (0..1).
 func _riser_pose(k: float, jerk: float) -> void:
-	var th := _riser_dir * PI * 0.5 * clampf(k - jerk, 0.0, 1.0)
-	var flat := lerpf(1.0, RISER_FLAT, clampf(k * 1.25, 0.0, 1.0))
-	animated_sprite.scale = Vector2(_riser_scale0.x * flat, _riser_scale0.y)
-	var pivot := Vector2(0.0, RISER_FEET - RISER_HALF * flat)       # about the heels, its back on the floor
-	animated_sprite.rotation = th
-	animated_sprite.position = pivot + (_riser_pos0 - pivot).rotated(th) + Vector2(0.0, _riser_dy * k)
+	if animated_sprite.animation != RISE_ANIM:
+		animated_sprite.animation = RISE_ANIM
+	var up: int = animated_sprite.sprite_frames.get_frame_count(RISE_ANIM) - RISE_FIRST
+	if k >= 1.0:
+		animated_sprite.frame = 0 if jerk < 0.25 else (1 if jerk < 0.75 else 2)
+	else:
+		animated_sprite.frame = RISE_FIRST + clampi(int((1.0 - k) * float(up)), 0, up - 1)
+	animated_sprite.position = _riser_pos0 + Vector2(0.0, _riser_dy * k)
 
 
 func _riser_tick(delta: float) -> void:
@@ -824,17 +825,15 @@ func _riser_tick(delta: float) -> void:
 				riser_phase = "twitch"
 				_riser_t = 0.0
 		"twitch":
-			# a few small jerks — a hand, the head — stiller between
-			var jerk := 0.0
-			if fmod(_riser_t, 0.34) < 0.1:
-				jerk = absf(sin(_riser_t * 55.0)) * 0.05
-			_riser_pose(1.0, jerk)
+			# a few jerks of a hand, not all of them as big, still between
+			var beat := fmod(_riser_t, 0.34)
+			var big := int(_riser_t / 0.34) % 3 != 1
+			_riser_pose(1.0, 0.0 if beat > 0.15 else (1.0 if big and beat > 0.05 and beat < 0.11 else 0.5))
 			if _riser_t >= _riser_twitch:
 				_riser_begin_rise()
 		"rise":
-			var k := clampf(_riser_t / _riser_rise_time, 0.0, 1.0)
-			var e := k * k * (3.0 - 2.0 * k)                 # stiff: slow off the floor, slow into place
-			_riser_pose(1.0 - e, 0.0)
+			var k := clampf(_riser_t / _riser_rise_time, 0.001, 1.0)
+			_riser_pose(1.0 - k, 0.0)                        # (slow off the floor, slow into place: the drawing's own timing, RISE_KEYS)
 			if k >= 1.0:
 				_riser_up()
 
@@ -857,9 +856,7 @@ func _riser_up() -> void:
 	riser_phase = ""
 	_riser_dy = 0.0
 	_riser_pose(0.0, 0.0)
-	animated_sprite.rotation = 0.0
 	animated_sprite.position = _riser_pos0
-	animated_sprite.scale = _riser_scale0
 	remove_from_group("riser")
 	z_index = 1
 	set_collision_layer_value(1, true)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8m71qh1vowty"
-path="res://.godot/imported/bathroom_c_nest_rise_l_dead.png-210606ae61e70dedc95754e018ad4a31.ctex"
+uid="uid://dxpqjfi7hxh3t"
+path="res://.godot/imported/dining_room_d_nest_rise_r_dead.png-e6c4aa8190554e58a874e4993dc206cf.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/rooms/bathroom_c_nest_rise_l_dead.png"
-dest_files=["res://.godot/imported/bathroom_c_nest_rise_l_dead.png-210606ae61e70dedc95754e018ad4a31.ctex"]
+source_file="res://assets/rooms/dining_room_d_nest_rise_r_dead.png"
+dest_files=["res://.godot/imported/dining_room_d_nest_rise_r_dead.png-e6c4aa8190554e58a874e4993dc206cf.ctex"]
 
 [params]
 

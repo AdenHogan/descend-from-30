@@ -20,11 +20,11 @@
  "bathroom_c": {
   "anchor_bathroom_champagne": {
    "frames": 4,
-   "h": 12,
-   "kind": "topple",
-   "w": 15,
-   "x": 165,
-   "y": 82
+   "h": 15,
+   "kind": "shift",
+   "w": 12,
+   "x": 171,
+   "y": 80
   },
   "anchor_bathroom_towel_stand": {
    "frames": 5,

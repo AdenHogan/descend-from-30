@@ -342,15 +342,8 @@ def pedal_bin(c, ox, oy, p):
 @piece('bucket_mop', 14, 30, 'floor', keep='cleaning', rooms={'kitchen': 5, 'bathroom': 5}, styles=None, tags=('clutter', 'wet'), feet=(106, 116), anchors=({'name': 'bucket', 'dx': 7, 'dy': -6},), near=('unit',),
        variants={'blue': {'col': '3f6aa8'}, 'yellow': {'col': 'e0b83a'}}, note='a mop in a bucket, the head wrung out grey')
 def bucket_mop(c, ox, oy, p):
-    col = hexc(p['col'])
-    _shadow(c, ox + 7, oy + 0.6, 7.2, 1.4, 95)
-    L = K.Layer(c)
-    lc = L.c
-    lc.line(ox + 8, oy - 26, ox + 6, oy - 11, hexc('b08a52')); lc.line(ox + 9, oy - 26, ox + 7, oy - 11, hexc('8a6238'))
-    K.frustum(lc, ox + 7.0, oy - 12, oy - 1, 5.6, 4.4, col, ry_t=1.6, ry_b=1.2, inner=hexc('3a4a5a'), rim=shade(col, 1.25), gloss=True)
-    for k in range(5):                                                                                # the mop head's strands hanging over the rim
-        lc.vline(ox + 4 + k, oy - 11, oy - 8 + (k % 2), hexc('c8c4b4'))
-    L.flush()
+    import props3d
+    props3d.mop_bucket(c, ox + 6.5, oy, 6.2, 11, hexc(p['col']), (ox + 12.0, oy - 30))
 
 
 @piece('crate_veg', 22, 18, 'floor', keep='storage', rooms={'kitchen': 6}, styles={'country': 9, 'hoarder': 2}, tags=('clutter', 'food'), feet=(106, 114), anchors=({'name': 'crate', 'dx': 11, 'dy': -8},), near=('unit',),

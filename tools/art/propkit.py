@@ -185,6 +185,38 @@ def r_at(rt, rb, f):
     return rt + (rb - rt) * f
 
 
+def into(c, cx, cy, rx, ry, draw, dark=0.46):
+    """What stands IN something open: an umbrella in its stand, a mop in its bucket, flowers in a vase (owner round 59: "the stick and umbrella are clearly not in the hole of the umbrella stand. Little
+    details like this matter" - the old order, contents first and the pot over them, paints the pot's own dark mouth across what is standing in it).
+    Draw the container FIRST, mouth and all; cx, cy, rx, ry is the ellipse of its dark INSIDE. `draw(lc)` then draws the contents on a layer of their own, their feet carried down well below the mouth.
+    Below the near lip they are hidden by it, inside the mouth they are in its shade, above it they stand in front of the far lip. It REFUSES contents that do not go in: on the mouth's middle row
+    everything must be inside the mouth (a stick beside the hole), and something must be there (a stick that stops short of it)."""
+    lay = Canvas(w=c.w, h=c.h, bg=(0, 0, 0, 0), seed=12)
+    draw(lay)
+    row = int(math.floor(cy))
+    across = [x for x in range(c.w) if lay.px[x, row][3] > 0]
+    if not across:
+        raise ValueError('into: nothing reaches the mouth (row %d)' % row)
+    if min(across) + 0.5 < cx - rx - 0.35 or max(across) + 0.5 > cx + rx + 0.35:
+        raise ValueError('into: stands beside the mouth: x %d..%d on row %d, the mouth is %.1f..%.1f' % (min(across), max(across), row, cx - rx, cx + rx))
+    for y in range(c.h):
+        for x in range(c.w):
+            p = lay.px[x, y]
+            if p[3] == 0:
+                continue
+            u = (x + 0.5 - cx) / float(rx)
+            if abs(u) >= 1.0:
+                if y + 0.5 < cy:
+                    c.put(x, y, p)
+                continue
+            bow = ry * math.sqrt(1.0 - u * u)
+            if y + 0.5 > cy + bow:
+                continue                                   # behind the near lip
+            if y + 0.5 > cy - bow:                         # down inside: the deeper the darker
+                p = shade(p, 1.0 - (1.0 - dark) * min(1.0, (y + 0.5 - cy + bow) / max(1.0, 2.0 * bow)))
+            c.put(x, y, p)
+
+
 # ------------------------------------------------------------------------------------------------------------------------------------ square things
 def slab(c, x0, y0, x1, y1, col, d=3, top=None, n=4, lo=0.62, hi=1.22, bevel=True, inset=1, side=0):
     """A box seen from a little above: front face rows y0..y1, x0..x1, with a top face `d` rows above it (the back edge `inset` px narrower each side). `side` = +1 / -1 adds a narrow side

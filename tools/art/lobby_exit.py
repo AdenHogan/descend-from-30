@@ -128,8 +128,15 @@ def frame(run, seed=29):
             c.vline(fx + 1, 24, SEAM - 10, STONE_L)
         c.rect(x0 - 2, 18, x0 + 17, 21, STONE_L)               # capital
         c.hline(x0 - 2, x0 + 17, 21, STONE_DD)
-        c.rect(x0 - 2, SEAM - 9, x0 + 17, SEAM - 1, STONE_D)   # plinth
-        c.hline(x0 - 2, x0 + 17, SEAM - 9, STONE_L)
+        a, b = x0 - 2, x0 + 17                                 # plinth: a torus roll the shaft stands on, then a square block, lit along its top and left, in shade down its right and foot
+        c.hline(a + 1, b - 1, SEAM - 10, shade(STONE, 1.16)); c.hline(a, b, SEAM - 9, shade(STONE, 1.02)); c.hline(a + 1, b - 1, SEAM - 8, STONE_DD)
+        c.rect(a, SEAM - 7, b, SEAM - 1, shade(STONE, 0.98))
+        c.hline(a, b, SEAM - 7, STONE_L)
+        c.vline(a, SEAM - 6, SEAM - 2, shade(STONE, 1.10))
+        c.vline(b, SEAM - 7, SEAM - 1, STONE_DD); c.vline(b - 1, SEAM - 6, SEAM - 2, STONE_D)
+        c.hline(a, b, SEAM - 1, STONE_D)
+        for (px, py) in ((a + 5, SEAM - 4), (a + 6, SEAM - 3), (b - 6, SEAM - 5), (a + 11, SEAM - 3)):      # its pitting
+            c.put(px, py, STONE_D)
     # keystone + a small brass plaque over the arch
     c.rect(60, 22, 68, 33, shade(STONE, 1.12))
     c.vline(60, 22, 33, STONE_D)
@@ -158,7 +165,7 @@ def frame(run, seed=29):
         return in_arch(x, y, FL, FR, F_TOP, F_SPRING)
 
     def back_in(x, y):
-        return in_arch(x, y, BL, BR, B_TOP, B_SPRING)
+        return y <= B_BOT and in_arch(x, y, BL, BR, B_TOP, B_SPRING)     # (it had no bottom, so the floor below was never reached: a hole in the way out, 13 rows deep, with the lobby's wall showing through it)
 
     # paint every pixel of the front opening that is NOT the back opening as "reveal" (walls / soffit / floor)
     for y in range(F_TOP, SEAM):
@@ -175,10 +182,12 @@ def frame(run, seed=29):
                 # FLOOR: checker receding to the back, lit from the street (brighter toward the back)
                 depth = 1.0 - fy                                  # 1 at the back, 0 at the threshold
                 u = (x - lerp(FL, BL, depth)) / max(1.0, lerp(FR, BR, depth) - lerp(FL, BL, depth))
-                cell = int(u * (5 + depth * 0) * 2.0)
-                row = int(fy * 3.0)
+                cell = int(u * 9.0)                               # (nine across, so a square stands on the middle line)
+                row = 0 if y < B_BOT + 3 else (1 if y < B_BOT + 7 else 2)      # squares, foreshortened: each course deeper than the one behind it
                 col = MARBLE_A if (cell + row) % 2 == 0 else MARBLE_B
                 glow = 0.55 + 0.6 * depth
+                if y in (B_BOT + 3, B_BOT + 7) or int(u * 9.0) != int((x - 1 - lerp(FL, BL, depth)) / max(1.0, lerp(FR, BR, depth) - lerp(FL, BL, depth)) * 9.0):
+                    glow *= 0.86                                  # the joints
                 c.px[x, y] = tuple(min(255, int(col[i] * glow * (0.8 + 0.2 * k))) for i in range(3)) + (255,)
                 continue
             left = x < 64

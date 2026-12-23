@@ -158,6 +158,75 @@ def potted_plant(c, cx, base, dead, big, seed=3):
     L.flush()
 
 
+def mop_bucket(c, cx, base, r, h, col, tip, water=hexc('56665e')):
+    """A mop stood in its bucket: tapering plastic with a rolled lip, two moulded rings and a wire handle folded down its front, grey water in it, the mop's head down in the water with its strands
+    spread on the top of it, and the pole leaning out over the lip to `tip`, against the wall. The bathroom's and the kitchen's are this one drawing."""
+    L = K.Layer(c)
+    lc = L.c
+    top = base - h
+    ry = max(2.0, r * 0.36)
+    c.shadow(cx + 1, base + 0.6, r + 3, 1.8, 105)
+    K.frustum(lc, cx, top, base - 1, r, r - 1.6, col, ry_t=ry, ry_b=1.3, inner=water, rim=shade(col, 1.36), n=6, lo=0.42, hi=1.3, gloss=True)
+    for f in (0.42, 0.78):                                                       # the moulded rings, bowed like the lip
+        yy, rr = top + (h - 1) * f, r - 1.6 * f
+        for x in range(int(math.ceil(cx - rr)), int(cx + rr)):
+            u = (x + 0.5 - cx) / rr
+            if abs(u) < 1.0:
+                y = int(round(yy + ry * 0.8 * math.sqrt(1.0 - u * u)))
+                lc.put(x, y, shade(col, 0.62 - 0.12 * max(0.0, u)))
+                lc.put(x, y + 1, shade(col, 1.18 - 0.5 * max(0.0, u + 0.2)))
+    mx, my, mrx, mry = cx, top + 0.35, r - 0.9, ry - 0.75
+    for x in range(int(cx - mrx * 0.7), int(cx - mrx * 0.1)):                    # the light on the water
+        lc.put(x, int(my - mry * 0.35), shade(water, 1.45))
+    foot = (cx - 0.12 * r, top + 6.0)
+    at = lambda y: foot[0] + (tip[0] - foot[0]) * (foot[1] - y) / (foot[1] - tip[1])     # where the pole is on row y
+
+    def mop(d):
+        s = at(my)
+        for k in range(-4, 5):                                                   # the strands, floating out from under the pole
+            sx = s + k * mrx * 0.17
+            if abs(sx + 0.5 - cx) < mrx - 0.6:
+                d.vline(int(sx), int(my + 0.2 * abs(k) - 0.6), int(my + mry), hexc('d8d0b4') if k % 2 else hexc('a49c84'))
+        CP.rod(d, (at(my + 1.0), my + 1.0), (at(my - 2.2), my - 2.2), 1.5, 1.2, hexc('8c8f92'), lo=0.5, hi=1.35)      # the collar the strands hang from
+        CP.rod(d, foot, tip, 0.95, 0.9, hexc('b8935c'), lo=0.5, hi=1.35)
+    K.into(lc, mx, my, mrx, mry, mop, dark=0.62)
+    wire, ear = hexc('9a9ea2'), hexc('4a4d52')
+    for i in range(int(2 * r) - 1):                                              # the wire handle, dropped against the front
+        u = -1.0 + 2.0 * (i + 0.5) / (2 * r - 1)
+        y = top + 1.4 + (h * 0.42) * (1.0 - u * u) ** 0.8
+        lc.put(int(cx + u * (r - 0.5)), int(y), wire if u < 0.2 else shade(wire, 0.75))
+    lc.put(int(cx - r), int(top + 1), ear); lc.put(int(cx + r - 1), int(top + 1), ear)
+    L.flush()
+
+
+def ice_bucket(c, cx, base):
+    """Champagne on ice: a gilt bucket on a slender three-legged stand, ice heaped in its mouth, the bottle's neck leaning out of it in its foil, a folded napkin over the lip."""
+    L = K.Layer(c)
+    lc = L.c
+    gold = hexc('c99a34')
+    c.shadow(cx, base + 0.5, 9, 1.8, 110)
+    rim, r, h = base - 24, 6.6, 9
+    CP.rod(lc, (cx, rim + h), (cx, base - 3), 0.7, 0.6, shade(gold, 0.55), n=4)              # the leg behind
+    for side in (-1, 1):
+        CP.rod(lc, (cx + side * 4.4, rim + h - 1), (cx + side * 5.6, base - 6), 0.8, 0.7, shade(gold, 1.0 if side < 0 else 0.72), n=4)
+        CP.rod(lc, (cx + side * 5.6, base - 6), (cx + side * 7.4, base - 0.4), 0.8, 0.8, shade(gold, 1.0 if side < 0 else 0.72), n=4)
+    lc.hline(int(cx - 5), int(cx + 4), base - 7, shade(gold, 0.62)); lc.hline(int(cx - 5), int(cx + 4), base - 8, shade(gold, 1.15))      # the stretcher
+    K.frustum(lc, cx, rim, rim + h, r, r - 2.0, gold, ry_t=2.5, ry_b=1.5, inner=hexc('3c4a52'), rim=shade(gold, 1.5), n=6, lo=0.40, hi=1.5, gloss=True, band=(shade(gold, 0.8), 2))
+    mx, my, mrx, mry = cx, rim + 0.35, r - 0.9, 1.75
+
+    def bottle(d):
+        glass, foil = hexc('2c5236'), hexc('d8b04a')
+        CP.rod(d, (cx - 0.6, rim + 6), (cx + 1.6, rim - 5.0), 2.1, 1.9, glass, lo=0.42, hi=1.6)       # its shoulders just clear of the ice
+        CP.rod(d, (cx + 1.6, rim - 5.0), (cx + 2.8, rim - 11.0), 1.5, 1.0, foil, lo=0.5, hi=1.4)       # the neck in its foil
+        CP.rod(d, (cx + 2.8, rim - 11.0), (cx + 3.0, rim - 12.6), 1.3, 1.2, shade(foil, 0.9))          # the cork under its cage
+    K.into(lc, mx, my, mrx, mry, bottle, dark=0.6)
+    for (dx, dy, rr) in ((-3.6, -0.3, 1.5), (-1.9, 0.7, 1.3), (4.0, 0.0, 1.3), (2.4, 1.0, 1.2), (0.4, 1.3, 1.2)):      # the ice, packed round it
+        K.sphere(lc, cx + dx, rim + dy, rr, rr * 0.8, hexc('c4dce4'), n=4, lo=0.7, hi=1.2)
+    for k in range(4):                                                                                  # the napkin over the lip, three folds
+        lc.vline(int(cx - 6 + k), int(rim + 0.6 + (0.6 if k else 0)), int(rim + 7 - (k == 0)), (hexc('f2ece0'), hexc('d6cdbc'), hexc('f2ece0'), hexc('c4baa8'))[k])
+    L.flush()
+
+
 def waste_basket(c, cx, base, r, h, body, paper):
     """A mesh wastepaper basket: a tapering cylinder with bands, a rolled rim, the dark inside and crumpled paper heaped in it."""
     L = K.Layer(c)

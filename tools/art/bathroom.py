@@ -1083,42 +1083,10 @@ def standing_rolls(c, x, base, n=3, paper=hexc('d8d2c2')):
 
 
 def mop_bucket(c, x0, base):
-    """A round red mop bucket standing a little out from the wall (owner round 16: the flat one
-    "still looks like a sticker"): we look down into it — the rim, grey water inside, the mop's head
-    sunk in it and its handle leant back against the wall, the wire handle, a wringer on one side."""
-    red, red_dk, red_lt, red_out = hexc('c0453a'), hexc('8a2e26'), hexc('d8625a'), hexc('5a1c16')
-    cx = _wall_x(x0 + 9, 6)
-    foot = pp(cx, 100, 6)
-    c.shadow(foot[0], foot[1] + 1, 11, 2, 110)
-    # the handle of the mop, leant back against the wall (drawn first: the bucket's rim is in front)
-    top_ = _ipt(pp(cx + 12, 48, 0))
-    c.line(top_[0], top_[1], _ipt(pp(cx + 2, 88, 6))[0], _ipt(pp(cx + 2, 88, 6))[1], hexc('c9b48a'))
-    c.line(top_[0] + 1, top_[1], _ipt(pp(cx + 3, 88, 6))[0], _ipt(pp(cx + 3, 88, 6))[1], hexc('a8946a'))
-    # the tapered body, darker toward the side away from the light
-    b0, b1 = _ipt(pp(cx - 9, 88, 9)), _ipt(pp(cx + 9, 88, 9))
-    f0, f1 = _ipt(pp(cx - 7, 100, 8)), _ipt(pp(cx + 7, 100, 8))
-    body = [b0, b1, f1, f0]
-    c.poly(body, red)
-    for k in range(3):
-        c.line(b1[0] - 1 - k, b1[1] + 1, f1[0] - 1 - k, f1[1], red_dk if k < 2 else shade(red, 0.9))
-    c.line(b0[0] + 1, b0[1] + 1, f0[0] + 1, f0[1] - 1, red_lt)
-    c.line(*b0, *f0, red_out)
-    c.line(*b1, *f1, red_out)
-    c.hline(f0[0], f1[0], f1[1], red_out)
-    c.hline(b0[0] + 1, b1[0] - 1, b0[1] + 4, red_dk)                  # a moulded ring
-    # the rim + the water from above, the mop head sunk in it
-    pellipse(c, cx, 88, 1, 11, 10, red_out)
-    pellipse(c, cx, 88, 2, 10, 9, red_lt)
-    wx, wy, wrx, wry = pellipse(c, cx, 88, 3, 9, 7, hexc('5a6a5a'))
-    c.hline(int(wx - wrx + 2), int(wx + 1), int(round(wy - wry)) + 1, hexc('7a8a78'))   # a glint on the water
-    mh = _ipt(pp(cx + 2, 88, 6))
-    c.poly([(mh[0] - 4, mh[1] - 1), (mh[0] + 4, mh[1] - 1), (mh[0] + 5, mh[1] + 1), (mh[0] - 5, mh[1] + 1)], hexc('cfc5a6'))
-    for k in (-3, -1, 1, 3):
-        c.put(mh[0] + k, mh[1] + 1, hexc('b0a684'))
-    # the wire handle, lying back against the rim
-    h0, h1 = _ipt(pp(cx - 9, 88, 3)), _ipt(pp(cx + 9, 88, 3))
-    c.line(h0[0], h0[1], (h0[0] + h1[0]) // 2, h0[1] - 5, hexc('8a8a86'))
-    c.line((h0[0] + h1[0]) // 2, h0[1] - 5, h1[0], h1[1], hexc('8a8a86'))
+    """A round red mop bucket standing a little out from the wall, the mop down in it and its pole leant back against the wall (tools/art/props3d.py `mop_bucket`: the kitchen's is the same drawing)."""
+    import props3d
+    props3d.mop_bucket(c, x0 + 11, 109, 9.0, 15, hexc('c0453a'), (x0 + 21.5, 50))
+
 
 def b_build(c):
     b_wall(c)
@@ -1268,13 +1236,9 @@ def gilt_mirror(c, x0, y0, x1, y1):
 
 
 def champagne(c, x0, base):
-    c.shadow(x0 + 7, base, 9, 2, 110)
-    for lx in (x0 + 2, x0 + 12):                                         # the stand
-        c.line(lx, base - 16, lx + (-2 if lx < x0 + 5 else 2), base, GOLD_DK)
-    c.poly([(x0, base - 24), (x0 + 14, base - 24), (x0 + 12, base - 14), (x0 + 2, base - 14)], GOLD)
-    c.hline(x0, x0 + 14, base - 24, GOLD_LT)
-    c.rect(x0 + 5, base - 33, x0 + 8, base - 25, hexc('2e4a2e'))        # the bottle
-    c.rect(x0 + 6, base - 36, x0 + 7, base - 34, GOLD)
+    """Champagne on ice, on its stand (tools/art/props3d.py `ice_bucket`)."""
+    import props3d
+    props3d.ice_bucket(c, x0 + 7.0, base)
 
 
 def c_build(c):

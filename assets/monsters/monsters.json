@@ -341,6 +341,10 @@
     0,
     6
    ],
+   "Rise": [
+    6,
+    21
+   ],
    "Walk": [
     1,
     12
@@ -357,6 +361,7 @@
    "Death": "res://assets/monsters/overgrown/Death.png",
    "Hit": "res://assets/monsters/overgrown/Hit.png",
    "Idle": "res://assets/monsters/overgrown/Idle.png",
+   "Rise": "res://assets/monsters/overgrown/Rise.png",
    "Walk": "res://assets/monsters/overgrown/Walk.png"
   },
   "scale": 2.0
@@ -475,6 +480,10 @@
     0,
     6
    ],
+   "Rise": [
+    6,
+    21
+   ],
    "Walk": [
     1,
     12
@@ -491,6 +500,7 @@
    "Death": "res://assets/monsters/standard/Death.png",
    "Hit": "res://assets/monsters/standard/Hit.png",
    "Idle": "res://assets/monsters/standard/Idle.png",
+   "Rise": "res://assets/monsters/standard/Rise.png",
    "Walk": "res://assets/monsters/standard/Walk.png"
   },
   "scale": 2.0

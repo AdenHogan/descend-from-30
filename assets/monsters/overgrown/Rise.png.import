@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cujf2qv53sriq"
-path="res://.godot/imported/study_d_nest_rise_r_dead.png-c4a751338cbfec49456c0a472d997b35.ctex"
+uid="uid://hhu1r6snucar"
+path="res://.godot/imported/Rise.png-9c92c87c8d0ccbe9d80d725d890d7935.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/rooms/study_d_nest_rise_r_dead.png"
-dest_files=["res://.godot/imported/study_d_nest_rise_r_dead.png-c4a751338cbfec49456c0a472d997b35.ctex"]
+source_file="res://assets/monsters/overgrown/Rise.png"
+dest_files=["res://.godot/imported/Rise.png-9c92c87c8d0ccbe9d80d725d890d7935.ctex"]
 
 [params]
 

@@ -345,73 +345,6 @@ def low(c, P, occ):
     exit_sign(c)
 
 
-def lobby(c):
-    """The ground floor: a once-smart entrance hall — marble wainscot, a bank of brass mailboxes,
-    a residents' notice board, a floor directory by the lift, big marble floor tiles, a doormat."""
-    wall = hexc('c9b894')
-    ceiling(c, hexc('d6cbb0'), hexc('e2d8be'), hexc('f0e8d0'))
-    c.rect(0, WALL_TOP, CW - 1, RAIL_Y - 1, wall)
-    for x in range(0, CW, 64):                                                  # plaster panels
-        c.box(x + 6, WALL_TOP + 8, x + 57, RAIL_Y - 8, wall, shade(wall, 0.88))
-    c.rect(0, RAIL_Y, CW - 1, RAIL_Y + 3, hexc('8a7a5a'))
-    c.hline(0, CW - 1, RAIL_Y, hexc('b0a078'))
-    marble, vein = hexc('d8d2c4'), hexc('b8b0a0')
-    c.rect(0, RAIL_Y + 4, CW - 1, SKIRT_Y - 1, marble)
-    rng = random.Random(7)
-    for _ in range(90):                                                         # veins
-        x, y = rng.randrange(0, CW), rng.randrange(RAIL_Y + 5, SKIRT_Y - 2)
-        for k in range(rng.randrange(5, 14)):
-            if 0 <= x < CW and RAIL_Y + 4 <= y < SKIRT_Y:
-                c.put(x, y, vein)
-            x += rng.choice((-1, 1, 1))
-            y += rng.choice((0, 1, -1, 1))
-    for x in range(0, CW, 48):
-        c.vline(x, RAIL_Y + 4, SKIRT_Y - 1, hexc('a8a090'))
-    c.rect(0, SKIRT_Y, CW - 1, FLOOR_Y - 1, hexc('3a3430'))
-    c.hline(0, CW - 1, SKIRT_Y, hexc('5a524a'))
-    rows = [160, 168, 178, 192]                                                 # big marble floor tiles
-    for r in range(len(rows) - 1):
-        y0, y1 = rows[r], rows[r + 1] - 1
-        for x in range(0, CW, 32):
-            c.rect(x, y0, x + 31, y1, hexc('d8d2c4') if ((x // 32) + r) % 2 else hexc('3e3a36'))
-            c.vline(x, y0, y1, hexc('8a8478'))
-        c.hline(0, CW - 1, y0, hexc('8a8478'))
-    c.rect(500, 170, 580, 186, hexc('5a3a2a'))                                  # a doormat at the exit
-    c.hline(500, 580, 170, hexc('7a4a34'))
-    for x in range(504, 578, 4):
-        c.vline(x, 172, 184, hexc('4a2e20'))
-    recesses(c, wall)
-    pilasters(c, hexc('8a7a5a'), hexc('b0a078'), hexc('3a3228'))
-    # the mailbox bank: brass doors in a grid, a few hanging open, letters on the floor below
-    x0, y0, cols, rows_ = 150, 34, 8, 4
-    c.box(x0 - 3, y0 - 3, x0 + cols * 16 + 2, y0 + rows_ * 13 + 2, hexc('6b4a31'), hexc('3a2718'))
-    for r in range(rows_):
-        for k in range(cols):
-            bx, by = x0 + k * 16, y0 + r * 13
-            if (r * cols + k) in (5, 13, 22):
-                c.rect(bx, by, bx + 14, by + 11, hexc('1e1a16'))
-                c.poly([(bx, by), (bx - 5, by + 2), (bx - 5, by + 12), (bx, by + 11)], hexc('b58f4a'))
-                c.rect(bx + 3, by + 6, bx + 10, by + 10, hexc('e6e0cc'))
-                continue
-            c.box(bx, by, bx + 14, by + 11, hexc('b58f4a'), hexc('7a5a2a'))
-            c.rect(bx + 3, by + 3, bx + 11, by + 4, hexc('3a2a1a'))
-            c.put(bx + 12, by + 8, hexc('7a5a2a'))
-            c.rect(bx + 3, by + 7, bx + 8, by + 8, hexc('e6e0cc'))
-    for (lx, ly) in ((170, 164), (186, 167), (214, 163), (262, 168)):
-        c.rect(lx, ly, lx + 6, ly + 3, hexc('e6e0cc'))
-        c.hline(lx, lx + 6, ly + 3, hexc('b9b3a4'))
-    c.box(360, 30, 404, 64, hexc('9a7650'), hexc('3b2718'))                     # the notice board
-    c.rect(364, 34, 380, 46, hexc('e6dfcc')); c.rect(384, 36, 400, 50, hexc('d9c24a'))
-    c.rect(366, 50, 382, 60, hexc('e88aa0'))
-    for y in range(37, 45, 2):
-        c.hline(366, 378, y, hexc('8a8270'))
-    c.box(800, 26, 850, 70, hexc('2a2622'), hexc('111010'))                     # the floor directory
-    for i, y in enumerate(range(30, 67, 4)):
-        c.hline(804, 822 + (i * 7) % 20, y, hexc('d9c690'))
-        c.put(846, y, hexc('d9c690'))
-    exit_sign(c)
-
-
 # per-section wear geometry + materials (what the damage reveals, what a tag is drawn in)
 SECTION = {
     'high': dict(fn=high, variants=HIGH, lower=RAIL_Y + 4, peel='paper', floor='runner',
@@ -420,6 +353,7 @@ SECTION = {
                 boards=('7a5a3e', '6e5036', '846244'), tags=('1e1e22', '8a2a2a', '2a3a6a')),
     'low': dict(fn=low, variants=LOW, lower=RAIL_Y + 3, peel='paint', floor='lino',
                 boards=None, tags=('1e1e22', '8a2a2a', '2a3a6a')),
+    'lobby': dict(lower=RAIL_Y + 4, peel='paint', floor='lino', boards=None, tags=('1e1e22', '8a2a2a', '2a3a6a')),      # drawn by lobby_wall.py; only its wear comes through here
 }
 # which wear levels each section can meet (building_floors.corridor_wear over its floors)
 SECTION_LEVELS = {'high': (0, 1), 'mid': (1, 2, 3), 'low': (3, 4)}
@@ -1028,7 +962,13 @@ HALLWAY = dict(HIGH['a'], wall='cdbf9c', motif='b9a882', mats=(1, 3))
 
 def main():
     from PIL import Image
+    import lobby_wall
     out_dir = os.path.join(ROOT, 'assets', 'corridor')
+    if '--lobby' in sys.argv:                              # the lobby alone (a few seconds; the rest is untouched)
+        for run in (1, 2, 3):
+            lobby_wall.build(run).save(os.path.join(out_dir, 'corridor_lobby%s.png' % ('' if run == 1 else '_r%d' % run)))
+        print('wrote corridor_lobby')
+        return
     prev_dir = os.path.join(ROOT, 'docs', 'art_reference', 'corridor')
     os.makedirs(out_dir, exist_ok=True)
     os.makedirs(prev_dir, exist_ok=True)
@@ -1066,11 +1006,7 @@ def main():
         LAYOUT.update({'recess': (0,), 'spots': []})
         save('corridor_hallway' + ('' if run == 1 else '_r%d' % run), corridor('hallway', 'h', 0, run, 74))
     for run in (1, 2, 3):
-        LAYOUT.clear()
-        LAYOUT.update({'recess': (1,), 'spots': []})
-        c = Canvas(w=CW, h=CH, seed=75)
-        lobby(c)
-        save('corridor_lobby' + ('' if run == 1 else '_r%d' % run), c.img if run == 1 else ruin(c.img.copy(), run, 75))
+        save('corridor_lobby' + ('' if run == 1 else '_r%d' % run), lobby_wall.build(run))
     print('wrote corridor_hallway, corridor_lobby')
     import json
     with open(os.path.join(out_dir, 'corridor_layout.json'), 'w') as fh:     # for corridor_decals.gd
@@ -1109,117 +1045,6 @@ def main():
     sheet(['corridor_mid_w2b', 'corridor_mid_w2b_r2', 'corridor_mid_w2b_r3'], 'corridor_time.png')
     sheet(['fire_%s' % z for z in FIRE_ZONES], 'corridor_fire.png', under='corridor_high_w1a')
     sheet(['corridor_hallway', 'corridor_hallway_r3', 'corridor_lobby'], 'corridor_endpoints.png')
-
-
-# --- the lobby's run looks (its own older overlay) -----------------------------------------------
-DECAY = {2: dict(dark=0.92, damp=4, cracks=6, peel=3, holes=0, blood=2, mould=0.0, debris=18, stains=4),
-         3: dict(dark=0.84, damp=8, cracks=14, peel=7, holes=4, blood=6, mould=0.35, debris=44, stains=10)}
-
-
-def ruin(img, level, seed):
-    d = DECAY[level]
-    rng = random.Random(seed * 31 + level)
-    c = Canvas(w=CW, h=CH, seed=seed)
-    c.img = img
-    c.px = img.load()
-    px = c.px
-    for y in range(CH):
-        for x in range(CW):
-            p = px[x, y]
-            px[x, y] = (int(p[0] * d['dark']), int(p[1] * d['dark']), int(p[2] * d['dark']), 255)
-
-    def ok_wall(x, y):
-        return clear_of_openings(x) and WALL_TOP + 2 <= y < SKIRT_Y and 18 <= x < CW - 18
-
-    def put(x, y, col):
-        if ok_wall(x, y):
-            c.put(x, y, col)
-
-    def blob(cx0, cy0, rx, ry):
-        ph = [rng.random() * 6.28 for _ in range(3)]
-
-        def f(x, y):
-            a = math.atan2((y - cy0) / ry, (x - cx0) / rx)
-            k = 1.0 + 0.28 * math.sin(3 * a + ph[0]) + 0.16 * math.sin(5 * a + ph[1]) + 0.08 * math.sin(9 * a + ph[2])
-            return (((x - cx0) / rx) ** 2 + ((y - cy0) / ry) ** 2) ** 0.5 / k
-        return f
-    for _ in range(d['damp']):
-        sx, sy = rng.randrange(40, CW - 40), rng.randrange(20, 70)
-        rx, ry = rng.randrange(12, 30), rng.randrange(8, 18)
-        f = blob(sx, sy, rx, ry)
-        for y in range(sy - 2 * ry, sy + 2 * ry):
-            for x in range(sx - 2 * rx, sx + 2 * rx):
-                if not ok_wall(x, y):
-                    continue
-                dd = f(x, y)
-                p = px[x, y]
-                if dd <= 0.86 and ((x * 3 + y * 5) % 4 == 0 or (dd < 0.5 and (x + y) % 2 == 0)):
-                    put(x, y, (int(p[0] * 0.75), int(p[1] * 0.72), int(p[2] * 0.62), 255))
-                elif 0.86 < dd <= 1.0 and (x + 2 * y) % 3:
-                    put(x, y, (int(p[0] * 0.6), int(p[1] * 0.56), int(p[2] * 0.48), 255))
-    for _ in range(d['cracks']):
-        x, y = rng.randrange(30, CW - 30), rng.randrange(WALL_TOP + 2, 60)
-        for k in range(rng.randrange(12, 40)):
-            p = px[min(max(x, 0), CW - 1), min(max(y, 0), CH - 1)]
-            put(x, y, (int(p[0] * 0.45), int(p[1] * 0.45), int(p[2] * 0.45), 255))
-            x += rng.choice((-1, 0, 1, 1))
-            y += rng.choice((1, 1, 0))
-    plaster = (200, 190, 168, 255)
-    for _ in range(d['peel']):
-        x0, y0 = rng.randrange(30, CW - 40), rng.randrange(WALL_TOP + 4, 70)
-        w, h = rng.randrange(5, 10), rng.randrange(10, 22)
-        for y in range(y0, y0 + h):
-            s = (y - y0) // 3
-            for x in range(x0 + s // 2, x0 + w - s // 2):
-                put(x, y, plaster)
-        for k in range(h - 4):
-            p = px[min(x0 + w + 2, CW - 1), y0 + k]
-            put(x0 + w + k // 5, y0 + k, (int(p[0] * 0.6), int(p[1] * 0.6), int(p[2] * 0.6), 255))
-    for _ in range(d['holes']):
-        cx0, cy0 = rng.randrange(40, CW - 40), rng.randrange(28, 80)
-        f = blob(cx0, cy0, rng.randrange(6, 11), rng.randrange(5, 8))
-        for y in range(cy0 - 16, cy0 + 16):
-            for x in range(cx0 - 22, cx0 + 22):
-                dd = f(x, y)
-                if dd <= 1.0:
-                    put(x, y, (38, 29, 23, 255) if (y - cy0) % 3 else (104, 76, 50, 255))
-                elif dd <= 1.3 and (x + y) % 3:
-                    put(x, y, plaster)
-    if d['mould'] > 0:
-        for _ in range(6):
-            x0 = rng.randrange(20, CW - 80)
-            for y in range(WALL_TOP, WALL_TOP + rng.randrange(10, 24)):
-                for x in range(x0, x0 + rng.randrange(30, 70)):
-                    if rng.random() < d['mould'] * (1.0 - (y - WALL_TOP) / 26.0):
-                        put(x, y, (38, 46, 34, 150))
-    blood_c = (74, 29, 27, 170)
-    for i in range(d['blood']):
-        x0, y0 = rng.randrange(30, CW - 40), rng.randrange(40, 120)
-        ln = rng.randrange(10, 30)
-        for k in range(ln):
-            put(x0 + k, y0 + k // 5, blood_c)
-            put(x0 + k, y0 + 1 + k // 5, blood_c)
-        for k in range(rng.randrange(2, 5)):
-            dx = x0 + rng.randrange(0, ln)
-            for y in range(y0 + 2, y0 + 2 + rng.randrange(4, 20)):
-                put(dx, y, blood_c)
-    for _ in range(d['stains']):
-        sx, sy = rng.randrange(10, CW - 10), rng.randrange(164, 190)
-        rx, ry = rng.randrange(5, 14), rng.randrange(1, 3)
-        col = rng.choice([(58, 20, 18, 140), (40, 34, 26, 120)])
-        for y in range(sy - ry, sy + ry + 1):
-            for x in range(sx - rx, sx + rx + 1):
-                if 0 <= x < CW and FLOOR_Y + 1 <= y < CH and ((x - sx) / rx) ** 2 + ((y - sy) / max(ry, 1)) ** 2 <= 1.0:
-                    c.put(x, y, col)
-    for _ in range(d['debris']):
-        x, y = rng.randrange(6, CW - 6), rng.randrange(162, 190)
-        kind = rng.random()
-        pts = ([(0, 0), (1, 0), (0, -1), (2, 0)] if kind < 0.5 else [(k, 0) for k in range(5)] if kind < 0.8 else [(0, 0), (2, 1)])
-        col = plaster if kind < 0.5 else (214, 208, 190, 255) if kind < 0.8 else (200, 220, 222, 255)
-        for (dx, dy) in pts:
-            if 0 <= x + dx < CW and FLOOR_Y + 1 <= y + dy < CH:
-                c.put(x + dx, y + dy, col)
-    return img
 
 
 if __name__ == '__main__':

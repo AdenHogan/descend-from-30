@@ -371,6 +371,14 @@ def pot_body(c, cx, base, pw, ph, colpair):
     c.hline(cx - pw // 2 + 1, cx + pw // 2 - 1, base + 1, hexc('1a1410'))     # a contact line
 
 
+def _twig(c, x0, y0, x1, y1, col):
+    """The stalk a leaf hangs by: up out of the stem and out to it."""
+    n = int(max(abs(x1 - x0), abs(y1 - y0), 1))
+    for i in range(n + 1):
+        t = i / float(n)
+        c.put(int(round(x0 + (x1 - x0) * t)), int(round(y0 + (y1 - y0) * t ** 1.5)), col)
+
+
 def potted(name, seed, style, out):
     """A houseplant in its pot: the same greens as the wild growth, but tended — until it isn't."""
     rng = random.Random(seed)
@@ -399,22 +407,32 @@ def potted(name, seed, style, out):
             leaf(c, cx + rng.randint(-8, 8), top - rng.randint(0, 5), 4, pal, rng)
     elif style == 'tall':
         x = float(cx)
-        for i in range(rng.randint(30, 40)):
+        tall = rng.randint(30, 40)
+        for i in range(tall):
             x += rng.uniform(-0.15, 0.15)
             c.put(int(x), top - i, WOOD[1] if i % 4 else WOOD[0])
         for k in range(rng.randint(9, 13)):
             i = 12 + k * 2
             side = 1 if k % 2 else -1
-            leaf(c, x + side * rng.randint(3, 6), top - i + rng.randint(-1, 1), 6, pal, rng, k=rng.choice((0, 1, 2, 3)))
+            lx, ly = x + side * rng.randint(3, 6), top - i + rng.randint(-1, 1)
+            for j in range(tall, top - int(ly) - 2):                                       # (the stem goes as high as its highest leaf)
+                c.put(int(x), top - j, WOOD[1] if j % 4 else WOOD[0])
+            _twig(c, int(x) + (side < 0) * -1 + (side > 0), ly + 3, lx, ly, pal['D'])      # (they hung in the air beside the stem)
+            leaf(c, lx, ly, 6, pal, rng, k=rng.choice((0, 1, 2, 3)))
     elif style == 'taldead':                                    # a tall one nobody watered (home_logic: a flat's FLOOR takes only tall pots): a bare woody stem, a few dry leaves hanging
         x = float(cx)
-        for i in range(rng.randint(40, 44)):
+        tall = rng.randint(40, 44)
+        for i in range(tall):
             x += rng.uniform(-0.15, 0.15)
             c.put(int(x), top - i, WOOD[2] if i % 4 else WOOD[0])
         for k in range(rng.randint(5, 7)):
             i = 12 + k * 5
             side = 1 if k % 2 else -1
-            leaf(c, x + side * rng.randint(3, 5), top - i + rng.randint(0, 2), 4, pal, rng, k=rng.choice((0, 1, 2, 3)))
+            lx, ly = x + side * rng.randint(3, 5), top - i + rng.randint(0, 2)
+            for j in range(tall, top - int(ly) + 4):
+                c.put(int(x), top - j, WOOD[2] if j % 4 else WOOD[0])
+            _twig(c, int(x) + (side < 0) * -1 + (side > 0), ly - 3, lx, ly, WOOD[2])       # a dry twig, the leaf hanging off the end of it
+            leaf(c, lx, ly, 4, pal, rng, k=rng.choice((0, 1, 2, 3)))
     else:                                                       # dead: a few dry stalks over the rim
         for k in range(rng.randint(5, 8)):
             a = rng.uniform(-1.0, 1.0)

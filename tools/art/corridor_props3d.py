@@ -485,19 +485,20 @@ def paper_bag(save, name, seed):
         c.hline(a, bb, yt - k, shade(KRAFT, 0.28 + 0.06 * k))
     a, bb = _top_x(x0, x1, dd, dd, s)
     c.hline(a, bb, yt - dd, tn[4])
+    # contents standing out of the opening: a baguette (a lit golden cylinder at a slant) and leeks, carried down past the near rim, which is drawn over them
+    for k in range(-3, 8):
+        px, py = x0 + 3 + k // 2, yt - 3 - k
+        c.put(px, py, hexc('e0b868')); c.put(px + 1, py, hexc('c89448')); c.put(px + 2, py, hexc('8a5e28'))
+    for (lx, ln) in ((x0 + 8, 7), (x0 + 9, 6)):
+        c.vline(lx, yt - 2 - ln, yt, hexc('f0f0d8'))
+        c.vline(lx + 1, yt - 2 - ln, yt, hexc('b8c898'))
+        c.hline(lx - 1, lx + 2, yt - 3 - ln, hexc('3a7a3a'))
+        c.hline(lx - 2, lx + 3, yt - 4 - ln, hexc('4a9a4a'))
+    for x in range(x0 + 1, x1 + 2):                                       # ...in the bag's shade where they go in
+        c.put(x, yt - 1, shade(c.px[x, yt - 1], 0.62))
     c.hline(x0, x1, yt, shade(KRAFT, 1.28))                               # the folded-over rim, a pale band
     c.hline(x0, x1, yt + 1, tn[4])
     c.hline(x0, x1, yt + 2, shade(KRAFT, 0.78))
-    # contents standing out of the opening: a baguette (a lit golden cylinder at a slant) and leeks
-    for k in range(8):
-        px, py = x0 + 3 + k // 2, yt - 3 - k
-        c.put(px, py, hexc('e0b868')); c.put(px + 1, py, hexc('c89448')); c.put(px + 2, py, hexc('8a5e28'))
-    c.put(x0 + 3, yt - 3, hexc('f0d08a'))
-    for (lx, ln) in ((x0 + 8, 7), (x0 + 9, 6)):
-        c.vline(lx, yt - 2 - ln, yt - 2, hexc('f0f0d8'))
-        c.vline(lx + 1, yt - 2 - ln, yt - 2, hexc('b8c898'))
-        c.hline(lx - 1, lx + 2, yt - 3 - ln, hexc('3a7a3a'))
-        c.hline(lx - 2, lx + 3, yt - 4 - ln, hexc('4a9a4a'))
     # rope handles: two loops that stand up off the front and back of the opening, each a 1 px cord with a lit side and a dark side, knotted through the card
     rope, rope_lt = hexc('7a5a34'), hexc('c09a64')
     for xx in (x0 + 2, x1 - 3):
@@ -765,7 +766,7 @@ def pram(save, name, seed, body_hex=None):
     # the near wheels over everything
     for fx in (9.0, 25.0):
         wheel_solid(c, fx, C - 5, r, tyre=2.0)
-    c.hline(6, 12, C + 1, hexc('0a0a0c')); c.hline(22, 28, C + 1, hexc('0a0a0c'))
+    c.hline(6, 12, C, hexc("0a0a0c")); c.hline(22, 28, C, hexc("0a0a0c"))          # the dark right under the tyres (a row lower it was a line on its own, and the pram hovered over it)
     save(name, c)
     record(name, "door", d, C)
 
@@ -985,20 +986,7 @@ def umbrella_stand(save, name, seed, ceramic=False):
     ground(c, 3, 14, C - d, C)
     top, bot = C - 15, C - 3
     cx = 9.0
-    # the umbrellas first, then the pot over their lower ends
-    cloth = hexc('2a3248')
-    rod(c, (7.0, top + 1), (6.2, top - 16), 1.4, 1.2, cloth, bulge=0.9, lo=0.40, hi=1.5)       # a furled one, slightly swelling in the middle, leaning a touch
-    for yy in (top - 5, top - 9, top - 13):                                                    # its folds
-        c.put(5, yy, shade(cloth, 0.62)); c.put(6, yy - 1, shade(cloth, 1.35))
-    c.hline(5, 7, top - 8, hexc('c8b890')); c.hline(5, 7, top - 7, hexc('8a7a58'))           # the strap
-    c.put(6, top - 16, hexc('9a9aa4')); c.put(6, top - 17, hexc('c8c8d0'))                    # the ferrule
-    stick = hexc('7a3a2a')
-    rod(c, (11.5, top + 1), (14.6, top - 14), 0.95, 0.85, stick, lo=0.40, hi=1.35)            # a walking-stick umbrella, leaning out to the right
-    wood = hexc('b88a50')
-    rod(c, (14.6, top - 14), (14.8, top - 17), 0.9, 0.9, wood)                                # the crook: up, over, down
-    rod(c, (14.8, top - 17), (12.0, top - 18.5), 0.9, 0.9, wood)
-    rod(c, (12.0, top - 18.5), (11.2, top - 16.0), 0.9, 0.8, wood)
-    c.put(13, top - 19, shade(wood, 1.3)); c.put(14, top - 18, shade(wood, 1.3))
+    # the pot first, its mouth open; the umbrella and the stick go down INTO it (propkit.into), points down, handles up
     if ceramic:
         glaze = hexc('e6e2da')
         propkit.cyl(c, cx, top - 1, bot, 5.0, glaze, ry=2.2, inner=hexc('1a1816'), n=6, lo=0.50, hi=1.12, gloss=True)
@@ -1021,6 +1009,32 @@ def umbrella_stand(save, name, seed, ceramic=False):
             u = (x + 0.5 - cx) / 4.4
             if abs(u) <= 1.0:
                 c.put(x, bot + 1, shade(metal, 0.5 + 0.5 * max(0.0, -0.5 * u + 0.6)))
+
+    def umbrella(lc):
+        """Furled and stood on its point: a bent handle, a bare inch of shaft, then the cloth, fullest at its hem under the strap and drawn in toward the point."""
+        cloth, horn = hexc('2a3248'), hexc('6a4428')
+        rod(lc, (8.0, top + 7), (6.4, top - 11), 1.0, 1.9, cloth, lo=0.40, hi=1.5)
+        for yy in range(top - 10, top + 3, 3):                                                 # its folds, wound round it
+            lc.put(5, yy, shade(cloth, 1.55)); lc.put(6, yy + 1, shade(cloth, 1.25)); lc.put(7, yy + 2, shade(cloth, 0.55))
+        lc.hline(5, 7, top - 8, hexc('c8b890')); lc.hline(5, 7, top - 7, hexc('8a7a58'))       # the strap
+        lc.put(4, top - 12, shade(cloth, 1.4)); lc.put(8, top - 12, shade(cloth, 0.7))         # the hem's loose corners
+        lc.vline(6, top - 14, top - 12, hexc('b8bcc4'))                                        # the shaft
+        rod(lc, (6.4, top - 14), (6.2, top - 17), 0.9, 0.9, horn)                              # the handle: up, over and down
+        rod(lc, (6.2, top - 17), (3.6, top - 18), 0.9, 0.8, horn)
+        rod(lc, (3.6, top - 18), (3.0, top - 15.5), 0.8, 0.8, horn)
+
+    def stick(lc):
+        """A walking stick leaning out over the lip: a crook of pale wood, a silver collar, a dark shaft."""
+        dark, wood = hexc('7a3a2a'), hexc('b88a50')
+        rod(lc, (9.7, top + 7), (14.2, top - 14), 0.95, 0.85, dark, lo=0.40, hi=1.35)
+        lc.hline(13, 14, top - 13, hexc('c8ccd4'))
+        rod(lc, (14.4, top - 14), (14.8, top - 17), 0.9, 0.9, wood)
+        rod(lc, (14.8, top - 17), (12.0, top - 18.5), 0.9, 0.9, wood)
+        rod(lc, (12.0, top - 18.5), (11.2, top - 16.0), 0.9, 0.8, wood)
+        lc.put(13, top - 19, shade(wood, 1.3)); lc.put(14, top - 18, shade(wood, 1.3))
+    mouth = (cx, top - 0.7, 4.1, 1.5) if ceramic else (cx, top + 0.35, 4.1, 1.45)
+    propkit.into(c, *mouth, stick)
+    propkit.into(c, *mouth, umbrella)
     save(name, c)
     record(name, "door", d, C)
 
@@ -1153,11 +1167,13 @@ def tall_plant(save, name, seed, dead=False):
     ground(c, 3, 20, C - d, C)
     ry = 4
     top, bot = C - 16, C - ry
-    # plant first (the pot's rim goes in front of its stem)
+    # the pot and its soil first: the trunk comes up OUT of the soil (pot last, as it was, painted the soil across the foot of the plant and left it hanging behind the rim)
+    planter_pot(c, 12.0, top, bot, 8.0, ry, pot, seed)
     soil_y = top
     stem = hexc('6a4a2a') if not dead else hexc('5a4a34')
     tips = [(12, soil_y - 28), (6, soil_y - 20), (18, soil_y - 22), (4, soil_y - 11), (20, soil_y - 12)]
-    rod(c, (12.0, soil_y), (12.0, soil_y - 16), 1.3, 0.9, stem)
+    c.hline(10, 14, soil_y + 1, hexc('1e140e'))                             # the soil's dark round its foot
+    rod(c, (12.0, soil_y + 1.0), (12.0, soil_y - 16), 1.4, 0.9, stem)
     for (tx, ty) in tips:
         rod(c, (12.0, soil_y - 4.0), (float(tx), float(ty)), 0.9, 0.5, stem)
     base_col = [hexc('2a5a2a'), hexc('34702e'), hexc('3e7e34')] if not dead else [hexc('8a7a3a'), hexc('6a5a2e'), hexc('a08a44')]
@@ -1180,7 +1196,6 @@ def tall_plant(save, name, seed, dead=False):
     if dead:                                                                # bare twigs standing out
         for (tx, ty) in tips[:3]:
             rod(c, (float(tx), float(ty)), (tx + rng.uniform(-3, 3), ty - rng.uniform(4, 7)), 0.55, 0.3, shade(stem, 0.8), n=4)
-    planter_pot(c, 12.0, top, bot, 8.0, ry, pot, seed)
     if dead:                                                                # dropped leaves, each a tiny shaded blade on the floor
         for k in range(6):
             x = rng.randrange(4, 20)
@@ -1253,6 +1268,9 @@ def snake_plant(save, name, seed, dead=False):
         leaves.append((tall, x, lean))
     leaves.sort(key=lambda q: -q[0])
     green = hexc('2a5e2c') if not dead else hexc('8a7a38')
+    propkit.frustum(c, 11.0, top, bot, 7.0, 5.6, pot, ry_t=2.6, ry_b=2.2, rim=shade(pot, 1.25), n=6, lo=0.42, hi=1.25, gloss=True)      # the pot first (see tall_plant)
+    soil_top(c, 11.0, top, 5.8, 1.9, seed)
+    leaves = [(tall, 11.0 + (x - 11.0) * 0.62, lean + (x - 11.0) * 0.035) for (tall, x, lean) in leaves]                                   # their feet are IN the mouth; they fan out above it
     for (tall, x, lean) in leaves:
         ang = -math.pi / 2.0 + lean
         col = shade(green, 0.75 + 0.25 * (tall / 28.0))
@@ -1263,8 +1281,6 @@ def snake_plant(save, name, seed, dead=False):
             leaf(c, ex, ey, math.pi / 2.0 - 0.6 * (1 if lean < 0 else -1), tall * 0.5, 3.0, shade(col, 0.82), droop=0.0, edge=hexc('9a8a44'), band=(3.0, 0.78))
         else:
             leaf(c, x, top + 1, ang, tall, 3.6 if not dead else 3.0, col, edge=(hexc('d0cc5a') if not dead else hexc('b8a050')), band=(3.0, 0.78))
-    propkit.frustum(c, 11.0, top, bot, 7.0, 5.6, pot, ry_t=2.6, ry_b=2.2, rim=shade(pot, 1.25), n=6, lo=0.42, hi=1.25, gloss=True)
-    soil_top(c, 11.0, top, 5.8, 1.9, seed)
     for k in range(4):                                                      # a few blades in front of the rim, so the plant rises OUT of the pot
         x = 7.0 + k * 2.4
         leaf(c, x, top + 1, -math.pi / 2.0 + (x - 11) * 0.06, rng.uniform(6, 9) if not dead else rng.uniform(3, 5), 3.2, shade(green, 0.95), edge=hexc('d0cc5a') if not dead else None, band=(3.0, 0.8))
@@ -1284,7 +1300,10 @@ def palm(save, name, seed):
     ground(c, 6, 23, C - d, C)
     top, bot = C - 13, C - 3
     cx = 15.0
-    rod(c, (cx, top), (cx, top - 8), 1.5, 1.1, hexc('6a5230'))
+    propkit.frustum(c, cx, top, bot, 8.0, 6.0, pot, ry_t=3.0, ry_b=2.4, rim=shade(pot, 1.3), n=6, lo=0.42, hi=1.3)      # (the pot first: the trunk stands in the middle of its soil)
+    soil_top(c, cx, top, 6.8, 2.3, seed)
+    c.hline(13, 17, top + 1, hexc('1e140e'))
+    rod(c, (cx, top + 1.0), (cx, top - 8), 1.6, 1.1, hexc('6a5230'))
     for i in range(8):
         ang = math.radians(-172 + i * 23.5)
         ln = rng.uniform(14, 19)
@@ -1303,8 +1322,6 @@ def palm(save, name, seed):
             for sgn in (-1, 1):
                 la = ang + sgn * (math.pi / 2.0 - 0.8)
                 leaf(c, px, py, la, max(2.2, ll), 1.5, col, droop=0.7, rib=False)
-    propkit.frustum(c, cx, top, bot, 8.0, 6.0, pot, ry_t=3.0, ry_b=2.4, rim=shade(pot, 1.3), n=6, lo=0.42, hi=1.3)
-    soil_top(c, cx, top, 6.8, 2.3, seed)
     save(name, c)
     record(name, "door", d, C)      # a plant is SOMEBODY's: it stands by its owner's door, never alone on a bare stretch of wall (owner 2026-11-11)
 
@@ -1332,11 +1349,11 @@ def plant_stand(save, name, seed):
     ty = C - 24
     _stand(c, ty, wood)
     potc = rng.choice([hexc('d8d0c0'), hexc('c07050'), hexc('3a6a7a')])
-    for (ax, ay) in ((9.0, ty - 9.0),):
-        for k in range(12):
-            ang = -math.pi / 2.0 + rng.uniform(-1.3, 1.3)
-            leaf(c, 9.0, ty - 6.0, ang, rng.uniform(5, 8.5), rng.uniform(3, 4), rng.choice([hexc('2e6a2e'), hexc('3e7e34'), hexc('4a8c3c')]), droop=0.45)
-    propkit.frustum(c, 9.0, ty - 8, ty - 1, 4.2, 3.2, potc, ry_t=1.6, ry_b=1.3, inner=hexc('3a2a1e'), rim=shade(potc, 1.3), n=6, lo=0.45, hi=1.3)
+    propkit.frustum(c, 9.0, ty - 8, ty - 1, 4.2, 3.2, potc, ry_t=1.6, ry_b=1.3, inner=hexc('3a2a1e'), rim=shade(potc, 1.3), n=6, lo=0.45, hi=1.3)      # the pot first (see tall_plant)
+    for k in range(12):                                                     # a rosette out of the soil: the back leaves first and darkest, the front ones hanging over the lip
+        ang = -math.pi / 2.0 + rng.uniform(-1.3, 1.3)
+        f = 0.74 + 0.26 * k / 11.0
+        leaf(c, 9.0 + math.cos(ang) * 1.6, ty - 7.6, ang, rng.uniform(5, 8.5), rng.uniform(3, 4), shade(rng.choice([hexc('2e6a2e'), hexc('3e7e34'), hexc('4a8c3c')]), f), droop=0.45)
     for (x, y) in ((5.5, ty - 5.0), (13.0, ty - 4.0)):                       # a vine trailing over the edge: a stem and a few leaves going down
         rod(c, (x, y), (x - 0.4, y + 6.0), 0.5, 0.4, hexc('3e6a30'), n=4)
         for k in range(3):
@@ -1405,7 +1422,7 @@ def recycling_box(save, name, seed, cardboard=False):
     b = box3d(c, x0, x1, yt, yb, dd, col, s=s, lo=0.44, hi=1.30, top_col=shade(col, 0.30))      # the top face is the dark inside of the crate
     tn = b['tn']
     # what is in it, standing on the inside floor (back to front), then the crate's front wall over its lower part
-    inside_y = yt - 2
+    inside_y = yt                                                             # (not yt - 2: their feet showed above the crate's near edge, stood on nothing)
     if cardboard:
         card = hexc('b88e5c')
         for k, (px, lean, hgt) in enumerate(((5, -1, 14), (10, 0, 13), (15, 1, 14))):
@@ -1415,13 +1432,13 @@ def recycling_box(save, name, seed, cardboard=False):
         c.rect(7, inside_y - 7, 11, inside_y - 4, hexc('d8d0b8'))             # a printed tag on the middle board
         c.hline(7, 11, inside_y - 7, hexc('f4f0e0'))
         for k in range(2):                                                     # two cans leaning in front
-            propkit.cyl(c, 18.0 + k * 2.4, yt - 5 + k, yt - 1 + k, 1.7, hexc('c8ccd0'), ry=0.8, n=5, lo=0.5, hi=1.25, inner=hexc('3a3e46'))
+            propkit.cyl(c, 18.0 + k * 2.4, yt - 5 + k, yt, 1.7, hexc('c8ccd0'), ry=0.8, n=5, lo=0.5, hi=1.25, inner=hexc('3a3e46'))
     else:
         cols = [hexc('3a6a3a'), hexc('6a4a2a'), hexc('b8c8c8'), hexc('c83a2a'), hexc('d8d0b8'), hexc('3a6a3a')]
         for k in range(6):
             bx = 4.0 + k * 3.0 + rng.uniform(-0.4, 0.4)
-            back = inside_y - (k % 2) * 2                                       # alternate rows stand a little further back
-            tall = rng.randrange(6, 9)
+            back = inside_y
+            tall = rng.randrange(8, 11) + (k % 2) * 2                            # alternate ones stand a little further back, so more of them shows
             bc = cols[k]
             propkit.cyl(c, bx, back - tall, back, 1.5, bc, ry=0.8, n=5, lo=0.45, hi=1.35, gloss=True, spec=shade(bc, 1.8))
             propkit.cyl(c, bx, back - tall - 3, back - tall, 0.8, bc, ry=0.5, n=4, lo=0.5, hi=1.3)     # the neck

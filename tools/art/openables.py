@@ -582,7 +582,9 @@ OPENINGS_45C = {
         'anchor_bathroom_vanity': dict(kind='door_h', rect=(10, 87, 27, 110), angle=70, base=108, hinge='l', cavity='dark'),
     },
     'bathroom_c': {
-        'anchor_bathroom_champagne': dict(kind='topple', rect=(207, 80, 215, 93), dir='l', fg=[(46, 74, 46), (212, 168, 58)], thr=8),
+        # the bottle swung over to the other side of its bucket, still down in the ice (everything in the rect that is not wall, rim or ice)
+        'anchor_bathroom_champagne': dict(kind='shift', rect=(206, 80, 212, 93), dx=-1, dy=0, deg=-32.0, pivot='bottom', thr=8,
+                                          bg=[(0xe4, 0xde, 0xd2), (0xe4, 0xcc, 0x9a), (0xd0, 0xe3, 0xe9), (0xc6, 0xdd, 0xe5), (0xa9, 0xbe, 0xc5), (0x89, 0x9a, 0x9f), (0x3c, 0x4a, 0x52)]),
     },
     'bathroom_e': {
         'anchor_bathroom_frosted_cabinet': dict(kind='door_h', rect=(281, 77, 292, 99), angle=75, base=108, hinge='l', cavity='dark'),

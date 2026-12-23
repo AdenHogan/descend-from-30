@@ -6,6 +6,7 @@
 [ext_resource type="Texture2D" path="res://assets/monsters/overgrown/Hit.png" id="s_Hit"]
 [ext_resource type="Texture2D" path="res://assets/monsters/overgrown/Death.png" id="s_Death"]
 [ext_resource type="Texture2D" path="res://assets/monsters/overgrown/Dead_Dead.png" id="s_Dead_Dead"]
+[ext_resource type="Texture2D" path="res://assets/monsters/overgrown/Rise.png" id="s_Rise"]
 
 [sub_resource type="AtlasTexture" id="a_overgrown_Idle_0"]
 atlas = ExtResource("s_Idle")
@@ -187,6 +188,90 @@ region = Rect2(1782, 0, 162, 116)
 atlas = ExtResource("s_Dead_Dead")
 region = Rect2(0, 0, 162, 116)
 
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_0"]
+atlas = ExtResource("s_Rise")
+region = Rect2(0, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_1"]
+atlas = ExtResource("s_Rise")
+region = Rect2(162, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_2"]
+atlas = ExtResource("s_Rise")
+region = Rect2(324, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_3"]
+atlas = ExtResource("s_Rise")
+region = Rect2(486, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_4"]
+atlas = ExtResource("s_Rise")
+region = Rect2(648, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_5"]
+atlas = ExtResource("s_Rise")
+region = Rect2(810, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_6"]
+atlas = ExtResource("s_Rise")
+region = Rect2(972, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_7"]
+atlas = ExtResource("s_Rise")
+region = Rect2(1134, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_8"]
+atlas = ExtResource("s_Rise")
+region = Rect2(1296, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_9"]
+atlas = ExtResource("s_Rise")
+region = Rect2(1458, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_10"]
+atlas = ExtResource("s_Rise")
+region = Rect2(1620, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_11"]
+atlas = ExtResource("s_Rise")
+region = Rect2(1782, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_12"]
+atlas = ExtResource("s_Rise")
+region = Rect2(1944, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_13"]
+atlas = ExtResource("s_Rise")
+region = Rect2(2106, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_14"]
+atlas = ExtResource("s_Rise")
+region = Rect2(2268, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_15"]
+atlas = ExtResource("s_Rise")
+region = Rect2(2430, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_16"]
+atlas = ExtResource("s_Rise")
+region = Rect2(2592, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_17"]
+atlas = ExtResource("s_Rise")
+region = Rect2(2754, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_18"]
+atlas = ExtResource("s_Rise")
+region = Rect2(2916, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_19"]
+atlas = ExtResource("s_Rise")
+region = Rect2(3078, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_overgrown_Rise_20"]
+atlas = ExtResource("s_Rise")
+region = Rect2(3240, 0, 162, 116)
+
 [resource]
 animations = [{
 "frames": [{
@@ -353,4 +438,72 @@ animations = [{
 "loop": true,
 "name": &"Dead_Dead",
 "speed": 1.0
+}, {
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_0")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_1")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_2")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_3")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_4")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_5")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_6")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_7")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_8")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_9")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_10")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_11")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_12")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_13")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_14")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_15")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_16")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_17")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_18")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_19")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_overgrown_Rise_20")
+}],
+"loop": false,
+"name": &"Rise",
+"speed": 12.0
 }]

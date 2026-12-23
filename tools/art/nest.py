@@ -12,8 +12,9 @@ The third room is left alone. No words in blood, nothing growing out of the ceil
   CORPSE   (an ORDINARY flat, now and then — 21c "sporadically there should be bodies across the
            building"): one of the dead where they fell, a dried stain, flies. No story needed.
            Round 22 ("sometimes… our enemies dead nearby… that neighbour fought and killed one but died
-           of their wounds"): about half the time one of THEM lies near — the standard zombie's own
-           death pose, its head knocked off — and whatever the resident fought with lies by their hand.
+           of their wounds"): about half the time one of THEM lies near — the Servant's own dead body, the
+           one the game leaves when you kill it (it was the old bought zombie until round 59, long after
+           the things stopped being zombies) — and whatever the resident fought with lies by their hand.
   RISE     (round 22 — "watch some of them get up… like our neighbour in the tutorial"): the same
            story WITHOUT the body: a real zombie lies there instead (room.gd, the riser) and gets up
            as the player comes close. Its spot is recorded in the meta ("riser": [feet x, floor y, s]).
@@ -415,66 +416,50 @@ def _heap(L, D, rng, cx, y, s):
     return [_body(D, rng, cx - s * 52, y - 3, s), _body(D, rng, cx + s * 52, y + 4, -s)]
 
 
-ZOMBIE_DEATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'Enemies',
-                            'Zombie', 'Zombie', 'Zombie - Death.png')
-_ZPARTS = []
-ZB_W, ZB_H = 112, 16             # a dead zombie's footprint: its body, the gap, its head (world px)
+MONSTERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'monsters')
+_SERVANT = []
+ZB_W, ZB_H = 128, 10             # a dead Servant's footprint: its feet to the arm flung past its shoulders, and the floor rows it lies across. The picture stands taller than that (29): what is behind it is hidden by it
 
 
-def _zombie_parts():
-    # the standard zombie's last Death frame (the in-game corpse, 3x like the enemies), split into its
-    # body and its head — which the death pose knocks off (so it can lie a little nearer the stump)
-    if not _ZPARTS:
-        im = Image.open(ZOMBIE_DEATH).convert('RGBA')
-        n = im.width // im.height
-        f = im.crop(((n - 1) * im.height, 0, n * im.height, im.height))
-        box = f.getbbox()
-        f = f.crop(box)
+def _servant_dead():
+    # the Servant's dead body, exactly as it lies in the game (tools/art/creatures.py husk_dead), its head end to the left. This one has been dead since the morning: what ran out of it has gone dark
+    if not _SERVANT:
+        f = Image.open(os.path.join(MONSTERS, 'standard', 'Dead_Dead.png')).convert('RGBA')
+        f = f.crop(f.getbbox())
         a = f.load()
-        cols = [x for x in range(f.width) if any(a[x, y][3] > 100 for y in range(f.height))]
-        gaps = [cols[i] for i in range(1, len(cols)) if cols[i] - cols[i - 1] > 3]
-        cut = gaps[0] if gaps else f.width // 3
-        head = f.crop((0, 0, cut, f.height))
-        body = f.crop((cut, 0, f.width, f.height))
-        head, body = head.crop(head.getbbox()), body.crop(body.getbbox())
-        _ZPARTS.extend([body.resize((body.width * 3, body.height * 3), Image.NEAREST),
-                        head.resize((head.width * 3, head.height * 3), Image.NEAREST)])
-    return _ZPARTS
+        for y in range(f.height):
+            for x in range(f.width):
+                p = a[x, y]
+                if p[3] and p[0] > 84 and p[1] < 0.5 * p[0] and p[2] < 0.62 * p[0]:
+                    a[x, y] = tuple(int(v * 0.34 + b * 0.66) for v, b in zip(p[:3], BLOOD_DK[:3])) + (255,)
+        _SERVANT.append(f)
+    return _SERVANT[0]
 
 
-def _paste(L, spr, x0, y1, dim=1.0):
-    # an RGBA sprite, its bottom-left on (x0, y1)
+def _paste(L, spr, x0, y1, dim=1.0, under=False):
+    # an RGBA sprite, its bottom-left on (x0, y1); under = behind what is drawn there already
     sp = spr.load()
     for yy in range(spr.height):
         for xx in range(spr.width):
             c = sp[xx, yy]
-            if c[3] >= 128:
-                L.put(x0 + xx, y1 - spr.height + 1 + yy, _shade(c, dim))
+            x, y = x0 + xx, y1 - spr.height + 1 + yy
+            if c[3] >= 128 and not (under and 0 <= x < W and 0 <= y < H and L.px[x, y][3]):
+                L.put(x, y, _shade(c, dim))
 
 
-def _zombie_dead(L, D, rng, x, y, s):
-    # one of THEM, dead: its body with the neck toward s from x, the head knocked a step further on,
-    # the stump bled out dark between them. (x, y) = its far end (feet) on the floor row y.
-    body, head = _zombie_parts()
-    if s < 0:
-        body, head = body.transpose(Image.FLIP_LEFT_RIGHT), head.transpose(Image.FLIP_LEFT_RIGHT)
-    bx0 = x if s > 0 else x - body.width + 1
-    neck = bx0 + body.width - 1 if s > 0 else bx0
-    gap = rng.randint(6, 12)
-    hx0 = neck + s * gap if s > 0 else neck - gap - head.width + 1
-    hy = y + rng.randint(-2, 2)
-    L.ellipse(neck + s * (gap // 2), y - 1, gap * 0.7 + 3, 2.2, BLOOD_OLD)            # bled out at the stump (stays on the floor)
-    L.ellipse(neck + s * (gap // 2), y - 1, gap * 0.45 + 1, 1.3, (38, 6, 6, 255))
-    xa, xb = min(bx0, hx0), max(bx0 + body.width - 1, hx0 + head.width - 1)
-    top = min(y - body.height + 1, hy - head.height + 1)
-    r = _rise(xa, xb, top)                                                         # the body + head sit back together
-    D.rects.append([int(xa), int(top - r), int(xb), int(y + 1 - r), int(y - r)])
-    _paste(D, body, bx0, y - r, 0.92)
-    _paste(D, head, hx0, hy - r, 0.92)
-    for xx in range(body.width):                                                   # its shadow
-        if rng.random() < 0.85:
-            D.put(bx0 + xx, y + 1 - r, (26, 18, 14, 255))
-    return (bx0 + body.width // 2, y - 6 - r)
+BEHIND, BEFORE = 8, 16           # how much further back / nearer one of THEM lies when it lies across from the resident who killed it (floor rows; nearer = enough that the resident still shows over it)
+
+
+def _zombie_dead(L, D, rng, x, y, s, under=False):
+    # one of THEM, dead, in the blood that ran out of it. (x, y) = its feet end on the floor row y, the rest of it toward s. under = it lies behind the resident.
+    spr = _servant_dead()
+    if s > 0:
+        spr = spr.transpose(Image.FLIP_LEFT_RIGHT)
+    x0 = x if s > 0 else x - spr.width + 1
+    r = _rise(x0, x0 + spr.width - 1, y - spr.height + 1)
+    D.rects.append([int(x0), int(y - spr.height + 1 - r), int(x0 + spr.width - 1), int(y + 1 - r), int(y - r)])
+    _paste(D, spr, x0, y - r, 0.86 if under else 0.92, under)
+    return (x0 + spr.width // 2, y - 6 - r)
 
 
 WEAPONS = ('knife', 'hammer', 'pin', 'club', 'pan', 'leg')
@@ -521,24 +506,34 @@ def _weapon1(L, x, y, s, rng, kind):
 
 
 def _fought_back(floor, obj, dead, rng, flat, fx, fy, s, taken):
-    # the one they killed, lying near them (None if there's no room). taken = rects already used.
+    # the one they killed, lying near them (None if there's no room). taken = rects already used: it lies clear of them, or across them - BEHIND rows further back, or BEFORE rows nearer, counted
+    # from where they really ended up lying (a room's floor is 36 rows deep and the Servant is twice as long as they are: end to end there is hardly ever the room)
     cands = []
-    for y in range(max(SEAM + 20, fy - 12), min(H - 3, fy + 12) + 1, 2):
+    lies = dead.rects[-1][4] if dead.rects else fy                    # the row the resident really lies on (`_rise`)
+    sw, sh = _servant_dead().size
+    for y in range(max(SEAM + 14, fy - 20), min(H - 3, fy + 28) + 1, 2):
         for zx in range(6, W - 6, 3):
             zs = rng.choice((1, -1))
             x0, x1 = (zx, zx + ZB_W) if zs > 0 else (zx - ZB_W, zx)
-            if x0 < 2 or x1 > W - 3 or not _fits(flat, x0, x1, y - ZB_H, y + 3):
+            sx = zx if zs > 0 else zx - sw + 1                            # (the whole picture stays in the room, the flung arm with it)
+            if x0 < 2 or x1 > W - 3 or sx < 1 or sx + sw > W - 1 or not _fits(flat, x0, x1, y - ZB_H, y + 3):
                 continue
-            if any(not (x1 < a0 - 4 or x0 > a1 + 4 or y - ZB_H > b1 or y + 3 < b0) for (a0, b0, a1, b1) in taken):
+            across = any(not (x1 < a0 - 4 or x0 > a1 + 4 or y - ZB_H > b1 or y + 3 < b0) for (a0, b0, a1, b1) in taken)
+            if across:
+                at = y - _rise(sx, sx + sw - 1, y - sh + 1)
+                if lies - BEHIND < at < lies + BEFORE:
+                    continue
+                across = at < lies
+            elif y > fy + 12:
                 continue
             d = abs((x0 + x1) / 2 - (fx + s * BODY_W / 2))
             if d < 170:
-                cands.append((d, zx, y, zs))
+                cands.append((d, zx, y, zs, across))
     if not cands:
         return None
     cands.sort()
-    _, zx, y, zs = rng.choice(cands[:max(1, len(cands) // 3)])      # near them, not always the nearest
-    return _zombie_dead(obj, dead, rng, zx, y, zs)
+    _, zx, y, zs, across = rng.choice(cands[:max(1, len(cands) // 3)])      # near them, not always the nearest
+    return _zombie_dead(obj, dead, rng, zx, y, zs, across)
 
 
 # ------------------------------------------------------------------------------------------ helpers
@@ -770,9 +765,18 @@ def render(name, full, bare_floor, seed, role, flat_pieces=None, keep_clear=()):
                     op[x, y] = lp[x, y]
     dead_img = Image.new('RGBA', (W, H), (0, 0, 0, 0))                # the lying dead, on their own layer (same masks as the objects)
     dp, lp = dead_img.load(), dead.px
+    foot = {}                                                         # (column, row) -> where the thing standing there meets the floor
+    for x in range(W):
+        f = H
+        for y in range(H - 1, -1, -1):
+            if (bare[x][y] if y < SEAM else flat[x][y]):
+                f = y
+            foot[(x, y)] = f
     for y in range(H):
         for x in range(W):
-            if lp[x, y][3] and (bare[x][y] if y < SEAM else flat[x][y]):
+            # a body hides what stands behind it, and is hidden by what stands in front of it (it used to be cut away wherever there was not bare floor, so a tall one lost its shoulder to a chair leg behind it)
+            if lp[x, y][3] and any(a <= x <= b and t <= y <= u and foot[(x, y)] <= r - 3 for (a, t, b, u, r) in dead.rects if y <= r - 3) \
+                    or lp[x, y][3] and (bare[x][y] if y < SEAM else flat[x][y]):
                 dp[x, y] = lp[x, y]
     return (out, [[int(x), int(y)] for (x, y) in flies], [[int(x), int(y)] for (x, y) in bodies], riser,
             [[int(x), int(y)] for (x, y) in zombies], dead_img, [list(r) for r in dead.rects])
@@ -859,13 +863,11 @@ def preview(root):
             _overlay(a, rooms, t + v, 'corpse_' + ('l' if i % 2 else 'r'))
             dead.paste(a.convert('RGB'), (pad + i * (W + pad), pad + r * (H + pad)))
     dead.save(os.path.join(prev, 'human_dead.png'))
-    # risers.png (round 22): every variant's RISE story with the zombie lying where the game lays it
-    # (the Idle frame on its back, squashed flat like enemy_zombie_standard._riser_pose)
+    # risers.png (round 22): every variant's RISE story with the one that will get up lying where the game lays it (frame 0 of the Servant's Rise strip)
     meta = json.load(open(os.path.join(root, META)))
-    idle = Image.open(os.path.join(os.path.dirname(ZOMBIE_DEATH), 'Zombie - Idle.png')).convert('RGBA')
-    idle = idle.crop((0, 0, idle.height, idle.height))
-    idle = idle.crop(idle.getbbox())
-    idle = idle.resize((idle.width * 3 // 2, idle.height * 3), Image.NEAREST)
+    up = Image.open(os.path.join(MONSTERS, 'standard', 'Rise.png')).convert('RGBA')
+    lie = up.crop((0, 0, json.load(open(os.path.join(MONSTERS, 'monsters.json')))['standard']['cell'][0], up.height))
+    lie = lie.crop(lie.getbbox())
     rise = Image.new('RGB', (5 * (W + pad) + pad, len(types) * (H + pad) + pad), (18, 18, 20))
     for r, t in enumerate(types):
         for i, v in enumerate(['', '_b', '_c', '_d', '_e']):
@@ -875,8 +877,7 @@ def preview(root):
             e = meta.get('%s%s_nest_%s' % (t, v, role), {}).get('riser')
             if e:
                 fx, fy, s_ = e
-                g = idle.transpose(Image.FLIP_LEFT_RIGHT) if s_ > 0 else idle
-                g = g.rotate(-90 if s_ > 0 else 90, expand=True)
+                g = lie.transpose(Image.FLIP_LEFT_RIGHT) if s_ > 0 else lie
                 x0 = fx if s_ > 0 else fx - g.width + 1
                 a.alpha_composite(g, (max(0, min(W - g.width, x0)), fy - g.height + 1))
             rise.paste(a.convert('RGB'), (pad + i * (W + pad), pad + r * (H + pad)))

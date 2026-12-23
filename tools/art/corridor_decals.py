@@ -371,7 +371,8 @@ def dead(name, seed, how, fought=False):
     lying in it; 'crawl' — a trail behind, bloody hands clawing along it, where they gave out. Head
     to the right (flip for the left); the body's floor line is the sprite's bottom row - 3.
     fought (round 22 — "our enemies dead nearby… that neighbour fought and killed one but died of their
-    wounds"): one of THEM lies past their head, its head knocked off, and the weapon by their hand."""
+    wounds"): one of THEM, the Servant's own dead body, lies behind them where they went down together,
+    and the weapon by their hand."""
     import nest
     rng = random.Random(seed)
     flat = [[True] * nest.H for _ in range(nest.W)]
@@ -380,10 +381,12 @@ def dead(name, seed, how, fought=False):
     nest._bleed(floor, floor, rng, flat, flat, fx, fy, 1, how)
     nest._stain(body, rng, fx + 10, fx + nest.BODY_W - 6, fy, 2)
     nest._body(body, rng, fx, fy, 1)
+    behind = nest.Layer()
     if fought:
         nest._weapon(body, rng, fx + rng.randint(40, 52), fy + 5, rng.choice((1, -1)), rng.choice(nest.WEAPONS))
-        nest._zombie_dead(floor, body, rng, fx + nest.BODY_W + rng.randint(8, 18), fy + rng.randint(-2, 2), 1)
+        nest._zombie_dead(floor, behind, rng, fx + rng.randint(26, 40), fy - 6, 1)
     img = floor.img.copy()
+    img.alpha_composite(behind.img)
     img.alpha_composite(body.img)
     c = canvas(1, 1, seed)
     c.img = img.crop((img.getbbox()[0], img.getbbox()[1], img.getbbox()[2], fy + 6))
