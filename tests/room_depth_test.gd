@@ -435,12 +435,31 @@ func _test_corridor() -> void:
 		if absf(RD.hall_col_dark(x, ["left", "right"], 2) - RD.hall_col_dark(x - 1, ["left", "right"], 2)) > 0.004:
 			fine = false
 	check(fine, "...and the hall dims along its length with no upright steps")
-	check(art != null and art.get_node_or_null("DepthDoors") != null, "every door frame shades the wall")
-	for dx in RD.HALL_DOOR_X:
-		var toward: float = signf(RD.hall_light_x(float(dx), 2) - float(dx))
-		var near_side: float = RD.door_dark(int(dx + toward * 28.0), 120, 2)
-		var far_side: float = RD.door_dark(int(dx - toward * 28.0), 120, 2)
-		check(far_side > near_side and RD.door_dark(int(dx - toward * 28.0), 165, 2) == 0.0, "...further on the side away from its light, never on the floor (door at %d: %.2f / %.2f)" % [dx, far_side, near_side])
+	var doors := 0
+	var framed := 0
+	var whole := 0
+	var lit_ok := true
+	var floor_ok := true
+	for d in get_tree().get_nodes_in_group("door_interact"):
+		if not bf.is_ancestor_of(d) or not ("door_sprite" in d):
+			continue
+		doors += 1
+		whole += int(not d._breached())
+		var cast = d.get_node_or_null("DoorCast")
+		if cast == null or cast.visible == d._breached():
+			continue
+		framed += 1
+		var img: Image = cast.texture.get_image()
+		var mid: int = img.get_width() >> 1
+		var toward: int = int(signf(RD.hall_light_x(d.global_position.x - 115.0, WorldState.current_run) - (d.global_position.x - 115.0)))
+		var row: int = 40
+		if img.get_pixel(mid - toward * 28, row).a <= img.get_pixel(mid + toward * 28, row).a:
+			lit_ok = false
+		var foot: float = cast.global_position.y + float(img.get_height())
+		if foot > 243.0 + float(RD.HALL_SEAM) + 0.5 or foot < 243.0 + float(RD.HALL_SEAM) - 3.5:
+			floor_ok = false
+	check(doors >= 5 and framed == doors, "every door frame shades the wall, and a burst hole has no frame left (%d of %d doors, %d whole)" % [framed, doors, whole])
+	check(lit_ok and floor_ok, "...further on the side away from its light (%s), down to the skirting and never on the floor (%s)" % [str(lit_ok), str(floor_ok)])
 	var shut := 0
 	var leaves := 0
 	var leaf_ok := true
@@ -468,6 +487,21 @@ func _test_corridor() -> void:
 	check(touches == standing, "every standing prop touches the floor with a dark strip (%d of %d)" % [touches, standing])
 	bf.free()
 	await get_tree().process_frame
+	# a door shadow is a DOOR's: the lobby has no flat doors in its wall and shows none; floor 30's own front door (a plain sprite) carries what the other four do
+	for spec in [["res://scenes/lobby.tscn", 0, 0], ["res://scenes/hallway.tscn", 30, 5]]:
+		WorldState.current_floor = int(spec[1])
+		WorldState.opener_seen = true
+		var end = load(spec[0]).instantiate()
+		add_child(end)
+		for i in range(4):
+			await get_tree().process_frame
+		var end_art = end.get_node_or_null("CorridorArt")
+		var casts_there: int = end.find_children("DoorCast", "", true, false).size()
+		var leaves_there: int = end.find_children("LeafShade", "", true, false).size()
+		check(end_art != null and end_art.get_child_count() == 2 and casts_there == int(spec[2]) and leaves_there == int(spec[2]),
+			"%s: %d doors, %d frame shadows, %d set-back leaves, nothing painted on the bare wall (%d shade layers)" % [str(spec[0]).get_file(), int(spec[2]), casts_there, leaves_there, end_art.get_child_count() if end_art != null else -1])
+		end.free()
+		await get_tree().process_frame
 	# the title's hall keeps the look the owner approved: no shade, no cast shadows
 	var title = load("res://scenes/title_screen.tscn").instantiate()
 	add_child(title)

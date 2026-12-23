@@ -130,6 +130,8 @@ func _build_world() -> void:
 	# 3001 is a plain sprite, not a door — give it the same number plate the others carry (round 23)
 	var d3001 = get_node_or_null("3001")
 	if d3001 != null and d3001.get_node_or_null("Plate") == null:
+		RoomDepth.add_leaf(d3001, Vector2(46, 84))                 # ...and the same depth: set back in its frame, the frame's shadow on the wall
+		RoomDepth.add_door_cast(d3001, d3001.position - load("res://scripts/building_floors.gd").CORRIDOR_ART_POS, WorldState.current_run)
 		var plate = load("res://scripts/door_plate.gd").new()
 		d3001.add_child(plate)
 		plate.setup("3001", "high")

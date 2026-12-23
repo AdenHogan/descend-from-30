@@ -404,9 +404,9 @@ const HALL_FALLOFF_BY_RUN := [0.14, 0.22, 0.10]
 # threw anything on it. These are SHADOWS only (the gloom is the owner's own ask and is not lifted): under the cornice, under the dado rail, above the skirting, round every door frame, and inside it over the leaf.
 const HALL_LEDGES := [[16, 12.0, 0.34], [100, 9.0, 0.36]]      # [first row under it, how far down its shadow runs, how dark]: the cornice, the dado rail (the same rows on every floor's art)
 const HALL_FOOT := [154, 12.0, 0.16]                           # the wall going dark as it comes down to the skirting: [skirting's top row, rows above it, how dark]
-const HALL_DOOR_X := [201, 329, 455, 581, 714]                 # apartment doors, art columns (tools/art/corridor.py DOORS)
 const HALL_DOOR_HALF := 23                                     # half a door sprite (46 x 84)
-const HALL_DOOR_TOP := 78
+const HALL_DOOR_TALL := 84
+const HALL_DOOR_MID := 42                                      # its origin is its middle
 const HALL_DOOR_CAST := 9                                      # px the frame's shadow reaches on the side away from the light, and...
 const HALL_DOOR_NEAR := 3                                      # ...on the side toward it
 const HALL_DOOR_AO := 0.42
@@ -485,45 +485,45 @@ static func add_to_corridor(root: Node, sides: Array, run: int) -> Array:
 	cols.scale = Vector2(1.0, float(HALL_H))
 	cols.material = unshaded()
 	art.add_child(cols)
-	var doors := Sprite2D.new()
-	doors.name = "DepthDoors"
-	doors.texture = _door_shadow_texture(clampi(run, 1, 3))
-	doors.centered = false
-	doors.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	doors.material = unshaded()
-	art.add_child(doors)
 	return [rows, cols]
 
 
-## The shadow each door frame throws on the wall: further on the side away from the nearest light, and never on the floor. Under the doors, so only what sticks out past one shows.
-static func door_dark(x: int, y: int, run: int) -> float:
-	if y < HALL_DOOR_TOP - 1 or y >= HALL_SEAM:
+## The shadow a door's frame throws on the wall behind it, `off` px from the door's middle and `row` px below its head: further on the side away from the light that reaches it (`light`: -1 it comes from the left, 1 from
+## the right). Dark over the whole door, which hides it, so only what sticks out past the frame shows.
+static func door_dark(off: float, row: int, light: float) -> float:
+	var past: float = absf(off) - float(HALL_DOOR_HALF)
+	if row < -1 or past > float(HALL_DOOR_CAST):
 		return 0.0
-	var best := 0.0
-	for dx in HALL_DOOR_X:
-		var off: float = float(x) + 0.5 - float(dx)
-		var past: float = absf(off) - float(HALL_DOOR_HALF)
-		if past > float(HALL_DOOR_CAST):
-			continue
-		var away: bool = signf(off) == signf(float(dx) - hall_light_x(float(dx), run))
-		var reach: float = float(HALL_DOOR_CAST if away else HALL_DOOR_NEAR)
-		var k: float = 1.0 - clampf(past / reach, 0.0, 1.0)
-		k *= clampf(float(y - HALL_DOOR_TOP + 1) / 5.0, 0.0, 1.0)              # it starts a little below the frame's head: the light is above it
-		best = maxf(best, HALL_DOOR_AO * k)
-	return _band(best)
+	var reach: float = float(HALL_DOOR_CAST if signf(off) == -light else HALL_DOOR_NEAR)
+	return _band(HALL_DOOR_AO * (1.0 - clampf(past / reach, 0.0, 1.0)) * clampf(float(row + 1) / 5.0, 0.0, 1.0))      # (it starts a little below the frame's head: the light is above it)
 
 
-static func _door_shadow_texture(run: int) -> Texture2D:
-	var key := "halldoors:%d" % run
-	if _cache.has(key):
-		return _cache[key]
-	var img := Image.create(HALL_W, HALL_H, false, Image.FORMAT_RGBA8)
-	for dx in HALL_DOOR_X:
-		for x in range(int(dx) - HALL_DOOR_HALF - HALL_DOOR_CAST - 1, int(dx) + HALL_DOOR_HALF + HALL_DOOR_CAST + 2):
-			for y in range(HALL_DOOR_TOP - 1, HALL_SEAM):
-				img.set_pixel(x, y, Color(0, 0, 0, door_dark(x, y, run)))
-	_cache[key] = ImageTexture.create_from_image(img)
+static func _door_cast_texture(rows: int, light: float) -> Texture2D:
+	var key := "doorcast:%d:%d" % [rows, int(light)]
+	if not _cache.has(key):
+		var half: int = HALL_DOOR_HALF + HALL_DOOR_CAST + 1
+		var img := Image.create(half * 2, rows, false, Image.FORMAT_RGBA8)
+		for y in range(rows):
+			for x in range(half * 2):
+				img.set_pixel(x, y, Color(0, 0, 0, door_dark(float(x - half) + 0.5, y - 1, light)))
+		_cache[key] = ImageTexture.create_from_image(img)
 	return _cache[key]
+
+
+## Hang that shadow on a corridor door ITSELF (round 59b: it was painted at five fixed places, and the lobby, which has no doors in its wall, showed two of the shadows with nothing to throw them). `door` is the door node (its
+## middle is its origin), `at` that middle in the corridor art's own pixels. It stops where the wall meets the floor, and lies behind everything the door draws (its number plate too).
+static func add_door_cast(door: Node2D, at: Vector2, run: int) -> Sprite2D:
+	var top: int = int(roundf(at.y)) - HALL_DOOR_MID
+	var s := Sprite2D.new()
+	s.name = "DoorCast"
+	s.texture = _door_cast_texture(clampi(HALL_SEAM - top, 1, HALL_DOOR_TALL) + 1, signf(hall_light_x(at.x, clampi(run, 1, 3)) - at.x))
+	s.centered = false
+	s.position = Vector2(-(HALL_DOOR_HALF + HALL_DOOR_CAST + 1), -HALL_DOOR_MID - 1)
+	s.show_behind_parent = true
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.material = unshaded()
+	door.add_child(s)
+	return s
 
 
 ## The shade a shut door's own frame keeps on its leaf (one door sprite, 46 x 84): deep under the head, a sliver down both sides, a little at the foot. The frame itself is left alone, so it stands proud.

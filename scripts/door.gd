@@ -174,13 +174,16 @@ var _marks: Array = []
 
 ## Set back in its frame (scripts/room_depth.gd, round 59): the shade over a SHUT leaf, gone with the leaf when it swings or is wrecked.
 var _leaf_shade: Sprite2D = null
+var _frame_cast: Sprite2D = null      # ...and the shadow its frame throws on the wall beside it (not round a burst hole: there is no frame left)
 
 
 func _sync_leaf() -> void:
 	if _leaf_shade == null:
 		_leaf_shade = RoomDepth.add_leaf(door_sprite, DOOR_SIZE)
+		_frame_cast = RoomDepth.add_door_cast(self, position - load("res://scripts/building_floors.gd").CORRIDOR_ART_POS, WorldState.current_run)
 		door_sprite.frame_changed.connect(_sync_leaf)
 	_leaf_shade.visible = door_sprite.frame == 0 and not _breached()
+	_frame_cast.visible = not _breached()
 
 
 func _bind_marks() -> void:
