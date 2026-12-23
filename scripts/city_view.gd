@@ -17,7 +17,18 @@ extends Node2D
 
 const PARALLAX := 0.06
 
+# THE ROOFS ACROSS THE WAY (round 59 — "make sure our backgrounds have that good depth"): a second picture in front of FAR (tools/art/cityscape.py
+# `near_row`). Being nearer it slides FASTER as the camera goes past, and it stands HIGHER in the opening the lower the floor: from the thirtieth you
+# look down on the chimney pots, from the second you look across at the windows under them.
+const NEAR_PARALLAX := 0.10
+const TOP_FLOOR := 30
+const LIFT_TOP := -8.0                 # px the near row is lifted at the top of the building (minus = it sits lower) …
+const LIFT_FOOT := 9.0                 # … and at its foot: never more than the rows it was drawn with past its bottom edge (cityscape.py NEAR_LIFT)
+
 var far: Node2D = null
+var near: Sprite2D = null
+var near_pan: float = 0.0
+var _near_home := Vector2.ZERO         # its top-left at rest, before the slide and the lift
 var pan: float = 0.0                   # max slide each way, px
 var centre_local := Vector2.ZERO       # the opening's centre in this node's space (the window's glass / the balcony doorway)
 var mask_rect := Rect2()               # a rectangular mask (a window's glass) …
@@ -48,25 +59,57 @@ func set_mask_texture(t: Texture2D, at: Vector2) -> void:
 	queue_redraw()
 
 
+## Lays the near row over FAR (call it after `setup_view`, before anything on the near side of the glass is added). `top_left` = the FAR picture's top-left in
+## this node's space; `sizes` = the art's `_sizes`. No picture, no row: never a crash.
+func add_near(path: String, top_left: Vector2, sizes: Dictionary, floor_n: int) -> void:
+	if not ResourceLoader.exists(path):
+		return
+	near_pan = maxf(pan, float(sizes.get("near_pan", pan)))
+	_near_home = top_left - Vector2(near_pan - pan, 0.0)
+	near = Sprite2D.new()
+	near.name = "Near"
+	near.texture = load(path)
+	near.centered = false
+	near.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	near.material = load("res://scripts/city_fx.gd").unshaded()       # outside: the room's lights and the night's dark do not touch it
+	near.position = _near_home
+	add_child(near)
+	set_floor(floor_n)
+
+
+## Which floor this opening is on: how high the roofs across the way stand in it.
+func set_floor(floor_n: int) -> void:
+	if near != null and is_instance_valid(near):
+		near.position.y = _near_home.y - lift_for(floor_n)
+
+
+## Whole px the near row is lifted on a floor: rising steadily from the top of the building to its foot.
+static func lift_for(floor_n: int) -> float:
+	var down := clampf(float(TOP_FLOOR - floor_n) / float(TOP_FLOOR - 1), 0.0, 1.0)
+	return roundf(lerpf(LIFT_TOP, LIFT_FOOT, down))
+
+
 ## The slide for a viewer at world x, for an opening at world x: whole pixels, never past ±pan.
-static func offset_for(viewer_x: float, opening_x: float, pan_px: float) -> float:
+static func offset_for(viewer_x: float, opening_x: float, pan_px: float, rate: float = PARALLAX) -> float:
 	if pan_px <= 0.0:
 		return 0.0
-	return clampf(roundf((viewer_x - opening_x) * PARALLAX), -pan_px, pan_px)
+	return clampf(roundf((viewer_x - opening_x) * rate), -pan_px, pan_px)
 
 
 func _process(_delta: float) -> void:
 	if far == null:
 		return
 	far.position.x = offset_now()
+	if near != null and is_instance_valid(near):
+		near.position.x = _near_home.x + offset_now(near_pan, NEAR_PARALLAX)
 
 
 ## The slide right now: the active camera's centre against this opening's (0 with no camera — a headless / mid-change moment).
-func offset_now() -> float:
+func offset_now(pan_px: float = pan, rate: float = PARALLAX) -> float:
 	var cam := get_viewport().get_camera_2d() if is_inside_tree() else null
 	if cam == null:
 		return 0.0
-	return offset_for(cam.get_screen_center_position().x, to_global(centre_local).x, pan)
+	return offset_for(cam.get_screen_center_position().x, to_global(centre_local).x, pan_px, rate)
 
 
 func _draw() -> void:

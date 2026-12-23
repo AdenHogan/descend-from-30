@@ -74,6 +74,24 @@ Round 50h's gloom (asked for, kept: no ambient number was changed) had left a co
 - **Survivors, the people behind doors and the cat** have the contact shadow the player had (`GroundShadow.attach_at_origin`). The merchant stands in the lift and has none.
 - **Painted rooms** throw shadows too (the table above). What the tool has to get right, each one a fault seen in a capture: a soft shadow painted under a piece is not the piece (`_dimmed`: a colour is a shadow only if it is the floor, or the RUG as it was laid there, under `Canvas.shadow`'s own near-black); a stain a cupboard was drawn over since is no stain (`Canvas.mark_cols`); a foot is judged column by column (`FEET_NEAR`, `FEET_ROWS`: a counter's plinth keeps its own row beside a bag nearer us, a table's apron is not a foot); a lamp on a cord is nowhere near the wall.
 - **The maintenance room** is shaded (`add_to_maintenance`), and **the lift car is drawn** (`tools/art/lift_car.py`; its doors slide behind the wall and open on that floor's own corridor).
+- **The lobby** is furnished along its wall, run by run, its pillars stand on real plinths, and the hole in the floor of its way out (there since round 29, the wall showing through it) is painted.
+
+### The views out: air between the rows (round 59)
+
+A view out of the building is the deepest thing on the screen, and it was the flattest: box towers on a gradient, under a sky the opening had not shown since round 49. Every window, stairwell and balcony and the lobby's way out now looks out on a stretch of ONE panorama (`tools/art/cityscape.py`), painted
+with the opening's sky and buildings, in three rows with the air between them:
+
+| row | what | haze | slides with the camera |
+|---|---|---|---|
+| back | towers, almost lost | 0.82 of the far haze by day, 0.34 by night (so that they stand black against the glow) | with the sky (`PARALLAX` 0.06) |
+| main | slab blocks, a chapel, a gasholder, cooling towers, a works chimney: where the fires, the smoke and the blasts are | 0.44 / 0.12 | the same picture |
+| **near** | the roofs, chimney pots, street trees and garden walls across the way: a see-through picture of its own (`*_near_*.png`) | 0.10 / none | faster (`NEAR_PARALLAX` 0.10) |
+
+- **The near row rises as you go down** (`city_view.lift_for`): on the thirtieth floor you look over the chimney pots, on the second you look across at the bedrooms. 17 px from top to bottom, whole pixels, never past what was drawn (`NEAR_LIFT`).
+- A picture hangs with its FOOT on the foot of the glass (a staircase's glass is an odd number of rows high, and a rounded half pixel had left a dark line along the sill).
+- Fires, smoke and blasts sit on roofs and chimneys, the same ones in all three runs; in the morning only a works' steam rises.
+- The rooms' own light at night is still the cool one it was: no light's number or colour was changed inside. The one hue changed is the glow at the lobby's way out (from a moon's blue to the fires' amber, no brighter: 0.702 against 0.705).
+- `tools/art/outside_check.py` (in the gate) redraws all of it in memory and compares; it also refuses a fire with no roof under it and a near row you can see through at its foot. `apartment_window_test`, `stair_visuals_test`, `run_bookends_test` hold the game's side: no edge of a picture in any glass at any slide on any floor.
 
 ## Not built
 

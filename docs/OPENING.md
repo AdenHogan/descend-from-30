@@ -25,9 +25,9 @@ simply loads.
 
 | run | light | what has happened to the building and the city |
 |---|---|---|
-| 1 MORNING | a pewter overcast with a straw-coloured break low on the left (round 49), a plain pale sun, crows on the wire that take off | the calm before it: some broken / boarded windows, lamps on, a few people at their windows, a garden with trees, a small black cat running across it — **no HELP sheet, no smoke, no fire anywhere** (owner round 36f) |
-| 2 AFTERNOON | a smoke-dimmed day (round 49): khaki haze, dull slate overhead, smoke columns leaning one way, a small off-white sun — no violet, no pink | lamps on, more glass broken, a SOS sheet too, a wrecked balcony, the doors barricaded with a chair and boards, one body on the lawn, a person running in fear across the garden, two towers burning, a wire sagging low |
-| 3 NIGHT | no moon and no stars (round 49): a charcoal deck lit from underneath by the fires, black overhead, **rain + lightning + thunder** | wires down, the doors boarded behind a fridge, a breach blown through the wall at floor 8, the parapet knocked off, bodies and blood across the garden and its path, burnt bushes and fires in the grounds, five towers burning, no crows |
+| 1 MORNING | a pewter overcast with a straw-coloured break low on the left (round 49), a plain pale sun, crows on the wire that take off | the calm before it: some broken / boarded windows, lamps on, a few people at their windows, a garden with trees, a small black cat trotting across it, the front doors whole and lit (round 59) — **no HELP sheet, no smoke, no fire anywhere** (owner round 36f) |
+| 2 AFTERNOON | a smoke-dimmed day (round 49): khaki haze, dull slate overhead, smoke columns leaning one way, a small off-white sun — no violet, no pink | lamps on, more glass broken, a SOS sheet too, a wrecked balcony, the doors shut and stopped up with a chair and planks from INSIDE (round 59), one body on the lawn, a person running in fear for those doors, two towers burning, a wire sagging low |
+| 3 NIGHT | no moon and no stars (round 49): a charcoal deck lit from underneath by the fires, black overhead, **rain + lightning + thunder** | wires down, the glass out of the doors and the awning in rags (round 59), a breach blown through the wall at floor 8, the parapet knocked off, bodies and blood across the garden and its path, burnt bushes and fires in the grounds, five towers burning, no crows |
 
 It is the SAME tower in all three: each window's state comes from its own seeded draw and the thresholds only shift up with the run, so a
 window broken in the morning is still broken at dusk. (`opening_test` checks 99.5% of the face agrees across runs.)
@@ -57,6 +57,8 @@ title; CC0, generated); night also uses the storm's thunder. `tools/opening_capt
 
 A music cue; a "press any key" hint; far shamblers in the street; the roof's detail doesn't change between runs; the windows' lit lamps
 don't react to the lightning; each run's wording on the time card is still the placeholder. The LOOK has been checked in-engine under xvfb only.
+
+*(The garden, the path, its walls, the trees and the doors described in 36h and 36j below were all painted again in round 59: see the end. What still holds from them is WHAT is there: no road, a garden, a walled path, trees, the garden on its own plane.)*
 
 **Round 36h (owner: "get rid of the road… an apartment community sort of garden with trees… too cold"):** the cars and the road are GONE
 (`meta.cars` no longer exists). The foot of the tower is a communal GARDEN (`tools/art/opening.py draw_ground` / `draw_garden_objects`): mown
@@ -212,3 +214,23 @@ This supersedes the cat's route and the roof flock described above (the person i
 - `opening_test`: the cat stays at the front, ends side on, sits before the crows go, looks up after, and is in the same place 30 s later.
 
 **Not checked:** the motion itself was judged from still engine frames, not watched; the flock passes behind the title's lettering at the top of the climb.
+
+## Round 59 - the ground painted again (owner 2026-12-23: "I feel like the ground (trees, the running man, the path, etc) a lot of that could still be improved")
+
+What made it look cheap was the same thing everywhere: a surface was one colour with a random other colour on each pixel. Now a surface is made of SHAPES the size of what it is made of (a tuft, a leaf, a flag, a brick), each one tone.
+
+- **`tools/art/opening_garden.py`** (new): one view, one vanishing point - the flagged path, its two brick walls with stone copings and piers, the mown stripes all run to it. An oak, two cherries in blossom, birches, yews, a clipped hedge with tulips, bays in planters
+  (crowns are heaps of leafy masses, lit from the upper left, dark underneath, on trunks that flare and fork), a bench, two lamps, a leaning bicycle; and what people dropped, by run. It is **spring**. Every shadow is laid before anything that stands.
+- **The lamps light what is round them** (`relight`): warm pools on the lawn, the wall and whoever lies there, at dusk and by night (one lamp is left by then).
+- **`tools/art/opening_front.py`** (new): dressed stone, a pair of panelled doors under a fanlight, a striped awning, a lantern each side. Morning: an ordinary front door, whole, the lobby lit behind it. Afternoon: shut and stopped up from **inside** (that is what the person outside hammers on). Night:
+  the glass out of the doors, the awning in rags.
+- **The person who runs** (`opening_figures.py`) has two drawings, side on across the lawn and from behind up the path, eight steps each, then hammers on the doors and looks back over a shoulder (`_Runner`: `RUN_HZ`, `HAMMER_HZ`, `LOOK_EVERY`).
+- **Seen from inside it is the same garden.** The lobby's way out (`tools/art/lobby_exit.py garden_view`) had shown a road since before round 36h took the road away. It now shows the path from the other end, under the opening's own light for each run (`LOOK[run]['grade']`), rain at night
+  included; the glow at that door is the fires' and the lamp's, not a moon's.
+- **ONE CITY.** Every window, stairwell and balcony had a sky of its own (clear blue, violet, stars over falling rain) and flat box towers. They are now stretches of ONE panorama painted with `opening_sky.py` and `opening_city.py`: `tools/art/cityscape.py`, and `docs/LIGHT_AND_DEPTH.md` "The views out".
+  **So a change to the opening's sky or buildings changes the windows:** run `cityscape.py`, `balcony.py`, `lobby_exit.py` after it. The gate says so if you forget (`tools/art/outside_check.py`).
+
+**What `opening.py --check` also refuses now** (each was a fault on the old art, and each check fails on it): something far painted over something nearer in the garden (`garden_depth_violations`); the runner's route passing behind anything nearer (`runner_clearance`); a night creature drawn over something nearer than itself, or
+standing on a wall (`things_covered`); a fire on the skyline with nothing solid under it (`opening_city.fire_seats`: two of them hung in the air).
+
+**Not checked:** seen in engine captures of all three runs, not watched in motion by anyone.

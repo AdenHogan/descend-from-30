@@ -1220,7 +1220,7 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 			# the view of the windows") — see _add_front_art. Same world position as before (module origin + local).
 			instance.add_child(window)
 			_place_before_anchors(instance, window)
-			window.setup(Vector2(wlx, MODULE_WINDOW_Y - instance.position.y), live, absi(hash(apartment_id + "_win_" + str(i))))
+			window.setup(Vector2(wlx, MODULE_WINDOW_Y - instance.position.y), live, absi(hash(apartment_id + "_win_" + str(i))), _apt_floor())
 		if turned_over and not charred_flat and not _is_cabinet_room(apartment_id, i, layout[i]):
 			Upheaval.add_to(instance, apartment_id, i, layout[i], _upheaval_obstacles(instance, i, has_balcony), live)
 		# DEPTH AND LIGHT (scripts/room_depth.gd, round 49s): the shade a room keeps where light does not reach (ceiling, corners, away from its daylight) and, in a planned
@@ -1566,6 +1566,7 @@ func _make_balcony_city(run: int) -> Node2D:
 	var origin: Array = m.get("city_origin", [0, 0])
 	view.position = Vector2(float(origin[0]), float(origin[1]))
 	cv.far.add_child(view)
+	cv.add_near("res://assets/city/balcony_near_%d.png" % clampi(run, 1, 3), view.position, m.get("_sizes", {}), _apt_floor())   # the roofs across the way
 	return cv
 
 

@@ -2,11 +2,13 @@
 background… pixel rain that loops as an animation behind the window, and also on the balcony in the night run…
 small pixel fires and explosions on those buildings in the distance").
 
-One place draws the city seen from a flat:
+One place draws the city seen from the building, and it is ONE city (round 59, "ONE CITY" below: the opening's sky and buildings):
 
-  draw_city(c, box, run, rng)   paints a skyline into a Canvas box — used by the WINDOW views here and by the
-                                balcony's view in tools/art/balcony.py — and returns where its fires / blasts /
-                                smoke plumes can sit (a tower's roof, a burning floor, a blast's centre);
+  draw_city(c, box, run, at)    paints the panorama's stretch from column `at` into a Canvas box — the WINDOW and STAIRWELL views here, the
+                                balcony's in tools/art/balcony.py, the lobby's way out in tools/art/lobby_exit.py — and returns where its
+                                fires / blasts / smoke plumes can sit (always a roof or a chimney);
+  near_row(run, w, h, at)       the roofs and trees across the way for the same opening: a see-through picture of its own, which the game slides
+                                faster and lifts as you go down the building (scripts/city_view.gd);
   window_frame(run)             the window's frame + sill + glass sheen (transparent glass hole);
   fire / explosion / smoke / rain / splash strips   the small looping animations the game plays on top
                                 (scripts/city_fx.gd builds SpriteFrames from these horizontal strips).
@@ -15,7 +17,8 @@ Everything is authored at native size and drawn with hard pixels. The game never
 exposure (scripts/city_fx.gd) so they read in the night-dark CanvasModulate.
 
 Writes assets/city/*.png + assets/city/city_meta.json + a contact sheet docs/art_reference/city/city_views.png.
-Run:  python3 tools/art/cityscape.py
+Run:  python3 tools/art/cityscape.py, then tools/art/balcony.py and tools/art/lobby_exit.py (they look out on the same city).
+Check: python3 tools/art/outside_check.py (in the gate): a change to the opening's sky or buildings changes these too.
 """
 import json
 import math
@@ -40,156 +43,271 @@ VARIANTS = 4
 PAN = 8
 VIEW_W = GLASS_W + 2 * PAN
 
-LOOK = {
-    1: dict(sky=[(0.0, hexc('79aede')), (0.55, hexc('b5d6ee')), (1.0, hexc('e6f1f3'))],
-            far=hexc('b4c6d6'), mid=hexc('8ea3b7'), near=hexc('5e7185'), roof=hexc('3f4c59'),
-            lit=None, haze=0.50),
-    2: dict(sky=[(0.0, hexc('6c5288')), (0.45, hexc('d0768c')), (1.0, hexc('f8c690'))],
-            far=hexc('b98898'), mid=hexc('805a72'), near=hexc('4f3851'), roof=hexc('33233a'),
-            lit=(hexc('ffd27a'), 0.07), haze=0.45),
-    3: dict(sky=[(0.0, hexc('060916')), (0.6, hexc('131a33')), (1.0, hexc('2a2c48'))],
-            far=hexc('1c2339'), mid=hexc('11162b'), near=hexc('0a0d1b'), roof=hexc('06080f'),
-            lit=(hexc('e9c273'), 0.13), haze=0.35),
-}
+# ---- ONE CITY (round 59) ---------------------------------------------------------------------------------------------------------
+# The town outside a window is the town the OPENING shows: its skies (opening_sky.py: a pewter morning with a straw break low down, a smoke-dimmed
+# afternoon, a charcoal night lit from underneath by the fires, no moon and no stars) and its buildings (opening_city.py: slab blocks with access decks,
+# towers, brick terraces, a gasholder, cooling towers, a works chimney), taken through the same grade. It used to be a skyline of its own - flat boxes under
+# a clear blue sky, a violet dusk and a starry night with rain falling out of it.
+#
+# There is ONE panorama, and every opening in the building looks out on a stretch of it, so two windows side by side see the same church. It stands in
+# three rows with the air between them: BACK (tall, almost lost in the haze), MAIN (where the fires, the blasts and the smoke are) and NEAR (roofs and tree
+# tops across the way), which is a picture of its own: the game slides it faster than the rest as you walk past, and lifts it as you go down the building.
+import opening_city as OC  # noqa: E402
+import opening_garden as OG  # noqa: E402
+import opening_sky as OS  # noqa: E402
+
+PANO_W = 320
+MAST_H = 40                         # a tower this tall carries a mast
+FOOT = 5                            # the street is this far under a view's bottom edge
+NEAR_PAN = 14                       # how much wider the near row is drawn than its opening, each side (PAN for the rest)
+NEAR_LIFT = 9                       # the near row is drawn this far past its bottom edge: it may be lifted this much
+HAZE = {'back': ('far', 0.82), 'main': ('far', 0.44), 'near': ('mid', 0.10)}          # whose colour of the opening's, how much of it
+NIGHT_HAZE = {'back': 0.34, 'main': 0.12, 'near': 0.0}   # by night there is less to see through: the nearer a row, the blacker it stands against the glow
 
 
-def _sky(c, x0, y0, x1, y1, run):
-    stops = LOOK[run]['sky']
-    for y in range(y0, y1 + 1):
-        t = (y - y0) / float(max(1, y1 - y0))
-        for i in range(len(stops) - 1):
-            if stops[i][0] <= t <= stops[i + 1][0]:
-                u = (t - stops[i][0]) / (stops[i + 1][0] - stops[i][0])
-                col = mix(stops[i][1], stops[i + 1][1], u)
-                break
-        c.hline(x0, x1, y, col)
+def _t(x, w, h, mat='grey'):
+    return ('tower', x, {'w': w, 'h': h, 'mat': mat})
 
 
-def _clouds(c, x0, y0, x1, y1, run, rng):
-    """Thin horizontal streaks of cloud in the sky's upper part (day + dusk); stars + a moon at night."""
-    if run == 3:
-        for _ in range(max(6, (x1 - x0) // 4)):
-            x = rng.randrange(x0 + 1, x1)
-            y = rng.randrange(y0 + 1, y0 + int((y1 - y0) * 0.45))
-            c.put(x, y, hexc('c9d2ee', rng.choice((110, 160, 210))))
-        if rng.random() < 0.7:                                   # a moon behind the cloud, just a disc
-            mx, my = x0 + rng.randrange(6, max(8, x1 - x0 - 6)), y0 + rng.randrange(4, 12)
-            c.ellipse(mx, my, 2.6, 2.6, hexc('e6ebf5', 235))
-            c.ellipse(mx + 1, my - 1, 2.0, 2.0, hexc('ffffff', 120))
-        return
-    tone = hexc('ffffff', 130) if run == 1 else hexc('ffd6b8', 120)
-    shadow = hexc('9bb6d2', 90) if run == 1 else hexc('9c6a88', 90)
-    for _ in range(max(2, (x1 - x0) // 14)):
-        w = rng.randrange(6, 15)
-        x = rng.randrange(x0 - 2, x1 - w // 2)
-        y = rng.randrange(y0 + 3, y0 + int((y1 - y0) * 0.5))
-        c.hline(x, x + w, y, tone)
-        c.hline(x + 2, x + w - 2, y - 1, tone)
-        c.hline(x + 1, x + w - 1, y + 1, shadow)
+def _s(x, w, h, mat='grey'):
+    return ('slab', x, {'w': w, 'h': h, 'mat': mat})
 
 
-def _tower(c, x, yt, w, ybot, body, lit, rng, lit_col, dens, hi, lo, stepped=False):
-    """One tower: a lit left edge, a shadowed right edge, a flat (or stepped) roof, a window grid."""
-    c.rect(x, yt, x + w - 1, ybot, body)
-    if hi is not None:
-        c.vline(x, yt, ybot, hi)
-        c.hline(x, x + w - 1, yt, hi)
-    if lo is not None and w > 3:
-        c.vline(x + w - 1, yt + 1, ybot, lo)
-    if stepped and w >= 6:
-        sw = max(2, w // 2 - 1)
-        c.rect(x + 1, yt - 3, x + 1 + sw - 1, yt - 1, body)
-        if hi is not None:
-            c.hline(x + 1, x + sw, yt - 3, hi)
-    if lit is not None and w >= 4:
-        for wy in range(yt + 2, ybot - 1, 3):
-            for wx in range(x + 1, x + w - 1, 2):
-                if rng.random() < dens:
-                    c.put(wx, wy, lit_col)
+def _r(x, n, uw, uh):
+    return ('terrace', x, {'n': n, 'uw': uw, 'uh': uh})
 
 
-def draw_city(c, box, run, rng, layout_seed=None, tall=1.0):
-    """Paint the city into `box` = (x0, y0, x1, y1) of Canvas c. Returns {'fire': [...], 'blast': [...],
-    'smoke': [...], 'beacon': [...]} in c's coordinates (points a fire / blast / plume / aircraft light may sit on)."""
-    L = LOOK[run]
+BACK_ROW = [_s(-14, 30, 25, 'concrete'), _t(14, 12, 37, 'glass'), _t(25, 11, 30, 'grey'), _t(70, 12, 33, 'grey'), _t(81, 14, 42, 'glass'), _s(94, 24, 27, 'concrete'),
+            _t(128, 12, 36, 'concrete'), _t(139, 13, 30, 'glass'), _s(151, 22, 24), _t(200, 12, 34, 'glass'), _t(211, 12, 44, 'grey'), _t(222, 13, 31, 'concrete'),
+            _t(262, 12, 33, 'concrete'), _t(273, 13, 45, 'glass'), _s(296, 26, 26), _t(314, 14, 38, 'glass')]
+MAIN_ROW = [_s(-10, 28, 19, 'brick'), _t(17, 13, 26, 'glass'), ('cooling', 42, {'w': 15, 'h': 25}), ('cooling', 58, {'w': 13, 'h': 21}), _s(68, 24, 19, 'cream'), _t(93, 12, 29, 'glass'),
+            ('chapel', 111, {}), _s(137, 28, 17, 'brick'), _t(166, 13, 31, 'concrete'), ('gasholder', 182, {'w': 26, 'fh': 24, 'dh': 14}), _s(210, 24, 21, 'dbrick'), _t(235, 13, 28, 'glass'),
+            _s(250, 21, 17, 'cream'), ('stack', 287, {'h': 38}), _s(293, 28, 19, 'brick')]
+NEAR_ROW = [_r(-20, 4, 10, 10), ('trees', 21, {'n': 3}), _r(38, 3, 11, 9), ('flat', 73, {'w': 27, 'h': 13, 'mat': 'dbrick'}), ('trees', 101, {'n': 2}), _r(112, 5, 10, 10), ('flat', 164, {'w': 24, 'h': 15, 'mat': 'concrete'}),
+            _r(190, 3, 10, 9), ('trees', 221, {'n': 3}), _r(240, 4, 11, 10), ('flat', 286, {'w': 26, 'h': 12, 'mat': 'brick'}), _r(314, 4, 10, 10)]
+
+
+def chapel(c, rng, pl, x, ground):
+    """A parish church across the roofs: a tower with a spire, the nave's slate roof running back from it."""
+    col, hi, lo = OC.m3('grey')
+    roof = OC.r3('slate')
+    c.rect(x + 7, ground - 13, x + 23, ground, col)
+    c.vline(x + 23, ground - 13, ground, lo)
+    for k in range(7):                                                                      # the nave's roof, course by course
+        c.hline(x + 7, x + 24 - k, ground - 13 - k, roof[0] if k % 2 else roof[1])
+    for wx in range(x + 10, x + 22, 4):
+        c.vline(wx, ground - 10, ground - 6, OC.WINDOW)
+    c.rect(x, ground - 24, x + 6, ground, shade(col, 0.96))
+    c.vline(x, ground - 24, ground, hi)
+    c.vline(x + 6, ground - 24, ground, lo)
+    c.hline(x - 1, x + 7, ground - 24, hi)
+    c.vline(x + 3, ground - 21, ground - 18, shade(lo, 0.7))
+    c.put(x + 3, ground - 15, hexc('d8d2bc'))
+    for k in range(13):                                                                     # the spire, lit on its left
+        hw = int(round(3.4 * (1.0 - k / 13.0)))
+        c.hline(x + 3 - hw, x + 3 + hw, ground - 25 - k, roof[0])
+        c.put(x + 3 - hw, ground - 25 - k, roof[1])
+        if hw:
+            c.put(x + 3 + hw, ground - 25 - k, roof[2])
+    c.vline(x + 3, ground - 40, ground - 38, shade(lo, 0.8))
+
+
+def flat_roof(c, rng, pl, x, ground, w, h, mat, lit_p):
+    """A low flat-roofed building near at hand, seen from above its parapet: the coping, the felt behind it, a stair hut, a tank, an aerial."""
+    col, hi, lo = OC.m3(mat)
+    top = ground - h
+    felt = hexc('6f7273')
+    c.rect(x, top - 3, x + w - 1, top, felt)                                                 # the roof itself, a sliver of it: the eye is above it
+    c.hline(x + 1, x + w - 2, top - 3, shade(felt, 1.16))
+    c.rect(x, top, x + w - 1, ground, col)
+    c.hline(x, x + w - 1, top, shade(hi, 1.12))
+    c.hline(x, x + w - 1, top + 1, shade(lo, 0.86))
+    c.vline(x, top + 1, ground, hi)
+    c.vline(x + w - 1, top + 1, ground, lo)
+    hx = x + rng.randrange(3, max(4, w - 12))
+    c.rect(hx, top - 7, hx + 6, top - 2, shade(col, 0.92))
+    c.vline(hx + 6, top - 7, top - 2, lo)
+    c.hline(hx - 1, hx + 7, top - 8, shade(hi, 1.05))
+    c.rect(hx + 2, top - 5, hx + 3, top - 2, shade(lo, 0.62))
+    ax = x + (w - 4 if hx < x + w // 2 else 3)
+    c.vline(ax, top - 10, top - 3, shade(lo, 0.6))
+    c.hline(ax - 2, ax + 2, top - 9, shade(lo, 0.6))
+    c.hline(ax - 1, ax + 1, top - 7, shade(lo, 0.6))
+    for wy in range(top + 4, ground - 2, 5):
+        for wx in range(x + 3, x + w - 3, 5):
+            c.rect(wx, wy, wx + 1, wy + 1, OC.WINDOW)
+            c.hline(wx, wx + 1, wy + 2, shade(hi, 1.05))
+            if rng.random() < lit_p:
+                pl.lit.append((wx, wy, 2, 2))
+
+
+def treetops(c, rng, x, ground, n):
+    """The street's planes between the roofs: round crowns, lit from the left."""
+    for k in range(n):
+        cx, r = x + 3 + k * 6 + rng.randrange(-1, 2), 4.6 + rng.random() * 1.6
+        cy = ground - 9 - rng.randrange(0, 4)
+        c.vline(cx, cy + 2, ground, hexc('4a3a2c'))
+        OG.foliage(c, [OG.Mass(cx + r * 0.4, cy + 1, r * 0.72, r * 0.62, k + 0.5), OG.Mass(cx - r * 0.4, cy, r * 0.72, r * 0.66, k + 1.5), OG.Mass(cx, cy - r * 0.35, r * 0.8, r * 0.7, k + 3.0)],
+                   OG.OAK, rng, (cx, cy, r, r), leaves=OG.SMALL_LEAVES, dense=0.4)
+
+
+WALL_H = 9                            # taller than the clear stem of any tree on the near row
+
+
+def garden_walls(c, w, ground):
+    """The back-garden walls along the foot of the near row, behind its houses and trees: a tree stands in front of a wall and not on the haze, and a gap between
+    two houses has an end to it. Old brick, a pale coping that catches the light, a shaded foot, a pier every so often, a gate now and then."""
+    face, lit, dark = OC.m3('dbrick')
+    top = ground - WALL_H
+    c.rect(0, top + 1, w - 1, ground, shade(face, 0.86))
+    for y in range(top + 3, ground + 1, 2):                                                  # its courses, joints offset row by row
+        for x in range((y // 2) % 2 * 2, w, 5):
+            c.put(x, y, shade(dark, 0.94))
+    c.hline(0, w - 1, top + 1, shade(dark, 0.86))                                            # the shadow under the coping
+    c.hline(0, w - 1, top, shade(lit, 1.10))
+    c.hline(0, w - 1, ground, shade(dark, 0.72))
+    for x in range(9, w, 23):                                                                # its piers, a cap on each
+        c.rect(x, top - 1, x + 2, ground, face)
+        c.vline(x, top, ground, lit)
+        c.vline(x + 2, top, ground, dark)
+        c.hline(x - 1, x + 3, top - 1, shade(lit, 1.14))
+    for x in range(40, w, 69):                                                               # a garden door
+        c.rect(x, top + 2, x + 3, ground, hexc('3f5a52'))
+        c.vline(x, top + 2, ground, hexc('58786c'))
+        c.vline(x + 3, top + 2, ground, hexc('2b3f3a'))
+        c.hline(x, x + 3, top + 2, hexc('6d8c7e'))
+
+
+def _city_row(name, plan, w, h, ground, run, seed, columns=(), shift=0):
+    """One row of the panorama at this time of day: drawn, graded with the opening's grade, sunk in its haze, its lamps lit last."""
+    rng = random.Random(seed)                                                                # the row's own: the same buildings in all three runs
+    c = Canvas(w, h, seed=7)
+    pl = OC.Plan()
+    lit_p = {1: 0.03, 2: 0.12, 3: 0.26}[run] * {'back': 0.4, 'main': 1.0, 'near': 1.2}[name]
+    if name == 'near':
+        garden_walls(c, w, ground)
+    for (kind, x, p) in plan:
+        x += shift
+        if kind == 'chapel':
+            chapel(c, rng, pl, x, ground)
+        elif kind == 'flat':
+            flat_roof(c, rng, pl, x, ground, p['w'], p['h'], p['mat'], lit_p)
+        elif kind == 'trees':
+            treetops(c, rng, x, ground, p['n'])
+        else:
+            OC.building(c, rng, pl, kind, x, ground, p, lit_p)
+    if name == 'back':                                                                       # a mast on each of the tallest, for its red light at night
+        for (kind, x, p) in plan:
+            if kind == 'tower' and p['h'] >= MAST_H:
+                c.vline(x + shift + 2, ground - p['h'] - 6, ground - p['h'] - 1, shade(OC.m3(p['mat'])[2], 0.9))
+    img = c.img
+    if run in OC.SMOKE:
+        for (i, (rx, ry, tall_, fat)) in enumerate(columns):                                 # a column off a burning roof, bent by the wind
+            OC.column(img, rx, ry, tall_, 0.9, fat, run, 60 + i * 13)
+    g = OC.GRADE[run]
+    OC._grade(img, g)
+    whose, k = HAZE[name]
+    k = NIGHT_HAZE[name] if run == 3 else k
+    OC._haze(img, tuple(int(g[whose][0][i:i + 2], 16) for i in (0, 2, 4)), k)
+    px = img.load()
+    for (lx, ly, lw, lh) in pl.lit:
+        for yy in range(ly, ly + lh):
+            for xx in range(lx, lx + lw):
+                if 0 <= xx < w and 0 <= yy < h and px[xx, yy][3]:
+                    lamp = hexc(OC.LIT[run][0] if (xx + yy) % 5 else OC.LIT[run][1])
+                    px[xx, yy] = mix(lamp, px[xx, yy], 0.55) if name == 'back' else lamp
+    return img, pl
+
+
+_PANO = {}
+
+
+def panorama(run, h):
+    """(picture, main row's Plan) — sky, back row and main row, PANO_W wide and `h` tall, the street FOOT rows under the bottom edge."""
+    if (run, h) not in _PANO:
+        ground = h - 1 + FOOT
+        # the glow of what burns, behind the towers and well above the street, so that they stand black against it (a fire on a roof must have a roof to be seen on)
+        fires = [(x, 2 * h - 46 - lift, power) for (x, lift, power) in ((40, 0, 1.0), (170, 10, 1.35), (300, 0, 0.9), (420, 12, 1.4), (560, 4, 1.2))] if run == 3 else None
+        pic = OS.paint_sky(run, PANO_W * 2, 2 * h, fires=fires).resize((PANO_W, h), Image.NEAREST)
+        sun = OS.SKY[run]['sun']
+        if sun:                                                                             # halved, its disc came out a square block: drawn again at this size, round
+            sx, sy, px = sun['x'] // 2, (2 * h + sun['dy']) // 2, pic.load()
+            for dy in range(-2, 3):
+                for dx in range(-2, 3):
+                    if abs(dx) + abs(dy) < 4 and 0 <= sy + dy < h:
+                        px[sx + dx, sy + dy] = hexc(sun['col'])
+        smoke = [(134, ground - 36, 44, 1.7), (279, ground - 45, 40, 1.6)]
+        back, far_pl = _city_row('back', BACK_ROW, PANO_W, ground + 1, ground, run, 401, columns=smoke if run == 3 else smoke[:1])
+        main, pl = _city_row('main', MAIN_ROW, PANO_W, ground + 1, ground, run, 402, columns=[(241, ground - 28, 38, 1.6)])
+        pic.alpha_composite(back.crop((0, 0, PANO_W, h)))
+        pic.alpha_composite(main.crop((0, 0, PANO_W, h)))
+        pl.fire += [p for p in far_pl.fire if p[1] < ground - 26]                             # the far towers may burn too, where they stand clear of the nearer row
+        _PANO[(run, h)] = (pic, pl)
+    return _PANO[(run, h)]
+
+
+def draw_city(c, box, run, at):
+    """The panorama's stretch from column `at`, painted into `box` = (x0, y0, x1, y1) of Canvas c. Returns {'fire': [...], 'blast': [...], 'smoke': [...],
+    'beacon': [...]} in c's coordinates: where a fire / a distant explosion / a plume / an aircraft light may sit (the same places in all three runs)."""
     x0, y0, x1, y1 = box
-    # LAYOUT (which tower stands where) comes from its own seed, so the SAME city stands in all three runs — only the
-    # light, the windows, the smoke and the fires change (`rng` drives those details).
-    lay = random.Random(layout_seed if layout_seed is not None else rng.random())
-    hgt = y1 - y0 + 1
-    _sky(c, x0, y0, x1, y1, run)
-    _clouds(c, x0, y0, x1, y1, run, rng)
-    ground = y1
-    meta = {'fire': [], 'blast': [], 'smoke': [], 'beacon': []}
-    horizon = mix(L['sky'][-1][1], L['sky'][-1][1], 0)
-    far_c = L['far']
-    mid_c = L['mid']
-    near_c = L['near']
+    w, h = x1 - x0 + 1, y1 - y0 + 1
+    if not 0 <= at <= PANO_W - w:
+        raise ValueError('a view %d wide does not fit the panorama at %d' % (w, at))
+    pic, pl = panorama(run, h)
+    c.img.paste(pic.crop((at, 0, at + w, h)), (x0, y0))
+    c.px = c.img.load()
 
-    def lit_towers(x, ybot, hmin, hmax, wmin, wmax, body, lit, dens, hi, lo, gap, log=None, haze=0.0, stepped_p=0.0):
-        xx = x
-        while xx < x1 + 3:
-            w = lay.randrange(wmin, wmax + 1)
-            h = lay.randrange(hmin, hmax + 1)
-            yt = ybot - h
-            col = mix(body, horizon, haze) if haze else body
-            hic = (shade(col, 1.12) if run < 3 else mix(col, (84, 96, 150, 255), 0.28)) if hi else None
-            loc = shade(col, 0.82) if lo else None
-            step = lay.random() < stepped_p
-            _tower(c, xx, yt, w, ybot, col, lit, rng, L['lit'][0] if L['lit'] else None, dens, hic, loc, stepped=step)
-            if lay.random() < 0.28:
-                ax = xx + lay.randrange(1, max(2, w - 1))
-                c.vline(ax, yt - lay.randrange(3, 7), yt - 1, col)
-                if log is not None and lay.random() < 0.6:
-                    log.append((ax, yt - 6))
-            elif lay.random() < 0.2 and w >= 5:                     # a water tank on legs
-                tx = xx + 1
-                c.rect(tx, yt - 4, tx + 2, yt - 2, shade(col, 0.85))
-                c.vline(tx, yt - 1, yt - 1, col)
-                c.vline(tx + 2, yt - 1, yt - 1, col)
-            if log is not None:
-                log.append(('tower', xx, yt, w, ybot))
-            xx += w + lay.randrange(gap[0], gap[1] + 1)
+    def here(pts, m=4):
+        return [(x0 + px_ - at, y0 + py_) for (px_, py_) in pts if at + m <= px_ < at + w - m and 6 <= py_ < h - 3]
+    ground = h - 1 + FOOT
+    roofs = here(pl.fire)
+    tall = [(x, p['w'], ground - p['h']) for (kind, x, p) in BACK_ROW if kind == 'tower' and p['h'] >= MAST_H]
+    smoking = [(x, ground - p['h']) for (kind, x, p) in MAIN_ROW if kind in ('stack', 'cooling')]
+    if run > 1:                                                                              # (in the morning only what should smoke does)
+        smoking += [(x + w_ // 2, top) for (x, w_, top) in tall]
+    return {'fire': roofs, 'blast': [(px_, py_ + 5) for (px_, py_) in roofs], 'smoke': here(smoking),
+            'beacon': [(x0 + x + 2 - at, y0 + top - 7) for (x, _w, top) in tall if at + PAN < x < at + w - PAN and top - 7 >= 1]}
 
-    # 1. far haze: pale, low contrast, tall
-    far_log = []
-    lit_towers(x0 - 3, ground, int(hgt * 0.30 * tall), int(hgt * 0.52 * tall), 4, 8, far_c, None, 0.0, False, False, (0, 1),
-               far_log, 0.0, 0.3)
-    # 2. mid towers: the bulk of the skyline — lit windows, edges, the fires / blasts live here
-    mid_log = []
-    lit_towers(x0 - 2, ground, int(hgt * 0.22 * tall), int(hgt * 0.44 * tall), 4, 8, mid_c, L['lit'], L['lit'][1] if L['lit'] else 0.0,
-               True, True, (0, 2), mid_log, 0.0, 0.25)
-    # 3. near roofs at the bottom: dark, low, parapets, rooftop huts
-    near_log = []
-    lit_towers(x0 - 1, ground, 4, max(6, int(hgt * 0.17)), 7, 13, near_c, L['lit'], (L['lit'][1] * 1.3) if L['lit'] else 0.0,
-               True, False, (0, 1), near_log, 0.0, 0.0)
 
-    towers = [t for t in mid_log if t[0] == 'tower' and x0 + 2 < t[1] + t[3] // 2 < x1 - 2]
-    far_towers = [t for t in far_log if t[0] == 'tower' and x0 + 2 < t[1] + t[3] // 2 < x1 - 2]
-    # where things can happen (seeded by the caller's rng; the GAME picks among these)
-    for (_k, tx, tyt, tw, _b) in towers:
-        cx = tx + tw // 2
-        meta['fire'].append((cx, tyt + 1 + lay.randrange(0, 3)))          # burning on the roof / top floor
-        meta['blast'].append((cx + lay.randrange(-1, 2), tyt + 4 + lay.randrange(0, 5)))
-    for (_k, tx, tyt, tw, _b) in far_towers:
-        meta['blast'].append((tx + tw // 2, tyt + 3))
-        if lay.random() < 0.5:
-            meta['smoke'].append((tx + tw // 2, tyt))
-    meta['beacon'] = [p for p in mid_log if isinstance(p[0], int)][:3]
-    if run == 3:
-        # the glow of everything burning, low over the horizon (fires are drawn by the game; this is the sky's side of it)
-        for y in range(ground - int(hgt * 0.45), ground + 1):
-            t = 1.0 - (ground - y) / float(hgt * 0.45)
-            for x in range(x0, x1 + 1):
-                if rng.random() < 0.18 * t * t:
-                    c.put(x, y, hexc('c2482a', int(46 * t)))
-    return meta
+def self_check():
+    """What must be true of the panorama whatever is drawn in it: a list of what is not."""
+    bad = []
+    for run in (1, 2, 3):
+        for (what, w, h, ats) in (('window', VIEW_W, GLASS_H, WINDOW_AT), ('stairwell', STAIR_W, STAIR_H, STAIR_AT), ('balcony', 93, 68, (BALCONY_AT,))):
+            _pic, pl = panorama(run, h)
+            ground = h - 1 + FOOT
+            back, _ = _city_row('back', BACK_ROW, PANO_W, ground + 1, ground, run, 401)
+            main, _ = _city_row('main', MAIN_ROW, PANO_W, ground + 1, ground, run, 402)
+            solid = [back.load(), main.load()]
+            for (x, y) in pl.fire:                                                           # a fire is ON something (one past the picture's ends is in no view)
+                if 0 <= x < PANO_W and not any(px[x, yy][3] for px in solid for yy in (y + 1, y + 2)):
+                    bad.append('run %d, %s: a fire at column %d, row %d with no roof under it' % (run, what, x, y))
+            for at in ats:                                                                   # the near row has no sky under its trees, however high it is lifted
+                near = near_row(run, w, h, at)
+                px = near.load()
+                gaps = [(x, y) for x in range(near.width) for y in range(near.height - WALL_H + 2, near.height) if px[x, y][3] < 255]
+                if gaps:
+                    bad.append('run %d, %s at %d: the near row is see-through at its foot in %d places, first %s' % (run, what, at, len(gaps), gaps[0]))
+    return bad
+
+
+def near_row(run, w, h, at):
+    """The roofs and tree tops across the way for an opening `w` x `h` whose view starts at column `at`: its own see-through picture, NEAR_PAN - PAN wider each
+    side and NEAR_LIFT taller at the foot, for the game to slide and lift."""
+    extra = NEAR_PAN - PAN
+    img, _ = _city_row('near', NEAR_ROW, PANO_W + 2 * extra, h + NEAR_LIFT + 2, h + NEAR_LIFT + 1, run, 403, shift=extra)
+    return img.crop((at, 0, at + w + 2 * extra, h + NEAR_LIFT))
+
+
+WINDOW_AT = (8, 84, 160, 236)         # which stretch of the panorama each window variant looks out on: cooling towers, the church, the gasholder, the works chimney
+STAIR_AT = (24, 190)                  # …and each stairwell
+BALCONY_AT = 92                       # …the balconies (tools/art/balcony.py)
+EXIT_AT = 216                         # …the lobby's front doors (tools/art/lobby_exit.py)
 
 
 def window_view(run, variant):
-    rng = random.Random(2000 + variant * 37 + run)
     c = Canvas(VIEW_W, GLASS_H, seed=variant)
-    meta = draw_city(c, (0, 0, VIEW_W - 1, GLASS_H - 1), run, rng, layout_seed=1000 + variant * 37)
+    meta = draw_city(c, (0, 0, VIEW_W - 1, GLASS_H - 1), run, WINDOW_AT[variant])
     # the centred coordinates the game uses (the glass centre is the node origin, the view centred on it at rest)
     def cen(p):
         return [p[0] - VIEW_W // 2, p[1] - GLASS_H // 2]
@@ -206,9 +324,8 @@ STAIR_VARIANTS = 2                    # left / right stairwell look out on diffe
 
 
 def stair_view(run, variant):
-    rng = random.Random(4000 + variant * 53 + run)
     c = Canvas(STAIR_W, STAIR_H, seed=variant + 11)
-    meta = draw_city(c, (0, 0, STAIR_W - 1, STAIR_H - 1), run, rng, layout_seed=3000 + variant * 53, tall=1.15)
+    meta = draw_city(c, (0, 0, STAIR_W - 1, STAIR_H - 1), run, STAIR_AT[variant])
     def cen(p):
         return [p[0] - STAIR_W // 2, p[1] - STAIR_H // 2]
     return c.img, {k: [cen(p) for p in v] for k, v in meta.items()}
@@ -396,25 +513,28 @@ SM_W, SM_H, SM_N = 14, 32, 10
 
 
 def smoke_frames(run):
-    """A rising plume: puffs born at the foot, drifting up and sideways, swelling and thinning. Loops (each
-    puff's life is a fraction of the cycle, offset evenly)."""
-    col = {1: (150, 152, 158), 2: (104, 82, 90), 3: (44, 40, 52)}[run]
+    """A plume off a roof or a chimney: billows born SOLID at the foot, rolling up and leaning downwind (the way the opening's big columns lean), swelling,
+    thinning at the top. Three tones lit from the left; its colours are the opening's smoke. In the morning it is a works' steam. (It was rings of one grey,
+    see-through from the start, so a plume seemed to begin in the air a little way over its roof.) Loops: each billow's life is offset evenly."""
+    pal = {1: ('9aa2a5', 'bcc2c1', 'dadcd5'), 2: OC.SMOKE[2][1:], 3: ('17100d', '2a1b14', '46291b')}[run]
+    pal = [hexc(h) for h in pal]
     frames = []
-    puffs = 6
+    puffs = 7
     for f in range(SM_N):
         c = Canvas(SM_W, SM_H, seed=f)
-        for p in range(puffs):
-            life = ((f / float(SM_N)) + p / float(puffs)) % 1.0
-            y = SM_H - 3 - life * (SM_H - 6)
-            x = SM_W / 2.0 + math.sin(life * 4.2 + p * 1.7) * (1.0 + life * 3.2)
-            r = 1.6 + life * 4.6
-            a = int(200 * math.sin(min(1.0, life * 1.4) * math.pi / 2) * (1.0 - life) ** 1.1)
+        lives = sorted((((f / float(SM_N)) + p) / float(puffs), p) for p in range(puffs))
+        for (life, p) in list(reversed(lives)) + [(0.06, 0), (0.0, 0)]:                        # the oldest at the back, the newest last; and a root that never leaves the roof
+            y = SM_H - 2.0 - life * (SM_H - 7)
+            x = SM_W / 2.0 - 0.8 + 2.4 * life + math.sin(p * 2.4) * (0.2 + life * 1.1)
+            r = 1.4 + life * 2.9
+            a = 240 if life < 0.42 else 200 if life < 0.62 else 140 if life < 0.80 else 76
             for yy in range(SM_H):
                 for xx in range(SM_W):
-                    d = math.hypot(xx - x, yy - y)
-                    if d <= r:
-                        k = 0.8 + 0.25 * (1.0 - d / r)
-                        c.put(xx, yy, (min(255, int(col[0] * k)), min(255, int(col[1] * k)), min(255, int(col[2] * k)), a))
+                    dx, dy = xx - x, yy - y
+                    if math.hypot(dx, dy) > r + 0.35 * math.sin(xx * 1.9 + p * 3.0 + yy * 2.3):
+                        continue
+                    side = (-dx - dy * 0.8) / max(0.8, r)
+                    c.px[xx, yy] = pal[2 if side > 0.45 else 1 if side > -0.45 else 0][:3] + (a,)
         frames.append(c.img)
     return strip(frames)
 
@@ -475,11 +595,14 @@ def main():
             img, m = window_view(run, v)
             img.save(os.path.join(OUT, 'view_%d_%d.png' % (run, v)))
             meta['view_%d_%d' % (run, v)] = m
-            row.append(img)
+            near = near_row(run, VIEW_W, GLASS_H, WINDOW_AT[v])
+            near.save(os.path.join(OUT, 'view_near_%d_%d.png' % (run, v)))
+            row.append((img, near))
         for v in range(STAIR_VARIANTS):
             img, m = stair_view(run, v)
             img.save(os.path.join(OUT, 'stair_view_%d_%d.png' % (run, v)))
             meta['stair_view_%d_%d' % (run, v)] = m
+            near_row(run, STAIR_W, STAIR_H, STAIR_AT[v]).save(os.path.join(OUT, 'stair_view_near_%d_%d.png' % (run, v)))
         window_frame(run).save(os.path.join(OUT, 'window_frame_%d.png' % run))
         smoke_frames(run).save(os.path.join(OUT, 'smoke_%d.png' % run))
         sheet_rows.append((run, row))
@@ -498,7 +621,7 @@ def main():
                       'fire': [FIRE_W, FIRE_H, FIRE_N], 'fire_s': [6, 8, FIRE_N], 'explosion': [16, 16, EXP_N], 'explosion_s': [12, 12, EXP_N], 'smoke': [SM_W, SM_H, SM_N],
                       'rain_window': [GLASS_W, GLASS_H, 13], 'rain_balcony': [80, 78, 13],
                       'rain_stair': [STAIR_RAIN_W, STAIR_H, 13], 'stair_view': [STAIR_W, STAIR_H], 'splash': [9, 5, 4],
-                      'view': [VIEW_W, GLASS_H], 'pan': PAN}
+                      'view': [VIEW_W, GLASS_H], 'pan': PAN, 'near_pan': NEAR_PAN, 'near_lift': NEAR_LIFT}
     with open(os.path.join(OUT, 'city_meta.json'), 'w') as fh:
         json.dump(meta, fh, indent=1, sort_keys=True)
     preview(sheet_rows)
@@ -513,9 +636,11 @@ def preview(rows):
     im = Image.new('RGBA', (cell_w * VARIANTS + 400, cell_h * 3 + 40), (30, 30, 34, 255))
     for ri, (run, views) in enumerate(rows):
         fr = Image.open(os.path.join(OUT, 'window_frame_%d.png' % run)).convert('RGBA')
-        for vi, v in enumerate(views):
+        for vi, (v, near) in enumerate(views):
             cell = Image.new('RGBA', (FR_W, FR_H), (0, 0, 0, 0))
-            cell.paste(v.crop((PAN, 0, PAN + GLASS_W, GLASS_H)), (FR_CX - GLASS_W // 2, FR_CY - GLASS_H // 2))
+            pane = v.crop((PAN, 0, PAN + GLASS_W, GLASS_H))
+            pane.alpha_composite(near.crop((NEAR_PAN, 0, NEAR_PAN + GLASS_W, GLASS_H)))
+            cell.paste(pane, (FR_CX - GLASS_W // 2, FR_CY - GLASS_H // 2))
             # a slice of rain + fire on the night ones, so the preview shows the animation's look
             if run == 3:
                 rn = Image.open(os.path.join(OUT, 'rain_window.png')).convert('RGBA').crop((3 * GLASS_W, 0, 4 * GLASS_W, GLASS_H))

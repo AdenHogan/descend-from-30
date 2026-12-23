@@ -276,6 +276,18 @@ func _ready() -> void:
 				chk(win.clip_children == CanvasItem.CLIP_CHILDREN_ONLY and win.glass_size == SW.glass_rect_size(pair[1]) and win.glass_size.x > 0.0,
 					"run %d %s: the city is clipped to the glass (%s) — it never shows over the lintel or past the sprite" % [run, pair[0], win.glass_size])
 				chk(win.view != null and str(win.view.texture.resource_path).contains("stair_view_%d_" % run), "run %d %s: the run's city (%s)" % [run, pair[0], win.view.texture.resource_path if win.view else "none"])
+				# The picture hangs by its foot (round 59): its bottom row is on the bottom row of the glass, so the town is in the window and not under the sill; and
+				# the roofs across the way stand in front of it, as high as this floor makes them, covering the glass however far they slide.
+				var glass := Rect2(-win.glass_size * 0.5, win.glass_size)
+				var foot: float = win.far.position.y + win.view.position.y + win.view.texture.get_height() * 0.5
+				var head: float = foot - win.view.texture.get_height()
+				chk(foot >= glass.end.y and foot < glass.end.y + 1.0 and head <= glass.position.y, "run %d %s: the city's foot meets the foot of the glass and its sky fills the top (%.1f to %.1f in %s)" % [run, pair[0], head, foot, glass])
+				chk(win.near != null and win.near.get_index() > win.far.get_index(), "run %d %s: roofs across the way, in front of it" % [run, pair[0]])
+				if win.near != null:
+					var nx: float = win._near_home.x
+					chk(win.near.position.y == win._near_home.y - win.lift_for(15) and nx + win.near_pan <= glass.position.x and nx - win.near_pan + win.near.texture.get_width() >= glass.end.x
+						and win._near_home.y - win.lift_for(1) + win.near.texture.get_height() >= glass.end.y,
+						"run %d %s: ...as high as the 15th makes them, and no edge of theirs in the glass" % [run, pair[0]])
 				var rain := 0
 				for n in win.find_children("*", "AnimatedSprite2D", true, false):
 					if n.is_in_group("window_rain"):

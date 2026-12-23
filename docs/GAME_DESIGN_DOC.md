@@ -277,7 +277,8 @@ and descent dimming. Ambient animation (swaying plants, dripping, exit-sign deca
 **Depth (round 49s, `LIGHT_AND_DEPTH.md`):** rooms and corridors keep shade where light does not reach, furniture and props cast shadows on the wall and (round 49t) on the floor,
 a flat's window light pools at dusk and by night, every actor has a contact shadow. **The torch (round 49t, `TORCH_AND_DARK.md`):** the Torch is a real beam you switch on
 and off, fed by Batteries; the night's own aura round the player is a small pool, so the dark is dark. **Round 59:** the corridors have relief again (ledges, doors set into the wall, lamps that wash it),
-everything that stands has a dark strip under its feet, the painted story rooms throw shadows like the laid ones, and the lift car is drawn. No brightness was changed.
+everything that stands has a dark strip under its feet, the painted story rooms throw shadows like the laid ones, the lift car is drawn and the lobby furnished. Every window, stairwell and balcony looks out on one city, the opening's own, three rows deep: the nearest roofs
+slide faster as you pass and stand higher the lower you are. No brightness inside was changed.
 
 ## 8. Audio, listening and stealth (BUILT v1 — `SOUND_STEALTH.md`)
 

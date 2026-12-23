@@ -229,12 +229,10 @@ def church(c, rng, pl, x, ground):
     pl.smoke.append((x + 4, ground - th - 20))
 
 
-def gasholder(c, rng, pl, x, ground, w=34):
+def gasholder(c, rng, pl, x, ground, w=34, fh=40, dh=16):
     """A gasholder: a steel drum riding up inside a tall guide frame — two lattice columns per side, rungs and cross-braces every bay,
-    a ring beam on top — the drum itself half risen with its plate courses and rivet lines."""
+    a ring beam on top — the drum itself half risen with its plate courses and rivet lines. `fh` = the frame's height, `dh` = how far the drum is up."""
     col, hi, lo = hexc('6d7378'), hexc('8b9298'), hexc('474c52')
-    fh = 40                                                    # the frame's height
-    dh = 16                                                    # the drum is up this far
     for fx in (x, x + w - 3):                                  # the two lattice columns (each a pair of struts)
         c.vline(fx, ground - fh, ground, lo)
         c.vline(fx + 2, ground - fh, ground, lo)
@@ -243,9 +241,14 @@ def gasholder(c, rng, pl, x, ground, w=34):
             c.put(fx + 1, yy + 3, shade(lo, 1.1))
     c.hline(x, x + w - 1, ground - fh, lo)                     # the ring beam
     c.hline(x, x + w - 1, ground - fh + 1, shade(lo, 1.25))
-    for k in range(0, fh, 8):                                  # cross-braces between the columns
-        c.line(x + 3, ground - k, x + w - 4, ground - k - 6, shade(lo, 1.15))
-        c.line(x + w - 4, ground - k, x + 3, ground - k - 6, shade(lo, 1.15))
+    if fh >= 30:
+        for k in range(0, fh, 8):                              # cross-braces between the columns
+            c.line(x + 3, ground - k, x + w - 4, ground - k - 6, shade(lo, 1.15))
+            c.line(x + w - 4, ground - k, x + 3, ground - k - 6, shade(lo, 1.15))
+    else:                                                      # small and far off (the windows' views): the braces would be a scribble, the standards and a rung are what is left to see
+        for fx in range(x + 7, x + w - 5, 5):
+            c.vline(fx, ground - fh, ground, shade(lo, 1.15))
+        c.hline(x, x + w - 1, ground - fh + (fh - dh) // 2 + 1, shade(lo, 1.25))
     c.rect(x + 3, ground - dh, x + w - 4, ground, col)         # the drum, inside the frame
     c.vline(x + 3, ground - dh, ground, hi)
     c.vline(x + w - 4, ground - dh, ground, lo)
@@ -289,6 +292,26 @@ def cooling(c, rng, pl, x, ground, w=22, h=46):
         c.put(xr - 1, y, lo)
     c.hline(x - w // 2 + 1, x + w // 2 - 1, ground - h, shade(hi, 1.08))
     pl.smoke.append((x, ground - h))
+
+
+def building(c, rng, pl, kind, x, ground, p, lit_p):
+    """One building of the city by its kind: the opening's rows and the views from the windows (tools/art/cityscape.py) are made of the same ones."""
+    if kind == 'slab':
+        slab(c, rng, pl, x, ground, p['w'], p['h'], p['mat'], lit_p)
+    elif kind == 'tower':
+        tower(c, rng, pl, x, ground, p['w'], p['h'], p['mat'], lit_p)
+    elif kind == 'terrace':
+        terrace(c, rng, pl, x, ground, p['n'], p['uw'], p['uh'], lit_p)
+    elif kind == 'church':
+        church(c, rng, pl, x, ground)
+    elif kind == 'gasholder':
+        gasholder(c, rng, pl, x, ground, p['w'], p.get('fh', 40), p.get('dh', 16))
+    elif kind == 'stack':
+        stack(c, rng, pl, x, ground, p['h'])
+    elif kind == 'cooling':
+        cooling(c, rng, pl, x, ground, p['w'], p['h'])
+    else:
+        raise ValueError('no such building: %s' % kind)
 
 
 def fire_seats():
@@ -459,20 +482,7 @@ def _row(layer, plan, w, h, ground, run, lit_p, zones, seed, columns=0, back=Fal
             if kind in ('slab', 'tower') and x + p['w'] > zone[0] and x < zone[1]:
                 p = dict(p)
                 p['h'] = min(p['h'], zone[2])
-        if kind == 'slab':
-            slab(c, rng, pl, x, ground, p['w'], p['h'], p['mat'], lit_p)
-        elif kind == 'tower':
-            tower(c, rng, pl, x, ground, p['w'], p['h'], p['mat'], lit_p)
-        elif kind == 'terrace':
-            terrace(c, rng, pl, x, ground, p['n'], p['uw'], p['uh'], lit_p)
-        elif kind == 'church':
-            church(c, rng, pl, x, ground)
-        elif kind == 'gasholder':
-            gasholder(c, rng, pl, x, ground, p['w'])
-        elif kind == 'stack':
-            stack(c, rng, pl, x, ground, p['h'])
-        elif kind == 'cooling':
-            cooling(c, rng, pl, x, ground, p['w'], p['h'])
+        building(c, rng, pl, kind, x, ground, p, lit_p)
     img = c.img
     base = img.load()
     for xx in range(w):                                                                     # the body runs down to the layer's foot

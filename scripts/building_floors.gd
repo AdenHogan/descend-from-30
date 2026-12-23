@@ -1337,10 +1337,10 @@ func _apply_stair_visuals(floor_num: int) -> void:
 	lr.visible = down_on_left           # right is UP when down IS on the left
 	# The city behind each stair window's glass (round 31j): the DOWN stair's wide window, the UP stair's sash. All four get one —
 	# a sprite's visibility hides its window with it. Left / right look out on different stretches of the city.
-	STAIR_WINDOW.attach(hl, "down", false, 0)
-	STAIR_WINDOW.attach(hr, "down", true, 1)
-	STAIR_WINDOW.attach(ll, "up", false, 0)
-	STAIR_WINDOW.attach(lr, "up", true, 1)
+	STAIR_WINDOW.attach(hl, "down", false, 0, true, floor_num)
+	STAIR_WINDOW.attach(hr, "down", true, 1, true, floor_num)
+	STAIR_WINDOW.attach(ll, "up", false, 0, true, floor_num)
+	STAIR_WINDOW.attach(lr, "up", true, 1, true, floor_num)
 
 	# NOTE: there is no front-layer occluder here, and adding one back is a
 	# mistake. See _apply_stair_visuals's history / docs/STAIRWELL_LAYERS.md:

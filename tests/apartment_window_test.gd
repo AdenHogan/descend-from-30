@@ -26,6 +26,7 @@ func _ready() -> void:
 	await _test_windows_night()
 	await _test_city_outside()
 	await _test_city_parallax()
+	await _test_near_roofs()
 	await _test_exit_through_door()
 	_test_floor_boundary()
 	_test_module_variants()
@@ -724,6 +725,7 @@ func _test_city_outside() -> void:
 				"run %d v%d: the skyline (%dx%d) is the glass plus %.0f px each side to pan into" % [run, v, gw, gh, pan])
 			check(win.city.clip_children == CanvasItem.CLIP_CHILDREN_ONLY and win.city.mask_rect.size == Vector2(win.PANE_HALF_W, win.PANE_HALF_H) * 2.0,
 				"run %d v%d: ...clipped to the glass" % [run, v])
+			_check_near_covers(win.city, win.city.mask_rect, "run %d v%d window" % [run, v])
 			win.queue_free()
 			await get_tree().process_frame
 		counts[run] = [fires, rain]
@@ -768,6 +770,60 @@ func _test_city_outside() -> void:
 	check(w2.view.modulate.is_equal_approx(Color(1, 1, 1, 1)), "at rest the view is drawn exactly as authored")
 	w2.queue_free()
 	await get_tree().process_frame
+
+
+## THE ROOFS ACROSS THE WAY (round 59): the near row stands over the skyline, behind the rain, unlit, and wherever it slides and however high the floor lifts it
+## its picture still reaches both sides and the foot of the opening - its edge is never seen. Every opening that has a city has one.
+func _check_near_covers(cv, opening: Rect2, what: String) -> void:
+	check(cv.near != null and cv.near.texture != null, "%s: the roofs across the way stand in front of the skyline" % what)
+	if cv.near == null:
+		return
+	check(cv.near.get_index() > cv.far.get_index() and cv.near.material is CanvasItemMaterial and cv.near.material.light_mode == CanvasItemMaterial.LIGHT_MODE_UNSHADED,
+		"%s: ...over it, and no lamp in the room lights them" % what)
+	check(cv.near_pan > cv.pan, "%s: ...with more to slide into than the skyline has (%.0f against %.0f px)" % [what, cv.near_pan, cv.pan])
+	var was: Vector2 = cv.near.position
+	var open_edges := []
+	for floor_n in [30, 16, 1, 0]:
+		cv.set_floor(floor_n)
+		var left: float = cv._near_home.x
+		var foot: float = cv.near.position.y + cv.near.texture.get_height()
+		if left + cv.near_pan > opening.position.x or left - cv.near_pan + cv.near.texture.get_width() < opening.end.x or foot < opening.end.y:
+			open_edges.append([floor_n, left, foot])
+	check(open_edges.is_empty(), "%s: ...and at any slide, on any floor, none of its edges shows (opening %s; short on %s)" % [what, opening, open_edges])
+	cv.near.position = was
+
+
+## The nearer it is the faster it goes by, and the lower the floor the higher it stands in the glass.
+func _test_near_roofs() -> void:
+	print("[the roofs across the way: how far they slide, how high they stand]")
+	var CV = load("res://scripts/city_view.gd")
+	var far_step: float = CV.offset_for(560.0, 500.0, 14.0)
+	var near_step: float = CV.offset_for(560.0, 500.0, 14.0, CV.NEAR_PARALLAX)
+	check(near_step > far_step and far_step > 0.0 and near_step == roundf(near_step), "60 px along the corridor: the skyline drifts %.0f px, the roofs %.0f" % [far_step, near_step])
+	check(CV.offset_for(5000.0, 500.0, 14.0, CV.NEAR_PARALLAX) == 14.0, "...and they stop where their picture does")
+	var last := -INF
+	var falls := []
+	for f in range(30, 0, -1):
+		var h: float = CV.lift_for(f)
+		if h < last or h != roundf(h):
+			falls.append([f, last, h])
+		last = h
+	check(falls.is_empty() and CV.lift_for(1) - CV.lift_for(30) >= 12.0, "floor by floor on the way down the roofs only ever rise (%.0f px at the top, %+.0f at the foot; wrong at %s)"
+		% [CV.lift_for(30), CV.lift_for(1), falls])
+	check(CV.lift_for(1) <= float(load("res://scripts/city_fx.gd").meta()["_sizes"]["near_lift"]), "...by no more than was drawn below them")
+	# the floor reaches the glass: the same flat window on the 29th and on the 2nd
+	WorldState.new_game()
+	WorldState.current_run = 1
+	var at := {}
+	for f in [29, 2]:
+		var win = load("res://scripts/apartment_window.gd").new()
+		add_child(win)
+		win.setup(Vector2(400, 262), true, 0, f)
+		await get_tree().process_frame
+		at[f] = win.city.near.position.y
+		win.queue_free()
+		await get_tree().process_frame
+	check(at[29] - at[2] == CV.lift_for(2) - CV.lift_for(29) and at[29] > at[2], "a window on the 29th looks over the roofs a window on the 2nd looks across at (%.0f against %.0f)" % [at[29], at[2]])
 
 
 ## Owner round 33: "as if the scene of the city remains in place, but because you're passing by the window it looks like it is moving
@@ -815,6 +871,8 @@ func _test_city_parallax() -> void:
 	var left: float = win.city.far.position.x
 	check(right == win.city.pan and left == -win.city.pan, "a window's city slides with the camera (%+.0f → %+.0f)" % [right, left])
 	check(win.view.get_parent() == win.city.far, "...the skyline rides it")
+	var near_left: float = win.city.near.position.x - win.city._near_home.x
+	check(near_left == -win.city.near_pan and absf(near_left) > absf(left), "...and the roofs across the way go further, the way they went (%+.0f against %+.0f)" % [near_left, left])
 	var fires_far := 0
 	for c in win.city.far.get_children():
 		if c is AnimatedSprite2D:
@@ -873,6 +931,8 @@ func _test_city_parallax() -> void:
 			check(used.size.x > 0 and used.position.x >= vx0 + cv.pan and used.end.x <= vx1 - cv.pan
 				and used.position.y >= view.position.y and used.end.y <= view.position.y + view.texture.get_height(),
 				"run %d: the city covers every bare-view pixel at any slide (mask x %d..%d inside %.0f..%.0f ± %.0f)" % [run, used.position.x, used.end.x, vx0, vx1, cv.pan])
+			_check_near_covers(cv, Rect2(used), "run %d balcony" % run)
+			check(cv.near != null and cv.near.position.y == cv._near_home.y - CV.lift_for(WorldState.current_floor), "run %d: ...standing as high as its floor makes them" % run)
 			var bal_art: Node = cv.get_parent().get_node_or_null("BalconyArt")
 			check(bal_art != null and cv.get_index() > bal_art.get_index(), "run %d: over the balcony art (the mask keeps the rail in front)" % run)
 		room.queue_free()

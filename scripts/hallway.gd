@@ -112,7 +112,7 @@ func _build_world() -> void:
 		load("res://scripts/building_floors.gd").corridor_art_named("corridor_hallway", WorldState.current_run), ["left"])
 	CorpseDepth.ensure(self)                          # the dead draw in front of whoever stands level with them (owner round 48h)
 	load("res://scripts/building_floors.gd").add_endpoint_signs(self, 30, ["left"], true)
-	load("res://scripts/stair_window.gd").attach(get_node_or_null("HallwayStaircaseLeft"), "down", false, 0)   # the city behind its glass
+	load("res://scripts/stair_window.gd").attach(get_node_or_null("HallwayStaircaseLeft"), "down", false, 0, true, 30)   # the city behind its glass
 	_add_floor_decals()
 	_spawn_corpses(30)
 	_spawn_world_drops(30)

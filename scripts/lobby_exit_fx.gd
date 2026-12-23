@@ -13,11 +13,12 @@ class_name LobbyExitFx
 # Both sprites sit right above the corridor art (under doors / actors); live + pan-backdrop builds share it.
 
 const FL = preload("res://scripts/floor_lighting.gd")
+const CITY_FX = preload("res://scripts/city_fx.gd")
 const DIR := "res://assets/lobby/"
 const META_PATH := "res://assets/lobby/exit_meta.json"
 const ORIGIN := Vector2(590, 275)          # frame (0,0) in world px: the door's centre column (64) lands on x 654
 const CENTER_X := 654.0
-const SPILL_COLOR := {1: Color(1.0, 0.98, 0.92), 2: Color(1.0, 0.80, 0.56), 3: Color(0.62, 0.70, 0.95)}
+const SPILL_COLOR := {1: Color(1.0, 0.98, 0.92), 2: Color(1.0, 0.80, 0.56), 3: Color(0.88, 0.66, 0.45)}
 const SPILL_ENERGY := {1: 0.45, 2: 0.65, 3: 0.55}
 const GLARE_BASE := {1: 0.10, 2: 0.13, 3: 0.10}
 
@@ -25,6 +26,7 @@ static var _meta: Dictionary = {}
 
 var run := 1
 var view_sprite: Sprite2D = null
+var rain: AnimatedSprite2D = null
 var frame_sprite: Sprite2D = null
 var glare: Sprite2D = null
 var spill: PointLight2D = null
@@ -77,6 +79,8 @@ func build(for_run: int) -> void:
 	un.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	view_sprite.material = un
 	add_child(view_sprite)
+	if run == 3:                             # the night's rain, falling in the garden as it falls past every window: behind the frame, which hides all of the sheet but the opening
+		_rain_outside(Vector2((float(back[0]) + float(back[1])) * 0.5, (float(back[2]) + float(back[4])) * 0.5))
 	frame_sprite = Sprite2D.new()
 	frame_sprite.name = "ExitFrame"
 	frame_sprite.texture = load(fp)
@@ -115,6 +119,22 @@ func build(for_run: int) -> void:
 	beam.name = "ExitBeam"
 	add_child(beam)
 	beam.setup(Vector2(CENTER_X, ORIGIN.y + float(back[2]) + 8.0), 1.35, 1.3)
+
+
+## The stairwells' sheet of pixel rain (assets/city/rain_stair.png), centred on the back opening.
+func _rain_outside(at: Vector2) -> void:
+	var path := "res://assets/city/rain_stair.png"
+	var size: Array = CITY_FX.meta().get("_sizes", {}).get("rain_stair", [])
+	if size.is_empty() or not ResourceLoader.exists(path):
+		return
+	rain = AnimatedSprite2D.new()
+	rain.name = "ExitRain"
+	rain.sprite_frames = CITY_FX.strip_frames(path, int(size[0]), CITY_FX.RAIN_FPS, true)
+	rain.position = (ORIGIN + at).round()
+	rain.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rain.material = CITY_FX.unshaded()
+	rain.play()
+	add_child(rain)
 
 
 func _process(delta: float) -> void:

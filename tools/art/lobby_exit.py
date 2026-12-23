@@ -31,6 +31,7 @@ from PIL import Image  # noqa: E402
 from pixlib import Canvas, hexc, mix, shade  # noqa: E402
 import cityscape  # noqa: E402
 import opening_figures  # noqa: E402
+import opening  # noqa: E402
 import opening_garden  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -63,7 +64,7 @@ LOOKS = {
             dark=1.0, broken=0, debris=2),
     2: dict(name='afternoon', glare=hexc('ffe6c4'), spill=(255, 214, 160), side=hexc('6e6152'), glass=hexc('e0c0a6'),
             dark=0.92, broken=2, debris=3),
-    3: dict(name='night', glare=hexc('a9b9e0'), spill=(150, 170, 220), side=hexc('3c3a40'), glass=hexc('6f7fa6'),
+    3: dict(name='night', glare=hexc('c89c74'), spill=(206, 158, 112), side=hexc('403a37'), glass=hexc('6e665f'),
             dark=0.8, broken=4, debris=5),
 }
 
@@ -162,6 +163,13 @@ def frame(run, seed=29):
             if inside_m and not inside_o:
                 edge_in = not in_arch(x, y, FL - 4, FR + 4, F_TOP - 5, F_SPRING)
                 c.px[x, y] = STONE_L if edge_in else shade(STONE, 1.0 if x < 64 else 0.9)
+    # the arch's own thickness, between its moulding and the vestibule: the stone turning the corner, dark underneath, its right-hand side catching the
+    # light. (It was cleared with the opening and never painted: two columns of the lobby's wall showed through the doorway's stone.)
+    for y in range(F_TOP - 4, SEAM):
+        for x in range(FL - 3, FR + 4):
+            if in_arch(x, y, FL - 2, FR + 2, F_TOP - 3, F_SPRING) and not in_arch(x, y, FL, FR, F_TOP, F_SPRING):
+                under = y < F_SPRING and abs(x - 64) < (FR - FL) * 0.40
+                c.px[x, y] = shade(STONE_DD, 0.80 * k) if under else shade(STONE_D, (0.70 if x < 64 else 0.92) * k)
     # vestibule shell: side reveals (left lit from the street, right in shade), soffit, floor
     def front_in(x, y):
         return in_arch(x, y, FL, FR, F_TOP, F_SPRING)
@@ -434,8 +442,9 @@ def garden_view(bw, bh, hz, run, rng):
             c.hline(x - w // 2 + 1, x + w // 4, y - 1, coat[2])
             c.put(x - w // 2, y, hair[1])
             c.put(x - w // 2, y - 1, hair[0])
-    # the time of day, then what the lamps give back
-    mul, add = {1: ((1.0, 1.0, 1.0), (0, 0, 0)), 2: ((0.86, 0.66, 0.60), (26, 6, 8)), 3: ((0.24, 0.26, 0.36), (4, 5, 10))}[run]
+    # the time of day (the opening's own light: it is the same garden at the same hour), then what the lamps give back
+    grade = opening.LOOK[run]['grade'] or dict(sat=1.0, mul=(1.0, 1.0, 1.0), add=(0, 0, 0))
+    sat, mul, add = grade['sat'], grade['mul'], grade['add']
     for y in range(bh):
         for x in range(bw):
             r, g, b, a = c.px[x, y]
@@ -448,7 +457,8 @@ def garden_view(bw, bh, hz, run, rng):
             v *= 0.9 if run == 3 else 0.5
             if r > 240 and g > 230 and b < 210:
                 v = 1.0                                                     # the lamp's own glass
-            d = (r * mul[0] + add[0], g * mul[1] + add[1], b * mul[2] + add[2])
+            lum = 0.30 * r + 0.59 * g + 0.11 * b
+            d = tuple((lum + (q - lum) * sat) * mul[i] + add[i] for i, q in enumerate((r, g, b)))
             o = (min(255, r * 1.02 + 12), g * 0.84 + 6, b * 0.56)
             c.px[x, y] = tuple(max(0, min(255, int(d[i] + (o[i] - d[i]) * v))) for i in range(3)) + (a,)
     return c
@@ -459,9 +469,8 @@ def view(run, seed=29):
     L = LOOKS[run]
     bw, bh = BR - BL + 1, B_BOT - B_TOP + 1
     c = Canvas(bw, bh, seed=seed + run)
-    rng = random.Random(seed * 3 + run)
     hz = bh - 24                                                            # the horizon: where the lawn meets the hedge on the street side
-    cityscape.draw_city(c, (0, 0, bw - 1, hz), run, rng, layout_seed=7, tall=0.8)
+    cityscape.draw_city(c, (0, 0, bw - 1, hz), run, cityscape.EXIT_AT)
     c.img.alpha_composite(garden_view(bw, bh, hz, run, random.Random(seed * 5 + run)).img)
     c.px = c.img.load()
     # the glare: the light pours in from the top-middle, blowing the scene out toward the centre
