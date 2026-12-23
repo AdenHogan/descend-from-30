@@ -710,11 +710,15 @@ func _play_floor(p, f: int) -> void:
 		_stuck_watch(p, true)
 		return
 	_recovering = false
+	if _blaze_in_the_way(p):                       # (whatever it was walking to: a door to try, the lift, the stairs)
+		_stuck_watch(p, false)
+		return
 	if loot != null and loot_mode != "none" and not (st != null and st.is_prying):
 		if loot.corridor_tick(p, get_tree().current_scene):
 			_stuck_watch(p, false)
 			return
 	if elevator_mode and loot != null and WorldState.can_ride_elevator() and f >= 8 and not (f in WorldState.MERCHANT_FLOORS) and _ride_elevator(p):
+		_stuck_watch(p, false)                       # (round 59: this errand used to skip the watch, and a bot held off the lift by a blaze walked at it for half an hour)
 		return
 	_advance(p, st, zs)
 	_stuck_watch(p, false)
@@ -1431,6 +1435,44 @@ func _at_a_blaze(p, goal: float) -> bool:
 		if loot != null:
 			loot.count("blaze_jets")
 	return true
+
+
+## Round 59: the same on ANY errand. `_at_a_blaze` was asked only on the walk to the stairs, so a door or the lift beyond a wall of flame was walked at until the time ran out (seeds 591 and 592). It reads the
+## key the bot is holding; and with the flames crept over it, it steps back out the way the game lets it.
+var _blaze_out_until: float = 0.0
+
+func _blaze_in_the_way(p) -> bool:
+	var x: float = p.global_position.x
+	for fld in get_tree().get_nodes_in_group("fire_field"):
+		if not is_instance_valid(fld) or not fld.has_method("walls") or fld.is_in_group("pan_scenery"):
+			continue
+		for w in fld.walls():
+			if x > w.x and x < w.y:
+				var safe: float = float(p._fire_safe_x)
+				var way: float = signf(safe - x) if safe != INF and absf(safe - x) > 0.5 else signf(float(fld.up_x) - x)
+				if way == 0.0:
+					way = -1.0 if x - w.x < w.y - x else 1.0
+				if t >= _blaze_out_until:
+					_event("BLAZE", "floor %d: the flames are over the bot (x=%d) - stepping back out" % [WorldState.current_floor, int(x)])
+				_blaze_out_until = t + 4.0
+				_walk(way)
+				_sprint(false)
+				return true
+	var dir := (1.0 if _kb.get("move_right", false) else 0.0) - (1.0 if _kb.get("move_left", false) else 0.0)
+	if dir == 0.0:
+		if t < _spray_hold:
+			dir = _spray_dir
+		else:
+			return false
+	if not _at_a_blaze(p, x + dir * 60.0):
+		return false
+	_spray_dir = dir
+	_spray_hold = t + 0.4                        # (the spray lets go of the key: the next look still knows which way it was going)
+	return true
+
+
+var _spray_dir: float = 0.0
+var _spray_hold: float = 0.0
 
 
 ## The fighter wants the drawn stance and the looter the scavenging one: over a body that is busy with a survivor (they fight for show, for ever) and is neither a threat nor out of the way, the two asked in turn and the
