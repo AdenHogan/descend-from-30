@@ -784,6 +784,27 @@ func maintain_kit(p, zs: Array) -> bool:
 	return false
 
 
+## The gun has clicked in the middle of a fight and there are rounds in the bag: load it now, as anyone would (one key takes it in hand, one loads it; the game gives it no time). True while it is
+## being done. Round 59: before this an empty magazine was only ever filled with nothing within 140 px, and four characters in fifteen died with up to 20 rounds in the bag.
+func load_gun_now(p) -> bool:
+	if mode == "none" or p.is_attacking or p.is_pushing or p.is_switching_mode or p.pack_phase != "" or WorldState.loot_open or _bag_rounds() <= 0:
+		return false
+	for i in WorldState.inventory.size():
+		var inst = WorldState.inventory[i]
+		if inst.item_id != "004" or inst.is_depleted or inst.mag_count > 0:
+			continue
+		if HUD.selected_slot != i:
+			bot.select_slot(i)
+			return true
+		_mag_before = inst.mag_count
+		p.use_item(i)
+		count("reloads")
+		count("reloads_in_a_fight")
+		bot.after(0.6, func(): _verify_reload(inst))
+		return inst.mag_count <= 0
+	return false
+
+
 func _bag_rounds() -> int:
 	var n := 0
 	for inst in WorldState.inventory:
@@ -970,6 +991,7 @@ func room_tick(p, room: Node, kind: String) -> void:
 	# the dead in here come first
 	var zs: Array = bot._zombies(p, 240.0)
 	var threat = null
+	var bare: bool = not bot._armed() and bot._slot_of_gun() < 0        # nothing to hit it with: let a sleeping one lie, and walk past (round 59: the 55 px rim was the same ping-pong, 40 s at a time)
 	for z in zs:
 		# coming for us, or close; a body standing idle only counts when it is nearly on us (walking past wakes it; the game phases a
 		# player through a body that blocks the lane)
@@ -979,7 +1001,7 @@ func room_tick(p, room: Node, kind: String) -> void:
 		# off toward the door, the held key cancels the click-move, the next retarget steps over again, for ever (flat 2405, seed 101 run 2: a Servant biting a hiding survivor
 		# 229 px beyond the sink; round 53f))
 		var busy_att: bool = str(z.get("state")) in ["attack", "chase"] and _across_our_lane(p, z, room)
-		if bot._on_me(p, z) or bot._edge(p, z) < (55.0 if idle else (220.0 if busy_att else 120.0)):
+		if bot._on_me(p, z) or bot._edge(p, z) < ((0.0 if bare else 55.0) if idle else (220.0 if busy_att else 120.0)):
 			threat = z
 			break
 	_room_rec["zombies"] = maxi(int(_room_rec["zombies"]), zs.size())

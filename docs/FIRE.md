@@ -58,8 +58,9 @@ says "~1 cell every ~12 s" and the comment in `_spawn_fire` says "~15 s/cell"; t
 | door-frame flames | `door_fire` decals | drawn only; cleared when the cell beside them is doused |
 | the down stairwell's own flames | inside `FireField` (`_stair_fire_x`) | its own keep-out box in `fire_hot_at` |
 
-`scripts/fire_sense.gd` (new this round) is the one place that asks the first three together (`FireSense.burning_at`); a Servant now keeps clear of any of them, backs away from a splash,
-and panics and runs when alight. Not yet on the other kinds (`docs/ENEMY_AI_TABLE.md`).
+`scripts/fire_sense.gd` is the one place that asks the first three together (`FireSense.burning_at`). **Since round 59 every kind that walks has it, each its own way** (the rows are in `data/enemy_kinds.json`,
+the table in `docs/ENEMY_AI_TABLE.md`, `fire_sense_test`): it keeps clear of any of them, backs away from a splash, and runs when alight. **On the stairs (round 59):** nobody waits on a staircase that stood in the
+fire when the run began (`WorldState.stair_in_fire`), and one that catches alight on the steps comes off them at once (`docs/Y_PLANES.md` §6).
 
 ## 4. What fire does
 
@@ -67,7 +68,8 @@ and panics and runs when alight. Not yet on the other kinds (`docs/ENEMY_AI_TABL
   through takes none** (owner round 49d). Smoke is atmosphere only (a haze that thickens with the fire; no choke damage, no forced crouch — the constants' comments in `fire_field.gd` that still say
   "crouch under it" are stale). A fire is a true light source (the dark zones read it).
 - **Enemies.** Standing in the box lights them; a lit enemy hits for double, burns 1 health per `BURN_INTERVAL` 1.5 s (the plants lose 2, "fire doubles"), and a corpse that died alight smoulders.
-  A weapon's fire (`WeaponAffliction`, 6 s) is the same fire. A Bloated that burns to death still bursts into its two halves (any death does). **Since this round a Servant also reacts** (section 3).
+  A weapon's fire (`WeaponAffliction`, 6 s) is the same fire. A Bloated that burns to death still bursts into its two halves (any death does). **They also react to it** (section 3)
+  — the Servant since round 55, every kind that walks since round 59.
 - **Things and places.** I found no code that burns anything a player carries or finds; a CHARRED floor has no loot (by the comments; the loot code was not read) and no wall extinguisher; a burning floor makes the merchant
   hide until it is out ("put it out and we'll trade"). Doors show flame decals and a tint; their state is untouched.
 

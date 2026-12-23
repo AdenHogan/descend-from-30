@@ -787,6 +787,9 @@ func _fight(p, z, zs: Array) -> void:
 		# "after US": a body in `attack` that is biting a SURVIVOR (an endless performative fight, round 41) is not coming for the bot
 		if _edge(p, o) < 260.0 and str(o.get("state")) in ["chase", "attack", "hit"] and (_on_me(p, o) or _edge(p, o) < 90.0):
 			active = true
+	if loot != null and (not _armed() or winded) and loot.load_gun_now(p):
+		_walk(0.0)
+		return
 	# the gun: for the ones that are worst to meet with a hammer, while it has rounds and they are not in our face
 	var gun_slot := _slot_of_gun()
 	var gun_ok: bool = (ty in ["big", "spitter"]) or (z.get("is_corridor_boss") == true) or not _armed()
