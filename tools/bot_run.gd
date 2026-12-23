@@ -115,6 +115,7 @@ var _last_floor: int = -999
 var _last_health: int = 0
 var _known: Dictionary = {}             # instance id -> type of a zombie we have seen alive
 var _timeline: Array = []               # the last few seconds, for the death write-up
+var _fall: Dictionary = {}              # what they had left at the blow that put them on the last stage of health
 var _tl_t: float = 0.0
 var _seen_lobby: bool = false
 var _stub: Node = null
@@ -564,6 +565,9 @@ func _observe(p) -> void:
 		run_rec["hits"] = int(run_rec["hits"]) + n
 		var by := _nearest_type(p)
 		floor_rec["hit_by"][by] = int(floor_rec["hit_by"].get(by, 0)) + n
+		if hs >= int(p.HealthState.DYING):           # the blow that put them on the last stage: what they still had, for the death write-up
+			_fall = _fight_left()
+			_fall.merge({"stamina": int(WorldState.stamina), "winded": bool(p.is_exhausted), "near": _zombies(p, 120.0).size(), "by": by, "kit": _kit_summary()})
 	_last_health = hs
 	floor_rec["hp_worst"] = maxi(int(floor_rec.get("hp_worst", 0)), hs)
 	floor_rec["stamina_min"] = minf(float(floor_rec.get("stamina_min", 999.0)), WorldState.stamina)
@@ -584,15 +588,15 @@ func _observe(p) -> void:
 		if not _known.has(zid):
 			_known[zid] = _type_of(z)
 			floor_rec["seen"][_type_of(z)] = int(floor_rec["seen"].get(_type_of(z), 0)) + 1
-	# timeline (every 0.5 s, last 12 entries)
+	# timeline (every 0.5 s, the last 14 s on their feet)
 	_tl_t += get_physics_process_delta_time()
-	if _tl_t >= 0.5:
+	if _tl_t >= 0.5 and not p.is_dying:
 		_tl_t = 0.0
 		var near: Array = []
 		for z in _zombies(p, 260.0):
 			near.append("%s@%d" % [_type_of(z), int(z.global_position.x - p.global_position.x)])
 		_timeline.append("t=%.1f f%d x=%d hp=%s sta=%d near=%s" % [t, WorldState.current_floor, int(p.global_position.x), WorldState.health_word(), int(WorldState.stamina), ",".join(near)])
-		if _timeline.size() > 14:
+		if _timeline.size() > 28:
 			_timeline.pop_front()
 
 
@@ -1256,7 +1260,7 @@ func _on_death(p) -> void:
 	run_rec["death"] = {
 		"floor": WorldState.current_floor, "t": t - float(run_rec["t_start"]), "near": near, "timeline": _timeline.duplicate(), "scene": _kind,
 		"room": (loot.room_id if loot != null and loot.in_room else ""),
-		"kit": _kit_summary(), "was_dying": WorldState.is_dying,
+		"kit": _kit_summary(), "was_dying": WorldState.is_dying, "fall": _fall.duplicate(),
 	}
 	_event("DEATH", "run %d: died on floor %d after %.0f s — near: %s" % [WorldState.current_run, WorldState.current_floor, t - float(run_rec["t_start"]), str(near)])
 	_close_floor(true)
@@ -1837,8 +1841,30 @@ func _kit_summary() -> String:
 			"035":
 				parts.append("crowbar")
 			_:
-				parts.append(inst.item_id)
+				var d: Dictionary = inst.get_data()
+				if d.get("is_weapon", false):                  # (a sword in the bag may be a broken one: say which, or a death cannot be read)
+					parts.append("%s%s" % [str(d.get("name", inst.item_id)).to_lower().replace(" ", "-"), "(broken)" if inst.is_depleted else "(%d)" % inst.current_durability])
+				else:
+					parts.append(inst.item_id)
 	return " ".join(parts)
+
+
+## What was left to fight with: uses of every working melee weapon in the bag, and rounds for a working gun.
+func _fight_left() -> Dictionary:
+	var swings := 0
+	var rounds := 0
+	var gun := false
+	for inst in WorldState.inventory:
+		var d: Dictionary = inst.get_data()
+		if d.get("is_ammo", false):
+			rounds += inst.count
+		elif d.get("is_weapon", false) and not inst.is_depleted:
+			if inst.item_id == "004":
+				gun = true
+				rounds += inst.mag_count
+			else:
+				swings += inst.current_durability
+	return {"swings": swings, "rounds": rounds if gun else 0}
 
 
 func _stuck_watch(p, _fighting: bool) -> void:

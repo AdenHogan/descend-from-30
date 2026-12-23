@@ -289,9 +289,42 @@ func _judge() -> void:
 			_long("outside the corridor", true, 0.5, "x %.0f" % p.global_position.x)
 		var upright: bool = p.hide_spot == null and p.back_spot == null and not p.on_balcony_plane and not p.is_rolling
 		_long("off the floor line", upright and absf(p.global_position.y - 386.0) > 3.0, 1.0, "y %.1f" % p.global_position.y)
+	elif sc.scene_file_path.ends_with("room.tscn") and not moving:
+		# In a flat: the lane, the row in front of the furniture, the balcony (feet 353 / 339 / 319). Down, dead or in a hiding place the body is where that puts it.
+		var loose: bool = not p.is_cutscene and not p.escaping and p.hide_spot == null and not p.is_rolling and not p.is_dead and not p.is_dying and not get_tree().paused
+		_long("off every line of the flat", loose and [320.0, 306.0, 286.0].all(func(l): return absf(p.global_position.y - l) > 3.0), 1.0, "y %.1f" % p.global_position.y)
+		_long("outside the flat", loose and (p.global_position.x < 95.0 or p.global_position.x > 860.0), 1.0, "x %.1f" % p.global_position.x)
+	_judge_state(p, sc, moving)
 	for z in get_tree().get_nodes_in_group("zombie"):
 		if not z.global_position.is_finite():
 			_bad("a thing nowhere", str(z.name))
+
+
+## THE BODY, THE SCREEN AND THE BAG (round 59): faults a player would see at once and that never raise an error.
+func _judge_state(p: Node, sc: Node, moving: bool) -> void:
+	var calm: bool = not moving and not get_tree().paused and not p.is_cutscene and not p.escaping and not p.is_dead and not p.is_dying and not p.is_rolling
+	var hidden: bool = p.hide_spot != null
+	var on_lane: bool = calm and not hidden and p.back_spot == null and not p.on_balcony_plane
+	_long("in a hiding place and somewhere else", hidden and (p.back_spot != null or p.on_balcony_plane), 0.5)
+	_long("unseen in plain view", calm and not hidden and p.conceal == Stealth.HIDDEN, 1.0)
+	_long("in plain view in a hiding place", calm and hidden and p.conceal == Stealth.NONE, 1.0)
+	_long("the hide screen never lifts", calm and not hidden and p.get_children().any(func(c): return c is StealthFx), 4.0)
+	_long("the player cannot be seen", calm and (not p.visible or p.modulate.a < 0.2), 2.0)
+	# the size the figure is drawn at, and the camera's zoom, as each player's first calm moment on the floor had them
+	var spr: Node2D = p.animated_sprite
+	var cam: Camera2D = get_viewport().get_camera_2d()
+	if on_lane and not p.has_meta("monkey_base"):
+		p.set_meta("monkey_base", [spr.scale, spr.position, cam.zoom if cam != null else Vector2.ONE])
+	if p.has_meta("monkey_base"):
+		var base: Array = p.get_meta("monkey_base")
+		_long("drawn at the wrong size", on_lane and not spr.scale.is_equal_approx(base[0]), 1.5, "%s, was %s" % [str(spr.scale), str(base[0])])
+		_long("drawn off its body", on_lane and spr.position.distance_to(base[1]) > 4.0, 1.5, "%s, was %s" % [str(spr.position), str(base[1])])
+		_long("the camera stays where it was", on_lane and cam != null and not cam.zoom.is_equal_approx(base[2]), 4.0, "%s, was %s" % [str(cam.zoom) if cam != null else "", str(base[2])])
+	_long("time at the wrong speed", not is_equal_approx(Engine.time_scale, 1.0), 5.0, str(Engine.time_scale))
+	if WorldState.inventory.size() > WorldState.get_inventory_slots():
+		_bad("more in the pack than it holds", "%d of %d" % [WorldState.inventory.size(), WorldState.get_inventory_slots()])
+	if WorldState.scrap < 0 or WorldState.get_money_total() < 0:
+		_bad("less than nothing", "scrap %d money %d" % [WorldState.scrap, WorldState.get_money_total()])
 
 
 func _judge_things() -> void:
@@ -313,6 +346,13 @@ func _judge_things() -> void:
 		var busy: bool = up or n.get("stair_mode") == true or n.get("_stair_settling") == true or (n.get("_plane_climb") != null and int(n.get("_plane_climb")) != 0)
 		if off.call(feet) and (dead or not busy):
 			_wrong(now, "a body hangs" if dead else "off the floor", n, "%s feet %.0f x %.0f state %s" % [what, feet, n.global_position.x, str(n.get("state"))])
+		if dead and n is CollisionObject2D and n.get_collision_layer_value(1):
+			_wrong(now, "a body still blocks the way", n, "%s x %.0f" % [what, n.global_position.x])
+		if not dead and n.is_in_group("zombie") and not busy and str(n.get("riser_phase")) in ["", "<null>"]:
+			if n.modulate.a < 0.1 or not n.animated_sprite.visible:
+				_wrong(now, "a thing that cannot be seen", n, "%s x %.0f state %s" % [what, n.global_position.x, str(n.get("state"))])
+			if n.global_position.x < 60.0 or n.global_position.x > (1300.0 if lines == [419.0] else 880.0):
+				_wrong(now, "a thing outside the walls", n, "%s x %.0f state %s" % [what, n.global_position.x, str(n.get("state"))])
 		var spr = n.get("animated_sprite")
 		if spr is AnimatedSprite2D and spr.flip_v and not up:
 			_wrong(now, "upside down", n, "%s x %.0f state %s" % [what, n.global_position.x, str(n.get("state"))])
@@ -341,6 +381,8 @@ func _report() -> void:
 	set_process(false)
 	_let_go()
 	get_tree().paused = false
+	print("left over at the end: orphan nodes %d, nodes outside the scene %d" % [int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+			get_tree().get_node_count() - (get_tree().current_scene.find_children("*", "", true, false).size() if get_tree().current_scene != null else 0)])
 	print("scenes (frames): ", visits, "  save trips: ", trips, "  long pauses that took an ESC: ", escs, "  looked at: ", looked)
 	for k in seen:
 		print("  %-28s x%d" % [k, seen[k][0]])

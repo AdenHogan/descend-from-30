@@ -79,9 +79,20 @@ static func _apply_depth(e: Node, frac: float) -> void:
 	spr.position.y = e._plane_pos0.y + (feet - e._plane_pos0.y) * (1.0 - s)
 
 
+## The origin line it stands on in the room, given one that may be a little off it. A thing in a flat arrives 17 px low and settles over its first frames, and the balcony may call it up on the very first
+## one (round 59, found by the random keys: that height was taken for the floor, and it stood out there 16 px too low, on nothing). A line within LEVEL is one it has settled on and is taken as it is (the room's
+## own origin is a pixel off, so the two are never equal); one more than SETTLE away belongs to no room and is left alone.
+const LEVEL := 2.0
+const SETTLE := 30.0
+static func lane_line(e: Node, y: float) -> float:
+	var settled: float = BalconyGeo.LANE_FEET - _feet_off(e)
+	var off: float = absf(y - settled)
+	return settled if off > LEVEL and off <= SETTLE else y
+
+
 static func _start(e: Node, dir: int, cx: float) -> void:
 	if dir > 0:
-		e._plane_floor_y = e.position.y
+		e._plane_floor_y = lane_line(e, e.position.y)
 		e.balcony_center_x = cx
 		e.position.x = clampf(e.position.x, cx - HALF_WIDTH, cx + HALF_WIDTH)
 	e._plane_climb = dir
@@ -93,6 +104,7 @@ static func _start(e: Node, dir: int, cx: float) -> void:
 # Put an enemy straight onto a balcony (a seeded spawn, or restored from memory). floor_y = the
 # origin line it would stand on in the room below the balcony.
 static func place(e: Node, cx: float, floor_y: float) -> void:
+	floor_y = lane_line(e, floor_y)                    # (a save from before round 59 may hold the low line)
 	e._plane_floor_y = floor_y
 	e.balcony_center_x = cx
 	e.on_balcony_plane = true

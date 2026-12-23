@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 	var player = get_tree().get_first_node_in_group("player")
 	if player == null or not (player is Node2D):
 		return
-	var can_offer: bool = WorldState.is_scavenge_mode and has_live_node() and player.get("back_spot") == null \
+	var can_offer: bool = WorldState.is_scavenge_mode and has_live_node() and player.get("back_spot") == null and player.get("hide_spot") == null \
 		and player.get("on_balcony_plane") != true and player.get("is_cutscene") != true and player_near(player)
 	# The bobbing ↑ hint shows only in the TUTORIAL (owner playtest: "the movement up feels a little
 	# clunky with that arrow… keep it in the tutorial, remove it from the active game"). W / a click

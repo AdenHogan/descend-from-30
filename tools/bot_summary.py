@@ -105,6 +105,13 @@ def summarise(name, docs):
             killers[",".join(kinds) if kinds else "(none close)"] += 1
         out.append("")
         out.append("What stood near at death: " + "; ".join("%s ×%d" % (k, n) for k, n in killers.most_common()))
+        falls = [r["death"].get("fall") or {} for _, r in deaths]
+        falls = [f for f in falls if "swings" in f]
+        if falls:                                   # (reports since round 59)
+            armed = [f for f in falls if f["swings"] > 0 or f["rounds"] > 0]
+            out.append("")
+            out.append("At the blow that put them on the last stage of health: %d of %d still had something to fight with (a working weapon ×%d, rounds for a gun ×%d); %d were winded; things within 120 px: median %.0f." % (
+                len(armed), len(falls), sum(1 for f in falls if f["swings"] > 0), sum(1 for f in falls if f["rounds"] > 0), sum(1 for f in falls if f["winded"]), median([f["near"] for f in falls])))
         t_death = [float(r["death"]["t"]) for _, r in deaths]
         out.append("")
         out.append("Time alive before death: median %.0f s, range %.0f–%.0f s" % (median(t_death), min(t_death), max(t_death)))

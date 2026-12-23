@@ -1608,8 +1608,8 @@ func knock_door(door_global: Vector2, on_done: Callable = Callable()) -> void:
 	is_cutscene = true
 	_clear_move_target()
 	velocity = Vector2.ZERO
-	var start = global_position
-	var target = Vector2(door_global.x, global_position.y - APPROACH_DEPTH)
+	var start := Vector2(global_position.x, _leave_the_floor())
+	var target = Vector2(door_global.x, start.y - APPROACH_DEPTH)
 	animated_sprite.flip_h = target.x < global_position.x
 	animated_sprite.play("walk")
 	var tw = create_tween()
@@ -2728,13 +2728,13 @@ func enter_balcony_plane(center_x: float, below_apartment: String = "", slot: in
 	# Step UP into the balcony space (depth walk): a short owned move onto the
 	# balcony's own Y line, sprite scaled down a touch. Not an invincibility
 	# nook — zombies follow the player up (see enemy Y-pursuit).
-	if on_balcony_plane or is_cutscene or is_dead or is_dying or is_lashing or is_listening:
+	if on_balcony_plane or hide_spot != null or is_cutscene or is_dead or is_dying or is_lashing or is_listening:
 		return
 	is_cutscene = true
 	_clear_move_target()
 	balcony_center_x = center_x
-	_plane_return_y = global_position.y
-	balcony_plane_y = global_position.y - BALCONY_PLANE_RISE
+	_plane_return_y = _leave_the_floor()
+	balcony_plane_y = _plane_return_y - BALCONY_PLANE_RISE
 	_remember_plane_sprite()
 	# Load the floor below the instant we're out here, so it's visible under us
 	# "in motion" while deciding — not popped in on landing. Freed on step-back.
@@ -2762,15 +2762,16 @@ func enter_back_plane(spot: Node, then_search: Node = null) -> void:
 	# to the spot's x, up `spot.rise` onto the back line, sprite a touch smaller (same depth as a
 	# balcony). Enemies still reach you up here (it isn't a separate combat plane — a step back, not
 	# a hiding place). Optionally search a node the moment we arrive (a click on it from below).
-	if spot == null or not is_instance_valid(spot) or back_spot != null or on_balcony_plane:
+	if spot == null or not is_instance_valid(spot) or back_spot != null or on_balcony_plane or hide_spot != null:      # (hidden, the walking keys do nothing: W is one of them)
 		return
 	if is_cutscene or is_dead or is_dying or is_lashing or is_listening or is_switching_mode:
 		return
+	var line := _leave_the_floor()
 	is_cutscene = true
 	_back_stepping = true
 	_clear_move_target()
 	velocity = Vector2.ZERO
-	_back_return_y = global_position.y
+	_back_return_y = line
 	_back_base_scale = animated_sprite.scale
 	var t = create_tween().set_parallel(true)
 	t.tween_property(self, "global_position", Vector2(spot.global_position.x, _back_return_y - spot.rise),
@@ -3054,6 +3055,15 @@ func found_hiding(by: Node) -> void:
 	if by != null and is_instance_valid(by) and by is Node2D:
 		EnemyMind.spotted(by, self)
 		by.set("_seen_x", global_position.x)
+
+
+## Every step UP off the floor (the furniture's row, a balcony) asks here for the line to come back down to, and never reads the body's own y: coming out of a bath it is on its way down for a third of a
+## second, and that half-way height was taken for the floor (round 49o by one route, round 59 by this one: the rest of the flat was walked 17 px up in the air). The climb down ends here: the new step has the body.
+func _leave_the_floor() -> float:
+	var y: float = lane_position().y
+	_kill_hide_tween()
+	_hide_return_y = 0.0
+	return y
 
 
 func _drop_back_plane() -> void:

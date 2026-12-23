@@ -155,6 +155,8 @@ x 12..88 around the centre x +50), NOT a door drawn over the room:
 | 324 | 100 | the doorway's SILL = the room's wall/floor seam (`THRESHOLD_Y`) |
 
 `RISE` = 353 − 319 = **34** (player origin 320 → 286; standard origin 304 → 270, big 308 → 274).
+**A step up off the floor is measured from the FLOOR, never from the body's own y (round 59):** the player's from `player._leave_the_floor()` (climbing out of a bath the body is part way down for 0.3 s), a thing's from
+`EnemyPlane.lane_line()` (laid in a flat at 321, it settles to 304 / 308 over its first frames). There is no gravity here: a wrong line is kept until the scene is left. `tools/monkey` looks for it.
 Half-width **26** either side of the centre. The player's sprite shrinks about its FEET
 (`player._set_plane_depth`) so the DRAWN feet stay on 319 (scaling about the origin floated them 9px).
 The DESCENT SLICE (`balcony_pan.gd`): hop onto the handrail (origin 255), then the sprite is clipped
