@@ -457,6 +457,8 @@ def write_files(files, out_dir=SPRITES):
 def stale_files(wanted, out_dir=SPRITES):
     have = []
     for d, _dirs, fs in os.walk(out_dir):
+        if os.path.basename(d) == 'upheaval':
+            continue                       # (tools/art/upheaval.py writes and checks its own)
         for fn in fs:
             if fn.endswith('.png'):
                 have.append(os.path.relpath(os.path.join(d, fn), out_dir).replace(os.sep, '/'))

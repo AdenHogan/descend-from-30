@@ -859,6 +859,8 @@ const STAIR_BLOCK_CHANCE := 0.18
 var stair_blocks_cleared: Dictionary = {}
 # "floor:run" -> 0..1, how much of that staircase's barricade has been pulled away (stairwell.gd banks it as the work goes; the heap shows it from both floors). Per run, saved.
 var stair_pry: Dictionary = {}
+# "<flat>:<slot>:<mess>:<x>" -> how the loose pieces of a turned-over room's pile lie once something has barged into it: [[x, y, rotation], ...] (scripts/upheaval.gd). It lies so for the rest of the game.
+var fallen_messes: Dictionary = {}
 
 # --- Cross-floor noise pull ------------------------------------------------
 # Significant noise (gunfire / forcing — NOT running) made close to a stairwell
@@ -1277,6 +1279,7 @@ func new_game() -> void:
 	floor_states_seeded.clear()
 	barricade_progress.clear()
 	stair_blocks_cleared.clear()
+	fallen_messes.clear()
 	stair_pry.clear()
 	pending_stair_pulls.clear()
 	barricade_keeper_state.clear()
@@ -6855,6 +6858,7 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		"floor_states_seeded": floor_states_seeded,
 		"stair_blocks_cleared": stair_blocks_cleared,
 		"stair_pry": stair_pry,
+		"fallen_messes": fallen_messes,
 		"pending_stair_pulls": pending_stair_pulls,
 		"barricade_keeper_state": barricade_keeper_state,
 		"elevator_kit_placed": elevator_kit_placed,
@@ -6995,6 +6999,7 @@ func load_game() -> String:
 	flat_stock = data.get("flat_stock", {})
 	stair_blocks_cleared = data.get("stair_blocks_cleared", {})
 	stair_pry = data.get("stair_pry", {})
+	fallen_messes = data.get("fallen_messes", {})
 	pending_stair_pulls = data.get("pending_stair_pulls", {})
 	barricade_keeper_state = data.get("barricade_keeper_state", {})
 	elevator_kit_placed = data.get("elevator_kit_placed", {})

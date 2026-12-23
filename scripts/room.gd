@@ -1068,6 +1068,23 @@ func _burnt_body_x(u: float) -> float:
 	return float(LEFT_WALL_X) + length * (BURNT_BODY_FROM + clampf(u, 0.0, 1.0) * (BURNT_BODY_TO - BURNT_BODY_FROM))
 
 
+## The stretches of a room's floor nothing may be tipped over on ([x, half width], module px): its hiding places, the dead lying in it, the way out to its balcony.
+func _upheaval_obstacles(module: Node2D, slot: int, has_balcony: bool) -> Array:
+	var out: Array = []
+	for c in module.get_children():
+		if c is StealthSpot:
+			out.append([c.position.x, c.half_w])
+	for d in _dead_spots:
+		if d["module"] == module:
+			out.append([float(d["pos"].x), Upheaval.BODY_GAP])
+	if not _riser_spot.is_empty() and WorldState.apartment_corpse(apartment_id).get("slot", -1) == slot:
+		out.append([float(_riser_spot["pos"].x) - module.position.x, Upheaval.BODY_GAP + 20.0])
+	if has_balcony:
+		var b := FurniturePlanner.balcony_box()
+		out.append([b.get_center().x, b.size.x / 2.0])
+	return out
+
+
 func _build_modules(entrance_side: String, live: bool) -> void:
 	# The three interior modules + balcony art. `live` also spawns the balcony
 	# descent zone (interactive) — passive backdrops get art only.
@@ -1076,6 +1093,7 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 	var built_modules: Array = []
 	var corner_info: Array = []                                # per module: are its two back corners bare (the doorways' hiding places)
 	var breached: bool = WorldState.get_door_state(apartment_id) == WorldState.DoorState.BREACHED
+	var turned_over: bool = Upheaval.turned_over(apartment_id) and not (WorldState.is_first_run and TUTORIAL_LAYOUTS.has(apartment_id))      # somebody has been through it (scripts/upheaval.gd)
 	for i in range(layout.size()):
 		var scene_path: String
 		var charred_flat: bool = WorldState.is_apartment_charred(_apt_floor(), _apt_index())
@@ -1202,6 +1220,8 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 			instance.add_child(window)
 			_place_before_anchors(instance, window)
 			window.setup(Vector2(wlx, MODULE_WINDOW_Y - instance.position.y), live, absi(hash(apartment_id + "_win_" + str(i))))
+		if turned_over and not charred_flat and not _is_cabinet_room(apartment_id, i, layout[i]):
+			Upheaval.add_to(instance, apartment_id, i, layout[i], _upheaval_obstacles(instance, i, has_balcony), live)
 		# DEPTH AND LIGHT (scripts/room_depth.gd, round 49s): the shade a room keeps where light does not reach (ceiling, corners, away from its daylight) and, in a planned
 		# room, each piece's own shadow thrown on the wall behind it, away from the window by day and from a lit lamp by night. Live and backdrop alike.
 		var day_x: float = BalconyGeo.CENTER_DX if has_balcony else (MODULE_WINDOW_INSET if WorldState.window_side_of(scene_path if fplan.is_empty() else baked_scene_for(apartment_id, i, layout[i]), apartment_id, i) == "left" else MODULE_WIDTH - MODULE_WINDOW_INSET)

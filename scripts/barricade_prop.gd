@@ -164,7 +164,8 @@ func _walls() -> void:
 	add_child(st)
 
 
-func _piece(sheet: Texture2D, rec: Dictionary) -> RigidBody2D:
+## One piece as a body of its own, held still until it is let go (also the piles in a turned-over room: scripts/upheaval.gd).
+static func _piece(sheet: Texture2D, rec: Dictionary) -> RigidBody2D:
 	var r: Array = rec["rect"]
 	var half := Vector2(float(r[2]), float(r[3])) / 2.0
 	var b := RigidBody2D.new()
