@@ -83,6 +83,7 @@ func _want(only: Array, name: String) -> bool:
 
 func _corridor() -> Node:
 	WorldState.new_game()
+	WorldState.mark_hazard_warned(0, "flat_barricade")      # they have said the barricaded-flat line already: on a seed with one beside the spot, the prompt steps up over that bubble (as it should) and is measured in the wrong place
 	WorldState.is_scavenge_mode = false             # the combat pace: a normal step carries 120 px, a crouched one 45
 	WorldState.is_first_run = false
 	WorldState.tutorial_completed = true

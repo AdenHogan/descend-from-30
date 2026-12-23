@@ -347,3 +347,30 @@ sprays a blaze back (a canister is handed over, and counted, if it has none). Se
 * **The bot, not the game:** (1) unarmed beside a survivor's staged fight it changed stance for twelve minutes (seed 501; seed 504 was starting to): a guard now walks it on, and both seeds were run again. (2) In seed 505 it waited 40 s at a time in two flats with
   the dead standing idle near it, pressing nothing; no key was held and nothing touched it, so not a soft lock.
 * **What it is not:** a person sneaks, hides, throws things, picks fights and uses the pack; the bot does almost none of that. Read it as a floor under a careful player, not a forecast. Five seeds are a small sample.
+
+## Round 59 — the same five playthroughs again, and why they end
+Seeds 501-505, `--human`, three characters each, on the finished round-59 building. Raw tables: `docs/bot_runs/round59_sweep.md`.
+
+| seed | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| 501 | 17 | 24 | 22 |
+| 502 | 26 | 24 | 24 |
+| 503 | **14** | 22 | 30 (dead in 34 s) |
+| 504 | 21 | 25 | 23 |
+| 505 | 25 | 24 | 26 |
+
+**Median floor 24, best 14; none of 15 reached the lobby, none got stuck, no engine errors.** Round 57 was median 27, best 14; whether those three floors are the game (survivors
+who pay, rooms turned over) or luck, fifteen characters cannot say. Four sets were run this round while three habits of the BOT's were put right: it stepped over a working weapon when its own were broken, it never loaded an empty gun
+with anything near (one key, no time: a person would), and with empty hands it stood 40 s at a time beside a sleeping thing. The medians were 24, 25, 25 and 24; after the last fix a life ran longer (median 632 s to 978 s) and the best run
+went from floor 19 to 14.
+* **What ends a run is an empty hand or no breath, not a lack of health items.** The bot now writes down what a character had at the blow that put them on the last stage of health. Of the last 30: **15 had nothing left** to hit or shoot
+  with; **6 had a weapon but not the breath to swing it**; 9 could still fight. Median stamina at that blow: **10 of 100** (a bat's swing costs 13, a shove 16).
+* **Weapons are not scarce; pockets are.** Those 30 characters were shown a median of 4 melee weapons each (mean 5.4) and took 1: **seven in ten were left behind because the bag was full.** What was in the bags when they died: an
+  empty gun (25 of 30), a fire extinguisher (most), bank notes with no wallet (15), flat keys (12). A person would drop an extinguisher for a hammer. So do not read "nothing to fight with" as "add weapons".
+* **Three on you at once is about two and a half seconds from healthy to dying** (seed 503's night character: full breath, two whole hammers, a loaded gun, walked into three woken Servants in a flat on floor 30). Nothing locks the
+  player out while it happens: a hit stops neither a swing nor a change of stance. A number for the enemy-tuning pass, not a fault.
+* **Who does the hurting:** the Servant 193 of 296 hits, the Bloated and its halves 38, fire 18, the Pod's spit and bite 19, the Seam 11, the Deep 7, the Chimera 6, the bosses 4. Kills: the Servant 503, everything else 52.
+* **Barricades:** 20 met, 17 crossed. **The night is not harder than the day** for a character who walks straight on (medians 21 / 24 / 24).
+* **Two more playthroughs that cannot die** (seeds 591, 592) finished the game: all six characters reached the street, 482 flats and 34 maintenance rooms entered, nothing stuck, no engine errors.
+* **Random keys** (`tools/monkey`): 92 sessions, 17 game hours in all. What they found and what became of it is in `docs/BUG_LEDGER.md`, rows 59.
+* **What it is not:** the bot still neither sneaks, hides, throws much, nor thinks about its bag. It is a floor under a careful player, not a forecast. Fifteen characters a set is a small sample.
