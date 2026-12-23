@@ -118,6 +118,35 @@ Survivors fight for show, and the same goes for the dead's bites on them. ONE st
 - With the switch **off** everything below ("Half damage") is live again — real hits, real bites, finite rounds. Every pre-round-41
   test in `survivor_ai_test.gd` runs that way, which is what keeps the maths and the patterns honest.
 
+### …and a fight ENDS (owner round 58: "right now those survivor fights don't really serve a purpose… let's make them not forever")
+
+The theatre above is unchanged blow by blow, but it runs on a clock (`Survivor._tick_fight_clock`), the same idea as a rescue's:
+
+- One of the dead **ON** an ordinary survivor (within `SWARM_GAP` 64 px) counts down `FIGHT_HOLD`: a defender 40 s, a hider or a waiter 26 s. Only that time
+  counts, it is kept on the record (`peril`), so leaving the floor neither saves nor resets them. At half they call out (`failing`) every 7 s. At nothing they
+  are **overrun, for real** ("They didn't make it.").
+- **End it in time and they are SAVED** (`on_dead_down` → `_helped`): two of the dead put down near them, or the last one that had reached them. That is now true of
+  a hider and a waiter as well as a defender. Nothing hunts a saved survivor again (they leave `survivor_prey`), nor a haven's keeper.
+- Never on the clock: a quest's people, a rescue (it has its own), anyone already safe.
+
+### What saving them gets you (`scripts/survivor_word.gd`, saved as `WorldState.told`)
+
+Everyone saved (a rescue too, besides their gift) owes **one favour**; [Talk] opens it as answers under their line:
+
+| answer | what it does |
+|---|---|
+| **Where should I look?** | names a flat and GUARANTEES two different good pieces (first aid, fuse, crowbar, toolbox, bat, extinguisher, bullets…) and 25 scrap in it |
+| **Have you seen…** | a list of twelve things; the one picked is guaranteed in the flat they name ("Flat 1305, one floor down. I'm sure I saw a torch in there.") |
+| **What's below us?** | costs no favour, twice each (once from a waiter you only calmed): one TRUE thing about the five floors below that you have not seen: fire, blocked stairs, a Bulb, a boss, the workshop, the trader |
+
+- The flat: 1-5 floors below them (then their own floor, then up to three above), a door that opens or can be forced, nobody's home, no fire on that floor, never been in. None left = 40 scrap instead.
+- It is a **promise, not a seed**: a rest that re-deals the building, a searched or burnt-out flat, or the locks changing between runs cannot break it. It is found once.
+- It shows as a **star on the map** (seen floor or not) and in the journal ("What people told me"), struck through when found. Notes about floors drop off the map when no longer true.
+- A favour not asked for is still owed by the same person in the next run (a haven's keeper). No guns or blades on the list, on purpose.
+- Answers can be given without a mouse: the wheel / shoulder buttons step them and [interact] gives the lit one (quests' conversations as well: a controller could not answer those at all before).
+
+Every number is a first guess. Lines are placeholders in `data/survivor_dialogue.json` (`failing`, `word_*`, `tip_*`). `tests/survivor_word_test` (fight / saved / favour / lay / tips / keep).
+
 ### Half damage (`AllyCombat`, FRACTION 0.5) — the maths behind `performative = false`
 
 All numbers are **derived from the player's own tables**, read off `player.gd` (`WEAPON_DAMAGE/RANGES/COOLDOWN` — a retune of

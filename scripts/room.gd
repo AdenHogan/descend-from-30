@@ -1890,7 +1890,7 @@ func _after_modules_ready() -> void:
 						gear_held += 1
 				if passed_spawn_roll and not already_searched:
 					WorldState.set_anchor_item(apartment_id, anchor.name, item_id)
-				stock_nodes.append({"anchor": anchor.name, "gear": valid_items.filter(func(i): return WorldState.is_gear_item(i)), "searched": already_searched})
+				stock_nodes.append({"anchor": anchor.name, "node": anchor, "gear": valid_items.filter(func(i): return WorldState.is_gear_item(i)), "searched": already_searched})
 
 	if not tutorial_apartment:
 		_stock_barricaded_flat(stock_nodes, gear_held)
@@ -1899,6 +1899,8 @@ func _after_modules_ready() -> void:
 	# seeded chance to convert one junk anchor into Bullets, so finding the
 	# weapon usually means the means to feed it isn't far away.
 	_pair_bullets_with_gun(apartment_id)
+	if SurvivorWord.lay(apartment_id, stock_nodes) > 0:
+		HUD.show_feedback("This is the flat they told you about.")
 	# The GUN CABINET (living room E): always a live node, holding its Lv3 gun until taken (or
 	# until someone else broke in first, runs 2/3). Its lock + the key's carrier: WorldState.
 	if not tutorial_apartment:

@@ -270,7 +270,7 @@ static func register_haven(rec: Dictionary, kind: String) -> bool:
 		if place != "f%d" % f or not can_haven_floor(f):
 			return false
 	var snap := {}
-	for k in ["look", "weapon", "ammo", "post", "post_kind", "spot", "max_hp"]:
+	for k in ["key", "look", "weapon", "ammo", "post", "post_kind", "spot", "max_hp"]:
 		snap[k] = rec.get(k)
 	return WorldState.note_haven(place, {"kind": kind, "floor": f, "apt": apt if place == apt else "", "snap": snap})
 
@@ -294,6 +294,10 @@ static func haven_for_floor(floor_num: int) -> Dictionary:
 			"x": -1.0, "post": float(snap.get("post", 600.0)), "post_kind": str(snap.get("post_kind", "")), "spot": float(snap.get("spot", 0.5)),
 			"met": 0, "aided": true, "calm": false, "gave": false, "quest": "", "haven": true, "helped": true, "credited": true,
 		}
+		var was = all.get(str(snap.get("key", "")), {})         # a favour not yet asked for is still owed
+		if was is Dictionary and was.has("favour"):
+			all[key]["favour"] = was["favour"]
+			all[key]["tips"] = int(was.get("tips", 0))
 	return all[key]
 
 

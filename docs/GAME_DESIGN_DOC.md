@@ -237,7 +237,8 @@ People the building still has, placed by context: armed **defenders** holding a 
 lift (bang in threes — the dead hear it), **hiders** crouched at the back of walk-in flats. Every one perceives → decides one of a few NAMED
 behaviours → acts, and shows a **tell** over its head (`!` alert, `?` search, `…` fear). **Round 41 — they are theatre:** they swing and shoot at
 the dead and the dead bite them, the hit animations all play, but **nothing is wounded and nothing dies from it** and they never run out of rounds
-(`AllyCombat.performative`; the half-damage maths is kept behind the switch). A survivor's fate is the PLAYER's doing, never its own: the
+(`AllyCombat.performative`; the half-damage maths is kept behind the switch). **Since round 58 a fight ENDS: unhelped they
+are overrun after ~26-40 s of it; helped in time they are saved and owe a favour - a flat guaranteed worth a look, or where they saw the thing you ask for, starred on the map.** A survivor's fate is the PLAYER's doing, never its own: the
 exception is a **rescue** — a survivor shouting for help with three slow dead closing in; help them in time and they live (thanks in an item,
 scrap or money), ignore them and the dead overrun them, a body later runs will find. **Round 42 — helping makes them permanent (HAVENS):** a
 fighting defender the player backs up (two of the dead put down beside them mid-fight) and a rescued survivor stay in every later run, and

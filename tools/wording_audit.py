@@ -14,7 +14,7 @@ import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 BAD = re.compile(r"\b(zombies?|undead|the dead|the infected|infected|walkers?)\b", re.I)
-SCRIPTS = ['hud.gd', 'item_codex.gd', 'building_map.gd', 'survivor.gd', 'tutorial_manager.gd', 'quests.gd', 'character_stories.gd', 'loot_ui.gd', 'pause_menu.gd']
+SCRIPTS = ['hud.gd', 'item_codex.gd', 'building_map.gd', 'survivor.gd', 'survivor_word.gd', 'tutorial_manager.gd', 'quests.gd', 'character_stories.gd', 'loot_ui.gd', 'pause_menu.gd']
 STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 

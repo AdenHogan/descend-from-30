@@ -1,5 +1,5 @@
 {
-  "_note": "PLACEHOLDER LINES — functional stand-ins so every moment has a voice. The owner writes the real ones; keep the moment names (the code asks for them) and keep at least one line per moment (survivor_ai_test fails on an empty pool). {player} = the current character's name.",
+  "_note": "PLACEHOLDER LINES — functional stand-ins so every moment has a voice. The owner writes the real ones; keep the moment names (the code asks for them) and keep at least one line per moment (survivor_ai_test fails on an empty pool). {player} = the current character's name; in the word_ and tip_ lines {flat} {where} {floor} {item} are filled in by scripts/survivor_word.gd.",
 
   "all": {
     "hurt": ["Ah!", "Agh — !", "That hurt!"],
@@ -10,7 +10,19 @@
     "rescue_thanks": ["You're the one who saved me. I won't forget it.", "Still here. Thanks to you."],
     "haven_tend": ["Sit. Let me see that.", "Hold still — I've got something for it.", "You're hurt. Come here, quick."],
     "haven_fine": ["You look all right. Stay as long as you like.", "It's quiet here. You made it quiet.", "Nothing's come through since you."],
-    "haven_again": ["That's all I can do. Rest a minute.", "I've done what I can — it's quiet, at least."]
+    "haven_again": ["That's all I can do. Rest a minute.", "I've done what I can — it's quiet, at least."],
+    "failing": ["I can't hold them!", "Help me — please, I can't —", "I'm losing this!"],
+    "word_owed": ["I owe you. What do you need?", "Anything I know, it's yours."],
+    "word_ask": ["Seen what?", "Go on. What are you after?"],
+    "word_spot": ["Try flat {flat}, {where}. Nobody's been in, and they had good things.", "{flat}, {where}. That's where I'd look first."],
+    "word_seen": ["{item}? Flat {flat}, {where}. That's where I'd look.", "Flat {flat}, {where}. I'm sure I saw {item} in there."],
+    "word_nowhere": ["There's nowhere left I'd send you. Here — take this instead."],
+    "tip_fire": ["There's a fire on {floor}. You can smell it from here."],
+    "tip_blocked": ["The stairs down from {floor} are blocked. You'll want a crowbar."],
+    "tip_growth": ["Something's growing across the corridor on {floor}. I wasn't going near it."],
+    "tip_big": ["There's a big one on {floor}. Go quietly."],
+    "tip_workshop": ["There's a maintenance room on {floor}. It's safe in there."],
+    "tip_trader": ["Someone's trading out of the lift on {floor}."]
   },
 
   "defender": {

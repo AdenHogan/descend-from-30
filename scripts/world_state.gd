@@ -861,6 +861,8 @@ var stair_blocks_cleared: Dictionary = {}
 var stair_pry: Dictionary = {}
 # "<flat>:<slot>:<mess>:<x>" -> how the loose pieces of a turned-over room's pile lie once something has barged into it: [[x, y, rotation], ...] (scripts/upheaval.gd). It lies so for the rest of the game.
 var fallen_messes: Dictionary = {}
+# What the survivors the player helped have told them (scripts/survivor_word.gd): {"spots": {flat: {kind, items, nodes, found, run, from}}, "notes": {str(floor): [what]}} (cross-run, saved)
+var told: Dictionary = {}
 
 # --- Cross-floor noise pull ------------------------------------------------
 # Significant noise (gunfire / forcing — NOT running) made close to a stairwell
@@ -1280,6 +1282,7 @@ func new_game() -> void:
 	barricade_progress.clear()
 	stair_blocks_cleared.clear()
 	fallen_messes.clear()
+	told.clear()
 	stair_pry.clear()
 	pending_stair_pulls.clear()
 	barricade_keeper_state.clear()
@@ -1402,6 +1405,7 @@ func advance_run() -> bool:
 	# Door access shifts: some locks loosen, more rooms breach (seeded per run). This
 	# keeps the player-caused changes (opened/keyed doors) and decays from there.
 	mutate_door_states_for_new_run()
+	SurvivorWord.keep_doors()
 	# The dead RESHUFFLE — hours passed, more wandered in. Clear kill/position memory so
 	# every floor re-populates, and the run-salted spawn seed lands them in NEW spots.
 	# Loot depletion PERSISTS: searched_anchors, world_drops and consumed keys are left
@@ -3192,6 +3196,7 @@ func dev_reset_tutorial() -> void:
 func mark_anchor_searched(apartment_id: String, anchor_name: String) -> void:
 	var key = apartment_id + ":" + anchor_name
 	searched_anchors[key] = true
+	SurvivorWord.note_searched(apartment_id, anchor_name)
 
 
 func is_anchor_searched(apartment_id: String, anchor_name: String) -> bool:
@@ -6859,6 +6864,7 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		"stair_blocks_cleared": stair_blocks_cleared,
 		"stair_pry": stair_pry,
 		"fallen_messes": fallen_messes,
+		"told": told,
 		"pending_stair_pulls": pending_stair_pulls,
 		"barricade_keeper_state": barricade_keeper_state,
 		"elevator_kit_placed": elevator_kit_placed,
@@ -7000,6 +7006,7 @@ func load_game() -> String:
 	stair_blocks_cleared = data.get("stair_blocks_cleared", {})
 	stair_pry = data.get("stair_pry", {})
 	fallen_messes = data.get("fallen_messes", {})
+	told = data.get("told", {})
 	pending_stair_pulls = data.get("pending_stair_pulls", {})
 	barricade_keeper_state = data.get("barricade_keeper_state", {})
 	elevator_kit_placed = data.get("elevator_kit_placed", {})

@@ -38,6 +38,9 @@ const D_BOARDED := "boarded"
 const D_BURNING := "burning"
 const D_CHARRED := "charred"
 
+# What somebody said about a floor not seen yet (SurvivorWord.facts)
+const NOTE_WORDS := {"fire": "fire", "blocked": "stairs blocked", "growth": "something growing", "big": "a big one", "workshop": "workshop", "trader": "trader at the lift"}
+
 var hand: Font = null
 var ink: Color = Color(0.20, 0.15, 0.09)
 
@@ -76,7 +79,14 @@ static func row_model(floor_num: int) -> Dictionary:
 	var key := str(floor_num)
 	var m := {"floor": floor_num, "visited": WorldState.visited_floors.has(key), "current": floor_num == WorldState.current_floor,
 		"doors": [], "stairs": [], "maintenance": false, "merchant": false, "lift": floor_num >= 1 and floor_num <= 29,
-		"exit": floor_num == 0, "fire": [], "spent": [], "dead": [], "people": [], "corpses": [], "dead_seen": false, "you_x": -1.0, "you_door": -1}
+		"exit": floor_num == 0, "fire": [], "spent": [], "dead": [], "people": [], "corpses": [], "dead_seen": false, "you_x": -1.0, "you_door": -1,
+		"told": [], "notes": []}
+	# what somebody has told the player, seen or not (scripts/survivor_word.gd)
+	for apt in SurvivorWord.spots():
+		if WorldState._apartment_floor(apt) == floor_num:
+			m["told"].append({"id": apt, "x": map_x_for_apt(apt), "done": SurvivorWord.is_done(SurvivorWord.spots()[apt])})
+	if not m["visited"]:
+		m["notes"] = SurvivorWord.notes_for(floor_num)
 	if not m["visited"]:
 		return m
 	# the two stairwells: which is the way DOWN is a pure function of the floor (stair_down_side)
@@ -227,6 +237,27 @@ func _door(m: Dictionary, bx: float, bw: float, top: float, h: float, d: Diction
 		_sketch(Rect2(r.position - Vector2(2, 2), r.size + Vector2(4, 4)), Color(0.80, 0.22, 0.12), 1.8, 77 + int(d["idx"]))
 
 
+## A star in blue ink over the flat somebody spoke of (ticked through once everything promised there has been found).
+func _told_marks(m: Dictionary, bx: float, bw: float, r: Rect2, f: Font) -> void:
+	for t in m["told"]:
+		var c := Vector2(map_x(float(t["x"]), bx, bw), r.end.y - 13.0)
+		_star(c, 7.0, bool(t["done"]))
+		if not bool(m["visited"]):
+			_label(f, c + Vector2(9.0, 4.0), str(t["id"]), 13, Color(0.18, 0.28, 0.50, 0.95))
+
+
+func _star(c: Vector2, rad: float, done: bool) -> void:
+	var pts := PackedVector2Array()
+	for i in 11:
+		pts.append(c + Vector2.UP.rotated(PI / 5.0 * i) * (rad if i % 2 == 0 else rad * 0.42))
+	var blue := Color(0.16, 0.30, 0.62, 0.35 if done else 0.95)
+	if not done:
+		draw_colored_polygon(pts.slice(0, 10), Color(0.98, 0.84, 0.36, 0.95))
+	draw_polyline(pts, blue, 1.3)
+	if done:
+		draw_line(c + Vector2(-rad, rad * 0.5), c + Vector2(rad, -rad * 0.5), blue, 1.3)
+
+
 func _stair(bx: float, bw: float, top: float, h: float, s: Dictionary, f: Font) -> void:
 	var span: Vector2 = STAIR_LEFT if s["side"] == "left" else STAIR_RIGHT
 	var x0: float = map_x(span.x, bx, bw)
@@ -253,7 +284,7 @@ func _draw() -> void:
 	# ---- the key
 	var ky := 4.0
 	_label(f, Vector2(2.0, ky + 12.0), "WHAT YOU HAVE SEEN", 12, ink)
-	var key_items := [["dead", "the things, last seen"], ["person", "someone living"], ["body", "one of you fell"], ["fire", "fire / char"], ["you", "you are here"]]
+	var key_items := [["dead", "the things, last seen"], ["person", "someone living"], ["body", "one of you fell"], ["fire", "fire / char"], ["told", "told about"], ["you", "you are here"]]
 	var kx := 2.0
 	var kyy := ky + 30.0
 	for it in key_items:
@@ -267,6 +298,8 @@ func _draw() -> void:
 				draw_circle(c, 3.0, Color(0.30, 0.45, 0.85))
 			"fire":
 				_flame(c.x, c.y + 4.0, 9.0, Color(0.85, 0.28, 0.12, 0.95))
+			"told":
+				_star(c, 4.5, false)
 			"you":
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-3.5, 4), c + Vector2(3.5, 4), c + Vector2(0, -4)]), Color(0.80, 0.22, 0.12))
 		_label(f, Vector2(kx + 13.0, kyy), it[1], 8, Color(ink.r, ink.g, ink.b, 0.85))
@@ -289,6 +322,9 @@ func _draw() -> void:
 			for hx in range(0, int(r.size.x), 9):
 				draw_line(Vector2(r.position.x + hx, r.end.y), Vector2(r.position.x + hx + 5.0, r.position.y), Color(0.2, 0.17, 0.13, 0.10), 1.0)
 			_sketch(r, Color(ink.r, ink.g, ink.b, 0.26), 1.1, fl * 53 + 7)
+			_told_marks(m, bx, bw, r, f)
+			if not m["notes"].is_empty():
+				_label(f, Vector2(r.position.x + 5.0, r.position.y + 14.0), ", ".join(m["notes"].map(func(w): return str(NOTE_WORDS[w]))), 13, Color(0.18, 0.28, 0.50, 0.95))
 			continue
 		draw_rect(r, Color(1.0, 0.97, 0.88, 0.22))
 		# the floor line and the ceiling, so a row reads as a corridor
@@ -336,6 +372,7 @@ func _draw() -> void:
 			var cx: float = map_x(float(cp["x"]) if String(cp["apt"]) == "" else map_x_for_apt(String(cp["apt"])), bx, bw)
 			draw_circle(Vector2(cx, r.position.y + 7.0), 3.0, Color(0.30, 0.45, 0.85))
 			draw_line(Vector2(cx - 2.0, r.position.y + 7.0), Vector2(cx + 2.0, r.position.y + 7.0), Color(1, 1, 1, 0.9), 1.0)
+		_told_marks(m, bx, bw, r, f)
 		if m["current"]:
 			_sketch(Rect2(r.position - Vector2(2, 1), r.size + Vector2(4, 2)), Color(0.80, 0.22, 0.12), 2.0, 991)
 			if float(m["you_x"]) >= 0.0:

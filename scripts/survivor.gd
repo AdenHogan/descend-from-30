@@ -70,9 +70,11 @@ const MELEE_NOISE := 120.0
 const FLINCH_TIME := 0.25          # a bite they feel and shrug off (performative)
 const SWARM_GAP := 64.0            # a dead one this close is ON a rescue survivor — the clock to being overrun runs
 const HURT_SAY_GAP := 5.0          # …and they do not cry out at every one
+const FIGHT_HOLD := {"defender": 40.0, "hider": 26.0, "waiter": 26.0}      # s of one of the dead being ON them (SWARM_GAP) before an unhelped fight is lost (owner round 58)
+const FAILING_GAP := 7.0           # s between their calls once half of that is gone
 const AID_KILLS := 2               # the dead put down near a fighting defender before it counts as the player standing by them
 const AID_RANGE := 320.0           # …"near" being this far from the defender along the lane
-const AID_FIGHTING := ["alert", "engage", "help", "retreat"]     # behaviours that mean a fight is on
+const AID_FIGHTING := ["alert", "engage", "help", "retreat", "freeze", "panic", "cower", "flee"]     # behaviours that mean a fight is on (or that they are running from one)
 # --- hider ---
 const PEEK_RANGE := 170.0
 const TRUST_NEAR := 84.0
@@ -123,7 +125,7 @@ var _bubble_layer: CanvasLayer = null
 var _bubble: PanelContainer = null
 var _bubble_label: Label = null
 var _bubble_t: float = 0.0
-var _choice_box: VBoxContainer = null
+var _choice_box: GridContainer = null
 var _choices_open: bool = false
 var _gun_player: AudioStreamPlayer2D = null
 var _melee_player: AudioStreamPlayer2D = null
@@ -144,6 +146,10 @@ var _peril: float = 0.0                # seconds of being swarmed left before th
 var _shout_t: float = 1.2
 var _nudge_t: float = 5.0
 var _flail_t: float = 0.0
+var _touched: bool = false             # one of the dead has been ON them in this fight
+var _failing_t: float = 0.0
+var _choices_list: Array = []          # what the answers under the line are (SurvivorWord.menu)
+var _pick: int = -1                    # the answer lit for a controller
 var _aid_kills: int = 0                # the dead put down near this defender while it was fighting (AID_KILLS makes it helped)
 var _hurt_t: float = 0.0
 var _hurt_say_cd: float = 0.0
@@ -219,7 +225,7 @@ func _ready() -> void:
 	if bool(rec.get("dead", false)):
 		_lie_dead()
 		return
-	if role != "patient":
+	if role != "patient" and not _is_safe():
 		add_to_group("survivor_prey")                 # (a bitten man on his back is not a meal the dead go for)
 	_set_behaviour({"hider": "hide", "waiter": "wait", "host": "plead", "patient": "lie"}.get(role, "hold"))
 	match SurvivorPlan.rescue_status(rec):
@@ -333,9 +339,10 @@ func _build_bubble() -> void:
 	_bubble_label.custom_minimum_size = Vector2(230, 0)
 	_bubble_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_bubble_label)
-	_choice_box = VBoxContainer.new()
+	_choice_box = GridContainer.new()
 	_choice_box.name = "Choices"
-	_choice_box.add_theme_constant_override("separation", 4)
+	_choice_box.add_theme_constant_override("h_separation", 4)
+	_choice_box.add_theme_constant_override("v_separation", 4)
 	_choice_box.visible = false
 	vb.add_child(_choice_box)
 	_bubble.visible = false
@@ -474,8 +481,10 @@ func _physics_process(delta: float) -> void:
 	_hurt_say_cd = maxf(0.0, _hurt_say_cd - delta)
 	if rescuing:
 		_tick_peril(delta)                                 # (before the flinch below: bites must not buy them time)
-		if is_dead:
-			return
+	else:
+		_tick_fight_clock(delta)
+	if is_dead:
+		return
 	if not _met_logged:
 		_met_logged = true
 		var met: int = int(rec.get("met", 0))
@@ -492,7 +501,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if rescuing:
 		_tick_rescue(delta)
+	elif _choices_open and quest_id == "" and _threats(SENSE).is_empty():
+		_play("Idle")                                      # in the middle of a conversation: they stand and look at you
+		if _player() != null:
+			_face = AiMind.facing(global_position.x, _player().global_position.x, _face)
 	else:
+		if quest_id == "":
+			hide_choices()
 		match role:
 			"defender": _tick_defender(delta)
 			"hider": _tick_hider(delta)
@@ -987,7 +1002,8 @@ func _bang_once() -> void:
 
 func _become_calm() -> void:
 	rec["calm"] = true
-	WorldState.update_survivor(key, {"calm": true})
+	rec["tips"] = maxi(int(rec.get("tips", 0)), SurvivorWord.TIPS_CALM)       # somebody sat with them: they will say what they know
+	WorldState.update_survivor(key, {"calm": true, "tips": rec["tips"]})
 	_set_behaviour("calm")
 	say("calm")
 
@@ -1074,6 +1090,38 @@ func _flail(delta: float) -> void:
 		_play("Special", true)
 
 
+# =============================== A FIGHT ENDS (owner round 58: "let's make them not forever") ================
+#
+# Any survivor the dead are ON (within SWARM_GAP) is on the same clock as someone shouting for help: `FIGHT_HOLD` seconds of it, counted only while
+# one is on them, kept on their record (leaving the floor does not reset it). Half way they call out that they are losing. At the end they are
+# overrun. End it for them first (`on_dead_down`) and they are SAVED, owe the player a favour (SurvivorWord), and nothing hunts them again.
+
+## Nothing hunts them any more: stood by, saved, or the keeper of a quiet floor.
+func _is_safe() -> bool:
+	return bool(rec.get("helped", false)) or bool(rec.get("haven", false)) or str(rec.get("rescue", "")) == "saved"
+
+
+func _on_the_clock() -> bool:
+	return AllyCombat.performative and not _is_safe() and str(rec.get("quest", "")) == "" and FIGHT_HOLD.has(role) and not Quests.protects(rec)
+
+
+func _tick_fight_clock(delta: float) -> void:
+	if not _on_the_clock() or _threats(SWARM_GAP).is_empty():
+		return
+	_touched = true
+	var hold: float = FIGHT_HOLD[role]
+	var left: float = maxf(float(rec.get("peril", hold)) - delta, 0.0)
+	rec["peril"] = left
+	_failing_t -= delta
+	if left <= hold * 0.5 and _failing_t <= 0.0:
+		_failing_t = FAILING_GAP
+		say("failing", 2.4)
+		tell.show_mark("fear", 1.6)
+	if left <= 0.0:
+		HUD.show_feedback("They didn't make it.")
+		_die()
+
+
 func _overrun() -> void:
 	if is_dead:
 		return
@@ -1093,6 +1141,8 @@ func _rescued() -> void:
 		rec["credited"] = true
 		WorldState.note_npc_aided()                        # +Valour, once
 		WorldState.add_run_trace("Saved a stranger from the things.")
+	remove_from_group("survivor_prey")
+	SurvivorWord.owe(rec)
 	SurvivorPlan.register_haven(rec, "rescue")             # a corridor post / a flat that is quiet from the next run on
 	_wind = -1.0
 	_show_weapon(false, 0.0)
@@ -1107,7 +1157,7 @@ func _rescued() -> void:
 # never count (they have their own ways).
 
 func on_dead_down(z: Node) -> void:
-	if is_dead or scenery or rescuing or role != "defender" or quest_id != "" or not is_instance_valid(z):
+	if is_dead or scenery or rescuing or not FIGHT_HOLD.has(role) or quest_id != "" or str(rec.get("quest", "")) != "" or not is_instance_valid(z):
 		return
 	if bool(rec.get("helped", false)) or rec.has("rescue") or z.get_parent() != get_parent():
 		return
@@ -1116,7 +1166,8 @@ func on_dead_down(z: Node) -> void:
 	if absf((z as Node2D).global_position.x - global_position.x) > AID_RANGE:
 		return
 	_aid_kills += 1
-	if _aid_kills >= AID_KILLS:
+	# two of them - or the last one that was on them (the one just down is still in the group, but no longer "present")
+	if _aid_kills >= AID_KILLS or (_touched and _threats(AID_RANGE).filter(func(t): return t["z"] != z).is_empty()):
 		_helped()
 
 
@@ -1128,6 +1179,17 @@ func _helped() -> void:
 		rec["credited"] = true
 		WorldState.note_npc_aided()                        # +Valour, once
 		WorldState.add_run_trace("Fought beside a stranger.")
+	remove_from_group("survivor_prey")                     # nothing hunts them now
+	SurvivorWord.owe(rec)
+	if role != "defender":
+		_wind = -1.0
+		_show_weapon(false, 0.0)
+		if role == "waiter":
+			rec["calm"] = true
+			WorldState.update_survivor(key, {"calm": true})
+		_set_behaviour("trust" if role == "hider" else "calm")
+		say("rescue_saved", 3.5)
+		return
 	var kept := SurvivorPlan.register_haven(rec, "post")   # false in the last run (no run left) or on a floor a rescue / quest owns
 	say("helped" if kept else "helped_last", 3.5)
 
@@ -1165,11 +1227,13 @@ func mercy_kill() -> void:
 # --- a question with answers (a quest conversation) -------------------------------------------------
 
 ## Shows `list` ([{label, enabled, hint}]) as buttons under the line. Pressing one runs Quests.choose.
-func show_choices(list: Array) -> void:
+func show_choices(list: Array, columns: int = 1) -> void:
 	hide_choices()
 	if list.is_empty():
 		return
 	_choices_open = true
+	_choice_box.columns = columns
+	_pick = -1
 	for i in list.size():
 		var c: Dictionary = list[i]
 		var b := Button.new()
@@ -1179,6 +1243,7 @@ func show_choices(list: Array) -> void:
 		b.add_theme_font_override("font", UI_FONT)
 		b.add_theme_font_size_override("font_size", 14)
 		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_on_choice.bind(i))
 		_choice_box.add_child(b)
 	_choice_box.visible = true
@@ -1188,6 +1253,7 @@ func show_choices(list: Array) -> void:
 
 func hide_choices() -> void:
 	_choices_open = false
+	_pick = -1
 	if _choice_box == null:
 		return
 	for c in _choice_box.get_children():
@@ -1203,7 +1269,29 @@ func has_choices() -> bool:
 
 
 func _on_choice(i: int) -> void:
-	Quests.choose(self, i)
+	if quest_id != "":
+		Quests.choose(self, i)
+	else:
+		_choose_word(i)
+
+
+## Answers without a pointer: item_next / item_prev (the wheel, a controller's shoulder buttons) step them and [interact] gives the lit one. On a controller the
+## first is lit at once.
+func _input(event: InputEvent) -> void:
+	if not _choices_open or event.is_echo() or not (event.is_action_pressed("item_next") or event.is_action_pressed("item_prev")):
+		return
+	_light(1 if event.is_action_pressed("item_next") else -1)
+	get_viewport().set_input_as_handled()
+
+
+func _light(step: int) -> void:
+	var able: Array = range(_choice_box.get_child_count()).filter(func(i): return not _choice_box.get_child(i).disabled)
+	if able.is_empty():
+		return
+	var at: int = able.find(_pick)
+	_pick = able[0 if at == -1 else posmod(at + step, able.size())]
+	for i in _choice_box.get_child_count():
+		_choice_box.get_child(i).modulate = Color(1.35, 1.15, 0.7) if i == _pick else Color.WHITE
 
 
 ## Walk away and the question closes by itself.
@@ -1263,24 +1351,76 @@ func _update_prompt() -> void:
 			HUD.show_world_prompt(self, "[{interact}] Talk", global_position + Vector2(0, -60))
 		else:
 			HUD.hide_world_prompt(self)
+	if _choices_open and _pick == -1 and SettingsManager.last_device == "pad":
+		_light(0)
 	if near:
 		WorldState.claim_interact_for_talk()      # this press is mine — not the door's or the lift's behind me
 		if Input.is_action_just_pressed("interact") and not TutorialManager.tutorial_guard_active() and InteractArbiter.take(self, true):
-			talk()
+			if _choices_open and _pick != -1:
+				_on_choice(_pick)
+			else:
+				talk()
 
 
-## Talk to them. Returns the line said ("" = nothing).
+## Talk to them. Returns the line said ("" = nothing). Whoever still owes the player something then asks what they want to know (SurvivorWord.menu).
 func talk() -> String:
 	if not can_talk():
 		return ""
 	if quest_id != "":
 		return Quests.talk(self)
+	var line := _talk_line()
+	_open_menu("")
+	return line
+
+
+func _open_menu(page: String) -> void:
+	_choices_list = SurvivorWord.menu(rec, page)
+	show_choices(_choices_list, 3 if page == "ask" else 1)
+
+
+## The player picked answer `i` of the menu on screen.
+func _choose_word(i: int) -> void:
+	if i < 0 or i >= _choices_list.size():
+		return
+	var id: String = str(_choices_list[i]["id"])
+	var said := {}
+	match id:
+		"bye":
+			hide_choices()
+			_bubble_t = minf(_bubble_t, 0.6)
+			return
+		"ask":
+			say("word_ask")
+			_open_menu("ask")
+			return
+		"back":
+			_open_menu("")
+			return
+		"spot": said = SurvivorWord.give_spot(rec)
+		"tip": said = SurvivorWord.give_tip(rec)
+		_: said = SurvivorWord.give_seen(rec, id.trim_prefix("item:"))
+	hide_choices()
+	if said.is_empty():
+		return
+	say_filled(str(said["moment"]), said)
+	_open_menu("")
+
+
+## A line from the pools with what was said put into it ({flat} {where} {floor} {item}).
+func say_filled(moment: String, said: Dictionary) -> String:
+	say(moment)
+	return _show(moment, SurvivorWord.fill(last_line, said, int(rec.get("floor", WorldState.current_floor))), 6.0)
+
+
+func _talk_line() -> String:
 	if str(rec.get("rescue", "")) == "saved":
 		if str(rec.get("gift", "")) != "" and not bool(rec.get("gave", false)):
 			return _give_gift()                            # the thank-you they have been keeping
 		if int(rec.get("saved_run", 99)) < WorldState.current_run:
 			return _tend_player()                          # a run later: a safe place, and someone to patch you up
 		return say("rescue_thanks")
+	if SurvivorWord.owed(rec) and (str(rec.get("gift", "")) == "" or bool(rec.get("gave", false))):
+		return say("word_owed")
 	match role:
 		"hider":
 			if not bool(rec.get("gave", false)) and rec.get("gift", "") != "":
