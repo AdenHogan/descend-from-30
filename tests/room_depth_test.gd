@@ -4,7 +4,7 @@ extends Node
 #   - the SHADE a room keeps where light does not reach (scripts/room_depth.gd): under the ceiling, in the flat's end corners, along the floor's near edge, away from its daylight -
 #     and not gloom: by the window in the morning the wall is all but untouched;
 #   - a planned room's CAST SHADOWS: every piece on the wall plane, every picture and everything standing on a surface throws its silhouette behind the furniture, away from the light;
-#   - a baked (story / tutorial) room gets the shade and no cast shadows (its furniture is one picture);
+#   - a baked (story / tutorial) room gets the shade and ONE sheet of its furniture's shadows (its furniture is one picture: tools/art/room_cast.py), for its run, its light and its balcony;
 #   - a corridor's art is shaded too (darker under the ceiling, dimmer away from the stairwell windows) and its standing props throw shadows; the TITLE hall is left as approved;
 #   - a flat's WINDOW LIGHT is a wash by day and a pool round the glass at dusk and by night (FloorLighting.make_room_window_light); the stairwell's light is unchanged;
 #   - every actor has a CONTACT SHADOW under its feet (scripts/ground_shadow.gd) that hides when it is not plainly standing on a floor.
@@ -33,6 +33,7 @@ func _ready() -> void:
 	await _test_planned_flat()
 	await _test_floor_shadows()
 	await _test_baked_flat()
+	_test_painted_shadows()
 	await _test_corridor()
 	await _test_ground_shadow()
 	if failures == 0:
@@ -354,7 +355,7 @@ func _day_x(room: Node, m: Node, slot: int, apt: String) -> float:
 
 
 func _test_baked_flat() -> void:
-	print("[a baked room (the tutorial's flats): shaded, no cast shadows, no seam]")
+	print("[a baked room (the tutorial's flats): shaded, its furniture's shadows in one sheet, no seam of its own]")
 	var room = await _flat("3003", 1, true)
 	var mods := _modules(room)
 	var shaded := 0
@@ -368,7 +369,23 @@ func _test_baked_flat() -> void:
 			if c.has_meta("cast_shadow"):
 				extra += 1
 	check(mods.size() >= 2 and shaded == mods.size(), "every room of the tutorial flat is shaded (%d of %d)" % [shaded, mods.size()])
-	check(extra == 0, "…and has no seam or cast shadows: its furniture is one picture (%d)" % extra)
+	check(extra == 0, "…and has no seam or cast shadow nodes: its furniture is one picture (%d)" % extra)
+	var sheets := 0
+	var under := 0
+	var lit_side := 0
+	for m in mods:
+		var sheet := m.get_node_or_null("DepthCast") as Sprite2D
+		if sheet == null:
+			continue
+		sheets += 1
+		var on: Node = m.get_node("StripArt") if m.has_node("StripArt") else m.get_node("Art")
+		if sheet.get_index() == on.get_index() + 1 and sheet.get_index() < m.get_node("DepthShade").get_index() and sheet.z_index == 0:
+			under += 1
+		if _sheet_col(sheet) % 3 == _nearest_light(RD.light_x_for(m, null, _day_x(room, m, mods.find(m), "3003"), 1, ModuleGeo.WIDTH)):
+			lit_side += 1
+	check(sheets == mods.size(), "every one of them has its furniture's shadows (%d of %d)" % [sheets, mods.size()])
+	check(under == sheets, "…straight after its picture: under the window, an opened drawer, the shade and everybody (%d)" % under)
+	check(lit_side == sheets, "…thrown away from its own window (%d)" % lit_side)
 	# end walls: the first room's left edge and the last room's right edge are the flat's corners
 	var first: Node = null
 	var last: Node = null
@@ -389,6 +406,61 @@ func _test_baked_flat() -> void:
 	check(n == 1, "asking twice shades once")
 	room.free()
 	await get_tree().process_frame
+
+
+## Which cell of a painted room's shadow sheet is up: its column (the light's place; + 3 = without the balcony strip's furniture).
+func _sheet_col(sheet: Sprite2D) -> int:
+	return int(sheet.region_rect.position.x / float(ModuleGeo.WIDTH))
+
+
+func _nearest_light(x: float) -> int:
+	var best := 0
+	for i in RD.BAKED_LIGHTS.size():
+		if absf(x - float(RD.BAKED_LIGHTS[i])) < absf(x - float(RD.BAKED_LIGHTS[best])):
+			best = i
+	return best
+
+
+## A painted room's shadow sheet: the row is the run's, the column the nearest light's, the balcony's own columns without the strip's furniture, nothing for a burnt room; and the sheet's picture is what it says -
+## dark on the bare wall beside a thing that stands there, on the side away from the light, and never on the thing itself.
+func _test_painted_shadows() -> void:
+	print("[a painted room's shadow sheet: its run, its light, its balcony]")
+	for spec in [["living_room", 1, 54.0, false, 0], ["living_room", 2, 186.0, false, 2], ["living_room", 3, 131.0, false, 1], ["study", 1, 50.0, true, 3], ["study", 3, 120.0, true, 4], ["study", 1, 186.0, false, 2]]:
+		var m := Node2D.new()
+		var art := Sprite2D.new()
+		art.name = "Art"
+		var suffix := "" if int(spec[1]) == 1 else "_r%d" % int(spec[1])
+		art.texture = load("res://assets/rooms/%s%s.png" % [spec[0], suffix])
+		m.add_child(art)
+		add_child(m)
+		var made: Dictionary = RD.add_to(m, {"width": ModuleGeo.WIDTH, "run": spec[1], "day_x": spec[2], "balcony": spec[3]})
+		var sheet := made["cast"] as Sprite2D
+		var want := Rect2(int(spec[4]) * ModuleGeo.WIDTH, (int(spec[1]) - 1) * 144, ModuleGeo.WIDTH, 144)
+		check(sheet != null and sheet.region_rect == want and Rect2(Vector2.ZERO, sheet.texture.get_size()).encloses(want),
+			"%s, run %d, light at %d%s: cell %s of its sheet (%s)" % [spec[0], spec[1], int(spec[2]), ", balcony" if spec[3] else "", want.position, sheet.region_rect.position if sheet != null else "none"])
+		m.free()
+	var burnt := Node2D.new()
+	var bart := Sprite2D.new()
+	bart.name = "Art"
+	bart.texture = load("res://assets/rooms/living_room_burnt.png")
+	burnt.add_child(bart)
+	add_child(burnt)
+	check(RD.add_to(burnt, {"width": ModuleGeo.WIDTH, "run": 2, "charred": true})["cast"] == null, "a burnt room's char is its own dark: no sheet")
+	burnt.free()
+	# the sheet itself: the living room's picture frame hangs at x 64-114, y 26-54, the light first on the left (54), then on the right (186)
+	var img: Image = (load("res://assets/rooms/living_room_cast.png") as Texture2D).get_image()
+	if img.is_compressed():
+		img.decompress()
+	var w := ModuleGeo.WIDTH
+	check(img.get_pixel(115, 40).a > 0.1 and img.get_pixel(2 * w + 115, 40).a == 0.0, "a picture's shadow falls to the right of it with the window on the left, and not with the window on the right (%.2f, %.2f)" % [img.get_pixel(115, 40).a, img.get_pixel(2 * w + 115, 40).a])
+	check(img.get_pixel(2 * w + 62, 40).a > 0.1, "...then it falls to the left (%.2f)" % img.get_pixel(2 * w + 62, 40).a)
+	var on_it := 0
+	for x in range(68, 110):
+		for y in range(30, 50):
+			if img.get_pixel(x, y).a > 0.0:
+				on_it += 1
+	check(on_it == 0, "...and never on the picture (%d px)" % on_it)
+	check(img.get_pixel(12, 101).a > 0.1 or img.get_pixel(3, 101).a > 0.1, "the floor is dark along the wall")
 
 
 func _test_corridor() -> void:

@@ -132,6 +132,7 @@ class Canvas:
         self.rng = random.Random(seed)
         self.pre_floor = None          # the canvas as it was just before its floor went down (persp)
         self.marks = set()             # wall MARKS (wall_mark): stains / grease / smears, not hung decor
+        self.mark_cols = {}            # ...and the colour each left there: a mark a cupboard was drawn over since is no mark any more (room_cast)
 
     # --- primitives (all inclusive of x0..x1, y0..y1) ---
     def put(self, x, y, c):
@@ -250,6 +251,7 @@ class wall_mark:
                 for x in range(bb[0], bb[2]):
                     if dp[x, y] != (0, 0, 0):
                         self.c.marks.add((x, y))
+                        self.c.mark_cols[(x, y)] = self.c.img.getpixel((x, y))
         return False
 
 
@@ -1293,6 +1295,16 @@ def finish_module(name, room_type, seed, wall_fn, floor_fn, build_fn, anchors, s
     import nest                                   # the BREACH-ROOM look of this module (tools/art/nest.py)
     nest.write(name, frame(full.img), frame(bare_floor.img), seed, ROOT, to_module(FLAT_PIECES.get(id(full), {})), keep_clear=stand_bands(anchors))
     per_level = {}
+
+    def _no_strip(img):                           # the room on a balcony slot: its strip's furniture gone, what is drawn in front of the nodes still there
+        if strip_fn is None:
+            return None
+        out = frame(img)
+        if front_img is not None:
+            out.alpha_composite(frame(front_img))
+        return out
+    look1 = (frame(full.img), _no_strip(main.img), to_module(FLAT_PIECES.get(id(full), {})), to_module(full.mark_cols))
+    cast_looks = {1: look1, 2: look1, 3: look1}
     if per_run is not None:
         for lv in (2, 3):
             per_run(lv)
@@ -1311,6 +1323,7 @@ def finish_module(name, room_type, seed, wall_fn, floor_fn, build_fn, anchors, s
                 sys.exit('%s: run %d look: %s (%s) stands / lies on the walking band (rows %d..%d)' % (name, lv, pn, kind, high, low))
             over_by_look['_r%d' % lv] = to_module(_over_of(FLOOR_PIECES[:n_pm_r]))
             per_level[lv] = (frame(mr.img), frame(fr.img))
+            cast_looks[lv] = (frame(fr.img), _no_strip(mr.img), to_module(FLAT_PIECES.get(id(fr), {})), to_module(fr.mark_cols))
             for (an, ax, ay, fl_) in anchors_d:
                 ref = fr if 's' in fl_.replace('bp', '') else mr
                 if ref.img.getpixel((ax, ay)) == bare_floor.img.getpixel((ax, ay)):
@@ -1327,6 +1340,8 @@ def finish_module(name, room_type, seed, wall_fn, floor_fn, build_fn, anchors, s
     growth_map.write(name, [frame(full.img)] + [v[1] for v in per_level.values()], frame(bare_floor.img), ROOT)
     import baked_objects                          # what the picture is made of, measured (tools/art/baked_objects.py): the flat-drawing audit reads it
     baked_objects.write(name, frame(full.img), frame(bare_floor.img), ROOT, frame(main.img))
+    import room_cast                              # the shadows its furniture throws on the wall and leaves under its feet (tools/art/room_cast.py), a layer of its own
+    room_cast.write(name, cast_looks, frame(bare_floor.img), WIN_INSET, ROOT)
     runs = run_looks(name, ROOT, frame(main.img), frame(nofront), frame(bare.img), frame(bare_floor.img), floor_fn, seed, strip_fn is not None,
                      per_level=per_level, keep_clear=stand_bands(anchors))
     for look, px_ in over_by_look.items():

@@ -36,16 +36,17 @@ def b_wall(c):
 
 def b_decor(c):
     import wallart                                                                                  # a certificate in a black frame
-    wallart.draw_certificate(c, 140, 24, 168, 46)
+    wallart.draw_certificate(c, 138, 24, 170, 46)
     def board(c):
         c.box(148, 20, 200, 52, hexc('9a7650'), hexc('3b2718'))                              # a corkboard
         c.dither(149, 21, 199, 51, hexc('86653f'), 0.3, pattern='random')
-        F.note(c, 152, 23, ['TAX', 'DUE'])
-        F.sticky(c, 172, 25, 'RENT')
-        F.photo(c, 186, 24, 196, 35, [(hexc('e0c0a0'), hexc('6a4a2a'), hexc('d9c24a'), 5)]) # the kid
-        F.pin(c, 191, 24)
-        F.sticky(c, 154, 38, 'BANK', col=hexc('e88aa0'))
-        F.note(c, 172, 38, ['BACK', 'MON'], paper=hexc('dfe8ec'))
+        # (every sheet inside the frame and no sheet over another's words: the photograph had taken the T of RENT and the last note hung out over the frame)
+        F.note(c, 150, 22, ['TAX', 'DUE'])
+        F.sticky(c, 168, 23, 'RENT')
+        F.photo(c, 188, 22, 198, 33, [(hexc('e0c0a0'), hexc('6a4a2a'), hexc('d9c24a'), 5)]) # the kid
+        F.pin(c, 193, 22)
+        F.sticky(c, 150, 41, 'BANK', col=hexc('e88aa0'))
+        F.note(c, 171, 34, ['BACK', 'MON'], paper=hexc('dfe8ec'))
     F.moved(c, board, 32, -4)                 # hung clear of the monitor's top (round 23); 240 px module: right of the balcony strip
 
 

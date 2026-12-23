@@ -22,6 +22,7 @@ The LOOK was judged from engine captures under xvfb only (`docs/art_reference/li
 | **Shade** | every room (planned and baked), every corridor, floor 30, the lobby | the dark a real room keeps where light does not reach: under the ceiling, in the flat's END corners (less at a partition), along the floor's near edge, and a falling-off away from the room's daylight — so the wall is brightest by the glass. A corridor is dimmer in its middle than by a stairwell window | `RoomDepth.shade_at` / `add_to` / `add_to_corridor` |
 | **Seam** | planned rooms (under the furniture) | the wall darkening down to the skirting and the strip of floor against it | `RoomDepth.seam_at` |
 | **Cast shadows** | planned rooms; corridor props | every piece against the wall, every picture and everything standing on a surface throws its own silhouette on the wall behind it, AWAY from the light: the window by day, a lit lamp in the room from dusk on (a corridor prop: the nearer stairwell window by day, the nearest wall lamp after). The afternoon's low sun throws them 1.5x as far | `RoomDepth._cast_shadows` / `add_corridor_cast` |
+| **A painted room's shadows** *(round 59)* | baked rooms (the tutorial's flats, breach rooms, the gun-cabinet lodge) | the same three things - the seam, each piece's silhouette on the wall away from the light, the dark strip under what touches the floor - worked out when the room is painted and laid over it as ONE sheet, `assets/rooms/<name>_cast.png` (a row per run; across it the light on the left / in the middle / on the right; a room that can have a balcony has the same three again without that strip's furniture). The painted art itself is not changed by a pixel | `tools/art/room_cast.py` (called by `pixlib.finish_module`) + `RoomDepth._baked_cast` (`DepthCast`) |
 | **Floor shadows** *(round 49t)* | planned rooms | every piece that stands — out in the room (`front` / `floor`: a sofa, a bed, a table, a chair, a plant) or against the wall — lays its own silhouette on the FLOOR from its foot, toward the camera and leaning away from the room's light; over the rugs, under the furniture | `RoomDepth._floor_shadows` |
 | **Window light** | flats (wall windows and balcony doors) | by day the same wide wash as before; at dusk a POOL round the glass in the sunset's own colour, by night a smaller pool of moonlight — so a room has a lit side and a dark side | `FloorLighting.make_room_window_light` |
 | **Contact shadow** | the player, every enemy type | a low dark ellipse under the feet, on the body's own layer; hidden on a staircase's slice, on a wall or ceiling, lying down, hidden in a wardrobe / bath, on a rope, dead | `GroundShadow` |
@@ -67,16 +68,16 @@ by in play, `ROOM_WINDOW_REACH` is the dial.
 Round 50h's gloom (asked for, kept: no ambient number was changed) had left a corridor one even dim sheet. What was added is shadow and shape, not brightness:
 
 - **Ledges**: the cornice and the dado rail shade the wall under them, and the wall darkens into the skirting (`HALL_LEDGES`, `HALL_FOOT`, in `hall_row_dark`). The hall's dimming along its length is no longer banded (it read as upright stripes).
-- **Doors sit IN the wall**: each frame throws a shadow, longer on the side away from its light (`door_dark`), and shades its own leaf (`leaf_dark`, `door.gd _sync_leaf`): only while the door is shut and whole.
+- **Doors sit IN the wall**: each frame throws a shadow, longer on the side away from its light (`door_dark`, `add_door_cast`), and shades its own leaf (`leaf_dark`, `door.gd _sync_leaf`): the leaf only while the door is shut and whole, the frame until it is breached. Both hang ON the door (`DoorCast`, `LeafShade`): painted into the corridor they lay on the lobby's bare wall, where there is no door.
 - **Lamps wash the wall** by day and at dusk (`FloorLighting.sconce_wide_texture`, `WASH` 0.30): a working lamp makes a lit stretch, a dead one a dark one. The night's lamps and the title hall keep the old narrow cookie, so the dark zones and hiding are as they were.
 - **Contact strips** (`RoomDepth.contact`): a dark strip along the feet of every standing corridor prop and piece of furniture; the thrown shadow alone left things on legs looking lifted off the floor.
 - **Survivors, the people behind doors and the cat** have the contact shadow the player had (`GroundShadow.attach_at_origin`). The merchant stands in the lift and has none.
+- **Painted rooms** throw shadows too (the table above). What the tool has to get right, each one a fault seen in a capture: a soft shadow painted under a piece is not the piece (`_dimmed`: a colour is a shadow only if it is the floor, or the RUG as it was laid there, under `Canvas.shadow`'s own near-black); a stain a cupboard was drawn over since is no stain (`Canvas.mark_cols`); a foot is judged column by column (`FEET_NEAR`, `FEET_ROWS`: a counter's plinth keeps its own row beside a bag nearer us, a table's apron is not a foot); a lamp on a cord is nowhere near the wall.
 - **The maintenance room** is shaded (`add_to_maintenance`), and **the lift car is drawn** (`tools/art/lift_car.py`; its doors slide behind the wall and open on that floor's own corridor).
 
 ## Not built
 
-- **Baked rooms** (the tutorial's flats, breach / dead / burnt story rooms, the gun-cabinet lodge) get the shade only: their furniture is
-  one picture, so nothing in them casts a shadow. The first rooms a new player sees are therefore the least improved.
+- ~~**Baked rooms** get the shade only~~ - **built in round 59** (above). Left as they are: a burnt room (its char is its own dark), and in the birthday room about 430 px of shadow under the gift table, which its own FRONT layer repaints.
 - ~~Furniture standing OUT in the room casts no shadow~~ — **built in round 49t** (floor shadows, above). Still true: a piece does not shade the
   piece BEHIND it, and no piece is lit from one side by the room's light (the sprites carry their own fixed upper-left light).
 - Shadows do not follow a lamp that flickers or cuts out (they are laid once, when the room is built).
@@ -90,7 +91,10 @@ Round 50h's gloom (asked for, kept: no ambient number was changed) had left a co
 `tests/room_depth_test.tscn` (the 84th suite; round 49t added the floor shadows — one per standing piece, from its foot, 3..15 rows, unlit
 black, over the rugs and under the furniture, leaning away from the light): the shade's numbers (ceiling, corners, falloff, the morning is not gloom, bands), the
 window light by run with the stairwell's unchanged, a real planned flat on runs 1 and 2 (every room shaded and unlit, the draw order,
-shadows thrown away from the light), a baked flat (shade only, end corners), a real corridor (two profiles, two shadows under every
+shadows thrown away from the light), a baked flat (shade, end corners, one shadow sheet per room straight after its picture, on the cell of its run, its light and its balcony; the sheet itself read: a picture's shadow
+falls away from the window and never on the picture), a real corridor (two profiles, two shadows under every
 standing prop), the title hall untouched, the contact shadow on the player and three enemy types and when it hides.
 Mutation-checked: shadows thrown toward the light, the window light left as the corridor's wash, the title hall shaded and the player's
 shadow removed each fail it.
+**`python3 tools/art/room_cast.py --check`** (in the gate): every painted room has its sheet, made for the picture that is there now (the sheet carries the picture's digest), with a believable amount of shadow in every cell, and its
+numbers equal to `room_depth.gd`'s. Changing one side only, or redrawing a room without its generator, fails it.

@@ -1229,7 +1229,7 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 		# (what the doorways' hiding places need to know of this room: are its back corners bare — _add_doorway_hides, after the loop)
 		corner_info.append(_bare_corners(instance, fplan, has_balcony) if (live and not charred_flat and not (WorldState.is_first_run and TUTORIAL_LAYOUTS.has(apartment_id))) else {})
 		RoomDepth.add_to(instance, {"width": MODULE_WIDTH, "end_l": i == 0, "end_r": i == layout.size() - 1, "day_x": day_x, "run": WorldState.current_run,
-			"planned": not fplan.is_empty() and not charred_flat, "lamps": lamps})
+			"planned": not fplan.is_empty() and not charred_flat, "charred": charred_flat, "balcony": has_balcony, "lamps": lamps})
 		_add_front_art(instance, has_balcony, charred_flat)
 		_add_over_art(instance, charred_flat)
 

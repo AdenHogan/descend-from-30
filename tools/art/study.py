@@ -202,7 +202,7 @@ def board(c):
         c.put(sx, 45, hexc('2a2622')); c.vline(sx, 46, 48, hexc('2a2622'))
     F.pin(c, 169, 40, hexc('3a7ab0'))
     F.note(c, 190, 25, ['CALL', 'MUM'])
-    c.line(193, 30, 203, 36, BLOOD)                                        # a note smeared
+    c.line(199, 40, 207, 41, BLOOD)                                        # a note smeared: along its foot, never through the words (it closed the U of MUM and the note read MOM)
     F.sticky(c, 181, 41, 'VET')
 
 

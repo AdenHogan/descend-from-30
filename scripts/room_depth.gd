@@ -50,6 +50,7 @@ const CAST := {
 	"top": [[2.0, 1.0, 0.20]],                             # a lamp, a vase, a radio on a surface: its shadow on the wall behind
 	"ceiling": [],
 }
+const BAKED_LIGHTS := [54.0, 120.0, 186.0]      # where the light stood when a PAINTED room's shadows were worked out (tools/art/room_cast.py `lights`; its --check holds the two equal)
 const CAST_SPAN := 64.0              # px from the light at which a shadow is thrown its full length
 # A piece that STANDS OUT in the room (the `front` and `floor` planes: a sofa, a bed, a table, a chair, a plant) and one against the wall throws a shadow on the FLOOR
 # (owner round 49t: "so that the furniture does have its weight from shadow, lighting, that depth"): its own silhouette laid down on the boards from its foot, toward the
@@ -124,7 +125,7 @@ static func edge_alpha(module: Node, right_edge: bool) -> PackedFloat32Array:
 	var shade = module.get_node_or_null("DepthShade")
 	if shade is Sprite2D and shade.texture != null:
 		img = shade.texture.get_image()
-	var seamed: bool = module.has_node("DepthSeam")
+	var seamed: bool = module.has_node("DepthSeam") or module.has_node("DepthCast")       # (a painted room's seam is part of its shadow sheet)
 	for y in range(H):
 		var a := 0.0
 		if img != null and y < img.get_height():
@@ -199,10 +200,10 @@ static func light_x_for(module: Node2D, lamps: Node, day_x: float, run: int, w: 
 	return best
 
 
-## Lay the room's depth into `module`. `opts`: {width, end_l, end_r, day_x (the window / balcony door, module x), run, planned (bool), lamps (apartment_lights or null)}.
-## Returns {shade, seam, shadows: [...], light_x} - the nodes made, for tests and tools. Calling it twice on a module does nothing the second time.
+## Lay the room's depth into `module`. `opts`: {width, end_l, end_r, day_x (the window / balcony door, module x), run, planned (bool), charred (bool), balcony (bool), lamps (apartment_lights or null)}.
+## Returns {shade, seam, shadows: [...], cast (a painted room's sheet), light_x} - the nodes made, for tests and tools. Calling it twice on a module does nothing the second time.
 static func add_to(module: Node2D, opts: Dictionary) -> Dictionary:
-	var made := {"shade": null, "seam": null, "shadows": [], "light_x": 0.0}
+	var made := {"shade": null, "seam": null, "shadows": [], "light_x": 0.0, "cast": null}
 	if module == null or module.has_node("DepthShade"):
 		return made
 	var w: int = int(opts.get("width", ModuleGeo.WIDTH))
@@ -226,6 +227,10 @@ static func add_to(module: Node2D, opts: Dictionary) -> Dictionary:
 		var lx: float = light_x_for(module, opts.get("lamps"), day_x, run, w)
 		made["light_x"] = lx
 		made["shadows"] = _cast_shadows(module, under_at, lx, run)
+	elif not bool(opts.get("charred", false)):
+		made["light_x"] = light_x_for(module, opts.get("lamps"), day_x, run, w)
+		var strip := module.get_node_or_null("StripArt")                      # (over the balcony strip's picture too, whose own painted floor would hide the strip under its feet; under any drawer already pulled open)
+		made["cast"] = _baked_cast(module, art, maxi(under_at, strip.get_index() + 1) if strip != null else under_at, float(made["light_x"]), run, w, bool(opts.get("balcony", false)))
 	# the shade goes over the furniture and under everything that is not the room itself (the window's glass, the scavenge nodes)
 	var shade := Sprite2D.new()
 	shade.name = "DepthShade"
@@ -239,12 +244,42 @@ static func add_to(module: Node2D, opts: Dictionary) -> Dictionary:
 	return made
 
 
+## A PAINTED room's shadows (round 59): its furniture is one picture, so what it throws was worked out when it was painted (tools/art/room_cast.py) and lies in one sheet beside it, <name>_cast.png - a row of cells per
+## run, across it the light on the left / in the middle / on the right (BAKED_LIGHTS, the nearest is taken), then the same three without the balcony strip's furniture. Black over the bare wall and floor only, never over a piece. Null for a room with no sheet.
+static func _baked_cast(module: Node2D, art: Node, at: int, light_x: float, run: int, w: int, has_balcony: bool) -> Sprite2D:
+	if not (art is Sprite2D) or (art as Sprite2D).texture == null:
+		return null
+	var base: String = (art as Sprite2D).texture.resource_path.get_file().get_basename().trim_suffix("_r2").trim_suffix("_r3")
+	var path := "res://assets/rooms/%s_cast.png" % base
+	if not ResourceLoader.exists(path):
+		return null
+	var tex: Texture2D = load(path)
+	var h: int = int(tex.get_height() / 3.0)
+	var col := 0
+	for i in BAKED_LIGHTS.size():
+		if absf(light_x - float(BAKED_LIGHTS[i])) < absf(light_x - float(BAKED_LIGHTS[col])):
+			col = i
+	if has_balcony and tex.get_width() >= w * BAKED_LIGHTS.size() * 2:
+		col += BAKED_LIGHTS.size()
+	var s := Sprite2D.new()
+	s.name = "DepthCast"
+	s.texture = tex
+	s.centered = false
+	s.region_enabled = true
+	s.region_rect = Rect2(col * w, (run - 1) * h, w, h)
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.material = unshaded()
+	module.add_child(s)
+	module.move_child(s, at)
+	return s
+
+
 ## The child index just above the room's own picture: after the Art, the strip art and every furniture sprite / opened drawer - and before the window, the front art and the nodes.
 static func _over_index(module: Node2D) -> int:
 	var at := 0
 	var i := 0
 	for c in module.get_children():
-		if c.name == "Art" or c.name == "StripArt" or c.has_meta("furniture") or c.has_meta("cast_shadow") or String(c.name).begins_with("Open_") or c.name == "DepthSeam":
+		if c.name == "Art" or c.name == "StripArt" or c.has_meta("furniture") or c.has_meta("cast_shadow") or String(c.name).begins_with("Open_") or c.name == "DepthSeam" or c.name == "DepthCast":
 			at = i + 1
 		i += 1
 	return at
