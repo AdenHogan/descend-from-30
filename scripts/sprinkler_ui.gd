@@ -117,6 +117,13 @@ func close() -> void:
 	get_tree().paused = _prev_paused
 
 
+## The panel's own way out, as the workbench has (Game._input shuts it first, but only while the HUD is up).
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		close()
+		get_viewport().set_input_as_handled()
+
+
 func select(floor_num: int) -> void:
 	selected = floor_num
 	refresh()

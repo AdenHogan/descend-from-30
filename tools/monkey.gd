@@ -20,6 +20,7 @@ var next_floor := 0
 var bag: Array = []
 var visits: Dictionary = {}
 var trips := 0
+var escs := 0                          # times a long pause had to be ended with ESC
 
 
 func _ready() -> void:
@@ -215,6 +216,17 @@ func _bad(kind: String, detail: String = "") -> void:
 			sc.scene_file_path.get_file() if sc != null else "-", WorldState.master_seed, WorldState.current_run, " ".join(last)])
 
 
+## Every node that runs while the game is paused and shows something (what a player would be looking at).
+func _who_pauses() -> String:
+	var out: Array = []
+	for n in get_tree().root.find_children("*", "", true, false):
+		if n.process_mode in [Node.PROCESS_MODE_ALWAYS, Node.PROCESS_MODE_WHEN_PAUSED] and n.get_script() != null and n != self:
+			var shown = n.get("visible")
+			if shown == null or bool(shown):
+				out.append(String(n.get_script().resource_path).get_file())
+	return " (on screen: %s)" % ", ".join(out)
+
+
 ## `cond` has held for `secs` of game time without a break.
 func _long(kind: String, cond: bool, secs: float, detail: String = "") -> void:
 	since[kind] = int(since.get(kind, 0)) + 1 if cond else 0
@@ -231,7 +243,14 @@ func _judge() -> void:
 	var moving: bool = Transition.busy or StairPan.panning or BalconyPan.panning
 	_long("screen never comes back", Transition.busy, 45.0)
 	_long("pan never ends", (StairPan.panning or BalconyPan.panning) and not get_tree().paused, 20.0)
-	_long("paused for ever", get_tree().paused, 40.0)
+	# Paused for 40 s: random keys may simply never have met the way out (a panel shuts on ESC and little else). Ask for it as a player would, ESC and ESC again; only what is still paused after that is a dead end.
+	var shut: int = int(since.get("paused", 0)) + 1 if get_tree().paused else 0
+	since["paused"] = shut
+	if shut == 2400 or shut == 2430:
+		escs += 1
+		_hit("ui_cancel")
+	elif shut == 2520:
+		_bad("paused for ever", "ESC does nothing" + _who_pauses())
 	if WorldState.current_floor < 0 or WorldState.current_floor > 30:
 		_bad("floor off the building", str(WorldState.current_floor))
 	if WorldState.stamina < -0.01 or WorldState.stamina > WorldState.get_max_stamina() + 0.6:
@@ -268,7 +287,7 @@ func _report() -> void:
 	set_process(false)
 	_let_go()
 	get_tree().paused = false
-	print("scenes (frames): ", visits, "  save trips: ", trips)
+	print("scenes (frames): ", visits, "  save trips: ", trips, "  long pauses that took an ESC: ", escs)
 	for k in seen:
 		print("  %-28s x%d" % [k, seen[k][0]])
 	print("MONKEY: %d kinds of impossible state in %.1f game minutes" % [seen.size(), frame / 3600.0])

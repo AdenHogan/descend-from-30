@@ -480,9 +480,29 @@ func _test_panel() -> void:
 	check(heard, "...and the pump is heard")
 	room.open_sprinklers()
 	check(ui.rows[15].word() == "FLOODED", "opened again, 15 reads FLOODED")
-	ui.close()
+	# the way out, with the real key: once with the HUD up (Game shuts it), once without (the panel does it itself) - a paused game nobody can leave is the worst thing a panel can do
+	HUD.show_hud()
+	await _esc()
+	check(not ui.visible and not get_tree().paused, "ESC shuts the map and the game goes on")
+	room.open_sprinklers()
+	var hud_was: bool = HUD.visible
+	HUD.visible = false
+	await _esc()
+	check(not ui.visible and not get_tree().paused, "...and with no HUD up it still does")
+	HUD.visible = hud_was
 	await _frames(2)
 	room.queue_free()
+	await get_tree().process_frame
+
+
+func _esc() -> void:
+	for on in [true, false]:
+		var k := InputEventKey.new()
+		k.physical_keycode = KEY_ESCAPE
+		k.keycode = KEY_ESCAPE
+		k.pressed = on
+		Input.parse_input_event(k)
+		await get_tree().process_frame
 	await get_tree().process_frame
 
 
