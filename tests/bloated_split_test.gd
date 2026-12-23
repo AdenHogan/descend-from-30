@@ -256,14 +256,9 @@ func _test_cap() -> void:
 
 
 func _test_guards() -> void:
-	print("[no burst while it is on the wall, scripted, or a half; the heap in a stairwell was never possible]")
+	print("[no burst when it is scripted or told not to; one that dies on the wall comes down first and bursts there]")
 	_fresh()
 	var f := _bare()
-	var w = _put(f, CRAWLER, 300.0)
-	await get_tree().physics_frame
-	w.start_on_wall("wall", 374.0, "bloated-split-test")
-	w._die()
-	check(_halves(f).is_empty() and w.is_dead, "a Bloated that dies clinging to the wall leaves no halves")
 	var t = _put(f, CRAWLER, 500.0)
 	await get_tree().physics_frame
 	t.tutorial_scripted = true
@@ -278,6 +273,13 @@ func _test_guards() -> void:
 	await get_tree().physics_frame
 	c.receive_damage(99, "bludgeon")
 	check(_halves(f).size() == 2, "(control) an ordinary one beside them DOES (%d)" % _halves(f).size())
+	var w = _put(f, CRAWLER, 300.0)
+	await get_tree().physics_frame
+	w.start_on_wall("wall", 374.0, "bloated-split-test")
+	w._die()                                             # burnt or bled to death up there (a blow has always brought it down first)
+	var born: Array = _halves(f).filter(func(h): return absf(h.position.x - 300.0) < 60.0)
+	check(w.is_dead and absf(w.position.y - 374.0) < 0.6 and born.size() == 2 and born.all(func(h): return h.position.y > 330.0),
+		"one that dies clinging to the wall is on the floor, and its two halves with it (%d, y %.0f)" % [born.size(), w.position.y])
 	await _frames(2)
 	await _drop(f)
 

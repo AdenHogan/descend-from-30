@@ -521,6 +521,9 @@ func _spawn_stair_enemies(floor_num: int, as_scenery: bool = false) -> void:
 			# Seeded disposition: EAGER rouses at the normal range; PASSIVE only when the
 			# player is right on it — so not every stairwell enemy always comes at you.
 			z.stair_eager = (rng.randi() % 2 == 0)
+			var foot := get_node_or_null(str(tname).replace("_down_", "_up_")) as Node2D       # these same stairs as the floor below has them
+			if not is_up and foot != null:
+				z.stair_foot_x = foot.position.x                 # killed down the shaft, its body lies there
 			add_child(z)
 			# A zombie met before (memory) already emerged on an earlier visit — bring it
 			# back as an ORDINARY floor zombie, never re-caged in the shaft and never mid-
@@ -1796,6 +1799,10 @@ func _spawn_world_drops(floor_num: int) -> void:
 		drop.global_position = Vector2(data["x"], data["y"])
 		add_child(drop)
 
+const CORRIDOR_FEET_Y := 419.0       # the corridor's floor line (docs/Y_PLANES.md)
+const BODY_OFF_FLOOR := 12.0         # a body recorded further than this from it did not die standing on it
+
+
 func _spawn_corpses(floor_num: int) -> void:
 	var scene_path = scene_file_path   # THIS scene — a pan backdrop is not the current scene yet
 	var corpse_positions = WorldState.get_corpse_positions_for_floor(floor_num, scene_path)
@@ -1804,4 +1811,11 @@ func _spawn_corpses(floor_num: int) -> void:
 	# One way to lay a body, shared with the hallway, the lobby and the flats: it is the size of the thing that died (read off its own scene) and lies where it lay (corpse_sprite.gd —
 	# a hard-coded x3 here once made every re-entered body three times as big as it fell).
 	for entry in corpse_positions:
-		CorpseSprite.lay(self, str(entry["type"]), entry["pos"])
+		var at: Vector2 = entry["pos"]
+		# A corridor has one floor to lie on. (Saves from before round 59 hold bodies recorded part way up or down the stairs: one from up the flight is laid at the foot of it, one from down the shaft is out of sight.)
+		var feet_y: float = at.y + CorpseSprite.feet(str(entry["type"]))
+		if feet_y > CORRIDOR_FEET_Y + BODY_OFF_FLOOR:
+			continue
+		if feet_y < CORRIDOR_FEET_Y - BODY_OFF_FLOOR:
+			at.y = CORRIDOR_FEET_Y - CorpseSprite.feet(str(entry["type"]))
+		CorpseSprite.lay(self, str(entry["type"]), at)

@@ -14,7 +14,8 @@ This extends `SOUND_STEALTH.md` (noise) and `NPC_AI.md` (what the dead perceive)
 - Crouch only shrinks the **noise** you make (radius 45 while moving). It does not make you harder to *see*.
 - Planes that exist: the **lane** (feet 353 in a flat, 419 in a corridor), the **back plane** (feet 339, `back_plane_spot.gd`: step up to search set-back furniture; enemies still see and reach you), the **balcony** (feet 319, its own enemy plane, `enemy_plane.gd`).
 - Hiding places exist as art but not as a mechanic: planned wardrobes / cupboards open when searched; every bed has the `underbed` gap.
-- The lift, doors, bodies, drops… all answer `[interact]` through `InteractArbiter` (round 49n): the nearest wins.
+- The lift, doors, bodies, drops… all answer `[interact]` through `InteractArbiter` (round 49n): the nearest wins, except that one whose answer could only be No stands aside (`interact_aside`, round 59: a loose
+  drop the full pack cannot take lets the door, body or lift beside it answer).
 
 ## 2. The plane context table
 

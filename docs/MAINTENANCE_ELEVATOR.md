@@ -120,8 +120,8 @@ enclosed elevator that spectacle is arguably wrong anyway. Go interior.
   no ride is offered there — ride from the next non-merchant floor instead.
   E cuts to **`elevator_interior.tscn`**: a self-contained **animated car
   instance** (Silksong bench-room feel — its own little space, room for a future
-  NPC). The player stands in a drawn metal car (`elevator_car.gd`: side walls, lit
-  ceiling, handrail, closed back-wall doors); picking `[↑]`/`[↓]` starts a
+  NPC). The player stands in a drawn metal car (`elevator_car.gd` over two pictures since round 59, `tools/art/lift_car.py`: the car seen from the front with its
+  doorway cut out, and a door panel that slides away behind the car's wall onto that floor's own corridor; the title says LIFT); picking `[↑]`/`[↓]` starts a
   ~2–3.6s ride where the **camera rumbles**, **light bars stream past the side
   walls** (parallax to the travel), and a **floor counter ticks** through the
   floors, ending on a **bing-bong** chime. It then **spends the charge**

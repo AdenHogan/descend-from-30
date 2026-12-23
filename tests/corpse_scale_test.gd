@@ -87,7 +87,11 @@ func _laid(root: Node) -> Array:
 
 
 func _corridor_world(floor_n: int) -> void:
-	WorldState.new_game()
+	# A building where nothing burns on this floor: a fire kills whatever stands in it, and this suite counts the bodies (a full gate in round 59 rolled one: tests/stair_body_test.gd).
+	for _i in range(200):
+		WorldState.new_game()
+		if WorldState.fire_intensity(floor_n) < 0 and WorldState.fire_intensity(floor_n + 1) < 0 and WorldState.fire_intensity(floor_n - 1) < 0:
+			break
 	WorldState.tutorial_completed = true
 	WorldState.is_first_run = false
 	WorldState.current_floor = floor_n

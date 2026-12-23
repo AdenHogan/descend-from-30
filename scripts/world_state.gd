@@ -3984,6 +3984,8 @@ func stair_enemy_count(floor_num: int) -> int:
 		return 1                       # (a dev / test switch is literal: one on every eligible stairwell, barricaded or not)
 	if is_stair_blocked(floor_num):
 		return 0                       # a BARRICADED staircase is full of debris — nothing lurks, rises or comes up it (owner playtest: "this enemy managed to come up the barricaded stairs")
+	if stair_in_fire(floor_num):
+		return 0                       # …and nobody waits on a BURNING one (round 59: two Servants stood in a stairwell's fire until it killed them)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(master_seed) + "stairenemycount" + str(floor_num) + str(current_run))
 	var r := rng.randf()
@@ -4050,20 +4052,30 @@ func fire_seed() -> int:
 	return master_seed if cast_seed == -1 else cast_seed
 
 
-func _fire_origin_dead(floor_num: int) -> bool:
+func _fire_origin_dead(floor_num: int, as_it_began: bool = false) -> bool:
 	# An origin the player has already put out no longer spreads or re-ignites
 	# (this run or any later one). Absent from the dict = still live.
-	return fire_dealt_with.has(str(floor_num))
+	return fire_dealt_with.has(str(floor_num)) and not (as_it_began and int(fire_dealt_with[str(floor_num)]) == current_run)
 
 
-func fire_intensity(floor_num: int) -> int:
+## Did the staircase going DOWN from this floor stand in the fire when the run began? Its top does in a light fire that broke out there, or in a blaze, which has the whole corridor; its foot does when the
+## floor below was lit at the stairs you arrive by (a blaze keeps those clear). Judged on the fire as it BEGAN, so that putting it out never conjures anybody up where the flames stood.
+func stair_in_fire(floor_num: int) -> bool:
+	var top: int = fire_intensity(floor_num, true)
+	if top == FIRE_BLAZE or (top == FIRE_LIGHT and fire_spawn_kind(floor_num) == FIRE_SPAWN_DOWN):
+		return true
+	return fire_intensity(floor_num - 1, true) == FIRE_LIGHT and fire_spawn_kind(floor_num - 1) == FIRE_SPAWN_ARRIVAL
+
+
+## `as_it_began`: before anything was put out THIS run (stair_in_fire).
+func fire_intensity(floor_num: int, as_it_began: bool = false) -> int:
 	# The fire stage on this floor THIS run: -1 none, else LIGHT/BLAZE/CHARRED.
 	# Each live origin contributes `age - distance` (clamped to CHARRED); a floor
 	# takes the worst contribution reaching it. `age` = runs since the outbreak, so
 	# the front creeps one floor further out and one stage hotter every run.
 	if floor_num >= 30 or floor_num <= 1:
 		return -1
-	if is_floor_flooded(floor_num):
+	if is_floor_flooded(floor_num) and not as_it_began:
 		return -1               # the sprinklers put this floor out for the run
 	if dev_hazard_mode == DEV_HAZARD_FIRE or dev_hazard_mode == DEV_HAZARD_FIRE2 or dev_hazard_mode == DEV_HAZARD_FIRE3:
 		# Dev fire: a SINGLE origin (the floor F2 was pressed on), with the LEVEL chosen
@@ -4094,10 +4106,11 @@ func fire_intensity(floor_num: int) -> int:
 	var best: int = -1
 	for d in range(0, age + 1):
 		for o in [floor_num - d, floor_num + d]:
-			if not _fire_origin_seeded(o) or _fire_origin_dead(o):
+			if not _fire_origin_seeded(o) or _fire_origin_dead(o, as_it_began):
 				continue
 			# an origin the SPRINKLERS drowned: its own fire is over for good, and it feeds no new floor - but the floors it had already lit burn on
-			if fire_origin_flooded.has(str(o)) and (d == 0 or d > int(fire_origin_flooded[str(o)]) - FIRE_ORIGIN_RUN):
+			var drowned: bool = fire_origin_flooded.has(str(o)) and not (as_it_began and int(fire_origin_flooded[str(o)]) == current_run)
+			if drowned and (d == 0 or d > int(fire_origin_flooded[str(o)]) - FIRE_ORIGIN_RUN):
 				continue
 			var stage: int = min(age - d, FIRE_CHARRED)
 			if stage > best:

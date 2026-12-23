@@ -231,6 +231,8 @@ func _land() -> void:
 	wall_mode = ""
 	global_position.y = _wall_floor_y
 	base_walk_y = _wall_floor_y
+	animated_sprite.flip_v = false             # (struck on the ceiling it never went through _begin_drop, and walked about upside down for good)
+	animated_sprite.speed_scale = 1.0
 	animated_sprite.rotation = 0.0
 	animated_sprite.offset = Vector2.ZERO
 	animated_sprite.scale = _wall_scale0
@@ -248,6 +250,8 @@ func _land() -> void:
 
 func _wall_tick(delta: float) -> void:
 	_wall_t += delta
+	if on_fire and is_on_wall_mode():
+		_begin_drop()                          # alight: it lets go (tick below)
 	if wall_mode == "drop":
 		_wall_vy += WALL_GRAVITY * delta
 		global_position.y += _wall_vy * delta
@@ -307,6 +311,8 @@ func be_distracted(pos: Vector2, duration: float = 6.0) -> void:
 
 func _die() -> void:
 	_end_pounce(false)       # never leave a corpse tinted mid-coil
+	if wall_mode != "" and not is_dead:
+		_land()              # burnt or bled to death up there: on the floor first, as a blow has it (receive_damage) - a body never hangs on the wall
 	var bursts: bool = bursts_into_halves and not is_dead       # (is_dead: a second call into a body already down is not a second burst)
 	super()                  # the body goes down (the Death strip IS the burst) - and, below, the halves come out of it
 	if bursts:
@@ -314,7 +320,7 @@ func _die() -> void:
 
 
 ## Two halves, born in the puddle at the instant it bursts and thrown out either way (the half's `begin_emerge`). Nothing is left to chance and nothing can strand: the halves stand on the
-## line it stood on (a balcony's too), are keyless so no record of them exists, and the burst is skipped (the Bloated simply dies) while it is on the wall, on the steps, scripted,
+## line its body lies on (a balcony's too), are keyless so no record of them exists, and the burst is skipped (the Bloated simply dies) when it is scripted,
 ## outside the tree, or when the floor already holds HALF_CAP of them.
 func _burst_into_halves() -> void:
 	var parent := get_parent()
@@ -327,7 +333,7 @@ func _burst_into_halves() -> void:
 	var scene := load(HALF_SCENE) as PackedScene
 	if scene == null:
 		return
-	var climbing: bool = _plane_climb != 0                                # (dead mid-step between the room floor and the balcony: its halves take the line it was heading for)
+	var climbing: bool = _plane_climb != 0                                # (never, once it is dead: EnemyPlane.lay_down has put the body on one line or the other)
 	var to_balcony: bool = _plane_climb > 0 or (on_balcony_plane and not climbing)
 	var line_y: float = _plane_floor_y if (on_balcony_plane or climbing) else position.y      # the origin line it stands on (a balcony's: the room floor line below it)
 	for i in HALF_COUNT:

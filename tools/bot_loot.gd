@@ -231,6 +231,20 @@ static func _max_durability_of(id: String) -> int:
 	return inst.get_max_durability()
 
 
+## A hammer that has broken is not a hammer: a person swaps it for the whole one at their feet. (With no working weapon left `worth` says 10 for ANY weapon, the broken one in the bag included, so the bot
+## stood over whole ones saying "bag full" - round 59: eight times in 15 human characters, 13 of whom died with nothing to swing.)
+func _broken_weapon(inst) -> bool:
+	return bool(inst.get_data().get("is_weapon", false)) and bool(inst.is_depleted) and bot._weapon_type(inst) != "gun"
+
+
+## A key to a flat on a floor already left behind opens nothing any more.
+func _dead_key(inst) -> bool:
+	if not bool(inst.get_data().get("is_key", false)):
+		return false
+	var apt := str(inst.target_apartment)
+	return apt.length() >= 3 and apt.left(apt.length() - 2).is_valid_int() and int(apt.left(apt.length() - 2)) > WorldState.current_floor
+
+
 ## The slot holding the least valuable thing (to put down for something better). -1 = nothing worth losing.
 func worst_slot(exclude_id: String = "") -> int:
 	var worst := -1
@@ -245,7 +259,7 @@ func worst_slot(exclude_id: String = "") -> int:
 			w = 50.0
 		elif inst.item_id == "004":
 			w = 40.0 if inst.mag_count > 0 or bullets_total() > 0 else 6.0
-		elif inst.item_id == "035" or inst.get_data().get("is_key", false):
+		elif inst.item_id == "035" or (inst.get_data().get("is_key", false) and not _dead_key(inst)):
 			w = 30.0
 		else:
 			w = _slot_worth(i)
@@ -1319,6 +1333,8 @@ func _slot_worth(slot: int) -> float:
 	var inst = WorldState.inventory[slot]
 	if slot == best_melee_slot():
 		return 50.0
+	if _broken_weapon(inst) or _dead_key(inst):
+		return 0.3
 	if slot in melee_slots():
 		return minf(8.0, 1.0 + 0.5 * float(inst.current_durability))      # a spare weapon is as good as its swings
 	var w := worth(inst.item_id)

@@ -320,6 +320,7 @@ func _die() -> void:
 	if is_dead:
 		return
 	is_dead = true
+	ENEMY_PLANE.lay_down(self)
 	if ai_tell != null and is_instance_valid(ai_tell):
 		ai_tell.clear()
 	prey = null

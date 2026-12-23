@@ -156,6 +156,17 @@ static func tick(e: Node, delta: float) -> bool:
 	return false
 
 
+## It died with a foot on each: the body lies on whichever line it was nearer, never between the two.
+static func lay_down(e: Node) -> void:
+	if int(e._plane_climb) == 0:
+		return
+	var up: bool = float(e._plane_floor_y) - float(e.position.y) > RISE * 0.5
+	e._plane_climb = 0
+	e.on_balcony_plane = up
+	e.position.y = float(e._plane_floor_y) - (RISE if up else 0.0)
+	_apply_depth(e, 1.0 if up else 0.0)
+
+
 # After move_and_slide: keep a balcony enemy on its line, between the rails.
 static func hold(e: Node) -> void:
 	if not bool(e.on_balcony_plane) or int(e._plane_climb) != 0:

@@ -219,7 +219,7 @@ drop that lands on the floor below). Stair layout is a pure function of the floo
 Three modules side by side (bedroom, kitchen, bathroom, study, living room, dining room — **30 variants**, each with
 run looks, lamps, live details like a dripping fridge or a TV, a window onto the city, a doorway saddle, and a back plane to step up to).
 Layout is seeded and stable. **Searched furniture opens** (10 openings on the base modules). Burnt flats look burnt.
-**Bedrooms are laid from a seed** (round 47, `docs/FURNITURE.md`): a bare shell plus furniture-as-assets under data-driven logic (no bed in a kitchen); 5 styles, no two rooms alike. The other five room types are still baked modules; story rooms (breach / burnt / the dead / tutorial) stay baked.
+**Rooms are laid from a seed** (round 47, all six room types; `docs/FURNITURE.md`): a bare shell plus furniture-as-assets under data-driven logic (no bed in a kitchen); 5 styles a type, no two rooms alike. The story rooms (breach / burnt / the dead / tutorial / the gun-cabinet lodge) stay painted as one picture.
 Rooms follow a **locked template** (`docs/blueprints/`) so outside artists can draw to it.
 
 ### 7.3 Doors (BUILT)
@@ -276,7 +276,8 @@ that flicker / blink / die, window and balcony light-beams, a player aura, fire 
 and descent dimming. Ambient animation (swaying plants, dripping, exit-sign decay) per `MOTION.md`.
 **Depth (round 49s, `LIGHT_AND_DEPTH.md`):** rooms and corridors keep shade where light does not reach, furniture and props cast shadows on the wall and (round 49t) on the floor,
 a flat's window light pools at dusk and by night, every actor has a contact shadow. **The torch (round 49t, `TORCH_AND_DARK.md`):** the Torch is a real beam you switch on
-and off, fed by Batteries; the night's own aura round the player is a small pool, so the dark is dark.
+and off, fed by Batteries; the night's own aura round the player is a small pool, so the dark is dark. **Round 59:** the corridors have relief again (ledges, doors set into the wall, lamps that wash it),
+everything that stands has a dark strip under its feet, the painted story rooms throw shadows like the laid ones, and the lift car is drawn. No brightness was changed.
 
 ## 8. Audio, listening and stealth (BUILT v1 — `SOUND_STEALTH.md`)
 
@@ -394,7 +395,8 @@ the quest stories themselves and their later stages). The quest **mechanics** be
    enemies across floors (currently quiet by design); a balcony-route hint when a stairwell is blocked.
 5. **Enemies** — a distinct boss silhouette/behaviour; per-type AI beyond the spitter's kiting, the crawler's pounce and the shared
    investigate / search / spot / prey layer (`NPC_AI.md`; fear of fire and flanking built, `ENEMY_AI_TABLE.md`; nothing ever opens a door);
-   **depth biomes** (30–21 Hotel, 20–13 Rot, 12–6 Green, 5–1 Nest, each with its own enemy variant — a proposal, nothing built);
+   **depth biomes** (30–21 Hotel, 20–13 Rot, 12–6 Green, 5–1 Nest, each with its own enemy variant — a proposal; the first variant is built, the **Overgrown Servant** on floors 12–6, round 59;
+   the Rot variant and every biome's own art are not);
    growth in stairwells, in-run growth, light/shade plants.
 6. **Backpack** — drag-to-reorder and stack-splitting on the ring, a quick-use subset, a rummage noise cost, a corpse that
    carries its backpack, a **pack-less mode** (the "ultra difficult" run).

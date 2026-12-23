@@ -374,6 +374,16 @@ const STAIR_SETTLE_SPEED := 160.0
 var _stair_settling := false
 const STAIR_STEP_CLEARANCE := 16.0     # how far above the plane it climbs before stepping down (the "over the top")
 const STAIR_DEPTH_SPAN := 44.0         # how far off the plane counts as "fully in the shaft"
+const STAIR_ALIGHT_HASTE := 2.2        # it comes off the stairs this much faster when it is burning
+# A BODY DOES NOT HANG WHERE IT WAS KILLED (round 59: a Servant killed up the flight lay across the stairwell in mid-air, and one killed in the shaft was laid under the floor when the corridor was
+# built again). Killed on the flight you can see, or within STAIR_BODY_LANDS of the top of a shaft, it comes down on the landing. Killed deeper, it goes back down the stairs, out of sight, and lies
+# at the foot of them on the floor BELOW. What it was carrying always lands on the landing in front of the player.
+const STAIR_BODY_LANDS := 16.0
+const STAIR_BODY_GRAVITY := 900.0
+const STAIR_BODY_GONE := 110.0         # this far down the shaft nothing of it can be seen again
+var stair_foot_x := -1.0               # the x of the foot of these stairs on the floor below (building_floors sets it for one waiting down a shaft); -1 = it always lands here
+var _stair_drop := ""                  # a dead body on the stairs: "land" / "down" while it falls
+var _stair_drop_v := 0.0
 
 
 func enter_stairwell_mode(rest_y: float, plane_y: float, bob_amp: float, cut_y: float,
@@ -479,6 +489,47 @@ func _stair_settle_tick(delta: float) -> bool:
 	return true
 
 
+## Dead on the stairs: which way the body goes (see STAIR_BODY_LANDS). Called once, as it dies; nothing happens to one that was standing on the floor.
+func _fall_off_the_stairs() -> void:
+	if stair_mode:
+		_exit_stairwell_mode()              # burnt or bled to death on the steps: off them the way a blow takes it off them
+	if not _stair_settling:
+		return
+	_stair_drop = "down" if not _stair_up and stair_foot_x >= 0.0 and global_position.y - _stair_plane_y > STAIR_BODY_LANDS else "land"
+	_stair_drop_v = 0.0
+
+
+func _stair_drop_tick(delta: float) -> void:
+	# (`position`, not `global_position`: the player may take the stairs before it has landed, and it goes with its own floor through the pan.)
+	if _stair_drop == "":
+		return
+	_stair_drop_v += STAIR_BODY_GRAVITY * delta
+	if _stair_drop == "down":
+		position.y += _stair_drop_v * delta               # the lip's cut hides it as it goes
+		if position.y - _stair_plane_y >= STAIR_BODY_GONE:
+			_stair_drop = ""
+			visible = false
+		return
+	position.y = move_toward(position.y, _stair_plane_y, maxf(_stair_drop_v, STAIR_SETTLE_SPEED) * delta)
+	if absf(position.y - _stair_plane_y) <= 0.5:
+		position.y = _stair_plane_y
+		_stair_drop = ""
+		_stair_settling = false
+		if animated_sprite != null and animated_sprite.material == _stair_mat:
+			animated_sprite.material = null
+
+
+## Where a body comes to rest, for the record: {x, y, floor}. Off the stairs that is simply where it died.
+func _resting_place() -> Dictionary:
+	var at := {"x": global_position.x, "y": global_position.y, "floor": WorldState.current_floor}
+	if _stair_drop != "":
+		at["y"] = _stair_plane_y
+	if _stair_drop == "down":
+		at["x"] = stair_foot_x
+		at["floor"] = WorldState.current_floor - 1
+	return at
+
+
 func _process(_delta: float) -> void:
 	# Keep the WORLD-SPACE stair slice aligned to this floor's world offset. During a
 	# seamless pan the floor (our parent) is shifted by a whole floor-height, so a fixed
@@ -518,6 +569,9 @@ func _stair_tick(delta: float) -> bool:
 			var rouse_range: float = STAIR_ACTIVATE_RANGE if stair_eager else STAIR_ACTIVATE_RANGE_PASSIVE
 			var near: bool = player != null \
 				and absf(player.global_position.x - global_position.x) <= rouse_range
+			if on_fire:
+				_stair_phase = "rise"                   # alight: out of there, at once (nothing stands still in a fire)
+				return true
 			if _stair_react_timer < 0.0 and (near or alert_timer > 0.0):
 				_stair_react_timer = randf_range(0.0, STAIR_REACT_MAX)
 			if _stair_react_timer >= 0.0:
@@ -531,7 +585,7 @@ func _stair_tick(delta: float) -> bool:
 			# Climb the steps and CLEAR the top — up to just ABOVE the plane (over_y), the
 			# same "fully move up, over the step" the player does before stepping down. The
 			# DOWN-shaft mouth cut reveals it head-first as it rises; it grows to full size.
-			global_position.y = move_toward(global_position.y, _stair_over_y, STAIR_RISE_SPEED * delta)
+			global_position.y = move_toward(global_position.y, _stair_over_y, STAIR_RISE_SPEED * (STAIR_ALIGHT_HASTE if on_fire else 1.0) * delta)
 			if animated_sprite != null:
 				animated_sprite.play("Walk")
 				if player != null:
@@ -548,7 +602,7 @@ func _stair_tick(delta: float) -> bool:
 			# "once over the step, move down slightly" beat). On the DOWN shaft the mouth
 			# cut sweeps off the feet AS it steps down, so the last of the slice fades in
 			# with the motion rather than popping. It stops AT the plane — never below.
-			global_position.y = move_toward(global_position.y, _stair_plane_y, STAIR_STEPDOWN_SPEED * delta)
+			global_position.y = move_toward(global_position.y, _stair_plane_y, STAIR_STEPDOWN_SPEED * (STAIR_ALIGHT_HASTE if on_fire else 1.0) * delta)
 			if _stair_mat != null and not _stair_up:
 				var prog: float = 1.0
 				if not is_equal_approx(_stair_plane_y, _stair_over_y):
@@ -1157,6 +1211,8 @@ func _die() -> void:
 	if riser_phase != "":
 		_riser_up()
 	is_dead = true
+	_fall_off_the_stairs()
+	ENEMY_PLANE.lay_down(self)
 	WorldState.note_kill()          # journal stat: enemies felled this run
 	if is_inside_tree():
 		get_tree().call_group("survivor", "on_dead_down", self)     # a defender fighting nearby has been helped (Survivor.on_dead_down)
@@ -1180,10 +1236,11 @@ func _die() -> void:
 	set_collision_layer_value(1, false)
 	set_collision_mask_value(1, false)
 	if spawn_key != "" and not WorldState.killed_zombies.has(spawn_key):
+		var rests := _resting_place()
 		WorldState.killed_zombies[spawn_key] = {
-			"x": snappedf(global_position.x, 1.0),
-			"y": snappedf(global_position.y, 1.0),
-			"floor": WorldState.current_floor,
+			"x": snappedf(float(rests["x"]), 1.0),
+			"y": snappedf(float(rests["y"]), 1.0),
+			"floor": int(rests["floor"]),
 			"scene": WorldState.world_scene_of(self),   # the floor it's IN, not current_scene
 			"apartment_id": WorldState.current_apartment_id,
 			"type": corpse_kind
@@ -1219,7 +1276,7 @@ func _die() -> void:
 		drop.drop_key = String(loot["key"])
 		get_parent().add_child(drop)
 		# Fly out of the corpse, bounce, and settle on the floor near it (not floating).
-		drop.toss(global_position, feet_y, 1.0 if randf() < 0.5 else -1.0)
+		drop.toss(Vector2(global_position.x, _drop_line_y()), feet_y, 1.0 if randf() < 0.5 else -1.0)
  
 	await animated_sprite.animation_finished
 	animated_sprite.pause()
@@ -1253,14 +1310,19 @@ func _drop_tutorial_cash() -> void:
 const WORLD_DROP := preload("res://scripts/world_drop.gd")   # for REST_LIFT (rest position)
 
 
+func _drop_line_y() -> float:
+	# The body's own line - or, killed on the stairs, the landing's: what it carried is never lost down a shaft or left hanging over the steps.
+	return _stair_plane_y if _stair_drop != "" else global_position.y
+
+
 func _drop_feet_y() -> float:
 	# The floor line this rig's feet rest on (collision-bottom) — where a drop should settle.
 	var cs = get_node_or_null("CollisionShape2D")
 	if cs != null and cs.shape is CapsuleShape2D:
-		return global_position.y + cs.position.y + (cs.shape as CapsuleShape2D).height * 0.5
+		return _drop_line_y() + cs.position.y + (cs.shape as CapsuleShape2D).height * 0.5
 	if cs != null and cs.shape is RectangleShape2D:
-		return global_position.y + cs.position.y + (cs.shape as RectangleShape2D).size.y * 0.5
-	return global_position.y + 49.0
+		return _drop_line_y() + cs.position.y + (cs.shape as RectangleShape2D).size.y * 0.5
+	return _drop_line_y() + 49.0
 
 
 func _drop_key() -> void:
@@ -1325,6 +1387,7 @@ func _sync_walk_cadence() -> void:
 
 func _physics_process(delta: float) -> void:
 	if is_dead:
+		_stair_drop_tick(delta)
 		return
 
 	if riser_phase != "":

@@ -231,7 +231,7 @@ Owner: "I've had a thought with the crawler blob, when it dies it should explode
 - **Keyless.** A half has no `spawn_key`: no kill record, no memory. Leave the floor and come back and the halves are gone (the Bloated's own kill is remembered); `stairwell._capture_follower` skips any keyless body (a keyless follower would have marked `followed_away[""]`); a flat's followers are chosen by scene name and origin, so a half cannot follow through a door either.
 - **Final.** It never bursts (`bursts_into_halves` false) and rolls no loot (`rolls_loot` false: the heap that burst rolled its own). It does **count as a kill** (`run_kills`): a Bloated and its two halves are three felled, so +1 Valour per 8 felled gives a quarter-Valour more than before - the owner's call.
 - **Capped.** At most `HALF_CAP` **8** live halves on a floor; past it the Bloated simply dies.
-- **Safe.** No burst while it clings to a wall or ceiling, on the steps, or as the tutorial's scripted one. On a balcony the halves are born on the balcony (`ENEMY_PLANE.place`); dead mid-step, they take the line it was heading for.
+- **Safe.** No burst as the tutorial's scripted one. Dead on a wall or a ceiling (burnt, bled) it comes down first, as a blow has always brought it down, and bursts on the floor (round 59). On a balcony the halves are born on the balcony (`ENEMY_PLANE.place`); dead mid-step, body and halves take the nearer line (`EnemyPlane.lay_down`).
 - **Fire needs no special case.** A half born into flames catches, is passable while alight, and dies at its first burn tick (1 HP); a burning half still bites double.
 - Every number is a named constant at the top of `enemy_zombie_crawler_half.gd` (`HALF_*`, `EMERGE_*`), plus `HALF_COUNT` / `HALF_CAP` in the Bloated's script.
 

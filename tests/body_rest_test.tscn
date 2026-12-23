@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/body_rest_test.gd" id="1_sb"]
+
+[node name="BodyRestTest" type="Node"]
+script = ExtResource("1_sb")
