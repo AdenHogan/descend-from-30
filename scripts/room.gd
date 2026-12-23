@@ -3260,6 +3260,11 @@ func _input(event: InputEvent) -> void:
 		var mouse_world = _get_mouse_world_pos()
 		var player = get_tree().get_first_node_in_group("player")
 		var clicked_index = _get_clicked_interactable(nearby, mouse_world) if not nearby.is_empty() else -1
+		if clicked_index >= 0 and InteractArbiter.click_waits(self):
+			if player != null and InteractArbiter.player_hidden(self):
+				player.set_move_target(nearby[clicked_index].global_position.x, nearby[clicked_index])      # out of the hiding place first, then the search: never from in there
+				get_viewport().set_input_as_handled()
+			return
 		if clicked_index >= 0:
 			selected_index = clicked_index
 			if player != null:

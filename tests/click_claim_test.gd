@@ -31,6 +31,8 @@ func _ready() -> void:
 	await _test_full_pack_pile()
 	await _test_other_pickups_claim_click()
 	await _test_drop_never_under_the_hud()
+	await _test_a_click_from_hiding_only_brings_them_out()
+	await _test_a_search_never_starts_from_hiding()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -52,10 +54,16 @@ func _corridor() -> Node:
 
 
 ## Click at a WORLD point, as the camera sees it.
-func _click_world(p: Node, world: Vector2) -> void:
+func _click_world(p: Node, world: Vector2, tell_pointer: bool = false) -> void:
 	var cam: Camera2D = p.get_node("Camera2D")
 	var vp: Viewport = get_viewport()
 	var screen: Vector2 = (world - cam.get_screen_center_position()) * cam.zoom + vp.get_visible_rect().size / 2.0
+	if tell_pointer:                                 # a flat, and click-to-move, read the pointer's own place and not the click's: headless has no pointer, so Input is told where it is
+		var mv := InputEventMouseMotion.new()
+		mv.position = vp.get_final_transform() * screen
+		mv.global_position = mv.position
+		Input.parse_input_event(mv)
+		Input.flush_buffered_events()
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
@@ -266,6 +274,7 @@ func _test_other_pickups_claim_click() -> void:
 		var at: int = src.find("func _input(")
 		var body: String = src.substr(at, 1600) if at >= 0 else ""
 		check(at >= 0 and body.contains("set_input_as_handled()"), "%s claims the click it acts on" % f.get_file())
+		check(at >= 0 and body.contains("InteractArbiter.click_waits(self)"), "...and asks first whether the player is hidden or down (%s)" % f.get_file())
 
 
 ## OWNER ROUND 45: a drop at the far-left wall lay UNDER the portrait. The portrait hid it, and a click there was swallowed by the drop (with a
@@ -336,3 +345,133 @@ func _test_drop_never_under_the_hud() -> void:
 	WorldState.inventory.clear()
 	bf.free()
 	await get_tree().process_frame
+
+
+func _hide_here(p: Node, world: Node) -> Node2D:
+	var nook := Node2D.new()                         # stands for a hiding place: enter_hide takes anything with a place in the world
+	world.add_child(nook)
+	nook.global_position = p.global_position
+	check(p.enter_hide(nook), "(setup) hidden")
+	for i in range(30):
+		await get_tree().physics_frame
+	return nook
+
+
+## Round 59 (read out of the code while fixing what the random keys found). A press of [interact] has always asked whether the player is hidden; a CLICK never did, and acted from in there with the player still unseen.
+func _test_a_click_from_hiding_only_brings_them_out() -> void:
+	print("[hidden, or down on the floor: a click takes nothing, and W takes no stairs]")
+	var bf = await _corridor()
+	var p = bf.get_node("Player")
+	WorldState.inventory.clear()
+	WorldState.is_scavenge_mode = true
+	p.global_position = Vector2(640, 386)
+	var nook = await _hide_here(p, bf)
+	var drop = load("res://scenes/world_drop.tscn").instantiate()
+	drop.item_id = "005"
+	drop.global_position = Vector2(655, 412)
+	bf.add_child(drop)
+	for i in range(4):
+		await get_tree().physics_frame
+	check(drop.player_nearby and p.hide_spot == nook, "(setup) a drop in reach of the hiding place")
+	await _click_world(p, drop.global_position, true)
+	check(WorldState.inventory.is_empty() and not drop.is_queued_for_deletion(), "a click on it takes nothing")
+	for i in range(30):
+		await get_tree().physics_frame
+	check(p.hide_spot == null and p.conceal == Stealth.NONE, "...it brings them out")
+	await _click_world(p, drop.global_position, true)
+	check(WorldState.inventory.size() == 1, "...and the next one takes it")
+	# collapsed on the floor, out of breath: the key does nothing, and nor does a click
+	drop = load("res://scenes/world_drop.tscn").instantiate()
+	drop.item_id = "005"
+	drop.global_position = p.global_position + Vector2(12, 26)
+	bf.add_child(drop)
+	for i in range(4):
+		await get_tree().physics_frame
+	p.is_exhausted = true
+	await _click_world(p, drop.global_position, true)
+	check(drop.player_nearby and not drop.is_queued_for_deletion() and WorldState.inventory.size() == 1, "collapsed beside a drop, a click takes nothing")
+	p.is_exhausted = false
+	drop.free()
+	# W beside the stairs
+	var st: Node = null
+	for n in bf.get_children():
+		if n.has_method("_use_stairs") and n.get("direction") == "down" and n.process_mode != Node.PROCESS_MODE_DISABLED:
+			st = n
+	p._clear_move_target()
+	p.global_position.x = float(st.auto_target_x())
+	for i in range(6):
+		await get_tree().physics_frame
+	nook = await _hide_here(p, bf)
+	check(st.player_nearby, "(setup) hidden on the steps")
+	var from: int = WorldState.current_floor
+	Input.action_press("move_up")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Input.action_release("move_up")
+	for i in range(6):
+		await get_tree().process_frame
+	check(p.hide_spot == nook and WorldState.current_floor == from and not StairPan.panning and not Transition.busy, "hidden beside the stairs, W does nothing (floor %d, was %d)" % [WorldState.current_floor, from])
+	await _click_world(p, st.global_position, true)
+	for i in range(6):
+		await get_tree().process_frame
+	check(p.hide_spot == null and WorldState.current_floor == from and not StairPan.panning and not Transition.busy, "...and a click on them only brings the player out (floor %d, was %d)" % [WorldState.current_floor, from])
+	WorldState.inventory.clear()
+	bf.free()
+	await get_tree().process_frame
+
+
+## The one that mattered: a loveseat's search point lies a pixel from the hiding place behind it. One click on it searched the cushions with the player still unseen.
+func _test_a_search_never_starts_from_hiding() -> void:
+	print("[hidden, a click on a search point comes out first, then searches]")
+	for set_back in [false, true]:
+		var room = null
+		var node = null
+		for apt in ["2301", "2302", "2303", "2201", "2202", "2203"]:
+			WorldState.new_game()
+			WorldState.master_seed = 4242
+			WorldState.is_first_run = false
+			WorldState.tutorial_completed = true
+			WorldState.current_run = 1
+			WorldState.current_apartment_id = apt
+			WorldState.current_floor = int(apt.substr(0, 2))
+			WorldState.is_scavenge_mode = true
+			room = load("res://scenes/room.tscn").instantiate()
+			add_child(room)
+			for i in range(10):
+				await get_tree().physics_frame
+			for z in get_tree().get_nodes_in_group("zombie"):
+				if room.is_ancestor_of(z):
+					z.free()
+			for a in room.interactables:
+				if is_instance_valid(a) and a.visible and not a.has_meta("ruin_scrap") and (a.get("back_spot") != null) == set_back and a.global_position.x > 200.0 and a.global_position.x < 700.0:
+					node = a
+					break
+			if node != null:
+				break
+			room.free()
+			await get_tree().process_frame
+		check(node != null, "(setup) a flat with a search point %s" % ("set back on the furniture" if set_back else "on the floor's edge"))
+		if node == null:
+			continue
+		var p = room.get_node("Player")
+		p.global_position.x = node.global_position.x - 3.0
+		p.animated_sprite.flip_h = false
+		var lane: float = p.global_position.y
+		var nook = await _hide_here(p, room)
+		check(p.hide_spot == nook and not WorldState.loot_open, "(setup) hidden 3 px from it")
+		await _click_world(p, node.global_position, true)
+		var searched_unseen: bool = WorldState.loot_open and p.hide_spot != null
+		for i in range(90):
+			if WorldState.loot_open:
+				break
+			searched_unseen = searched_unseen or (WorldState.loot_open and p.hide_spot != null)
+			await get_tree().physics_frame
+		check(not searched_unseen, "the search never opens on a hidden player")
+		check(WorldState.loot_open and p.hide_spot == null and p.conceal == Stealth.NONE, "the click brings them out and then searches it (open %s, hidden %s)" % [str(WorldState.loot_open), str(p.hide_spot != null)])
+		check(absf(p.global_position.y - (lane - (float(node.back_spot.rise) if set_back else 0.0))) < 1.0, "...standing where it is searched from (%.1f px up)" % (lane - p.global_position.y))
+		get_tree().call_group("loot_ui", "leave")
+		for i in range(4):
+			await get_tree().process_frame
+		WorldState.loot_open = false
+		room.free()
+		await get_tree().process_frame

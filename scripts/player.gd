@@ -446,7 +446,8 @@ func _physics_process(delta: float) -> void:
 	elif has_move_target:
 		var dx = move_target_x - global_position.x
 		if abs(dx) <= 8.0:
-			_arrive_at_move_target()
+			if hide_spot == null:                 # (hidden, a click on something right beside us brings us out first - the hiding's own block, below - and THEN we have arrived)
+				_arrive_at_move_target()
 		else:
 			direction = signf(dx)
 	# Stepped up at set-back furniture (the BACK plane): not a walking plane — no left/right up here.

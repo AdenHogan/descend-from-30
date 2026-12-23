@@ -208,9 +208,11 @@ func _process(_delta: float) -> void:
 	if touch_auto:
 		_tick_auto(_delta)
 	_update_hint(_delta)
+	# (hidden beside the steps, W does nothing: it is one of the walking keys, and none of them moves a hidden player - docs/STEALTH_SPACES.md)
+	var w_pressed: bool = Input.is_action_just_pressed("move_up") and not TutorialManager.interact_guarded() and not InteractArbiter.player_hidden(self)
 	# W at the BANISTER vaults it (round 31e). Standing between the two zones, the nearer one wins, so one press never
 	# takes the stairs AND jumps.
-	if player_on_banister and Input.is_action_just_pressed("move_up") and not TutorialManager.interact_guarded():
+	if player_on_banister and w_pressed:
 		var pb = get_tree().get_first_node_in_group("player")
 		if pb != null and prefers_banister(pb.global_position.x):
 			vault_banister()
@@ -227,7 +229,7 @@ func _process(_delta: float) -> void:
 			return
 	# W (move_up) takes the stairs — same key as stepping up into a balcony, so
 	# "up" is the one verb for every vertical transition. (E still opens doors.)
-	if player_nearby and Input.is_action_just_pressed("move_up") and not TutorialManager.interact_guarded():
+	if player_nearby and w_pressed:
 		var ps = get_tree().get_first_node_in_group("player")
 		if ps != null and player_on_banister and prefers_banister(ps.global_position.x):
 			return   # nearer the banister — that W was the vault's
@@ -247,7 +249,7 @@ func _on_click(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
 	# Area2D pick path. Kept, but NOT relied on — see _unhandled_input below.
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	if not player_nearby:
+	if not player_nearby or InteractArbiter.click_waits(self):
 		return
 	get_viewport().set_input_as_handled()
 	_use_stairs()
@@ -259,7 +261,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# nothing else having eaten the click first, and it had stopped firing here
 	# while E still worked. A plain distance test against the click's world
 	# position is immune to all of that.
-	if not player_nearby:
+	if not player_nearby or InteractArbiter.click_waits(self):
 		return
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return

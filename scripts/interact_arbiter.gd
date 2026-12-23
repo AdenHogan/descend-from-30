@@ -62,7 +62,7 @@ static func answers(me: Node, assume_ready: bool = false) -> bool:
 		return false
 	if WorldState.loot_open:
 		return false                     # the loot panel is modal: its own [interact] takes the item, and nothing behind it answers too
-	if _player_hidden(me):
+	if player_hidden(me):
 		return false                     # a hidden player's [interact] brings them OUT (player.gd); it must not also open the door beside the wardrobe
 	if _player_down(me):
 		return false                     # out of breath, on the floor (player.is_exhausted, docs/STAMINA.md): nothing answers a press until they are up
@@ -108,7 +108,14 @@ static func _player_down(me: Node) -> bool:
 	return pl != null and (pl.get("is_exhausted") == true or pl.get("is_dead") == true or pl.get("escaping") == true)      # (the dead used to open doors in the death beat, and the freed player took the game over with them)
 
 
-static func _player_hidden(me: Node) -> bool:
+## What a press of the key asks, for the things that also answer a CLICK (round 59: the clicks never asked. Behind a loveseat, whose search point is a pixel from the hiding place, one click went through its cushions
+## with the player still unseen; and one collapsed on the floor could take what lay beside them). True = the thing does not act and does not claim it: the click falls through to the player's own click-to-move,
+## which brings a hidden player OUT and walks them there.
+static func click_waits(me: Node) -> bool:
+	return WorldState.loot_open or player_hidden(me) or _player_down(me)
+
+
+static func player_hidden(me: Node) -> bool:
 	var tree: SceneTree = me.get_tree()
 	if tree == null:
 		return false

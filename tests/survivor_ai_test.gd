@@ -104,7 +104,7 @@ func _test_weapon_in_hand() -> void:
 func _why_no_talk(d, p) -> String:
 	var b: Node = InteractArbiter._better_than(d)
 	return "%s; seed %d floor %d, player x %.0f, survivor x %.0f, ready %s, loot open %s, down %s, hidden %s, nearer: %s" % [d.behaviour, WorldState.master_seed, WorldState.current_floor, p.global_position.x,
-		d.global_position.x, d.interact_ready(), WorldState.loot_open, InteractArbiter._player_down(d), InteractArbiter._player_hidden(d), "%s @%.0f" % [b.get_script().resource_path.get_file(), b.global_position.x] if b != null else "nothing"]
+		d.global_position.x, d.interact_ready(), WorldState.loot_open, InteractArbiter._player_down(d), InteractArbiter.player_hidden(d), "%s @%.0f" % [b.get_script().resource_path.get_file(), b.global_position.x] if b != null else "nothing"]
 
 
 func _corridor(floor_num: int = 12) -> Node:

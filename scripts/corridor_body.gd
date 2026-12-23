@@ -68,7 +68,7 @@ func interact_rank() -> int:
 
 func _input(event: InputEvent) -> void:
 	if player_nearby and event is InputEventMouseButton and event.pressed \
-			and event.button_index == MOUSE_BUTTON_LEFT and not HUD.pointer_over_widget(event.position) and _is_mouse_over_body():
+			and event.button_index == MOUSE_BUTTON_LEFT and not HUD.pointer_over_widget(event.position) and _is_mouse_over_body() and not InteractArbiter.click_waits(self):
 		var vp := get_viewport()
 		search()
 		vp.set_input_as_handled()          # the click was the body's — no door / stairwell behind it acts too

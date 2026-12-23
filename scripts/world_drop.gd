@@ -223,8 +223,8 @@ func _input(event: InputEvent) -> void:
 	if not player_nearby:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if HUD.pointer_over_widget(event.position):
-			return                              # that click is the HUD's (the portrait, the pack button): never a pickup's
+		if HUD.pointer_over_widget(event.position) or InteractArbiter.click_waits(self):
+			return                              # that click is the HUD's (the portrait, the pack button): never a pickup's (nor one made hidden, or collapsed on the floor)
 		if _is_mouse_over_orb(event.position):
 			if focus_drop(get_tree(), event.position) != self:
 				return                          # a click is ONE pickup's: the nearest to the pointer, not every drop within 40 px of it
