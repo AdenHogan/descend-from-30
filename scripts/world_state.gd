@@ -1635,6 +1635,44 @@ func ammo_pack_room(item_id: String) -> int:
 	return maxi(capacity, 0)
 
 
+## Would a pickup go in RIGHT NOW? Read-only, and the same answer `_add_to_inventory` / `add_key_to_inventory` / `add_instance_to_inventory` / `take_found_ammo` would give (tests/click_claim_test holds it to them, item by item).
+## Used where several pickups lie together: the one that can be taken answers before one that would only say "Inventory full." (round 59).
+func has_room_for(item_id: String, amount: int = 0, target_apartment: String = "", instance_data: Dictionary = {}) -> bool:
+	var slot_free: bool = inventory.size() < get_inventory_slots()
+	if target_apartment != "":
+		for held in inventory:
+			if held.target_apartment == target_apartment:
+				return true
+		return slot_free
+	if slot_free:
+		return true                                  # (bullets too: what does not all fit goes into a gun or stays, but some of it is taken)
+	if not instance_data.is_empty():
+		var inst = instance_from_dict(instance_data)
+		for held in inventory:
+			if medical_stacks(held, inst) or _plain_stack_joins(held, inst):
+				return true
+		return false
+	var data: Dictionary = ItemData.get_item(item_id)
+	if item_id == "031" and not wallet_unlocked:
+		return true
+	if data.get("is_scrap", false):
+		return true
+	if item_id == "031" or data.get("is_money", false):
+		if wallet_unlocked:
+			return true
+		return inventory.any(func(held): return held.item_id == "033")
+	if data.get("is_ammo", false):
+		return ammo_pack_room(item_id) > 0 or not guns_with_room().is_empty()
+	var cap := 0
+	if data.get("is_throwable", false):
+		cap = throwable_cap(item_id)
+	elif data.get("is_fuse", false):
+		cap = MAX_FUSE_PER_SLOT
+	elif data.get("is_medical", false):
+		return inventory.any(func(held): return held.item_id == item_id and held.count < MAX_MEDICAL_PER_SLOT and held.heal_scale >= 0.999)
+	return inventory.any(func(held): return held.item_id == item_id and held.count < cap)
+
+
 func _add_to_inventory(item_id: String, amount: int = 0) -> bool:
 	# Bank Notes stack: all money shares ONE slot ("Bank Notes xN"). An existing
 	# stack absorbs pickups without consuming a slot. `amount` <= 0 rolls a small

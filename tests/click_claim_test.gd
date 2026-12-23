@@ -28,6 +28,7 @@ func _ready() -> void:
 	await _test_drop_claims_click()
 	await _test_drop_yields_to_a_node()
 	await _test_one_pickup_at_a_time()
+	await _test_full_pack_pile()
 	await _test_other_pickups_claim_click()
 	await _test_drop_never_under_the_hud()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
@@ -184,6 +185,73 @@ func _test_one_pickup_at_a_time() -> void:
 	WorldState.inventory.clear()
 	bf.free()
 	await get_tree().process_frame
+
+
+## Round 59: a pile under a FULL pack. What the pack can take answers before what it cannot; and `has_room_for` says exactly what the real pickup does, for every item in the game.
+func _test_full_pack_pile() -> void:
+	print("[a full pack: the pickup that fits answers first, and has_room_for tells the truth]")
+	var bf = await _corridor()
+	var p = bf.get_node("Player")
+	p.global_position = Vector2(500, 386)
+	var had_wallet: bool = WorldState.wallet_unlocked
+	WorldState.wallet_unlocked = true
+	WorldState.inventory.clear()
+	while WorldState.inventory.size() < WorldState.get_inventory_slots():
+		var it := ItemInstance.new()
+		it.setup("002")
+		WorldState.inventory.append(it)
+	var made: Array = []
+	for spec in [["002", 503.0], ["033", 512.0]]:                      # a second hammer nearer than the notes
+		var d = load("res://scenes/world_drop.tscn").instantiate()
+		d.item_id = spec[0]
+		d.amount = 9
+		d.set("_hud_checked", true)
+		d.global_position = Vector2(float(spec[1]), 412.0)
+		bf.add_child(d)
+		made.append(d)
+	for i in range(6):
+		await get_tree().physics_frame
+	await get_tree().process_frame
+	check(made[0].player_nearby and made[1].player_nearby, "(setup) both lie in reach")
+	check(world_drop_focus() == made[1], "the notes answer, though the hammer lies nearer")
+	var cash: int = WorldState.wallet_balance
+	made[1]._try_pickup()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(WorldState.wallet_balance == cash + 9, "...and are taken (%d -> %d)" % [cash, WorldState.wallet_balance])
+	check(world_drop_focus() == made[0], "...then the hammer has the focus again (it says the pack is full)")
+	WorldState.inventory.pop_back()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(world_drop_focus() == made[0] and made[0].fits_now(), "...and with a slot free it fits")
+	bf.free()
+	await get_tree().process_frame
+	# the truth of has_room_for: against the real thing, for every item and several packs
+	var wrong: Array = []
+	var asked := 0
+	for wallet in [true, false]:
+		for filler in ["002", "033", "007", "022", "012", "005", "036"]:
+			for full in [true, false]:
+				for id in ItemData.items.keys():
+					WorldState.wallet_unlocked = wallet
+					WorldState.inventory.clear()
+					var n: int = WorldState.get_inventory_slots() if full else 1
+					for i in range(n):
+						var held := ItemInstance.new()
+						held.setup(filler if i == 0 else "002")
+						WorldState.inventory.append(held)
+					var said: bool = WorldState.has_room_for(str(id), 1)
+					var did: bool
+					if ItemData.get_item(str(id)).get("is_ammo", false):
+						did = int(WorldState.take_found_ammo(str(id), 1)["left"]) == 0
+					else:
+						did = WorldState.add_to_inventory(str(id), 1)
+					asked += 1
+					if said != did:
+						wrong.append("%s over %s (%s, wallet %s): said %s, did %s" % [str(id), filler, "full" if full else "room", str(wallet), str(said), str(did)])
+	check(asked > 500 and wrong.is_empty(), "has_room_for agrees with the pickup itself (%d asked, %d wrong%s)" % [asked, wrong.size(), "" if wrong.is_empty() else ": " + str(wrong.slice(0, 4))])
+	WorldState.inventory.clear()
+	WorldState.wallet_unlocked = had_wallet
 
 
 func world_drop_focus():
