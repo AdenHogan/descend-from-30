@@ -10,9 +10,9 @@ extends Control
 # where intro_overlay carries on with the time card ("MORNING / Joe / …") and the cold open. intro_overlay owns this node on a run's
 # start (stage "exterior"); `opening_sequence.gd` owns it for a LOAD. Either drives `tick(delta)` and reads `done`.
 #
-# THREE LOOKS, one building: run 1 MORNING (the sun low, a clear sky, a few smoke columns), run 2 AFTERNOON (a violet-orange dusk, lamps
-# on, more broken glass, a wrecked street with fires, fires up in the city), run 3 NIGHT (stars and a moon, rain and lightning, the
-# city burning, a breach in the wall, boards and bodies at the door). The art is drawn by tools/art/opening.py (assets/opening/,
+# THREE LOOKS, one building: run 1 MORNING (an ordinary spring morning, the front doors whole and lit), run 2 AFTERNOON (a smoke-dimmed day,
+# lamps on, broken glass, the doors stopped up from inside, a person running for them, fires up in the city), run 3 NIGHT (rain and lightning,
+# the city burning, a breach in the wall, one lamp left alight over the bodies in the garden). The art is drawn by tools/art/opening.py (assets/opening/,
 # `<layer>_<run>.png`, native 288x162 shown at 4x = the screen) as parallax layers: sky 0.30 / far city 0.50 / mid city 0.75 / the
 # building + street 1.0 / foreground wires 1.30, plus a cloud atlas the game drifts; `opening_meta_<run>.json` lists everything in each
 # layer's own pixel coordinates.
@@ -1390,7 +1390,8 @@ class _SkyBolts:
 # (tools/art/opening.py `RUNNERS` / `plan_lane` — the art tool checks that nothing standing nearer ever covers it). It is drawn from HAND-DRAWN
 # sprites (assets/opening/figures.png, tools/art/opening_figures.py) in one of THREE sizes picked by the ground row it stands on — never a
 # drawing rescaled to a fractional size (owner round 49c: "he gets weirdly smaller… strange body pixel proportions") — and goes a little slower
-# the deeper it is. The person reaches the barricaded door and stands there hammering on it. The CAT is different (owner 2026-11-11): it trots in
+# the deeper it is. The person has TWO VIEWS (round 59): side on while crossing the lawn, from behind once the way goes more into the picture than
+# across it; they reach the barricaded doors and hammer on them, looking back over a shoulder now and then. The CAT is different (owner 2026-11-11): it trots in
 # side on across the front of the garden, sits down on the path and looks up when the crows go; it is one size and never leaves.
 # A pure function of the opening's clock.
 class _FigureArt:
@@ -1409,9 +1410,14 @@ class _FigureArt:
 class _Runner:
 	extends Node2D
 
-	const RUN_FRAMES := ["a", "p1", "b", "p2"]     # a person's run: contact, passing, contact (other leg), passing
-	const RUN_HZ := 9.0                 # run frames a second (a stride is two contacts)
-	const TROT_HZ := 8.0                # a cat's trot frames a second (the same four-frame cycle: contact, passing, contact, passing)
+	const TROT_FRAMES := ["a", "p1", "b", "p2"]    # a cat's trot: contact, passing, contact (other pair), passing
+	const TROT_HZ := 8.0                # its frames a second
+	const RUN_FRAMES := 8               # a person's run: contact, down, pass, push, then the same on the other leg (tools/art/opening_figures.py)
+	const RUN_HZ := 13.0                # its frames a second: a sprint, about three footfalls
+	const DEPTH := 2.2                  # a row of ground is this many times as far as a column (the ground is seen from low down)
+	const HAMMER_HZ := 5.0              # blows on the door a second
+	const LOOK_EVERY := 1.7             # ...and it looks back over its shoulder: every so many seconds, for LOOK_FOR
+	const LOOK_FOR := 0.5
 	var look_from := -1.0                 # the cat looks up from this time on (the crows leaving the wire); < 0 = never
 	var spec: Dictionary = {}
 	var art: _FigureArt = null
@@ -1432,10 +1438,23 @@ class _Runner:
 			var a: Vector2 = _pts[i - 1]
 			var b: Vector2 = _pts[i]
 			var sc := 0.5 * (pace_at(a.y) + pace_at(b.y))
-			_t.append(float(_t[i - 1]) + a.distance_to(b) / maxf(1.0, v0 * sc))
+			var way := a.distance_to(b) if is_cat() else Vector2(b.x - a.x, (b.y - a.y) * DEPTH).length()
+			_t.append(float(_t[i - 1]) + way / maxf(1.0, v0 * sc))
 			_dirs.append(signf(b.x - a.x) if absf(b.x - a.x) > 0.01 else float(_dirs[i - 1]))
 
-	## How fast it goes on ground row `row`, 1.0 at the front edge: a little slower the deeper it is (tools/art/opening.py `runner_pace`).
+	func is_cat() -> bool:
+		return String(spec.get("kind", "")) == "cat"
+
+	## Is the leg it is on now taking it AWAY from us (more into the picture than across it)? Then a person is drawn from behind.
+	func away() -> bool:
+		var lt := local_time()
+		for i in range(1, _t.size()):
+			if lt <= float(_t[i]) or i == _t.size() - 1:
+				var d: Vector2 = _pts[i] - _pts[i - 1]
+				return -d.y * DEPTH > absf(d.x)
+		return false
+
+	## How fast it goes on ground row `row`, 1.0 at the front edge: a little slower the deeper it is.
 	func pace_at(row: float) -> float:
 		return 0.62 + 0.38 * clampf(row / 43.0, 0.0, 1.0)
 
@@ -1483,19 +1502,23 @@ class _Runner:
 	func sprite_name() -> String:
 		var q := pose()
 		var p: Vector2 = q["pos"]
-		var kind := "cat" if String(spec.get("kind", "")) == "cat" else "person"
-		var fr: String
-		if kind == "cat":
+		if is_cat():
 			if bool(q["done"]):                                                          # sitting on the path
 				if look_from >= 0.0 and clock >= look_from:
 					return "cat_L_look"                                                  # the crows have gone up: it watches them
 				return "cat_L_sit_b" if fposmod(clock, 1.1) < 0.22 else "cat_L_sit_a"    # the tail's tip flicks
-			return "cat_L_" + String(RUN_FRAMES[int(floor(clock * TROT_HZ)) % RUN_FRAMES.size()])
-		else:
-			fr = String(RUN_FRAMES[int(floor(clock * RUN_HZ)) % RUN_FRAMES.size()])
-		if kind == "person" and bool(q["done"]) and String(spec.get("end", "")) == "pound":
-			return "person_S_pound_" + ("a" if int(floor(clock * 4.0)) % 2 == 0 else "b")
-		return "%s_%s_%s" % [kind, tier_at(p.y), fr]
+			return "cat_L_" + String(TROT_FRAMES[int(floor(clock * TROT_HZ)) % TROT_FRAMES.size()])
+		if bool(q["done"]) and String(spec.get("end", "")) == "pound":
+			var at := local_time() - total()                                             # hammering on the doors, now and then a look behind
+			if fposmod(at, LOOK_EVERY) > LOOK_EVERY - LOOK_FOR:
+				return "person_S_look"
+			return "person_S_pound_" + ("a" if int(floor(at * HAMMER_HZ)) % 2 == 0 else "b")
+		var fr := int(floor(clock * RUN_HZ)) % RUN_FRAMES
+		var tier := tier_at(p.y)
+		var behind := "person_%s_n%d" % [tier, fr]
+		if away() and art != null and art.rects.has(behind):                              # (there is no back view as big as the front row's)
+			return behind
+		return "person_%s_r%d" % [tier, fr]
 
 	func _draw() -> void:
 		if art == null or not active():
@@ -1506,14 +1529,14 @@ class _Runner:
 		if r.size == Vector2.ZERO:
 			return
 		var f := feet()
-		var dir: float = q["dir"]
-		var alpha := 1.0                                                                # nothing fades: the cat stays where it sat down
-		var pound := name.contains("pound")
-		draw_set_transform(f, 0.0, Vector2(1.0 if pound else dir, 1.0))                 # facing +x, mirrored for a leftward runner; the figure at the door is seen from behind
+		var side_on := is_cat() or name.contains("_r")
+		draw_set_transform(f, 0.0, Vector2(float(q["dir"]) if side_on else 1.0, 1.0))    # the side view faces +x, mirrored for a leftward run; from behind it is never mirrored
 		var half := floorf(r.size.x * 0.5)
-		for i in range(-int(half) - 1, int(r.size.x - half) + 1):                       # a soft shadow on the grass, as wide as the figure
-			draw_rect(Rect2(float(i), 0.0, 1.0, 1.0), Color(0, 0, 0, 0.26 * alpha))
-		draw_texture_rect_region(art.tex, Rect2(-half, -r.size.y, r.size.x, r.size.y), r, Color(1, 1, 1, alpha))
+		var left := -int(half) - 1 if is_cat() else -int(half * 0.7) - 1                  # a soft shadow on the ground: the cat's as long as it is, a person's under the body
+		var right := int(r.size.x - half) if is_cat() else int(half * 0.7) + 1
+		for i in range(left, right + 1):
+			draw_rect(Rect2(float(i), 0.0, 1.0, 1.0), Color(0, 0, 0, 0.26))
+		draw_texture_rect_region(art.tex, Rect2(-half, -r.size.y, r.size.x, r.size.y), r)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

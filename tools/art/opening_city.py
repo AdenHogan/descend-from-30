@@ -196,7 +196,8 @@ def terrace(c, rng, pl, x, ground, n, uw, uh, lit_p):
                     if rng.random() < lit_p:
                         pl.lit.append((wx, wy, 2, 2))
         c.rect(ux + uw // 2 - 1, ground - 4, ux + uw // 2, ground, shade(lo, 0.7))        # a door
-    pl.fire.append((x + n * uw // 2, ground - uh - 6))
+        if i == n // 2:                                                                      # out through ONE house's roof, below its ridge (it was the gap between two gables: a flame in the air)
+            pl.fire.append((ux + uw // 2, top - rh + 5))
 
 
 def church(c, rng, pl, x, ground):
@@ -252,7 +253,7 @@ def gasholder(c, rng, pl, x, ground, w=34):
     c.hline(x + 3, x + w - 4, ground - dh + 1, shade(hi, 0.86))
     for yy in range(ground - dh + 5, ground, 5):
         c.hline(x + 4, x + w - 5, yy, shade(col, 0.80))
-    pl.fire.append((x + w // 2, ground - fh))
+    pl.fire.append((x + w * 2 // 3, ground - dh + 1))          # on the drum's crown (it was the ring beam: a flame on a wire)
 
 
 def stack(c, rng, pl, x, ground, h=72):
@@ -288,6 +289,21 @@ def cooling(c, rng, pl, x, ground, w=22, h=46):
         c.put(xr - 1, y, lo)
     c.hline(x - w // 2 + 1, x + w // 2 - 1, ground - h, shade(hi, 1.08))
     pl.smoke.append((x, ground - h))
+
+
+def fire_seats():
+    """[(building type, seed, (x, y))] — a roof fire with nothing solid under it. Must be empty. Each type is drawn ALONE, so a building behind cannot hide
+    a gap: the six pixels of the flame's foot and the three rows under them have to be the building's own."""
+    bad = []
+    for sd in range(12):
+        for (name, fn, args) in (('slab', slab, (30, 150, 26 + sd % 3 * 6, 70, 'cream', 0.0)), ('tower', tower, (30, 150, 14 + sd % 4 * 4, 60 + sd * 6, 'grey', 0.0)),
+                                 ('terrace', terrace, (20, 150, 3 + sd % 4, 11 + sd % 3, 16, 0.0)), ('gasholder', gasholder, (30, 150)), ('stack', stack, (60, 150))):
+            c, pl = Canvas(160, 160, seed=sd), Plan()
+            fn(c, random.Random(sd), pl, *args)
+            for (x, y) in pl.fire:
+                if not all(c.px[x + dx, y + dy][3] > 200 for dx in range(-3, 3) for dy in range(4)):
+                    bad.append((name, sd, (x, y)))
+    return bad
 
 
 # ---------------------------------------------------------------------------------------------------------------- columns

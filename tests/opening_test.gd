@@ -620,23 +620,54 @@ func _test_runner() -> void:
 		# owner round 49c ("he gets weirdly smaller… strange body pixel proportions"): hand-drawn figures in THREE sizes picked by the ground row — never a
 		# drawing rescaled to a fractional size, never smaller than a person at the building's own plane (10 px)
 		check(rn.art != null and rn.tier_at(3.0) == "S" and rn.tier_at(20.0) == "M" and rn.tier_at(43.0) == "L", "run %d: one of three hand-drawn sizes by the row it stands on (%s / %s / %s)" % [run, rn.tier_at(3.0), rn.tier_at(20.0), rn.tier_at(43.0)])
-		var fig_ok := rn.art != null
+		var missing: Array = []
 		var h_min := 99.0
+		var steady := true                                       # every picture of one run is one size, so the body never jumps from frame to frame
 		if rn.art != null:
 			for k in rn.art.rects:
 				if String(k).begins_with("person_") and not String(k).contains("pound"):
 					h_min = minf(h_min, (rn.art.rects[k] as Rect2).size.y)
-			for t_name in ["L", "M", "S"]:
-				for f_name in ["a", "p1", "b", "p2"] if run == 2 else ["a", "b"]:
-					fig_ok = fig_ok and rn.art.rects.has("%s_%s_%s" % ["person" if run == 2 else "cat", t_name, f_name])
-		check(fig_ok, "run %d: every size has every frame of its run on the sheet" % run)
-		if run == 2:
-			check(h_min >= 10.0, "…and the smallest person is %d px tall (a figure at the building is still a person, not a speck)" % int(h_min))
-		var names_seen := {}
-		for i in range(24):
-			rn.clock = float(rn.spec["start"]) + 0.05 * float(i) + 0.3
-			names_seen[rn.sprite_name()] = true
-		check(names_seen.size() >= 2, "run %d: its gait cycles through frames (%s)" % [run, str(names_seen.keys())])
+			for view in [["L", "r"], ["M", "r"], ["S", "r"], ["M", "n"], ["S", "n"]]:
+				var size0 := Vector2.ZERO
+				for i in range(8):
+					var nm := "person_%s_%s%d" % [view[0], view[1], i]
+					if not rn.art.rects.has(nm):
+						missing.append(nm)
+						continue
+					var sz: Vector2 = (rn.art.rects[nm] as Rect2).size
+					steady = steady and (size0 == Vector2.ZERO or sz == size0)
+					size0 = sz
+			for nm in ["person_S_pound_a", "person_S_pound_b", "person_S_look"]:
+				if not rn.art.rects.has(nm):
+					missing.append(nm)
+		check(missing.is_empty(), "run %d: eight pictures of its run in every size, side on and from behind, and the door (missing: %s)" % [run, str(missing)])
+		check(steady, "run %d: …and every picture of one run is the same size" % run)
+		check(h_min >= 14.0, "…and the smallest person is %d px tall (a figure at the building is still a person, not a speck)" % int(h_min))
+		# round 59: across the lawn it is seen SIDE ON; up the path, running away from us, it is seen from BEHIND (it used to slide sideways at the doors)
+		var side_seen := {}
+		var back_seen := {}
+		var mixed: Array = []
+		var s_t := 0.0
+		while s_t < float(rn.total()):
+			rn.clock = float(rn.spec["start"]) + s_t
+			var sn: String = rn.sprite_name()
+			var leg := 1
+			while leg < rn._t.size() - 1 and s_t > float(rn._t[leg]):
+				leg += 1
+			var way: Vector2 = pts[leg] - pts[leg - 1]
+			var deep := -way.y * 2.2 > absf(way.x)
+			if deep != sn.contains("_n") and not (deep and sn.contains("_L_")):
+				mixed.append("%s at %.2f s" % [sn, s_t])
+			(back_seen if sn.contains("_n") else side_seen)[sn.right(1)] = true
+			s_t += 0.02
+		check(side_seen.size() == 8 and back_seen.size() == 8, "run %d: all eight steps of both views are run through on the way (%d side on, %d from behind)" % [run, side_seen.size(), back_seen.size()])
+		check(mixed.is_empty(), "run %d: the view follows the way it is going %s" % [run, str(mixed.slice(0, 4))])
+		check(float(rn.spec["start"]) + float(rn.total()) < 4.2, "run %d: it is at the doors while they are still in the picture (%.2f s)" % [run, float(rn.spec["start"]) + float(rn.total())])
+		var at_door := {}
+		for i in range(80):
+			rn.clock = float(rn.spec["start"]) + float(rn.total()) + 0.02 + 0.05 * float(i)
+			at_door[rn.sprite_name()] = true
+		check(at_door.size() == 3 and at_door.has("person_S_look"), "run %d: at the doors it hammers with both fists and looks back (%s)" % [run, str(at_door.keys())])
 		# the clock
 		var st: float = float(rn.spec["start"])
 		e.t = st - 0.5
@@ -1159,9 +1190,9 @@ func _test_garden_plan() -> void:
 				bad.append("zone drift " + what)
 		check(plants >= 14 and bad.is_empty(), "run %d: %d trees / shrubs / planters / benches / lamps, every one on the lawn, none on the path or its walls %s" % [run, plants, str(bad)])
 		for t_ in gm["trees"]:
-			var hh := int(float(t_["r"]) * (0.9 if t_["kind"] == "poplar" else 1.4)) + 1
-			check(_zone(path, int(t_["x"]) - hh, int(t_["x"]) + hh, int(t_["y"]) - 482) == "lawn", "run %d: the %s at x %d does not reach the path" % [run, t_["kind"], int(t_["x"])])
-		# the walls are really drawn: stone (grey, low saturation) at the wall's foot on both sides, grass beyond it; the path itself is paving
+			check(int(t_["x1"]) - int(t_["x0"]) >= int(2.0 * float(t_["r"])) and _zone(path, int(t_["x0"]), int(t_["x1"]), int(t_["y"]) - 482) == "lawn",
+				"run %d: the %s at x %d does not reach the path (it spans %d..%d)" % [run, t_["kind"], int(t_["x"]), int(t_["x0"]), int(t_["x1"])])
+		# the walls are really drawn: brick (red, never green) at the wall's foot on both sides, grass beyond it; the path itself is paving
 		var img: Image = (load("%sgarden_%d.png" % [Ext.DIR, run]) as Texture2D).get_image()
 		var cx := int(path["cx"])
 		var yy := 28
@@ -1174,12 +1205,27 @@ func _test_garden_plan() -> void:
 			check(px.a > 0.9 and lawn.a > 0.9 and (px.to_html(false) != lawn.to_html(false)) and (px.to_html(false) != paving.to_html(false)),
 				"run %d: a wall stands between the paving and the lawn on the %s" % [run, nm])
 			if run == 1:
-				check(px.s < 0.30, "run 1: it is stone, not leaf (sat %.2f)" % px.s)
-				check(lawn.g > lawn.r and lawn.g > lawn.b, "run 1: grass beyond it on the %s" % nm)
+				check(px.r > px.g * 1.15, "run 1: it is brick, not leaf (r %.2f g %.2f)" % [px.r, px.g])
+				var green := 0
+				for dx in range(8, 25):                             # a strip of lawn in front of what stands there
+					var gp := img.get_pixel(cx + side * (int(float(path["a"]) + 38 * float(path["b"])) + dx), 482 + 38)
+					green += 1 if gp.g > gp.r and gp.g > gp.b else 0
+				check(green >= 13, "run 1: grass beyond it on the %s (%d of 17)" % [nm, green])
 		var tones := {}
 		for x in range(cx - hw + 6, cx + hw - 5, 2):
 			tones[img.get_pixel(x, 482 + 14).to_html(false)] = true
 		check(tones.size() >= 6, "run %d: the paving has real detail (%d tones across a row of slabs)" % [run, tones.size()])
+		# the two lamps (round 59): out by day, both lit at dusk, one still burning by night - and the lawn beside it is lit by it
+		var lit: Array = gm["lamps"]
+		check(lit.size() == [0, 2, 1][run - 1], "run %d: %d lamps are lit" % [run, lit.size()])
+		if run == 3 and lit.size() == 1:
+			var by := int(lit[0]["foot"]) + 4
+			var lum := [0.0, 0.0]
+			for i in range(2):
+				var lx: int = int(lit[0]["x"]) if i == 0 else 2 * cx - int(lit[0]["x"])
+				for dx in range(-14, 15):
+					lum[i] += img.get_pixel(lx + dx, by).get_luminance() / 29.0
+			check(lum[0] > lum[1] * 1.8, "run 3: the lawn round the lamp that still burns is lit by it (%.3f against %.3f round the smashed one)" % [lum[0], lum[1]])
 
 
 func _test_depth_and_weather() -> void:

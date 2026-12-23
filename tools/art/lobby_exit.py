@@ -30,6 +30,8 @@ sys.path.insert(0, HERE)
 from PIL import Image  # noqa: E402
 from pixlib import Canvas, hexc, mix, shade  # noqa: E402
 import cityscape  # noqa: E402
+import opening_figures  # noqa: E402
+import opening_garden  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 OUT = os.path.join(ROOT, 'assets', 'lobby')
@@ -323,34 +325,150 @@ def frame(run, seed=29):
     return c
 
 
+def garden_view(bw, bh, hz, run, rng):
+    """The building's own front garden, seen from inside the doors: the SAME garden the opening shows from the street (tools/art/opening_garden.py, whose
+    colours it takes), looking the other way - so what stands on its left there is on the right here. The stone path runs away between its two brick walls
+    to the gate piers, a lamp stands by each, a flowering cherry leans in on either side. By dusk the lamps are lit; by night one of them, the right-hand
+    cherry is burnt, and people lie on the path."""
+    G = opening_garden
+    c = Canvas(bw, bh, seed=5)
+    cx = bw // 2
+    n = float(bh - hz)
+
+    def t_of(y):
+        return (y - hz + 1) / n
+
+    def half(t):
+        return 2.6 + 15.5 * t
+
+    def y_of(t):
+        return int(round(hz - 1 + t * n))
+    for y in range(hz, bh):
+        t = t_of(y)
+        h = half(t)
+        z = 9.0 / (t + 0.16)                                              # how far away this row is: courses of flags crowd together toward the gate
+        course = int(z)
+        edge = int(9.0 / (t + 1.0 / n + 0.16)) != course
+        for x in range(bw):
+            u = (x - cx) / h
+            if abs(u) <= 1.0:
+                k = u * 2.2 + (0.5 if course % 2 else 0.0)
+                col = G.FLAG[int(G.jig(math.floor(k), course, 7) * 5.99)]
+                if t < 0.44:                                               # far off the flags are thinner than a pixel: their tone, a fine line here and there
+                    col = mix(mix(col, G.FLAG[0], 0.55), G.JOINT, 0.42 if y % 2 else 0.12)
+                elif edge or (k - math.floor(k)) * h / 2.2 < 0.9:
+                    col = G.JOINT
+            else:
+                stripe = int(math.floor((abs(u) - 1.0) / 0.62)) % 2
+                col = G.GRASS[4 if stripe == 0 else 3]
+                if G.jig(x, y, 9) > 0.80:
+                    col = G.GRASS[5 if stripe == 0 else 2]
+            c.put(x, y, col)
+    for x in range(bw):                                                    # the hedge on the street side, a gap in it for the gate
+        if abs(x - cx) > 3:
+            for q in range(4):
+                c.put(x, hz - 2 + q, G.BOX[(4, 3, 2, 1)[q]] if G.jig(x // 2, q, 13) < 0.8 else G.BOX[2])
+
+    def crown(x, y, rx, ry, tones, sd):
+        G.foliage(c, [G.Mass(x + rx * 0.45, y + ry * 0.2, rx * 0.62, ry * 0.7, sd), G.Mass(x - rx * 0.45, y + ry * 0.1, rx * 0.62, ry * 0.7, sd + 2), G.Mass(x, y - ry * 0.25, rx * 0.75, ry * 0.75, sd + 4)],
+                  tones, rng, (x, y, rx, ry), leaves=G.SMALL_LEAVES, dense=0.5)
+    # far off, by the hedge: the birches on the left, the big oak on the right
+    c.vline(5, hz - 6, hz + 2, G.BIRCH_BARK[3])
+    c.vline(9, hz - 7, hz + 1, G.BIRCH_BARK[4])
+    crown(7, hz - 10, 7, 7, G.BIRCH, 1.0)
+    c.rect(41, hz - 6, 42, hz + 2, G.BARK[2])
+    crown(42, hz - 11, 9, 8, G.OAK, 2.0)
+    # the walls, from the gate to near the doors: brick on the path's side, stone on top
+    for side in (-1, 1):
+        for d in range(int(half(0.20)) + 1, int(half(0.86)) + 2):
+            t = (d - 1 - 2.6) / 15.5
+            foot, h = y_of(t), 1.6 + 5.2 * t
+            x = cx + side * d
+            for y in range(int(round(foot - h)), foot + 1):
+                col = G.BRICK[2 if (foot - y) % 2 else 3] if side < 0 else G.BRICK[1 if (foot - y) % 2 else 2]
+                c.put(x, y, col)
+            top = int(round(foot - h)) - 1
+            for q in range(1 + int(2.0 * t + 0.6)):
+                c.put(x + side * q, top, G.COPE[3 if side < 0 else 4])
+        gx, gy = cx + side * int(half(0.20) + 2), y_of(0.20)
+        c.rect(gx - 1, gy - 6, gx + 1, gy, G.BRICK[2])
+        c.vline(gx + (1 if side > 0 else 1), gy - 6, gy, G.BRICK[1])
+        c.hline(gx - 1, gx + 1, gy - 7, G.COPE[4])
+        c.put(gx, gy - 8, G.COPE[3])
+    lamps = []
+    for side in (-1, 1):                                                   # the lamps
+        lx, ly = cx + side * 14, y_of(0.30)
+        c.vline(lx, ly - 13, ly, G.IRON[1])
+        c.hline(lx - 1, lx + 1, ly, G.IRON[2])
+        lit = run == 2 or (run == 3 and side > 0)
+        c.rect(lx - 1, ly - 17, lx + 1, ly - 14, G.IRON[1])
+        c.vline(lx, ly - 16, ly - 14, hexc('fff3c4') if lit else hexc('9fb4bb') if run < 3 else G.IRON[3])
+        c.hline(lx - 2, lx + 2, ly - 18, G.IRON[2])
+        if lit:
+            lamps.append((lx, ly - 15, ly))
+    # near at hand: a cherry on each side, leaning into the view
+    for side in (-1, 1):
+        x, y = cx + side * 22, y_of(0.62)
+        burnt = run == 3 and side > 0
+        bark = G.CHAR if burnt else G.CHERRY_BARK
+        G.limb(c, x, y, x - side * 1, y - 9, 2.6, 2.0, bark)
+        for (ex, ey) in ((-side * 7, -19), (-side * 3, -22), (side * 3, -20)):
+            G.limb(c, x - side, y - 9, x + ex, y + ey, 1.6, 1.0, bark)
+        if burnt:
+            for (ex, ey) in ((-side * 10, -23), (-side * 5, -27), (side * 1, -28)):
+                G.limb(c, x - side * 4, y - 17, x + ex, y + ey, 1.0, 1.0, bark)
+        else:
+            crown(x + side * 1, y - 22, 13, 9, G.CHERRY, 3.0 + side)
+            crown(x - side * 6, y - 17, 6, 4, G.CHERRY, 6.0 + side)
+            for k in range(9):                                              # petals under it
+                px_, py_ = x - side * rng.randrange(-3, 9), y + rng.randrange(-2, 5)
+                if 0 <= px_ < bw and py_ < bh:
+                    c.put(px_, py_, G.CHERRY[4])
+    if run >= 2:                                                            # those who were running for these doors
+        for (x, t, w, who) in (((19, 0.50, 6, 2),) if run == 2 else ((19, 0.50, 6, 2), (28, 0.36, 4, 1), (24, 0.78, 8, 4), (31, 0.70, 6, 0))):
+            y = y_of(t)
+            coat, leg, hair, skin = opening_figures.CLOTHES[who]
+            c.hline(x - w // 2 - 1, x + w // 2 + 1, y + 1, G.BLOOD[2])
+            c.hline(x - w // 2, x + w // 2, y, leg[1])
+            c.hline(x - w // 2 + 1, x + w // 4, y, coat[1])
+            c.hline(x - w // 2 + 1, x + w // 4, y - 1, coat[2])
+            c.put(x - w // 2, y, hair[1])
+            c.put(x - w // 2, y - 1, hair[0])
+    # the time of day, then what the lamps give back
+    mul, add = {1: ((1.0, 1.0, 1.0), (0, 0, 0)), 2: ((0.86, 0.66, 0.60), (26, 6, 8)), 3: ((0.24, 0.26, 0.36), (4, 5, 10))}[run]
+    for y in range(bh):
+        for x in range(bw):
+            r, g, b, a = c.px[x, y]
+            if not a:
+                continue
+            v = 0.0
+            for (lx, ly, foot) in lamps:
+                v = max(v, 1.0 - math.hypot((x - lx) / 15.0, (y - foot) / 6.5), 1.0 - math.hypot((x - lx) / 6.0, (y - ly) / 7.0))
+            v = 0.0 if v <= 0.05 else (0.30 if v < 0.35 else (0.55 if v < 0.65 else 0.85))
+            v *= 0.9 if run == 3 else 0.5
+            if r > 240 and g > 230 and b < 210:
+                v = 1.0                                                     # the lamp's own glass
+            d = (r * mul[0] + add[0], g * mul[1] + add[1], b * mul[2] + add[2])
+            o = (min(255, r * 1.02 + 12), g * 0.84 + 6, b * 0.56)
+            c.px[x, y] = tuple(max(0, min(255, int(d[i] + (o[i] - d[i]) * v))) for i in range(3)) + (a,)
+    return c
+
+
 def view(run, seed=29):
-    """The street seen through the back opening — UNSHADED (the game never darkens it)."""
+    """What is outside, seen through the back opening: the front garden under this run's sky, the city beyond it. UNSHADED (the game never darkens it)."""
     L = LOOKS[run]
     bw, bh = BR - BL + 1, B_BOT - B_TOP + 1
     c = Canvas(bw, bh, seed=seed + run)
     rng = random.Random(seed * 3 + run)
-    cityscape.draw_city(c, (0, 0, bw - 1, bh - 1 - 12), run, rng, layout_seed=7, tall=1.0)
-    # the street: kerb, road, a lamp post, a parked wreck
-    road = {1: hexc('6f7379'), 2: hexc('5a4a52'), 3: hexc('161822')}[run]
-    kerb = {1: hexc('a9a9a0'), 2: hexc('8f7f7b'), 3: hexc('2a2c38')}[run]
-    c.rect(0, bh - 12, bw - 1, bh - 1, road)
-    c.rect(0, bh - 12, bw - 1, bh - 11, kerb)
-    for x in range(0, bw, 9):
-        c.rect(x, bh - 5, x + 4, bh - 5, shade(road, 1.5))
-    # a lamp post and a burnt-out car silhouette
-    post = shade(road, 0.55)
-    c.rect(bw - 12, bh - 40, bw - 11, bh - 12, post)
-    c.rect(bw - 15, bh - 41, bw - 10, bh - 40, post)
-    if run == 3:
-        c.rect(bw - 16, bh - 39, bw - 14, bh - 38, hexc('ffd9a0'))
-    c.rect(6, bh - 18, 27, bh - 13, shade(road, 0.5))
-    c.rect(10, bh - 22, 22, bh - 18, shade(road, 0.5))
-    c.rect(11, bh - 21, 14, bh - 19, shade(L['glare'], 0.55))
+    hz = bh - 24                                                            # the horizon: where the lawn meets the hedge on the street side
+    cityscape.draw_city(c, (0, 0, bw - 1, hz), run, rng, layout_seed=7, tall=0.8)
+    c.img.alpha_composite(garden_view(bw, bh, hz, run, random.Random(seed * 5 + run)).img)
+    c.px = c.img.load()
     # the glare: the light pours in from the top-middle, blowing the scene out toward the centre
     for y in range(bh):
         for x in range(bw):
             d = math.hypot((x - bw * 0.5) / (bw * 0.55), (y - bh * 0.30) / (bh * 0.62))
-            g = max(0.0, 1.0 - d) ** 1.6 * (0.78 if run == 1 else 0.62 if run == 2 else 0.42)
+            g = max(0.0, 1.0 - d) ** 1.6 * (0.62 if run == 1 else 0.50 if run == 2 else 0.30)
             if g > 0.01:
                 px = c.px[x, y]
                 c.px[x, y] = mix(px, L['glare'], g)

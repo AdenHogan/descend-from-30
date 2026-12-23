@@ -4,19 +4,20 @@ clouds in the sky, city scape in the background. Camera pans up the building, th
 run information").
 
 THREE LOOKS (owner round 35b: "three versions for different run times… a player loading a file might be on a run 2 or 3 save…
-that exterior can also be used to show more damage and disaster outside"): run 1 MORNING, run 2 AFTERNOON (the sun low and orange, lamps on, more
-broken windows, a wrecked street, fires in the city), run 3 NIGHT (stars, a moon, a blood-orange horizon, a breach in the wall, the street
-burning). Files are `<layer>_<run>.png` + `opening_meta_<run>.json`. The BURNT FLOORS are NOT baked: the game reads this playthrough's real
+that exterior can also be used to show more damage and disaster outside"): run 1 MORNING (an ordinary spring morning: the front door whole and
+lit), run 2 AFTERNOON (a smoke-dimmed day, the lamps on, more broken windows, the doors stopped up from inside, what people dropped on the path),
+run 3 NIGHT (a charcoal deck lit from below by the fires, rain, a breach in the wall, one lamp left, the garden full of those who ran). Files are `<layer>_<run>.png` + `opening_meta_<run>.json`. The BURNT FLOORS are NOT baked: the game reads this playthrough's real
 fire (`WorldState.fire_intensity`) and lays `burn.png`'s charred windows, soot and animated flames on those floors.
 
 ONE look at a time, drawn at the game's native look (288x162 shown at 4x = the 1152x648 screen) as PARALLAX LAYERS the game slides at
 different rates while the camera climbs the tower from the street to the roof:
 
-    sky.png    p 0.30   dithered dawn gradient + a low sun            (288 x 330)
+    sky.png    p 0.30   the sky and a low sun (opening_sky.py)        (288 x 330)
     clouds.png  --      an atlas of pixel clouds, placed + drifted by the game (opening_meta.json "clouds")
     far.png    p 0.50   pale hazy skyline, a crane, a radio mast      (288 x 230)
     mid.png    p 0.75   darker towers with window grids, rooftop kit  (288 x 300)
-    scene.png  p 1.00   THE BUILDING (30 floors), its entrance, the street, a wrecked car (288 x 526)
+    scene.png  p 1.00   THE BUILDING (30 floors: opening_facade.py), its front doors (opening_front.py)   (288 x 526)
+    garden.png p 1.18   the communal garden in front of it: path, walls, trees, what lies there (opening_garden.py; who moves there: opening_figures.py)
     fore.png   p 1.30   a telegraph pole + wires + crows              (288 x 200)
 
 The building's three sections read like the corridors inside it (owner: sectional identity): floors 21-30 faded hotel stone with a
@@ -46,6 +47,8 @@ import opening_city  # noqa: E402
 import opening_birds  # noqa: E402
 import opening_facade  # noqa: E402
 import opening_figures  # noqa: E402
+import opening_front  # noqa: E402
+import opening_garden  # noqa: E402
 
 RUNS = (1, 2, 3)
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -93,14 +96,6 @@ BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 
 def bayer(x, y):
     return (BAYER[y & 3][x & 3] + 0.5) / 16.0
-
-
-def lerp_stops(stops, t):
-    for i in range(len(stops) - 1):
-        if stops[i][0] <= t <= stops[i + 1][0]:
-            u = (t - stops[i][0]) / max(1e-6, stops[i + 1][0] - stops[i][0])
-            return mix(stops[i][1], stops[i + 1][1], u)
-    return stops[-1][1]
 
 
 # ================================================================================================================ LOOKS
@@ -442,642 +437,32 @@ def draw_roof(c, rng, meta):
     opening_facade.roof(c, meta, PAL['brick'])
 
 
-def draw_entrance(c, rng, meta):
-    """The ground floor (32 rows): stone base, two big windows (one boarded), the doors flung open under a canopy, steps."""
-    y0, y1 = LOBBY_Y, GROUND_Y - 1
-    stone = hexc('8c8f93')
-    c.rect(BX0, y0, BX1, y1, stone)
-    for yy in range(y0, y1 + 1, 4):                                   # ashlar courses
-        c.hline(BX0, BX1, yy, shade(stone, 0.86))
-        off = ((yy - y0) // 4 % 2) * 7
-        for xx in range(BX0 + off, BX1, 14):
-            c.vline(xx, yy, min(yy + 3, y1), shade(stone, 0.9))
-    c.rect(BX0, y0, BX0 + 5, y1, hexc('a2a5a9'))
-    c.rect(BX1 - 5, y0, BX1, y1, hexc('707378'))
-    # shop windows each side: dark, one cracked, one boarded
-    for (wx0, boarded) in ((BX0 + 10, False), (BX1 - 34, True)):
-        c.rect(wx0, y0 + 8, wx0 + 23, y0 + 24, hexc('2c2f3a'))
-        c.rect(wx0 + 1, y0 + 9, wx0 + 22, y0 + 23, mix(hexc('5c6a82'), hexc('1c1f2a'), 0.5))
-        for k in range(5):
-            c.put(wx0 + 3 + k, y0 + 13 - k + 2, hexc('9ab4cc'))
-        c.hline(wx0 - 1, wx0 + 24, y0 + 25, hexc('b9b6a8'))
-        if boarded:
-            for yy in (y0 + 11, y0 + 15, y0 + 19):
-                c.rect(wx0, yy, wx0 + 23, yy + 2, hexc('9a7650'))
-                c.hline(wx0, wx0 + 23, yy + 2, hexc('6e5236'))
-        else:
-            for (x1_, y1_, x2_, y2_) in ((12, 0, 11, 7), (11, 7, 4, 12), (11, 7, 18, 11), (18, 11, 21, 16)):
-                n = max(abs(x2_ - x1_), abs(y2_ - y1_), 1)
-                for i in range(n + 1):
-                    c.put(wx0 + 1 + x1_ + (x2_ - x1_) * i // n, y0 + 9 + y1_ + (y2_ - y1_) * i // n, hexc('dfe9f0'))
-    # the doors: a deep dark entry, both leaves flung open against the jambs
-    cx = (BX0 + BX1) // 2
-    dx0, dx1 = cx - 12, cx + 12
-    c.rect(dx0 - 2, y0 + 4, dx1 + 2, y1, hexc('c9c2ae'))              # surround
-    c.rect(dx0, y0 + 7, dx1, y1, hexc('15131a'))
-    for yy in range(y0 + 7, y1):
-        for xx in range(dx0, dx1 + 1):
-            if (xx + yy) % 7 == 0:
-                c.put(xx, yy, hexc('221f2a'))
-    c.rect(dx0 + 5, y0 + 18, dx1 - 5, y1, hexc('1f1c28'))             # a lit-less lobby, a glimpse of the far wall
-    c.hline(dx0, dx1, y0 + 6, hexc('efe6c8'))
-    for side in (-1, 1):                                              # the leaves, slanting open
-        xx = dx0 if side < 0 else dx1
-        for k in range(18):
-            c.put(xx + side * (1 + k // 6), y0 + 8 + k, hexc('5a6170'))
-            c.put(xx + side * (2 + k // 6), y0 + 8 + k, hexc('3a404c'))
-        c.vline(xx + side * 1, y0 + 8, y0 + 26, hexc('8a93a4'))
-    # the canopy
-    c.rect(dx0 - 12, y0 + 1, dx1 + 12, y0 + 5, hexc('28483c'))
-    for xx in range(dx0 - 12, dx1 + 13, 4):
-        c.vline(xx, y0 + 1, y0 + 5, hexc('e0d6b4'))
-        c.vline(xx + 1, y0 + 1, y0 + 5, hexc('e0d6b4'))
-    c.hline(dx0 - 12, dx1 + 12, y0 + 6, hexc('1a2e26'))
-    c.hline(dx0 - 12, dx1 + 12, y0, hexc('3a6a58'))
-    for xx in range(dx0 - 12, dx1 + 13, 3):                            # the scalloped edge
-        c.put(xx, y0 + 6, hexc('28483c'))
-        c.put(xx + 1, y0 + 7, hexc('28483c')) if (xx // 3) % 2 else None
-    # the steps down to the pavement
-    for k in range(3):
-        yy = y1 - 2 + k
-        c.hline(dx0 - 5 + k, dx1 + 5 - k, yy, hexc('d6d0c0') if k == 0 else hexc('b9b3a4') if k == 1 else hexc('9a9486'))
-    c.hline(dx0 - 5, dx1 + 5, y1 - 2, hexc('efe9d8'))
-
-
-def cast_shadow(c, x, y, w, ry=1.7, a=78, dx=4):
-    """A soft cast shadow lying on the ground at row y, `w` wide, thrown to the right (the sun is low on the left in the
-    morning and at dusk): without one every prop floats on the ground as a flat sticker (owner round 36g: more depth)."""
-    cx = x + w * 0.5 + dx
-    for yy in range(int(y - ry), int(y + ry) + 1):
-        for xx in range(int(cx - w * 0.5 - dx), int(cx + w * 0.5 + 1)):
-            u = (xx - cx) / max(1.0, w * 0.5 + dx)
-            v = (yy - y) / max(0.5, ry)
-            if u * u + v * v <= 1.0:
-                c.put(xx, yy, (0, 0, 0, int(a * (1.0 - 0.45 * (u * u + v * v)))))
-
-
 # ================================================================================================================ THE GARDEN
 # Owner round 36h: "I don't like the bottom of the building. Get rid of the road. An apartment community sort of garden with trees… a small
-# pixel black cat running across the ground. In the afternoon a human running in fear. In the night bodies everywhere and blood on the ground.
-# I'm not very fond of the cars and road, it looks too cold." The ground is lawn, a paved path up to the steps, a planting bed + low hedge
-# along the plinth, and trees; each run's ground tells its own story (morning: calm, a cat; afternoon: dropped things, a body, a fire, a
-# person fleeing; night: the dead and their blood everywhere). The runner is animated by the game (meta['runner']).
-GRASS = [hexc('3f7a34'), hexc('4f8f3e'), hexc('5fa046'), hexc('3a6e30')]
-DRY = [hexc('8a8a46'), hexc('7a7a3c'), hexc('969650')]
-BLOOD = hexc('6a1a1c')
-BLOOD_DK = hexc('3e0d10')
-PATH_C = hexc('cbc4b2')
-PATH_E = hexc('a39c8a')
-PATH_J = hexc('9a937f')
+# pixel black cat running across the ground. In the afternoon a human running in fear. In the night bodies everywhere and blood on the ground."
+# The drawing of it is opening_garden.py (round 59); here are the layer, what crosses it (`RUNNERS`, `THINGS`) and the checks on both.
 CX = (BX0 + BX1) // 2
+opening_garden.bind(globals())
+path_half = opening_garden.path_half
+path_zone = opening_garden.path_zone
 
 
-PATH_A = 16.0                       # half-width of the path at the steps
-PATH_B = 0.82                       # how fast it opens toward the viewer (px per ground row)
-WALL_T = 4                          # a path wall's thickness (px)
-WALL_FROM, WALL_TO = 12, 34         # the walls run from the front of the planting bed to the gate piers (ground rows)
-BED_ROWS = 12                       # the planting bed along the plinth
-
-
-def path_half(yy):
-    """Half-width of the paved path at ground-row offset yy (0 at the steps): it opens out toward the viewer."""
-    return int(PATH_A + yy * PATH_B)
-
-
-def wall_h(yy):
-    """A path wall's height at ground row yy: low, a little taller toward the viewer (perspective)."""
-    return 6 + yy // 4
-
-
-def path_zone(x0, x1, yy):
-    """Where an object spanning x0..x1 at ground row yy stands: 'path' (wholly on the paving), 'lawn' (wholly clear of the path AND the
-    walls that edge it) or None (it would overlap the path's edge or a wall) — the rule that keeps trees, shrubs and benches off the path."""
-    hw = path_half(yy)
-    lo, hi = x0 - CX, x1 - CX
-    if lo >= -(hw - 1) and hi <= hw - 1:
-        return 'path'
-    clear = hw + 2 + (WALL_T + 3 if WALL_FROM - 1 <= yy <= WALL_TO + 2 else 0)
-    if hi <= -clear or lo >= clear:
-        return 'lawn'
-    return None
-
-
-def lawn_tone(rng, x, y, dry):
-    r = rng.random()
-    if dry and r < dry:
-        return rng.choice(DRY)
-    return GRASS[0] if r < 0.28 else (GRASS[1] if r < 0.74 else (GRASS[2] if r < 0.93 else GRASS[3]))
-
-
-SLAB_TONES = [hexc('d3ccba'), hexc('c6bfac'), hexc('bab3a0'), hexc('cfc8b6'), hexc('c1baa7')]
-KERB_A, KERB_B, KERB_GAP = hexc('9b9482'), hexc('aca594'), hexc('6f6959')
-MOSS = hexc('5c8a3e')
-
-
-def slab_bounds():
-    """Ground rows where a course of paving slabs starts: shallow at the steps, deeper toward the viewer (perspective)."""
-    ys, d = [1], 3
-    while ys[-1] < 48:
-        ys.append(ys[-1] + d)
-        if len(ys) % 2 == 0:
-            d += 1
-    return ys
-
-
-def draw_path(c, rng, meta, run):
-    """The paved path (owner round 36j: "give more detail to the path itself. It's looking too basic"): a kerb of setts along each edge, then
-    courses of slabs laid in running bond (each slab its own tone, a lit top edge and a dark joint, the courses deepening toward the viewer),
-    cracks and weeds in the joints, a drain grating, a worn middle, and what the run did to it (leaves, wet puddles at night)."""
-    g0 = GROUND_Y
-    bounds = slab_bounds()
-    nb = len(bounds)
-    wear = (0.0, 0.5, 1.0)[run - 1]
-    for y in range(g0 + 1, SCENE_H):
-        yy = y - g0
-        hw = path_half(yy)
-        k = 0
-        while k + 1 < nb and bounds[k + 1] <= yy:
-            k += 1
-        v = yy - bounds[k]
-        inner = max(4, hw - 4)
-        cellw = max(4.0, 2.0 * inner / 3.0)
-        off = 0.5 if k % 2 else 0.0
-        for x in range(CX - hw, CX + hw + 1):
-            dx = x - CX
-            adx = abs(dx)
-            if adx > hw - 4:                                      # the kerb: little setts end to end
-                seg = (yy // 3) % 2
-                col = KERB_A if seg else KERB_B
-                if yy % 3 == 0:
-                    col = KERB_GAP
-                if adx == hw:
-                    col = shade(KERB_GAP, 0.9)
-                c.put(x, y, mix(col, hexc('857e6c'), rng.random() * 0.15))
-                continue
-            u = dx / float(inner)
-            s = (u + 1.0) * 1.5 + off
-            cell = int(math.floor(s))
-            f = s - cell
-            sr = random.Random(k * 977 + cell * 31 + run * 7)
-            tone = SLAB_TONES[sr.randrange(len(SLAB_TONES))]
-            col = shade(tone, 0.94 + 0.09 * sr.random())
-            if f * cellw < 1.0 or v == 0:                         # the joint
-                col = shade(PATH_J, 0.88)
-            elif v == 1 or f * cellw < 2.0:                       # the lit top / left edge of a slab
-                col = shade(tone, 1.07)
-            elif v >= (bounds[k + 1] - bounds[k] - 1 if k + 1 < nb else 6):
-                col = shade(tone, 0.9)                           # its shaded lower edge
-            c.put(x, y, mix(col, hexc('a69f8c'), rng.random() * 0.12))
-    # a worn, darker line down the middle where everyone walked
-    for yy in range(3, 44):
-        for dx in (-1, 0, 1):
-            if rng.random() < 0.55:
-                c.put(CX + dx + int(2 * math.sin(yy * 0.3)), g0 + yy, (70, 62, 50, 26))
-    # cracks across some slabs, more as the world falls apart
-    cracks = int(3 + 6 * wear)
-    for _ in range(cracks):
-        x = CX + rng.randrange(-28, 29)
-        y = g0 + 6 + rng.randrange(0, 34)
-        for _s in range(rng.randrange(4, 9)):
-            if abs(x - CX) < path_half(y - g0) - 5:
-                c.put(x, y, shade(PATH_J, 0.7))
-            x += rng.choice((-1, 0, 1))
-            y += 1 if rng.random() < 0.7 else 0
-    # weeds and moss pushing up in the joints
-    for _ in range(int(14 + 30 * wear)):
-        yy = rng.randrange(3, 44)
-        x = CX + rng.randrange(-path_half(yy) + 5, path_half(yy) - 4)
-        c.put(x, g0 + yy, MOSS if rng.random() < 0.7 else hexc('86bd58'))
-        if rng.random() < 0.4:
-            c.put(x, g0 + yy - 1, hexc('86bd58'))
-    # a drain grating let into the paving, and the gate's cobbled threshold across the walls' ends
-    gx, gy = CX + 20, g0 + 23
-    c.rect(gx, gy, gx + 7, gy + 2, hexc('3c3e44'))
-    for bx in range(gx + 1, gx + 7, 2):
-        c.vline(bx, gy, gy + 2, hexc('1c1d22'))
-    c.hline(gx, gx + 7, gy, hexc('6a6c72'))
-    for yy in range(WALL_TO, WALL_TO + 3):
-        hw = path_half(yy)
-        for x in range(CX - hw + 4, CX + hw - 3):
-            col = mix(hexc('8f887a'), hexc('6a6458'), 0.5 if ((x // 3 + yy) % 2) else 0.15)
-            c.put(x, g0 + yy, col)
-    # the run's own marks
-    if run <= 2:                                                  # fallen leaves (more in the afternoon)
-        for _ in range(16 if run == 1 else 30):
-            yy = rng.randrange(3, 44)
-            x = CX + rng.randrange(-path_half(yy) + 5, path_half(yy) - 4)
-            c.put(x, g0 + yy, rng.choice((hexc('b8742c'), hexc('d2962c'), hexc('8c5a24'), hexc('a8a03c'))))
-    if run == 3:                                                  # the night's rain: puddles with a sky-grey sheen, and a few ripples
-        for (px_, py_, rx_, ry_) in ((-22, 14, 6, 1.4), (14, 20, 8, 1.6), (-6, 33, 10, 1.8), (28, 38, 7, 1.6), (-30, 41, 6, 1.4)):
-            for yy in range(int(py_ - ry_), int(py_ + ry_) + 1):
-                for xx in range(int(px_ - rx_), int(px_ + rx_) + 1):
-                    if ((xx - px_) / rx_) ** 2 + ((yy - py_) / ry_) ** 2 <= 1.0 and abs(CX + xx - CX) < path_half(yy) - 5:
-                        c.put(CX + xx, g0 + yy, mix(hexc('4a566e'), hexc('7e8cac'), 0.5 + 0.5 * rng.random()))
-            c.put(CX + int(px_), g0 + int(py_), hexc('b8c4de'))
-
-
-def draw_path_walls(c, rng, meta, run):
-    """A small stone wall along each side of the path, from the planting bed to the gate piers (owner round 36j: "build a small wall alongside
-    both sides of the path and keep plants and trees to the correct sides"). Seen from the front a low wall running away along the path is a
-    slanted ribbon: its inner face (shaded on the left wall, lit on the right — the sun is on the left), a pale capstone ribbon on top, mortar
-    courses and staggered joints, a shadow thrown across the path from the left wall, and a pier at each end."""
-    g0 = GROUND_Y
-    face_a, face_b, mortar, cap_c = hexc('a89f8a'), hexc('b7ae98'), hexc('766f5e'), hexc('d8d1bf')
-    for side in (-1, 1):                                          # far to near so the near stones overlap the far
-        for yy in range(WALL_FROM, WALL_TO + 1):
-            hw = path_half(yy)
-            xi = CX + side * (hw + 1)
-            h = wall_h(yy)
-            yb = g0 + yy
-            top = yb - h
-            lit = 1.12 if side == 1 else 0.80
-            for y in range(top + 2, yb + 1):
-                dy = yb - y
-                course = dy // 3
-                joint = (dy % 3 == 0)
-                along = (yy + (course % 2) * 3) // 6
-                tone = face_a if (along + course) % 2 else face_b
-                col = shade(tone, lit * (0.96 + 0.08 * ((along * 5 + course * 3) % 4) / 3.0))
-                if joint and dy > 0:
-                    col = shade(mortar, lit)
-                elif (yy + (course % 2) * 3) % 6 == 0:
-                    col = shade(mortar, lit)
-                if dy == 0:
-                    col = shade(mortar, 0.7 * lit)               # the dark line where it meets the ground
-                c.put(xi, y, col)
-            for d in range(WALL_T):                               # the capstone ribbon
-                cc = cap_c if d < WALL_T - 1 else shade(cap_c, 0.82)
-                c.put(xi + side * d, top, shade(cap_c, 1.06))
-                c.put(xi + side * d, top + 1, cc)
-            # a shadow the left wall throws across the path, and on the lawn the right wall's falls away outside
-            if side == -1:
-                for sx in range(1, 4):
-                    c.put(CX - hw + sx, yb, (30, 26, 20, 46 - sx * 9))
-            else:
-                for sx in range(1, 4):
-                    c.put(CX + hw + WALL_T + sx, yb, (20, 30, 14, 52 - sx * 10))
-    # piers at both ends of each wall: a square post, a capstone that overhangs, a ball finial
-    for side in (-1, 1):
-        for (yy, ph) in ((WALL_FROM - 1, 11), (WALL_TO + 1, 19)):
-            hw = path_half(yy)
-            cx = CX + side * (hw + 1 + WALL_T // 2)
-            yb = g0 + yy
-            lit = 1.12 if side == 1 else 0.82
-            for y in range(yb - ph, yb + 1):
-                for x in range(cx - 3, cx + 3):
-                    dy = yb - y
-                    col = shade(hexc('b0a792'), lit * (1.0 if (dy // 3) % 2 else 0.93))
-                    if dy % 3 == 0:
-                        col = shade(mortar, lit)
-                    if x == cx + 2:
-                        col = shade(col, 0.8)
-                    c.put(x, y, col)
-            c.rect(cx - 4, yb - ph - 2, cx + 3, yb - ph, shade(cap_c, 1.0))
-            c.hline(cx - 4, cx + 3, yb - ph - 2, shade(cap_c, 1.12))
-            c.ellipse(cx - 0.5, yb - ph - 4, 2.2, 2.0, shade(cap_c, 0.95))
-            c.put(cx - 1, yb - ph - 5, hexc('f4eedc'))
-            cast_shadow(c, cx - 3, yb + 1, 8, 1.2, 70, 3)
-    # the wear: capstones knocked off, stains and moss on the face (a little in the afternoon, a lot after the night)
-    if run >= 2:
-        for _ in range(3 * run):
-            side = rng.choice((-1, 1))
-            yy = rng.randrange(WALL_FROM + 3, WALL_TO - 2)
-            hw = path_half(yy)
-            xi = CX + side * (hw + 1)
-            for d in range(WALL_T):
-                c.put(xi + side * d, g0 + yy - wall_h(yy), (0, 0, 0, 0))
-                c.put(xi + side * d, g0 + yy - wall_h(yy) + 1, shade(hexc('8a8372'), 0.9))
-    for _ in range(18 * run):
-        side = rng.choice((-1, 1))
-        yy = rng.randrange(WALL_FROM, WALL_TO)
-        xi = CX + side * (path_half(yy) + 1)
-        y = g0 + yy - rng.randrange(0, wall_h(yy))
-        c.put(xi, y, MOSS if rng.random() < 0.65 else shade(face_a, 0.7))
-    if run == 3:                                                  # a smeared hand on the left wall, blood run down the stones
-        yy = 24
-        xi = CX - (path_half(yy) + 1)
-        for k in range(5):
-            c.put(xi, g0 + yy - 2 - k, BLOOD if k % 2 else BLOOD_DK)
-        c.vline(xi, g0 + yy - 6, g0 + yy, BLOOD_DK)
-
-
-def draw_ground(c, rng, meta, run, front=True):
-    """Plinth, planting bed, lawn, the hedge. `front` (the garden layer) adds the path and its detail; the plain version is the BACK plane the
-    building stands on, which shows through as the garden layer slides past (the opening's 2.5D)."""
-    g0 = GROUND_Y
-    dry = (0.0, 0.10, 0.26)[run - 1]
-    # the lawn first, with mowing bands lighter / darker
-    for y in range(g0, SCENE_H):
-        yy = y - g0
-        band = 1.05 if (yy // 5) % 2 == 0 else 0.97
-        for x in range(W):
-            col = lawn_tone(rng, x, y, dry)
-            c.put(x, y, shade(col, band * (0.92 + 0.10 * min(yy, 30) / 30.0)))
-    # blades and tufts (bigger toward the viewer)
-    for _ in range(420 if front else 120):
-        x, y = rng.randrange(0, W), g0 + 10 + rng.randrange(0, SCENE_H - g0 - 10)
-        h = 1 + (y - g0) // 16
-        col = rng.choice(GRASS + [hexc('86bd58')])
-        for k in range(h):
-            c.put(x, y - k, shade(col, 1.12 if k == h - 1 else 0.86))
-    # the planting bed along the building: dark soil with mulch, a stone kerb
-    c.rect(0, g0, W - 1, g0 + 1, hexc('b9b3a2'))
-    c.hline(0, W - 1, g0, hexc('d9d3c2'))
-    for y in range(g0 + 2, g0 + 11):
-        for x in range(W):
-            c.put(x, y, mix(hexc('4a3426'), hexc('62472f'), rng.random() * 0.6))
-    c.hline(0, W - 1, g0 + 11, hexc('8a8576'))
-    c.hline(0, W - 1, g0 + 12, hexc('5f5b50'))
-    # the paved path, opening out toward the viewer
-    if front:
-        draw_path(c, random.Random(31 + run), meta, run)
-    else:
-        for y in range(g0 + 2, SCENE_H):
-            hw = path_half(y - g0)
-            for x in range(CX - hw, CX + hw + 1):
-                c.put(x, y, mix(PATH_C, hexc('b4ad9a'), rng.random() * 0.25))
-    # the hedge: a low clipped run along the bed, never across the path
-    for x in range(0, W):
-        bump = int(1.6 * math.sin(x * 0.9) + rng.randrange(0, 2))
-        top = g0 + 2 + bump
-        for y in range(top, g0 + 10):
-            if abs(x - CX) <= path_half(y - g0) + 1:
-                continue
-            col = mix(hexc('2c5a2a'), hexc('3f7a34'), (y - top) / 8.0 * 0.6 + rng.random() * 0.25)
-            c.put(x, y, col)
-        if abs(x - CX) > path_half(top - g0) + 1:
-            c.put(x, top, hexc('86bd58') if rng.random() < 0.6 else hexc('5fa046'))
-    # flowers in front of the hedge, sparse as the world falls apart (never on the path)
-    flower_p = (0.55, 0.30, 0.10)[run - 1]
-    for x in range(2, W - 2, 3):
-        if abs(x - CX) < path_half(10) + 4 or rng.random() > flower_p:
-            continue
-        col = rng.choice((hexc('e8584a'), hexc('f0c840'), hexc('f4f0e0'), hexc('b07ad8'), hexc('f08ab0')))
-        y = g0 + 9 + rng.randrange(0, 2)
-        c.put(x, y, col)
-        c.put(x, y + 1, hexc('2c5a2a'))
-
-
-def tree(c, x, base_y, R, kind, rng, run):
-    """A tree standing on (x, base_y): a flared trunk and a round canopy lit from the upper left (volume, not a lollipop).
-    kind: 'oak' (broad), 'poplar' (tall, narrow), 'blossom' (small, flowering)."""
-    cast_shadow(c, x - R * 0.7, base_y + 1, R * 1.6, 2.4, 92, int(R * 0.5))
-    tw = max(2, int(R * 0.22))
-    th = int(R * (1.5 if kind != 'poplar' else 2.2))
-    for yy in range(th):
-        wdt = tw + (2 if yy < 3 else 0) + (1 if yy < 1 else 0)
-        for xx in range(-wdt // 2 - 0, wdt // 2 + 1):
-            t_ = (xx + wdt / 2.0) / max(1.0, wdt)
-            col = shade(hexc('6a4a30'), 1.18 - 0.55 * t_)
-            c.put(x + xx, base_y - yy, col)
-    if kind == 'poplar':
-        blobs = [(0, -R * 1.9 + k * R * 0.55, R * 0.55) for k in range(5)]
-    elif kind == 'blossom':
-        blobs = [(-R * 0.45, -R * 1.5, R * 0.6), (R * 0.45, -R * 1.5, R * 0.6), (0, -R * 1.9, R * 0.65), (0, -R * 1.2, R * 0.6)]
-    else:
-        blobs = [(-R * 0.55, -R * 1.5, R * 0.62), (R * 0.55, -R * 1.5, R * 0.62), (0, -R * 2.1, R * 0.7), (-R * 0.3, -R * 1.0, R * 0.6),
-                 (R * 0.35, -R * 1.05, R * 0.6), (-R * 0.8, -R * 1.9, R * 0.45), (R * 0.85, -R * 1.9, R * 0.45)]
-    if kind == 'blossom':
-        tones = [hexc('b8587a'), hexc('d87a9c'), hexc('f0a8c0'), hexc('fbd8e4')]
-    else:
-        tones = [hexc('24502a'), hexc('36743a'), hexc('4f9442'), hexc('7cbc58')]
-        if run == 3:
-            tones = [shade(t_, 0.86) for t_ in tones]
-    cy0 = base_y - th * 0.4
-    xs = [bx + x for (bx, by, br) in blobs]
-    x0, x1 = int(min(b[0] - b[2] for b in blobs) + x) - 1, int(max(b[0] + b[2] for b in blobs) + x) + 1
-    y0, y1 = int(cy0 + min(b[1] - b[2] for b in blobs)) - 1, int(cy0 + max(b[1] + b[2] for b in blobs)) + 1
-    for yy in range(y0, y1 + 1):
-        for xx in range(x0, x1 + 1):
-            best = None
-            for (bx, by, br) in blobs:
-                dx = (xx - (x + bx)) / br
-                dy = (yy - (cy0 + by)) / br
-                d2 = dx * dx + dy * dy
-                if d2 <= 1.0 and (best is None or d2 < best[0]):
-                    best = (d2, dx, dy)
-            if best is None:
-                continue
-            d2, dx, dy = best
-            lit = -0.62 * dx - 0.78 * dy                         # the light comes from the upper left
-            v = 0.5 + 0.42 * lit - 0.18 * d2 + (rng.random() - 0.5) * 0.30
-            i = 0 if v < 0.28 else (1 if v < 0.52 else (2 if v < 0.76 else 3))
-            if d2 > 0.82 and rng.random() < 0.35:
-                continue                                          # ragged edge
-            c.put(xx, yy, tones[i])
-    # a few dark gaps where the sky shows through, and the branches into the foliage
-    for _ in range(int(R * 1.5)):
-        c.put(x0 + rng.randrange(0, x1 - x0), y0 + rng.randrange(0, max(1, y1 - y0)), (20, 36, 22, 0))
-    for k in range(3):
-        c.vline(x + (k - 1) * 2, int(cy0 + R * 0.2), base_y - th + 2, shade(hexc('6a4a30'), 0.7))
-    if kind == 'blossom' and run < 3:                             # petals fallen on the grass
-        for _ in range(10):
-            c.put(x + rng.randrange(-int(R), int(R) + 1), base_y + rng.randrange(0, 5), hexc('f4c8d8'))
-
-
-def bush(c, x, y, r, rng, burnt=False):
-    cast_shadow(c, x - r, y + 1, r * 2, 1.4, 80, 3)
-    for k in range(int(r * 3)):
-        px = x + rng.randrange(-r, r + 1)
-        py = y - rng.randrange(0, int(r * 1.2) + 1)
-        d = ((px - x) / r) ** 2 + ((py - y + r * 0.5) / (r * 0.8)) ** 2
-        if d <= 1.0:
-            col = hexc('1e1c1c') if burnt else rng.choice((hexc('2c5a2a'), hexc('3f7a34'), hexc('5fa046')))
-            c.ellipse(px, py, 2, 1.6, col)
-    c.put(x - r // 2, y - r, hexc('1c1a1a') if burnt else hexc('86bd58'))
-
-
-def bench(c, x, y, rng, toppled=False):
-    wood, dk = hexc('8a5e3a'), hexc('5a3c24')
-    cast_shadow(c, x, y + 1, 18, 1.4, 80, 4)
-    if toppled:
-        c.rect(x, y - 3, x + 17, y - 1, wood)
-        c.vline(x + 2, y - 7, y - 3, dk)
-        c.vline(x + 15, y - 7, y - 3, dk)
-        c.hline(x + 2, x + 15, y - 7, wood)
-        return
-    c.rect(x, y - 8, x + 17, y - 6, wood)                         # back rest
-    c.hline(x, x + 17, y - 8, shade(wood, 1.2))
-    c.rect(x, y - 5, x + 17, y - 3, shade(wood, 0.95))             # seat
-    c.hline(x, x + 17, y - 5, shade(wood, 1.2))
-    for lx in (x + 1, x + 15):
-        c.vline(lx, y - 2, y, dk)
-        c.vline(lx, y - 8, y - 6, dk)
-
-
-def planter(c, x, y, rng):
-    c.rect(x, y - 5, x + 6, y, hexc('9b5a3c'))
-    c.hline(x, x + 6, y - 5, hexc('c4704a'))
-    c.vline(x + 6, y - 4, y, hexc('6a3a24'))
-    for k in range(5):
-        c.put(x + 1 + k, y - 6 - (k % 2), hexc('3f7a34'))
-    c.put(x + 3, y - 8, rng.choice((hexc('e8584a'), hexc('f0c840'))))
-
-
-def blood_pool(c, x, y, rx, ry, rng):
-    for yy in range(int(y - ry), int(y + ry) + 1):
-        for xx in range(int(x - rx), int(x + rx) + 1):
-            d = ((xx - x) / rx) ** 2 + ((yy - y) / ry) ** 2
-            if d <= 1.0 + 0.25 * (rng.random() - 0.5):
-                c.put(xx, yy, mix(BLOOD, BLOOD_DK, min(1.0, d)))
-    c.put(int(x - rx * 0.3), int(y - ry * 0.3), hexc('8a2a2c'))
-
-
-def blood_trail(c, x0, y0, x1, y1, rng, w=1):
-    n = max(abs(x1 - x0), abs(y1 - y0), 1)
-    for i in range(n + 1):
-        px = x0 + (x1 - x0) * i // n
-        py = y0 + (y1 - y0) * i // n
-        for k in range(w):
-            c.put(px, py + k, BLOOD if rng.random() < 0.85 else BLOOD_DK)
-        if rng.random() < 0.2:
-            c.put(px + rng.randrange(-2, 3), py + rng.randrange(-1, 3), BLOOD)
-
-
-def lamp_post(c, x, base_y, meta):
-    cast_shadow(c, x - 2, base_y + 1, 6, 1.0, 80, 5)
-    c.vline(x, base_y - 34, base_y, hexc('3a3f48'))
-    c.vline(x + 1, base_y - 34, base_y, hexc('5a606a'))
-    c.rect(x - 3, base_y - 38, x + 4, base_y - 34, hexc('2c3038'))
-    c.hline(x - 2, x + 3, base_y - 33, hexc('c9c2a0'))
-    c.rect(x - 2, base_y - 2, x + 3, base_y, hexc('2c3038'))
-    meta['lamp'] = {'x': x - 1, 'y': base_y - 33}
-
-
-def litter(c, x, y, rng, kind):
-    """Things dropped by whoever was here (afternoon and night)."""
-    if kind == 'bag':
-        c.rect(x, y - 3, x + 4, y, hexc('b9605a'))
-        c.hline(x, x + 4, y - 3, hexc('d98a82'))
-        c.put(x + 1, y - 4, hexc('7a3a36'))
-        c.put(x + 3, y - 4, hexc('7a3a36'))
-    elif kind == 'shoe':
-        c.rect(x, y - 1, x + 3, y, hexc('2c2c34'))
-        c.put(x + 3, y - 2, hexc('2c2c34'))
-    elif kind == 'pram':                                          # tipped on its side, a wheel still turning
-        c.rect(x, y - 5, x + 8, y - 1, hexc('5a6a8a'))
-        c.hline(x, x + 8, y - 5, hexc('7a8aaa'))
-        c.ellipse(x + 2, y, 2, 2, hexc('16161c'))
-        c.ellipse(x + 7, y, 2, 2, hexc('16161c'))
-        c.vline(x + 9, y - 7, y - 3, hexc('8a8e96'))
-    elif kind == 'toy':
-        c.rect(x, y - 2, x + 3, y, hexc('d8c25a'))
-        c.put(x + 1, y - 3, hexc('c9605a'))
-    cast_shadow(c, x, y + 1, 6, 0.9, 70, 2)
-
-
-def tree_half(R, kind):
-    """How far a tree's canopy reaches sideways of its trunk."""
-    return int(R * (0.9 if kind == 'poplar' else 1.4)) + 1
-
-
-def stand(meta, what, x0, x1, yy, want):
-    """Place-check one object: it must stand wholly on the lawn (or on the path, for what the story drops there). A violation stops the build —
-    nature never grows through the paving or its walls."""
-    z = path_zone(int(x0), int(x1), int(yy))
-    if z != want:
-        raise SystemExit('opening garden: %s at x %d..%d, ground row %d is %s, wanted %s' % (what, x0, x1, yy, z, want))
-    meta['placed'].append({'what': what, 'x0': int(x0), 'x1': int(x1), 'yy': int(yy), 'zone': z})
-
-
-def draw_garden_objects(c, rng, meta, run):
-    """Everything standing / lying ON the ground: the walls, shrubs, planters, a bench, the trees, the lamps, and what happened here. Plants
-    and trees stand on the LAWN, outside the path's walls (`stand` checks every one); only what people dropped lies on the path.
-
-    DEPTH ORDER (owner round 49 — "the scene on the ground still has clipping issues"): everything that stands or lies on the ground is
-    painted FAR TO NEAR by its base row, as one list (`later`), not category by category. The old order drew all the bushes, then the bench,
-    then the trees, then the lamps, then the bodies — so a tree standing BEHIND a bush was painted over it, and in the night a body lying
-    behind a poplar was painted over the poplar. `garden_depth_violations(run)` measures it (pixels a farther object put over a nearer one)
-    and `--check` fails on any."""
-    g0 = GROUND_Y
-    xr = random.Random(7000 + run)
-    meta['trees'] = []
-    meta['bodies'] = []
-    meta['bushes'] = []
-    meta['placed'] = []
-    meta['path'] = {'cx': CX, 'a': PATH_A, 'b': PATH_B, 'wall_t': WALL_T, 'wall_from': WALL_FROM, 'wall_to': WALL_TO}
-    draw_path_walls(c, random.Random(55 + run), meta, run)
-    ops = []
-
-    def later(y, fn):
-        ops.append((y, len(ops), fn))
-
-    # planters flanking the steps, just OUTSIDE the paving
-    for (px_, want_x) in ((CX - 32, 'L'), (CX + 27, 'R')):
-        stand(meta, 'planter', px_, px_ + 6, 8, 'lawn')
-        later(g0 + 8, lambda px_=px_: planter(c, px_, g0 + 8, xr))
-    # shrubs along the bed, a few round bushes on the lawn
-    for bx in (88, 108, 176, 196, 12, 56):
-        r_ = 5 + xr.randrange(0, 3)
-        by = g0 + 8 + xr.randrange(0, 2)
-        stand(meta, 'bed shrub', bx - r_ - 1, bx + r_ + 1, by - g0, 'lawn')
-        later(by, lambda bx=bx, by=by, r_=r_: bush(c, bx, by, r_, xr))
-    # low shrubs hugging the OUTSIDE of each wall, spaced along it (a planted border)
-    for side in (-1, 1):
-        for yy in range(WALL_FROM + 3, WALL_TO, 7):
-            bx = CX + side * (path_half(yy) + WALL_T + 11)
-            stand(meta, 'wall shrub', bx - 4, bx + 4, yy, 'lawn')
-            later(g0 + yy, lambda bx=bx, yy=yy: bush(c, bx, g0 + yy, 3, xr))
-    for (bx, by, br) in ((46, g0 + 26, 4), (240, g0 + 30, 5), (76, g0 + 38, 4), (210, g0 + 40, 4)):
-        stand(meta, 'lawn bush', bx - br - 1, bx + br + 1, by - g0, 'lawn')
-        later(by, lambda bx=bx, by=by, br=br: bush(c, bx, by, br, xr))
-        meta['bushes'].append({'x': bx, 'y': by})
-    stand(meta, 'bench', 205, 223, 22, 'lawn')
-    later(g0 + 22, lambda: bench(c, 205, g0 + 22, xr, toppled=(run >= 2)))
-    # trees: two big ones framing the building, small ones near the entrance, flowering ones, poplars at the gate — all on the lawn
-    specs = [(30, g0 + 24, 20, 'oak'), (262, g0 + 22, 18, 'oak'), (66, g0 + 17, 9, 'blossom'), (231, g0 + 16, 10, 'oak'), (74, g0 + 37, 8, 'blossom'),
-             (14, g0 + 38, 12, 'poplar'), (276, g0 + 39, 12, 'poplar')]
-    for (tx, ty, tr, kind) in sorted(specs, key=lambda s_: s_[1]):
-        hh = tree_half(tr, kind)
-        stand(meta, 'tree ' + kind, tx - hh, tx + hh, ty - g0, 'lawn')
-        later(ty, lambda tx=tx, ty=ty, tr=tr, kind=kind: tree(c, tx, ty, tr, kind, xr, run))
-        meta['trees'].append({'x': tx, 'y': ty, 'r': tr, 'kind': kind})
-    # the lamps stand outside the walls, either side of the gate
-    for (k, side) in enumerate((-1, 1)):
-        lx = CX + side * (path_half(30) + WALL_T + 13)
-        stand(meta, 'lamp', lx - 3, lx + 4, 30, 'lawn')
-        later(g0 + 30, lambda lx=lx, k=k: lamp_post(c, lx, g0 + 30, meta if k == 0 else {}))
-    # what happened
-    if run >= 2:
-        for (lx, ly, kind, want) in ((84, g0 + 30, 'bag', 'lawn'), (151, g0 + 19, 'shoe', 'path'), (214, g0 + 34, 'pram', 'lawn'),
-                                     (120, g0 + 33, 'toy', 'path'), (170, g0 + 31, 'shoe', 'path')):
-            stand(meta, 'litter ' + kind, lx, lx + 9, ly - g0, want)
-            later(ly, lambda lx=lx, ly=ly, kind=kind: litter(c, lx, ly, xr, kind))
-        blood_trail(c, 118, g0 + 24, 146, g0 + 18, xr)                                  # a smear on the ground: under everything that stands
-        meta['fires'].append({'x': 74, 'y': g0 + 12, 'scale': 0.9})
-        later(g0 + 12, lambda: bush(c, 74, g0 + 12, 6, xr, burnt=True))
-        if run == 2:
-            stand(meta, 'body', 152, 170, 24, 'path')
-
-            def body2():
-                blood_pool(c, 161, g0 + 26, 9, 2, xr)
-                body_lying(c, 152, g0 + 24, xr)
-            later(g0 + 24, body2)
-            meta['bodies'].append({'x': 152, 'y': g0 + 24})
-    if run == 3:
-        spots = [(40, g0 + 30, 1, 'lawn'), (62, g0 + 34, 0, 'lawn'), (130, g0 + 22, 1, 'path'), (150, g0 + 29, 0, 'path'), (214, g0 + 20, 1, 'lawn'),
-                 (214, g0 + 33, 0, 'lawn'), (248, g0 + 28, 1, 'lawn'), (100, g0 + 41, 0, 'path'), (170, g0 + 40, 1, 'path'), (230, g0 + 41, 0, 'lawn'),
-                 (20, g0 + 22, 1, 'lawn'), (136, g0 + 14, 0, 'path')]
-        for (bx, by, fl, want) in spots:
-            lo, hi = (bx - 16, bx + 1) if fl else (bx - 1, bx + 16)
-            stand(meta, 'body', lo, hi, by - g0, want)
-
-            def body3(bx=bx, by=by, fl=fl):
-                blood_pool(c, bx + (6 if not fl else -6), by + 2, 10, 2, xr)
-                blood_trail(c, bx + (14 if not fl else -14), by + 1, bx + (28 if not fl else -28), by - 3 + xr.randrange(0, 4), xr, 1)
-                body_lying(c, bx, by, xr, flip=bool(fl))
-            later(by, body3)
-            meta['bodies'].append({'x': bx, 'y': by})
-        # the path is smeared where they were dragged to the doors, handprints on the steps (the ground, under everything)
-        blood_trail(c, CX - 10, g0 + 34, CX - 4, g0 + 4, xr, 2)
-        blood_trail(c, CX + 8, g0 + 43, CX + 3, g0 + 5, xr, 2)
-        for _ in range(26):
-            c.put(CX - 14 + xr.randrange(0, 29), g0 + 2 + xr.randrange(0, 40), BLOOD)
-        meta['fires'].append({'x': 90, 'y': g0 + 18, 'scale': 1.0})
-        later(g0 + 18, lambda: bush(c, 90, g0 + 18, 5, xr, burnt=True))
-    for (_y, _i, fn) in sorted(ops, key=lambda o: (o[0], o[1])):                          # FAR to NEAR
-        fn()
+def draw_garden(c, run, log=None):
+    """The garden layer: the ground, what lies in it, then everything that stands on it far to near. -> its meta. `log` (a list) gets every object's
+    pixels (opening_garden.Garden.paint): the measuring side of `garden_depth_violations` and `runner_clearance`."""
+    import numpy as np
+    meta = {}
+    g = opening_garden.Garden(run, meta)
+    opening_garden.objects(g)
+    opening_garden.ground(c, run)
+    opening_garden.on_the_ground(c, g)
+    before = np.array(c.img)
+    opening_garden.walls(c, random.Random(55 + run), run)
+    if log is not None:
+        log.append(('walls', -1, (before != np.array(c.img)).any(axis=2)))
+    g.paint(c, log)
     garden_runner(meta, run)
+    return meta
 
 
 def garden_runner(meta, run):
@@ -1098,8 +483,9 @@ RUNNERS = {
     # the black cat comes up out of the bottom of the screen at the front-left, trots across the front of the lawn SIDE ON (the way it is drawn),
     # stops on the path and sits there; when the crows go it looks up after them. It never runs at the building and never vanishes (owner 2026-11-11).
     1: {'kind': 'cat', 'speed': 40.0, 'start': 0.2, 'end': 'sit', 'path': [[60, 47], [67, 40], [110, 40], [126, 40]]},
-    # a person comes up from the front-right and runs for the barricaded door — and stands there, hammering on it (the camera leaves them)
-    2: {'kind': 'human', 'speed': 52.0, 'start': 0.3, 'end': 'pound', 'path': [[230, 47], [225, 42], [198, 42], [196, 40], [184, 40], [183, 39], [180, 39], [174, 33], [163, 33], [156, 26], [146, 26], [144, 24], [144, 20], [143, 19], [143, 5], [142, 4]]},
+    # a person comes in off the right, across the lawn in front of the wall, turns up the path and runs AWAY from us to the doors — which are stopped
+    # up from inside — and hammers on them, looking back over a shoulder (the camera leaves them there)
+    2: {'kind': 'human', 'speed': 64.0, 'start': 0.15, 'end': 'pound', 'path': [[302, 39], [214, 39], [180, 37], [161, 28], [151, 19], [145, 10], [143, 5]]},
     3: {'kind': ''},
 }
 
@@ -1113,56 +499,16 @@ THINGS = {
 }
 
 
-def runner_pace(yy):
-    """How fast a runner goes on row `yy`, 1.0 at the front edge: a little slower the deeper it is (the ground row's own perspective, kept mild —
-    the DRAWING no longer shrinks continuously; it swaps between three hand-drawn sizes, `opening_figures`)."""
-    return 0.62 + 0.38 * min(1.0, max(0.0, yy / 43.0))
-
-
-GARDEN_OBJECTS = ('planter', 'bush', 'bench', 'tree', 'lamp_post', 'litter', 'body_lying')
-
-
 def garden_footprints(run):
-    """Draw the run's garden once with every standing / lying object's pixels recorded: [(name, base row, set of (x, y) painted)], in the
-    order they were painted, plus the path walls' pixels. The measuring tool behind `garden_depth_violations` and `runner_clearance`."""
-    import numpy as np
+    """The run's garden with every standing / lying object's pixels recorded: [(name, base y, mask of its pixels)] in the order they were painted,
+    the path walls first. The measuring tool behind `garden_depth_violations` and `runner_clearance`."""
     log = []
-    wrapped = {}
-
-    def wrap(name):
-        orig = globals()[name]
-        wrapped[name] = orig
-
-        def w(c, *a, **k):
-            before = np.array(c.img)
-            r = orig(c, *a, **k)
-            changed = (before != np.array(c.img)).any(axis=2)
-            log.append((name, a[1], changed))
-            return r
-        globals()[name] = w
-    try:
-        for n in GARDEN_OBJECTS:
-            wrap(n)
-        orig_walls = globals()['draw_path_walls']
-
-        def walls(c, rng, meta, run_):
-            before = np.array(c.img)
-            orig_walls(c, rng, meta, run_)
-            log.append(('walls', -1, (before != np.array(c.img)).any(axis=2)))
-        globals()['draw_path_walls'] = walls
-        wrapped['draw_path_walls'] = orig_walls
-        cg = Canvas(W, SCENE_H, seed=505)
-        gmeta = {'fires': []}
-        draw_ground(cg, random.Random(516), gmeta, run, front=True)
-        draw_garden_objects(cg, random.Random(7100 + run), gmeta, run)
-    finally:
-        for n, f in wrapped.items():
-            globals()[n] = f
-    return log, gmeta
+    meta = draw_garden(Canvas(W, SCENE_H, seed=505), run, log)
+    return log, meta
 
 
 def garden_depth_violations(run):
-    """[(pixels, nearer object, farther object)] — a FARTHER object painted over pixels of a NEARER one. Must be empty (see draw_garden_objects)."""
+    """[(pixels, nearer object, farther object)] — a FARTHER object painted over pixels of a NEARER one. Must be empty (see `opening_garden.Garden`: far to near)."""
     log, _ = garden_footprints(run)
     bad = []
     log = [e for e in log if e[0] != 'walls']
@@ -1269,50 +615,40 @@ def runner_clearance(run):
     return sorted(set(bad))
 
 
-def planks(c, x0, y0, x1, y1, rng, n):
-    """Boards nailed across an opening."""
-    for k in range(n):
-        yy = y0 + int((y1 - y0) * (k + 0.5) / n) + rng.randrange(-1, 2)
-        slope = rng.randrange(-3, 4)
-        for xx in range(x0, x1 + 1):
-            y = yy + (xx - x0) * slope // max(1, (x1 - x0))
-            c.put(xx, y, hexc('a07c55'))
-            c.put(xx, y + 1, hexc('a07c55'))
-            c.put(xx, y + 2, hexc('6e5236'))
-        c.put(x0 + 1, yy + 1, hexc('2c2c2c'))
-        c.put(x1 - 1, yy + 1 + slope // 2, hexc('2c2c2c'))
-
-
-def body_lying(c, x, y, rng, flip=False):
-    """Someone lying in the street: clothes, a head, and what happened round them."""
-    d = -1 if flip else 1
-    cast_shadow(c, min(x, x + 11 * d), y + 3, 12, 1.0, 70, 3)
-    c.ellipse(x + 6 * d, y + 2, 8, 2.4, hexc('5a1c20'))
-    clothes = rng.choice((hexc('3a4a6a'), hexc('6a4a3a'), hexc('4a5a44'), hexc('7a6a52')))
-    c.rect(min(x, x + 8 * d), y, max(x, x + 8 * d), y + 2, clothes)
-    c.rect(min(x + 8 * d, x + 11 * d), y, max(x + 8 * d, x + 11 * d), y + 1, hexc('c9a98a'))
-    c.hline(min(x - 3 * d, x), max(x - 3 * d, x), y + 2, shade(clothes, 0.7))
-    c.put(x + 12 * d, y, hexc('2a1e18'))
-
-
-def barricade_door(c, rng, run):
-    """The front doors stopped up with whatever the residents had: a chair, a table, boards (all of it, and stained, by night)."""
-    cx = (BX0 + BX1) // 2
-    dx0, dx1 = cx - 12, cx + 12
-    y0 = LOBBY_Y
-    if run == 2:
-        planks(c, dx0 + 1, y0 + 9, dx1 - 1, y0 + 29, rng, 3)
-        c.rect(dx0 + 4, y0 + 20, dx0 + 11, y0 + 30, hexc('5a4030'))          # a chair on its back
-        c.hline(dx0 + 4, dx0 + 11, y0 + 20, hexc('7a5a40'))
-        c.vline(dx0 + 4, y0 + 24, y0 + 31, hexc('3a2a20'))
-        c.vline(dx0 + 11, y0 + 24, y0 + 31, hexc('3a2a20'))
-    else:
-        planks(c, dx0 + 1, y0 + 8, dx1 - 1, y0 + 30, rng, 5)
-        c.rect(dx0 + 12, y0 + 18, dx1 - 2, y0 + 31, hexc('4a5668'))          # a fridge laid against the doors
-        c.rect(dx0 + 13, y0 + 19, dx0 + 14, y0 + 30, hexc('8a96a8'))
-        c.hline(dx0 + 12, dx1 - 2, y0 + 18, hexc('9aa6b6'))
-        for k in range(6):                                                  # blood down the boards
-            c.vline(dx0 + 3 + k * 4, y0 + 10, y0 + 14 + rng.randrange(0, 10), hexc('6a1a1c'))
+def things_covered(run):
+    """[(monster, nearer object, pixels)] — a creature of the night standing where something NEARER than it is drawn (the game lays them over the whole
+    garden), or with its feet on a wall. Must be empty. Every picture of its idle and its sway of a pixel either way are looked at."""
+    import numpy as np
+    if not THINGS.get(run):
+        return []
+    log, _ = garden_footprints(run)
+    d = os.path.join(ROOT, 'assets', 'monsters')
+    with open(os.path.join(d, 'opening_things.json')) as f:
+        m = json.load(f)
+    sheet = Image.open(os.path.join(d, 'opening_things.png')).convert('RGBA')
+    cw, ch = m['cell']
+    bad = []
+    for t in THINGS[run]:
+        row = m['kinds'].index(t['kind'])
+        seen = np.zeros((SCENE_H + ch, W + 2 * cw), bool)                  # padded: one may stand half off the picture
+        foot = GROUND_Y + t['row']
+        for f in range(sheet.width // cw):
+            im = sheet.crop((f * cw, row * ch, (f + 1) * cw, (row + 1) * ch))
+            if t['dir'] < 0:
+                im = im.transpose(Image.FLIP_LEFT_RIGHT)
+            a = np.array(im)[:, :, 3] > 40
+            for sway in (-1, 0, 1):
+                x0 = t['x'] + sway - cw // 2 + cw
+                seen[foot - ch:foot, x0:x0 + cw] |= a
+        seen = seen[:SCENE_H, cw:cw + W]
+        for (nm, by, mask) in log:
+            if nm == 'walls':
+                n = int((seen[foot - 2:foot + 1] & mask[foot - 2:foot + 1]).sum())
+            else:
+                n = int((seen & mask).sum()) if by > foot else 0
+            if n:
+                bad.append(('%s@%d,%d' % (t['kind'], t['x'], t['row']), nm, n))
+    return bad
 
 
 def draw_scene(run=1):
@@ -1327,9 +663,8 @@ def draw_scene(run=1):
             'grid': {'x0': INNER_X0, 'bay_w': BAY_W, 'bays': BAYS, 'floor0_y': TOP_Y, 'floor_h': FH, 'frame': [2, 2, 11, 10]}}
     draw_facade(c, rng, meta, run)
     draw_roof(c, rng, meta)
-    draw_entrance(c, rng, meta)
-    barricade_door(c, random.Random(77 + run), run) if run >= 2 else None
-    draw_ground(c, random.Random(515), {}, run, front=False)     # the back plane the building stands on
+    opening_front.draw(c, BX0, BX1, LOBBY_Y, run)                 # the ground floor: stone, two windows, the doors the path leads to
+    opening_garden.ground(c, run, front=False)                    # the back plane the building stands on
     edge_light(c, run)
     xr = random.Random(900 + run)
     if run == 3:
@@ -1339,7 +674,7 @@ def draw_scene(run=1):
                 if xr.random() < 0.9 - k * 0.02:
                     c.px[x0, yy] = (0, 0, 0, 0)
     if L['grade'] is not None:
-        grade_scene(c.img, L['grade'], meta['lit'], run)
+        grade_scene(c.img, L['grade'], meta['lit'] + opening_front.lanterns(BX0, BX1, LOBBY_Y, run), run)
         if run == 3:
             night_light(c.img)
         c.px = c.img.load()
@@ -1362,12 +697,12 @@ def draw_scene(run=1):
         meta['growth'] = {'top': top, 'foot': foot}
     # the garden layer, on its own canvas
     cg = Canvas(W, SCENE_H, seed=505)
-    gmeta = {'fires': []}
-    draw_ground(cg, random.Random(516), gmeta, run, front=True)
-    draw_garden_objects(cg, random.Random(7100 + run), gmeta, run)
+    gmeta = draw_garden(cg, run)
     base_shadow(cg, run)
     if L['grade'] is not None:
+        plain = cg.img.copy()
         grade_scene(cg.img, L['grade'], [], run)
+        opening_garden.relight(cg.img, plain, gmeta, run)
     return c.img, meta, cg.img, gmeta
 
 
@@ -1817,7 +1152,7 @@ def preview(files, metas):
 
 def check():
     files, metas = build_all()
-    bad = []
+    bad = opening_figures.self_check()
     for name, im in files.items():
         p = os.path.join(OUT, name)
         if not os.path.exists(p):
@@ -1828,6 +1163,11 @@ def check():
     for run in RUNS:                                               # the runner's route must stay clear of everything nearer than it
         for (x, r) in runner_clearance(run)[:3]:
             bad.append('runner run %d: covered at x %d, row %d (re-plan with plan_lane)' % (run, x, r))
+    for (kind, sd, at) in opening_city.fire_seats():               # a fire on a roof stands on the roof
+        bad.append('skyline: the fire on a %s has nothing solid under it (seed %d, %s)' % (kind, sd, at))
+    for run in RUNS:                                               # the night's monsters stand on free ground
+        for (who, nm, n) in things_covered(run):
+            bad.append('garden run %d: the %s is drawn over a nearer %s (%d px)' % (run, who, nm, n))
     for run in RUNS:                                               # the garden's depth order (a far object over a near one is a clipping fault)
         for (ov, near, far) in garden_depth_violations(run):
             bad.append('garden run %d: %s is painted over by the FARTHER %s (%d px)' % (run, near, far, ov))
