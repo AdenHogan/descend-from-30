@@ -62,6 +62,17 @@ Rules they all keep:
 is how corridors already played. The player's own light is unchanged, so what is near them is still seen. If it is too dark to scavenge
 by in play, `ROOM_WINDOW_REACH` is the dial.
 
+## Round 59: the corridors' relief (owner 2026-12-23: "make sure our backgrounds have that good depth again")
+
+Round 50h's gloom (asked for, kept: no ambient number was changed) had left a corridor one even dim sheet. What was added is shadow and shape, not brightness:
+
+- **Ledges**: the cornice and the dado rail shade the wall under them, and the wall darkens into the skirting (`HALL_LEDGES`, `HALL_FOOT`, in `hall_row_dark`). The hall's dimming along its length is no longer banded (it read as upright stripes).
+- **Doors sit IN the wall**: each frame throws a shadow, longer on the side away from its light (`door_dark`), and shades its own leaf (`leaf_dark`, `door.gd _sync_leaf`): only while the door is shut and whole.
+- **Lamps wash the wall** by day and at dusk (`FloorLighting.sconce_wide_texture`, `WASH` 0.30): a working lamp makes a lit stretch, a dead one a dark one. The night's lamps and the title hall keep the old narrow cookie, so the dark zones and hiding are as they were.
+- **Contact strips** (`RoomDepth.contact`): a dark strip along the feet of every standing corridor prop and piece of furniture; the thrown shadow alone left things on legs looking lifted off the floor.
+- **Survivors, the people behind doors and the cat** have the contact shadow the player had (`GroundShadow.attach_at_origin`). The merchant stands in the lift and has none.
+- **The maintenance room** is shaded (`add_to_maintenance`), and **the lift car is drawn** (`tools/art/lift_car.py`; its doors slide behind the wall and open on that floor's own corridor).
+
 ## Not built
 
 - **Baked rooms** (the tutorial's flats, breach / dead / burnt story rooms, the gun-cabinet lodge) get the shade only: their furniture is
@@ -70,8 +81,6 @@ by in play, `ROOM_WINDOW_REACH` is the dial.
   piece BEHIND it, and no piece is lit from one side by the room's light (the sprites carry their own fixed upper-left light).
 - Shadows do not follow a lamp that flickers or cuts out (they are laid once, when the room is built).
 - No light casts a real-time shadow of the player or the dead on a wall.
-- Survivors, residents, the merchant and the cat have no contact shadow yet (only the player and the dead).
-- The maintenance room and the lift car are not shaded.
 - ~~Darkness as a place to hide~~ — **built in round 49t** with a working torch (`docs/TORCH_AND_DARK.md`): the light on a spot is measured from
   these same lights, the dead see less far into the dark, and the dark is a hiding place (round 52e narrowed that to a few drawn DARK ZONES, one or two to a night floor or flat; it had been offered nearly everywhere on a night run). That round also made the player's own NIGHT aura a small
   pool (0.36 over 160 px, was 0.62 over 269 px) — it had been lighting the whole screen round the player.

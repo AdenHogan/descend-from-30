@@ -277,3 +277,9 @@ Fix: `enemy_zombie_standard._sync_walk_cadence` (and the same in `enemy_zombie_b
 `tests/enemy_cadence_test` pins the cadence band for every kind and the blob's hump (mean = its old crawl speed).
 
 Not done / owner's call: a standard's own stumble or stagger gait (it would change the commonest enemy's timing); a footstep sound per kind; the longarm's stride 10 is a first try (look at it moving); speeds themselves are unchanged.
+
+## The bodies (round 59; owner 2026-12-23: "what does need fixing is the dead body of enemies. The asset is unfinished")
+
+The Servant's and the Deep's body was the standing figure tipped over about its feet, so everything that swung under the floor row was cut off, beside a puddle nobody lay in; the Bloated's puddle ran off its cell; the Chimera was a smear. Each now has a body DRAWN lying on the
+floor (`creatures.py`: `husk_dead`, `bulk_dead`, `ooze_dead`, `chimera_dead`) in an uneven puddle (`_puddle`), and the last four frames of its fall are that very drawing (`fallen`). A killed Bloated or Chimera now lies as ITSELF when you come back to a floor (it came back as a Servant's
+body before: `corpse_kind`). `corpse_scale_test` fails if a body touches its cell's sides, floats, or is missing more than its share of the living figure. The Pod, the Bulb and the Seam were right and were not touched.

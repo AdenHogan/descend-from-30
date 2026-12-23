@@ -117,7 +117,17 @@ Every creature with the shared brain owns a `flank` object; the traits `swing_ro
   is remembered standing at the stairwell it will come from, so saving or leaving the floor loses nobody. (The floors above and below are not walked: the trip is a wait.)
 - **Not built:** going round through a flat (no flat has a second door). All the numbers are first guesses for the owner's playtest.
 
+## 3c. Fire sense for every kind that walks (round 59)
+
+`fire_sense` now sits on the Servant, the Deep, the Bloated and its halves, the Seam, the Chimera and the Pod (never the rooted Bulb). Per kind in `data/enemy_kinds.json`: `fire_margin` (how much further it keeps off: the Deep 1.2, the Pod 1.35) and
+`fire_react` (seconds between looks: the Deep 0.4). What differs in play: the Bloated and the Seam will not spring or dive ACROSS a fire (`FireSense.path_clear`); a Pod with a fire at its back counts as cornered and stands its ground; anything alight drops what
+it was doing and runs unless it is cornered. **A shove, a stagger or a knockdown always wins over the retreat** (it did not before: a creature shoved at the flames cancelled the shove), and a retreating one finishes a blow it had begun standing still.
+
 ## 4. Variants (the Overgrown Servant first, then the Rot Servant)
+
+**BUILT, round 59: the Overgrown Servant** (`scripts/enemy_zombie_overgrown.gd`, `scripts/enemy_variants.gd`, the `overgrown` row, art `creatures.py overgrown()`, suite `overgrown_test`): floors 12-6, 25 / 35 / 45 % of a floor's Servants by run, only where a plant
+grows; stands rooted against it, silent, can be walked past if you creep; walking within 80 px, a noise, a hit, a shove or fire tears it loose (0.7 s of leaves and rustling: the warning). Awake: speed 28 (x0.7), 1.6 x the health, hits for 2, burns 2 a second. Left alone 14 s it roots
+again. Corridors only so far, not flats. All numbers are first guesses. The Rot Servant is not built.
 
 A variant is a base kind + an override block in the same JSON, a `skin` (art), and a biome range. First drafts, all numbers guesses:
 

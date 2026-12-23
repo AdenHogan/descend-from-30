@@ -89,7 +89,7 @@ and panics and runs when alight. Not yet on the other kinds (`docs/ENEMY_AI_TABL
 | 3 | Text: ~12-15 s a cell | measured 20-50 s to the first neighbour, ~20-30 s a cell after (section 2) | fix the wording; the numbers are the owner's call |
 | 4 | Fire is a physical thing | the corridor fire is a **one-dimensional strip: damage and ignition read x only**, so a Seam hovering over the carpet catches fire like a walker and a body on the balcony plane burns by the corridor's x. (By reading the loop in `building_floors._process`, not seen in play.) Molotov splashes do check the floor line (`PLANE_TOL` 46 px) | a height check on the corridor fire for fliers / the balcony plane? |
 | 5 | The automatic run-to-run advance | `STAIR_BARRICADES.md` still says "not yet built"; the three-run arc is built since, so that note is stale | doc fix |
-| 6 | Enemies "understand fire" | none did before this round; the Servant does now, the other kinds do not yet | extend after the Servant has been judged in play |
+| 6 | Enemies "understand fire" | every kind that walks does since round 59 (`docs/ENEMY_AI_TABLE.md` 3c) | the owner's playtest |
 
 ## 7. What this audit did not check
 
