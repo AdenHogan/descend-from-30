@@ -199,6 +199,7 @@ var _fire_t: float = 0.0
 var _fire_x: float = NAN              # the nearest flame it last felt
 var _fire_dir: float = 0.0            # the way a panicking body runs
 var _panic_t: float = 0.0
+var flank := Flank.new()              # swing round / the long way (scripts/flank.gd); does nothing for a kind without the traits
 var TELL_LIFT := 92.0
 # Thrown-can distraction: overrides chase; the zombie walks to the sound and
 # stays fixated on it for distraction_timer seconds (the can's whole life). While
@@ -311,6 +312,20 @@ func end_follow_run() -> void:
 		visible = false
 		if animated_sprite != null:
 			animated_sprite.modulate.a = 1.0
+
+
+## The long way round (Flank): out of the corridor by one stairwell, to come out of the other later (building_floors.take_long_way). The node stays on this floor, frozen, hidden and in no group,
+## already standing at the stairwell it will come from - so leaving the floor meanwhile remembers it THERE, not lost.
+func begin_long_way(to: Vector2) -> void:
+	_in_transit = true
+	velocity = Vector2.ZERO
+	set_physics_process(false)
+	set_collision_layer_value(1, false)
+	set_collision_mask_value(1, false)
+	visible = false
+	global_position = to
+	WorldState.record_zombie(self)         # (out of the "zombie" group, a save would not find it)
+	remove_from_group("zombie")
 
 
 func end_follow_transit() -> void:
@@ -1519,6 +1534,7 @@ func _physics_process(delta: float) -> void:
 						EnemyMind.spotted(self, player)
 				else:
 					prey = null
+	flank.tick(self, delta)
 	FireSense.after(self, delta)
 	move_and_slide()
 	ENEMY_PLANE.hold(self)

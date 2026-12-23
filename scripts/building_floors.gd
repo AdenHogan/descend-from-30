@@ -637,12 +637,18 @@ func _emerge_follower() -> void:
 	var z = wait.get("node")
 	if z == null or not is_instance_valid(z):
 		return
-	var is_up: bool = bool(wait.get("up", false))
+	_emerge(z, float(wait["x"]), bool(wait["left"]), bool(wait.get("up", false)))
+	if WorldState.follower_streak >= 3:
+		HUD.show_feedback("It's still on you — %d floors and counting." % WorldState.follower_streak)
+
+
+## Let a hidden, parked enemy out of a stairwell of this floor, locked on (the follower; one that went the long way round).
+func _emerge(z: Node, x: float, on_left: bool, is_up: bool) -> void:
 	var cut_y: float = STAIR_STAND_Y + STAIR_DOWN_CUT_DROP
 	var rest_y: float = (STAIR_STAND_Y - 42.0) if is_up else (cut_y + 42.0)
 	z.end_follow_transit()                 # un-freeze, re-group, refresh player ref
-	z.global_position = Vector2(float(wait["x"]), rest_y)
-	z.enter_stairwell_mode(rest_y, STAIR_STAND_Y, STAIR_BOB_AMP, cut_y, bool(wait["left"]), is_up, STAIR_OPENING_TOP)
+	z.global_position = Vector2(x, rest_y)
+	z.enter_stairwell_mode(rest_y, STAIR_STAND_Y, STAIR_BOB_AMP, cut_y, on_left, is_up, STAIR_OPENING_TOP)
 	z.alert_timer = 99999.0                # locked on — it chose to follow you
 	z._stair_react_timer = 0.0             # (its delay is spent: out it comes)
 	z._stair_phase = "rise"
@@ -655,8 +661,51 @@ func _emerge_follower() -> void:
 		moan.stream = z.MOAN_STREAMS.pick_random()
 		moan.pitch_scale = float(z.voice_pitch) * 0.8
 		moan.play()
-	if WorldState.follower_streak >= 3:
-		HUD.show_feedback("It's still on you — %d floors and counting." % WorldState.follower_streak)
+
+
+# --- The long way round (scripts/flank.gd) ---
+var _long_wait: Array = []                  # [{node, t, x, left, up}]: gone into one stairwell, not yet out of the other
+const LONG_OUT_CLEAR := 130.0               # it waits in the stairwell while the player stands this close to its mouth: it never comes out on top of them
+
+
+## The x of both stairwells of this LIVE floor when a body can walk through both, {} when either is barricaded or missing.
+func flank_stairs() -> Dictionary:
+	if passive or _built_floor != WorldState.current_floor or WorldState.is_stair_blocked(_built_floor) or WorldState.is_stair_blocked(_built_floor + 1):
+		return {}
+	var out := {}
+	for s in ["left", "right"]:
+		for way in ["up", "down"]:
+			var t = get_node_or_null("stair_%s_%s_trigger" % [s, way])
+			if t != null and t.process_mode != Node.PROCESS_MODE_DISABLED:
+				out[s] = t.global_position.x
+	return out if out.size() == 2 else {}
+
+
+## `z` has walked into the stairwell at `from_x`: it goes dark there and comes out of the other one Flank.LONG_DELAY seconds later.
+func take_long_way(z: Node2D, from_x: float) -> void:
+	var stairs := flank_stairs()
+	if stairs.is_empty():
+		return
+	var to_left: bool = from_x == float(stairs["right"])
+	var x: float = float(stairs["left"] if to_left else stairs["right"])
+	z.begin_long_way(Vector2(x, STAIR_STAND_Y))
+	_long_wait.append({"node": z, "t": randf_range(Flank.LONG_DELAY.x, Flank.LONG_DELAY.y), "x": x, "left": to_left,
+		"up": bool(_stair_art_box(to_left).get("is_up", false))})
+
+
+func _tick_long_way(delta: float, player: Node) -> void:
+	if _long_wait.is_empty() or _built_floor != WorldState.current_floor or player.get("is_dead") == true or player.get("is_dying") == true or player.get("is_cutscene") == true:
+		return
+	for w in _long_wait.duplicate():
+		if not is_instance_valid(w["node"]):
+			_long_wait.erase(w)
+			continue
+		w["t"] -= delta
+		if w["t"] > 0.0 or absf(player.global_position.x - float(w["x"])) < LONG_OUT_CLEAR:
+			continue
+		_long_wait.erase(w)
+		_emerge(w["node"], w["x"], w["left"], w["up"])
+		w["node"].remove_from_group("stair_enemy")      # (a resident of this corridor, not one of the stairwell's own)
 
 
 ## You left this floor before the follower's time was up (any way: stairs, a door, the lift, dying): it is not lost - it is a resident of this floor, standing at the stairwell it was coming out of,
@@ -683,6 +732,7 @@ func _process(delta: float) -> void:
 	if player == null:
 		return
 	_tick_follower(delta, player)
+	_tick_long_way(delta, player)
 	var floor_num: int = setup_floor if setup_floor >= 0 else WorldState.current_floor
 	# Horde approach warning (first time, from a distance).
 	for target in _horde_warn_targets:

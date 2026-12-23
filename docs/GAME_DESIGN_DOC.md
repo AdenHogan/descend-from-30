@@ -392,7 +392,7 @@ the quest stories themselves and their later stages). The quest **mechanics** be
    overgrowth; a fire-elemental enemy (art exists); the horde stair block's own enemy type and tuning; melee noise pulling
    enemies across floors (currently quiet by design); a balcony-route hint when a stairwell is blocked.
 5. **Enemies** — a distinct boss silhouette/behaviour; per-type AI beyond the spitter's kiting, the crawler's pounce and the shared
-   investigate / search / spot / prey layer (`NPC_AI.md`; no flanking, door-opening or fear of fire yet);
+   investigate / search / spot / prey layer (`NPC_AI.md`; fear of fire and flanking built, `ENEMY_AI_TABLE.md`; nothing ever opens a door);
    **depth biomes** (30–21 Hotel, 20–13 Rot, 12–6 Green, 5–1 Nest, each with its own enemy variant — a proposal, nothing built);
    growth in stairwells, in-run growth, light/shade plants.
 6. **Backpack** — drag-to-reorder and stack-splitting on the ring, a quick-use subset, a rummage noise cost, a corpse that

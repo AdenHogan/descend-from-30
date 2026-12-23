@@ -113,6 +113,7 @@ var _seen_valid: bool = false
 var _look_t: float = 0.0
 var _spread_cd: float = 0.0
 var ai_tell: AiTell = null
+var flank := Flank.new()         # swing round (scripts/flank.gd)
 
 # Deep-pitched moans — the big one sounds heavier and carries further.
 const MOAN_STREAMS = [
@@ -575,6 +576,7 @@ func _physics_process(delta: float) -> void:
 						EnemyMind.spotted(self, player)
 				else:
 					prey = null
+	flank.tick(self, delta)
 	move_and_slide()
 	_sync_walk_cadence()
 	ENEMY_PLANE.hold(self)

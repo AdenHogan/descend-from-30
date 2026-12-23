@@ -13,7 +13,7 @@ and stats**, e.g. a Servant overgrown with plant rot "hits hard but is more fire
   I have NOT yet checked which of its patterns each actually reaches — step 1 of the build is to measure that).
 - Fire: `on_fire` doubles the creature's damage and burns it on a cadence (`BURN_INTERVAL` 1.5 s); the Pod / Bulb take double fire damage
   (`enemy_plant.gd`). **No creature reacts to fire** — none avoids it, flees it or is drawn to it. No creature opens doors; one enters a flat only by following
-  the player in, by a breach flat's entrants, or through a door left ajar (`follower_exit.gd`). No creature flanks (`NPC_AI.md` "Not built").
+  the player in, by a breach flat's entrants, or through a door left ajar (`follower_exit.gd`). Flanking: **BUILT, round 58** (below).
 - Stats are per-script constants and `_ready` overrides (`SPEED`, `DETECTION_RANGE`, `max_hp`, `ATTACK_*`); the only data-driven part is the spawn tables.
 
 ## 1b. Measured (round 55a step 1, 2026-12-18; read off the scripts, no code changed, no suite run)
@@ -104,6 +104,18 @@ Still open, none blocks step 1:
 - *Does a panicking creature attack?* My draft says no while it runs; a cornered one (nowhere to run) fights.
 - *How long does a Molotov scare a creature?* Draft: until the fire's cells are gone plus about a second; creatures farther than ~2 corridor cells ignore it.
 - *Which kinds may follow through an ajar door* — I will read `follower_exit.gd` for any kind restriction and report it, not change it.
+
+## 3b. Flanking, as built (round 58, `scripts/flank.gd`, `tests/flank_test`)
+
+Every creature with the shared brain owns a `flank` object; the traits `swing_round` (Servant, Deep) and `long_way` (Servant) in `data/enemy_kinds.json` switch it on.
+
+- **Swing round:** 3 or more on one side of the player and at least 3 more than on the other; the nearest one that can stands for 0.4 s under a `!`, then walks past at 1.5 x its speed and stops just outside its own reach on
+  the far side. It does not strike while it passes. One pass per 8 s for the whole pack. Never on floors 30-29, never without clear floor beyond the player (a wall, a person or a fire there refuses it), never on a balcony.
+  A shove, a blow or a fire ends it; it uses `make_way`, so it is only solid again once clear of the player.
+- **The long way:** the player has held the same 90 px against 3 or more for 6 s: the one at the BACK turns (`?`), walks to the stairwell behind it, goes dark, and comes out of the opposite stairwell 9-15 s later, the same creature
+  with the same hp. A barricade on EITHER stairwell shuts it off. Going after it (within 90 px) brings it back into the fight. It waits in the stairwell while the player stands within 130 px of the mouth. Once per 40 s. While it is away it
+  is remembered standing at the stairwell it will come from, so saving or leaving the floor loses nobody. (The floors above and below are not walked: the trip is a wait.)
+- **Not built:** going round through a flat (no flat has a second door). All the numbers are first guesses for the owner's playtest.
 
 ## 4. Variants (the Overgrown Servant first, then the Rot Servant)
 

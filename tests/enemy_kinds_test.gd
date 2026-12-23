@@ -33,7 +33,8 @@ func _ready() -> void:
 	for k in EnemyTraits.kinds():
 		if not EnemyTraits.value(k, "traits", []).is_empty():
 			traited.append(k)
-	check(traited == ["standard"] and EnemyTraits.has_trait("standard", "fire_sense"), "only the Servant carries a trait so far, fire_sense (%s)" % str(traited))
+	check(traited == ["standard", "big"], "only the Servant and the Deep carry traits so far (%s)" % str(traited))
+	check(EnemyTraits.value("standard", "traits") == ["fire_sense", "swing_round", "long_way"] and EnemyTraits.value("big", "traits") == ["swing_round"], "the Servant has fire_sense and both flanks, the Deep only swings round")
 	for kind in WANT:
 		var w: Array = WANT[kind]
 		check(EnemyTraits.has_kind(kind), "%s has a row" % kind)

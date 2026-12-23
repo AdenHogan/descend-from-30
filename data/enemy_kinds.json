@@ -1,8 +1,8 @@
 {
   "_doc": "One row per kind: the numbers the scripts carry TODAY (docs/ENEMY_AI_TABLE.md). tests/enemy_kinds_test.gd fails if a row and its script ever disagree, so the data and the scripts cannot drift. `traits` is the list of named behaviours the kind has (the AI work adds them one at a time); `variants` (Overgrown, Rot) are added in a later step. flyer.speed is its BASE_SPEED (the live SPEED lurches around it); the Deep's detection_range is its base (it rolls its own per spawn, +/- DETECTION_VARIANCE).",
   "kinds": {
-    "standard":     {"script": "res://scripts/enemy_zombie_standard.gd",      "speed": 40.0, "detection_range": 100.0, "attack_range": 30.0,  "attack_damage": 1, "attack_wind": 0.8,  "traits": ["fire_sense"]},
-    "big":          {"script": "res://scripts/enemy_zombie_big.gd",           "speed": 25.0, "detection_range": 130.0, "attack_range": 50.0,  "attack_damage": 2, "attack_wind": 1.2,  "traits": []},
+    "standard":     {"script": "res://scripts/enemy_zombie_standard.gd",      "speed": 40.0, "detection_range": 100.0, "attack_range": 30.0,  "attack_damage": 1, "attack_wind": 0.8,  "traits": ["fire_sense", "swing_round", "long_way"]},
+    "big":          {"script": "res://scripts/enemy_zombie_big.gd",           "speed": 25.0, "detection_range": 130.0, "attack_range": 50.0,  "attack_damage": 2, "attack_wind": 1.2,  "traits": ["swing_round"]},
     "crawler":      {"script": "res://scripts/enemy_zombie_crawler.gd",       "speed": 26.0, "detection_range": 130.0, "attack_range": 30.0,  "attack_damage": 2, "attack_wind": 0.8,  "traits": []},
     "crawler_half": {"script": "res://scripts/enemy_zombie_crawler_half.gd",  "speed": 62.0, "detection_range": 150.0, "attack_range": 30.0,  "attack_damage": 1, "attack_wind": 0.5,  "traits": []},
     "flyer":        {"script": "res://scripts/enemy_zombie_flyer.gd",         "speed": 56.0, "detection_range": 220.0, "attack_range": 34.0,  "attack_damage": 1, "attack_wind": 0.8,  "traits": []},

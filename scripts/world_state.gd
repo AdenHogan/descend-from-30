@@ -4656,6 +4656,8 @@ func record_zombie(z: Node, at: Vector2 = Vector2.INF) -> void:
 	if spr != null:
 		facing = spr.flip_h
 	var here: Vector2 = z.global_position if at == Vector2.INF else at
+	if at == Vector2.INF and z.get("stair_mode") == true:
+		here.y = float(z.get("_stair_plane_y"))      # coming out of a stairwell as the game is saved: remembered on the corridor, never half way up the steps
 	var rec := {
 		"x": snappedf(here.x, 1.0),
 		"y": snappedf(here.y, 1.0),

@@ -1014,8 +1014,8 @@ func _test_crowd_spacing() -> void:
 	check(attacks.size() >= 3, "several of them attack together, not single file (%d attacked)" % attacks.size())
 	var ranks := {}
 	for z in zs:
-		ranks[load("res://scripts/enemy_crowd.gd").rank(z, p)] = true
-	check(ranks.size() == 5, "every body has its own rank (%s)" % str(ranks.keys()))
+		ranks["%d:%d" % [signf(z.global_position.x - p.global_position.x), load("res://scripts/enemy_crowd.gd").rank(z, p)]] = true      # (one may have swung round to the far side: scripts/flank.gd)
+	check(ranks.size() == 5, "every body has its own place: a side and a rank (%s)" % str(ranks.keys()))
 	WorldState.god_mode = false
 	bf.free()
 	await get_tree().process_frame
