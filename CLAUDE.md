@@ -370,7 +370,7 @@ means no rendering — UI layout and art still need an in-editor look.
 
 ## Current status
 
-**Starting a new session? Read `docs/HANDOFF.md` first** — one page: where things stand, what the owner is waiting to decide, what is owed, recent gotchas.
+**Starting a new session? Read `docs/HANDOFF.md` first** — one page: where things stand, what the owner is waiting to decide. Two longer files stand behind it, to grep, never to read whole: `docs/GOTCHAS.md` (what cost a session once: engine, pans, captures, tests) and `docs/OWNER_QUESTIONS.md` (the detail of what is waiting and owed).
 REWRITE it (never append) as the last step of each session.
 
 **The round-by-round status log is `docs/STATUS_LOG.md` (~490 KB). It is NOT loaded automatically and must NEVER be read whole** (owner, 2026-11-11: as a

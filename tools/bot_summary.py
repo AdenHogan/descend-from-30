@@ -111,11 +111,14 @@ def summarise(name, docs):
     # the barricade story
     out.append("")
     pry_total = 0
+    crossed = 0
     died_after_pry = 0
     first_barr = []
     for rn in by_run:
         for _, r, fls, _ in by_run[rn]:
-            prs = [fl for fl in fls if fl.get("pried")]
+            # a floor visit whose way down was barricaded (the floor's own notes say so, whether the bot was handed a crowbar, found one or used its hands)
+            prs = [fl for fl in fls if fl.get("pried") or "barricaded stairwell" in (fl.get("notes") or [])]
+            crossed += sum(1 for fl in prs if not fl.get("died") and fl is not fls[-1])
             pry_total += len(prs)
             if prs:
                 first_barr.append(min(int(fl["floor"]) for fl in prs) if False else max(int(fl["floor"]) for fl in prs))
@@ -123,8 +126,8 @@ def summarise(name, docs):
                     last = min(int(fl["floor"]) for fl in prs)
                     if last - int(r["death"]["floor"]) <= 3:
                         died_after_pry += 1
-    out.append("Barricaded stairwells met: %d across %d character-runs (%.1f per run); %d runs ended within 3 floors below their last one." % (
-        pry_total, sum(len(v) for v in by_run.values()), pry_total / max(1, sum(len(v) for v in by_run.values())), died_after_pry))
+    out.append("Barricaded stairwells met: %d across %d character-runs (%.1f per run), %d of them crossed; %d runs ended within 3 floors below their last one." % (
+        pry_total, sum(len(v) for v in by_run.values()), pry_total / max(1, sum(len(v) for v in by_run.values())), crossed, died_after_pry))
     # kit wear
     out.append("")
     both_broken = []

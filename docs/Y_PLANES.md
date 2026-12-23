@@ -420,6 +420,12 @@ Emerge path: rest → **rise to over_y 354** (above the plane, clears the step) 
 the mouth cut (396 — the top of the yellow step); UP stairwell is drawn whole (no feet cut), just depth-scaled, but clipped at the opening's top (262). Measured (round 31k, `stair_heights_test`): the player at the turn draws from **270** (under 262); three stacked UP enemies would reach 257 without the clip. The STAIRS signs (262..277) draw on their own layer z 2, in FRONT of every actor.
 z 0 while in the shaft (behind the player), z 1 once stepped off.
 
+**Where a body comes to rest (round 59, `body_rest_test`):** never where it was killed, if that was off the floor. Up the flight, or within `STAIR_BODY_LANDS` 16 px of the top of a shaft, it comes down on the
+landing (370). Deeper than that it goes back down the stairs, hidden by the same cut (`STAIR_BODY_GONE` 110), and is remembered at the foot of them on the floor BELOW: x of that floor's up trigger (188 / 1162),
+y 370. Its loot always lands on the landing it was killed from. A corridor lays any older record on 419, and leaves out one from below the floor. The same rule off a wall or ceiling (a Bloated:
+`_land` first) and between a room's floor and its balcony (`EnemyPlane.lay_down`: the nearer line). Alight on the steps it comes off them at once, `STAIR_ALIGHT_HASTE` 2.2x as fast; nobody waits on a
+staircase that stood in the fire when the run began (`WorldState.stair_in_fire`).
+
 ---
 
 ## 7. FIRE planes (`fire_field.gd`, `building_floors.gd`)

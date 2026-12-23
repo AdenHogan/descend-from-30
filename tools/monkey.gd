@@ -4,6 +4,7 @@ extends Node
 ##   godot --headless --fixed-fps 60 res://tools/monkey.tscn -- --seed=1 --minutes=10 [--mortal]
 ## `--minutes` are GAME minutes (headless at a fixed frame rate they pass many times faster). Prints one line per kind of impossible state (first seen, how often), then MONKEY: n kinds.
 
+const EnemyFeet = preload("res://scripts/enemy_feet.gd")
 const KIT := ["002", "035", "030", "015", "016", "021", "003", "010", "012", "020"]
 const PRESS := {"interact": 14, "move_up": 9, "attack": 9, "push": 4, "mode_toggle": 6, "item_context": 9, "listen": 3, "crouch_toggle": 3, "whistle": 1, "rest": 1, "open_pack": 4, "item_use": 4, "item_next": 3,
 	"item_prev": 2, "item_slot_1": 2, "item_slot_2": 2, "item_slot_3": 1, "move_down": 4, "open_journal": 1, "pause": 1, "ui_cancel": 2, "ui_accept": 3, "ui_focus_next": 2, "ui_left": 1, "ui_right": 1}
@@ -21,6 +22,14 @@ var bag: Array = []
 var visits: Dictionary = {}
 var trips := 0
 var escs := 0                          # times a long pause had to be ended with ESC
+# WHERE THINGS LIE (round 59: a Servant killed on the stairs hung across the stairwell and a Bloated struck on the ceiling walked upside down for ever, and only luck found either). The rows a foot or a
+# body can be on in each place (docs/Y_PLANES.md; literals, so a slip in the game cannot move the check with it), looked at every LOOK frames; wrong LOOKS looks running is a find.
+const LINES := {"building_floors.tscn": [419.0], "hallway.tscn": [419.0], "lobby.tscn": [419.0], "room.tscn": [353.0, 319.0]}
+const OFF_LINE := 7.0
+const LOOK := 15
+const LOOKS := 8
+var wrong_for: Dictionary = {}         # "<kind>:<instance>" -> looks in a row
+var looked := {"bodies": 0, "laid": 0, "drops": 0, "alive": 0}
 
 
 func _ready() -> void:
@@ -115,6 +124,8 @@ func _process(_d: float) -> void:
 		return
 	_mash()
 	_judge()
+	if frame % LOOK == 0:
+		_judge_things()
 	if rng.randf() < 0.0008:
 		_round_trip()
 
@@ -283,11 +294,54 @@ func _judge() -> void:
 			_bad("a thing nowhere", str(z.name))
 
 
+func _judge_things() -> void:
+	var sc = get_tree().current_scene
+	var lines = LINES.get(sc.scene_file_path.get_file()) if sc != null else null
+	if lines == null or Transition.busy or StairPan.panning or BalconyPan.panning or get_tree().paused:
+		wrong_for.clear()
+		return
+	var now := {}
+	var off := func(y: float) -> bool: return lines.all(func(l): return absf(y - float(l)) > OFF_LINE)
+	for n in get_tree().get_nodes_in_group("zombie") + get_tree().get_nodes_in_group("survivor") + get_tree().get_nodes_in_group("resident_npc"):
+		if not (n is CharacterBody2D) or n.is_queued_for_deletion() or not n.visible or WorldState.owning_scene_root(n) != sc:
+			continue
+		var what: String = String(n.get_script().resource_path).get_file().get_basename()
+		var feet: float = EnemyFeet.collision_bottom(n) + n.global_position.y
+		var dead: bool = n.get("is_dead") == true
+		looked["bodies" if dead else "alive"] += 1
+		var up: bool = str(n.get("wall_mode")) not in ["", "<null>"]
+		var busy: bool = up or n.get("stair_mode") == true or n.get("_stair_settling") == true or (n.get("_plane_climb") != null and int(n.get("_plane_climb")) != 0)
+		if off.call(feet) and (dead or not busy):
+			_wrong(now, "a body hangs" if dead else "off the floor", n, "%s feet %.0f x %.0f state %s" % [what, feet, n.global_position.x, str(n.get("state"))])
+		var spr = n.get("animated_sprite")
+		if spr is AnimatedSprite2D and spr.flip_v and not up:
+			_wrong(now, "upside down", n, "%s x %.0f state %s" % [what, n.global_position.x, str(n.get("state"))])
+	for c in get_tree().get_nodes_in_group("room_corpse"):
+		if WorldState.owning_scene_root(c) == sc:
+			looked["laid"] += 1
+			if off.call(float(c.get_meta("feet_y", 0.0))):
+				_wrong(now, "a laid body hangs", c, "feet %.0f x %.0f" % [float(c.get_meta("feet_y", 0.0)), c.global_position.x])
+	for d in sc.find_children("*", "", true, false):
+		var on_its_bracket: bool = str(d.get("item_id")) == "036" and absf(d.position.y - 360.0) < 1.0 if d is Node2D else false       # (the corridor's extinguisher hangs on the wall)
+		if d.get_script() != null and String(d.get_script().resource_path).ends_with("/world_drop.gd") and d.get("_tossing") != true and not on_its_bracket:
+			looked["drops"] += 1
+			if off.call(d.global_position.y + d.REST_LIFT):
+				_wrong(now, "a drop hangs", d, "%s y %.0f x %.0f" % [str(d.get("item_id")), d.global_position.y, d.global_position.x])
+	wrong_for = now
+
+
+func _wrong(now: Dictionary, kind: String, n: Node, detail: String) -> void:
+	var k := "%s:%d" % [kind, n.get_instance_id()]
+	now[k] = int(wrong_for.get(k, 0)) + 1
+	if int(now[k]) == LOOKS:
+		_bad(kind, detail)
+
+
 func _report() -> void:
 	set_process(false)
 	_let_go()
 	get_tree().paused = false
-	print("scenes (frames): ", visits, "  save trips: ", trips, "  long pauses that took an ESC: ", escs)
+	print("scenes (frames): ", visits, "  save trips: ", trips, "  long pauses that took an ESC: ", escs, "  looked at: ", looked)
 	for k in seen:
 		print("  %-28s x%d" % [k, seen[k][0]])
 	print("MONKEY: %d kinds of impossible state in %.1f game minutes" % [seen.size(), frame / 3600.0])
