@@ -689,6 +689,7 @@ func _build_maintenance_props() -> void:
 		var tm = get_node_or_null("TileMapLayer")
 		if tm != null:
 			move_child(art, tm.get_index() + 1)
+		RoomDepth.add_to_maintenance(art)
 		_workbench_pos = Vector2(_WORKBENCH_X, _FLOOR_Y)
 		_fuse_box_pos = Vector2(_FUSE_BOX_X, _FUSE_BOX_Y)
 		_add_sprinkler_panel()

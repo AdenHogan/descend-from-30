@@ -194,6 +194,34 @@ static func cone_texture() -> Texture2D:
 	return _cone
 
 
+# THE WASH (round 59, "make sure our backgrounds have that good depth again"): a lit shade also lights the wall round it, softly and wide, so a working lamp makes a lit STRETCH of hall with shape in it and a dead one a dark
+# stretch, instead of a narrow cone on an even wall. By day and at dusk only: the night's lamps stay the tight pools they were (what the dark zones and the hiding are measured against), and so do the title hall's.
+const WASH := 0.30                            # at the shade, falling to nothing at...
+const WASH_REACH := Vector2(196.0, 230.0)     # ...(cookie px; x LAMP_SCALE = 122 x 143 world px): two lit neighbours (126 apart) just meet
+
+static var _sconce_wide: Texture2D = null
+
+
+static func sconce_wide_texture() -> Texture2D:
+	if _sconce_wide == null:
+		var narrow: Image = sconce_texture().get_image()
+		var h := narrow.get_height()
+		var w := 400
+		var side: int = (w - narrow.get_width()) / 2
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		for y in range(h):
+			for x in range(w):
+				var a := 0.0
+				if x >= side and x < side + narrow.get_width():
+					a = narrow.get_pixel(x - side, y).a
+				var u: float = Vector2((float(x) - w * 0.5) / WASH_REACH.x, (float(y) - h * 0.5) / WASH_REACH.y).length()
+				if u < 1.0:
+					a = 1.0 - (1.0 - a) * (1.0 - WASH * (1.0 - u) * (1.0 - u * 0.4))
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(a, 0.0, 1.0)))
+		_sconce_wide = ImageTexture.create_from_image(img)
+	return _sconce_wide
+
+
 static func sconce_texture() -> Texture2D:
 	# A WALL SCONCE's light: the bulb at the CENTRE of a 256x512 cookie (so it sits on the fixture).
 	# Below it the light falls down the wall and fans out; above it a softer wash up to the ceiling
@@ -299,7 +327,7 @@ func setup(floor_num: int, window_sides: Array = ["left", "right"], style: Strin
 		var x: float = float(xs[i])
 		var pos := Vector2(x, SCONCE_Y)
 		var lamp := PointLight2D.new()
-		lamp.texture = sconce_texture()
+		lamp.texture = sconce_texture() if classic or WorldState.current_run >= 3 else sconce_wide_texture()
 		lamp.position = pos
 		lamp.color = WARM
 		lamp.texture_scale = LAMP_SCALE

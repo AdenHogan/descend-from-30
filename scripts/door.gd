@@ -163,12 +163,24 @@ func _apply_door_style() -> void:
 		door_sprite.frame = {"hanging": BREACH_HANGING, "smashed": BREACH_SMASHED}.get(look, 0)
 	elif _swing == null or not _swing.is_valid() or not _swing.is_running():
 		door_sprite.frame = AJAR_FRAME if _left_ajar() else 0
+	_sync_leaf()
 
 
 ## THE DOOR'S OWN MARKS (owner playtest: "the bullet holes on the door remain in place when the door swings open and closed"). A mark is a decal laid on the door's FACE
 ## (scripts/corridor_decals.gd, layer "door"), but the leaf is a strip of frames: frame 0 is the shut door, 1-4 the leaf swung in on the dark hall, so a mark left on
 ## the wall hung in mid-air over the opening. Each mark that sits on this door shows only while the door is SHUT (frame 0) and not wrecked.
 var _marks: Array = []
+
+
+## Set back in its frame (scripts/room_depth.gd, round 59): the shade over a SHUT leaf, gone with the leaf when it swings or is wrecked.
+var _leaf_shade: Sprite2D = null
+
+
+func _sync_leaf() -> void:
+	if _leaf_shade == null:
+		_leaf_shade = RoomDepth.add_leaf(door_sprite, DOOR_SIZE)
+		door_sprite.frame_changed.connect(_sync_leaf)
+	_leaf_shade.visible = door_sprite.frame == 0 and not _breached()
 
 
 func _bind_marks() -> void:

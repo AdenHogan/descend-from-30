@@ -184,6 +184,7 @@ func _build_sprite() -> void:
 			sf.add_frame(spec[0], at)
 	animated_sprite.sprite_frames = sf
 	add_child(animated_sprite)
+	GroundShadow.attach_at_origin(self, animated_sprite, 26)
 	_play("Idle")
 
 

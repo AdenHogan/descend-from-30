@@ -30,6 +30,7 @@ var _choices: VBoxContainer = null
 func _ready() -> void:
 	_origin_floor = WorldState.current_floor
 	_car = CAR.new()
+	_car.add_to_group("lift_car")         # (tools/scene_capture.gd reaches it by this)
 	add_child(_car)
 	_spawn_rider()
 	_setup_camera()
@@ -100,7 +101,7 @@ func _build_ui() -> void:
 	_title_label.add_theme_font_override("font", font)
 	_title_label.add_theme_font_size_override("font_size", 12)
 	_title_label.add_theme_color_override("font_color", Color(0.7, 0.72, 0.78))
-	_title_label.text = "ELEVATOR"
+	_title_label.text = "LIFT"
 	layer.add_child(_title_label)
 
 	# Direction choices below the car (idle only).
@@ -168,7 +169,7 @@ func _start_ride(direction: int) -> void:
 	var dest := WorldState.elevator_destination(direction)
 	if dest == _origin_floor:
 		# Clamped — that way would overshoot the ends. Stay and let them pick the other.
-		HUD.show_feedback("The elevator can't go that far — try the other way.")
+		HUD.show_feedback("The lift can't go that far — try the other way.")
 		return
 	_direction = direction
 	_dest_floor = dest
@@ -186,11 +187,12 @@ func _start_ride(direction: int) -> void:
 func _arrive() -> void:
 	_phase = "arriving"
 	_car.phase = "arriving"
+	_car.floor_num = _dest_floor          # its doors open on that floor's own corridor
 	_cam.offset = Vector2.ZERO
 	_direction = 0
 	WorldState.current_floor = _dest_floor
 	_floor_label.text = "Floor %d" % _dest_floor
-	_title_label.text = "ELEVATOR"
+	_title_label.text = "LIFT"
 	_choices.visible = false
 	# Commit the ride now (single-use: 3 more fuses for the next trip).
 	WorldState.consume_elevator_power()

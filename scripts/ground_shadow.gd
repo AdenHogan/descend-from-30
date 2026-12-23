@@ -94,6 +94,24 @@ static func attach(b: Node2D, spr: CanvasItem) -> GroundShadow:
 	return s
 
 
+## The same under someone whose origin IS their feet (a survivor, someone behind a door, the cat): `width` texels wide, on the origin row.
+static func attach_at_origin(b: Node2D, spr: CanvasItem, width: int) -> GroundShadow:
+	if b == null or spr == null or b.get_node_or_null("GroundShadow") != null:
+		return null
+	var s := GroundShadow.new()
+	s.name = "GroundShadow"
+	s.body = b
+	s.rig = spr
+	s.texture = texture_for(width)
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if spr is Node2D:
+		s._base_scale = (spr as Node2D).scale
+	b.add_child(s)
+	b.move_child(s, 0)
+	s.refresh()
+	return s
+
+
 ## Is the body plainly standing on a floor right now? (Duck-typed over the player and every enemy.)
 func standing() -> bool:
 	if body == null or not is_instance_valid(body) or rig == null or not is_instance_valid(rig):

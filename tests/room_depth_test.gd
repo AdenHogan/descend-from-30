@@ -250,6 +250,7 @@ func _test_floor_shadows() -> void:
 	var ok := true
 	var why := ""
 	var thrown := 0
+	var contacts := 0
 	var dir_ok := true
 	var apt := ""
 	for run in [1, 2]:
@@ -292,6 +293,13 @@ func _test_floor_shadows() -> void:
 			var lamps = room.get_node_or_null("Lamps%d" % mods.find(m))
 			var lx: float = RD.light_x_for(m, lamps, _day_x(room, m, mods.find(m), apt), run, ModuleGeo.WIDTH)
 			for c in m.get_children():
+				if c.has_meta("floor_contact"):
+					contacts += 1
+					var on: Sprite2D = by_name.get(String(c.name).substr(8), null) as Sprite2D
+					if on == null or absf(c.position.y - (on.position.y + float(on.texture.get_image().get_used_rect().end.y))) > 0.01 or c.get_index() > first_standing \
+							or absf(c.position.x - (on.position.x + on.texture.get_width() * 0.5)) > on.texture.get_width() * 0.5:
+						ok = false
+						why = "a contact strip is not under its piece's feet (%s)" % c.name
 				if not c.has_meta("floor_shadow"):
 					continue
 				total += 1
@@ -333,6 +341,7 @@ func _test_floor_shadows() -> void:
 	check(ok, "each starts at its piece's foot, runs %d..%d rows down the floor, a faint unlit black, over the rugs and under the furniture%s" % [int(RD.FLOOR_MIN_LEN), int(RD.FLOOR_MAX_LEN), "" if ok else " - " + why])
 	check(dir_ok and thrown > 0, "they lean away from the room's light, never toward it (%d leaning)" % thrown)
 	check(float(RD.FLOOR_LEN_BY_RUN[1]) > float(RD.FLOOR_LEN_BY_RUN[0]), "the afternoon's low sun throws them further")
+	check(contacts > 0 and contacts >= total * 0.9, "...and rests on a dark strip along its feet (%d strips, %d shadows)" % [contacts, total])
 
 
 func _day_x(room: Node, m: Node, slot: int, apt: String) -> float:
@@ -419,6 +428,44 @@ func _test_corridor() -> void:
 				if k < 2 or not kids[k - 1].has_meta("cast_shadow") or not kids[k - 2].has_meta("cast_shadow"):
 					order_ok = false
 	check(standing > 0 and casts == standing * 2 and order_ok, "every standing prop has its two shadows, drawn just under it (%d props, %d shadows)" % [standing, casts])
+	# RELIEF (round 59): what stands proud of the wall shades it
+	check(RD.hall_row_dark(16) > RD.hall_row_dark(30) + 0.15 and RD.hall_row_dark(100) > RD.hall_row_dark(94) + 0.15, "the cornice and the dado rail throw a shadow under them")
+	var fine := true
+	for x in range(1, 1120):
+		if absf(RD.hall_col_dark(x, ["left", "right"], 2) - RD.hall_col_dark(x - 1, ["left", "right"], 2)) > 0.004:
+			fine = false
+	check(fine, "...and the hall dims along its length with no upright steps")
+	check(art != null and art.get_node_or_null("DepthDoors") != null, "every door frame shades the wall")
+	for dx in RD.HALL_DOOR_X:
+		var toward: float = signf(RD.hall_light_x(float(dx), 2) - float(dx))
+		var near_side: float = RD.door_dark(int(dx + toward * 28.0), 120, 2)
+		var far_side: float = RD.door_dark(int(dx - toward * 28.0), 120, 2)
+		check(far_side > near_side and RD.door_dark(int(dx - toward * 28.0), 165, 2) == 0.0, "...further on the side away from its light, never on the floor (door at %d: %.2f / %.2f)" % [dx, far_side, near_side])
+	var shut := 0
+	var leaves := 0
+	var leaf_ok := true
+	for d in get_tree().get_nodes_in_group("door_interact"):
+		if not bf.is_ancestor_of(d) or not ("door_sprite" in d):
+			continue
+		var leaf = d.door_sprite.get_node_or_null("LeafShade")
+		leaves += 1
+		var is_shut: bool = d.door_sprite.frame == 0 and not d._breached()
+		shut += int(is_shut)
+		if leaf == null or leaf.visible != is_shut:
+			leaf_ok = false
+		if is_shut and leaf != null:
+			d.door_sprite.frame = 2
+			if leaf.visible:
+				leaf_ok = false
+			d.door_sprite.frame = 0
+	check(shut > 0 and leaf_ok, "a shut leaf sits back in its frame, and its shade goes when it swings (%d doors, %d shut)" % [leaves, shut])
+	check(RD.leaf_dark(1, 40, 46, 84) == 0.0 and RD.leaf_dark(23, 3, 46, 84) > RD.leaf_dark(23, 40, 46, 84) + 0.2, "...the frame itself is not shaded; the head of the leaf is darkest")
+	var touches := 0
+	if decals != null:
+		for c in decals.get_children():
+			if c.has_meta("floor_contact"):
+				touches += 1
+	check(touches == standing, "every standing prop touches the floor with a dark strip (%d of %d)" % [touches, standing])
 	bf.free()
 	await get_tree().process_frame
 	# the title's hall keeps the look the owner approved: no shade, no cast shadows
@@ -433,6 +480,7 @@ func _test_corridor() -> void:
 		for c in hall.get_node("CorridorDecals").get_children():
 			if c.has_meta("cast_shadow"):
 				tcasts += 1
+	check(hall != null and hall.find_children("LeafShade", "", true, false).is_empty() and FL.sconce_texture() != FL.sconce_wide_texture(), "...nor are its doors set back, and its lamps keep the narrow cookie")
 	check(tart != null and tart.get_node_or_null("DepthRows") == null and tcasts == 0, "the title hall is not shaded and its props cast nothing (the approved look)")
 	title.free()
 	await get_tree().process_frame
