@@ -14,7 +14,7 @@
 
 ## Checks
 
-- **Last FULL gate: 2026-12-23 (round 59).** The first pass found one failure in 124 suites, a real one (bodies hanging on the stairs), since fixed; the second pass, on the finished state, is still to run (rewrite this line when it has).
+- **Last FULL gate: 2026-12-23 (round 59), on the finished state: 125 suites and every art check, all clean.** (The first pass that day had one failure, a real one: bodies hanging on the stairs, `docs/BUG_LEDGER.md` 59.)
 - It is a weekend check (`CLAUDE.md` Robustness rule 1); between, run the suites of what you touched, by name. Three suites at a time, each with its own `XDG_DATA_HOME`, takes about 40 minutes.
 - `tools/monkey` (random keys; since 59 it also looks for anything hanging, upside down or off the floor) and `tools/bot_run` / `bot_sweep.py` (playthroughs: `docs/BOT_RUNS.md`) are not in the gate: run them after touching the
   shared core.

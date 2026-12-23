@@ -29,7 +29,7 @@ const OFF_LINE := 7.0
 const LOOK := 15
 const LOOKS := 8
 var wrong_for: Dictionary = {}         # "<kind>:<instance>" -> looks in a row
-var looked := {"bodies": 0, "laid": 0, "drops": 0, "alive": 0}
+var looked := {"bodies": 0, "laid": 0, "drops": 0, "alive": 0, "people": 0}
 
 
 func _ready() -> void:
@@ -303,12 +303,12 @@ func _judge_things() -> void:
 	var now := {}
 	var off := func(y: float) -> bool: return lines.all(func(l): return absf(y - float(l)) > OFF_LINE)
 	for n in get_tree().get_nodes_in_group("zombie") + get_tree().get_nodes_in_group("survivor") + get_tree().get_nodes_in_group("resident_npc"):
-		if not (n is CharacterBody2D) or n.is_queued_for_deletion() or not n.visible or WorldState.owning_scene_root(n) != sc:
+		if not (n is Node2D) or n.is_queued_for_deletion() or not n.visible or WorldState.owning_scene_root(n) != sc:
 			continue
 		var what: String = String(n.get_script().resource_path).get_file().get_basename()
-		var feet: float = EnemyFeet.collision_bottom(n) + n.global_position.y
+		var feet: float = n.global_position.y + (EnemyFeet.collision_bottom(n) if n is CharacterBody2D else 0.0)      # (a survivor's or a neighbour's origin IS its feet)
 		var dead: bool = n.get("is_dead") == true
-		looked["bodies" if dead else "alive"] += 1
+		looked["bodies" if dead else ("alive" if n.is_in_group("zombie") else "people")] += 1
 		var up: bool = str(n.get("wall_mode")) not in ["", "<null>"]
 		var busy: bool = up or n.get("stair_mode") == true or n.get("_stair_settling") == true or (n.get("_plane_climb") != null and int(n.get("_plane_climb")) != 0)
 		if off.call(feet) and (dead or not busy):

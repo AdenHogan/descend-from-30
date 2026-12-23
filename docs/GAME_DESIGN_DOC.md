@@ -385,7 +385,7 @@ the quest stories themselves and their later stages). The quest **mechanics** be
 ### A. Gameplay and systems still to build
 1. **More quests on the framework** (`QUESTS.md` — 001 Ethel and 010 Johnny are built) — quests 003, 005 and the mechanical halves of
    002 (rescue + hard-run branch), 004 (maintenance-worker encounter, ten-floor ride), 006 (save-the-neighbour timer); quest-room reservation
-   from the building shift ("storied rooms" were never specified); a gamepad/keyboard way to pick a conversation choice; an **achievements**
+   from the building shift ("storied rooms" were never specified); an **achievements**
    system (the shopkeeper hard-run and the pack-less "ultra difficult" run are both specced as achievements).
 2. **Barricade-keeper NPC** — seeded groundwork only.
 3. **Weapon content** — the **hammer upgrade tree** (placeholder; the owner is writing it), more special mods, merchant-sold
@@ -407,8 +407,9 @@ the quest stories themselves and their later stages). The quest **mechanics** be
    beyond A getting front-layer window furniture; the cat in apartments / the lobby. (Round 45c: every node already reacts at the press — a puff +
    a material sound — and 51 of the 205 have their own animation; the other 154 can be given one in `OPENINGS_45C`.)
 10. **Y_PLANES §9** — the agreed placement-grid overlay for positioning things (spec locked, not built).
-11. **Arrival hitch** — `STAIRWELL_LAYERS.md` records a scene-load hitch on the fade path as still open. The seamless pan is
-    now the main route down and I have not re-measured the hitch on either path, so treat it as unverified, not fixed.
+11. **Arrival hitch — measured in round 59** (`docs/STAIRWELL_LAYERS.md`; CPU only, on the cloud machine with a gate running beside it, so read them as slow): the stair pan builds the next floor in about 45 ms (three frames),
+    because the floor you are leaving keeps the scene in memory; walking out of a flat reloads the corridor from disk, about 400 ms, under the door's black. Running costs 1.3 ms a frame in a corridor and 0.7 in a flat. Round 59's depth added
+    nothing measurable to any of them (18 corridors and 36 flats, against the tree of round 58). If doors ever feel slow (a phone), hold the corridor's scene in memory; the risk is a resource changed at run time staying changed.
 
 ### B. Art still placeholder or missing (see `ART_REQUIREMENTS.md`)
 Player rig and animations (scavenge, listen/cup-ear, door knock, **kneel/open pack**, balcony lash — all stand-ins);

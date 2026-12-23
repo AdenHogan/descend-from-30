@@ -114,6 +114,7 @@ playtest round:
    during the incoming scene's `_ready`, `get_tree().current_scene` is not yet
    the incoming node, so `_spawn_corpses` dereferenced null.
 
-The arrival hitch these were aiming at is STILL OPEN. Whatever fixes it must not
+The arrival hitch these were aiming at was measured in round 59: about 45 ms to build the next floor in a pan, about 400 ms (under black) to come back out of a flat, on a slow machine
+(`docs/GAME_DESIGN_DOC.md`, Outstanding work A 11). It is still there. Whatever fixes it must not
 draw anything over the stairwell and must not disturb `current_scene` during
 `_ready`.
