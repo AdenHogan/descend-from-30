@@ -606,6 +606,32 @@ func _test_one_rule_for_the_rest() -> void:
 	await _press_once()
 	check(WorldState.inventory.size() == 1 and WorldState.inventory[0].item_id == "005" and WorldState.wallet_balance == 0 and WorldState.player_corpses.has("1"),
 		"the drop LATER in the tree than the body, the player standing at it (body 14 px): ONLY the drop answers, whichever node is processed first (inv %d, notes %d)" % [WorldState.inventory.size(), WorldState.wallet_balance])
+	# (1d, round 59) the pack is FULL: the drop at the player's feet could only say "Inventory full.", so it stands aside and the body 14 px off answers; with nothing else in reach the drop answers after all
+	WorldState.wallet_balance = 0
+	corpse = await _fresh_body(bf, body_x, inst)
+	var full_drop = load("res://scenes/world_drop.tscn").instantiate()
+	full_drop.item_id = "002"
+	bf.add_child(full_drop)
+	full_drop.global_position = Vector2(body_x + 14.0, 412.0)
+	WorldState.inventory.clear()
+	while WorldState.inventory.size() < WorldState.get_inventory_slots():
+		var filler := ItemInstance.new()
+		filler.setup("002")
+		WorldState.inventory.append(filler)
+	p.global_position = Vector2(body_x + 14.0, p.global_position.y)
+	for i in range(10):
+		await get_tree().physics_frame
+	check(corpse.player_nearby and full_drop.player_nearby and not InteractArbiter.answers(full_drop) and InteractArbiter.answers(corpse), "a full pack: the hammer at the player's feet stands aside for the body 14 px off")
+	WorldState.inventory.pop_back()
+	check(InteractArbiter.answers(full_drop) and not InteractArbiter.answers(corpse), "...and with a slot free it is the nearest that answers, as ever")
+	var extra := ItemInstance.new()
+	extra.setup("002")
+	WorldState.inventory.append(extra)
+	p.global_position = Vector2(body_x + 46.0, p.global_position.y)
+	for i in range(10):
+		await get_tree().physics_frame
+	check(not corpse.player_nearby and full_drop.player_nearby and InteractArbiter.answers(full_drop), "...and alone in reach it still answers (it says the pack is full)")
+	full_drop.free()
 	# (2) a searchable body of a stranger beside it
 	WorldState.inventory.clear()
 	WorldState.wallet_balance = 0

@@ -271,6 +271,11 @@ func interact_ready() -> bool:
 	return player_nearby and not is_queued_for_deletion() and focus_drop(get_tree()) == self
 
 
+## With a pack that cannot take it, a press here would only say so: the door (or body, or lift) in reach answers instead.
+func interact_aside() -> bool:
+	return not fits_now()
+
+
 func interact_x() -> float:
 	return global_position.x
 

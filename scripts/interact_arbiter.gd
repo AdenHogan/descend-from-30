@@ -16,6 +16,8 @@ extends RefCounted
 #     interact_ready() -> bool   would a press be taken by me right now (the player in my reach, my state allows it)?
 #     interact_x() -> float      the world x of the thing the press would act on
 #     interact_rank() -> int     the tie-break at equal distance (lower wins): RANK_*
+#     interact_aside() -> bool   (optional) answering would only say NO: a loose drop the full pack cannot take. It stands aside for anything in reach that can do something, however near it lies (round 59: a hammer
+#                                on the floor in front of a door took every press with "Inventory full." and the door did not open); alone, it still answers.
 # and asks `take(self)` where it used to read the bare press. `take` is true for the nearest member only, and only once a frame (a winner
 # that frees itself mid-frame — a drop picked up — must not hand the same press to the next node processed). Ties: a survivor's [Talk]
 # first, then a fallen character's body, then a door, then a lift, then everything else; equal on all of those, the older node.
@@ -141,15 +143,16 @@ static func _ready(n: Node) -> bool:
 	return n.has_method("interact_ready") and bool(n.call("interact_ready"))
 
 
-## [distance, rank, instance id]
+## [stands aside, distance, rank, instance id]
 static func _key(n: Node, px: float) -> Array:
 	var x: float = float(n.call("interact_x")) if n.has_method("interact_x") else n.global_position.x
 	var rank: int = int(n.call("interact_rank")) if n.has_method("interact_rank") else RANK_THING
-	return [absf(px - x), rank, n.get_instance_id()]
+	var aside: int = 1 if n.has_method("interact_aside") and bool(n.call("interact_aside")) else 0
+	return [aside, absf(px - x), rank, n.get_instance_id()]
 
 
 static func _less(a: Array, b: Array) -> bool:
-	for i in range(3):
+	for i in range(a.size()):
 		if a[i] != b[i]:
 			return a[i] < b[i]
 	return false
