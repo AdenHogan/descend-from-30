@@ -5367,9 +5367,6 @@ const RESIDENT_TEMPERS := {
 	3: {"scared": 25, "trader": 25, "hostile": 50},
 }
 const RESIDENT_HP := {"scared": 3, "trader": 4, "hostile": 5}
-const RESIDENT_LOOKS := [1, 2, 3, 4, 5, 6]               # assets/homeless-character-pixel-art-pack/<n>
-const RESIDENT_STICK_LOOK := 2                           # look 2 carries a stick in its own art
-const RESIDENT_STICK_WEAPONS := ["012", "013", "014", "017"]   # club / bats: drawn by look 2's stick
 const RESIDENT_HOSTILE_WEAPONS := ["014", "013", "017", "012", "002", "001"]
 const RESIDENT_SIDE_WEAPONS := ["001", "002", "014"]     # what a scared / trader resident might keep to hand
 # What a resident has to trade (and what's in their pockets): id -> [weight, min amount, max amount].
@@ -5442,12 +5439,8 @@ func _roll_resident(apartment_id: String) -> Dictionary:
 		_:
 			if rng.randf() < 0.5:
 				weapon = RESIDENT_SIDE_WEAPONS[rng.randi() % RESIDENT_SIDE_WEAPONS.size()]
-	var look: int
-	if weapon in RESIDENT_STICK_WEAPONS:
-		look = RESIDENT_STICK_LOOK
-	else:
-		var others: Array = RESIDENT_LOOKS.filter(func(l): return l != RESIDENT_STICK_LOOK)
-		look = int(others[rng.randi() % others.size()])
+	var looks: Array = NeighbourRig.pool()
+	var look: int = looks[rng.randi() % looks.size()]
 	var goods: Array = []
 	var n_goods: int = (1 + rng.randi() % 2) if temper == "trader" else (1 if rng.randf() < 0.5 else 0)
 	for i in n_goods:

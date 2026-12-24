@@ -18,7 +18,7 @@
 - A resident's flat has **no zombies** and no riser (they've kept the dead out); its loot is seeded as usual.
 - Listening at their door gives a voice, not a count (`npc_dialogue.json` → `listen`).
 
-Record: `temper`, `look` (homeless-pack character 1-6), `weapon` (item id or ""), `goods` (`[{id, amount}]` —
+Record: `temper`, `look` (which neighbour: `NeighbourRig.pool()`, `docs/NEIGHBOURS.md`), `weapon` (item id or ""), `goods` (`[{id, amount}]` —
 trade stock / pockets), `hp`, `dead`, `x`, `violent`, `warned`, `traded`, `offered`, `met`, `lash`, `turn`, `spot`.
 
 ## Tempers (`RESIDENT_TEMPERS`: run 1 45/30/25, run 2 35/30/35, run 3 25/25/50 scared/trader/hostile)
@@ -98,11 +98,10 @@ One pool of lines per (temper, moment); a line is picked at random, never the sa
 
 `resident_npc_test` fails if any of these pools is empty.
 
-## Art (placeholder)
+## Art
 
-The purchased homeless pack (`assets/homeless-character-pixel-art-pack/1..6`: Idle / Walk / Special / Hurt /
-Death) at 1.6x (stands level with the player's rig). Look 2 carries a stick in its own art and is used exactly
-for bat / club holders; anyone else holding a weapon shows the item's icon small in hand (placeholder).
+Twelve neighbours drawn on Joe's own frames (round 60, `docs/NEIGHBOURS.md`): anybody can carry anything, and it is in the hand. A threat is a weapon shaken overhead, a cornered one goes down with the arms over
+the head, a trader holds a hand out, somebody running from you runs at 142 px/s (it was 95). The bought pack (`assets/homeless-character-pixel-art-pack`) is used by nothing now; it stays in the folder, it is the owner's.
 
 ## Dev
 
@@ -115,4 +114,3 @@ not saved; applies to flats not yet decided this run).
 - Not drawn in the balcony-descent backdrop (a resident below appears on landing).
 - No quests yet.
 - Not searchable as a body (their things drop instead).
-- Real resident art + a held-weapon pose.

@@ -26,12 +26,10 @@ extends Area2D
 const ENEMY_PLANE := preload("res://scripts/enemy_plane.gd")
 const ModuleGeo := preload("res://scripts/module_geo.gd")
 const UI_FONT := preload("res://assets/fonts/PixelOperator8.ttf")
-const ART := "res://assets/homeless-character-pixel-art-pack/%d/%s.png"
-const FRAME := 48
-const SPRITE_SCALE := 1.6          # the pack is drawn taller than the player's rig: 1.6x stands them level (~54 px)
 const FEET_Y := 353.0              # room.ROOM_FEET_Y — the flat's walking line
 const WALK := 40.0
-const RUN := 95.0
+const RUN := 142.0                 # bolting (round 60: people of Joe's own height; the old, child-sized figures ran at 95) …
+const CHARGE := 95.0               # … and coming AT you, which is as fast as it ever was
 const STANDOFF := 72.0             # a hostile resident squares up this far from you
 const TRADER_KEEP := 92.0          # a trader keeps you this far off
 const ZONE_HALF := 120.0           # a resident lives where it was found (owner round 49f: "we don't need NPCs walking fully left to right of their entire apartment"):
@@ -53,6 +51,8 @@ const THREAT_MAX := 9.0
 const OFFER_RANGE := 140.0         # how close you must be to take a trade
 const OFFER_NEAR := 56.0           # a trader with a deal on comes this close to make it
 const BUBBLE_MIN_TIME := 1.8
+const BUBBLE_GAP := 9.0            # px between the drawn head and what they are saying
+const SHAKE_TIME := 1.1            # a threat: the thing in the hand shaken at you over the head, this long
 const ENTER_DELAY := 0.45
 const WANT_SCORE := {"007": 9, "006": 8, "016": 7, "010": 7, "005": 6, "011": 5, "036": 5, "035": 5,
 	"009": 4, "021": 4, "019": 4, "020": 4, "034": 3, "018": 3, "015": 3, "008": 2, "039": 4, "024": 1}
@@ -68,8 +68,8 @@ var violent: bool = false
 var state: String = "wary"          # wary | flee | cower | dash | windup | hurt | dead
 var on_fire: bool = false           # (never set — kept so fire code that asks finds a field)
 
-var animated_sprite: AnimatedSprite2D = null
-var _weapon_sprite: Sprite2D = null
+var animated_sprite: NeighbourRig = null           # the body (scripts/neighbour_rig.gd): poses, legs, what is in the hand
+var _shake_t: float = 0.0
 var _bubble_layer: CanvasLayer = null
 var _bubble: PanelContainer = null
 var _bubble_label: Label = null
@@ -151,7 +151,6 @@ func _ready() -> void:
 	cs.position = Vector2(0, -24)       # feet on the origin: drop_item_from reads the feet off this
 	add_child(cs)
 	_build_sprite()
-	_build_weapon()
 	_build_bubble()
 	if bool(rec.get("dead", false)):
 		_lie_dead()
@@ -162,47 +161,9 @@ func _ready() -> void:
 
 
 func _build_sprite() -> void:
-	animated_sprite = AnimatedSprite2D.new()
-	animated_sprite.name = "AnimatedSprite2D"
-	animated_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	animated_sprite.scale = Vector2(SPRITE_SCALE, SPRITE_SCALE)
-	animated_sprite.offset = Vector2(0, -FRAME * 0.5)      # the frame's bottom row (the feet) on the origin
-	var sf := SpriteFrames.new()
-	sf.remove_animation("default")
-	for spec in [["Idle", 6.0, true], ["Walk", 10.0, true], ["Special", 11.0, false], ["Hurt", 6.0, false], ["Death", 9.0, false]]:
-		var path := ART % [look, spec[0]]
-		if not ResourceLoader.exists(path):
-			continue
-		var tex: Texture2D = load(path)
-		sf.add_animation(spec[0])
-		sf.set_animation_speed(spec[0], spec[1])
-		sf.set_animation_loop(spec[0], spec[2])
-		for i in int(float(tex.get_width()) / FRAME):
-			var at := AtlasTexture.new()
-			at.atlas = tex
-			at.region = Rect2(i * FRAME, 0, FRAME, FRAME)
-			sf.add_frame(spec[0], at)
-	animated_sprite.sprite_frames = sf
+	animated_sprite = NeighbourRig.make(look, weapon)
 	add_child(animated_sprite)
-	GroundShadow.attach_at_origin(self, animated_sprite, 26)
-	_play("Idle")
-
-
-func _build_weapon() -> void:
-	# The look with a stick carries its bat in its own art; anyone else holding something shows it in
-	# hand (the item's icon, small — placeholder until resident art exists).
-	if weapon == "" or look == WorldState.RESIDENT_STICK_LOOK:
-		return
-	var tex = ItemData.get_texture(weapon)
-	if tex == null:
-		return
-	_weapon_sprite = Sprite2D.new()
-	_weapon_sprite.name = "Weapon"
-	_weapon_sprite.texture = tex
-	_weapon_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_weapon_sprite.scale = Vector2(0.3, 0.3)
-	_weapon_sprite.visible = false
-	add_child(_weapon_sprite)
+	GroundShadow.attach_at_origin(self, animated_sprite, NeighbourRig.SHADOW)
 
 
 func _build_bubble() -> void:
@@ -310,7 +271,7 @@ func _update_bubble(delta: float) -> void:
 	if _bubble_t <= 0.0:
 		_bubble.visible = false
 		return
-	var head := get_global_transform_with_canvas() * Vector2(0, -62)
+	var head := get_global_transform_with_canvas() * Vector2(0, animated_sprite.head_top() - BUBBLE_GAP)
 	var sz := _bubble.size
 	var vp := get_viewport().get_visible_rect().size
 	_bubble.position = Vector2(clampf(head.x - sz.x * 0.5, 8.0, vp.x - sz.x - 8.0), clampf(head.y - sz.y, 8.0, vp.y - sz.y - 8.0))
@@ -370,8 +331,6 @@ func _physics_process(delta: float) -> void:
 	var dist := absf(dx)
 	var p_ok: bool = _player_reachable(p)
 	_face(signf(dx))
-	if state != "cower":
-		_stand_pose()
 	if _push_v != 0.0:
 		_move_by(_push_v * delta)
 		_push_v = move_toward(_push_v, 0.0, 600.0 * delta)
@@ -382,8 +341,7 @@ func _physics_process(delta: float) -> void:
 				_set_state("flee" if temper == "scared" and not violent else "wary")
 			return
 		"windup":
-			_play("Special")
-			_show_weapon(true, -1.6 + 2.2 * clampf(_state_t / WINDUP, 0.0, 1.0))
+			_show_weapon(true)
 			if _state_t >= WINDUP:
 				_strike(p, dist, p_ok)
 			return
@@ -448,15 +406,17 @@ func _hostile_tick(dx: float, dist: float, delta: float) -> void:
 	var side := -signf(dx) if dx != 0.0 else 1.0
 	var tx: float = global_position.x + dx + side * STANDOFF + sin(_t * 1.7 + _pace_phase) * 18.0
 	var far := absf(tx - global_position.x) > 120.0
-	_walk_to(tx, RUN if far else WALK, delta)
+	_show_weapon(true)
 	_threat_t -= delta
+	_shake_t = maxf(0.0, _shake_t - delta)
 	if _threat_t <= 0.0 and dist < 200.0:
 		_threat_t = randf_range(THREAT_MIN, THREAT_MAX)
 		say("threaten")
-		_play("Special", true)
-		_show_weapon(true, -1.2)
-	elif animated_sprite.animation != "Special" or not animated_sprite.is_playing():
-		_show_weapon(true, -0.7)
+		_shake_t = SHAKE_TIME
+	if _shake_t > 0.0:
+		_play("Shout")                 # stands and shakes it at you …
+	else:
+		_walk_to(tx, CHARGE if far else WALK, delta, true)
 	if dist < TOO_CLOSE:
 		_close_t += delta
 		if not _said_close:
@@ -475,12 +435,11 @@ func _scared_tick(dx: float, dist: float, delta: float) -> void:
 	var b := _leash()
 	if state == "dash":
 		# Bolting PAST you to the other side of the room (it passes through — never blocks).
-		_play("Walk")
 		_face(signf(_dash_to - global_position.x))
 		if _walk_to(_dash_to, RUN * 1.15, delta):
 			_set_state("flee")
 		return
-	_show_weapon(weapon != "" and dist < KEEP_AWAY, 0.4)
+	_show_weapon(dist < KEEP_AWAY)
 	if dist >= KEEP_AWAY:
 		_corner_t = 0.0
 		_said_corner = false
@@ -500,7 +459,7 @@ func _scared_tick(dx: float, dist: float, delta: float) -> void:
 		return
 	# Backed against the wall.
 	_set_state("cower")
-	_cower_pose()
+	_play("Cower")
 	if dist < TOO_CLOSE * 1.6:
 		_corner_t += delta
 		if not _said_corner:
@@ -523,12 +482,12 @@ func _scared_tick(dx: float, dist: float, delta: float) -> void:
 func _trader_tick(dx: float, dist: float, delta: float) -> void:
 	# Keeps you at a careful distance; otherwise stands its ground and watches. With a deal on the
 	# table it comes over to make it (to arm's length, never closer).
-	_show_weapon(weapon != "" and dist < TRADER_KEEP, -0.3)
+	_show_weapon(dist < TRADER_KEEP)
 	if not offer.is_empty():
 		if dist > OFFER_NEAR + 8.0:
 			_walk_to(global_position.x + dx - signf(dx) * OFFER_NEAR, WALK * 1.5, delta)
 		else:
-			_play("Idle")
+			_play("Offer")             # a hand held out with it
 		return
 	if dist < TRADER_KEEP:
 		var away := -signf(dx) if dx != 0.0 else 1.0
@@ -543,16 +502,17 @@ func _trader_tick(dx: float, dist: float, delta: float) -> void:
 
 
 func _violent_tick(p: Node, dx: float, dist: float, p_ok: bool, delta: float) -> void:
-	_show_weapon(true, -0.9)
+	_show_weapon(true)
 	if not p_ok:
 		_play("Idle")
 		return
 	if dist > REACH:
-		_walk_to(p.global_position.x - signf(dx) * (REACH - 6.0), RUN, delta)
+		_walk_to(p.global_position.x - signf(dx) * (REACH - 6.0), CHARGE, delta, true)
 	elif _attack_cd <= 0.0:
 		_set_state("windup")
+		animated_sprite.swing(WINDUP)              # the arm comes back: the blow lands with `_strike`
 	else:
-		_play("Idle")
+		_stand(true)
 
 
 func _strike(p: Node, dist: float, p_ok: bool) -> void:
@@ -802,8 +762,7 @@ func _die() -> void:
 	say("death", 2.5)
 	remove_from_group("resident_target")
 	z_index = 0
-	_play("Death", true)
-	_show_weapon(false, 0.0)
+	animated_sprite.fall()
 	WorldState.update_resident(apartment_id, {"dead": true, "hp": 0, "x": global_position.x})
 	WorldState.add_run_trace("Killed someone still alive behind a locked door.")
 	WorldState.note_resident_killed(apartment_id, global_position.x)   # they'll be back (a revenant, next run)
@@ -818,10 +777,7 @@ func _lie_dead() -> void:
 	is_dead = true
 	state = "dead"
 	z_index = 0
-	if animated_sprite.sprite_frames.has_animation("Death"):
-		animated_sprite.animation = "Death"
-		animated_sprite.frame = animated_sprite.sprite_frames.get_frame_count("Death") - 1
-		animated_sprite.pause()
+	animated_sprite.fall(false, true)
 
 
 func _exit_tree() -> void:
@@ -838,20 +794,18 @@ func _set_state(s: String) -> void:
 
 
 func _play(anim: String, restart: bool = false) -> void:
-	if animated_sprite == null or not animated_sprite.sprite_frames.has_animation(anim):
-		return
-	# A threat / swing plays through before anything else takes over.
-	if not restart and animated_sprite.animation == "Special" and animated_sprite.is_playing() and anim != "Hurt":
-		return
-	if restart or animated_sprite.animation != anim or not animated_sprite.is_playing():
-		animated_sprite.play(anim)
-		if restart:
-			animated_sprite.frame = 0
+	if animated_sprite != null:
+		animated_sprite.pose(anim, restart)
+
+
+## On their feet: just standing, or - when they mean it - with the thing in the hand raised (bare hands: nothing to raise).
+func _stand(ready_to_hit: bool = false) -> void:
+	_play("Guard" if ready_to_hit and weapon != "" else "Idle")
 
 
 func _face(dir: float) -> void:
-	if dir != 0.0 and animated_sprite != null:
-		animated_sprite.flip_h = dir < 0.0       # the pack's art faces right
+	if animated_sprite != null:
+		animated_sprite.face(dir)
 
 
 func _move_by(step: float) -> void:
@@ -859,38 +813,20 @@ func _move_by(step: float) -> void:
 	global_position.x = clampf(global_position.x + step, b.x, b.y)
 
 
-## Walks toward x (clamped to the room). True once there.
-func _walk_to(x: float, speed: float, delta: float) -> bool:
+## Walks toward x (clamped to the room). True once there. `ready_to_hit`: with the thing in the hand raised. Which way they FACE is not decided here: going the other way they step backwards.
+func _walk_to(x: float, speed: float, delta: float, ready_to_hit: bool = false) -> bool:
 	var b := _leash()
 	var tx := clampf(x, b.x, b.y)
 	var d := tx - global_position.x
 	if absf(d) < 2.0:
-		_play("Idle")
+		_stand(ready_to_hit)
 		return true
-	_move_by(signf(d) * minf(absf(d), speed * delta))
-	_play("Walk")
+	var step := signf(d) * minf(absf(d), speed * delta)
+	_move_by(step)
+	animated_sprite.stride(step / maxf(delta, 0.001), ready_to_hit and weapon != "")
 	return false
 
 
-## Cornered: hunched and shaking on the ordinary standing frame. (It used to freeze on the Hurt animation's second frame - a solid red flash - for as long as it stayed
-## cornered: the owner saw an NPC "turn red for a period of time" at a wall. The Hurt frames are for being HIT, a few tenths of a second.)
-func _cower_pose() -> void:
-	_play("Idle")
-	animated_sprite.scale = Vector2(SPRITE_SCALE, SPRITE_SCALE * 0.9)
-	animated_sprite.position.x = sin(_t * 41.0) * 0.9
-
-
-func _stand_pose() -> void:
-	if animated_sprite.scale.y != SPRITE_SCALE or animated_sprite.position.x != 0.0:
-		animated_sprite.scale = Vector2(SPRITE_SCALE, SPRITE_SCALE)
-		animated_sprite.position.x = 0.0
-
-
-func _show_weapon(on: bool, angle: float) -> void:
-	if _weapon_sprite == null:
-		return
-	_weapon_sprite.visible = on
-	var f := -1.0 if animated_sprite.flip_h else 1.0
-	_weapon_sprite.position = Vector2(6.0 * f, -24.0)
-	_weapon_sprite.flip_h = animated_sprite.flip_h
-	_weapon_sprite.rotation = angle * f
+## What they carry, out in the hand or put away (a thing too long for a pocket is in the hand anyway: NeighbourRig.TOO_BIG).
+func _show_weapon(on: bool) -> void:
+	animated_sprite.show_held(on)

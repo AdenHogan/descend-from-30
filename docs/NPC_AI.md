@@ -19,7 +19,7 @@
 > clear patterns and actions"* and *"our enemies will also need to start having better intelligence too."*
 >
 > Every line a survivor speaks (`data/survivor_dialogue.json`) is a PLACEHOLDER the owner rewrites. The mechanics are real;
-> the art is the homeless pack at 1.6× (placeholder); the LOOK of the tells and speech bubbles needs the owner's eye
+> the people are drawn in-house since round 60 (`docs/NEIGHBOURS.md`); the LOOK of the tells and speech bubbles needs the owner's eye
 > (checked headless only).
 
 ## The shape of it — perceive → decide → act, with a visible tell
@@ -299,8 +299,8 @@ and `quest_test` do); an old save has no key = off.
 ## Not built / owner's call
 
 - A gamepad/keyboard way to pick a quest choice (buttons in the speech bubble are mouse/touch only).
-- Survivors following the player, trading, or fighting each other; survivor art (placeholder); survivor sounds beyond the screams/bangs/gunshots.
-- Elevator survivors (the waiter stands *beside* the lift; nobody rides it).
+- Survivors following the player, trading, or fighting each other; survivor sounds beyond the screams/bangs/gunshots.
+- Elevator survivors (the waiter stands in front of the lift, their back to us; nobody rides it).
 - The dead's intelligence is v1. Fear of fire (round 55a) and flanking (round 58) are built: `docs/ENEMY_AI_TABLE.md`. No door-opening, ever (the owner's rule).
 
 Locked by `tests/survivor_ai_test.gd` (every behaviour edge, half damage maths — switch off — and the theatre — switch on, placement

@@ -6,7 +6,7 @@
     "title": "Johnny the Gun Guy",
     "kind": "corridor",
     "floors": [10, 20],
-    "npc": {"role": "defender", "weapon": "004", "ammo": 6, "look": 4, "hp": 10, "name": "Johnny"},
+    "npc": {"role": "defender", "weapon": "004", "ammo": 6, "look": 23, "hp": 10, "name": "Johnny"},
     "start": "offer",
     "on_giver_died": "lost",
     "states": {
@@ -53,8 +53,8 @@
     "kind": "flat",
     "floors": [14, 26],
     "npcs": {
-      "ethel": {"role": "host", "look": 5, "hp": 4, "name": "Ethel", "dx": 0},
-      "husband": {"role": "patient", "look": 3, "hp": 4, "name": "her husband", "dx": 52}
+      "ethel": {"role": "host", "look": 21, "hp": 4, "name": "Ethel", "dx": 0},
+      "husband": {"role": "patient", "look": 22, "hp": 4, "name": "her husband", "dx": 52}
     },
     "giver": "ethel",
     "listen": "An old woman's voice, pleading. Under it, a man breathing wrong.",

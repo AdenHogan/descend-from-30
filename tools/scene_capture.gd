@@ -60,6 +60,8 @@ extends Node
 #   anchor:<apt>:<anchor>:<item>  put an item in a node BEFORE its room loads (so the node is live and drawn)
 #   people[:<x0>:<x1>[:<size>[:<neighbours|players|dead>]]]  spawn the look-test neighbours (assets/people) walking about on the player's feet line
 #   anchors          print the scavenge nodes of the current scene (name + screen position)
+#   npc:<role>:<weapon|->:<look>:<dx>[:<pose>]  a real survivor (scripts/survivor.gd: defender / hider / waiter / host / patient) <dx> px from the player (@<x> = at that world x); with a pose name it only stands in that pose
+#                    (its thinking off) - to look at the neighbours' art (NeighbourRig, tools/art/neighbours.py) in the real light.  resident:<temper>:<weapon|->:<look>:<dx>  one of the people behind doors
 #   flats:<room>     print the current floor's flats that hold that room type;  spots  print the scene's hiding places;  hidein:<piece|way>  hide the player in the first one of that kind
 #   torch:<on|off>   (a torch is given if the pack has none) switch the player's torch on / off - its beam, in the real scene (spawn a Seam AFTER `lightsout`: that step puts out every light that is not the player's, a Seam's too)
 #   lightsout        put out every light of the scene but the player's own;  face:<left|right>  turn the player;  use:<slot>  use an inventory slot (the torch: on / off)
@@ -615,6 +617,31 @@ func _do(step: String) -> void:
 				var x1p: float = float(p[2]) if p.size() > 2 else pl_p.global_position.x + 260.0
 				var made: Array = PeoplePreview.spawn_all(host_p, pl_p.global_position.y + 33.0, x0p, x1p, float(p[3]) if p.size() > 3 else 1.0, p[4] if p.size() > 4 else "neighbours")
 				print("people: %d on feet line %.0f (player at %s)" % [made.size(), pl_p.global_position.y + 33.0, pl_p.global_position])
+			await _frames(1)
+		"npc":
+			# npc:<role>:<weapon|->:<look>:<dx>[:<pose>] — see the header
+			var pl_n = _player()
+			var host_n = get_tree().current_scene
+			if pl_n != null and host_n != null:
+				var key_n := "capture:%d" % Time.get_ticks_usec()
+				var at_n: float = float(p[4].substr(1)) if p[4].begins_with("@") else pl_n.global_position.x + float(p[4])
+				var rec_n := {"key": key_n, "role": p[1], "floor": WorldState.current_floor, "apt": "", "look": int(p[3]), "weapon": "" if p[2] == "-" else p[2], "ammo": 6, "gift": "006", "gift_n": 0,
+					"hp": 8, "max_hp": 8, "dead": false, "x": -1.0, "post": at_n, "post_kind": "", "spot": 0.5, "met": 0, "aided": false, "calm": false, "gave": false, "quest": ""}
+				WorldState.survivors[key_n] = rec_n
+				var who_n: Survivor = Survivor.spawn(host_n, rec_n, pl_n.global_position.y + 33.0, at_n)
+				if p.size() > 5:
+					who_n.set_physics_process(false)
+					who_n.animated_sprite.face(-1.0 if at_n > pl_n.global_position.x else 1.0)
+					who_n.animated_sprite.show_held(true)
+					who_n.animated_sprite.pose(p[5], true)
+			await _frames(1)
+		"resident":
+			# resident:<temper>:<weapon|->:<look>:<dx> — see the header
+			var pl_r = _player()
+			if pl_r != null:
+				var rec_r := {"temper": p[1], "look": int(p[3]), "weapon": "" if p[2] == "-" else p[2], "goods": [{"id": "006", "amount": 0}], "hp": 4, "dead": false, "x": pl_r.global_position.x + float(p[4]),
+					"spot": 0.5, "violent": false, "warned": 0, "traded": false, "met": 0, "lash": false, "turn": false, "searches": 0, "script": ""}
+				load("res://scripts/resident_npc.gd").spawn(get_tree().current_scene, WorldState.current_apartment_id, rec_r, "left")
 			await _frames(1)
 		"playanim":
 			# playanim:<name> — the player's own processing off, its sprite playing ONE animation (to look at the art in the real scene)

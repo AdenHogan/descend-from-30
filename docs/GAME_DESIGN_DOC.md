@@ -245,7 +245,7 @@ fighting defender the player backs up (two of the dead put down beside them mid-
 their place goes quiet — a helped defender's FLOOR has no corridor dead, no boss and empty staircases from the next run; a rescued hider's FLAT is a
 safe room; a rescued survivor also patches the player up (once a run). An unaided survivor is re-rolled per run as before. The dead think a little too: a noise
 tells them *where* (they investigate the source, search, give up), losing you sends them to your last-seen spot, a lunge alerts the dead beside
-it, and they go for the nearer meal. Placeholder art and lines.
+it, and they go for the nearer meal. Placeholder lines (the people are drawn since round 60: `NEIGHBOURS.md`).
 
 ### 7.5 The dead and breach rooms (BUILT)
 **Breach rooms only exist on floors 24 and down** (owner round 45), their packs are 30% smaller (3-6 bodies) and stand at the far end
@@ -414,7 +414,7 @@ the quest stories themselves and their later stages). The quest **mechanics** be
 
 ### B. Art still placeholder or missing (see `ART_REQUIREMENTS.md`)
 Player rig and animations (scavenge, listen/cup-ear, door knock, **kneel/open pack**, balcony lash — all stand-ins);
-the creatures' final art (all seven kinds are distinct and drawn in-house since rounds 50s-51f, so this is now an artist's pass, not a missing piece); the **merchant** and **resident** bodies (reuse the player/homeless sheets); the **game logo** (an in-house one is BUILT — `assets/logo/`, `docs/logo/README.md` — wired into the title screen in rounds 48e / 48g (the left column over a live hallway inside the building) and, since round 48n, the opening's title (two layers); whether the project icon uses it was not checked; the studio credit lockup is not drawn); the three
+the creatures' final art (all seven kinds are distinct and drawn in-house since rounds 50s-51f, so this is now an artist's pass, not a missing piece); the **merchant**'s body (reuses the player's sheet; the residents and survivors are fifteen people of their own since round 60, `docs/NEIGHBOURS.md`); the **game logo** (an in-house one is BUILT — `assets/logo/`, `docs/logo/README.md` — wired into the title screen in rounds 48e / 48g (the left column over a live hallway inside the building) and, since round 48n, the opening's title (two layers); whether the project icon uses it was not checked; the studio credit lockup is not drawn); the three
 **escape stills** (`assets/escape/escape_<time>.png` — the slot exists, nothing in it); a cat; the maintenance **bench**
 art; the extra survivors the art brief anticipates (up to ~8, now 4); per-section **grotesque** environment + enemy art;
 final fire/FX (impact puffs, muzzle flash). All in-house art (rooms, corridors, icons, openings, fire, wall paper) was

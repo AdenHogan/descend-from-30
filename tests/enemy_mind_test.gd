@@ -232,6 +232,7 @@ func _test_prey_is_the_nearer_meal() -> void:
 	p.global_position = Vector2(1100.0, 386.0)
 	var s := _hider(bf, 250.0)                                 # near the corridor's end: a hider runs, then is cornered there
 	var z = _zombie(bf, 340.0)                                 # 90 px from the survivor, far from the player
+	z.DETECTION_RANGE = 160.0                                  # (pinned: 100 is its nominal sight, and a hider bolting at 150 px/s is out of that within the ten frames)
 	await _frames(10)
 	check(z.prey == s, "alone with a survivor, the survivor is its prey")
 	check(not ENEMY_CROWD.engaged(z), "…and it is not part of the PLAYER's crowd")

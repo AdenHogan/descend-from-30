@@ -33,23 +33,18 @@ extends Area2D
 const ENEMY_PLANE := preload("res://scripts/enemy_plane.gd")
 const UI_FONT := preload("res://assets/fonts/PixelOperator8.ttf")
 const GUNSHOT := preload("res://assets/audio/gunshot.wav")
-const ART := "res://assets/homeless-character-pixel-art-pack/%d/%s.png"
-const FRAME := 48
-const SPRITE_SCALE := 1.6
-const WEAPON_SCALE := 0.34         # the 56 px item icon, in hand
-const WEAPON_GRIP := Vector2(14.0, -14.0)   # icon texels: moves the icon's lower-left (the grip end) onto the hand
-const HAND_REACH := 8.0            # the front hand, this far in front of the body's centre
-const HAND_Y := -27.0              # …and this high (the 48 px frame's hands hang ~ row 31)
-static var _body_cx_cache: Dictionary = {}
 const WALK := 42.0
-const RUN := 100.0
+const RUN := 150.0                 # flat out (round 60: people of Joe's own height - the 100 of the old, child-sized figures was a stroll on these legs)
+const BACK_OFF := 80.0             # a gun-holder giving ground: backwards, the gun still up
 const FEET_ROOM := 353.0           # room.ROOM_FEET_Y
 const FEET_CORRIDOR := 419.0       # the corridor floor line (docs/Y_PLANES.md)
 const BOUNDS_CORRIDOR := Vector2(150.0, 1190.0)
 
 # --- shared timings / ranges ---
 const HURT_TIME := 0.35
+const WAVE_TIME := 1.6             # calling for help: this long with an arm up over the head
 const BUBBLE_MIN := 1.6
+const BUBBLE_GAP := 9.0            # px between the drawn head and what they are saying
 const TALK_RANGE := 66.0
 const CORNERED_GAP := 52.0         # a zombie this close forces a fight, whatever the nerve
 # --- defender ---
@@ -118,9 +113,8 @@ var target: Node2D = null              # whom it is fighting
 var last_moment: String = ""
 var last_line: String = ""
 
-var animated_sprite: AnimatedSprite2D = null
+var animated_sprite: NeighbourRig = null           # the body (scripts/neighbour_rig.gd): poses, legs, what is in the hand
 var tell: AiTell = null
-var _weapon_sprite: Sprite2D = null
 var _bubble_layer: CanvasLayer = null
 var _bubble: PanelContainer = null
 var _bubble_label: Label = null
@@ -146,6 +140,7 @@ var _peril: float = 0.0                # seconds of being swarmed left before th
 var _shout_t: float = 1.2
 var _nudge_t: float = 5.0
 var _flail_t: float = 0.0
+var _wave_t: float = 0.0                           # calling for help with an arm up, for this long yet
 var _touched: bool = false             # one of the dead has been ON them in this fight
 var _failing_t: float = 0.0
 var _choices_list: Array = []          # what the answers under the line are (SurvivorWord.menu)
@@ -218,10 +213,9 @@ func _ready() -> void:
 	cs.position = Vector2(0, -24)
 	add_child(cs)
 	_build_sprite()
-	_build_weapon()
 	_build_audio()
 	_build_bubble()
-	tell = AiTell.attach(self, 70.0, animated_sprite)              # over the DRAWN head (70 is only the fallback for art that cannot be read)
+	tell = AiTell.attach(self, NeighbourRig.TALL, animated_sprite)              # over the DRAWN head (the number is only the fallback for art that cannot be read)
 	if bool(rec.get("dead", false)):
 		_lie_dead()
 		return
@@ -254,47 +248,19 @@ func wake() -> void:
 # --- building the body ---------------------------------------------------------------------------
 
 func _build_sprite() -> void:
-	animated_sprite = AnimatedSprite2D.new()
-	animated_sprite.name = "AnimatedSprite2D"
-	animated_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	animated_sprite.scale = Vector2(SPRITE_SCALE, SPRITE_SCALE)
-	animated_sprite.offset = Vector2(0, -FRAME * 0.5)       # the frame's bottom row (the feet) on the origin
-	var sf := SpriteFrames.new()
-	sf.remove_animation("default")
-	for spec in [["Idle", 6.0, true], ["Walk", 10.0, true], ["Special", 11.0, false], ["Hurt", 6.0, false], ["Death", 9.0, false]]:
-		var path := ART % [look, spec[0]]
-		if not ResourceLoader.exists(path):
-			continue
-		var tex: Texture2D = load(path)
-		sf.add_animation(spec[0])
-		sf.set_animation_speed(spec[0], spec[1])
-		sf.set_animation_loop(spec[0], spec[2])
-		for i in int(float(tex.get_width()) / FRAME):
-			var at := AtlasTexture.new()
-			at.atlas = tex
-			at.region = Rect2(i * FRAME, 0, FRAME, FRAME)
-			sf.add_frame(spec[0], at)
-	animated_sprite.sprite_frames = sf
+	animated_sprite = NeighbourRig.make(look, weapon)
 	add_child(animated_sprite)
-	GroundShadow.attach_at_origin(self, animated_sprite, 26)
-	_play("Idle")
-
-
-func _build_weapon() -> void:
-	# The look with a stick carries its bat in its own art; anyone else holding something shows its icon small in hand.
-	if weapon == "" or look == SurvivorPlan.STICK_LOOK:
-		return
-	var tex = ItemData.get_texture(weapon)
-	if tex == null:
-		return
-	_weapon_sprite = Sprite2D.new()
-	_weapon_sprite.name = "Weapon"
-	_weapon_sprite.texture = tex
-	_weapon_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_weapon_sprite.scale = Vector2(WEAPON_SCALE, WEAPON_SCALE)
-	_weapon_sprite.offset = WEAPON_GRIP         # the icon's GRIP corner sits on the node's position (the hand), so a swing turns about the hand
-	_weapon_sprite.visible = false
-	add_child(_weapon_sprite)
+	GroundShadow.attach_at_origin(self, animated_sprite, NeighbourRig.SHADOW)
+	animated_sprite.face(_face)
+	# how they already are when you come upon them (nobody is seen getting down into it)
+	if role == "patient":
+		_play("Sit", true)
+	elif role == "host" and str(rec.get("mood", "")) == "mourn":
+		_play("Kneel", true)
+	elif role == "hider" and str(rec.get("rescue", "")) == "":
+		_play("Crouch", true)
+	elif role == "waiter":
+		_face_lift()
 
 
 func _build_audio() -> void:
@@ -412,7 +378,7 @@ func _update_bubble(delta: float) -> void:
 	if _bubble_t <= 0.0:
 		_bubble.visible = false
 		return
-	var head := get_global_transform_with_canvas() * Vector2(0, -66)
+	var head := get_global_transform_with_canvas() * Vector2(0, animated_sprite.head_top() - BUBBLE_GAP)
 	var sz := _bubble.size
 	var vp := get_viewport().get_visible_rect().size
 	_bubble.position = Vector2(clampf(head.x - sz.x * 0.5, 8.0, vp.x - sz.x - 8.0), clampf(head.y - sz.y, 8.0, vp.y - sz.y - 8.0))
@@ -517,7 +483,7 @@ func _physics_process(delta: float) -> void:
 			"patient": _tick_patient()
 			_: _set_behaviour("hold")
 	_tick_choices()
-	animated_sprite.flip_h = _face < 0.0
+	animated_sprite.face(_face)
 
 
 ## One named behaviour at a time; changing it resets its clock and sets the tell.
@@ -566,8 +532,8 @@ func _tick_defender(delta: float) -> void:
 		if threats.is_empty():
 			if wounded and _quiet_t < RECOVER_QUIET:
 				_set_behaviour("wounded")        # tending its wounds until it has been quiet a while
-				_show_weapon(false, 0.0)
-				_crouch()
+				_show_weapon(false)
+				_play("Wounded")
 				return
 			if behaviour in ["wounded", "retreat"]:
 				say_once("recovered")
@@ -591,10 +557,10 @@ func _tick_defender(delta: float) -> void:
 				_react = REACT_TIME
 				_face = AiMind.facing(global_position.x, tgt.global_position.x, _face)
 				say_once("spot")
-				_show_weapon(true, -0.7)
+				_show_weapon(true)
 			_react -= delta
 			if _react > 0.0 and cornered.is_empty():
-				_play("Idle")
+				_stand(true)
 				return
 		var helping: bool = absf(tgt.global_position.x - post) > LEASH
 		_set_behaviour("help" if helping else "engage")
@@ -615,8 +581,8 @@ func _tick_defender(delta: float) -> void:
 			_set_behaviour("alert")
 			_react = REACT_TIME
 			say_once("spot")
-		_show_weapon(true, -0.7)
-		_play("Idle")
+		_show_weapon(true)
+		_stand(true)
 		return
 
 	# 4. RETURN / HOLD.
@@ -628,7 +594,7 @@ func _tick_defender(delta: float) -> void:
 		if absf(global_position.x - post) > 6.0:
 			_face = AiMind.facing(global_position.x, post, _face)
 			_walk_to(post, WALK * 1.4, delta)
-			_show_weapon(false, 0.0)
+			_show_weapon(false)
 			return
 		_set_behaviour("hold")
 	_idle_at_post(delta, false)
@@ -637,9 +603,9 @@ func _tick_defender(delta: float) -> void:
 
 func _idle_at_post(delta: float, hurt: bool) -> void:
 	_set_behaviour("hold" if not hurt else "wounded")
-	_show_weapon(false, 0.0)
+	_show_weapon(false)
 	if hurt:
-		_crouch()
+		_play("Wounded")
 		return
 	_play("Idle")
 	if absf(global_position.x - post) > 6.0:
@@ -699,11 +665,9 @@ func _is_on_someone(z: Node) -> bool:
 func _fight(z: Node2D, delta: float, hold: bool = false) -> void:
 	var g := AiMind.gap(self, z)
 	_face = AiMind.facing(global_position.x, z.global_position.x, _face)
-	_show_weapon(true, -0.9)
+	_show_weapon(true)
 	if _wind >= 0.0:
 		_wind += delta
-		_play("Special")
-		_show_weapon(true, -1.6 + 2.2 * clampf(_wind / WINDUP, 0.0, 1.0))
 		if _wind >= WINDUP:
 			_wind = -1.0
 			_strike(z)
@@ -716,13 +680,19 @@ func _fight(z: Node2D, delta: float, hold: bool = false) -> void:
 		# Closing in. If the dead one is already coming and close, let it arrive: stand ground, strike first at reach.
 		var coming: bool = z.get("prey") == self or (z.get("state") == "chase" and g < reach + 70.0)
 		if hold or (coming and g < reach + 70.0):
-			_play("Idle")                          # (a rescue holds its ground: they stand and fend, they do not go out to meet them)
+			_stand(true)                           # (a rescue holds its ground: they stand and fend, they do not go out to meet them)
 		else:
-			_walk_to(z.global_position.x - signf(z.global_position.x - global_position.x) * (reach * 0.8), WALK * 1.5, delta)
+			_walk_to(z.global_position.x - signf(z.global_position.x - global_position.x) * (reach * 0.8), WALK * 1.5, delta, true)
 	elif _cd <= 0.0:
-		_wind = 0.0
+		_draw_back()
 	else:
-		_play("Idle")
+		_stand(true)
+
+
+## The swing (or the shot) starts: it lands WINDUP from now, and so does the drawing's.
+func _draw_back() -> void:
+	_wind = 0.0
+	animated_sprite.swing(WINDUP, kind == "gun")
 
 
 func _gun_tactic(z: Node2D, g: float, delta: float) -> void:
@@ -730,12 +700,12 @@ func _gun_tactic(z: Node2D, g: float, delta: float) -> void:
 		_back_off(z, delta)                      # closed on: give ground, then shoot
 		return
 	if g > AllyCombat.GUN_RANGE:
-		_walk_to(z.global_position.x - signf(z.global_position.x - global_position.x) * (AllyCombat.GUN_RANGE - 20.0), WALK * 1.4, delta)
+		_walk_to(z.global_position.x - signf(z.global_position.x - global_position.x) * (AllyCombat.GUN_RANGE - 20.0), WALK * 1.4, delta, true)
 		return
 	if _cd <= 0.0:
-		_wind = 0.0
+		_draw_back()
 	else:
-		_play("Idle")
+		_stand(true)
 
 
 func _back_off(z: Node2D, delta: float) -> void:
@@ -745,11 +715,11 @@ func _back_off(z: Node2D, delta: float) -> void:
 		away = 1.0
 	var wall: float = b.y if away > 0.0 else b.x
 	if absf(wall - global_position.x) < 10.0:
-		_play("Idle")
+		_stand(true)
 		if _cd <= 0.0:
-			_wind = 0.0
+			_draw_back()
 		return
-	_walk_to(wall, RUN * 0.8, delta)
+	_walk_to(wall, BACK_OFF, delta, true, true)
 
 
 ## The moment the swing / shot lands.
@@ -807,18 +777,27 @@ func _retreat(threats: Array, delta: float) -> void:
 	if away == 0.0:
 		away = 1.0
 	_retreat_x = b.y - 30.0 if away > 0.0 else b.x + 30.0
-	_face = AiMind.facing(global_position.x, z.global_position.x, _face)    # backs off FACING it
-	_show_weapon(false, 0.0)
+	_face = AiMind.facing(global_position.x, z.global_position.x, _face)    # (turns and runs, and faces it again once there is nowhere left to go)
+	_show_weapon(false)
 	if absf(_retreat_x - global_position.x) > 6.0:
 		_walk_to(_retreat_x, RUN, delta)
+	elif float(current_hp) <= float(max_hp) * RETREAT_FRAC:
+		_play("Wounded")
 	else:
 		_crouch()
 
 
+## Down low and quiet. (Cowering, with the arms over the head, is for somebody who has been found: _play("Cower").)
 func _crouch() -> void:
-	_play("Hurt")
-	animated_sprite.frame = 1
-	animated_sprite.pause()
+	_play("Crouch")
+
+
+## On their feet: just standing, or - with something to fight with and somebody to fight - with it raised.
+func _stand(ready_to_hit: bool = false) -> void:
+	if not ready_to_hit or weapon == "" or kind == "fists":
+		_play("Idle")
+	else:
+		_play("Aim" if kind == "gun" else "Guard")
 
 
 # =============================== HIDER ==================================================
@@ -914,7 +893,7 @@ func _hider_panic(near: Dictionary, delta: float) -> void:
 		target = z
 		_fight(z, delta)
 	else:
-		_crouch()
+		_play("Cower")
 
 
 # =============================== WAITER =================================================
@@ -939,7 +918,7 @@ func _tick_waiter(delta: float) -> void:
 		if absf(wall - global_position.x) > 8.0:
 			_walk_to(wall, RUN, delta)
 		else:
-			_crouch()
+			_play("Cower")
 		return
 	_said.erase("flee")
 	if behaviour == "flee":
@@ -966,11 +945,13 @@ func _tick_waiter(delta: float) -> void:
 		_said.erase("startle")
 	if calmed:
 		_set_behaviour("calm")
-		_face = 1.0 if SurvivorPlan.LIFT_X > global_position.x else -1.0
-		_play("Idle")
+		if g <= STARTLE_RANGE * 2.0:                       # somebody to talk to: round to face them
+			_face = AiMind.facing(global_position.x, _player().global_position.x, _face)
+			_play("Idle")
+		else:
+			_face_lift()
 		return
 	# waiting: face the lift, mutter now and then, bang in threes
-	_face = 1.0 if SurvivorPlan.LIFT_X > global_position.x else -1.0
 	if _bangs_left > 0:
 		_set_behaviour("bang")
 		_bang_gap -= delta
@@ -978,9 +959,9 @@ func _tick_waiter(delta: float) -> void:
 			_bang_gap = BANG_GAP
 			_bangs_left -= 1
 			_bang_once()
-		return
+		return                                            # (between knocks the arm stays up)
 	_set_behaviour("wait")
-	_play("Idle")
+	_face_lift()
 	_bang_t -= delta
 	if _bang_t <= 0.0:
 		_bang_t = _rng.randf_range(BANG_MIN, BANG_MAX)
@@ -992,9 +973,16 @@ func _tick_waiter(delta: float) -> void:
 		say("mutter")
 
 
+## Back to us, at the lift: the doors are in the wall behind the corridor. The arm that knocks is the one nearer the middle of the doors.
+func _face_lift() -> void:
+	_face = 1.0 if SurvivorPlan.LIFT_X > global_position.x else -1.0
+	animated_sprite.face(_face)
+	_play("Wait")
+
+
 func _bang_once() -> void:
 	knocks += 1
-	_play("Special", true)
+	_play("Knock", true)
 	_melee_player.stream = AllyCombat.melee_sounds("bat")[0]
 	_melee_player.pitch_scale = 0.6
 	_melee_player.play()
@@ -1048,6 +1036,7 @@ func _tick_rescue(delta: float) -> void:
 			_set_behaviour("shout")
 			_play("Idle")
 		return
+	_wave_t = maxf(0.0, _wave_t - delta)
 	var nearest: Node2D = dead_ones[0]
 	var best := AiMind.gap(self, nearest)
 	for z in dead_ones:
@@ -1065,22 +1054,26 @@ func _tick_rescue(delta: float) -> void:
 	if _shout_t <= 0.0:
 		_shout_t = _rng.randf_range(4.5, 7.0)
 		say("rescue_call", 2.2)
+		_wave_t = WAVE_TIME
 		tell.show_mark("alert", 0.9)
 	_face = AiMind.facing(global_position.x, nearest.global_position.x, _face)
 	_set_behaviour("fend" if best <= SWARM_GAP else "shout")
 	if kind == "fists":
-		_show_weapon(false, 0.0)
+		_show_weapon(false)
 		if best <= SWARM_GAP + 20.0:
 			_flail(delta)                                  # bare-handed: they shove and flail
 		else:
-			_play("Idle")
+			_play("Shout" if _wave_t > 0.0 else "Idle")
 		return
 	var in_reach: bool = best <= (AllyCombat.GUN_RANGE if kind == "gun" else AllyCombat.reach(kind) + 90.0)
 	if in_reach:
 		_fight(nearest, delta, true)
 	else:
-		_show_weapon(true, -0.9)
-		_play("Idle")
+		_show_weapon(true)
+		if _wave_t > 0.0:
+			_play("Shout")
+		else:
+			_stand(true)
 
 
 func _flail(delta: float) -> void:
@@ -1088,7 +1081,7 @@ func _flail(delta: float) -> void:
 	_play("Idle")
 	if _flail_t <= 0.0:
 		_flail_t = 0.9
-		_play("Special", true)
+		animated_sprite.swing(WINDUP)
 
 
 # =============================== A FIGHT ENDS (owner round 58: "let's make them not forever") ================
@@ -1146,7 +1139,7 @@ func _rescued() -> void:
 	SurvivorWord.owe(rec)
 	SurvivorPlan.register_haven(rec, "rescue")             # a corridor post / a flat that is quiet from the next run on
 	_wind = -1.0
-	_show_weapon(false, 0.0)
+	_show_weapon(false)
 	say("rescue_saved", 3.0)
 	_set_behaviour("trust" if role == "hider" else "hold")
 
@@ -1184,7 +1177,7 @@ func _helped() -> void:
 	SurvivorWord.owe(rec)
 	if role != "defender":
 		_wind = -1.0
-		_show_weapon(false, 0.0)
+		_show_weapon(false)
 		if role == "waiter":
 			rec["calm"] = true
 			WorldState.update_survivor(key, {"calm": true})
@@ -1203,18 +1196,18 @@ func _helped() -> void:
 func _tick_host(_delta: float) -> void:
 	if str(rec.get("mood", "")) == "mourn":
 		_set_behaviour("mourn")
-		_crouch()
+		_play("Kneel")
 		return
 	_set_behaviour("plead")
 	var g := _player_gap()
 	if g < 280.0:
 		_face = AiMind.facing(global_position.x, _player().global_position.x, _face)
-	_play("Idle")
+	_play("Plead" if g < 280.0 else "Idle")
 
 
 func _tick_patient() -> void:
 	_set_behaviour("lie")
-	_crouch()
+	_play("Sit")
 
 
 ## Put an end to it (a quest choice): the patient dies without a fight, the way it was asked for.
@@ -1447,6 +1440,7 @@ func _give_gift() -> String:
 	WorldState.update_survivor(key, {"gave": true, "aided": true})
 	WorldState.note_npc_aided()
 	HUD.refresh_inventory()
+	_play("Give", true)
 	match id:
 		"037": HUD.show_feedback("They give you %d scrap." % n)
 		"033": HUD.show_feedback("They give you %d notes." % n)
@@ -1466,6 +1460,7 @@ func _tend_player() -> String:
 		return say("haven_fine")
 	rec["tended_run"] = WorldState.current_run
 	WorldState.update_survivor(key, {"tended_run": WorldState.current_run})
+	_play("Give", true)
 	HUD.show_feedback("They patch you up.")
 	return say("haven_tend")
 
@@ -1523,8 +1518,7 @@ func _die() -> void:
 	if _talk_near:
 		HUD.hide_world_prompt(self)
 	z_index = 0
-	_play("Death", true)
-	_show_weapon(false, 0.0)
+	animated_sprite.fall(role == "patient")
 	tell.clear()
 	WorldState.update_survivor(key, {"dead": true, "hp": 0, "x": global_position.x})
 	Quests.on_survivor_died(rec)
@@ -1539,10 +1533,7 @@ func _lie_dead() -> void:
 	is_dead = true
 	behaviour = "dead"
 	z_index = 0
-	if animated_sprite.sprite_frames.has_animation("Death"):
-		animated_sprite.animation = "Death"
-		animated_sprite.frame = animated_sprite.sprite_frames.get_frame_count("Death") - 1
-		animated_sprite.pause()
+	animated_sprite.fall(role == "patient", true)
 
 
 func _exit_tree() -> void:
@@ -1555,15 +1546,8 @@ func _exit_tree() -> void:
 # --- helpers -------------------------------------------------------------------------------------
 
 func _play(anim: String, restart: bool = false) -> void:
-	if animated_sprite == null or not animated_sprite.sprite_frames.has_animation(anim):
-		return
-	# a swing / knock plays through before anything else takes over
-	if not restart and animated_sprite.animation == "Special" and animated_sprite.is_playing() and anim != "Hurt":
-		return
-	if restart or animated_sprite.animation != anim or not animated_sprite.is_playing():
-		animated_sprite.play(anim)
-		if restart:
-			animated_sprite.frame = 0
+	if animated_sprite != null:
+		animated_sprite.pose(anim, restart)
 
 
 func _move_by(step: float) -> void:
@@ -1571,56 +1555,26 @@ func _move_by(step: float) -> void:
 	global_position.x = clampf(global_position.x + step, b.x, b.y)
 
 
-## Walks toward x (clamped to the place). True once there.
-func _walk_to(x: float, speed: float, delta: float) -> bool:
+## Walks toward x (clamped to the place). True once there. `ready_to_hit`: with the thing in the hand raised; `backwards`: without turning round.
+func _walk_to(x: float, speed: float, delta: float, ready_to_hit: bool = false, backwards: bool = false) -> bool:
 	var b := _bounds()
 	var tx := clampf(x, b.x, b.y)
 	var d := tx - global_position.x
 	if absf(d) < 2.0:
-		_play("Idle")
+		_stand(ready_to_hit)
 		return true
-	_face = signf(d) if absf(d) > 3.0 else _face
-	_move_by(signf(d) * minf(absf(d), speed * delta))
-	_play("Walk")
+	if not backwards and absf(d) > 3.0:
+		_face = signf(d)
+	animated_sprite.face(_face)
+	var step := signf(d) * minf(absf(d), speed * delta)
+	_move_by(step)
+	animated_sprite.stride(step / maxf(delta, 0.001), ready_to_hit, float(current_hp) <= float(max_hp) * RETREAT_FRAC)
 	return false
 
 
-## How far the BODY stands from the node's origin, facing right (px, world; negative = to its left). The survivor art draws the
-## figure in the LEFT part of its 48 px frame (its opaque pixels centre on x ~11-14, not 24), so the origin sits ~17 px beside the
-## body — and a weapon placed from the origin (owner round 45: "the NPCs weapon was floating in front in midair") hung that far
-## off the hand. Measured once per look from Idle frame 0.
-func _body_offset() -> float:
-	var cx: float = float(_body_cx_cache.get(look, -1.0))
-	if cx < 0.0:
-		cx = FRAME * 0.5
-		if animated_sprite != null and animated_sprite.sprite_frames != null and animated_sprite.sprite_frames.has_animation("Idle"):
-			var tex: Texture2D = animated_sprite.sprite_frames.get_frame_texture("Idle", 0)
-			var img: Image = tex.get_image() if tex != null else null
-			if img != null:
-				if img.is_compressed():
-					img.decompress()
-				var sum := 0.0
-				var n := 0
-				for y in img.get_height():
-					for x in img.get_width():
-						if img.get_pixel(x, y).a > 0.5:
-							sum += float(x)
-							n += 1
-				if n > 0:
-					cx = sum / float(n)
-		_body_cx_cache[look] = cx
-	return (cx - FRAME * 0.5) * SPRITE_SCALE
-
-
-func _show_weapon(on: bool, angle: float) -> void:
-	if _weapon_sprite == null:
-		return
-	_weapon_sprite.visible = on
-	var f := -1.0 if animated_sprite.flip_h else 1.0
-	# the front hand: the body's centre (it mirrors with the sprite) plus an arm's reach, at hand height
-	_weapon_sprite.position = Vector2(_body_offset() * f + HAND_REACH * f, HAND_Y)
-	_weapon_sprite.scale = Vector2(WEAPON_SCALE * f, WEAPON_SCALE)      # mirrored by scale, so the grip offset mirrors with it
-	_weapon_sprite.rotation = angle * f
+## What they carry, out in the hand or put away (a thing too long for a pocket is in the hand anyway: NeighbourRig.TOO_BIG).
+func _show_weapon(on: bool) -> void:
+	animated_sprite.show_held(on)
 
 
 func _play_melee_sound() -> void:

@@ -212,6 +212,14 @@ else
 	echo "FAIL   joe clips — run: python3 tools/pixellab/anim_assemble.py (a clip must stay on Joe's palette and lightness; see docs/PIXELLAB.md round 53h)"; head -8 "$LOG_DIR/_joeclips.log"
 	bad=$((bad + 1))
 fi
+# THE NEIGHBOURS (round 60): everybody alive in the building but the player - the people behind doors, the survivors, the quests' own (assets/neighbours/) - is exactly what tools/art/neighbours.py draws on Joe's own
+# saved frames, and every frame of all of them is ONE whole figure with its feet on the floor, inside its cell, a grown person's height, and nobody else's double.
+if python3 tools/art/neighbours.py --check >"$LOG_DIR/_neighbours.log" 2>&1; then
+	echo "ok     neighbours ($(tail -1 "$LOG_DIR/_neighbours.log" | sed 's/^the neighbours: //'))"
+else
+	echo "FAIL   neighbours — run: python3 tools/art/neighbours.py (a PROBLEM line is a fault in the drawing itself)"; head -8 "$LOG_DIR/_neighbours.log"
+	bad=$((bad + 1))
+fi
 # Every sound must stay clean (owner round 46: "a lot of what feels like static and noise in the audio"): no hiss / fizz above the budgets in
 # tools/audio_audit.py, no clipping or DC offset, no tick at a loop's join, no music that is all sub. Decodes every file in assets/audio.
 if python3 tools/audio_audit.py --check >"$LOG_DIR/_audio.log" 2>&1; then

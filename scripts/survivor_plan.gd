@@ -32,8 +32,6 @@ const CHANCE := {
 const HP := {"defender": 8, "waiter": 4, "hider": 3, "host": 4, "patient": 4}
 const AMMO_MIN := 4
 const AMMO_MAX := 7
-const LOOKS := [1, 2, 3, 4, 5, 6]               # assets/homeless-character-pixel-art-pack/<n>
-const STICK_LOOK := 2                           # look 2 carries a bat in its own art (WorldState.RESIDENT_STICK_LOOK)
 # What a defender carries: item id -> weight, by run (the dead are armed better as the building empties).
 const DEFENDER_WEAPONS := {
 	1: {"001": 4, "002": 4, "012": 3, "014": 3, "013": 1, "003": 1, "004": 1},
@@ -49,7 +47,7 @@ const RESCUE_GIFTS := {"006": [4, 0], "010": [3, 0], "005": [3, 0], "016": [3, 4
 
 # The corridor (building_floors.tscn): the lift, and where a defender holds.
 const LIFT_X := 1029.5
-const WAITER_X := 984.0                          # 45 px left of the lift doors
+const WAITER_X := 1046.0                         # in front of the lift's right-hand door, back to us (round 60; it stood 45 px left of the doors and beat on the wall beside them): 41 px from a defender holding that side's stairs
 const STAIR_POST_X := {"left": 335.0, "right": 1005.0}    # ~150 px in from the stair trigger (188 / 1162)
 const DOOR_POST_OFFSET := 56.0                   # beside an apartment door
 const FIRST_FLOOR := 1
@@ -204,11 +202,8 @@ static func _roll(key: String, role: String, floor_num: int, apt: String, forced
 			var g := _weighted_gift(rng)
 			gift = g
 			gift_n = int(GIFTS[g][1])
-	var look: int = LOOKS[rng.randi() % LOOKS.size()]
-	if weapon in WorldState.RESIDENT_STICK_WEAPONS:
-		look = STICK_LOOK
-	elif look == STICK_LOOK:
-		look = 1 + (look % LOOKS.size())               # only a bat-holder wears the stick look
+	var looks: Array = NeighbourRig.pool()
+	var look: int = looks[rng.randi() % looks.size()]
 	var post := 0.0
 	var post_kind := ""
 	match role:

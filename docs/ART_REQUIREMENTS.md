@@ -177,6 +177,8 @@ quiet, it's open to interpretation, and something might still be out there.
 ### Tier 3: NPCs
 - **Merchant**, a shopkeeper who trades from inside the elevator car; **already in-game**
   (reuses the player sheet as a placeholder). Idle + a talk/gesture beat.
+- **The neighbours (residents and survivors):** drawn in-house since round 60 (`docs/NEIGHBOURS.md`): fifteen people, 26 animations each, one sheet a person (64x60 cells, a row an
+  animation, the feet on the cell's last row, the hips on column 32), on the player's own proportions. An artist can replace them a sheet at a time on the same grid.
 - **More NPCs (future):** a barricade-keeper survivor and further story NPCs will need
   designing as the game grows, flag capacity for an expanding cast.
 
