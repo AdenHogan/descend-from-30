@@ -10,7 +10,7 @@ Two ways of measuring, and every number here comes from one of them:
 
 ## 1. They take turns
 
-**What was wrong.** Everything in reach wound up on its own clock and began again the frame its blow landed. Three Servants put a player who stood still from healthy to Dying 1.1 s after the first blow; no shove, roll or run fits into that, and three blows
+**What was wrong.** Everything in reach wound up on its own clock and began again the frame its blow landed. Three Servants put a player who stood still from healthy to Dying 1.2 s after the first blow; no shove, roll or run fits into that, and three blows
 on one beat look like one. A crowd was not frightening, it was over.
 
 **The rule now** (`scripts/enemy_crowd.gd` "TAKING TURNS"; suite `enemy_turns_test`):
@@ -30,15 +30,15 @@ Nothing is stored: who is winding up and who has just struck is read off the bod
 |---|---|---|---|
 | 1 Servant | 3.3 | 6.0 | 6.0 |
 | 2 on one side | 1.6 | 3.9 | 3.0 |
-| 3, 4 or 5 on one side | 1.1 to 1.0 | 3.9 | 2.7 |
+| 3, 4 or 5 on one side | 1.2 to 1.0 | 3.9 | 2.7 |
 | 2, one each side | 1.6 | 3.0 | 3.0 |
-| 3 round you | 0.8 | 2.2 | 1.8 |
+| 3 round you | 0.9 | 2.2 | 1.8 |
 | 4 round you | 0.8 | 1.9 | 1.5 |
 | 1 / 2 Overgrown | 2.0 / 1.0 | 3.6 / 1.9 | 3.6 / 1.8 |
 | 1 / 2 Deep | 2.4 / 1.2 | 3.6 / 1.9 | |
 | 1 / 2 Bloated | 1.6 / 0.8 | 3.2 / 2.1 | |
 | 2 / 4 halves of one | 1.1 / 0.7 | 4.0 / 4.1 | |
-| 1 / 2 Seams | 3.3 / 2.1 | 6.0 / 3.4 | |
+| 1 / 2 Seams | 3.3 / 1.7 | 6.0 / 3.4 | |
 | 1 / 2 Chimeras | 2.7 / 2.7 | 3.4 / 3.4 | |
 | 1 Pod | 6.4 | 6.4 | |
 
@@ -79,11 +79,41 @@ Eight goes a cell: read the rows, not a single number. With a hammer the deep fl
 
 ## 3. Breath
 
-(being measured now: seeds 501-505 and 511-515, the same buildings before and after)
+**What a run dies of is breath, not blows.** A bot spends about 400 breath in a life, 10 to 12 a kill, so a life has about 38 kills in it; of the nine things it meets on a floor it kills five or six, and that is seven or eight floors. It spends 55 to 60 % of its
+life at the bottom of the bar (20 of 100, the part that comes back by itself), so the fight it mostly has is not the one measured above but this one:
+
+**The same person, the same fight, beginning with 20 breath** (they go into the quiet stance and give ground until there is one swing in them again): how many of 8 went down
+
+| | 1 | 2 | 3 | 4 | 5 | 2 round you | 3 round you | 4 round you |
+|---|---|---|---|---|---|---|---|---|
+| Hammer, floor 24: before | 0 | 0 | 0 | 0 | 4 | 0 | 1 | 8 |
+| now | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| Hammer, floor 14: before | 0 | 0 | 2 | 7 | 8 | 3 | 3 | 8 |
+| now | 0 | 0 | 1 | 5 | 8 | 1 | 3 | 8 |
+| *...if the bottom of the bar came back at 6 a second instead of 4* | 0 | 0 | 0 | 3 | 3 | 2 | 0 | 8 |
+| Sword, floor 14: before | 0 | 6 | 8 | 8 | 8 | 8 | 8 | 8 |
+| now | 0 | 0 | 2 | 6 | 8 | 7 | 8 | 8 |
+
+So taking turns gives a rested player a fair fight and does little for a spent one: that is the stamina design doing what it was built to do (pick your fights, sneak, rest), and **nothing about breath was changed.** If play says it bites too hard, in this order:
+
+1. `StaminaRules.REFILL_RATE` 4 -> 6: the row in italics. A swing comes back in 2.2 s instead of 3.3. It touches nothing above the reserve, so rests and Ice Packs are worth what they were.
+2. A second rest slot on a merchant floor, or an Ice Pack that gives more: helps between fights, not in them. (Not measured.)
+3. A deeper reserve (`RESERVE_LINE` 20 -> 30): two swings in hand instead of one, for a longer retreat. (Not measured.)
 
 ## 4. The bag
 
-(being measured now: seeds 501-505 and 511-515, the same buildings before and after)
+Round 59 found that three quarters of the last fights were fought with nothing to hit with, by characters who had walked past four to six melee weapons and taken one. Part of that was the bot: it put a second hammer below an empty gun, a fire extinguisher,
+a wad of notes and any key. It packs like a person now (`tools/bot_loot.gd` `person_bag`: a spare weapon before anything but a first aid; what is only taking up room goes first), and the same five buildings were played both ways on the game as it was:
+
+| 15 characters each | the bot's old bag | a person's bag |
+|---|---|---|
+| melee weapons seen / taken, a life (mean) | 5.8 / 2.1 | 5.9 / 3.1 |
+| weapons left because the bag was full, in all | 55 | 42 |
+| at the last blow: nothing left / a weapon and no breath / could fight | 8 / 4 / 3 | 7 / 3 / 5 |
+| deepest floor: median, best | 23, 17 | 23, 17 |
+
+**A better-packed bag does not get anybody deeper, because a second hammer is only worth something to somebody with the breath to swing it.** So the size of the bag is not the thing to change, and it was not. What still takes the room, by design: flat keys,
+bank notes before the wallet, a gun with nothing to put in it (kept in the hope of bullets), an extinguisher.
 
 ## 5. Whole playthroughs
 

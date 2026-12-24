@@ -5,7 +5,8 @@ extends Node
 # Sections:
 #   stand    a player who does NOTHING, 1-5 Servants (one side / both sides) and one, two, three of every other kind: how long from the first blow to Dying, how many blows land at once
 #   groups   the same groups against a player who FIGHTS (`person`: swings at what is in reach, shoves when two are on them, steps back when they are out of breath): who wins, how hurt, what it cost
-#            (`--weapon=001|003|002|none`: a Knife, a Sword, a Hammer, nothing)
+#            (`--weapon=001|003|002|none`: a Knife, a Sword, a Hammer, nothing; `--breath=20`: every fight begins with that much breath instead of a full bar, and the person then goes into the quiet stance and
+#            gives ground until there is a swing in them again)
 #   kill     one body, one weapon: swings, uses and breath a kill, by weapon and by floor (the arithmetic of the bag: no physics, thousands of kills)
 #   bar      how many bodies a FULL bar of breath kills with each weapon, before the player has to stop
 # Game time, not wall time: the tick rate and the time scale go up together, so every step is still 1/60 s of game. Runs in the test sandbox (res://tools/ -> WorldState.data_dir()).
@@ -22,6 +23,7 @@ var _floor := 24
 var _kinds: Array = []
 var _json := ""
 var _weapon := "002"                    # what the person in `groups` holds ("none" = bare hands)
+var _breath: float = -1.0                  # what each fight begins with (-1 = a full bar). A bot spends more than half its life at the bottom of the bar: 20 is the fight it mostly has
 var _out := {}
 var _bf: Node = null
 var _rng := RandomNumberGenerator.new()
@@ -43,6 +45,8 @@ func _ready() -> void:
 			_kinds = Array(a.trim_prefix("--kinds=").split(","))
 		elif a.begins_with("--weapon="):
 			_weapon = a.trim_prefix("--weapon=")
+		elif a.begins_with("--breath="):
+			_breath = float(a.trim_prefix("--breath="))
 		elif a.begins_with("--json="):
 			_json = a.trim_prefix("--json=")
 	await get_tree().process_frame
@@ -136,7 +140,7 @@ func _reset_player(p: Node, weapon: String) -> void:
 	p.is_exhausted = false
 	p.velocity = Vector2.ZERO
 	p.global_position = Vector2(ARENA_X, 386.0)
-	WorldState.stamina = WorldState.get_max_stamina()
+	WorldState.stamina = WorldState.get_max_stamina() if _breath < 0.0 else _breath
 	WorldState.is_scavenge_mode = false
 	WorldState.inventory.clear()
 	HUD.selected_slot = -1
@@ -172,6 +176,8 @@ func _fight(kind: String, n: int, sides: int, style: String, weapon: String) -> 
 	var gate := 0.0
 	var push_gate := 0.0
 	var back := 0.0
+	var winded := false
+	var winded_t := 0.0
 	var uses0: int = WorldState.inventory[0].current_durability if weapon != "" else 0
 	while t < LIMIT:
 		await get_tree().physics_frame
@@ -216,6 +222,22 @@ func _fight(kind: String, n: int, sides: int, style: String, weapon: String) -> 
 		var dir := signf(dx) if absf(dx) > 14.0 else (-1.0 if p.animated_sprite.flip_h else 1.0)
 		var can_swing: bool = weapon != "" and not WorldState.inventory.is_empty() and not WorldState.inventory[0].is_depleted \
 			and StaminaRules.can_pay(WorldState.stamina, WorldState.swing_cost(p._get_weapon_type(WorldState.inventory[0].get_data())))
+		if _breath >= 0.0 and weapon != "" and not WorldState.inventory.is_empty() and not WorldState.inventory[0].is_depleted:
+			# (--breath) a swing they cannot pay for: into the quiet stance, where the bottom of the bar comes back, giving ground until there is one swing in them again
+			var need: float = WorldState.swing_cost(p._get_weapon_type(WorldState.inventory[0].get_data()))
+			if not StaminaRules.can_pay(WorldState.stamina, need):
+				winded = true
+			elif WorldState.stamina >= minf(WorldState.get_reserve_line(), need + 3.0):
+				winded = false
+			if WorldState.is_scavenge_mode != winded:
+				_walk(0.0)
+				if not p.is_switching_mode and not p.is_attacking and not p.is_pushing:
+					p.request_mode_toggle()
+				continue
+			if winded:
+				winded_t += dt
+				_walk(-dir)
+				continue
 		if back > 0.0:
 			_walk(-dir)
 			continue
@@ -248,7 +270,7 @@ func _fight(kind: String, n: int, sides: int, style: String, weapon: String) -> 
 		if float(blows[i][0]) - float(blows[i - 1][0]) < 0.25:
 			stacked += 1
 	var res := {"dying": p.is_dying, "t": t, "first": first, "to_dying": (t - first) if (p.is_dying and first >= 0.0) else -1.0, "blows": blows.size(), "begun": begun, "stacked": stacked,
-		"stage": int(p.health_state), "kills": kills, "spent": spent, "pushes": pushes, "swings": swings,
+		"winded_t": winded_t, "stage": int(p.health_state), "kills": kills, "spent": spent, "pushes": pushes, "swings": swings,
 		"uses": (uses0 - WorldState.inventory[0].current_durability) if (weapon != "" and not WorldState.inventory.is_empty()) else 0}
 	_empty_arena()
 	_reset_player(p, "")

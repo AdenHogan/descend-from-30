@@ -1554,7 +1554,7 @@ func _physics_process(delta: float) -> void:
 					EnemyMind.tick_ally(self, ally, move_speed, ATTACK_WIND)
 				elif _ai_override(reach, distance, effective_detection):
 					pass   # a subclass with its own tactics (spitter kiting, crawler pounce) owns this frame
-				elif blow_ago < FOLLOW_THROUGH and keeps_turn() and not tutorial_scripted:
+				elif blow_ago < FOLLOW_THROUGH and animated_sprite.animation == &"Attack" and keeps_turn() and not tutorial_scripted:
 					state = "chase"
 					velocity.x = 0           # it has just struck: the end of the Attack strip plays out where it stands
 				elif crank > 0 and reach < stand - CROWD_BACKOFF_SLACK:

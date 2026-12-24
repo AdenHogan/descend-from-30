@@ -437,6 +437,7 @@ func _test_gone() -> void:
 
 func _test_follow_through() -> void:
 	print("[its arms come back before it takes a step]")
+	Engine.max_physics_steps_per_frame = 1           # (a drawing moves on between frames, not between steps: on a busy machine sixty steps in one frame would leave the strip standing where it was)
 	for kind in ["standard", "big", "crawler"]:
 		await _open(24)
 		var z := _put(kind, 60.0)
@@ -458,7 +459,15 @@ func _test_follow_through() -> void:
 		for i in 60:
 			await get_tree().physics_frame
 		check(z.global_position.x < x - 2.0, "...then it comes on")
+		# (a blow at a survivor who falls to it: that strip was cut short, there is nothing to stand there for - it would walk on the spot)
+		z.blow_ago = 0.0
+		z.animated_sprite.play("Walk")
+		x = z.global_position.x
+		for i in 6:
+			await get_tree().physics_frame
+		check(z.global_position.x < x - 1.0 and z.animated_sprite.animation != "Attack", "...at once, when no arms are coming back (moved %.1f px in 0.1 s)" % (x - z.global_position.x))
 		await _shut()
+	Engine.max_physics_steps_per_frame = 64
 
 
 func _test_tutorial() -> void:

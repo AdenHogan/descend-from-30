@@ -268,6 +268,8 @@ func _test_blow() -> void:
 	await get_tree().physics_frame
 	var drew := false
 	var landed := -1
+	var steps := Engine.max_physics_steps_per_frame
+	Engine.max_physics_steps_per_frame = 1                # (the drawing moves on between frames: on a busy machine several steps in one frame would leave it behind the blow)
 	for k in 240:
 		var before: float = s._wind
 		await get_tree().physics_frame
@@ -276,6 +278,7 @@ func _test_blow() -> void:
 		if drew and before >= 0.0 and s._wind < 0.0:
 			landed = s.animated_sprite.frame
 			break
+	Engine.max_physics_steps_per_frame = steps
 	check(drew and _pose_of(s) == "Swing" and landed in [2, 3, 4], "a defender's blow lands on the frame the hammer is down (%s, frame %d)" % [_pose_of(s), landed])
 	check(s.animated_sprite.holding(), "…with the hammer in the hand")
 	holder.free()

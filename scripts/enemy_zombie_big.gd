@@ -554,7 +554,7 @@ func _physics_process(delta: float) -> void:
 				var was_state: String = state
 				if ally != null:
 					EnemyMind.tick_ally(self, ally, SPEED, ATTACK_WIND)
-				elif blow_ago < FOLLOW_THROUGH:
+				elif blow_ago < FOLLOW_THROUGH and animated_sprite.animation == &"Attack":
 					state = "chase"
 					velocity.x = 0           # it has just struck: the end of the Attack strip plays out where it stands
 				elif crank > 0 and reach < stand - 6.0:

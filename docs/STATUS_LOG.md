@@ -3448,3 +3448,13 @@ Owner: "Do all the still to do" (of round 59's list), "But not the pixel lab one
   synthesised moans lie unused until the owner has heard the new ones. Nobody has listened to any of it: chosen by measurement and by spectrogram.
 - **Silent until now, and nobody had noticed:** a blow landing on the player (a creature's or a resident's), a burning flat, the extinguisher, the Seam's slash, a newborn half, a Bloated letting go of the wall, and **the night's rain in every flat** (a WAV told
   to loop and not told where it ends stops at once). The slow heart of the hiding places and the opening's hum went round the first fifth of themselves. One door for loops now, `Sfx.looped`, and the suite refuses a second.
+- **Enemy tuning** (`aafa0d14`; `docs/ENEMY_TUNING.md` has every number): measured first with a new tool, the fight lab (`tools/fight_lab.tscn`: one kind, so many of them, dozens of times, about a minute a table).
+  - **They take turns** (`enemy_crowd.gd` "TAKING TURNS", `enemy_turns_test`): a body rests after its own blow (`attack_rest` per kind), the blows from one side fall on a beat (1.0 s down to floor 25, 0.65 s on floor 1), from two sides
+    they come twice as fast and never together. Three Servants on a player who stands still: 1.2 s from the first blow to Dying -> 3.9 s (2.7 s on floor 4). The arms-coming-back end of every Attack drawing plays for the first time.
+  - **A shove goes to the one whose blow is coming.** The Deep's wind-up and damage are data now, not two literals in its script.
+  - **A knife does 2 and a sword 3** (both did 1): a sword cost twice a hammer's breath a kill. A survivor's blade follows, at half.
+  - **The playthrough bot packs like a person** (`--bag=person`, the default for `--human`): a spare weapon before anything but a first aid; an empty gun, an extinguisher with no fire ahead go first.
+  - SWEEPLINE
+  - 33 deliberate breakages, all caught; two of them needed new checks, and one check of the suite's own was found to fail on a busy machine (`docs/GOTCHAS.md`).
+- **Found on the way:** a one-frame opening (the tea table) started an empty animation, an engine error (`5837f988`).
+- **For the owner:** `docs/PLAYTEST_CHECKLIST.md` written again (the old one was July's build), and a reel of every new sound (`tools/sound_reel.tscn`, F6; sent as a video).
