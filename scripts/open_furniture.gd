@@ -113,12 +113,16 @@ func play() -> void:
 	frame = 0
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
-	_tween = create_tween()
-	for i in range(1, frames_total):
-		_tween.tween_interval(STEP)
-		_tween.tween_callback(func(): frame = i)
-	if kind == "screen_off":
-		_tween.tween_callback(_stop_live_screens)
+	_tween = null
+	if frames_total > 1:                                        # (a one-frame opening is open the moment it is shown: a tween with nothing in it is an engine error, round 60)
+		_tween = create_tween()
+		for i in range(1, frames_total):
+			_tween.tween_interval(STEP)
+			_tween.tween_callback(func(): frame = i)
+		if kind == "screen_off":
+			_tween.tween_callback(_stop_live_screens)
+	elif kind == "screen_off":
+		_stop_live_screens()
 	var holder: Node = get_parent() if get_parent() != null else self
 	if kind == "shift":                                         # shoved, swung, turned in its ice: what it is made of is what we hear
 		NodeReaction.play_material_sound(holder, NodeReaction.material_for(anchor_name), _centre())

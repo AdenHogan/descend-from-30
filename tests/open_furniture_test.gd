@@ -30,6 +30,7 @@ func _ready() -> void:
 	await _test_loot_panel_triggers()
 	await _test_press_starts_it()
 	await _test_generic_reaction()
+	_test_one_frame()
 	await _test_new_kinds()
 	await _test_special_sounds()
 	await _test_screen_off_before_the_tree()
@@ -272,6 +273,27 @@ func _module(art: String, apt: String, run: int = 1) -> Node2D:
 	add_child(m)
 	OF.attach(m, apt, run)
 	return m
+
+
+## An opening drawn as ONE frame has nothing to play: it is open at the press, and no empty tween is started for it (the engine reports one as an error on its next step: a bot met it at a tea table, round 60).
+func _test_one_frame() -> void:
+	print("[an opening of one frame is simply open]")
+	WorldState.new_game()
+	var seen := 0
+	var empty := []
+	for art in OF.meta():
+		if not ResourceLoader.exists("res://scenes/Room_Modules/%s.tscn" % art):
+			continue
+		var m := _module(art, "one_" + str(art))
+		for ov in m.get_children():
+			if not ov.is_in_group("open_furniture") or ov.frames_total != 1:
+				continue
+			seen += 1
+			ov.play()
+			if not ov.visible or ov._tween != null:
+				empty.append("%s/%s" % [art, ov.name])
+		m.free()
+	check(seen >= 2 and empty.is_empty(), "%d one-frame openings in the rooms: open at the press, with no tween to play (%s)" % [seen, str(empty)])
 
 
 func _test_new_kinds() -> void:

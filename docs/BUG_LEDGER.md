@@ -16,6 +16,7 @@ Rules for this file:
 
 | Round | Bug | Cause | Proof |
 |---|---|---|---|
+| 60 | An engine error each time a tea table in living room D (or the struck TV in B) was searched | an opening drawn as ONE frame started an animation with nothing in it; a bot met it (seed 504) | no tween for one frame; `open_furniture_test` "an opening of one frame"; every other `create_tween()` in `scripts/` (84) read for the same fault: none |
 | 60 | **The night's rain in the flats had never been heard**: it stopped the moment it began | a WAV told to loop and not told where its end is ends at once | `Sfx.looped`; `enemy_voice_test` (the rain is still falling half a second in; no script may set a loop by hand) |
 | 60 | **The slow heart of the hiding places and the opening's hum went round the first fifth of themselves** | the loop's end was worked out from the size of the data, which is packed five to one | the same; seven loops checked against their whole length |
 | 60 | The hiding heart ticked at its join | its first beat was filtered from a standing start | filtered as a ring (`gen_hide_audio.py`); `audio_audit.py --check` judges its seam now (6.3, was not judged; 0.33) |
