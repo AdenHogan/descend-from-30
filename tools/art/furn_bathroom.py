@@ -57,12 +57,13 @@ _TOILETS = {
 def toilet(c, ox, oy, p):
     spec = _TOILETS[p['t']]
     cx = ox + 14
+    if p['t'] == 'wet':                                                                              # black mould creeping up BEHIND the pan, as in the painted wet room (it was laid over the pan's edge)
+        BR.mould_bloom(c, cx - 8, 92, 12, 22, seed=14, up=True)
     BR.toilet3d(c, cx, **spec['kw'])
     if spec['roll'] is not None:
         BR.toilet_roll(c, cx + 22, spec['rolly'], spec['roll'], sheet=0.3 + 0.7 * float(p.get('open', 0.0)))     # searched, the sheet comes off the roll
-    if p['t'] == 'wet':                                                                              # black mould creeping up behind the pan, spare rolls by it
-        BR.mould_bloom(c, cx - 14, 92, 12, 22, seed=14, up=True)
-        BR.standing_rolls(c, cx + 27, 102)
+    if p['t'] == 'wet':                                                                              # spare rolls by it, as far off as in the painted room (a wider toilet left the basin no wall)
+        BR.standing_rolls(c, cx + 21, 102)
 
 
 # ---- a spare roll standing on the cistern (home logic: a small thing stands ON something)
@@ -202,7 +203,7 @@ def shower_walkin(c, ox, oy, p):
 
 
 # ================================================================================================================================ the washing machine
-@_fixture('washer', 60, 52, rooms={'bathroom': 7}, styles={'wetroom': 9, 'tub': 2, 'avocado': 2},
+@_fixture('washer', 60, 52, sill=True, rooms={'bathroom': 7}, styles={'wetroom': 9, 'tub': 2, 'avocado': 2},
           tags=('wet', 'laundry'), variants={'open': {'door': True, 'for': ['wetroom']}, 'shut': {'door': False, 'for': ['tub', 'avocado', 'wetroom']}},
           anchors=({'name': 'washer', 'dx': 40, 'dy': -28},),
           note='a front-loader standing out from the wall: a control panel with a soap drawer, display and dial, a chrome-bezelled porthole over the steel drum, a kick plate — with the door swung wide and the wash dragged half out onto the floor, or shut')

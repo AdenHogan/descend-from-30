@@ -130,10 +130,10 @@ func _sweep(count: int, each: Callable) -> void:
 
 
 func _test_clear() -> void:
-	var n := {"rooms": 0, "messes": 0, "planned": 0}
+	var n := {"rooms": 0, "messes": 0, "planned": 0, "lost": 0}
 	var bad: Array = []
 	var kinds := {}
-	await _sweep(26, func(apt: String, r: Node):
+	await _sweep(39, func(apt: String, r: Node):
 		var layout: Array = WorldState.get_apartment_layout(apt)
 		n["rooms"] += layout.size()
 		for u in _messes(r):
@@ -158,6 +158,12 @@ func _test_clear() -> void:
 					bad.append(who + ": blocks " + c.name)
 				elif c is Sprite2D and c.is_in_group("nest_dead") and Rect2(c.position, c.texture.get_size() * c.scale).intersects(box):
 					bad.append(who + ": lies on a body")
+				elif c is Sprite2D and c.is_in_group("breach_nest"):
+					var lost: Array = RoomScript.nest_meta()[c.texture.resource_path.get_file().get_basename()].get("things", [])
+					n["lost"] += lost.size()
+					for q in lost:
+						if Rect2(q[0], q[1], q[2] - q[0] + 1.0, q[3] - q[1] + 1.0).intersects(box):
+							bad.append(who + ": lies on what somebody dropped at %d" % int(q[0]))
 			if WorldState.is_balcony_slot(apt, slot) and box.position.x < 96.0:
 				bad.append(who + ": in front of the balcony doors")
 		# the same flat as a backdrop, the way a climb down from the balcony above shows it: its piles lie where the player will find them
@@ -176,7 +182,7 @@ func _test_clear() -> void:
 		print("        ", b)
 	check(bad.is_empty(), "nothing in anything's way over %d messes in %d rooms, and the same from the balcony above (%d faults)" % [n["messes"], n["rooms"], bad.size()])
 	check(n["messes"] >= 12 and n["planned"] >= 3 and n["messes"] - n["planned"] >= 3, "and the sweep met enough of them, planned rooms and baked (%d planned, %d baked)" % [n["planned"], n["messes"] - n["planned"]])
-	check(kinds.size() >= 7, "of %d different kinds" % kinds.size())
+	check(kinds.size() >= 7 and n["lost"] >= 10, "of %d different kinds, beside %d things people had dropped" % [kinds.size(), n["lost"]])
 
 
 func _laid_out(m: Node) -> bool:

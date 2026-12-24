@@ -197,6 +197,27 @@ func _test_logic_table() -> void:
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------ plans obey every rule
+## WHAT A ROOM CANNOT DO WITHOUT, by tag ("a|b" = either): round 59 found four wet rooms in five with no washbasin, and two hoarders' kitchens in three with no fridge. The country kitchen's range
+## and chimney breast leave no wall for a fridge.
+const ESSENTIALS := {
+	"bathroom": ["toilet", "basin", "bath|shower"], "kitchen": ["cooking", "wet", "dining", "cold"], "bedroom": ["sleeping"], "living_room": ["sofa"], "study": ["desk"], "dining_room": ["table"]}
+const DOES_WITHOUT := {"kitchen/country": ["cold"]}
+
+
+func _lacks(pl: Dictionary) -> Array:
+	var out: Array = []
+	for need in ESSENTIALS[String(pl["room"])]:
+		if need in DOES_WITHOUT.get("%s/%s" % [pl["room"], pl["style"]], []):
+			continue
+		var has := false
+		for it in pl["items"]:
+			for t in String(need).split("|"):
+				has = has or t in FurniturePlanner.piece(String(it["id"]))["tags"]
+		if not has:
+			out.append(need)
+	return out
+
+
 func _test_plans_obey_the_rules(rooms: Array) -> void:
 	print("[plans obey every rule — %s, %d seeds per style, both window sides]" % [", ".join(rooms), SEEDS_PER_STYLE])
 	var t0 := Time.get_ticks_msec()
@@ -209,6 +230,7 @@ func _test_plans_obey_the_rules(rooms: Array) -> void:
 			var few_front := 0
 			var empty := 0
 			var wrong := 0
+			var without: Array = []
 			var seen_ids := {}
 			var vanity_wrong := 0
 			var vanity_seen := 0
@@ -223,6 +245,8 @@ func _test_plans_obey_the_rules(rooms: Array) -> void:
 						continue
 					if bool(pl["fallback"]):
 						fb += 1
+					for need in _lacks(pl):
+						without.append("seed %d %s: no %s" % [7000 + k, side, need])
 					var v := FurniturePlanner.validate(pl, {"window": side})
 					if not v.is_empty():
 						broke.append("seed %d %s: %s" % [7000 + k, side, str(v.slice(0, 2))])
@@ -257,6 +281,7 @@ func _test_plans_obey_the_rules(rooms: Array) -> void:
 			check(empty == 0, "%s/%s: every seed yields a plan" % [room, style])
 			check(broke.is_empty(), "%s/%s: %d plans break no rule %s" % [room, style, n, str(broke.slice(0, 2))])
 			check(wrong == 0, "%s/%s: every placed piece belongs in a %s %s (%d strays)" % [room, style, style, room, wrong])
+			check(without.is_empty(), "%s/%s: never without %s (%d lack one) %s" % [room, style, ", ".join(ESSENTIALS[room]), without.size(), str(without.slice(0, 3))])
 			check(few_front == 0, "%s/%s: always at least 2 nodes reachable from the walking lane" % [room, style])
 			check(float(fb) / float(n) < 0.05, "%s/%s: the hand-set fallback is the rare exception (%d of %d)" % [room, style, fb, n])
 			var min_range := 10 if room == "bathroom" else 12                      # a 240 px bathroom is full once its bath, toilet and basin stand (212 px of ~230): less room for variety than any other
@@ -275,7 +300,8 @@ func _test_plans_obey_the_rules(rooms: Array) -> void:
 					var rec := FurniturePlanner.piece(String(e["id"]))
 					items.append({"id": e["id"], "variant": e["variant"], "x": e["x"], "y": e["y"], "plane": rec["plane"], "host_plane": rec["plane"], "w": rec["w"]})
 				var v := FurniturePlanner.validate({"room": room, "style": style, "items": items, "fallback": true}, {"window": side})      # (a fallback is one fixed picture: the under-the-window preference is skipped for it)
-				check(v.is_empty(), "%s/%s: the fallback layout is valid with the window on the %s %s" % [room, style, side, str(v)])
+				v.append_array(_lacks({"room": room, "style": style, "items": items}).map(func(t): return "no %s" % t))
+				check(v.is_empty(), "%s/%s: the fallback layout is valid with the window on the %s, with all such a room needs %s" % [room, style, side, str(v)])
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------ HOME LOGIC (owner round 48k)
@@ -1380,14 +1406,14 @@ func _test_bathroom() -> void:
 					shower = true
 			if not toilet:
 				no_toilet += 1
-			if not basin and style != "wetroom":                        # the squalid wetroom may have lost its basin (it has its washing machine instead)
+			if not basin:
 				no_basin += 1
 			if style == "wetroom" and not washer:
 				no_washer += 1
 			if not bath and not shower:
 				no_bath += 1
 	check(no_toilet <= rooms / 25, "a bathroom has its toilet (%d of %d without)" % [no_toilet, rooms])
-	check(no_basin <= rooms / 25, "…and its basin (%d without)" % no_basin)
+	check(no_basin == 0, "…and its basin, the wet room too (%d without)" % no_basin)
 	check(no_bath == 0, "…and always the bath (or walk-in shower) it is built round (%d without)" % no_bath)
 	check(no_washer == 0, "…and the wetroom always has its washing machine (%d without)" % no_washer)
 	var rules: Dictionary = FurniturePlanner.data().get("rules", {}).get("tag_rooms", {})

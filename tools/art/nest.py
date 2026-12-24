@@ -847,6 +847,8 @@ def write(name, full, bare_floor, seed, root, flat_pieces=None, keep_clear=()):
             meta['%s_nest_%s' % (name, role)]['riser'] = riser
         if zombies:                                                     # the one they killed (round 22)
             meta['%s_nest_%s' % (name, role)]['zombies'] = zombies
+        if _LAID:                                                       # what was dropped there, each thing's box: a turned-over room's pile keeps off them (room.gd _upheaval_obstacles)
+            meta['%s_nest_%s' % (name, role)]['things'] = [[ox, oy, ox + im.width - 1, oy + im.height - 1] for (_, im, ox, oy) in _LAID]
         imgs[role] = img
     shared_json.update(meta_path, lambda data: data.update(meta), lambda data: shared_json.lines(data, separators=(', ', ': ')))
     return imgs

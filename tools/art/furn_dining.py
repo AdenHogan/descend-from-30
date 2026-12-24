@@ -172,10 +172,13 @@ def vase_flowers(c, ox, oy, p):
     heads = {'tulip': ((2, -17), (6, -20), (9, -16)), 'daisy': ((2, -16), (6, -19), (9, -15)), 'dead': ((1, -11), (8, -15), (11, -10))}[kind]
 
     def greenery(cc):
-        if kind == 'dead':                                                                         # gone limp: up out of the mouth, over, and hanging
-            for (path, k) in ((((6, -8), (4, -13), (2, -14), (1, -12)), 1.1), (((6, -8), (6, -14), (6, -17), (8, -16)), 1.0), (((7, -8), (8, -12), (10, -13), (11, -11)), 0.85)):
+        if kind == 'dead':                                                                         # gone limp: one thin stem at a time, up out of the mouth, over in an arch, its head hanging from the end
+            for (path, k) in ((((5, -8), (5, -10), (4, -12), (3, -13), (2, -13), (1, -12)), 1.25), (((6, -8), (6, -11), (6, -14), (7, -16), (8, -16)), 1.0),
+                              (((7, -8), (7, -10), (8, -11), (9, -12), (10, -12), (11, -11)), 0.78)):
                 for (p0, p1) in zip(path, path[1:]):
-                    cc.line(ox + p0[0], oy + p0[1], ox + p1[0], oy + p1[1], shade(stem, k))
+                    n = max(abs(p1[0] - p0[0]), abs(p1[1] - p0[1]), 1)
+                    for j in range(n + 1):
+                        cc.put(ox + p0[0] + int(round((p1[0] - p0[0]) * j / float(n))), oy + p0[1] + int(round((p1[1] - p0[1]) * j / float(n))), shade(stem, k))
             return
         for (hx, hy) in heads:                                                                    # the stems, out of the mouth
             n = max(1, -8 - hy)
@@ -188,6 +191,9 @@ def vase_flowers(c, ox, oy, p):
                 y = oy - 9 - (k if k < 3 else 6 - k)
                 cc.put(x, y, shade(leaf, 1.3 if side < 0 else 0.95)); cc.put(x, y + 1, shade(leaf, 0.95 if side < 0 else 0.7))
     K.into(c, ox + 6, oy - 8, 2.6, 1.0, greenery)
+    if dead:                                                                                      # a withered leaf folded over the rim on either side, down the outside of the glass
+        for (lx, ly, k) in ((4, -9, 1.35), (3, -8, 1.2), (3, -7, 1.0), (2, -6, 0.8), (8, -9, 1.1), (9, -8, 0.95), (9, -7, 0.72)):
+            c.put(ox + lx, oy + ly, shade(leaf, k))
     for i, (hx, hy) in enumerate(heads):
         x, y = ox + hx, oy + hy
         lit, mid, dk = shade(bloom, 1.28), bloom, shade(bloom, 0.68)

@@ -107,12 +107,12 @@ RECIPES.update({
     'kitchen/hoarder': dict(
         legacy=4, weight=16, shell='kitchen_shell_e',
         centre=dict(tag='dining', x=[120, 230], anywhere=True),
-        run=dict(count=[3, 5], must=['cooking', 'wet'], x=[50, 110]),
+        run=dict(count=[3, 5], must=['cold', 'cooking', 'wet'], x=[46, 100]),                   # (its fridge was there one time in three; only the country kitchen has none: its range takes the wall)
         wall=dict(count=[0, 1], must=['clutter|storage']),
         tops=0.9, decor=[4, 6], clutter=[4, 6], rug=0.0, ceiling=1.0, min_front=2,
-        fallback=[dict(id='unit_cooker', variant='black_bare', x=102, y=106), dict(id='unit_sink', variant='cream', x=130, y=106), dict(id='table_kitchen', variant='trestle', x=189, y=120), dict(id='light_bulb', variant='a', x=159, y=0)],
-        fallback_left=[dict(id='unit_sink', variant='cream', x=76, y=106), dict(id='unit_base', variant='cream_two', x=114, y=106), dict(id='unit_cooker', variant='cream_bare', x=144, y=106), dict(id='table_kitchen', variant='trestle', x=216, y=118), dict(id='light_bulb', variant='a', x=216, y=0)],
-        fallback_right=[dict(id='unit_sink', variant='cream', x=208, y=106), dict(id='unit_base', variant='cream_drawers', x=178, y=106), dict(id='unit_cooker', variant='black_bare', x=150, y=106), dict(id='table_kitchen', variant='trestle', x=85, y=119), dict(id='light_bulb', variant='a', x=231, y=0)]),
+        fallback=[dict(id='unit_sink', variant='cream', x=67, y=106), dict(id='fridge_tall', variant='cream', x=105, y=106), dict(id='unit_cooker', variant='cream_pan', x=138, y=106), dict(id='table_kitchen', variant='trestle', x=189, y=120), dict(id='light_bulb', variant='a', x=229, y=0)],
+        fallback_left=[dict(id='unit_sink', variant='cream', x=75, y=106), dict(id='unit_cooker', variant='cream_bare', x=113, y=106), dict(id='washer_unit', variant='cream', x=174, y=106), dict(id='fridge_tall', variant='cream', x=141, y=106), dict(id='table_kitchen', variant='trestle', x=219, y=117), dict(id='light_bulb', variant='a', x=152, y=0)],
+        fallback_right=[dict(id='unit_sink', variant='cream', x=207, y=106), dict(id='unit_cooker', variant='cream_bare', x=179, y=106), dict(id='fridge_tall', variant='cream', x=146, y=106), dict(id='table_kitchen', variant='trestle', x=75, y=119), dict(id='light_bulb', variant='a', x=169, y=0)]),
 })
 
 RECIPES.update({
@@ -283,12 +283,12 @@ RECIPES.update({
         fallback_right=[dict(id='toilet', variant='gold', x=49, y=114), dict(id='bath', variant='gold', x=176, y=114), dict(id='washstand', variant='gilt', x=104, y=114), dict(id='chandelier', variant='gold', x=163, y=0)]),
     'bathroom/wetroom': dict(
         legacy=3, weight=20, shell='bath_shell_d',
-        centre=dict(tag='bath|shower', x=[44, 84], mirror=True),
-        wall=dict(count=[3, 4], must=['toilet', 'laundry'], want=['basin'], planes=['wall', 'front']),
+        centre=dict(tag='shower', x=[44, 64], mirror=True),                                     # the shower stands in its corner: the washing machine, the toilet AND a basin need the rest of the wall (it lost its basin four times in five)
+        wall=dict(count=[3, 4], must=['toilet', 'laundry', 'basin'], planes=['wall', 'front']),
         tops=0.9, decor_must=['mirror_bath'], decor=[2, 4], clutter=[3, 5], rug=0.0, ceiling=1.0, min_front=2,
-        fallback=[dict(id='shower_walkin', variant='glass', x=58, y=114), dict(id='toilet', variant='wet', x=105, y=114), dict(id='washer', variant='shut', x=158, y=114), dict(id='ceiling_flush', variant='a', x=219, y=0)],
-        fallback_left=[dict(id='shower_walkin', variant='glass', x=209, y=114), dict(id='toilet', variant='wet', x=82, y=114), dict(id='washer', variant='open', x=139, y=114), dict(id='ceiling_flush', variant='a', x=162, y=0)],
-        fallback_right=[dict(id='shower_walkin', variant='glass', x=66, y=114), dict(id='toilet', variant='wet', x=194, y=114), dict(id='washer', variant='open', x=128, y=114), dict(id='ceiling_flush', variant='a', x=212, y=0)]),
+        fallback=[dict(id='shower_walkin', variant='glass', x=52, y=114), dict(id='basin', variant='bracket', x=213, y=114), dict(id='washer', variant='open', x=97, y=114), dict(id='toilet', variant='wet', x=160, y=114), dict(id='ceiling_flush', variant='a', x=196, y=0)],
+        fallback_left=[dict(id='shower_walkin', variant='glass', x=224, y=114), dict(id='washer', variant='shut', x=56, y=114), dict(id='basin', variant='bracket', x=174, y=114), dict(id='toilet', variant='wet', x=125, y=114), dict(id='ceiling_flush', variant='a', x=170, y=0)],
+        fallback_right=[dict(id='shower_walkin', variant='glass', x=57, y=114), dict(id='washer', variant='open', x=208, y=114), dict(id='basin', variant='bracket', x=102, y=114), dict(id='toilet', variant='wet', x=152, y=114), dict(id='ceiling_flush', variant='a', x=170, y=0)]),
     'bathroom/pink': dict(
         legacy=4, weight=20, shell='bath_shell_e',
         centre=dict(tag='bath|shower', x=[44, 84], mirror=True),

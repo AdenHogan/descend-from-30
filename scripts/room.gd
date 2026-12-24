@@ -1069,7 +1069,7 @@ func _burnt_body_x(u: float) -> float:
 	return float(LEFT_WALL_X) + length * (BURNT_BODY_FROM + clampf(u, 0.0, 1.0) * (BURNT_BODY_TO - BURNT_BODY_FROM))
 
 
-## The stretches of a room's floor nothing may be tipped over on ([x, half width], module px): its hiding places, the dead lying in it, the way out to its balcony.
+## The stretches of a room's floor nothing may be tipped over on ([x, half width], module px): its hiding places, the dead lying in it and what was dropped round them, the way out to its balcony.
 ## (The hiding places are read off the plan, not off their StealthSpot nodes: a flat seen from the balcony above has no such nodes, and its piles must lie where they will be when the player gets there.)
 func _upheaval_obstacles(module: Node2D, slot: int, has_balcony: bool, fplan: Dictionary) -> Array:
 	var out: Array = []
@@ -1081,6 +1081,11 @@ func _upheaval_obstacles(module: Node2D, slot: int, has_balcony: bool, fplan: Di
 			out.append([float(d["pos"].x), Upheaval.BODY_GAP])
 	if not _riser_spot.is_empty() and WorldState.apartment_corpse(apartment_id).get("slot", -1) == slot:
 		out.append([float(_riser_spot["pos"].x) - module.position.x, Upheaval.BODY_GAP + 20.0])
+	for c in module.get_children():                  # ...and what people dropped there, unless it lies nearer than the pile would: one drawing on top of another is neither
+		if c is Sprite2D and c.is_in_group("breach_nest"):
+			for t in nest_meta().get(c.texture.resource_path.get_file().get_basename(), {}).get("things", []):
+				if float(t[1]) <= Upheaval.FEET_ROW + 1.0:
+					out.append([(float(t[0]) + float(t[2])) / 2.0, (float(t[2]) - float(t[0])) / 2.0 + 2.0])
 	if has_balcony:
 		var b := FurniturePlanner.balcony_box()
 		out.append([b.get_center().x, b.size.x / 2.0])
