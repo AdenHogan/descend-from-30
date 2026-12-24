@@ -244,6 +244,7 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 			if _dive_t <= 0.0 or landed:
 				if landed:
 					_deliver_attack(reach)                           # it bites where it lands
+				blow_ago = 0.0
 				_end_dive(true)
 				state = "recovering"
 				state_timer = 0.5
@@ -252,7 +253,8 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 	if _in_beam:
 		return false                                             # the light holds it off: it does not start a shriek into a torch
 	if _dive_cd <= 0.0 and distance <= detection and reach < INF and reach <= DIVE_RANGE and reach > _attack_reach() + 4.0 and is_instance_valid(player) \
-			and FireSense.path_clear(self, signf(player.global_position.x - global_position.x), DIVE_RANGE):
+			and FireSense.path_clear(self, signf(player.global_position.x - global_position.x), DIVE_RANGE) \
+			and ENEMY_CROWD.my_turn(self, player, [SCREAM_TIME + DIVE_TIME]):          # (one of a pair dives at a time: enemy_crowd.gd "TAKING TURNS")
 		dive = "scream"
 		_dive_t = SCREAM_TIME
 		_dive_dir = signf(player.global_position.x - global_position.x)
@@ -264,6 +266,16 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 		_scream()
 		return true
 	return false
+
+
+## A dive is a blow on its way from the shriek on (enemy_crowd.gd "TAKING TURNS").
+func blows_due() -> Array:
+	match dive:
+		"scream":
+			return [_dive_t + DIVE_TIME]
+		"spin":
+			return [_dive_t]
+	return super()
 
 
 func wall_mode_blocks() -> bool:

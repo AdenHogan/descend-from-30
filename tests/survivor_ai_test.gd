@@ -236,13 +236,13 @@ func _test_survivor_really_hits_half() -> void:
 		d._strike(z)
 	var dealt: int = before - z.current_hp
 	check(dealt == 15, "ten bat swings deal 15 (the player's ten would deal 30): %d" % dealt)
-	var d2 := _survivor(bf, "defender", "001", 0, 560.0)        # knife: the player's does 1
+	var d2 := _survivor(bf, "defender", "001", 0, 560.0)        # knife: the player's does 2 (round 60; it was 1)
 	var z2 = _zombie(bf, 590.0, 100, true)
 	await _frames(2)
 	var b2: int = z2.current_hp
 	for i in 10:
 		d2._strike(z2)
-	check(b2 - z2.current_hp == 5, "ten knife swings deal 5: %d" % (b2 - z2.current_hp))
+	check(b2 - z2.current_hp == 10, "ten knife swings deal 10 (the player's ten would deal 20): %d" % (b2 - z2.current_hp))
 	await _finish(bf)
 
 

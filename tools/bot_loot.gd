@@ -14,6 +14,10 @@ const MELEE_RANK := {"bat": 100, "sword": 60, "knife": 40}
 var bot                                   # the bot_run node (untyped: this file is preloaded by it)
 var only_apts: Array = []                 # debugging: loot only these apartments (--apt=2903,2904)
 var tears_boards: bool = false        # --human: a barricaded flat is worth its boards
+# THE BAG AS A PERSON PACKS IT (round 60; --human, `--bag=old` turns it off). In round 59 three quarters of the last fights were fought with nothing to hit with, by characters who had been shown four to six weapons and
+# had taken one: the bot weighed a second hammer below an empty gun, a fire extinguisher, a wad of notes and any key. A person carries a spare, and drops what is only taking up room to do it.
+var person_bag: bool = false
+const SPARE_SWINGS := 12                  # fewer swings than this in the bag, or only one working weapon = the next one is wanted before anything but a first aid
 var avoid_breach: bool = false            # --avoid-breach: never go into a breach room (a prudent player's rule)
 var mode: String = "need"                 # need = loot while the kit is short · all = every door on the way
 
@@ -191,6 +195,8 @@ func worth(id: String, is_key: bool = false) -> float:
 			return 3.0 if has_gun() else 9.0
 		if best_melee_slot() < 0:
 			return 10.0
+		if person_bag and wants_spare():
+			return 9.0 if ty in ["bat", "sword"] else 8.0
 		# a weapon is worth the swings it adds, less the more the bag already holds
 		var dur_new := float(_max_durability_of(id))
 		var marginal: float = dur_new * clampf(1.0 - float(melee_budget()) / 40.0, 0.15, 1.0)
@@ -225,6 +231,35 @@ func worth(id: String, is_key: bool = false) -> float:
 	return 1.5
 
 
+## Is the bag one broken weapon away from bare hands?
+func wants_spare() -> bool:
+	return melee_slots().size() < 2 or melee_budget() < SPARE_SWINGS
+
+
+## What a person would put down first when they need the room, and what they would not (person_bag): -1 = no opinion, the ordinary worth decides.
+func _person_worth(slot: int) -> float:
+	var inst = WorldState.inventory[slot]
+	var d: Dictionary = inst.get_data()
+	if inst.item_id == "004" and inst.mag_count <= 0 and bullets_total() <= 0:
+		return 2.0                                 # a gun with nothing to put in it
+	if d.get("is_money", false):
+		return 5.0                                 # paper, until there is a wallet for it
+	if d.get("is_extinguisher", false):
+		return 4.5 if _fire_ahead() else 2.0
+	if d.get("is_crowbar", false):
+		return 8.5 if WorldState.is_stair_blocked(WorldState.current_floor) or WorldState.is_stair_blocked(WorldState.current_floor - 1) else 5.5
+	if d.get("is_key", false) and not _dead_key(inst):
+		return 6.0
+	return -1.0
+
+
+func _fire_ahead() -> bool:
+	for n in 3:
+		if WorldState.current_floor - n >= 1 and WorldState.fire_intensity(WorldState.current_floor - n) >= 0:
+			return true
+	return false
+
+
 static func _max_durability_of(id: String) -> int:
 	var inst := ItemInstance.new()
 	inst.setup(id)
@@ -257,6 +292,8 @@ func worst_slot(exclude_id: String = "") -> int:
 		var w: float
 		if i == bm:
 			w = 50.0
+		elif person_bag and _person_worth(i) >= 0.0:
+			w = _person_worth(i)
 		elif inst.item_id == "004":
 			w = 40.0 if inst.mag_count > 0 or bullets_total() > 0 else 6.0
 		elif inst.item_id == "035" or (inst.get_data().get("is_key", false) and not _dead_key(inst)):
@@ -1358,7 +1395,11 @@ func _slot_worth(slot: int) -> float:
 	if _broken_weapon(inst) or _dead_key(inst):
 		return 0.3
 	if slot in melee_slots():
+		if person_bag and melee_slots().size() <= 2 and inst.current_durability >= 3:
+			return 8.0                                                     # THE spare
 		return minf(8.0, 1.0 + 0.5 * float(inst.current_durability))      # a spare weapon is as good as its swings
+	if person_bag and _person_worth(slot) >= 0.0:
+		return _person_worth(slot)
 	var w := worth(inst.item_id)
 	if inst.get_data().get("is_health_item", false):
 		w += 2.0

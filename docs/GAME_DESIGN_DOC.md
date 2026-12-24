@@ -106,14 +106,17 @@ guarantee the player can never be walled in.
 
 ### 4.2 Combat (BUILT)
 - **Melee** (hammer, golf club, katana, knife, etc.) — a landed swing costs 1 durability; reach is measured
-  horizontally with a plane tolerance; hurt enemies blink and are passable but never immune.
-- **Gun** — 8-round-per-slot ammo stacking, an 18-round magazine, a worn-mark system (8 marks, one per 6 rounds),
+  horizontally with a plane tolerance; hurt enemies blink and are passable but never immune. A knife does 2, a sword 3, a blunt
+  weapon 3 and a knockdown (round 60: a blade did 1; `ENEMY_TUNING.md`).
+- **Gun** — bullets stack 40 to a slot, an 18-round magazine, a worn-mark system (8 marks, one per 6 rounds),
   reload-on-use, headshots, damaged-gun inaccuracy; gunfire is the loudest thing in the game.
 - **Push** — shoves **one** enemy; the Big zombie is passable for a moment instead of stunned; anything that can
   strike you can be shoved and a shove opens the way through the crowd it was aimed into.
 - **Throwables** — Canned Food (can), Empty Bottle (shatters), Molotov (item 039: bursts into a splash fire).
   Cans and bottles are noise-and-distraction tools; the Molotov is a weapon.
-- **Crowds** fight from ranked positions, not one blob; the player can always fight their way through.
+- **Crowds** fight from ranked positions, not one blob; the player can always fight their way through. They **take turns** (round 60,
+  `ENEMY_TUNING.md`): a body rests after its own blow, and the blows from one side fall on a beat (1 s at the top, 0.65 s at the bottom);
+  from both sides they come twice as fast. A shove goes to the one whose blow is coming.
 - Hits are not instant damage-to-death: the player has six visible health stages (Healthy → Dying), bites hurt,
   burning enemies hit twice as hard, and fire burns whoever goes through it, sprinting or not.
 
@@ -401,10 +404,10 @@ the quest stories themselves and their later stages). The quest **mechanics** be
    growth in stairwells, in-run growth, light/shade plants.
 6. **Backpack** — drag-to-reorder and stack-splitting on the ring, a quick-use subset, a rummage noise cost, a corpse that
    carries its backpack, a **pack-less mode** (the "ultra difficult" run).
-7. **Residents** — sounds, balcony-descent backdrop, searchable bodies, a held-weapon pose.
+7. **Residents** — voices, balcony-descent backdrop, searchable bodies. (What they hold is in the fist in every pose since round 60.)
 8. **Economy** — merchant stock / salvage worth for the Molotov, tooltip/hint wording for throwables, perk effects shown on
    durability in the Codex.
-9. **World** — per-floor decals on the lobby; the lobby's city view; hallway/lobby stair-sign polish; other module variants
+9. **World** — per-floor decals on the lobby; hallway/lobby stair-sign polish; other module variants
    beyond A getting front-layer window furniture; the cat in apartments / the lobby. (Round 45c: every node already reacts at the press — a puff +
    a material sound — and 51 of the 205 have their own animation; the other 154 can be given one in `OPENINGS_45C`.)
 10. **Y_PLANES §9** — the agreed placement-grid overlay for positioning things (spec locked, not built).
@@ -434,8 +437,7 @@ animation audio; resident voices; pack flap/slam, rummage; an opening music cue;
   layout, the HUD at the current zoom.
 - **Balance needs a playtest:** scrap curve and Valour prices, upgrade / boon strengths, trait numbers, enemy tables, the
   molotov spawn weight, tutorial pacing, night visibility ("see in the dark" upgrades vs. a dark flat).
-- **Stale docs:** the "Known-not-done" list in `PLAYTEST_CHECKLIST.md` described an older build (corrected alongside this
-  GDD). `STORE_DESIGN.md`'s "out of scope v1: selling" and `MAINTENANCE_ELEVATOR.md`'s "open questions" were answered by
+- **Stale docs:** (`PLAYTEST_CHECKLIST.md` was written again in round 60, for the game as it is.) `STORE_DESIGN.md`'s "out of scope v1: selling" and `MAINTENANCE_ELEVATOR.md`'s "open questions" were answered by
   later builds (selling, every-3rd-floor rooms, the clamped 5-floor ride) but their text was not edited.
 
 ### F. Deferred by the owner

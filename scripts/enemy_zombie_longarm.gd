@@ -46,6 +46,7 @@ func _ready() -> void:
 	DETECTION_RANGE = 190.0          # it sees as far as its white lash reaches, and a little further
 	ATTACK_RANGE = RED_REACH         # it starts the combo when the red lash can land; the standard's `_attack_reach` adds the descent ramp's +8 from floor 25 down
 	ATTACK_WIND = WHITE_BLOW_AT      # the whole combo: the attack timer runs to the white blow
+	BLOW_REST = 0.6                  # (counted from the white blow; its retract frames are the first part of it)
 	max_hp += 2                      # a heap of cords: sturdier than a Servant (the Stretched it replaces was +1)
 	current_hp = max_hp
 	add_to_group("longarm")
@@ -70,6 +71,17 @@ func _physics_process(delta: float) -> void:
 				animated_sprite.speed_scale = 1.0
 	if state != "attack":
 		_red_landed = false                                      # a hit, a push or the end of the combo: the next combo starts afresh
+
+
+## Its attack is two blows: the first lands long before the timer runs out (enemy_crowd.gd "TAKING TURNS").
+func swing_blows() -> Array:
+	return [RED_BLOW_AT, WHITE_BLOW_AT]
+
+
+func blows_due() -> Array:
+	if state != "attack":
+		return []
+	return [state_timer] if _red_landed else [state_timer - (WHITE_BLOW_AT - RED_BLOW_AT), state_timer]
 
 
 ## The RED lash (low, straight, quick). A survivor in its jaws takes the one blow at the end (the base's `deliver_ally_attack`), not two.

@@ -153,7 +153,7 @@ All numbers are **derived from the player's own tables**, read off `player.gd` (
 the player's hammer retunes every survivor's at half), never copied:
 
 - **Melee**: damage = ½ × the player's for that weapon type, at the player's reach and rhythm. The fraction is **carried**
-  between swings (`take_swing`): a knife lands 1 every other swing, a bat 1,2,1,2 … exactly half over time, no luck.
+  between swings (`take_swing`): a knife lands 1 a swing (every other swing before round 60), a sword or a bat 1,2,1,2 … exactly half over time, no luck.
 - **Gun**: a hit does ½ the player's body shot (2 → 1); **never headshots** (an instant kill would be MORE than the player's
   average); hit odds are the player's own body odds; rounds are finite (4–7).
 - **Fists**: the player can't hurt anything bare-handed, so neither can a survivor — an unarmed survivor hides.

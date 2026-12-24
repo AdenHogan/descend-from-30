@@ -219,7 +219,7 @@ Owner: "I've had a thought with the crawler blob, when it dies it should explode
 |---|---|---|
 | hit points | its seeded HP x 0.55 (2 on floor 12) | **1**: any hit kills; a blade's 40 % "hangs on at 1 HP" roll is switched off |
 | crawl | 26 px/s on the hump (0.25-1.75 x) | **62** px/s on the same hump (a Servant walks at 40, the player at 150) |
-| bite | 2 stages, 0.8 s wind-up | **1 stage**, **0.5 s** wind-up (a pair: two stages in half a second) |
+| bite | 2 stages, 0.8 s wind-up | **1 stage**, **0.5 s** wind-up (a pair bites one after the other, a beat apart, since round 60: `docs/ENEMY_TUNING.md`) |
 | reach | contact floor 60 (+8 from floor 25 down) | contact floor 48 (+8) |
 | pounce | from 130 px; coil 0.55 s, leap 0.26 s at 330 px/s, wait 3.6 s, bite 0.25 s after landing | from 120 px; coil **0.35 s**, leap 0.22 s at **380** px/s, wait **2.6 s**, bite **0.2 s** |
 | sight | 130 | 150 |

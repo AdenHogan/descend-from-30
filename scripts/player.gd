@@ -9,6 +9,7 @@ const PUSH_RANGE = 40.0
 const PUSH_BEHIND_PENALTY := 40.0   # a push prefers the enemy in front of you over one behind
 const PUSH_FORCE = 100.0
 const PUSH_STRIKE_SLACK := 6.0       # anything within its OWN strike reach (+ this) can be shoved, however far back in a crowd it stands
+const PUSH_STRIKER_FIRST := 45.0     # px: of those in front, the one whose blow is on its way is shoved before one that only stands nearer (three crowd ranks: enemy_crowd.GAP)
 const PUSH_SPENT_PENALTY := 500.0    # an enemy already reeling from a shove is picked last — another shove on it is wasted
 const PUSH_MAKE_WAY_RANGE := 90.0    # a shove also lets the player slip past the rest of the line this close on that side
 const MODE_SWITCH_TIME = 0.2
@@ -44,9 +45,12 @@ const WEAPON_RANGES = {
 	"sword": 50.0,
 	"bat": 65.0
 }
+# A knife 2 and a sword 3 (round 60; both were 1). At 1 a blade needed 4.7 swings for a floor-15 Servant (a blade's last blow also fails to finish it four times in ten) against a hammer's 1.7: the rare sword cost
+# 47 breath a kill to the hammer's 22 and lost to three Servants, a kitchen knife killed one and a half in its whole life and lost to two (tools/fight_lab.tscn `kill`, `groups --weapon=`; docs/ENEMY_TUNING.md).
+# Now the three cost about the same breath a kill and differ in what they are like: a knife is cheap, quick, short and soon spent; a sword is quick and lasts; a blunt weapon is slow, reaches furthest and knocks down.
 const WEAPON_DAMAGE = {
-	"knife": 1,
-	"sword": 1,
+	"knife": 2,
+	"sword": 3,
 	"bat": 3
 }
 const WEAPON_COOLDOWN = {
@@ -1429,7 +1433,7 @@ func push_target():
 		if edge_dist > PUSH_RANGE and not _can_strike_me(zombie, dx):
 			continue
 		var score: float = edge_dist + (0.0 if signf(dx) == facing or dx == 0.0 else PUSH_BEHIND_PENALTY) + _lying_penalty(zombie) \
-			+ (PUSH_SPENT_PENALTY if _push_spent(zombie) else 0.0)
+			+ (PUSH_SPENT_PENALTY if _push_spent(zombie) else 0.0) - (PUSH_STRIKER_FIRST if signf(dx) == facing and _mid_swing(zombie) else 0.0)
 		if score < best_score:
 			best_score = score
 			best = zombie
@@ -1439,6 +1443,11 @@ func push_target():
 func _can_strike_me(zombie: Node, dx: float) -> bool:
 	# It can hurt me from where it stands (a body back in a crowd, a long arm) → the shove reaches it too.
 	return zombie.has_method("strike_reach") and absf(dx) <= zombie.strike_reach() + PUSH_STRIKE_SLACK
+
+
+## Its blow is on its way (and shoving it would stop it): a body in the middle of its attack. (The Deep cannot be stopped by a shove: it is only the nearest or it is not.)
+func _mid_swing(zombie: Node) -> bool:
+	return zombie.has_method("blows_due") and not zombie.is_in_group("big_zombie") and not zombie.blows_due().is_empty()
 
 
 func _push_spent(zombie: Node) -> bool:

@@ -1,0 +1,95 @@
+# Enemy tuning: how fast a group kills you, what a weapon is worth, what is in the bag
+
+**Status: BUILT v1 (round 60, 2026-12-24). Measured before and after; not yet played by a person.** Asked for by the owner ("Do all the still to do") from round 59's list: *breath, bag space, how fast a group kills you.*
+
+Two ways of measuring, and every number here comes from one of them:
+
+- **The fight lab** (`tools/fight_lab.tscn`): one kind, so many of them, on a bare floor, dozens of times. `godot --headless res://tools/fight_lab.tscn -- --only=stand,groups,kill,bar --floor=24 --trials=4 --kinds=standard,big --weapon=002`.
+  About a minute a table; give each run its own `XDG_DATA_HOME` and three go at once.
+- **The bots** (`tools/bot_sweep.py … --configs human`): whole playthroughs, three characters each (`docs/BOT_RUNS.md` "Round 60").
+
+## 1. They take turns
+
+**What was wrong.** Everything in reach wound up on its own clock and began again the frame its blow landed. Three Servants put a player who stood still from healthy to Dying 1.1 s after the first blow; no shove, roll or run fits into that, and three blows
+on one beat look like one. A crowd was not frightening, it was over.
+
+**The rule now** (`scripts/enemy_crowd.gd` "TAKING TURNS"; suite `enemy_turns_test`):
+
+1. **A body rests after its own blow** (`attack_rest` per kind in `data/enemy_kinds.json`): it has struck, it is open. Its arms come back while it stands there; that end of every Attack drawing had been made long ago and never shown.
+2. **The blows from one side fall on a beat.** A body begins only if its blow would land at least a beat from every other blow on its way from that side. Whoever has waited longest goes. The rest stand ready, facing you.
+3. **The beat quickens with depth**: 1.0 s down to floor 25, then steadily to 0.65 s on floor 1.
+4. **Two sides, two beats** (never both on one instant: 0.3 s apart at the least). Being surrounded is the danger, and a wall at your back is worth something.
+5. A pounce, a dive and both of the Chimera's lashes are blows like any other. **A plant takes no turns** and holds nobody up. The tutorial's scripted neighbour, and anything fighting a survivor, are as they were.
+6. **Your shove goes to the one whose blow is coming**, of those in front of you, before one that only stands nearer. (Not the Deep: a shove does not stop it.)
+
+Nothing is stored: who is winding up and who has just struck is read off the bodies every frame, so there is no queue to get stuck in, and a blow that is stopped gives its place away at once.
+
+**A player who does nothing: seconds from the first blow to Dying**
+
+| | before | now, floor 24 | now, floor 4 |
+|---|---|---|---|
+| 1 Servant | 3.3 | 6.0 | 6.0 |
+| 2 on one side | 1.6 | 3.9 | 3.0 |
+| 3, 4 or 5 on one side | 1.1 to 1.0 | 3.9 | 2.7 |
+| 2, one each side | 1.6 | 3.0 | 3.0 |
+| 3 round you | 0.8 | 2.2 | 1.8 |
+| 4 round you | 0.8 | 1.9 | 1.5 |
+| 1 / 2 Overgrown | 2.0 / 1.0 | 3.6 / 1.9 | 3.6 / 1.8 |
+| 1 / 2 Deep | 2.4 / 1.2 | 3.6 / 1.9 | |
+| 1 / 2 Bloated | 1.6 / 0.8 | 3.2 / 2.1 | |
+| 2 / 4 halves of one | 1.1 / 0.7 | 4.0 / 4.1 | |
+| 1 / 2 Seams | 3.3 / 2.1 | 6.0 / 3.4 | |
+| 1 / 2 Chimeras | 2.7 / 2.7 | 3.4 / 3.4 | |
+| 1 Pod | 6.4 | 6.4 | |
+
+**The dials:** `BEAT_TOP` / `BEAT_BOTTOM` / `BEAT_TOP_FLOOR` and `CROSS_GAP` in `enemy_crowd.gd`; `attack_rest` per kind (the row and the script's `BLOW_REST`, held together by `enemy_kinds_test`); `PUSH_STRIKER_FIRST` in `player.gd`.
+`CROSS_GAP` must stay under half the quickest beat, or a side that keeps a full beat leaves the other no moment to strike in (the suite checks it).
+
+## 2. A blade is worth carrying
+
+A knife and a sword both did **1**, against a blunt weapon's 3, and a blade's last blow also fails to finish a Servant four times in ten (that rule stays). So the rarest melee weapon in the building cost twice a hammer's breath a kill. **A knife does 2 now and a
+sword 3** (`WEAPON_DAMAGE` in `player.gd`; the item card, the workbench's "+1 damage" and a survivor's half share all follow from it).
+
+| breath a kill / kills in its whole life | floor 25 | floor 15 | floor 5 |
+|---|---|---|---|
+| Knife, before | 19 / 2.6 | 33 / 1.5 | 47 / 1.0 |
+| **Knife, now** | **14 / 3.5** | **21 / 2.3** | **28 / 1.7** |
+| Sword, before | 27 / 5.6 | 47 / 3.2 | 67 / 2.2 |
+| **Sword, now** | **17 / 8.9** | **24 / 6.4** | **30 / 5.0** |
+| Hammer (unchanged) | 13 / 10 | 22 / 6.0 | 30 / 4.3 |
+
+What each is for now: a **knife** is cheap, quick, short and soon spent; a **sword** is quick and lasts; a **blunt weapon** is slow, reaches furthest, knocks down and forces locks.
+
+**A person with a full bar of breath who swings, shoves when two are on them and backs off when they cannot swing: how many of 8 went down** (Servants; "round you" = split between both sides)
+
+| | 1 | 2 | 3 | 4 | 5 | 2 round you | 3 round you | 4 round you |
+|---|---|---|---|---|---|---|---|---|
+| Hammer, floor 14: before | 0 | 0 | 0 | 2 | 4 | 0 | 0 | 3 |
+| now | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| Hammer, floor 3: before | 0 | 0 | 1 | 0 | 5 | 0 | 1 | 8 |
+| now | 0 | 0 | 0 | 2 | 5 | 1 | 3 | 6 |
+| Sword, floor 14: before | 0 | 2 | 5 | 8 | 8 | 6 | 7 | 8 |
+| now | 0 | 0 | 0 | 0 | 2 | 1 | 3 | 5 |
+| Sword, floor 3: before | 0 | 3 | 8 | 8 | 8 | 8 | 8 | 8 |
+| now | 0 | 0 | 0 | 2 | 6 | 3 | 7 | 7 |
+| Knife, floor 14: before | 0 | 7 | 8 | 8 | 8 | 6 | 8 | 8 |
+| now | 0 | 1 | 5 | 8 | 8 | 1 | 4 | 8 |
+
+Eight goes a cell: read the rows, not a single number. With a hammer the deep floors are as hard as they were and the middle ones a little kinder; with a blade the game is a different one; with nothing in the hand a single Servant still wins in the end.
+
+## 3. Breath
+
+(being measured now: seeds 501-505 and 511-515, the same buildings before and after)
+
+## 4. The bag
+
+(being measured now: seeds 501-505 and 511-515, the same buildings before and after)
+
+## 5. Whole playthroughs
+
+(being measured now: seeds 501-505 and 511-515, the same buildings before and after)
+
+## 6. Left alone, and why
+
+- **Breath comes back only by rest, items and the reserve** (`docs/STAMINA.md`), **keys and bank notes take a slot**, the bag holds what it holds: the owner's designs.
+- **Nothing was made to hit harder or to have more health.** If a fight with a hammer feels too easy, the first dial is `BEAT_BOTTOM`, the second `attack_rest`; a lunge for the one whose turn it is could be built.

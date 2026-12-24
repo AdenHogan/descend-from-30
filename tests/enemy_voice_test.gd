@@ -183,6 +183,8 @@ func _test_kinds_live() -> void:
 			z.moan_player.stop()
 		# hurt, then dead
 		if kind != "crawler_half":
+			z.max_hp = 6                                 # (its health is dealt by the building: a Seam of one point died of the "light" blow in one building in some)
+			z.current_hp = 6
 			z.receive_damage(1, "blunt")
 			check(not z.is_dead and _says(z, "hurt"), "a blow that does not kill it hurts")
 			await _frames(1)

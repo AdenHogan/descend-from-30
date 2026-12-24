@@ -22,6 +22,7 @@ func _ready() -> void:
 	SPEED = 26.0                 # SLOW — it crawls (standard is 40)
 	DETECTION_RANGE = 130.0      # still senses you from a fair way and drags over
 	ATTACK_RANGE = 30.0          # its real reach is the contact floor, 60 (an 80 px body) - +8 more from floor 25 down (the descent ramp)
+	BLOW_REST = 0.8
 	ATTACK_DAMAGE = 2            # DOUBLE damage per bite — the trade-off for being slow/weak
 	max_hp = maxi(1, int(round(max_hp * 0.55)))   # fragile
 	current_hp = max_hp
@@ -118,7 +119,8 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 	# not pouncing: start one?
 	if _pounce_cd <= 0.0 and hurt_timer <= 0.0 and distance <= detection \
 			and reach < INF and reach <= pounce_max and reach > _pounce_min() \
-			and FireSense.path_clear(self, signf(player.global_position.x - global_position.x), reach):
+			and FireSense.path_clear(self, signf(player.global_position.x - global_position.x), reach) \
+			and ENEMY_CROWD.my_turn(self, player, [pounce_wind + _leap_time() + pounce_bite_wind]):          # (one of a pack springs at a time: enemy_crowd.gd "TAKING TURNS")
 		pounce = "wind"
 		_pounce_t = pounce_wind
 		_pounce_dir = signf(player.global_position.x - global_position.x)
@@ -131,6 +133,21 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 		EnemyVoice.say(self, "strike")               # the squeal of the coil: it lasts through the leap, so the bite it lands with has no cry of its own
 		return true
 	return false
+
+
+## A pounce is a blow on its way from the coil on (enemy_crowd.gd "TAKING TURNS").
+func blows_due() -> Array:
+	match pounce:
+		"wind":
+			return [_pounce_t + _leap_time() + pounce_bite_wind]
+		"leap":
+			return [minf(_pounce_t, _leap_time()) + pounce_bite_wind]
+	return super()
+
+
+## How long the leap will really take from here: it bites the moment it lands, so from close by that is sooner than the whole leap.
+func _leap_time() -> float:
+	return clampf((_reach_to_player() - _attack_reach()) / pounce_speed, 0.0, pounce_time)
 
 
 ## Stop pouncing (a hit, a shove, the leap done, the wall). `cool` = start the cooldown.

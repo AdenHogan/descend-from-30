@@ -56,6 +56,12 @@ var _plane_scale0: Vector2 = Vector2.ZERO
 var _plane_pos0: Vector2 = Vector2.ZERO
 var _plane_passable: bool = false
 var _crowd_bonus: float = 0.0      # extra reach my crowd rank gave the attack in progress (enemy_crowd.gd)
+var ATTACK_WIND := 1.2             # s: the blow lands this long after it begins
+var ATTACK_DAMAGE := 2             # stages of health a blow takes (doubled while it is alight, as every kind's)
+const FOLLOW_THROUGH := 0.35       # the end of its Attack strip: the arms coming back (as every kind's: enemy_zombie_standard.gd)
+var BLOW_REST := 0.6               # after its own blow, before it may begin another (enemy_crowd.gd "TAKING TURNS"; `attack_rest` in data/enemy_kinds.json)
+var blow_ago := 99.0               # seconds since its last blow came down (landed or not)
+var waited_frame := -999           # the last physics frame on which it was in reach with its swing ready and held for its turn
 var _push_pass_timer: float = 0.0  # a push can't move me, but lets the player slip past for this long
 var hurt_timer: float = 0.0
 
@@ -412,6 +418,19 @@ func _body_clearance() -> float:
 	return half + 13.0 + 8.0
 
 
+# --- its turn in a crowd (enemy_crowd.gd "TAKING TURNS"; the Servant's script has the same three) ---
+func keeps_turn() -> bool:
+	return true
+
+
+func swing_blows() -> Array:
+	return [ATTACK_WIND]
+
+
+func blows_due() -> Array:
+	return [state_timer] if state == "attack" else []
+
+
 func _attack_reach() -> float:
 	var half := 35.0
 	var cs = get_node_or_null("CollisionShape2D")
@@ -479,6 +498,7 @@ func _physics_process(delta: float) -> void:
 	_spread_cd = maxf(0.0, _spread_cd - delta)
 	if hurt_timer > 0.0:
 		hurt_timer -= delta
+	blow_ago += delta
 	if _push_pass_timer > 0.0:
 		_push_pass_timer -= delta
 	if ENEMY_PLANE.tick(self, delta):
@@ -500,15 +520,18 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0
 			state_timer -= delta
 			if state_timer <= 0:
-				if EnemyMind.prey_is_ally(self):
-					EnemyMind.deliver_ally_attack(self, 2 * (2 if on_fire else 1))      # the swing was for a survivor
+				var at_player := not EnemyMind.prey_is_ally(self)
+				if not at_player:
+					EnemyMind.deliver_ally_attack(self, ATTACK_DAMAGE * (2 if on_fire else 1))      # the swing was for a survivor
 				elif _reach_to_player() <= _attack_reach() + _crowd_bonus:
 					if is_instance_valid(player) and player.has_method("receive_hit"):
-						var hit: int = 2 * (2 if on_fire else 1)         # alight = double, like every enemy
+						var hit: int = ATTACK_DAMAGE * (2 if on_fire else 1)         # alight = double, like every enemy
 						if player.receive_hit(hit):
 							EnemyVoice.blow(player, hit)
+				blow_ago = 0.0
 				state = "chase"
-				animated_sprite.play("Walk")
+				if not at_player:
+					animated_sprite.play("Walk")            # (at the player the strip plays on: its arms come back, FOLLOW_THROUGH)
 		"chase", "idle":
 			if player == null:
 				player = get_tree().get_first_node_in_group("player")
@@ -530,7 +553,10 @@ func _physics_process(delta: float) -> void:
 				var ally: Node2D = EnemyMind.pick_prey(self, detection_range, reach, distance <= effective_detection)
 				var was_state: String = state
 				if ally != null:
-					EnemyMind.tick_ally(self, ally, SPEED, 1.2)
+					EnemyMind.tick_ally(self, ally, SPEED, ATTACK_WIND)
+				elif blow_ago < FOLLOW_THROUGH:
+					state = "chase"
+					velocity.x = 0           # it has just struck: the end of the Attack strip plays out where it stands
 				elif crank > 0 and reach < stand - 6.0:
 					# too close for my crowd spot (enemy_crowd.gd): shuffle back, facing the player
 					state = "chase"
@@ -538,10 +564,17 @@ func _physics_process(delta: float) -> void:
 					velocity.x = -face * SPEED * 0.5
 					animated_sprite.flip_h = face < 0
 					animated_sprite.play("Walk")
+				elif reach <= _attack_reach() + ENEMY_CROWD.reach_bonus(crank) and not ENEMY_CROWD.my_turn(self, player):
+					# in reach, and not its turn (enemy_crowd.gd "TAKING TURNS"): it stands there facing them, ready
+					waited_frame = Engine.get_physics_frames()
+					state = "chase"
+					velocity.x = 0
+					animated_sprite.flip_h = player.global_position.x < global_position.x
+					animated_sprite.play("Idle")
 				elif reach <= _attack_reach() + ENEMY_CROWD.reach_bonus(crank):
 					_crowd_bonus = ENEMY_CROWD.reach_bonus(crank)
 					state = "attack"
-					state_timer = 1.2
+					state_timer = ATTACK_WIND
 					animated_sprite.flip_h = (player.global_position.x - global_position.x) < 0
 					animated_sprite.play("Attack")
 					EnemyVoice.say(self, "strike")

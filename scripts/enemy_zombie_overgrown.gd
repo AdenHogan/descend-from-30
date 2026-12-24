@@ -32,6 +32,7 @@ func _ready() -> void:
 	DETECTION_RANGE = 70.0
 	ATTACK_DAMAGE = 2
 	ATTACK_WIND = 1.0
+	BLOW_REST = 0.8
 	max_hp = int(ceil(max_hp * HP_SCALE))
 	current_hp = max_hp
 	corpse_kind = "overgrown"

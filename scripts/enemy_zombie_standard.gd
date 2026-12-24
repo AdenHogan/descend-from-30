@@ -26,6 +26,10 @@ var ATTACK_DAMAGE := 1
 # The wind-up of a bite, in seconds: the blow lands when it runs out (the Attack art's strike frame ends on the same beat: tools/art/creatures.py `ATTACK_STRIKE`, checked by
 # anim_consistency.py). A kind that bites quicker than the standard's 0.8 s sets its own (the Bloated's half: 0.5) and its strip is timed to match.
 var ATTACK_WIND := 0.8
+var BLOW_REST := 0.7                # after its own blow, before it may begin another: it has struck, it is open (enemy_crowd.gd "TAKING TURNS"; `attack_rest` in data/enemy_kinds.json)
+var blow_ago := 99.0                # seconds since its last blow came down (landed or not)
+const FOLLOW_THROUGH := 0.35        # the end of every Attack strip: the arms coming back (tools/art/creatures.py: a strip is the kind's wind-up + this). It takes no step while they do
+var waited_frame := -999             # the last physics frame on which it was in reach with its swing ready and held for its turn (enemy_crowd.is_waiting)
 
 # On fire: a zombie standing in flame catches, gets a flame overlay, and its
 # attacks hit for DOUBLE (a burning corpse lunging at you is far worse). Toggled
@@ -1069,6 +1073,22 @@ func _reach_to_player() -> float:
 		return INF
 	return absf(player.global_position.x - global_position.x)
 
+# --- its turn in a crowd (enemy_crowd.gd "TAKING TURNS") ---
+## Does it take turns with the others at all? (A plant spits from across the room on its own cycle.)
+func keeps_turn() -> bool:
+	return true
+
+
+## The seconds after it begins its attack at which each blow of it lands.
+func swing_blows() -> Array:
+	return [ATTACK_WIND]
+
+
+## The seconds until each blow it has already begun comes down (none when it is not mid-swing).
+func blows_due() -> Array:
+	return [state_timer] if state == "attack" else []
+
+
 func _attack_reach() -> float:
 	return maxf(ATTACK_RANGE, _body_half_width() + PLAYER_HALF_WIDTH + REACH_PAST_CONTACT) + _reach_bonus()
 
@@ -1402,6 +1422,7 @@ func _physics_process(delta: float) -> void:
 
 	if hurt_timer > 0.0:
 		hurt_timer -= delta
+	blow_ago += delta
 	# The balcony plane: a step up/down owns the frame; otherwise keep other-plane bodies apart.
 	if ENEMY_PLANE.tick(self, delta):
 		return
@@ -1442,12 +1463,17 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0
 			state_timer -= delta
 			if state_timer <= 0:
-				if EnemyMind.prey_is_ally(self):
+				var at_player := not EnemyMind.prey_is_ally(self)
+				if not at_player:
 					EnemyMind.deliver_ally_attack(self, ATTACK_DAMAGE * (2 if on_fire else 1))   # the bite was for a survivor
 				else:
 					_deliver_attack(_reach_to_player())
+				blow_ago = 0.0
 				state = "chase"
-				animated_sprite.play("Walk")
+				if at_player and keeps_turn() and not tutorial_scripted:
+					animated_sprite.speed_scale = 1.0          # the strip plays on: its arms come back (FOLLOW_THROUGH, below)
+				else:
+					animated_sprite.play("Walk")
 		"distracted":
 			_try_resolidify()
 			distraction_timer -= delta
@@ -1528,6 +1554,9 @@ func _physics_process(delta: float) -> void:
 					EnemyMind.tick_ally(self, ally, move_speed, ATTACK_WIND)
 				elif _ai_override(reach, distance, effective_detection):
 					pass   # a subclass with its own tactics (spitter kiting, crawler pounce) owns this frame
+				elif blow_ago < FOLLOW_THROUGH and keeps_turn() and not tutorial_scripted:
+					state = "chase"
+					velocity.x = 0           # it has just struck: the end of the Attack strip plays out where it stands
 				elif crank > 0 and reach < stand - CROWD_BACKOFF_SLACK:
 					# too close for my place (a stack): shuffle back, still facing the player
 					state = "chase"
@@ -1535,6 +1564,13 @@ func _physics_process(delta: float) -> void:
 					velocity.x = -face * move_speed * CROWD_BACKOFF_SPEED
 					animated_sprite.flip_h = face < 0
 					animated_sprite.play("Walk")
+				elif reach <= _attack_reach() + ENEMY_CROWD.reach_bonus(crank) and not tutorial_scripted and not ENEMY_CROWD.my_turn(self, player):
+					# In reach, and not its turn (it has just struck, or another's blow is on its way): it stands there facing them, ready.
+					waited_frame = Engine.get_physics_frames()
+					state = "chase"
+					velocity.x = 0
+					animated_sprite.flip_h = player.global_position.x < global_position.x
+					animated_sprite.play("Idle")
 				elif reach <= _attack_reach() + ENEMY_CROWD.reach_bonus(crank):
 					_crowd_bonus = ENEMY_CROWD.reach_bonus(crank)
 					state = "attack"

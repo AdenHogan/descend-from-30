@@ -105,6 +105,11 @@ Still open, none blocks step 1:
 - *How long does a Molotov scare a creature?* Draft: until the fire's cells are gone plus about a second; creatures farther than ~2 corridor cells ignore it.
 - *Which kinds may follow through an ajar door* — I will read `follower_exit.gd` for any kind restriction and report it, not change it.
 
+## 3c. Taking turns, as built (round 60, `scripts/enemy_crowd.gd`, `tests/enemy_turns_test`)
+
+A body rests after its own blow (`attack_rest` per kind in `data/enemy_kinds.json`; 0 = a plant, which takes no turns) and the blows from one side of the player fall on a beat that quickens with depth. The rule, the numbers before and
+after, and the dials: `docs/ENEMY_TUNING.md`. **A new kind gives its row an `attack_rest`, sets `BLOW_REST` to match, and, if its attack is more than one blow or it leaps, answers `swing_blows()` / `blows_due()` for itself.**
+
 ## 3b. Flanking, as built (round 58, `scripts/flank.gd`, `tests/flank_test`)
 
 Every creature with the shared brain owns a `flank` object; the traits `swing_round` (Servant, Deep) and `long_way` (Servant) in `data/enemy_kinds.json` switch it on.

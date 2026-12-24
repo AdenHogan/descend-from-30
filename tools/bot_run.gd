@@ -61,6 +61,7 @@ var start_run: int = 1                  # debugging: begin as the Nth character 
 var keep_going: bool = false            # keep playing after a run-1 death (default: stop there — the brief)
 var give_crowbar: bool = true
 var human: bool = false
+var bag_mode: String = "person"             # how a --human bot packs: "person" keeps a SPARE weapon and lets go of what is only taking up room (bot_loot.gd `person_bag`); "old" = as it packed before round 60
 var crowbar_mode: String = "fallback"      # liberty = hand one over at the first barricade · fallback = loot for one first, hand it over when the floor is exhausted · found = never
 var loot_mode: String = "need"             # none (the briefed kit only) · need (loot while the kit is short) · all (every door on the way)
 var god_no_saveload: bool = false      # (debugging) skip the save + load fidelity check at every third floor
@@ -186,6 +187,8 @@ func _ready() -> void:
 			avoid_breach = true
 			give_crowbar = false
 			crowbar_mode = "found"
+		elif a.begins_with("--bag="):
+			bag_mode = a.substr(6)                    # person | old (round 60, below)
 		elif a == "--avoid-breach":
 			avoid_breach = true
 		elif a.begins_with("--scrap="):
@@ -230,6 +233,7 @@ func _ready() -> void:
 	loot.only_apts = only_apts
 	loot.avoid_breach = avoid_breach
 	loot.tears_boards = human
+	loot.person_bag = human and bag_mode != "old"
 	watch = BotWatch.new(self)
 	wall_start_ms = Time.get_ticks_msec()
 	set_physics_process(false)

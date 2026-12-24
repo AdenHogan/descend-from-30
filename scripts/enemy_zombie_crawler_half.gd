@@ -38,6 +38,7 @@ func _ready() -> void:
 	DETECTION_RANGE = HALF_SIGHT
 	ATTACK_DAMAGE = HALF_DAMAGE
 	ATTACK_WIND = HALF_WIND
+	BLOW_REST = 0.6
 	max_hp = 1
 	current_hp = 1
 	pounce_max = HALF_POUNCE_MAX
