@@ -7,7 +7,7 @@
 - **The owner's order: enemies, then hazards, then the NPC overhaul.** Built: per-kind numbers and cadence (55), fear of fire for every kind that walks (55a, 59), flanking (58), the first biome enemy, the **Overgrown
   Servant**, floors 12-6 (59); fire rebuilt and the sprinkler panel (55b-55d); survivors' fights that end and pay (58).
 - **Round 59 was the fine-tune before new work, and it is finished:** every dead body drawn twice (the owner's second look: "too angular… looks like it has shoes"), the residents lying dead drawn as people, depth back in every background, all 193 pieces of furniture and 30 painted rooms gone
-  through, what is searched opens from its own drawing, nothing cut off by a window, one city outside every window, the ground outside in the opening painted again, contents drawn IN their containers, five sets of playthroughs and three walks from top to bottom by a bot that cannot die, about 19 game hours of random keys, six full gates, and the faults all of
+  through, what is searched opens from its own drawing, nothing cut off by a window, no room without what it cannot do without, one city outside every window, the ground outside in the opening painted again, contents drawn IN their containers, five sets of playthroughs and three walks from top to bottom by a bot that cannot die, about 19 game hours of random keys, eight full gates, and the faults all of
   those found (`docs/BUG_LEDGER.md`, rows 59; the round's entry at the end of `docs/STATUS_LOG.md`).
 - **Next, when the owner says:** enemy tuning (item 3 below has the numbers), the Rot Servant (floors 20-13), growth inside flats on the Overgrown floors, then the NPC overhaul.
 - **Waits for Pixel Lab credit** (0.75 of a generation left; ask before spending): biome art, boss set pieces, the other three characters' clips (Amina, Alex and Vivianne still play as the coloured stand-in), the balcony rope.
@@ -15,7 +15,8 @@
 
 ## Checks
 
-- **Last FULL gate: 2026-12-24** (the sixth of round 59): 124 of 125, no script errors, no leaks; the one red was `banister_test`'s own fixture (a random building with a barricade on the steps it asks about), cured the same day.
+- **Last FULL gate: 2026-12-24** (the eighth of round 59, on `cb71a02a`): 124 of 125, no script errors, no leaks, every art check clean; the one red was `fire_suppression_test`'s own fixture (it measured a creeping fire once), cured and re-run the same hour. The seventh, 45 minutes earlier, was 125 of 125.
+  Three of the eight had exactly one such red, each a test that took something for granted about a RANDOM building (`stealth_test` about one run in four, `fire_suppression_test` one in 45, `banister_test` not measured): the suites as a whole have not been run enough times to say there are no more. A night of repeats would find the rest.
 - It is a weekend check (`CLAUDE.md` Robustness rule 1); between, run the suites of what you touched, by name. Three suites at a time, each with its own `XDG_DATA_HOME`, takes about 18 minutes on the cloud box; `furniture_test` runs in five parts (`-- --only=rooms_b`).
 - `tools/monkey` (random keys; since 59 it also looks for anything hanging, upside down or off the floor, unseen in plain view, the wrong size, a camera or screen that never comes back) and `tools/bot_run` / `bot_sweep.py` (playthroughs: `docs/BOT_RUNS.md`) are not in the gate: run them after touching the
   shared core. `tools/stair_border_check.sh` (rendered) only when the stairs' clipping changes.

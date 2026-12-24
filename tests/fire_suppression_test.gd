@@ -160,6 +160,14 @@ func _test_floors() -> void:
 
 # --- wall ---------------------------------------------------------------------------------------------------------------------------
 
+## Where the flames nearest the arrival stairs begin.
+func _first_edge(ff, down_left: bool) -> float:
+	var out: float = -INF if down_left else INF
+	for w in ff.walls():
+		out = maxf(out, w.y) if down_left else minf(out, w.x)
+	return out
+
+
 func _test_wall() -> void:
 	for f in [12, 15]:                                             # one of each hand: down stairs left, down stairs right
 		var fl = await _floor(f, WorldState.DEV_HAZARD_FIRE2)
@@ -177,15 +185,12 @@ func _test_wall() -> void:
 		for w in ff.walls():
 			clear = clear and not (start + 60.0 > w.x and start - 60.0 < w.y)
 		check(clear, "the stairs you come down by are clear of it (x %.0f)" % start)
-		var first: float = -INF
-		for w in ff.walls():
-			var edge: float = w.y if down_left else w.x
-			if first == -INF or (edge - first) * sg < 0.0:
-				first = edge
 		for gait in [false, true]:
 			p.global_position.x = start
+			var first := _first_edge(ff, down_left)                  # read again for each push, and after it: the fire is alive, and in one building in 45 its edge creeps meanwhile
 			var far: float = await _push(p, fwd, 5.0, gait)
-			check(absf(far - first) < 1.0, "%s at it stops at the first flames (%.0f, edge %.0f)" % ["sprinting" if gait else "walking", far, first])
+			var now := _first_edge(ff, down_left)
+			check(far > minf(first, now) - 1.0 and far < maxf(first, now) + 1.0, "%s at it stops at the first flames (%.0f, edge %.0f, then %.0f)" % ["sprinting" if gait else "walking", far, first, now])
 		HUD.speech_timer = 0.01
 		await _frames(3)
 		p._too_hot_msec = -100000
