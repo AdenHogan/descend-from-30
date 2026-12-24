@@ -16,6 +16,8 @@ const PLANNED := {"bedroom": BEDROOM_STYLES, "kitchen": KITCHEN_STYLES, "living_
 const UNPLANNED := []                                                                      # every room type is planned now
 const SEEDS_PER_STYLE := 70       # (was 100: the suite sat at 278 s of the gate's 300 s limit once the designer's-eye rules made planning pickier)
 
+const SECTIONS := ["library", "plans_a", "plans_b", "rooms_a", "rooms_b"]
+
 var failures: int = 0
 
 
@@ -32,32 +34,49 @@ func _ready() -> void:
 	await get_tree().process_frame
 	WorldState.new_game()
 	WorldState.is_first_run = false
-	_test_library()
-	_test_logic_table()
-	_test_home_logic()
-	_test_designers_eye()
-	_test_study_bin()
-	_test_live_pieces()
-	_test_globe_stands_at_an_end()
-	_test_plans_obey_the_rules()
-	_test_rules_can_fail()
-	_test_variety_and_determinism()
-	_test_needs()
-	_test_reach()
-	_test_room_choice()
-	await _test_real_rooms("bedroom")
-	await _test_real_rooms("kitchen")
-	await _test_real_rooms("living_room")
-	_test_living()
-	await _test_real_rooms("dining_room")
-	await _test_real_rooms("study")
-	await _test_real_rooms("bathroom")
-	_test_palette()
-	_test_paired_pictures()
-	_test_balcony()
-	await _test_balcony_flats()
-	_test_bathroom()
-	await _test_story_flats_stay_baked()
+	# `-- --only=plans_a,rooms_b` runs just those sections (the whole suite takes 6 to 10 minutes on one core): five copies side by side are the whole of it. No argument runs everything
+	var only: Array = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = Array(a.substr(7).split(","))
+	for part in only:
+		check(part in SECTIONS, "--only names a section of this suite (%s)" % part)
+	for part in SECTIONS:
+		if not only.is_empty() and not (part in only):
+			continue
+		match part:
+			"library":
+				_test_library()
+				_test_logic_table()
+				_test_home_logic()
+				_test_designers_eye()
+				_test_study_bin()
+				_test_live_pieces()
+				_test_globe_stands_at_an_end()
+			"plans_a":
+				_test_plans_obey_the_rules(["bedroom", "kitchen", "living_room"])
+			"plans_b":
+				_test_plans_obey_the_rules(["dining_room", "study", "bathroom"])
+			"rooms_a":
+				_test_rules_can_fail()
+				_test_variety_and_determinism()
+				_test_needs()
+				_test_reach()
+				_test_room_choice()
+				await _test_real_rooms("bedroom")
+				await _test_real_rooms("kitchen")
+				await _test_real_rooms("living_room")
+				_test_living()
+			"rooms_b":
+				await _test_real_rooms("dining_room")
+				await _test_real_rooms("study")
+				await _test_real_rooms("bathroom")
+				_test_palette()
+				_test_paired_pictures()
+				_test_balcony()
+				await _test_balcony_flats()
+				_test_bathroom()
+				await _test_story_flats_stay_baked()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -89,6 +108,8 @@ func _test_library() -> void:
 	var missing: Array = []
 	var no_buckets: Array = []
 	var opens_missing: Array = []
+	var bad_strips: Array = []
+	var strips := 0
 	for id in d["items"]:
 		var rec: Dictionary = d["items"][id]
 		for vid in rec["variants"]:
@@ -100,11 +121,21 @@ func _test_library() -> void:
 					missing.append(String(s["file"]))
 				if rec["bucketed"] and not s.has("bx"):
 					no_buckets.append(String(s["file"]))
-				if rec.get("opens", null) != null and not ResourceLoader.exists(FurniturePlanner.SPRITE_DIR + "open/" + String(s.get("open_file", "none")) + ".png"):
+				var strip := FurniturePlanner.SPRITE_DIR + "open/" + String(s.get("open_file", "none")) + ".png"
+				if _opens(rec, String(vid)) != ResourceLoader.exists(strip):
 					opens_missing.append(String(s["file"]))
+				elif _opens(rec, String(vid)):
+					strips += 1
+					var pad: Array = s["open_pad"]
+					var cells := 1 + int(rec["opens"]["frames"])
+					var shut: Vector2 = (load(FurniturePlanner.SPRITE_DIR + String(s["file"]) + ".png") as Texture2D).get_size()
+					var open: Vector2 = (load(strip) as Texture2D).get_size()
+					if open != Vector2((shut.x + float(pad[0]) + float(pad[2])) * cells, shut.y + float(pad[1]) + float(pad[3])):
+						bad_strips.append("%s: %s against %s x %d, pad %s" % [s["file"], open, shut, cells, pad])
 	check(missing.is_empty(), "every sprite a piece names exists %s" % str(missing.slice(0, 4)))
 	check(no_buckets.is_empty(), "every leaning sprite knows its bucket x")
-	check(opens_missing.is_empty(), "every opening piece has its open strip %s" % str(opens_missing.slice(0, 4)))
+	check(opens_missing.is_empty(), "every look that opens has its open strip, and no other does %s" % str(opens_missing.slice(0, 4)))
+	check(strips > 200 and bad_strips.is_empty(), "every open strip is the closed cell and its frames, each the closed sprite plus its `open_pad` (%d strips) %s" % [strips, str(bad_strips.slice(0, 4))])
 	for room in PLANNED:
 		for style in PLANNED[room]:
 			var r := FurniturePlanner.recipe(room, style)
@@ -118,6 +149,17 @@ func _test_library() -> void:
 	for room in UNPLANNED:
 		only_planned = only_planned and not FurniturePlanner.handles(room)
 	check(only_planned, "the planner lays exactly the room types in PLANNED (%s) and nothing else" % str(PLANNED.keys()))
+
+
+## Does this look of a piece open when it is searched? (`opens.if`: only the looks with these parameters do - a hamper with a lid, not an open basket.)
+func _opens(rec: Dictionary, vid: String) -> bool:
+	if rec.get("opens", null) == null:
+		return false
+	var want: Dictionary = rec["opens"].get("if", {})
+	for k in want:
+		if rec["variants"][vid]["params"].get(k, null) != want[k]:
+			return false
+	return true
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------ THE LOGIC
@@ -155,11 +197,12 @@ func _test_logic_table() -> void:
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------ plans obey every rule
-func _test_plans_obey_the_rules() -> void:
-	print("[plans obey every rule — %d seeds per style, both window sides]" % SEEDS_PER_STYLE)
+func _test_plans_obey_the_rules(rooms: Array) -> void:
+	print("[plans obey every rule — %s, %d seeds per style, both window sides]" % [", ".join(rooms), SEEDS_PER_STYLE])
 	var t0 := Time.get_ticks_msec()
 	var total := 0
-	for room in PLANNED:
+	var lids := {"free": 0, "laden": 0, "wrong": []}
+	for room in rooms:
 		for style in PLANNED[room]:
 			var broke: Array = []
 			var fb := 0
@@ -174,6 +217,7 @@ func _test_plans_obey_the_rules() -> void:
 				for side in ["left", "right"]:
 					var pl := FurniturePlanner.plan(room, style, 7000 + k, {"window": side})
 					n += 1
+					_count_lids(pl, lids)
 					if pl.is_empty():
 						empty += 1
 						continue
@@ -219,8 +263,10 @@ func _test_plans_obey_the_rules() -> void:
 			check(seen_ids.size() >= min_range, "%s/%s: draws on a real range of pieces (%d different, at least %d)" % [room, style, seen_ids.size(), min_range])
 			total += n
 	print("  (%d plans in %.1f s)" % [total, (Time.get_ticks_msec() - t0) / 1000.0])
+	check(int(lids["free"]) > 10 and int(lids["laden"]) > 10 and (lids["wrong"] as Array).is_empty(), "a lid goes up when it is searched, but not under the thing that stands on it (%d free, %d with something on them) %s" \
+			% [int(lids["free"]), int(lids["laden"]), str((lids["wrong"] as Array).slice(0, 4))])
 	# every fallback layout is itself valid (it must be safe for either window side)
-	for room in PLANNED:
+	for room in rooms:
 		for style in PLANNED[room]:
 			for side in ["left", "right"]:
 				var rcp := FurniturePlanner.recipe(room, style)
@@ -233,6 +279,23 @@ func _test_plans_obey_the_rules() -> void:
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------ HOME LOGIC (owner round 48k)
+## Every piece of a plan whose LID opens: does something stand on it (its feet inside the lid's own slot)? Then it must not open; else it must.
+func _count_lids(pl: Dictionary, count: Dictionary) -> void:
+	for it in pl.get("items", []):
+		var rec := FurniturePlanner.piece(String(it["id"]))
+		if rec.get("opens", null) == null or String(rec["opens"]["kind"]) != "lid" or String(it.get("open_file", "")) == "":
+			continue
+		var laden := false
+		for sl in rec["variants"][it["variant"]].get("slots", []):
+			for t in pl["items"]:
+				if String(t["plane"]) == "top" and int(t["x"]) >= int(it["x"]) + int(sl["dx0"]) and int(t["x"]) + int(t["w"]) - 1 <= int(it["x"]) + int(sl["dx1"]) \
+						and int(t["y"]) >= int(it["y"]) + int(sl["dy"]) and int(t["y"]) <= int(it["y"]) + int(sl.get("bottom_max", sl["dy"])) + 1:
+					laden = true
+		count["laden" if laden else "free"] += 1
+		if laden == it.has("opens"):
+			count["wrong"].append("%s %s x%d %s" % [pl["style"], it["id"], int(it["x"]), "opens under its load" if laden else "stays shut"])
+
+
 func _v(id: String) -> String:
 	var ks: Array = FurniturePlanner.piece(id)["variants"].keys()
 	ks.sort()

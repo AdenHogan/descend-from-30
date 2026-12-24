@@ -14,10 +14,11 @@ past the module edge at a doorway (scripts/module_walls.gd FLOOR_STRIP).
 import os
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
+import pixlib as PX
 from pixlib import persp
-from pixlib import Canvas, hexc, shade, mix, SEAM_Y, W, H, check_window_boxes, check_edge_columns, save_floor_strip, floor_is_periodic, finish_module, rrect
+from pixlib import Canvas, hexc, shade, W, H, finish_module
+import props3d as PR
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 
 # --- palette (dusty, faded, lived-in) -------------------------------------------------------
 WALL = hexc('5f6a78')          # faded blue-grey paper
@@ -37,30 +38,16 @@ CARPET = hexc('7b5f63')        # dusty mauve carpet
 CARPET_DK = hexc('6c5257')
 CARPET_LT = hexc('886b6e')
 CARPET_WORN = hexc('92797a')
-OUT = hexc('2a1c17')
 
 WOOD = hexc('5d3f2c')
-WOOD_DK = hexc('46301f')
 WOOD_LT = hexc('71503a')
 WOOD_OUT = hexc('2b1c13')
 BRASS = hexc('b09456')
-MIRROR = hexc('8b9aa0')
-MIRROR_DK = hexc('6c7a80')
-MIRROR_HI = hexc('b8c3c4')
 
 SHEET = hexc('c9c2b1')
-SHEET_DK = hexc('aaa293')
-DUVET = hexc('6d7e6a')         # sage duvet
-DUVET_DK = hexc('586855')
-DUVET_LT = hexc('7f8f7a')
-PILLOW = hexc('d8d1bf')
-PILLOW_DK = hexc('b7af9c')
 BED_WOOD = hexc('4f3526')
 BED_WOOD_LT = hexc('66462f')
 
-LAMP_SHADE = hexc('c9ab7e')
-LAMP_SHADE_DK = hexc('a88c62')
-LAMP_BASE = hexc('7b8a86')
 
 WARD = hexc('6a4a33')
 WARD_DK = hexc('533826')
@@ -69,13 +56,9 @@ WARD_IN = hexc('2c211b')
 
 CLOTH = [hexc('8a4a42'), hexc('4e5d70'), hexc('c1b69c'), hexc('5f6b4e'), hexc('7d6a8a')]
 BOX = hexc('9a7a4e')
-BOX_DK = hexc('7c6140')
 FRAME = hexc('6b4a2c')
 FRAME_DK = hexc('3b2718')
-PHOTO = hexc('9c9282')
-STAIN = hexc('6e6252', 80)
 DAMP = hexc('4f5a52', 60)
-BLOOD = hexc('4a1d1b', 150)
 
 
 def wall(c):
@@ -105,10 +88,9 @@ def wall(c):
 
 
 def decay(c):
-    # a damp bloom creeping down from the ceiling, top right (clear of the R window box's columns
-    # only where it's part of the WALL layer — this is the wall layer, so it's allowed there)
-    for i in range(9):
-        c.ellipse(236 + i * 7, 22 + (i % 3) * 3, 9 - i % 3, 5, DAMP)
+    # damp come through from the ceiling, top right (on the wall itself, so it may lie under the R window box)
+    import furn as F
+    F.ceiling_damp(c, 224, 272, 13, DAMP, seed=62, runs=2)
     # wallpaper peeling by the door edge: the bare plaster where it came away, the flap curling down
     c.poly([(1, 38), (9, 36), (8, 52), (1, 56)], hexc('b9ae98'))
     c.poly([(8, 36), (13, 41), (12, 50), (9, 47)], shade(WALL, 1.12))
@@ -158,92 +140,40 @@ def picture(c):
     c.line(176, 33, 173, 37, FRAME_DK)                                        # the snapped string
 
 
-def dressing_table(c):
-    # against the back wall, left of the L window box (x < 50)
-    x0, x1, top, base = 6, 46, 66, 100
-    c.shadow(26, base, 20, 2, 90)
-    # mirror (above the table, x 12..40, y 30..62)
-    c.box(12, 30, 40, 63, WOOD, WOOD_OUT)
-    c.rect(14, 32, 38, 61, MIRROR)
-    c.dither(14, 50, 38, 61, MIRROR_DK, 0.5)
-    c.line(16, 58, 24, 34, MIRROR_HI)
-    c.line(18, 59, 26, 35, MIRROR_HI)
-    c.line(27, 44, 36, 58, shade(MIRROR, 0.8))          # a crack
-    c.line(27, 44, 31, 40, shade(MIRROR, 0.8))
-    # table top + body
-    c.rect(x0 - 1, top, x1 + 1, top + 2, WOOD_LT)
-    c.hline(x0 - 1, x1 + 1, top, shade(WOOD_LT, 1.1))
-    c.box(x0, top + 3, x1, base - 1, WOOD, WOOD_OUT)
-    for (ry0, ry1) in ((top + 5, top + 13), (top + 15, top + 23)):
-        c.box(x0 + 2, ry0, x1 - 2, ry1, WOOD, WOOD_DK)
-        c.hline(x0 + 3, x1 - 3, ry0 + 1, WOOD_LT)
-        c.rect(24, (ry0 + ry1) // 2, 28, (ry0 + ry1) // 2, BRASS)
-    c.rect(x0 + 2, base - 5, x0 + 4, base - 1, WOOD_DK)          # legs
-    c.rect(x1 - 4, base - 5, x1 - 2, base - 1, WOOD_DK)
-    # on top: perfume bottles, a hairbrush, a jewellery box lid up (the node sits on the box)
-    c.rect(13, top - 6, 15, top - 1, hexc('b98c97'))
-    c.put(10, top - 7, hexc('d4c9a9'))
-    c.rect(13, top - 4, 15, top - 1, hexc('8fa3a8'))
-    c.rect(32, top - 3, 42, top - 1, hexc('4a3040'))              # jewellery box
-    c.poly([(32, top - 4), (42, top - 4), (41, top - 9), (33, top - 9)], hexc('5c3c50'))
-    c.hline(34, 40, top - 3, BRASS)
-    c.rect(19, top - 2, 27, top - 1, hexc('3d2a1c'))              # hairbrush
-
-
 def wall_mirror(c):
-    # the dressing table's cracked mirror, hung on the wall on its own: the 240 px module has no room for the table (docs/MODULE_WIDTH.md)
+    """The bedroom's mirror, on the wall on its own (the 240 px module has no room for a dressing table: docs/MODULE_WIDTH.md): a moulded frame, glass that dims toward its foot, a crack across it."""
     c.box(12, 30, 40, 63, WOOD, WOOD_OUT)
-    c.rect(14, 32, 38, 61, MIRROR)
-    c.dither(14, 50, 38, 61, MIRROR_DK, 0.5)
-    c.line(16, 58, 24, 34, MIRROR_HI)
-    c.line(18, 59, 26, 35, MIRROR_HI)
-    c.line(27, 44, 36, 58, shade(MIRROR, 0.8))          # a crack
-    c.line(27, 44, 31, 40, shade(MIRROR, 0.8))
+    c.hline(13, 39, 31, WOOD_LT); c.vline(13, 31, 62, shade(WOOD, 1.14)); c.hline(13, 39, 62, shade(WOOD, 0.72)); c.vline(39, 32, 62, shade(WOOD, 0.78))
+    PR.wall_glass(c, 14, 32, 38, 61, crack=True)
 
 
 def bedside(c):
-    # against the wall; the lamp stays below the L window box (its top row y >= 67)
-    x0, x1, top, base = 52, 74, 80, 100
-    c.shadow(63, base, 12, 2, 90)
-    c.rect(x0 - 1, top, x1 + 1, top + 1, WOOD_LT)
-    c.box(x0, top + 2, x1, base - 1, WOOD, WOOD_OUT)
-    c.box(x0 + 2, top + 4, x1 - 2, top + 11, WOOD, WOOD_DK)      # drawer (the node)
-    c.hline(x0 + 3, x1 - 3, top + 5, WOOD_LT)
-    c.rect(61, top + 7, 65, top + 7, BRASS)
-    c.rect(x0 + 2, top + 13, x1 - 2, base - 2, WOOD_DK)          # open shelf, dark
-    c.rect(x0 + 4, top + 15, x0 + 9, base - 3, hexc('7a6a8a'))    # a book lying in it
-    # squat lamp
-    c.rect(60, top - 4, 66, top - 1, LAMP_BASE)
-    c.poly([(58, 67), (68, 67), (71, 74), (55, 74)], LAMP_SHADE)
-    c.hline(55, 71, 74, LAMP_SHADE_DK)
-    c.vline(63, 75, top - 5, LAMP_BASE)
-    from pixlib import light
-    light(63, 72, 'table')
-    # a glass of water
-    c.rect(69, top - 4, 71, top - 1, hexc('a9b6b7'))
+    # against the wall by the head of the bed: the furniture library's own nightstand, table lamp and glass (one drawing per thing, round 59: this one was a box with a trapezium on it)
+    import furn_embed as FE
+    FE.lay(c, 'nightstand_wood', 'dark', 50, 105, opens='anchor_bedside')
+    FE.lay(c, 'lamp_table', 'cream_walnut', 52, 81, floor=False)
+    FE.lay(c, 'glass_water', 'half', 67, 82, floor=False)
 
 
 def bed(c):
     import furn as F
     # lengthwise along the wall, coming forward to the walking lane (legs on 114 like the sofa), drawn
     # in perspective (owner round 16): the headboard and footboard run back to the wall, the mattress
-    # top narrows toward it, the duvet drapes over the front edge
-    F.persp_bed(c, 78, 190, 114, head='left', head_top=68, foot_top=80,
-                board=(BED_WOOD, BED_WOOD_LT, WOOD_OUT), duvet=(DUVET, DUVET_DK, DUVET_LT))
-    # a dark stain soaking into the sheet by the pillow
-    c.ellipse(108, 91, 2, 1, BLOOD)
-    # a box shoved under the bed (the underbed node) peeking out at the front
-    c.box(140, 108, 164, 113, BOX, BOX_DK)
-    c.hline(141, 163, 108, shade(BOX, 1.1))
+    # top narrows toward it, the covers drape over the front edge. Dressed like the library's beds (tools/art/bedding.py): a dented pillow, the sheet turned down, creases, a knitted throw - and a
+    # dark stain soaking into it by the pillow
+    import bedding as BD
+    import furn_beds as FB
+    F.persp_bed(c, 78, 190, 114, head='left', head_top=68, foot_top=80, board=(BED_WOOD, BED_WOOD_LT, WOOD_OUT),
+                bedding=BD.dress(dict(FB.WOOD_COVERS['sage'], seed=6, stain=True)))
+    # a storage box half pulled out from under it (the underbed node)
+    PX.swap(c, 'anchor_floor_underbed', lambda l, t: PR.under_bed_box(l, 114, 136, 114, BOX, opened=t))
 
 
 def floor_clutter(c):
-    # clothes dropped between the bed and the wardrobe, on the carpet in front of the wall
-    c.poly([(222, 110), (238, 107), (246, 112), (234, 116), (220, 115)], CLOTH[1])
-    c.line(222, 110, 234, 116, shade(CLOTH[1], 0.8))
-    c.poly([(240, 114), (256, 112), (262, 117), (246, 119)], CLOTH[0])
-    c.rect(226, 105, 233, 108, CLOTH[2])                  # a shoe
-    c.put(233, 108, OUT)
+    # clothes dropped at the foot of the bed and a pair of slippers, clear of where the character steps up to the mirror and the wardrobe
+    import furn_embed as FE
+    FE.lay(c, 'slippers', 'tan', 224, 113)
+    FE.lay(c, 'clothes_pile', 'blue_red', 162, 121)
 
 
 def wardrobe(c):
@@ -258,21 +188,33 @@ def wardrobe(c):
     c.box(x0 + 2, top + 6, mid - 1, base - 16, WARD, WARD_DK)
     c.box(x0 + 5, top + 10, mid - 4, base - 20, WARD, WARD_DK)
     c.rect(mid - 4, (top + base) // 2 - 4, mid - 3, (top + base) // 2 - 1, BRASS)
+    PX.opens('anchor_wall_right_upper', x0 + 2, top + 6, mid - 1, base - 16)
     # right door AJAR: the dark interior, a top shelf with a hatbox (node), clothes hanging
     c.rect(mid, top + 6, x1 - 2, base - 16, WARD_IN)
     c.hline(mid, x1 - 2, top + 16, WARD_LT)                # the shelf
-    c.box(mid + 3, top + 9, mid + 13, top + 15, hexc('8f7a6a'), hexc('5f4f43'))  # hat box
+    hb = hexc('9c8474')                                                          # a hat box: a round drum, its lid's lip, a cord
+    for i in range(11):
+        k = (0.74, 1.0, 1.16, 1.2, 1.12, 1.02, 0.94, 0.86, 0.76, 0.66, 0.54)[i]
+        c.vline(mid + 3 + i, top + 11, top + 15, shade(hb, k)); c.vline(mid + 3 + i, top + 9, top + 10, shade(hexc('b49a86'), k))
+        c.put(mid + 3 + i, top + 11, shade(hb, k * 0.7))
+    c.vline(mid + 8, top + 9, top + 15, hexc('6a3a3e'))
     rail = top + 21
     c.hline(mid + 1, x1 - 3, rail, BRASS)                  # rail
     hanging_clothes(c, mid, rail)
-    c.poly([(x1 - 1, top + 6), (x1 + 4, top + 8), (x1 + 4, base - 17), (x1 - 1, base - 16)], WARD_LT)  # the door, swung out
+    # the door, swung out toward us: its lit edge, a panel seen at the same slant, the shade where it meets the hinge
+    for i in range(6):
+        x = x1 - 1 + i
+        ya, yb = top + 6 + i * 2 // 5, base - 16 - i // 5
+        c.vline(x, ya, yb, shade(WARD_LT, (0.72, 0.92, 1.0, 1.0, 0.96, 1.16)[i]))
+        c.put(x, ya, WARD_DK); c.put(x, yb, WARD_DK)
+        if 1 <= i <= 4:
+            for (pa, pb) in ((ya + 4, (ya + yb) // 2 - 3), ((ya + yb) // 2 + 2, yb - 4)):
+                c.vline(x, pa, pb, shade(WARD, 0.94 if i in (2, 3) else 0.70 if i == 1 else 1.18)); c.put(x, pa, shade(WARD, 0.66)); c.put(x, pb, shade(WARD_LT, 1.1))
     # bottom drawer (node)
     c.box(x0 + 2, base - 14, x1 - 2, base - 3, WARD, WARD_DK)
     c.hline(x0 + 3, x1 - 3, base - 13, WARD_LT)
     c.rect(mid - 2, base - 9, mid + 2, base - 9, BRASS)
-    # a suitcase on top
-    c.box(x0 + 4, top - 8, x0 + 26, top - 1, hexc('6b5a45'), hexc('463a2c'))
-    c.rect(x0 + 13, top - 10, x0 + 17, top - 9, hexc('463a2c'))
+    PX.opens('anchor_wall_right_lower', x0 + 2, base - 14, x1 - 2, base - 3)
 
 
 def _hanger(c, cx, rail):
@@ -336,8 +278,7 @@ def hanging_clothes(c, x, rail):
     c.vline(dx0 + 2, y0 + 12, y0 + 24, dr_lt)
     c.hline(dx0, dx0 + 3, y0 + 25, dr_dk)                    # hem
     # a pair of shoes on the wardrobe floor
-    c.rect(x + 2, rail + 30, x + 4, rail + 31, hexc('3a2a22'))
-    c.rect(x + 6, rail + 30, x + 8, rail + 31, hexc('3a2a22'))
+    PR.shoes_small(c, x + 2, rail + 32)
 
 
 def build(c=None):
@@ -352,10 +293,14 @@ def build(c=None):
     # the wardrobe (5px right of where it stood flat, so its side clears window R)
     from pixlib import setback
     setback(c, lambda l: _moved(l, wall_mirror, 184), depth=2, top=30, x_range=(196, 225), rake=1.0)
-    setback(c, bedside, depth=4, top=80, x_range=(51, 75))
-    setback(c, lambda l: _moved(l, wardrobe, -36), depth=4, top=28, x_range=(236, 275), rake=1.0)
-    _moved(c, floor_clutter, -24)
+    bedside(c)
+    sh = setback(c, lambda l: _moved(l, wardrobe, -36), depth=4, top=28, x_range=(236, 275), rake=1.0, plain_side=True)
+    # a suitcase on the wardrobe: laid on its top once the wardrobe has come forward (drawn with it, the case was torn in two between the front edge and the back one)
+    import furn_embed as FE
+    import pixlib as PX
+    FE.lay(c, 'suitcase', 'brown', 241, PX.TopFace(28, sh, rake=1.0).row(0.4), floor=False)
     bed(c)
+    floor_clutter(c)
     return c
 
 
@@ -370,9 +315,9 @@ def bare(c):
 
 
 ANCHORS = [('anchor_wall_left', 210, 52, 'bp'), ('anchor_bedside', 63, 87, 'bp'),
-           ('anchor_bed_pillow', 99, 88, ''), ('anchor_floor_underbed', 152, 110, ''),
+           ('anchor_bed_pillow', 99, 88, ''), ('anchor_floor_underbed', 125, 116, ''),
            ('anchor_wall_right_upper', 261, 40, 'bp'), ('anchor_wall_right_lower', 253, 91, 'bp'),
-           ('anchor_bedroom_clothes', 212, 112, '')]
+           ('anchor_bedroom_clothes', 178, 116, '')]
 
 
 if __name__ == '__main__':

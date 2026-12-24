@@ -1,21 +1,18 @@
 """MORE SMALL THINGS, REDRAWN — shoes, trainers, slippers, a heap of clothes, the rug, a backpack, a crate, cardboard boxes, the mark where a picture hung, an armchair (owner round 47b: "everything
 very flat and very basic looking… more detail and love"). Same method as furn_props.py: tones, a light from the upper left, a selective outline, a contact shadow — and for the armchair the
 3D model renderer the living rooms use (tools/art/chair3d.py)."""
-import math
 import os
 import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import furn as F
-import furnlib as FL
+import pixlib
 import propkit as K
+import props3d
 import chair3d as C3
 from furnlib import piece
-from pixlib import hexc, shade, mix
+from pixlib import hexc, shade
 
-OUTLINE = hexc('2a1c17')
-BRASS = hexc('b09456')
 
 
 def _shadow(c, cx, cy, rx, ry=1.4, a=90):
@@ -107,19 +104,29 @@ def trainers(c, ox, oy, p):
     L.flush()
 
 
-@piece('slippers', 13, 5, 'floor', keep='footwear', rooms={'bedroom': 6, 'bathroom': 2}, styles={'adult': 4, 'sick': 2, 'kid': 1}, tags=('clutter',),
-       variants={'blue': {'c': '5a6a8a'}, 'tan': {'c': 'a8845a'}, 'pink': {'c': 'c88a9a'}}, near=('sleeping',), feet=(116, 121), note='a pair of slippers with a fleece trim, side by side by the bed')
+def _slipper(lc, x, y, col):
+    """One slipper from the side, its toe to the right: a thin sole, the lining showing at the open heel, a fleece cuff, a low rounded toe lit from above."""
+    sole, fl, fl_dk = hexc('8a6a44'), hexc('f4eedc'), hexc('cfc6b0')
+    lc.hline(x, x + 10, y, shade(sole, 0.7))
+    lc.hline(x, x + 3, y - 1, fl_dk)                                                            # the lining, seen where the heel is open
+    lc.put(x, y - 1, fl)
+    for i, h in enumerate((4, 4, 4, 4, 4, 3, 2)):
+        for k in range(1, h):
+            f = k / float(max(1, h - 1))
+            lc.put(x + 4 + i, y - k, shade(col, (0.74 if f < 0.4 else 0.98 if f < 0.8 else 1.24) - 0.06 * max(0, i - 4)))
+    for (dx, dy, t) in ((3, -1, fl_dk), (3, -2, fl), (3, -3, fl), (4, -4, fl), (5, -4, fl), (4, -3, fl_dk), (6, -4, fl_dk)):      # the cuff round the opening
+        lc.put(x + dx, y + dy, t)
+
+
+@piece('slippers', 16, 7, 'floor', keep='footwear', rooms={'bedroom': 6, 'bathroom': 2}, styles={'adult': 4, 'sick': 2, 'kid': 1}, tags=('clutter',),
+       variants={'blue': {'c': '5a6a8a'}, 'tan': {'c': 'a8845a'}, 'pink': {'c': 'c88a9a'}}, near=('sleeping',), feet=(116, 121), note='a pair of slippers with a fleece trim, one behind the other by the bed')
 def slippers(c, ox, oy, p):
     col = hexc(p['c'])
-    _shadow(c, ox + 6.5, oy + 0.4, 7.5, 1.1, 80)
-    L = K.Layer(c)
-    lc = L.c
-    H = [3, 4, 4, 4, 4, 3, 3, 2]
-    for dx in (0, 6):
-        _profile(lc, ox + dx, oy - 1, H, col, 1, sole=hexc('8a6a44'))
-        for i in range(1, 6):
-            lc.put(ox + dx + i, oy - 1 - 3, hexc('f0ead8') if i % 2 else hexc('d8d0bc'))      # the fleece lining
-    L.flush()
+    _shadow(c, ox + 7.5, oy + 0.4, 8.5, 1.1, 80)
+    for (dx, dy) in ((5, -2), (0, 0)):                                                          # the far one first (they were two humps on one sole: it read as a loaf)
+        L = K.Layer(c)
+        _slipper(L.c, ox + dx, oy + dy, col)
+        L.flush()
 
 
 # ================================================================================================================================ clothes
@@ -283,8 +290,18 @@ def crate_bedside(c, ox, oy, p):
 
 
 # ================================================================================================================================ cardboard boxes
+def _boxes_post(c, ox, oy, p, shift):
+    """Searched, the top box's flaps are folded out and we look down into it."""
+    if not p['open'] or p['lid']:
+        return
+    card = hexc('b4915f')
+    q = props3d.top_quad(pixlib.TopFace(oy - 31, shift), ox + 6, ox + 25)
+    props3d.mouth(c, q, card, 'clothes', seed=6)
+    props3d.flaps(c, q, p['open'], card, size=5)
+
+
 @piece('boxes_stack', 34, 40, 'wall', rooms={'bedroom': 5, 'living_room': 3, 'study': 3, 'kitchen': 2, 'dining_room': 1}, styles={'bedsit': 8}, tags=('storage',), depth=4,
-       variants={'closed': {'lid': False}, 'open': {'lid': True}}, anchors=({'name': 'boxes', 'dx': 16, 'dy': -13},), feet=(105, 108),
+       variants={'closed': {'lid': False}, 'open': {'lid': True}}, opens={'kind': 'lid', 'frames': 3, 'anchor': 'boxes', 'if': {'lid': False}}, post=_boxes_post, anchors=({'name': 'boxes', 'dx': 16, 'dy': -13},), feet=(105, 108),
        note='cardboard boxes stacked against the wall: taped shut with a label and a marker scrawl, or one open with clothes spilling out; a crushed corner, a handle slot')
 def boxes_stack(c, ox, oy, p):
     card, card_dk = hexc('b4915f'), hexc('8a6c42')

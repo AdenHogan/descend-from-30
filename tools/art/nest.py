@@ -46,6 +46,7 @@ import zlib
 
 from PIL import Image
 
+import shared_json
 from pixlib import MW as W          # the MODULE's width (pixlib.MW: the frame the exports are cropped to)
 H, SEAM = 144, 100
 STAND_Y0, STAND_Y1 = 102, 118                      # = pixlib.STAND_ROWS (the stand zone of a back-plane spot)
@@ -418,7 +419,7 @@ def _heap(L, D, rng, cx, y, s):
 
 MONSTERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'monsters')
 _SERVANT = []
-ZB_W, ZB_H = 128, 10             # a dead Servant's footprint: its feet to the arm flung past its shoulders, and the floor rows it lies across. The picture stands taller than that (29): what is behind it is hidden by it
+ZB_W, ZB_H = 132, 10             # a dead Servant's footprint: its toes to the claws of the arm flung past its neck, and the floor rows it lies across. The picture stands taller than that (33): what is behind it is hidden by it
 
 
 def _servant_dead():
@@ -575,7 +576,7 @@ def _flight(wall, floor, obj, rng, bare, flat, e, s):
 
 
 BODY_W, BODY_H = 74, 21          # the widest dead sprite (72x20) + a pixel: its whole footprint must be clear
-RISER_W, RISER_H = 88, 12        # a real zombie lying there (enemy_zombie_standard.gd riser): feet to head; its floor footprint
+RISER_W, RISER_H = 116, 12       # a real zombie lying there (enemy_zombie_standard.gd riser): toes to neck; its floor footprint
 FOUGHT_BACK = 0.5                # how often the resident took one of them with them
 
 
@@ -799,8 +800,7 @@ def write(name, full, bare_floor, seed, root, flat_pieces=None, keep_clear=()):
                 m.putpixel((x, y), (0, 160, 0) if bare[x][y] else ((200, 200, 0) if flat[x][y] else (60, 0, 0)))
         m.resize((W * 3, H * 3)).save(os.environ['NEST_DEBUG'] + '/' + name + '_mask.png')
     meta_path = os.path.join(root, META)
-    meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
-    imgs = {}
+    meta, imgs = {}, {}                                                 # this room's lines of the record
     for role in ROLES:
         img, flies, bodies, riser, zombies, dead_img, dead_rects = render(name, full, bare_floor, seed, role, flat_pieces, keep_clear)
         img.save(os.path.join(d, '%s_nest_%s.png' % (name, role)))
@@ -819,9 +819,7 @@ def write(name, full, bare_floor, seed, root, flat_pieces=None, keep_clear=()):
         if zombies:                                                     # the one they killed (round 22)
             meta['%s_nest_%s' % (name, role)]['zombies'] = zombies
         imgs[role] = img
-    with open(meta_path, 'w') as f:                                     # one line a texture, sorted
-        f.write('{\n' + ',\n'.join(' %s: %s' % (json.dumps(k), json.dumps(meta[k], separators=(', ', ': ')))
-                                     for k in sorted(meta)) + '\n}\n')
+    shared_json.update(meta_path, lambda data: data.update(meta), lambda data: shared_json.lines(data, separators=(', ', ': ')))
     return imgs
 
 

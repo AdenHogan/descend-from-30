@@ -43,10 +43,10 @@ position = Vector2(142, 88)
 position = Vector2(182, 96)
 
 [node name="anchor_bathroom_towel_stand" type="Marker2D" parent="."]
-position = Vector2(205, 78)
+position = Vector2(196, 80)
 
 [node name="Lights" type="Node2D" parent="."]
 
 [node name="lamp_0" type="Node2D" parent="Lights"]
-position = Vector2(120, 18)
+position = Vector2(120, 25)
 metadata/kind = "chandelier"

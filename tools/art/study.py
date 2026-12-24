@@ -14,10 +14,8 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from pixlib import persp, flat_piece
-from pixlib import (Canvas, hexc, shade, W, H, check_window_boxes, check_edge_columns,
-                    save_floor_strip, floor_is_periodic, rrect, finish_module)
+from pixlib import Canvas, hexc, shade, W, H, finish_module
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 SEED = 51
 
 PAPER = hexc('3f5448')          # deep green paper
@@ -36,27 +34,14 @@ PARQ_A = hexc('6b4a31')         # parquet
 PARQ_B = hexc('624430')
 PARQ_LINE = hexc('48311f')
 
-WOOD = hexc('5a3b27')
-WOOD_DK = hexc('432b1c')
-WOOD_LT = hexc('70503a')
 WOOD_OUT = hexc('26180f')
-BRASS = hexc('b09456')
-LEATHER = hexc('6e2f26')
-LEATHER_DK = hexc('55231c')
-LEATHER_LT = hexc('84403a')
-GREEN_GLASS = hexc('3f7a52')
-GREEN_GLASS_LT = hexc('5e9c72')
 NOTE = hexc('d8cfb4')
 NOTE_DK = hexc('b7ad92')
 CORK = hexc('9a7650')
 CORK_DK = hexc('7e5e3e')
-METAL = hexc('6f7572')
-METAL_DK = hexc('565b59')
-METAL_LT = hexc('878d89')
 RUG = hexc('6a2f2c')
 RUG_DK = hexc('55241f')
 RUG_PAT = hexc('a58a5a')
-RED_STRING = hexc('a8322c')
 DAMP = hexc('2e3b33', 70)
 BLOOD = hexc('4a1d1b', 150)
 BOOKS = [hexc('7a2e28'), hexc('2f4a63'), hexc('5d6b3a'), hexc('8a6a3a'), hexc('4b3a5c'),
@@ -88,10 +73,8 @@ def wall(c):
 
 def decay(c):
     # damp bleeding down the paper from the ceiling, and a gouge in the panelling
-    for i in range(6):
-        c.ellipse(196 + i * 6, 16 + (i % 2) * 4, 7, 5, DAMP)
     import furn as F
-    F.water_stain(c, 24, 11, 14, 6, DAMP, seed=33)
+    F.ceiling_damp(c, 188, 232, 12, DAMP, seed=65)
     c.line(248, 72, 256, 80, PANEL_DK)
     c.line(256, 80, 254, 86, PANEL_DK)
 
@@ -121,66 +104,7 @@ def floor(c):
 
 
 # --- the balcony strip (x 4..96): only things the balcony may cover ---------------------------
-def radiator(c):
-    # under the L window box (y > 66)
-    x0, x1, top, base = 54, 90, 74, 97
-    c.shadow(72, 100, 18, 2, 80)
-    c.box(x0, top, x1, base, METAL, METAL_DK)
-    for x in range(x0 + 3, x1 - 1, 4):
-        c.vline(x, top + 2, base - 2, METAL_DK)
-        c.vline(x + 1, top + 2, base - 2, METAL_LT)
-    c.rect(x0 - 3, base - 3, x0 - 1, base - 1, METAL_DK)          # the valve
-    c.dither(x0 + 2, base - 4, x1 - 2, base - 1, hexc('7a4a2e', 150), 0.4, pattern='random')
-
-
-def file_boxes(c):
-    # two archive boxes stacked against the wall, the top one's lid off
-    c.shadow(28, 100, 20, 2, 90)
-    c.box(12, 82, 44, 99, hexc('9a8a66'), hexc('4d4230'))
-    c.rect(24, 88, 32, 92, NOTE)
-    c.box(16, 68, 40, 81, hexc('a89770'), hexc('4d4230'))
-    c.rect(18, 66, 22, 70, NOTE)                                    # files sticking out
-    c.rect(24, 65, 27, 69, hexc('c9b58a'))
-    c.rect(30, 66, 35, 70, NOTE_DK)
-
-
 # --- the room ---------------------------------------------------------------------------------
-def bookcase(c):
-    # floor to near-ceiling between the window boxes (nodes: an upper and a lower shelf)
-    x0, x1, top, base = 100, 140, 14, 100
-    c.shadow(120, base, 22, 2, 100)
-    c.box(x0, top, x1, base - 1, WOOD, WOOD_OUT)
-    c.rect(x0 - 1, top - 2, x1 + 1, top, WOOD_LT)                    # cornice
-    c.hline(x0 - 1, x1 + 1, top - 2, shade(WOOD_LT, 1.1))
-    c.rect(x0 + 2, top + 2, x1 - 2, base - 6, hexc('24180f'))        # the dark inside
-    shelves = [top + 2, 30, 46, 62, 78, base - 6]
-    for i in range(len(shelves) - 1):
-        s0, s1 = shelves[i], shelves[i + 1]
-        x = x0 + 3
-        while x < x1 - 3:
-            bw = c.rng.choice((2, 2, 3, 3, 4))
-            if x + bw > x1 - 3:
-                break
-            if c.rng.random() < 0.12 and i != 1:                      # a gap — books taken
-                x += bw + 1
-                continue
-            bh = c.rng.randint(9, 13)
-            col = c.rng.choice(BOOKS)
-            if c.rng.random() < 0.15 and x + bw + 5 < x1 - 3:           # one leaning over (crisp)
-                import furn as F
-                F.leaning_book(c, x + 3, s1, bh, max(bw, 3), col, lean=-1)
-                x += max(bw, 3) + 4
-                continue
-            c.rect(x, s1 - bh, x + bw - 1, s1 - 1, col)
-            c.hline(x, x + bw - 1, s1 - bh + 2, shade(col, 1.2))
-            x += bw
-        c.rect(x0 + 2, s1, x1 - 2, s1 + 1, WOOD_LT)                     # the shelf board
-    c.rect(x0 + 2, base - 5, x1 - 2, base - 2, WOOD_DK)                  # plinth
-    # a skull-less memento: a small brass carriage clock on the upper shelf, stopped
-    c.box(128, 39, 135, 45, BRASS, hexc('5e4c28'))
-    c.rect(130, 41, 133, 43, NOTE)
-
-
 def board(c):
     # a family corkboard over the desk (owner round 17: the red string read as a conspiracy board):
     # holiday photos, a child's drawing, the vet on Tuesday — and one note smeared
@@ -207,59 +131,33 @@ def board(c):
 
 
 def desk(c):
-    """A pedestal desk pulled out into the room, facing us (node: the desk top), the top seen from a
-    little above, a green banker's lamp, papers. The chair is tucked in BEHIND it (drawn first) — only
-    its studded back shows over the top. So we see the desk's FRONT: panelled pedestals and a modesty
-    panel — its drawers face the chair, on the far side (owner round 14: "people would have their
-    drawers where their chair is")."""
-    x0, x1, top, base = 146, 206, 90, 117                                  # (60 px wide: it was 72 — the 240 px wall)
-    # the chair behind
-    c.box(166, 70, 186, 90, LEATHER, hexc('2d1410'))
-    c.hline(167, 185, 71, LEATHER_LT)
-    for x in range(168, 185, 3):
-        c.put(x, 73, BRASS)
-    c.shadow(176, base + 1, 34, 3, 110)
-    # the top
-    c.rect(x0 - 2, top, x1 + 2, top + 4, WOOD_LT)
-    c.hline(x0 - 2, x1 + 2, top, shade(WOOD_LT, 1.12))
-    c.rect(x0 + 12, top + 1, x1 - 12, top + 3, hexc('3d5a44'))             # leather inlay
-    c.hline(x0 - 2, x1 + 2, top + 4, WOOD_OUT)
-    # the two pedestals' backs, panelled + the modesty panel between them
-    for (p0, p1) in ((x0, x0 + 20), (x1 - 20, x1)):
-        c.box(p0, top + 5, p1, base - 1, WOOD, WOOD_OUT)
-        for (d0, d1) in ((top + 7, top + 15), (top + 17, base - 3)):          # raised panels, no knobs
-            c.box(p0 + 3, d0, p1 - 3, d1, WOOD, WOOD_DK)
-            c.hline(p0 + 4, p1 - 4, d0 + 1, WOOD_LT)
-            c.vline(p0 + 4, d0 + 1, d1 - 1, WOOD_LT)
-    c.box(x0 + 21, top + 5, x1 - 21, base - 6, WOOD_DK, WOOD_OUT)
-    c.box(x0 + 24, top + 8, x1 - 24, base - 9, WOOD_DK, shade(WOOD_DK, 0.8))
-    c.rect(x0 + 21, base - 5, x1 - 21, base - 1, hexc('2a1d14'))           # the dark gap under it
-    # papers slid off the top, lying on the rug beside the desk (round 17: they hung down its side
-    # like a sticker)
+    """A pedestal desk pulled out into the room, its panelled BACK to us with the chair tucked in behind it - so its drawers are where the chair is (owner round 14). The furniture library's desk, chair and
+    banker's lamp (round 59), papers, a mug; more papers slid off onto the rug."""
+    import furn_study as FS
+    import pixlib
+    import furn_embed as FE
+    import props3d as PR
+    from furn_living2 import FIN_C
+    x0, x1, top, base = 180, 240, 90, 117                                                       # (60 px wide: it was 72 - the 240 px wall)
+    FS._chair_behind(c, 210, base - 5, 'wing', hexc('7a3a30'))
+    pixlib_feet(c, x0, x1, base)
+    c.shadow(210, base + 1, 34, 3, 110)
+    FS._desk_body(c, x0, x1, top, base, FIN_C['walnut'], leather=hexc('2a5a3e'), drawers=False)
+    FE.lay(c, 'lamp_banker', 'green', 183, top + 1, floor=False)
+    FE.lay(c, 'papers_pile', 'messy', 201, top + 1, floor=False)
+    pixlib.part(c, 'anchor_centre_desk', lambda l: PR.mug(l, 232, top + 1, 2.6, 6, hexc('c9c2b1')))
+    # papers slid off the top, lying on the rug beside the desk (round 17: they hung down its side like a sticker)
     c.poly([(x1 + 4, base - 3), (x1 + 16, base - 4), (x1 + 19, base + 1), (x1 + 6, base + 2)], NOTE_DK)
     c.poly([(x1 + 9, base - 1), (x1 + 21, base - 1), (x1 + 23, base + 4), (x1 + 10, base + 4)], NOTE)
-    for ly in (base, base + 2):
-        c.hline(x1 + 12, x1 + 20, ly, NOTE_DK)
-    # on the top: the lamp (left), papers, a mug, a pen
-    c.rect(152, top - 2, 160, top - 1, BRASS)
-    c.vline(156, top - 13, top - 3, BRASS)
-    c.poly([(148, top - 13), (164, top - 13), (162, top - 18), (150, top - 18)], GREEN_GLASS)
-    c.hline(150, 162, top - 17, GREEN_GLASS_LT)
-    from pixlib import light
-    light(156, top - 13, 'desk')                                            # the green banker's lamp
-    c.poly([(172, top - 1), (190, top - 1), (192, top - 5), (174, top - 5)], NOTE)
-    c.hline(174, 191, top - 3, NOTE_DK)
-    c.line(180, top - 2, 186, top - 4, BLOOD)
-    c.rect(194, top - 5, 198, top - 1, hexc('c9c2b1'))
-    c.put(199, top - 3, hexc('c9c2b1'))
-    c.rect(170, top - 2, 173, top - 1, hexc('2b2622'))
+    c.hline(x1 + 10, x1 + 23, base + 4, shade(NOTE_DK, 0.7))
+    for (ly, a, b) in ((base, 12, 19), (base + 2, 12, 17)):
+        c.hline(x1 + a, x1 + b, ly, NOTE_DK)
 
 
-def chair(c):
-    pass            # (the chair is drawn with the desk — tucked in behind it)
-
-
-DESK_DX = 34
+def pixlib_feet(c, x0, x1, base):
+    """The desk's feet, for the pipeline's check that nothing on the floor stands in anything else."""
+    import furn as F
+    F._register_feet('desk', [(x0 + 1, x0 + 15), (x1 - 15, x1 - 1)], base)
 
 
 def rug(c):
@@ -283,63 +181,19 @@ def _rug(c):
     F.floor_stain(c, m(180), 114, 16, 3.5, hexc('3c1a17'), seed=35)            # a dark stain soaked into the rug
 
 
-def paper_pile(c):
-    # the newspapers kept in a wire magazine rack under the R window box (y > 66)
-    import furn as F
-    F.magazine_rack(c, 252, 274, 86, 101)
-
-
-def filing_cabinet(c):
-    x0, x1 = 274, 310
-    c.shadow(292, 100, 20, 2, 100)
-    # the filing cabinet
-    c.box(x0 + 2, 62, x1 - 2, 99, METAL, METAL_DK)
-    for (d0, d1) in ((64, 75), (77, 88), (90, 97)):
-        c.box(x0 + 4, d0, x1 - 4, d1, METAL, METAL_DK)
-        c.hline(x0 + 5, x1 - 5, d0 + 1, METAL_LT)
-        c.rect(290, d0 + 3, 294, d0 + 4, METAL_LT)
-        c.rect(286, d0 + 6, 290, d0 + 8, NOTE)                                 # card labels
-    c.poly([(x0 + 4, 77), (x1 - 4, 77), (x1 - 2, 82), (x0 + 2, 82)], METAL_DK)  # a drawer yanked open
-    c.rect(x0 + 6, 74, x1 - 6, 77, NOTE)
-
-
-def right_shelf(c):
-    # two wall shelves above the filing cabinet, on brackets (node: the shelves)
-    x0, x1 = 274, 310
-    for sy in (24, 44):
-        c.rect(x0, sy, x1, sy + 1, WOOD_LT)
-        c.hline(x0, x1, sy + 2, WOOD_OUT)
-        c.line(x0 + 3, sy + 3, x0 + 6, sy + 6, WOOD_DK)
-        c.line(x1 - 3, sy + 3, x1 - 6, sy + 6, WOOD_DK)
-    x = x0 + 2
-    for w_, h_, col in ((3, 12, BOOKS[4]), (3, 11, BOOKS[6]), (4, 13, BOOKS[2]), (3, 12, BOOKS[8])):
-        c.rect(x, 24 - h_, x + w_ - 1, 23, col)
-        x += w_
-    c.box(x0 + 20, 14, x1 - 2, 23, hexc('9a8a66'), hexc('4d4230'))           # a box of tapes
-    c.rect(x0 + 2, 36, x0 + 16, 43, hexc('3e3a36'))                           # an old radio
-    c.rect(x0 + 4, 38, x0 + 9, 41, METAL_LT)
-    c.put(x0 + 13, 39, BRASS)
-    c.rect(x0 + 22, 34, x0 + 28, 43, BOOKS[5])
-    c.rect(x0 + 29, 36, x0 + 33, 43, BOOKS[1])
-
-
-def book_pile(c):
-    """Books pulled off the shelves, stacked on a low cabinet beside the radiator (balcony strip,
-    node) — on furniture, never loose on the floor."""
-    import furn as F
-    F.side_cabinet(c, 46, 76, 84, 101, F.WOOD)
-    F.book_stack(c, 48, 84, [24, 22, 20, 18], [BOOKS[1], BOOKS[0], BOOKS[3], BOOKS[6]])
-    c.poly([(66, 72), (74, 70), (75, 73), (67, 75)], BOOKS[5])              # one left open on top
-    c.line(70, 71, 71, 74, NOTE_DK)
-
-
 def strip(c):
-    # (240 px module, docs/MODULE_WIDTH.md: the balcony strip is module x 4..96 = design x 44..136 now, so its pieces stand 40 px right of where they were drawn)
+    """The balcony strip (design x 44..136): two archive boxes, the top one's lid off; the radiator under the window; a pile of books on a low cabinet. (240 px module: docs/MODULE_WIDTH.md)"""
     from pixlib import setback
+    import pixlib
     import furn as F
-    setback(c, lambda l: F.moved(l, file_boxes, 32, 0), depth=3, top=66, x_range=(44, 76))
-    setback(c, lambda l: F.moved(l, radiator, 40, 0), depth=2, top=74, x_range=(94, 130))              # stands off the wall on its brackets
-    setback(c, lambda l: F.moved(l, book_pile, 40, 0), depth=3, top=84, x_range=(86, 116))   # on a low cabinet against the radiator
+    import furn_embed as FE
+    import props3d as PR
+    PR.file_box(c, 46, 69, 87, 104)
+    PR.file_box(c, 48, 66, 74, 84, lid=False, col=hexc('bda678'))
+    FE.lay(c, 'radiator', 'iron', 75, 105)
+    sh = setback(c, lambda l: F.side_cabinet(l, 115, 135, 86, 101, F.WOOD), depth=3, top=86, x_range=(115, 135), plain_side=True)
+    tf = pixlib.TopFace(86, sh, rake=pixlib.TOP_RAKE)
+    PR.book_stack(c, 116, tf.row(0.35) + 1, [17, 15, 15, 12], [BOOKS[1], BOOKS[0], BOOKS[3], BOOKS[6]])
 
 
 def build(c=None):
@@ -348,13 +202,15 @@ def build(c=None):
     decay(c)
     floor(c)
     rug(c)
-    # WITH DEPTH (owner round 14): the bookcase, the filing cabinet (the strip's pieces in strip())
-    from pixlib import setback
+    # the furniture library's own mahogany bookcase, a globe on its top, two wall shelves (round 59: one drawing per thing; the filing cabinet went with the 80 px)
     import furn as F
-    setback(c, lambda l: F.moved(l, bookcase, 38, 0), depth=4, top=12, x_range=(138, 180), rake=1.0)   # right of the balcony strip (design x 44..136)
+    import furn_embed as FE
+    FE.lay(c, 'bookcase_tall', 'mahogany', 139, 105)
+    FE.lay(c, 'globe', 'old', 151, 29, floor=False)
     F.moved(c, board, 20, 0)
-    F.moved(c, right_shelf, -38, 0)                                                                    # (the filing cabinet went: the 240 px wall has no room for it)
-    F.moved(c, desk, DESK_DX, 0)
+    FE.lay(c, 'wall_shelf', 'a', 240, 11, floor=False)
+    FE.lay(c, 'wall_shelf', 'b', 240, 34, floor=False)                       # (clear of the dado rail)
+    desk(c)
     return c
 
 
@@ -365,8 +221,8 @@ def bare(c):
 
 ANCHORS = [('anchor_centre_bookcaseupper', 152, 42, 'bp'), ('anchor_centre_bookcaselower', 158, 70, 'bp'),
            ('anchor_centre_desk', 210, 88, ''), ('anchor_study_desk_drawer', 230, 105, ''),
-           ('anchor_right_shelf', 262, 40, 'bp'),
-           ('anchor_study_file_boxes', 60, 88, 'bp s'), ('anchor_study_book_pile', 100, 94, 'bp s')]
+           ('anchor_right_shelf', 262, 45, 'bp'),
+           ('anchor_study_file_boxes', 60, 88, 'bp s'), ('anchor_study_book_pile', 125, 93, 'bp s')]
 
 
 if __name__ == '__main__':

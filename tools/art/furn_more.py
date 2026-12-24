@@ -2,15 +2,13 @@
 love"). Same method as furn_props.py (propkit: tones, a light from the upper left, a selective outline, a contact shadow)."""
 import math
 import os
-import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import furn as F
-import furnlib as FL
 import propkit as K
 from furnlib import piece
-from pixlib import hexc, shade, mix
+import pixlib
+from pixlib import hexc, shade
 
 BRASS = hexc('b09456')
 BRASS_LT = hexc('e0c878')
@@ -75,21 +73,16 @@ def nightstand_wood(c, ox, oy, p):
     c.hline(x0 + 5, x0 + 12, top + 15, shade(p['book'], 1.3))
     c.hline(x0 + 5, x0 + 12, top + 16, shade(p['book'], 0.7))
     c.rect(x0 + 13, top + 16, x0 + 14, base - 5, hexc('b8a888'))                                    # a bundle of letters stood on end
-    t = p['open']
-    dy = int(round(5 * t))
-    if dy:
-        c.rect(x0 + 3, top + 4, x1 - 3, top + 4 + dy, hexc('1c1410'))                              # the dark gap the drawer came out of
-    # the drawer: a raised panel with a lit top edge and a brass pull
-    c.rect(x0 + 2, top + 4 + dy, x1 - 2, top + 11 + dy, WO)
-    c.rect(x0 + 3, top + 5 + dy, x1 - 3, top + 10 + dy, shade(W_, 1.06))
-    c.hline(x0 + 3, x1 - 3, top + 5 + dy, WL)
-    c.hline(x0 + 3, x1 - 3, top + 10 + dy, WD)
-    c.vline(x0 + 3, top + 5 + dy, top + 10 + dy, shade(WL, 0.9))
-    c.rect(x0 + 9, top + 7 + dy, x0 + 13, top + 8 + dy, BRASS)
-    c.put(x0 + 9, top + 7 + dy, BRASS_LT)
-    c.put(x0 + 13, top + 8 + dy, BRASS_DK)
-    if dy:
-        c.hline(x0 + 2, x1 - 2, top + 3 + dy, shade(WL, 1.2))
+    # the drawer: a raised panel with a lit top edge and a brass pull (it opens: tools/art/openables.py)
+    pixlib.front(x0 + 2, top + 4, x1 - 2, top + 11, kind='drawer', depth=9, holds='odds')
+    c.rect(x0 + 2, top + 4, x1 - 2, top + 11, WO)
+    c.rect(x0 + 3, top + 5, x1 - 3, top + 10, shade(W_, 1.06))
+    c.hline(x0 + 3, x1 - 3, top + 5, WL)
+    c.hline(x0 + 3, x1 - 3, top + 10, WD)
+    c.vline(x0 + 3, top + 5, top + 10, shade(WL, 0.9))
+    c.rect(x0 + 9, top + 7, x0 + 13, top + 8, BRASS)
+    c.put(x0 + 9, top + 7, BRASS_LT)
+    c.put(x0 + 13, top + 8, BRASS_DK)
     for fx in (x0, x1 - 2):                                                                        # turned feet
         c.rect(fx, base - 2, fx + 2, base, WD)
         c.vline(fx, base - 2, base, WL)

@@ -50,7 +50,7 @@ metadata/back_plane = true
 metadata/balcony_strip = true
 
 [node name="anchor_dining_grandfather_clock" type="Marker2D" parent="."]
-position = Vector2(107, 75)
+position = Vector2(107, 70)
 metadata/back_plane = true
 
 [node name="anchor_table_left" type="Marker2D" parent="."]
@@ -60,7 +60,7 @@ position = Vector2(139, 95)
 position = Vector2(192, 101)
 
 [node name="anchor_dining_candelabra" type="Marker2D" parent="."]
-position = Vector2(163, 84)
+position = Vector2(157, 86)
 
 [node name="anchor_right_upperdrawers" type="Marker2D" parent="."]
 position = Vector2(220, 86)
@@ -75,28 +75,28 @@ metadata/kind = "flush"
 [node name="Anims" type="Node2D" parent="."]
 
 [node name="anim_0" type="Node2D" parent="Anims"]
-position = Vector2(107, 59)
+position = Vector2(110, 60)
 script = ExtResource("4_anim")
 metadata/kind = "pendulum"
-metadata/fall = 26
+metadata/fall = 25
 metadata/color = "d8b860"
-metadata/w = 3
+metadata/w = 4
 metadata/h = 1
 
 [node name="anim_1" type="Node2D" parent="Anims"]
-position = Vector2(191, 101)
+position = Vector2(192, 89)
 script = ExtResource("4_anim")
 metadata/kind = "drip"
 metadata/fall = 15
-metadata/color = "7a1c26"
+metadata/color = "4a2c16"
 metadata/w = 1
 metadata/h = 1
 
 [node name="anim_2" type="Node2D" parent="Anims"]
-position = Vector2(192, 85)
+position = Vector2(188, 104)
 script = ExtResource("4_anim")
 metadata/kind = "drip"
-metadata/fall = 18
-metadata/color = "4a2c16"
+metadata/fall = 14
+metadata/color = "7a1f2c"
 metadata/w = 1
 metadata/h = 1

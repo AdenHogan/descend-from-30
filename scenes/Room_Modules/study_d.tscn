@@ -50,11 +50,11 @@ metadata/back_plane = true
 metadata/balcony_strip = true
 
 [node name="anchor_study_radio" type="Marker2D" parent="."]
-position = Vector2(124, 66)
+position = Vector2(124, 64)
 metadata/back_plane = true
 
 [node name="anchor_centre_desk" type="Marker2D" parent="."]
-position = Vector2(120, 91)
+position = Vector2(120, 86)
 metadata/back_plane = true
 
 [node name="anchor_study_log_table" type="Marker2D" parent="."]
@@ -76,10 +76,10 @@ metadata/kind = "bulb"
 [node name="Anims" type="Node2D" parent="."]
 
 [node name="anim_0" type="Node2D" parent="Anims"]
-position = Vector2(134, 63)
+position = Vector2(123, 74)
 script = ExtResource("4_anim")
 metadata/kind = "blink"
 metadata/fall = 0
 metadata/color = "e8452e"
-metadata/w = 2
+metadata/w = 1
 metadata/h = 1

@@ -26,11 +26,11 @@ texture = ExtResource("1_art")
 centered = false
 
 [node name="anchor_left_bookshelf_upper" type="Marker2D" parent="."]
-position = Vector2(16, 62)
+position = Vector2(16, 58)
 metadata/back_plane = true
 
 [node name="anchor_left_bookshelf_lower" type="Marker2D" parent="."]
-position = Vector2(29, 90)
+position = Vector2(29, 86)
 metadata/back_plane = true
 
 [node name="anchor_centre_sofaleft" type="Marker2D" parent="."]
@@ -54,10 +54,10 @@ metadata/kind = "pendant"
 [node name="Anims" type="Node2D" parent="."]
 
 [node name="anim_0" type="Node2D" parent="Anims"]
-position = Vector2(161, 99)
+position = Vector2(160, 95)
 script = ExtResource("4_anim")
 metadata/kind = "smoke"
 metadata/fall = 0
 metadata/color = "c8c8c8"
 metadata/w = 3
-metadata/h = 14
+metadata/h = 15

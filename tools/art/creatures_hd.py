@@ -49,7 +49,12 @@ def grade(im, kind):
             px[x, y] = tuple(int(v) for v in col) + (a,)
 
 
-def rim(im, kind):
+FEET = {'standard': 18}                             # drawn px above the floor row within which a kind's edges get no light from UNDER them (its bare feet: dashes of it under every toe)
+
+
+def rim(im, kind, under=True):
+    """The cold light along its edge and the wet points on it. under=False: only the edges that face the side and
+    up, and none on a thin part (a thing lying on a floor has no light under it: the line ran along its belly in dashes, and lay over its toes)."""
     kind = KIND_OF.get(kind, kind)
     px = im.load()
     W, H = im.size
@@ -66,7 +71,7 @@ def rim(im, kind):
             if not opaque(x, y) or is_edge(x, y):
                 continue
             # an inner pixel that touches the lower-right edge: the rim light
-            if (is_edge(x + 1, y) or is_edge(x, y + 1)) and _lum(src[x, y][:3]) > 0.22 and not (is_edge(x - 1, y) or is_edge(x, y - 1)):
+            if ((is_edge(x + 1, y) or is_edge(x, y + 1)) if under and y < H - FEET.get(kind, 0) else (is_edge(x + 1, y) and not opaque(x + 2, y - 1) and opaque(x - 5, y))) and _lum(src[x, y][:3]) > 0.22 and not (is_edge(x - 1, y) or is_edge(x, y - 1)):
                 px[x, y] = tuple(int(v) for v in P._mix(src[x, y][:3], rc, 0.52)) + (255,)
     # a hot wet SPECULAR on the upper-left of each big mass: the brightest-lit pixel of each coarse cell whose neighbours above and to the left are in shadow
     cell = 9

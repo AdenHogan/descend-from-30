@@ -54,84 +54,92 @@ def drips(c, rng, x, y, n_max, col=BLOOD):
 
 
 def smear(name, seed, w, h):
-    """A hand dragged along the wall: thick at the start, feathering out, runs off the bottom."""
+    """A bloody hand pressed to the wall and dragged along it: the print where it started, then the streak each finger and the heel of the palm left, thinning, breaking up and wandering as the hand
+    tired, a run or two from where it was wettest. (Round 59: it began in a plain block and ended in one line.)"""
+    import props3d
     c = canvas(w, h, seed)
     rng = random.Random(seed)
-    y = h // 3
-    thick = rng.randrange(4, 7)
-    wave = rng.uniform(0.05, 0.12)
-    for x in range(2, w - 2):
-        t = x / float(w)
-        cy = y + int(3 * math.sin(x * wave + seed)) + int(t * rng.choice((0, 0, 1)))
-        th = max(1, int(thick * (1.0 - 0.75 * t)))
-        for k in range(-th // 2, th - th // 2):
-            if rng.random() < 1.0 - t * 0.55:                      # dragging out, streaky
-                col = BLOOD_DK if k == -th // 2 else (BLOOD_LT if (x + k) % 5 == 0 else BLOOD)
-                c.put(x, cy + k, col)
-        if rng.random() < 0.08 * (1 - t):
-            drips(c, rng, x, cy + th // 2, 1)
-    for x in range(0, 6):                                          # the palm where it started
-        for yy in range(y - 4, y + 5):
-            if (x - 3) ** 2 / 9.0 + (yy - y) ** 2 / 20.0 <= 1.0:
-                c.put(x + 1, yy, BLOOD)
+    hy = 1
+    wave = rng.uniform(0.05, 0.10)
+    fingers = ((3, 0.62, 1), (4, 0.86, 1), (6, 1.0, 1), (8, 0.80, 2), (10, 0.52, 1))                # (row within the hand, how far it carried, how thick)
+    for (row, reach, thick) in fingers:
+        end = 9 + int((w - 12) * reach * rng.uniform(0.86, 1.0))
+        gap = 0
+        for x in range(7, end):
+            t = (x - 7) / float(max(1, end - 7))
+            y = hy + row + int(round(2.2 * math.sin(x * wave + seed) * t + 1.6 * t))
+            if gap:
+                gap -= 1
+                continue
+            if rng.random() < 0.05 + 0.30 * t * t:                                                  # the wall showing through
+                gap = rng.randrange(1, 3 + int(3 * t))
+                continue
+            wet = t < 0.42
+            for k in range(thick if t < 0.6 else 1):
+                c.put(x, y + k, (BLOOD if k == 0 else BLOOD_DK) if wet else (BLOOD_THIN if t > 0.70 or k else BLOOD))
+            if wet and rng.random() < 0.06:
+                c.put(x, y - 1, BLOOD_LT)
+    props3d.hand_print(c, 0, hy, BLOOD, thin=BLOOD_THIN, dark=BLOOD_DK, side=-1, seed=seed, drip=False)
+    for (x, y, n) in ((rng.randrange(3, 7), hy + 11, 3), (rng.randrange(12, 18), hy + 11, 4), (rng.randrange(20, 26), hy + 10, 2)):       # what ran
+        for k in range(min(n, h - 1 - y)):
+            c.put(x, y + k, BLOOD if k < n - 1 else BLOOD_DK)
     save(name, c)
 
 
 def slide(name, seed):
-    """Someone slid down the wall: a broad smear from shoulder height down to the skirting,
-    solid in the middle, streaked (finger-drag lines) and ragged at the edges."""
+    """Someone slid down the wall: hands' width at the shoulders, where it starts in splashes, broadening to the skirting; wiped thin down the middle, so the wall shows through it, and left thick along
+    both edges, where the cloth pushed it; streaked all the way down. (Round 59: it was one solid stripe.)"""
     w, h = 22, 56
     c = canvas(w, h, seed)
     rng = random.Random(seed)
-    streaks = [rng.randrange(-4, 5) for _ in range(3)]
+    grain = [rng.random() for _ in range(w)]
+    grain = [(grain[max(0, i - 1)] + 2 * grain[i] + grain[min(w - 1, i + 1)]) / 4.0 for i in range(w)]
+    starts = [rng.randrange(0, 9) for _ in range(w)]
+    dry = set()                                                                                  # where a streak ran out for a while: a few long gaps to a column, never a pattern
+    for x in range(w):
+        y = rng.randrange(0, 14)
+        while y < h:
+            n = rng.randrange(3, 13) if grain[x] < 0.45 else rng.randrange(1, 4)
+            dry |= {(x, yy) for yy in range(y, y + n)}
+            y += n + (rng.randrange(5, 16) if grain[x] < 0.45 else rng.randrange(18, 40))
     for y in range(h):
-        t = y / float(h)
-        half = 4 + int(4 * t)
-        cx = 11 + int(1.5 * math.sin(y * 0.15 + seed))
-        lo, hi = cx - half - rng.choice((0, 0, 1)), cx + half + rng.choice((0, 0, 1))
-        for x in range(lo, hi + 1):
-            col = BLOOD
-            if x in (lo, hi):
-                col = BLOOD_DK
-            elif any(x == cx + s_ for s_ in streaks):
-                col = BLOOD_LT                                     # lighter drag lines
-            if t < 0.15 and rng.random() < 0.4:
-                continue                                           # it starts thin, patchy
-            c.put(x, y, col)
-    for k in range(4):                                             # fingers at the top
-        x = 6 + k * 3
-        for y in range(0, rng.randrange(4, 8)):
-            c.put(x, y, BLOOD)
+        t = y / float(h - 1)
+        half = 5.4 + 3.4 * t
+        cx = 10.5 + 1.3 * math.sin(y * 0.11 + seed)
+        for x in range(w):
+            u = (x - cx) / half
+            if abs(u) > 1.0 or y < starts[x] * (0.5 + abs(u)):
+                continue
+            edge = max(0.0, (abs(u) - 0.55) / 0.45)
+            if (x, y) in dry and edge < 0.6:
+                continue
+            a = 96 + int(92 * grain[x]) + int(110 * edge) + int(20 * t)
+            col = BLOOD_DK if edge > 0.72 else BLOOD_LT if (grain[x] > 0.62 and edge < 0.2) else BLOOD
+            c.put(x, y, col[:3] + (min(240, a),))
+    for k in range(5):                                                                           # splashes round where the shoulders struck
+        x, y = 11 + rng.randrange(-9, 10), rng.randrange(0, 10)
+        c.put(x, y, BLOOD); c.put(x, y + 1, BLOOD_DK)
     save(name, c)
 
 
 def handprint(name, seed, dragged=False, pair=False):
+    """A bloody hand on the wall: the rooms' own print (props3d.hand_print, one drawing: as an oval with four sticks on it a hand read as a fork), pressed or dragged down, one or a pair."""
+    import props3d
     w, h = (26 if pair else 14), (24 if dragged else 16)
     c = canvas(w, h, seed)
     rng = random.Random(seed)
 
-    def hand(hx, hy, tilt):
-        for y in range(hy, hy + 6):
-            for x in range(hx - 3, hx + 4):
-                if ((x - hx) / 3.3) ** 2 + ((y - hy - 3) / 3.1) ** 2 <= 1.0:
-                    c.put(x, y, BLOOD if (x + y) % 6 else BLOOD_LT)
-        for i, (fx, ln) in enumerate(((-3, 4), (-1, 5), (1, 5), (3, 4))):
-            for k in range(ln):
-                c.put(hx + fx + (k * tilt) // 4, hy - 1 - k, BLOOD)
-            c.put(hx + fx + (ln * tilt) // 4, hy - 1 - ln, BLOOD_DK)
-        c.put(hx + 5, hy + 2, BLOOD)                               # the thumb
-        c.put(hx + 6, hy + 1, BLOOD)
-        c.put(hx + 6, hy, BLOOD_DK)
-        if dragged:                                                # pulled down the wall
-            for x in range(hx - 3, hx + 4):
-                for y in range(hy + 6, hy + 6 + rng.randrange(4, 12)):
-                    if rng.random() < 0.7:
-                        c.put(x, y, BLOOD_THIN if y > hy + 10 else BLOOD)
-        else:
-            drips(c, rng, hx + rng.randrange(-2, 3), hy + 6, 2)
-    hand(6, 6, rng.choice((-1, 0, 1)))
+    def hand(x, y, side, s):
+        props3d.hand_print(c, x, y, BLOOD, thin=BLOOD_THIN, dark=BLOOD_DK, side=side, drag=(12 if dragged else 0), seed=s, drip=False)
+        if not dragged:
+            n = h - (y + 12)
+            for k in range(n):                                     # one short run from the heel
+                c.put(x + (4 if side > 0 else 6), y + 12 + k, BLOOD if k < n - 1 else BLOOD_DK)
     if pair:
-        hand(19, 4 + rng.randrange(0, 3), rng.choice((-1, 0, 1)))
+        hand(1, rng.randrange(0, 2), -1, seed)                     # both hands of one person: the thumbs turned in
+        hand(14, 2, 1, seed + 1)
+    else:
+        hand(1, 0 if not dragged else 1, rng.choice((-1, 1)), seed)
     save(name, c)
 
 

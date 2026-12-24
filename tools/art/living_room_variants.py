@@ -9,13 +9,12 @@ Out:  assets/rooms/living_room_{b,c,d}.png (+ _floor.png), scenes/Room_Modules/l
       (wired: room.MODULE_VARIANTS), previews + node overlays in docs/art_reference/modules/.
 """
 import pixlib as PX
-import math
 import os
 import random
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from pixlib import persp, flat_piece
-from pixlib import Canvas, hexc, shade, mix, SEAM_Y, W, H, check_window_boxes, rrect, finish_module, setback
+from pixlib import Canvas, hexc, shade, SEAM_Y, W, H, rrect, finish_module, setback
 import living_room as lr
 
 ROOT = lr.ROOT
@@ -66,54 +65,14 @@ def carpet_floor(c, base, fleck_lt, fleck_dk):
     c.dither(0, 101, W - 1, 103, hexc('1f1d1c', 90), 0.5)
 
 
-def sofa_as(c, pal, dx=3, dy=-10):
-    """The owner-approved sofa shape in another fabric (monkeypatching variant A's palette)."""
-    keep = (lr.SOFA, lr.SOFA_DK, lr.SOFA_LT, lr.SOFA_OUT)
-    lr.SOFA, lr.SOFA_DK, lr.SOFA_LT, lr.SOFA_OUT = pal
-    lr.shifted(c, lr.sofa, dy, dx)
-    lr.SOFA, lr.SOFA_DK, lr.SOFA_LT, lr.SOFA_OUT = keep
-
-
-def lamp_shade(c, x, shade_col, shade_dk, pole, top=56, base=112, cone=False):
-    c.shadow(x, base + 1, 7, 2, 90)
-    if cone:
-        c.poly([(x - 3, top), (x + 3, top), (x + 8, top + 12), (x - 8, top + 12)], shade_col)
-        c.hline(x - 8, x + 8, top + 12, shade_dk)
-    else:
-        c.poly([(x - 4, top), (x + 4, top), (x + 8, top + 12), (x - 8, top + 12)], shade_col)
-        c.hline(x - 8, x + 8, top + 12, shade_dk)
-    c.vline(x, top + 13, base - 1, pole)
-    c.ellipse(x, base, 5, 1, pole)
-
-
-def frame(c, x0, y0, x1, y1, fr, fr_dk, fill):
-    """A picture frame (owner round 38: a real moulding — lit top and left, shaded below and right — not a flat box)."""
-    import wallart
-    r = wallart.frame(c, x0, y0, x1, y1, wallart.kind_for(fr), mat=None, thick=1, lip=False)
-    c.rect(r[0], r[1], r[2], r[3], fill)
-
-
 # --- B: MID-CENTURY ----------------------------------------------------------------------------
 
 def b_wall(c):
     TEAL = hexc('3f6663')
     plain_wall(c, TEAL, hexc('7a5537'), hexc('6b4a31'), hexc('466f6b'))
-    # a water stain spreading from the ceiling (a brown tide line, a couple of runs weeping down) —
-    # it used to be a 1px streak that read as a cord hanging behind the print
-    import math
-    tide, stain = hexc('4a5a44'), hexc('466a5a')
-    for y in range(4, 22):
-        for x in range(186, 232):
-            ang = math.atan2(y - 4, (x - 209) / 1.6)
-            r = ((x - 209) ** 2 / 2.6 + (y - 4) ** 2) ** 0.5
-            edge = 13 + 2.5 * math.sin(ang * 5 + 1.3) + 1.5 * math.sin(ang * 9)
-            if r < edge - 1:
-                c.put(x, y, stain if (x + y) % 3 else shade(stain, 0.96))
-            elif r < edge + 0.6:
-                c.put(x, y, tide)
-    for (rx, ln) in ((200, 9), (216, 5)):
-        for y in range(15, 15 + ln):
-            c.put(rx, y, tide if y < 15 + ln - 1 else stain)
+    # damp come through the ceiling (its first drawing was a streak that read as a cord hanging behind the print, its second read as a tree)
+    import furn as F
+    F.ceiling_damp(c, 182, 232, 13, hexc('38504a'), seed=57, top=5, rail=(20, 21))
 
 
 def b_decor(c):
@@ -168,10 +127,11 @@ def sofa_back(c, cx, base, pal, wear=False):
     for lx in (x0 + 1, x1 - 3):                                         # the front legs, peeking under the arms
         c.rect(lx, b - 1, lx + 1, b, lr.OUT)
     if wear:
-        c.line(cx + 10, b - 26, cx + 18, b - 21, SOFA_OUT)                # a split, stuffing showing
-        for (px_, py_) in ((cx + 12, b - 25), (cx + 14, b - 24), (cx + 16, b - 22), (cx + 13, b - 23)):
-            c.put(px_, py_, lr.STUFF)
-        c.ellipse(cx - 18, b - 16, 5, 3, shade(SOFA, 0.8))                  # a stain
+        import props3d
+        props3d.slash(c, cx + 9, b - 27, SOFA, stuff=lr.STUFF)                # a split, stuffing showing
+        for (dy, xa, xb) in ((-3, -2, 1), (-2, -4, 3), (-1, -5, 4), (0, -5, 5), (1, -4, 5), (2, -3, 2), (3, 0, 1)):                             # a stain soaked in: darker at its rim
+            for x_ in range(xa, xb + 1):
+                c.put(cx - 18 + x_, b - 16 + dy, shade(SOFA, 0.78 if x_ in (xa, xb) else 0.88))
 
 
 def b_furniture(c):
@@ -188,52 +148,37 @@ def b_furniture(c):
         c.dither(CX - 80, 111, CX + 80, 131, hexc('a47c33'), 0.25, 'random')
     # LEFT set-back: a teak shelving unit — records below, ornaments above (with depth: owner round
     # 14; 3px left of where it stood flat, so its side panel stays clear of window L)
-    def _shelving(c):
-        x0, x1, top = 12, 48, 44
-        c.shadow(30, 101, 21, 3, 90)
-        c.rect(x0 + 2, top + 2, x1 - 2, 99, hexc('3a2818'))                  # the unit's back board
-        for sx in (x0, x1 - 2):
-            c.rect(sx, top, sx + 2, 100, hexc('6b4a31'))
-        for sy in (top, 60, 76, 92):
-            c.rect(x0, sy, x1, sy + 1, hexc('8a6443'))
-            c.hline(x0, x1, sy, hexc('9e7550'))
-        for i, rx in enumerate(range(16, 45, 2)):                             # records, spines out
-            c.vline(rx, 80, 91, [hexc('1f1f22'), hexc('a8453a'), hexc('2f3a55'), hexc('d8c79a')][i % 4])
-        c.ellipse(22, 72, 3, 4, hexc('c8783b'))                                # a vase
-        c.rect(32, 68, 42, 75, hexc('3d5c63'))                                  # a boxed set
-        c.rect(18, 53, 30, 59, hexc('b58a3a'))                                  # books lying flat
-        c.rect(34, 55, 44, 59, hexc('a8453a'))
-    setback(c, lambda l: lr.shifted(l, _shelving, 0, 32), depth=4, top=44, x_range=(44, 80))
+    # (round 59: the furniture library's own unit — a vase, books, a trailing plant and a shelf of records; this one was coloured blocks)
+    import furn_embed as FE
+    import props3d as PR
+    FE.lay(c, 'shelving_open', 'teak', 45, 105)
     # the sideboard + the wooden TV on it (screen cracked), rabbit ears — tall enough that the
     # sideboard's top shows over the sofa (else the set reads as perched on the sofa's back)
     TEAK, TEAK_DK, TEAK_LT = hexc('7c5a3b'), hexc('3f2a1b'), hexc('9e7550')
 
     def _sideboard(c):
         _sideboard_tv(c, CX, TEAK, TEAK_DK, TEAK_LT)
-    setback(c, _sideboard, depth=6, top=72, x_range=(CX - 34, CX + 34))
+    sh = setback(c, _sideboard, depth=6, top=72, x_range=(CX - 34, CX + 34), plain_side=True)
+    tf = PX.TopFace(72, sh, rake=PX.TOP_RAKE)
+    # what stands on it is laid on once it has come forward (the lamp's foot was cut by the lean): the set, its screen cracked, and a lamp at the end
+    PX.swap(c, 'anchor_centre_sofaleft', lambda l, t: FE.lay(l, 'tv_crt', 'wood', CX - 13, tf.row(0.3), floor=False, live=False, state=t), frames=1)      # (searched, it goes off)
+    gx, gy = CX - 13, tf.row(0.3)
+    for (dx, dy) in ((6, -15), (7, -14), (8, -13), (9, -12), (10, -11), (11, -10), (12, -9), (13, -8), (10, -13), (11, -14), (9, -10), (8, -9)):                    # the crack
+        c.put(gx + dx, gy + dy, hexc('8fa09a'))
+    import furn as F
+    F.table_lamp(c, CX - 25, tf.row(0.3), 'mustard')
     # the kidney coffee table on the left
-    def _table(c):
-        c.shadow(214, 117, 26, 2, 100)
-        c.ellipse(214, 101, 24, 4, hexc('8a6443'))
-        c.ellipse(214, 100, 23, 3, hexc('9e7550'))
-        for lx in (196, 232):
-            c.line(lx, 104, lx - 2, 116, hexc('2a2a2c'))
-        c.rect(206, 95, 210, 99, hexc('d9cfb8'))
-        c.ellipse(222, 99, 4, 1, hexc('c8783b'))
-    lr.shifted(c, _table, 0, -114)
+    FE.lay(c, 'coffee_table', 'kidney', 73, 118)
+    PR.mug(c, 88, 100, 2.6, 6, hexc('d9cfb8'))
+    FE.lay(c, 'magazines', 'b', 97, 100, floor=False)
     # the rust sofa, its back to us, facing the set
     sofa_back(c, CX, 118, (hexc('a4532e'), hexc('843f22'), hexc('bd6a41'), hexc('4a2412')))
     # a big rubber plant in the corner, some leaves browning (clear of the side-wall column x 316)
-    def plant(c):
-        c.shadow(302, 113, 8, 2, 80)
-        c.poly([(296, 100), (308, 100), (306, 112), (298, 112)], hexc('d9cfb8'))
-        for i, (lx, ly) in enumerate(((294, 70), (300, 62), (307, 72), (292, 84), (309, 86), (301, 80))):
-            c.ellipse(lx, ly, 4, 6, hexc('4d6a3c') if i % 3 else hexc('7c6a38'))
-            c.line(302, 99, lx, ly + 5, hexc('3e5530'))
-    lr.shifted(c, plant, -10, -40)
+    FE.lay(c, 'plant_floor', 'rubber_slate', 249, 108)
 
 
 def _sideboard_tv(c, CX, TEAK, TEAK_DK, TEAK_LT):
+    # the low teak sideboard the set stands on (the set and the lamp are laid on its top: b_furniture)
     c.shadow(CX, 101, 36, 2, 90)
     c.box(CX - 34, 72, CX + 34, 97, TEAK, TEAK_DK)
     c.hline(CX - 33, CX + 33, 73, TEAK_LT)
@@ -242,131 +187,32 @@ def _sideboard_tv(c, CX, TEAK, TEAK_DK, TEAK_LT):
         c.vline(sx, 76, 95, TEAK_DK)
     for lx in (CX - 31, CX + 30):
         c.rect(lx, 98, lx + 1, 100, hexc('2a2a2c'))
-    T = -12
-    c.box(CX - 15, 60 + T, CX + 15, 83 + T, TEAK, TEAK_DK)
-    c.hline(CX - 14, CX + 14, 61 + T, TEAK_LT)
-    c.box(CX - 12, 63 + T, CX + 5, 80 + T, hexc('2c3431'), hexc('1a1f1d'))
-    c.rect(CX - 10, 65 + T, CX - 7, 66 + T, hexc('4b5a55'))
-    c.line(CX - 6, 66 + T, CX + 2, 76 + T, hexc('7d8b86'))
-    c.line(CX - 2, 67 + T, CX - 4, 74 + T, hexc('7d8b86'))
-    for gy in range(64 + T, 80 + T, 2):                                     # speaker grille
-        c.hline(CX + 8, CX + 12, gy, hexc('5b3e28'))
-    c.line(CX - 2, 60 + T, CX - 9, 50 + T, hexc('2a2a2c'))
-    c.line(CX + 2, 60 + T, CX + 8, 49 + T, hexc('2a2a2c'))
-    import furn as F
-    F.table_lamp(c, CX - 26, 71, 'mustard')                          # a lamp at the sideboard's end
 
 
 def c_wall(c):
     plain_wall(c, hexc('9b978a'), hexc('8a867a'), hexc('6f6c63'), hexc('a6a293'))
-    # damp: greenish-brown blooms creeping from the corners
-    for (sx, sy, rx, ry) in ((10, 14, 22, 16), (300, 80, 26, 14), (160, 6, 30, 7)):
-        c.ellipse(sx, sy, rx, ry, hexc('7c7a5e', 70))
-        c.ellipse(sx, sy, rx - 5, ry - 4, hexc('6d6b50', 60))
+    # damp: through the ceiling twice, and drawn up out of the floor
+    import furn as F
+    F.ceiling_damp(c, 30, 66, 13, hexc('6d6b50'), seed=53, top=5, rail=(20, 21))
+    F.ceiling_damp(c, 226, 270, 11, hexc('6d6b50'), seed=54, top=5, rail=(20, 21))
+    F.rising_damp(c, 228, 268, 14, hexc('6d6b50'), seed=55)
     # cracks
     for (pts) in (((120, 4), (124, 12), (122, 20), (127, 30)), ((230, 88), (236, 80), (234, 72))):
         for a, b in zip(pts, pts[1:]):
             c.line(a[0], a[1], b[0], b[1], hexc('5e5b52'))
-    # a fist-sized hole in the plaster
-    c.ellipse(212, 58, 4, 3, hexc('3b3530'))
-    c.ellipse(212, 58, 5, 4, hexc('b9b2a0', 90))
+    # a fist-sized hole in the plaster: the dark behind it with a lath crossing, a broken edge that catches the light below and lies in shade above, cracks running off it
+    HOLE = {'s': hexc('6f6a5e'), 'd': hexc('2b2622'), 'w': hexc('6a5238'), 'l': hexc('c6bfab'), 'c': hexc('77725f')}
+    for (dy, row) in enumerate(('c..........', '.c.sss.....', '..sdddsc...', '..sdddds.cc', '.sddwwwdl..', '.sdddddddl.', '..ldddddl..', '..clldlll..', '.c....l....', 'c..........')):
+        for (dx, k) in enumerate(row):
+            if k != '.':
+                c.put(207 + dx, 53 + dy, HOLE[k])
 
 
 # Owner round 14: the old posters (a black slab with a red block, a yellow shape) "don't really make
 # any sense" — now a gig poster you can read (LIVE, a guitarist in a spotlight) and a holiday poster
 # with its corner torn away. The guitar (it was "so squished and slim", squeezed under window R) now
 # stands upright on a floor stand at full size, right of the window box.
-def guitar_on_stand(c, cx, floor):
-    """An acoustic guitar upright on an A-frame floor stand against the wall (owner round 16: the old
-    one "looks half like a guitar half like a cello" — too narrow in the body, a stripe down the
-    middle, splayed legs like a spike). Guitar proportions: a WIDE lower bout, a clear waist, a round
-    upper bout, the sound hole just above the waist, a bridge low on the belly, a teardrop pickguard, a
-    sunburst from the middle of the lower bout, a long neck to a slotted headstock."""
-    OUT = hexc('2a1a10')
-    EDGE = hexc('4e2410')
-    MID = hexc('9c4e24')
-    CEN = hexc('dc9a44')
-    NECK = hexc('6a4424')
-    BOARD = hexc('2e2018')
-    STAND = hexc('2a2a2e')
-    STAND_LT = hexc('4a4a50')
-    bot = floor - 5                       # the body rests in the stand's cradle
-    H = 27                                # body height
-    top = bot - H
 
-    def half(y):                          # half-width of the body at row y
-        t = (bot - y) / float(H)          # 0 at the bottom, 1 at the neck joint
-        lower = 10.5 * math.sqrt(max(0.0, 1 - ((t - 0.30) / 0.34) ** 2)) if t < 0.64 else 0
-        upper = 8.0 * math.sqrt(max(0.0, 1 - ((t - 0.78) / 0.23) ** 2)) if t > 0.52 else 0
-        w = max(lower, upper)
-        if 0.54 < t < 0.64:
-            w = max(w, 6.6)               # the waist
-        return w
-    # the A-frame stand: two legs splayed forward/back seen side-on as a low 'A', the cradle arms
-    # the body sits in, and the neck yoke on its upright
-    c.shadow(cx, floor + 1, 13, 2, 110)
-    for s_ in (-1, 1):
-        c.line(cx + s_ * 4, bot - 1, cx + s_ * 11, floor, STAND)
-        c.put(cx + s_ * 11, floor, STAND_LT)
-    c.hline(cx - 9, cx + 9, bot - 1, STAND)
-    for s_ in (-1, 1):                    # the padded cradle arms
-        c.rect(cx + s_ * 9 - 1, bot - 3, cx + s_ * 9 + 1, bot - 1, hexc('3a3a40'))
-    up_top = top - 20
-    c.vline(cx + 1, up_top, bot - 1, STAND)
-    c.rect(cx - 2, up_top - 1, cx + 4, up_top, STAND)           # the yoke under the neck
-    # body: sunburst from the middle of the lower bout
-    ccx, ccy = cx, bot - 9
-    for y in range(top, bot + 1):
-        w = half(y)
-        if w <= 0:
-            continue
-        x0, x1 = int(round(cx - w)), int(round(cx + w))
-        for x in range(x0, x1 + 1):
-            d = (((x - ccx) / 11.0) ** 2 + ((y - ccy) / 14.0) ** 2) ** 0.5
-            col = CEN if d < 0.55 else MID if d < 0.9 else EDGE
-            c.put(x, y, col)
-        c.put(x0, y, OUT); c.put(x1, y, OUT)
-    c.hline(int(cx - half(bot - 1)) + 1, int(cx + half(bot - 1)) - 1, bot, OUT)
-    c.hline(int(cx - half(top + 1)) + 1, int(cx + half(top + 1)) - 1, top, OUT)
-    for y in range(top + 2, bot - 1):                          # a lit rim on the left edge
-        c.put(int(round(cx - half(y))) + 1, y, mix(MID, CEN, 0.5) if half(y) > 0 else CEN)
-    # pickguard (a dark teardrop below-right of the hole), sound hole + rosette, bridge + pins
-    hy = top + 11
-    c.ellipse(cx + 4, hy + 4, 3, 4, hexc('24140c'))
-    for y in range(hy - 4, hy + 5):
-        for x in range(cx - 4, cx + 5):
-            r = ((x - cx) ** 2 + (y - hy) ** 2) ** 0.5
-            if r <= 2.6:
-                c.put(x, y, hexc('120a06'))
-            elif r <= 3.6:
-                c.put(x, y, hexc('e8d2a0') if (x + y) % 2 else hexc('3a2414'))
-    c.rect(cx - 5, bot - 7, cx + 5, bot - 6, OUT)
-    c.hline(cx - 3, cx + 3, bot - 8, hexc('e8e0cc'))           # saddle
-    for k in range(-2, 3):
-        c.put(cx + k * 2, bot - 6, hexc('e8e0cc'))            # bridge pins
-    # neck + fretboard down to the hole
-    ntop = top - 22
-    c.rect(cx - 1, ntop, cx + 1, hy - 4, BOARD)
-    c.vline(cx - 2, ntop, top, NECK); c.vline(cx + 2, ntop, top, NECK)
-    for fy in range(ntop + 2, top, 3):
-        c.hline(cx - 1, cx + 1, fy, hexc('8a8a86'))            # frets
-    for fy in (ntop + 9, ntop + 14, ntop + 19):
-        c.put(cx, fy + 1, hexc('e8e0cc'))                        # position dots
-    c.hline(cx - 2, cx + 2, top, hexc('d8c8a0'))               # the heel / binding
-    # slotted headstock, three tuners a side
-    c.rect(cx - 3, ntop - 8, cx + 3, ntop - 1, NECK)
-    c.rect(cx - 1, ntop - 7, cx - 1, ntop - 2, hexc('1e140c')); c.rect(cx + 1, ntop - 7, cx + 1, ntop - 2, hexc('1e140c'))
-    for k in range(3):
-        c.put(cx - 4, ntop - 7 + 2 * k, hexc('c8c4b8')); c.put(cx + 4, ntop - 7 + 2 * k, hexc('c8c4b8'))
-    c.hline(cx - 3, cx + 3, ntop - 9, OUT)
-    c.hline(cx - 2, cx + 2, ntop, hexc('e8e0cc'))              # the nut
-    # strings: two faint lines down the board and over the hole to the saddle
-    for sx in (cx - 1, cx + 1):
-        for y in range(ntop + 1, bot - 8):
-            if not (hy - 3 <= y <= hy + 3):
-                c.put(sx, y, mix(hexc('e8e0cc'), BOARD if y < top else CEN, 0.45))
-    for (dx, dy) in ((-4, -7), (-6, -5), (-7, -2), (-7, 1), (-6, 3)):   # one snapped, curling
-        c.put(cx + dx, ntop + dy, hexc('d9d0bc'))
 
 def gig_poster(c, x0, y0, x1, y1):
     """A music poster (owner round 38: pictures, not title words): a magenta sunburst, a vinyl record with the
@@ -397,39 +243,20 @@ def c_floor(c):
 
 def c_furniture(c):
     # LEFT set-back: milk crates stacked as shelving (with depth; 3px left of where they stood flat)
-    def _crates(c):
-        crates = [(12, 76, hexc('a8453a')), (31, 76, hexc('2f4f7a')), (12, 57, hexc('c9a03a')), (31, 57, hexc('a8453a'))]
-        c.shadow(30, 101, 21, 3, 90)
-        for (cx0, cy0, col) in crates:
-            c.box(cx0, cy0, cx0 + 17, cy0 + 18 if cy0 == 57 else cy0 + 24, col, shade(col, 0.6))
-            c.rect(cx0 + 2, cy0 + 2, cx0 + 15, (cy0 + 16 if cy0 == 57 else cy0 + 22), shade(col, 0.45))
-            for gx in range(cx0 + 4, cx0 + 15, 4):
-                c.vline(gx, cy0 + 2, cy0 + 5, col)
-        for i, bx in enumerate(range(15, 44, 3)):
-            if 29 <= bx <= 32:
-                continue
-            col = lr.BOOKS[i % len(lr.BOOKS)]
-            c.rect(bx, 88, bx + 1, 98, col)
-        c.rect(15, 66, 26, 73, hexc('1f1f22'))                                 # records
-    setback(c, lambda l: lr.shifted(l, _crates, 0, 32), depth=4, top=57, x_range=(44, 80))      # (the module is 240 wide: docs/MODULE_WIDTH.md)
+    # (round 59: the furniture library's own crates, with real books in them)
+    import furn_embed as FE
+    import props3d as PR
+    FE.lay(c, 'crate_cubes', 'primary', 45, 105)
     # WATCHING THE TELLY FROM BEHIND (owner round 13b): the CRT on two crates centred against the
     # back wall, the slumped grey sofa facing it with its back to us; the pallet table on the left,
     # a guitar against the wall and a beanbag on the right — evenly spaced.
     CX = 172
 
-    def _pallet(c):
-        # a pallet table: pizza box, cans
-        c.shadow(214, 117, 26, 2, 100)
-        for py in (104, 110):
-            c.rect(190, py, 238, py + 2, hexc('a58a5d'))
-            c.hline(190, 238, py, hexc('b99c6b'))
-        for lx in (191, 213, 236):
-            c.rect(lx, 104, lx + 1, 116, hexc('8a7048'))
-        c.box(196, 99, 214, 103, hexc('c9b58a'), hexc('8a7a55'))                # pizza box
-        for cx_ in (220, 225, 229):
-            c.rect(cx_, 98, cx_ + 2, 103, hexc('9aa3a8'))
-            c.hline(cx_, cx_ + 2, 98, hexc('c9d0d4'))
-    lr.shifted(c, _pallet, 0, -108)
+    # a pallet table: pizza boxes, drinks cans (one on its side)
+    FE.lay(c, 'coffee_table', 'pallet', 78, 118)
+    FE.lay(c, 'pizza_boxes', 'a', 82, 101, floor=False)
+    PR.drink_can(c, 110, 101, hexc('a8453a'))
+    PR.drink_can(c, 115, 102, hexc('4a7a9a'))
     # THE TV ON THE WALL (owner round 22): a wide flat screen on a bracket over a low crate that holds
     # the console; its cable hangs down behind. The screen's live detail ('tv', scripts/module_anim.gd):
     # snow, now and then a flash, a big crack with a dead patch and colour bleeding from it, and every so
@@ -438,6 +265,7 @@ def c_furniture(c):
     TW, TH = 52, 28
     sx0, sy0 = wall_tv(c, CX - TW // 2 - 2, 34, TW, TH)
     PX.anim(sx0, sy0, 'tv', color='c8d4d0', w=TW, h=TH)
+    PX.opens('anchor_centre_sofaleft', sx0, sy0, sx0 + TW - 1, sy0 + TH - 1)
     for y in range(sy0 + TH + 3, 87):                                       # its cable, down to the crate
         c.put(CX + 12 + (1 if (y // 6) % 2 else 0), y, hexc('141416'))
 
@@ -513,9 +341,9 @@ def d_furniture(c):
     with flat_piece(c):                                   # it lies flat: the dead may lie on it (nest.py)
         c.poly([(100, top), (266, top), (277, bot), (89, bot)], hexc('b58f4a'))                      # (the module is 240 wide: docs/MODULE_WIDTH.md — the group sits further in)
         c.poly([(104, top + 2), (262, top + 2), (272, bot - 2), (94, bot - 2)], hexc('3f5a45'))
-        for cx_ in (132, 184, 236):
-            c.ellipse(cx_, 118, 12, 4, hexc('5a7a5e'))
-            c.ellipse(cx_, 118, 5, 2, hexc('a0505a'))
+        import props3d as PR
+        for cx_ in (126, 184, 242):                                                                          # woven medallions (they were two ellipses each)
+            PR.rug_medallion(c, cx_, 121, hexc('c2a45e'), hexc('a0505a'), hexc('5a7a5e'))
         for x in range(90, 277, 2):
             c.vline(x, bot + 1, bot + 2, hexc('d9cfb8'))
     # LEFT: an upright piano against the wall — a real one, not a box (owner round 18): its keyboard
@@ -590,101 +418,25 @@ def piano3d(c, wx0=24.0, wx1=64.0):
         c.vline(a_[0] - 1, a_[1], b_[1] - 2, MAH_LT)
         t0, t1 = P(lx - 1.5, 98, 11.5), P(lx + 1.5, 100, 11.5)
         c.rect(t0[0], t0[1], t1[0], t1[1], MAH_DK)
-    # on the lid: photo frames and a metronome
-    for (x0_, x1_, y0_, pic) in ((wx0 + 3, wx0 + 9, 61, hexc('8c8272')), (wx0 + 12, wx0 + 19, 59, hexc('7c6a5a'))):
-        a_, b_ = P(x0_, y0_, 3), P(x1_, 67, 3)
-        c.box(a_[0], a_[1], b_[0], b_[1], hexc('b58f4a'), hexc('7a5a2a'))
-        c.rect(a_[0] + 2, a_[1] + 2, b_[0] - 2, b_[1] - 2, pic)
-    mt = P(wx0 + 24, 67, 4)
-    c.poly([(mt[0] - 3, mt[1]), (mt[0] + 3, mt[1]), (mt[0], mt[1] - 9)], hexc('5a352b'))
-    c.line(mt[0], mt[1] - 1, mt[0] + 1, mt[1] - 7, BRASS)
+    # on the lid: two photographs and a metronome, stood on it (the library's own frames)
+    import furn_embed as FE
+    import props3d as PR
+    FE.lay(c, 'photo_small', 'brass_warm', P(wx0 + 2, 67, 4)[0], P(wx0, 67, 4)[1], floor=False)
+    FE.lay(c, 'photo_small', 'wood_sky', P(wx0 + 14, 67, 4)[0], P(wx0, 67, 3)[1], floor=False)
+    PR.metronome(c, P(wx0 + 31, 67, 4)[0], P(wx0, 67, 4)[1])
 
 
 def _d_rest(c):
-    # the chintz sofa: cream with a REGULAR rose print (a scatter of random dots read as spatter —
-    # owner round 14), small roses with a leaf on a half-drop grid, only on the upholstery
-    sofa_as(c, (hexc('c8b89a'), hexc('a99a7c'), hexc('d9cbb0'), hexc('5e5040')), dx=96)
-    cream = ((0xc8, 0xb8, 0x9a), (0xd9, 0xcb, 0xb0), (0xa9, 0x9a, 0x7c))
-    for y in range(80, 112, 6):
-        off = 4 if (y // 6) % 2 else 0
-        for x in range(182 + off, 270, 8):
-            if all(c.px[x + dx, y + dy][:3] in cream for dx in (-1, 0, 1, 2) for dy in (0, 1)):
-                c.put(x, y, hexc('a0505a'))
-                c.put(x + 1, y, hexc('b8686e'))
-                c.put(x, y + 1, hexc('8a4048'))
-                c.put(x + 2, y + 1, hexc('6f7d58'))
-    def _tea(c):
-        # a small mahogany tea table on a lace doily: a china teapot, a cup on its saucer
-        c.shadow(214, 117, 18, 2, 100)
-        c.ellipse(214, 101, 16, 4, hexc('3a2019'))
-        c.ellipse(214, 100, 15, 3, hexc('5a352b'))
-        c.ellipse(214, 99, 10, 2, hexc('e6ddc8'))
-        for x in range(205, 224, 2):
-            c.put(x, 101, hexc('e6ddc8'))                                # the doily's scalloped edge
-        for lx in (203, 225):
-            c.rect(lx, 104, lx + 1, 116, hexc('2a1712'))
-            c.put(lx - 1, 116, hexc('2a1712'))
-        POT, POT_DK, POT_LT = hexc('ece6d6'), hexc('b8b0a0'), hexc('ffffff')
-        c.ellipse(209, 95, 4, 3, POT)                                     # the pot's body
-        c.hline(206, 212, 97, POT_DK)
-        c.put(208, 93, POT_LT)
-        c.rect(208, 91, 210, 92, POT)                                     # lid + knob
-        c.put(209, 90, hexc('5a7a9a'))
-        c.line(213, 95, 216, 93, POT)                                     # spout
-        c.put(204, 94, POT_DK); c.put(204, 95, POT_DK); c.put(205, 96, POT_DK)   # handle
-        c.hline(206, 212, 95, hexc('5a7a9a'))                             # a blue band
-        c.ellipse(220, 98, 3, 1, POT)                                     # saucer
-        c.rect(219, 95, 222, 97, POT)                                     # cup
-        c.put(223, 96, POT_DK)
-        c.hline(219, 222, 95, POT_LT)
-    lr.shifted(c, _tea, 0, -54)
+    # the chintz sofa (cream with a regular rose print) and the small mahogany tea table: the furniture library's own pieces (round 59)
+    import furn_embed as FE
+    import props3d as PR
+    FE.lay(c, 'sofa', 'floral', 184, 116)
+    FE.lay(c, 'coffee_table', 'tea', 135, 118)
+    PR.doily(c, 160, 99, 10, 2)                                          # a lace mat under a china teapot and a cup
+    PX.swap(c, 'anchor_living_tea_table', lambda l, t: PR.teapot(l, 150, 100, hexc('ece6d6'), band=hexc('5a7a9a'), lid_off=t > 0), frames=1)
+    PR.cup_saucer(c, 169, 101, hexc('ece6d6'), band=hexc('5a7a9a'))
     import furn as F
     F.pendant(c, 172, 22, 'cream', dome=True)
-
-
-def _china_cabinet(c):
-    # RIGHT set-back: a glass-front china cabinet (round 18: it read as a box with a picture on it) —
-    # a cornice, two glazed doors with glazing bars and the china on shelves behind them, a drawer
-    # with brass knobs, a plinth on bun feet
-    MAH, MAH_LT, MAH_DK, OUT = hexc('4a2a20'), hexc('6e4030'), hexc('2e1812'), hexc('1a0c08')
-    GLASS_, BRASS = hexc('9fb3b0'), hexc('c9a24a')
-    x0, x1, top = 262, 298, 67
-    c.shadow(280, 101, 20, 2, 90)
-    c.box(x0, top + 2, x1, 95, MAH, OUT)                                     # the carcass
-    c.rect(x0 - 2, top - 1, x1 + 2, top + 2, MAH_LT)                          # the cornice
-    c.hline(x0 - 2, x1 + 2, top - 1, shade(MAH_LT, 1.2))
-    c.hline(x0 - 1, x1 + 1, top + 2, MAH_DK)
-    c.rect(x0 - 1, 93, x1 + 1, 96, MAH_LT)                                    # the plinth
-    c.hline(x0 - 1, x1 + 1, 93, shade(MAH_LT, 1.15))
-    for fx in (x0 + 1, x1 - 4):                                               # bun feet
-        c.rect(fx, 97, fx + 3, 99, MAH_DK)
-        c.hline(fx, fx + 3, 97, MAH)
-    mid = (x0 + x1) // 2
-    g0, g1 = top + 4, top + 19                                                # the glazed doors
-    c.rect(x0 + 2, g0, x1 - 2, g1, MAH_DK)
-    c.rect(x0 + 3, g0 + 1, x1 - 3, g1 - 1, hexc('35403e'))                    # the dim inside
-    for sy in (g0 + 7, g1 - 1):                                               # shelves, china on them
-        c.hline(x0 + 3, x1 - 3, sy, MAH_LT)
-        for px_ in range(x0 + 6, x1 - 4, 6):
-            c.ellipse(px_, sy - 3, 2.2, 3, hexc('e6ddc8'))                    # plates on stands
-            c.ellipse(px_, sy - 3, 1, 1.5, hexc('7ea0b8'))
-    for cx_ in (x0 + 7, x0 + 13, x1 - 12):                                    # cups hanging under the top
-        c.rect(cx_, g0 + 1, cx_ + 2, g0 + 3, hexc('e6ddc8'))
-    for y in range(g0 + 1, g1):                                               # the glass over it all
-        for x in range(x0 + 3, x1 - 2):
-            c.put(x, y, GLASS_[:3] + (70,))
-    c.vline(mid, g0, g1, MAH)                                                 # the two doors' stiles
-    c.vline(mid + 1, g0, g1, MAH_DK)
-    for gx in ((x0 + mid) // 2, (mid + x1) // 2):                             # glazing bars
-        c.vline(gx, g0 + 1, g1 - 1, MAH)
-    c.hline(x0 + 3, x1 - 3, (g0 + g1) // 2, MAH)
-    c.line(x0 + 5, g0 + 2, x0 + 11, g1 - 3, hexc('d6e2e0'))                    # a crack in the glass
-    d0 = g1 + 2                                                               # the drawer
-    c.box(x0 + 2, d0, x1 - 2, d0 + 4, MAH, MAH_DK)
-    c.hline(x0 + 3, x1 - 3, d0 + 1, MAH_LT)
-    c.put(x0 + 9, d0 + 2, BRASS); c.put(x1 - 9, d0 + 2, BRASS)
-    import furn as F
-    F.table_lamp(c, 290, top - 2, 'rose', base=hexc('b58f4a'))              # a lamp on the cabinet
 
 
 # --- E: HUNTING LODGE --------------------------------------------------------------------------
@@ -698,8 +450,8 @@ def e_wall(c):
         c.vline(x + 1, 60, 93, hexc('7a5638'))
     c.rect(0, 58, W - 1, 60, hexc('8a6443'))
     c.hline(0, W - 1, 58, hexc('9e7550'))
-    for i in range(5):
-        c.ellipse(212 + i * 6, 16 + (i % 2) * 3, 8, 5, hexc('2e3628', 70))
+    import furn as F
+    F.ceiling_damp(c, 202, 246, 12, hexc('2e3628'), seed=56)
 
 
 def e_decor(c):
@@ -907,7 +659,8 @@ def e_furniture(c):
             c.put(FX - 10 - i, 66 + i, hexc('6a645a'))
             c.put(FX + 10 + i, 66 + i, hexc('6a645a'))
         c.hline(FX - 9, FX + 9, 65, hexc('6a645a'))
-        c.dither(FX - 10, 93, FX + 10, 96, hexc('8a8278'), 0.5)                    # ash
+        import props3d as _P3D
+        _P3D.ash_bed(c, FX, 96, 10)                                                # ash
         for (lx0, lx1, ly) in ((FX - 8, FX - 1, 87), (FX + 1, FX + 8, 87), (FX - 4, FX + 4, 84)):   # charred logs
             c.rect(lx0, ly, lx1, ly + 2, hexc('2e2620'))
             c.hline(lx0, lx1, ly, hexc('4a3e34'))
@@ -916,39 +669,19 @@ def e_furniture(c):
         c.rect(FX - 10, 90, FX + 10, 92, hexc('3a3a36'))                           # the grate
         for x in range(FX - 8, FX + 9, 4):
             c.vline(x, 86, 90, hexc('3a3a36'))
-        for dx in (-22, 22):                                                       # candlesticks
-            c.rect(FX + dx - 1, 49, FX + dx + 1, 51, hexc('b58f4a'))
-            c.vline(FX + dx, 44, 48, hexc('e6ddc8'))
-
-    def _poker(c):
-        # the poker stand on the hearth, right
-        c.vline(FX + 34, 72, 99, hexc('3a3a36')); c.hline(FX + 31, FX + 37, 99, hexc('3a3a36'))
-        c.hline(FX + 31, FX + 37, 74, hexc('3a3a36'))
-        for tx in (FX + 32, FX + 36):
-            c.vline(tx, 75, 92, hexc('4a4a44'))
-
-    def _basket(c):
-        # a log basket on the hearth, left (a set-back scavenge spot)
-        bx0, bx1 = FX - 48, FX - 33
-        c.shadow((bx0 + bx1) // 2, 100, 10, 2, 100)
-        for (lx, ly, ln) in ((bx0 + 2, 83, 11), (bx0 + 4, 81, 9), (bx0 + 1, 85, 12)):     # logs poking out
-            c.rect(lx, ly, lx + ln, ly + 2, hexc('6b4a31'))
-            c.hline(lx, lx + ln, ly, hexc('8a6443'))
-            c.rect(lx + ln, ly, lx + ln, ly + 2, hexc('b58f6a'))
-        c.box(bx0, 86, bx1, 99, hexc('8a6a3a'), hexc('4a3a1e'))
-        for y in range(88, 98, 2):                                                 # wicker weave
-            for x in range(bx0 + 1 + (y // 2) % 2, bx1, 2):
-                c.put(x, y, hexc('a6844a'))
 
     # with depth (owner round 14): the cabinet 3px left of where it stood flat (clear of window L)
     setback(c, lambda l: lr.shifted(l, _gun_cabinet, 0, CAB_DX), depth=5, top=22, x_range=(5 + CAB_DX, 41 + CAB_DX), rake=1.0)
     _cabinet_floor(c)
-    setback(c, _fireplace, depth=4, top=52, x_range=(FX - 30, FX + 30))
+    sh = setback(c, _fireplace, depth=4, top=52, x_range=(FX - 30, FX + 30))
+    tf = PX.TopFace(52, sh, rake=PX.TOP_RAKE)
+    import props3d
+    for dx in (-22, 22):                                             # candlesticks on the mantel, stood on it once it has come forward
+        props3d.candlestick(c, FX + dx, tf.row(0.3), 6)
     FE.lay(c, 'log_basket', 'wicker', FX - 50, 99)                    # the library's log basket on the hearth, left (a set-back scavenge spot)
-    setback(c, _poker, depth=3)
+    props3d.fire_irons(c, FX + 35, 105)                              # the companion set on the hearth, right (extruded, it was a grey blob)
     # a chesterfield in oxblood leather, and a bear-skin rug before it
     FE.lay(c, 'sofa', 'oxblood', 192, 116)
-    import props3d
     with flat_piece(c):                                              # the bear-skin: the pelt and its head (tools/art/props3d.py bearskin — fur, a rolled edge, a domed head)
         props3d.bearskin(c, [(96, 126), (106, 120), (110, 116), (118, 120), (148, 119), (156, 115), (162, 120), (174, 124),
                              (162, 128), (156, 132), (148, 128), (118, 129), (110, 133), (106, 129)],
@@ -976,11 +709,6 @@ def b_chair(c):
 def d_chair(c):
     C3.armchair(c, 122, 118, -35, {'fab': hexc('6a7a5a'), 'fab_lt': hexc('7a8a68'), 'wood': hexc('4a2e1e')},
                 style='wing', plan={2: 'side', 3: 'side'}, key='living_d')      # sage tall-back, at the rug's end
-
-
-def e_chair(c):
-    C3.armchair(c, 78, 118, -40, {'fab': hexc('8a5a34'), 'fab_lt': hexc('9a6a40'), 'wood': hexc('2e1e14')},
-                style='wing', plan={2: 'blood', 3: 'blood'}, key='living_e')    # tan leather, turned to the fire
 
 
 def _with(furniture, chair):

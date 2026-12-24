@@ -277,7 +277,7 @@ def lamp_table(c, ox, oy, p):
         K.cyl(lc, cx, oy - 10, oy - 8, 0.9, shade(base, 0.9), ry=0.4)
     # the drum shade: open at the top so we see the warm inside, a trim band at the bottom
     inner = mix(shd, hexc('fff0b8'), 0.65)
-    K.frustum(lc, cx, oy - 17, oy - 11, 4.4, 6.1, shd, ry_t=2.0, ry_b=2.0, inner=inner, rim=shade(shd, 0.86), band=(shade(shd, 0.78), 1), n=5, lo=0.62, hi=1.22)
+    K.frustum(lc, cx, oy - 17, oy - 11, 4.4, 6.1, shd, ry_t=2.0, ry_b=1.9, inner=inner, rim=shade(shd, 0.86), band=(shade(shd, 0.78), 1), n=5, lo=0.62, hi=1.22)
     lc.put(int(cx + 2), oy - 15, shade(shd, 0.72))                              # the seam
     lc.put(int(cx + 2), oy - 14, shade(shd, 0.72))
     lc.put(int(cx), oy - 21, BRASS)                                             # a brass finial above the harp

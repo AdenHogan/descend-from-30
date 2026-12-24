@@ -312,9 +312,8 @@ def airer_laundry(c, ox, oy, p):
 # ================================================================================================================================ seats for the two tables that had none
 def seat_for_table(c, ox, oy, kind):
     """A camping table gets a folding chair (a steel frame, a canvas seat); the trestle a mismatched wooden one. Called by furn_kitchen.table_kitchen."""
-    from furn_kitchen import _chair
+    import props3d
     if kind == 'camping':
-        _chair(c, ox + 43, oy, None, hexc('c8b48a'), tall=24, chrome=True)
-        c.hline(ox + 42, ox + 52, oy - 12, hexc('a89868'))                                            # the canvas sags a little between the rails
+        props3d.chair_beyond(c, ox + 48, oy, hexc('9aa1a3'), hexc('c8b48a'), 'spindle', -30)
     else:
-        _chair(c, ox - 14, oy, hexc('7a5a3c'), tall=22)
+        props3d.chair_beyond(c, ox - 9, oy, hexc('7a5a3c'), None, 'spindle', 35)

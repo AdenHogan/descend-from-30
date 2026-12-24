@@ -18,6 +18,7 @@ import os
 
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shared_json
 from pixlib import MW as W          # the MODULE's width (pixlib.MW)
 H = 144
 BASE_FLOOR = 116
@@ -71,16 +72,10 @@ def skylines(imgs, bare_img):
 def write(name, imgs, bare_img, root):
     up_floor, up_wall, down_ceil = skylines(imgs, bare_img)
     path = os.path.join(root, META)
-    data = {}
-    if os.path.exists(path):
-        try:
-            data = json.load(open(path))
-        except ValueError:
-            data = {}
-    entries = data.setdefault('modules', {})
-    entries[name] = {'up_floor': up_floor, 'up_wall': up_wall, 'down_ceil': down_ceil}
-    data['note'] = ('written by tools/art/growth_map.py via pixlib.finish_module — per module variant, three skylines '
-                    '(clear rows above the floor line / up the wall / down from the ceiling) over its 320 columns')
-    data['base'] = {'floor': BASE_FLOOR, 'wall': BASE_WALL, 'ceil': CEIL_Y}
-    with open(path, 'w') as fh:
-        json.dump(data, fh, separators=(',', ':'), sort_keys=True)
+
+    def add(data):
+        data.setdefault('modules', {})[name] = {'up_floor': up_floor, 'up_wall': up_wall, 'down_ceil': down_ceil}
+        data['note'] = ('written by tools/art/growth_map.py via pixlib.finish_module — per module variant, three skylines '
+                        '(clear rows above the floor line / up the wall / down from the ceiling) over its %d columns' % W)
+        data['base'] = {'floor': BASE_FLOOR, 'wall': BASE_WALL, 'ceil': CEIL_Y}
+    shared_json.update(path, add, lambda data: json.dumps(data, separators=(',', ':'), sort_keys=True))

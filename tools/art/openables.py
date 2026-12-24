@@ -14,7 +14,8 @@ KINDS (round 45c — every one plays the moment the player PRESSES interact on t
     drawer      pulled out toward the camera, its open top and side shown          door_h     a hinged door swung open on its edge
     door_drop   an oven-style door lowered on its bottom hinge                     lid        a lid lifted on its back hinge
     topple      a small standing thing (glass, jar, candlestick) tips over         shift      a small thing shoved / slid / knocked off
-    screen_off  a screen collapses to a line, a dot, dead glass
+    screen_off  a screen collapses to a line, a dot, dead glass                    look       the room draws the thing open itself (pixlib.swap: a lid, a packed box)
+`sound` = what it sounds like when that is not what it is drawn as (scripts/node_reaction.gd KIND_SOUNDS; `shift` = its material's own sound, `arm` = none but the needle's).
 
 Only pixels that CHANGE are opaque, so the patch sits on the art like a decal. scripts/open_furniture.gd
 plays it when loot_ui marks the anchor searched (and shows the last frame for one already searched).
@@ -33,6 +34,7 @@ Run:  python3 tools/art/openables.py            (build_all.py does NOT call it: 
 import json
 import math
 import os
+import re
 import sys
 
 import numpy as np
@@ -51,9 +53,6 @@ import pixlib as PX  # noqa: E402
 PAD = PX.PAD                   # a module is the central 240 columns; the art is padded back to 320 for the maths and cropped again
 W_DESIGN = PX.W
 H_DESIGN = PX.H
-# Where each opening's piece moved when the module went 320 -> 240 (the baked rooms were re-fitted; docs/MODULE_WIDTH.md): [dx, dy] of its ANCHOR, old scene vs new, in design pixels.
-# An opening with no entry here does not exist in the new rooms (its piece was dropped from the frame) and is skipped.
-SHIFTS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'openables_shift.json')))
 FRAMES = 3                     # opening animation frames; the last is the rest state
 RUN_SUFFIX = {1: '', 2: '_r2', 3: '_r3'}
 
@@ -74,9 +73,10 @@ def _homography(src, dst):
     return np.append(h, 1.0).reshape(3, 3)
 
 
-def warp(canvas, src, quad):
+def warp(canvas, src, quad, soft=False):
     """Paste `src` (a PIL RGBA image) onto `canvas` as the quad (TL, TR, BR, BL) of art coords —
-    nearest-neighbour through the inverse homography, so it stays pixel art and never leaves holes."""
+    nearest-neighbour through the inverse homography, so it stays pixel art and never leaves holes.
+    `soft`: a face squeezed to a third of its width takes the mean of what falls in each pixel (a door swung nearly edge-on: nearest-neighbour dropped and doubled its lines into dots)."""
     w, h = src.size
     H = _homography([(0, 0), (w, 0), (w, h), (0, h)], quad)
     Hi = np.linalg.inv(H)
@@ -87,6 +87,16 @@ def warp(canvas, src, quad):
     cp = canvas.load()
     for y in range(max(0, y0), min(canvas.height, y1 + 1)):
         for x in range(max(0, x0), min(canvas.width, x1 + 1)):
+            if soft:
+                got = []
+                for (sx, sy) in _SUBS:
+                    u, v, q = Hi @ np.array([x + sx, y + sy, 1.0])
+                    u, v = u / q, v / q
+                    if 0 <= u < w and 0 <= v < h:
+                        got.append(sp[int(u), int(v)])
+                if len(got) >= 8:
+                    cp[x, y] = tuple(int(round(sum(g[i] for g in got) / float(len(got)))) for i in range(3)) + (255,)
+                continue
             u, v, q = Hi @ np.array([x + 0.5, y + 0.5, 1.0])
             u, v = u / q, v / q
             if 0 <= u < w and 0 <= v < h:
@@ -95,8 +105,17 @@ def warp(canvas, src, quad):
                     cp[x, y] = px[:3] + (255,)
 
 
+_SUBS = [((i + 0.5) / 4.0, (j + 0.5) / 4.0) for j in range(4) for i in range(4)]
+
+
 def shade(c, k):
     return tuple(max(0, min(255, int(round(v * k)))) for v in c[:3]) + (255,)
+
+
+def darken(cp, x, y, k):
+    """A shadow on one pixel: what is there, darker - or, on the clear ground round a furniture sprite, the shadow itself."""
+    c_ = cp[x, y]
+    cp[x, y] = tuple(int(v * k) for v in c_[:3]) + (255,) if c_[3] == 255 else (0, 0, 0, min(150, c_[3] + int(255 * (1.0 - k))))
 
 
 def mean_colour(img, rect):
@@ -131,63 +150,122 @@ def _wardrobe_interior(canvas, rect, body):
     wardrobe_inside.draw(put, rect, body)
 
 
+LOOK = [1]                                                        # which of the three looks is being drawn (build_one): what is inside ages with the furniture it is in
+
+
+def _drawn(canvas, fn):
+    """Draw `fn` with the rooms' own kit (a pixlib canvas) over a PIL picture - an open cupboard here holds the same tins, plates and bleach as the cupboard that stands open in the room (props3d)."""
+    cv = PX.Canvas(w=canvas.width, h=canvas.height, bg=(0, 0, 0, 0), seed=11)
+    fn(cv)
+    img = cv.img
+    if LOOK[0] > 1:
+        k = PX.DECAY[LOOK[0]]['furn']
+        r, g, b_, a_ = img.split()
+        img = Image.merge('RGBA', [ch.point(lambda v: int(v * k)) for ch in (r, g, b_)] + [a_])
+    canvas.alpha_composite(img)
+
+
 def fill_cavity(canvas, rect, kind, body):
     """The dark / lit space a door or an oven front hides. `body` = the furniture's own mean colour."""
+    import props3d as P3
+    import propkit as K
     x0, y0, x1, y1 = rect
-    if kind == 'fridge':                                           # a lit white box: back wall, left wall, glass shelves
-        back, wall = (176, 190, 192, 255), (214, 226, 226, 255)
-        rect_fill(canvas, x0, y0, x1, y1, back)
-        wl = max(2, (x1 - x0) // 8)
-        rect_fill(canvas, x0, y0, x0 + wl, y1, wall)
-        rect_fill(canvas, x0, y0, x1, y0 + 1, shade(back, 0.82))
-        rect_fill(canvas, x0 + wl + 3, y0 + 2, x0 + wl + 8, y0 + 3, (255, 244, 200, 255))      # the light
-        n = 4
-        for i in range(1, n):
-            sy = y0 + (y1 - y0) * i // n
-            rect_fill(canvas, x0, sy - 3, x1, sy, (224, 236, 236, 255))
-            line(canvas, (x0, sy), (x1, sy), (132, 148, 150, 255))
+    if kind == 'fridge':
+        _drawn(canvas, lambda c: P3.fridge_inside(c, x0, y0, x1, y1))
         return
-    if kind == 'oven':                                             # the oven cavity: near black, two racks
-        rect_fill(canvas, x0, y0, x1, y1, (34, 30, 28, 255))
-        for sy in (y0 + (y1 - y0) // 3, y0 + 2 * (y1 - y0) // 3):
-            line(canvas, (x0 + 1, sy), (x1 - 1, sy), (96, 92, 88, 255))
-        rect_fill(canvas, x0 + 1, y1 - 1, x1 - 1, y1, (60, 54, 48, 255))
+    if kind == 'oven':                                             # the oven: a black box, its side walls and floor just catching the light, two wire racks, a roasting tin on the lower one
+        def oven(c):
+            for y in range(y0, y1 + 1):
+                c.hline(x0, x1, y, shade((40, 35, 33), 0.62 + 0.55 * (y - y0) / float(max(1, y1 - y0))))
+            c.vline(x0, y0, y1, (24, 21, 20)); c.vline(x1, y0 + 1, y1, (62, 56, 52)); c.hline(x0, x1, y0, (16, 14, 14))
+            h = y1 - y0
+            for (k, f) in enumerate((0.36, 0.72)):
+                y = y0 + int(round(h * f))
+                for x in range(x0 + 1, x1):
+                    c.put(x, y, (134, 128, 122) if (x - x0) % 3 else (92, 87, 83))
+                c.hline(x0 + 1, x1 - 1, y + 1, (22, 19, 18))
+                if k and h >= 13 and x1 - x0 >= 14:
+                    a, b_ = x0 + 4, x1 - 5
+                    c.hline(a, b_, y - 3, (126, 122, 118)); c.hline(a + 1, b_ - 1, y - 2, (54, 50, 48)); c.hline(a + 1, b_ - 1, y - 1, (84, 80, 77))
+        _drawn(canvas, oven)
         return
-    if kind == 'lit':                                              # a microwave: a pale, warm-lit box with a turntable
-        rect_fill(canvas, x0, y0, x1, y1, (226, 214, 168, 255))
-        rect_fill(canvas, x0, y0, x1, y0 + 1, (196, 182, 138, 255))
-        rect_fill(canvas, x0, y0, x0 + 1, y1, (200, 188, 144, 255))
-        rect_fill(canvas, x0 + 2, y1 - 1, x1 - 2, y1, (150, 138, 104, 255))
+    if kind == 'lit':                                              # a microwave: its lamp on, pale enamel walls, the glass plate and a covered bowl on it
+        def lit(c):
+            for y in range(y0, y1 + 1):
+                c.hline(x0, x1, y, shade((232, 220, 176), 1.0 - 0.16 * (y - y0) / float(max(1, y1 - y0))))
+            c.hline(x0, x1, y0, (186, 172, 130)); c.vline(x0, y0, y1, (246, 238, 204)); c.vline(x1, y0, y1, (176, 162, 122))
+            c.hline(x0 + 1, x1 - 1, y1, (164, 150, 112))
+            for k in range(3):
+                c.put(x1 - 2, y0 + 3 + 2 * k, (150, 136, 100))
+            mx = (x0 + x1) // 2
+            c.hline(mx - 5, mx + 5, y1 - 1, (150, 176, 176)); c.hline(mx - 4, mx + 4, y1 - 2, (214, 232, 228))
+            K.frustum(c, mx + 0.5, y1 - 6, y1 - 2, 3.6, 2.4, (92, 124, 160), ry_t=1.0, ry_b=0.6, inner=(196, 120, 60), rim=(150, 178, 206))
+        _drawn(canvas, lit)
         return
     if kind == 'wardrobe':
         _wardrobe_interior(canvas, rect, body)
         return
-    dark = shade(body, 0.22)                                       # a cupboard: the body's own wood, in shadow
-    rect_fill(canvas, x0, y0, x1, y1, dark)
-    rect_fill(canvas, x0, y0, x1, y0 + 1, shade(body, 0.12))
-    sy = y0 + (y1 - y0) // 2
-    rect_fill(canvas, x0, sy, x1, sy + 1, shade(body, 0.38))
+    if kind == 'basin':                                            # under a bathroom basin
+        _drawn(canvas, lambda c: P3.under_basin(c, x0, y0, x1, y1, shade(body, 0.80)))
+        return
+    if kind in ('clock', 'clock_case'):                                            # a tall clock's case: the weights and the pendulum hanging in the dark
+        case_only = kind == 'clock_case'                                 # (the laid-out clock's pendulum is a live detail, swinging in front of this)
 
-
-def fridge_items(canvas, rect):
-    x0, y0, x1, y1 = rect
-    n = 4
-    cols = [((176, 60, 52), (216, 190, 80)), ((90, 130, 70), (230, 230, 220)), ((60, 90, 150), (150, 110, 70)),
-            ((220, 200, 120), (120, 150, 90))]
-    for i in range(n):
-        sy = y0 + (y1 - y0) * (i + 1) // n - 4
-        a, b = cols[i]
-        bx = x0 + 4 + (i * 5) % 9
-        rect_fill(canvas, bx, sy - 7, bx + 3, sy - 1, a + (255,))
-        rect_fill(canvas, bx, sy - 8, bx + 3, sy - 8, shade(a + (255,), 1.25))
-        rect_fill(canvas, bx + 7, sy - 4, bx + 12, sy - 1, b + (255,))
-        rect_fill(canvas, bx + 7, sy - 5, bx + 12, sy - 5, shade(b + (255,), 1.2))
+        def clock(c):
+            for y in range(y0, y1 + 1):
+                c.hline(x0, x1, y, shade(body, 0.16 + 0.10 * (y - y0) / float(max(1, y1 - y0))))
+            c.vline(x1, y0, y1, shade(body, 0.36)); c.hline(x0, x1, y0, shade(body, 0.10))
+            mx = (x0 + x1) // 2
+            for (dx, n) in ((-3, 0.42), (3, 0.56)):
+                e = y0 + int((y1 - y0) * n)
+                if x0 < mx + dx < x1:
+                    c.vline(mx + dx, y0 + 1, e - 7, (112, 96, 60))
+                    for y in range(e - 6, e + 1):
+                        c.put(mx + dx - 1, y, (226, 194, 112)); c.put(mx + dx, y, (176, 142, 66)); c.put(mx + dx + 1, y, (110, 84, 36))
+            if not case_only:
+                c.vline(mx, y0 + 1, y1 - 7, (206, 176, 104))
+                K.sphere(c, mx + 0.5, y1 - 5.5, 2.6, 2.6, (206, 168, 82), gloss=True)
+        _drawn(canvas, clock)
+        return
+    if kind == 'plates':                                           # a china cabinet: plates stood along the back of each shelf, cups in front of the last
+        def china(c):
+            for y in range(y0, y1 + 1):
+                c.hline(x0, x1, y, shade(body, 0.24 if y > y0 + 1 else 0.12))
+            c.vline(x0, y0, y1, shade(body, 0.14)); c.vline(x1, y0, y1, shade(body, 0.34))
+            n = max(1, (y1 - y0 + 1) // 12)
+            for k in range(n):
+                y = y0 + (y1 - y0 + 1) * (k + 1) // n - 1
+                d = min(9, (y1 - y0 + 1) // n - 3)
+                d -= 1 - d % 2
+                x = x0 + 1 + d // 2
+                while x + d // 2 <= x1 - 1:
+                    P3.plate_up(c, x, y - 1, d)
+                    x += d + 1
+                P3.shelf_board(c, x0, x1, y, shade(body, 0.72))
+        _drawn(canvas, china)
+        return
+    shelves = 0 if y1 - y0 < 13 else 1 if y1 - y0 < 30 else 2     # a cupboard: the body's own wood in shadow, food on its boards ('linen' = towels and sheets)
+    if kind == 'linen':
+        def linen(c):
+            for y in range(y0, y1 + 1):
+                c.hline(x0, x1, y, shade(body, 0.40 if y > y0 + 1 else 0.24))
+            c.vline(x0, y0, y1, shade(body, 0.28)); c.vline(x1, y0, y1, shade(body, 0.54))
+            h = (y1 + 1 - y0) / float(shelves + 1)
+            cols = [(127, 156, 180), (216, 207, 184), (184, 112, 122), (150, 164, 130)]
+            for k in range(shelves + 1):
+                y = y0 + int(round(h * (k + 1)))
+                for i in range(max(1, int((h - 4) // 3))):
+                    P3.towel_folded(c, x0 + 2, x1 - 2 - (i % 2), y - 1 - 3 * i, cols[(i + k) % 4] + (255,))
+                if k < shelves:
+                    P3.shelf_board(c, x0, x1, y, shade(body, 0.86))
+        _drawn(canvas, linen)
+        return
+    _drawn(canvas, lambda c: P3.cupboard(c, x0, y0, x1, y1, shade(body, 0.24), shade(body, 0.74), shelves=shelves, seed=x0 + y0))
 
 
 # --- the three motions -------------------------------------------------------------------------------
-def draw_drawer(canvas, base_img, rect, f, depth, base, contents=None, side='auto'):
-    """A drawer pulled out `depth*f` px toward the camera: its front warped nearer (bigger, lower), the
-    box's open top (we look down into it) and the side that faces the room's middle."""
+def draw_drawer(canvas, base_img, rect, f, depth, base, holds='linen', side_col=None):
+    """A drawer pulled out `depth*f` px toward the camera: its front warped nearer (bigger, lower), the box's open top (we look down on what it `holds`) and the side that faces the room's middle."""
     x0, y0, x1, y1 = rect
     X0, X1, Y0, Y1 = float(x0), float(x1 + 1), float(y0), float(y1 + 1)
     k = depth * f
@@ -195,43 +273,103 @@ def draw_drawer(canvas, base_img, rect, f, depth, base, contents=None, side='aut
     face = base_img.crop((x0, y0, x1 + 1, y1 + 1))
     # the gap the drawer left: dark, so a rounding sliver of the old front never shows through
     rect_fill(canvas, x0, y0, x1, y1, shade(body, 0.16))
-    mid = (X0 + X1) / 2.0
-    if mid < VPX:                                                  # left of the middle: its RIGHT side shows
-        sx = X1
-    else:
-        sx = X0
-    side_q = [P(sx, Y0, 0, base), P(sx, Y0, k, base), P(sx, Y1, k, base), P(sx, Y1, 0, base)]
-    poly(canvas, side_q, shade(body, 0.55))
+    y_lo = Y1 - 1.0                                                 # (the box is a little shallower than its front)
+    sx = X1 - 1.0 if X1 <= VPX else X0 if X0 >= VPX else None       # left of the middle its RIGHT side shows, right of it the left one, across the middle neither
+    if sx is not None:
+        side_q = [P(sx, Y0, 0, base), P(sx, Y0, k, base), P(sx, y_lo, k, base), P(sx, y_lo, 0, base)]
+        poly(canvas, side_q, shade(side_col or body, 0.58))
+        line(canvas, side_q[0], side_q[1], shade(side_col or body, 0.92))
     top_q = [P(X0, Y0, 0, base), P(X1, Y0, 0, base), P(X1, Y0, k, base), P(X0, Y0, k, base)]
-    poly(canvas, top_q, shade(body, 0.20))                          # the inside of the box
-    a, b = P(X0, Y0, 0, base), P(X1, Y0, 0, base)
-    line(canvas, a, b, shade(body, 0.38))                           # the back wall's lit lip
-    if contents:
-        for (cu0, cu1, cv, col) in contents:                        # (u0, u1) across, v 0..1 back→front, colour
-            pa = P(X0 + (X1 - X0) * cu0, Y0, k * cv, base)
-            pb = P(X0 + (X1 - X0) * cu1, Y0, k * cv, base)
-            pc = P(X0 + (X1 - X0) * cu1, Y0, k * min(1.0, cv + 0.34), base)
-            pd = P(X0 + (X1 - X0) * cu0, Y0, k * min(1.0, cv + 0.34), base)
-            poly(canvas, [pa, pb, pc, pd], col)
-            line(canvas, pa, pb, shade(col, 1.25))
+    poly(canvas, [top_q[0], P(X1 - 1.0, Y0, 0, base), P(X1 - 1.0, Y0, k, base), top_q[3]], shade(body, 0.20))      # the inside of the box
+    d = int(round(top_q[3][1] - top_q[0][1]))
+    if d >= 3:
+        full = max(4, int(round(P(X0, Y0, depth, base)[1] - Y0)))
+        import props3d
+        inside = props3d.drawer_inside(x1 - x0 + 1, full, holds, body, seed=x0)
+        if LOOK[0] > 1:
+            q = PX.DECAY[LOOK[0]]['furn']
+            r_, g_, b_, a_ = inside.split()
+            inside = Image.merge('RGBA', [ch.point(lambda v: int(v * q)) for ch in (r_, g_, b_)] + [a_])
+        warp(canvas, inside.crop((0, full - d, inside.width, full)), top_q)      # (what is at the front of it comes out first)
+    line(canvas, top_q[0], (top_q[1][0] - 1, top_q[1][1]), shade(body, 0.10))      # the carcass's own shade over the back of it
     quad = [P(X0, Y0, k, base), P(X1, Y0, k, base), P(X1, Y1, k, base), P(X0, Y1, k, base)]
     warp(canvas, face, quad)
-    ImageDraw.Draw(canvas).line([(round(quad[3][0]), round(quad[3][1]) + 1), (round(quad[2][0]), round(quad[2][1]) + 1)],
-                                fill=(20, 14, 10, 150))             # its shadow on what's below
+    a, b = quad[0], quad[1]                                         # the top edge of the front, seen from above
+    line(canvas, (a[0] + 0.5, a[1]), (b[0] - 1.0, b[1]), shade(body, 1.22))
+    cp = canvas.load()
+    yy = int(round(quad[3][1])) + 1                                 # its shade on what is below it
+    for (dy, q) in ((0, 0.52), (1, 0.74)):
+        if yy + dy < canvas.height:
+            for x in range(max(0, int(round(quad[3][0])) + 1), min(canvas.width, int(round(quad[2][0])))):
+                darken(cp, x, yy + dy, q)
 
 
-def draw_door_h(canvas, base_img, rect, f, max_angle, base, hinge='l', cavity='dark', items=None, inner=None):
-    """A hinged door swung `max_angle*f` degrees toward the camera about its left / right edge."""
+# A swung door comes this much of its width out into the room. (The whole width, as the room's own scale has it, brought a fridge's door down into the lane the player walks: the floor is drawn
+# deeper than it is wide.)
+DOOR_OUT = 0.6
+
+
+def angle_for(rect, hinge, base, swing):
+    """How far a door must be swung to be seen `swing` of its width across at rest: 0.3 = its front, narrowed to a third at its hinge; -0.3 = right round, its inner side showing beyond the hinge.
+    (A door hung on the side away from the middle of the room gets there at 35 degrees, one hung on the near side only at 110: the room's own perspective.)"""
+    x0, _y0, x1, _y1 = rect
+    w = float(x1 + 1 - x0)
+    for a in range(10, 151):
+        r = math.radians(a)
+        if hinge == 'l':
+            d = P(x0 + w * math.cos(r), 0, w * math.sin(r) * DOOR_OUT, base)[0] - x0
+        else:
+            d = (x1 + 1) - P(x1 + 1 - w * math.cos(r), 0, w * math.sin(r) * DOOR_OUT, base)[0]
+        if d <= swing * w:
+            return a
+    return 150
+
+
+def door_inside(w, h, body, cavity, hinge):
+    """The inner side of a door, `w` x `h`, its hinge edge on the left for a door hung on the left: a ledge all round a sunk panel in the body's own wood; a fridge's is a white liner with bottles and
+    eggs in its racks; an oven's is black enamel."""
+    def draw(c):
+        import props3d as P3
+        x1, y1 = w - 1, h - 1
+        if cavity == 'fridge':
+            c.rect(0, 0, x1, y1, (206, 216, 214)); c.rect(1, 1, x1 - 1, y1 - 1, (232, 238, 236))
+            for (k, y) in enumerate(range(h // 3, h + h // 6, max(9, h // 3))):
+                y = min(y, y1 - 2)
+                if w >= 9:
+                    P3.bottle(c, 3 + w // 6, y, ((90, 130, 90), (196, 84, 66), (232, 226, 206))[k % 3] + (255,), h=min(9, h // 4), r=1.4, shadow=False)
+                    P3.packet(c, w // 2, y, max(3, w // 4), min(7, h // 5), ((232, 224, 200), (96, 130, 170), (226, 196, 88))[k % 3] + (255,))
+                c.hline(1, x1 - 1, y, (150, 164, 164)); c.hline(1, x1 - 1, y + 1, (246, 250, 248))
+        else:
+            wood = (58, 54, 52) if cavity == 'oven' else shade(body, 0.70)
+            c.rect(0, 0, x1, y1, wood)
+            c.hline(0, x1, 0, shade(wood, 1.24)); c.hline(0, x1, y1, shade(wood, 0.62))
+            if w >= 7 and h >= 9:
+                m = 2 if w < 14 else 3
+                c.rect(m, m, x1 - m, y1 - m, shade(wood, 0.84))
+                c.hline(m, x1 - m, m, shade(wood, 0.58)); c.vline(m, m, y1 - m, shade(wood, 0.66))
+                c.hline(m, x1 - m, y1 - m, shade(wood, 1.20)); c.vline(x1 - m, m, y1 - m, shade(wood, 1.10))
+            for y in (h // 5, h - 1 - h // 5):                     # the hinges
+                c.vline(0, y - 1, y + 1, (150, 140, 110))
+    cv = PX.Canvas(w=w, h=h, bg=(0, 0, 0, 0), seed=3)
+    draw(cv)
+    img = cv.img
+    if LOOK[0] > 1:
+        k = PX.DECAY[LOOK[0]]['furn']
+        r_, g_, b_, a_ = img.split()
+        img = Image.merge('RGBA', [ch.point(lambda v: int(v * k)) for ch in (r_, g_, b_)] + [a_])
+    return img if hinge == 'l' else img.transpose(Image.FLIP_LEFT_RIGHT)
+
+
+def draw_door_h(canvas, base_img, rect, f, max_angle, base, hinge='l', cavity='dark'):
+    """A hinged door swung `max_angle*f` degrees toward the camera about its left / right edge. While it is still short of edge-on to us we see its front; once it has gone past, its inner side."""
     x0, y0, x1, y1 = rect
     X0, X1, Y0, Y1 = float(x0), float(x1 + 1), float(y0), float(y1 + 1)
     w = X1 - X0
     body = mean_colour(base_img, rect)
     face = base_img.crop((x0, y0, x1 + 1, y1 + 1))
     fill_cavity(canvas, (x0, y0, x1, y1), cavity, body)
-    if items:
-        items(canvas, (x0, y0, x1, y1))
     ang = math.radians(max_angle * f)
-    e = w * math.sin(ang)
+    e = w * math.sin(ang) * DOOR_OUT
     dx = w * math.cos(ang)
     if hinge == 'l':
         fx = X0 + dx
@@ -239,10 +377,22 @@ def draw_door_h(canvas, base_img, rect, f, max_angle, base, hinge='l', cavity='d
     else:
         fx = X1 - dx
         quad = [P(fx, Y0, e, base), P(X1, Y0, 0, base), P(X1, Y1, 0, base), P(fx, Y1, e, base)]
-    warp(canvas, face, quad)
-    free = quad[1] if hinge == 'l' else quad[0]                      # a hint of the door's edge, thickness
+    if quad[1][0] < quad[0][0]:                                      # past edge-on: its inner side
+        face = door_inside(int(w), int(Y1 - Y0), body, cavity, hinge)
+    warp(canvas, face, quad, soft=abs(quad[1][0] - quad[0][0]) < 0.72 * w)
+    free = quad[1] if hinge == 'l' else quad[0]                      # the door's edge: its thickness, lit
     freeb = quad[2] if hinge == 'l' else quad[3]
-    line(canvas, free, freeb, shade(body, 0.45))
+    line(canvas, free, (freeb[0], freeb[1] - 1), shade(body, 0.46))
+    cp = canvas.load()                                               # its shade on the floor under its free corner
+    ya, yb = sorted((int(round(quad[3][1])), int(round(quad[2][1]))))
+    if yb >= 100:
+        xa, xb = sorted((quad[3][0], quad[2][0]))
+        for x in range(int(round(xa)), int(round(xb)) + 1):
+            t = (x - quad[3][0]) / (quad[2][0] - quad[3][0]) if abs(quad[2][0] - quad[3][0]) > 0.5 else 1.0
+            y = int(round(quad[3][1] + (quad[2][1] - quad[3][1]) * t))
+            for (dy, q) in ((0, 0.62), (1, 0.80)):
+                if 100 <= y + dy < canvas.height and 0 <= x < canvas.width:
+                    darken(cp, x, y + dy, q)
 
 
 def draw_door_drop(canvas, base_img, rect, f, max_angle, base, cavity='oven'):
@@ -267,58 +417,39 @@ def _dist(a, b):
     return math.sqrt(sum((a[i] - b[i]) ** 2 for i in range(3)))
 
 
-def object_mask(base_img, rect, bg=None, thr=36, fg=None, ref=None):
-    """The pixels of a small object inside `rect`. Two ways to say which: `fg` = the colours the object is made of (a pixel is the
-    object when it is within `thr` of one of them — for a thing against a busy backdrop), or `bg` = a list of sample points (x, y)
-    or colours (r, g, b) the backdrop is made of (default: the rect's four corners; a pixel is the object when it differs from
-    ALL of them by more than `thr`)."""
-    x0, y0, x1, y1 = rect
-    det = (ref or base_img).load()                                  # the object is FOUND on the first look (run looks age the colours)…
-    px = base_img.load()                                            # …and TAKEN from the art being patched
-    if fg:
-        keys = [tuple(c[:3]) for c in fg]
-        mask = {}
-        for y in range(y0, y1 + 1):
-            for x in range(x0, x1 + 1):
-                c = det[x, y]
-                if c[3] and any(_dist(c, k) <= thr for k in keys):
-                    mask[(x, y)] = px[x, y]
-        return mask
-    refs = []
-    for p in (bg or [(x0, y0), (x1, y0), (x0, y1), (x1, y1)]):
-        refs.append(tuple(det[p[0], p[1]][:3]) if len(p) == 2 else tuple(p[:3]))
-    mask = {}
-    for y in range(y0, y1 + 1):
-        for x in range(x0, x1 + 1):
-            c = det[x, y]
-            if c[3] and all(_dist(c, r) > thr for r in refs):
-                mask[(x, y)] = px[x, y]
+def _aged(col, x, y, base_img, ref, mask, reach=30):
+    """`col`, a colour of the first look at (x, y), as that spot's later look shows it: the wall, the wood and the floor each age by their own amount, so it is read off the nearest pixel that had the same
+    colour on the first look (else off the object's own)."""
+    bp, rp = base_img.load(), ref.load()
+    best = (x, y)
+    for d in range(1, reach):
+        hit = None
+        for (sx, sy) in ((x - d, y), (x + d, y), (x, y - d), (x, y + d)):
+            if 0 <= sx < base_img.width and 0 <= sy < base_img.height and (sx, sy) not in mask and rp[sx, sy][3] and _dist(rp[sx, sy], col) <= 20:
+                hit = (sx, sy)
+                break
+        if hit:
+            best = hit
+            break
+    a, b = bp[best], rp[best]
+    return tuple(max(0, min(255, int(round(col[i] * (min(1.25, a[i] / float(b[i])) if b[i] else 1.0))))) for i in range(3))
+
+
+def _vacate(canvas, base_img, spec, ref):
+    """The object's pixels {(x, y): colour}, taken off the picture: where it stood we see what the room had drawn behind it (pixlib.part)."""
+    bp, cp = base_img.load(), canvas.load()
+    mask = {q: bp[q] for q in spec['seen']}
+    for (x, y) in mask:
+        col = spec['behind'][(x, y)]
+        cp[x, y] = (col if ref is None else _aged(col, x, y, base_img, ref, mask)) + (255,)
     return mask
 
 
-def fill_vacated(canvas, base_img, mask, reach=14):
-    """Where an object stood, show what was behind it: the nearest backdrop pixel along the same row (a wall, a table top)."""
-    bp = base_img.load()
-    cp = canvas.load()
-    for (x, y) in mask:
-        best = None
-        for d in range(1, reach + 1):
-            for sx in (x - d, x + d):
-                if 0 <= sx < base_img.width and (sx, y) not in mask:
-                    best = bp[sx, y]
-                    break
-            if best is not None:
-                break
-        if best is None:                                            # a tall thin object: look along the column
-            for d in range(1, reach + 1):
-                for sy in (y + d, y - d):
-                    if 0 <= sy < base_img.height and (x, sy) not in mask:
-                        best = bp[x, sy]
-                        break
-                if best is not None:
-                    break
-        if best is not None:
-            cp[x, y] = best[:3] + (255,)
+def _nearer(canvas, base_img, spec):
+    """What was drawn after the object stands in front of it, and still does wherever it has gone."""
+    bp, cp = base_img.load(), canvas.load()
+    for q in spec.get('over', ()):
+        cp[q] = bp[q]
 
 
 def _paint_moved(canvas, mask, dx, dy, deg, pivot):
@@ -349,45 +480,68 @@ def _paint_moved(canvas, mask, dx, dy, deg, pivot):
                 cp[x, y] = hit[:3] + (255,)
 
 
-def draw_topple(canvas, base_img, rect, f, direction, bg=None, thr=36, pivot_pad=0, fg=None, ref=None, front=None):
-    """A small thing standing on a surface tips over (a glass, a jar, a candlestick) — hinged on its bottom corner on the side it falls toward.
-    `front` = a rect holding something that stands NEARER than the tipping thing (a rocking horse in front of a tower of blocks): whatever in it is not `bg` is laid back over the fall."""
-    mask = object_mask(base_img, rect, bg, thr, fg, ref)
-    if not mask:
-        return
-    fill_vacated(canvas, base_img, mask)
-    xs = [p[0] for p in mask]; ys = [p[1] for p in mask]
-    by = max(ys) + 1.0 + pivot_pad
-    if direction == 'r':
-        pivot, sign = (max(xs) + 1.0, by), 1.0
-    else:
-        pivot, sign = (float(min(xs)), by), -1.0
-    deg = sign * 90.0 * (f ** 1.6)
-    _paint_moved(canvas, mask, 0.0, 0.0, deg, pivot)
-    if front:
-        cp, bp = canvas.load(), base_img.load()
-        for (x, y), col in object_mask(base_img, front, bg, thr, None, ref).items():
-            cp[x, y] = col
+def lying(mask, sign):
+    """How far a thing tips before it lies still, and the corner it tips on: (degrees, (x, y)). It comes to rest on the next side of its outline that holds its weight: a tin on its side (90), a wine
+    glass on its foot's rim and its bowl's, a candelabrum on its foot and an arm - less than a quarter turn. (Until round 59 everything turned 90 degrees about its box: the candelabrum lay with its
+    foot in the air.) `sign`: 1 = it falls to the right."""
+    pts = sorted({(sign * x, -y) for (px_, py_) in mask for x in (px_, px_ + 1) for y in (py_, py_ + 1)})       # y up, and the way it falls = +x
+    hull = []
+    for part in (pts, pts[::-1]):                                                             # the outline, anticlockwise
+        side = []
+        for q in part:
+            while len(side) >= 2 and (side[-1][0] - side[-2][0]) * (q[1] - side[-2][1]) - (side[-1][1] - side[-2][1]) * (q[0] - side[-2][0]) <= 0:
+                side.pop()
+            side.append(q)
+        hull += side[:-1]
+    low = min(q[1] for q in hull)
+    start = max((q for q in hull if q[1] == low), key=lambda q: q[0])
+    k = hull.index(start)
+    mx = sign * (sum(x for (x, _y) in mask) / float(len(mask)) + 0.5)
+    my = -(sum(y for (_x, y) in mask) / float(len(mask)) + 0.5)
+    for i in range(len(hull)):
+        (ax, ay), (bx, by) = hull[(k + i) % len(hull)], hull[(k + i + 1) % len(hull)]
+        size = math.hypot(bx - ax, by - ay)
+        t = ((mx - ax) * (bx - ax) + (my - ay) * (by - ay)) / size
+        if size >= 2.5 and 0.0 < t < size:
+            return (math.degrees(math.atan2(by - ay, bx - ax)), (sign * start[0], -start[1]))
+    return (90.0, (sign * start[0], -start[1]))
 
 
-def draw_shift(canvas, base_img, rect, f, dx, dy, deg=0.0, bg=None, thr=36, hump=0.0, fg=None, ref=None, path=None, idx=0, pivot='center'):
-    """A small thing shoved, slid, dropped or SWUNG. Either one move over the animation — by (dx, dy), turned `deg`, with a `hump` that
-    lifts it on the way (something knocked off a shelf) — or, with `path`, an explicit (dx, dy, deg) for every frame (a hanging garment
-    swinging, a rocker rocking: the last entry is where it rests). `pivot` is what it turns about: its 'center', its 'top' (hung from a
-    rail) or its 'bottom' (stood on the floor)."""
-    mask = object_mask(base_img, rect, bg, thr, fg, ref)
-    if not mask:
-        return
-    fill_vacated(canvas, base_img, mask)
+def draw_topple(canvas, base_img, spec, f, ref=None):
+    """A small thing standing on a surface tips over (a glass, a jar, a candlestick) on the bottom corner it falls toward, its lowest point on the surface all the way down."""
+    mask = _vacate(canvas, base_img, spec, ref)
+    sign = 1.0 if spec.get('dir', 'r') == 'r' else -1.0
+    rest, (px_, py_) = lying(mask, sign)
+    turn = sign * rest * (f ** 1.6)
+    s, c = math.sin(math.radians(turn)), math.cos(math.radians(turn))
+    low = max((x - px_) * s + (y - py_) * c for (mx, my) in mask for x in (mx, mx + 1) for y in (my, my + 1))
+    _paint_moved(canvas, mask, 0.0, -low, turn, (px_, py_))
+    _nearer(canvas, base_img, spec)
+
+
+def draw_shift(canvas, base_img, spec, f, idx, ref=None):
+    """A small thing shoved, slid, dropped or SWUNG. Either one move over the animation - by (dx, dy), turned `deg`, with a `hump` that lifts it on the way (something knocked off a shelf) - or, with
+    `path`, an explicit (dx, dy, deg) for every frame (a hanging garment swinging, a rocker rocking: the last entry is where it rests). `pivot` is what it turns about: its 'center', its 'top' (hung from
+    a rail) or its 'bottom' (stood on the floor)."""
+    mask = _vacate(canvas, base_img, spec, ref)
     xs = [p[0] for p in mask]; ys = [p[1] for p in mask]
     cx = (min(xs) + max(xs) + 1) / 2.0
-    cy = {'top': float(min(ys)), 'bottom': float(max(ys) + 1)}.get(pivot, (min(ys) + max(ys) + 1) / 2.0)
+    cy = {'top': float(min(ys)), 'bottom': float(max(ys) + 1)}.get(spec.get('pivot', 'center'), (min(ys) + max(ys) + 1) / 2.0)
+    path = spec.get('path')
     if path:
         mdx, mdy, mdeg = path[max(0, min(idx, len(path) - 1))]
         _paint_moved(canvas, mask, round(mdx), round(mdy), mdeg, (cx, cy))
-        return
-    lift = -hump * 4.0 * f * (1.0 - f)
-    _paint_moved(canvas, mask, round(dx * f), round(dy * f + lift), deg * f, (cx, cy))
+    else:
+        lift = -spec.get('hump', 0.0) * 4.0 * f * (1.0 - f)
+        _paint_moved(canvas, mask, round(spec.get('dx', 0) * f), round(spec.get('dy', 0) * f + lift), spec.get('deg', 0.0) * f, (cx, cy))
+    _nearer(canvas, base_img, spec)
+
+
+def draw_look(canvas, base_img, cells, ref=None):
+    """The thing itself drawn open by the room (pixlib.swap), one frame of it."""
+    cp = canvas.load()
+    for (x, y), col in cells.items():
+        cp[x, y] = (col if ref is None else _aged(col, x, y, base_img, ref, cells)) + (255,)
 
 
 def draw_screen_off(canvas, base_img, rect, f, glass=(14, 18, 20)):
@@ -426,303 +580,154 @@ def draw_screen_off(canvas, base_img, rect, f, glass=(14, 18, 20)):
                     canvas.putpixel((x0 + x, y0 + y), sheen)
 
 
-def draw_lid(canvas, base_img, rect, f, rise, base, items=None, inside=None, under=None):
-    """A lid lifted on its back hinge (a chest, a toolbox, a piano, a bin): the top squashes, then the underside stands up over the back edge."""
-    x0, y0, x1, y1 = rect
-    X0, X1 = x0, x1 + 1
-    h = y1 - y0 + 1
-    body = mean_colour(base_img, rect)
-    face = base_img.crop((x0, y0, x1 + 1, y1 + 1))
-    rect_fill(canvas, x0 + 1, y0, x1 - 1, y1, tuple(inside) + (255,) if inside else shade(body, 0.16))   # the open top: dark (or its own lining)
-    line(canvas, (x0 + 1, y0), (x1 - 1, y0), shade(body, 0.42))                  # the back wall's lit lip
-    if items:
-        items(canvas, (x0, y0, x1, y1))
-    a = math.radians(84.0 * f)
-    fy = y0 + h * math.cos(a) - rise * math.sin(a)                                # the lid's front edge
-    if fy >= y0 + 1:                                                              # still over the box: the top, squashed
-        quad = [(X0, y0), (X1, y0), (X1, fy), (X0, fy)]
-        warp(canvas, face, quad)
-    else:                                                                         # stood up behind: the underside, plain wood
-        under = tuple(under) + (255,) if under else shade(body, 0.62)
-        poly(canvas, [(X0 + 1, fy), (X1 - 1, fy), (X1, y0 + 1), (X0, y0 + 1)], under)
-        line(canvas, (X0 + 1, fy), (X1 - 1, fy), shade(body, 0.95))              # its edge catches the light
-        line(canvas, (X0, y0 + 1), (X1, y0 + 1), shade(body, 0.4))               # the hinge line
-
-
 # --- the openings --------------------------------------------------------------------------------------
-# art -> anchor -> how it opens. Rects are the furniture's front in module-local art px (inclusive).
-OPENINGS = {
-    'living_room': {
-        'anchor_right_chair': dict(kind='drawer', rect=(264, 78, 298, 87), depth=11, base=108,
-                                   contents=[(0.12, 0.42, 0.25, (106, 138, 160, 255)), (0.5, 0.82, 0.45, (170, 128, 150, 255))]),
-    },
-    'bedroom': {
-        'anchor_bedside': dict(kind='drawer', rect=(53, 89, 74, 97), depth=9, base=108,
-                               contents=[(0.15, 0.5, 0.3, (190, 176, 150, 255)), (0.58, 0.85, 0.5, (130, 90, 70, 255))]),
-        'anchor_wall_right_lower': dict(kind='drawer', rect=(279, 90, 310, 101), depth=12, base=108,
-                                        contents=[(0.1, 0.5, 0.2, (96, 110, 140, 255)), (0.45, 0.9, 0.55, (180, 90, 80, 255))]),
-        'anchor_floor_underbed': dict(kind='drawer', rect=(140, 108, 165, 114), depth=9, base=112,
-                                      contents=[(0.1, 0.5, 0.3, (170, 150, 120, 255)), (0.55, 0.9, 0.5, (110, 100, 130, 255))]),
-    },
-    'study': {
-        'anchor_study_desk_drawer': dict(kind='drawer', rect=(199, 96, 218, 105), depth=8, base=108,
-                                         contents=[(0.1, 0.55, 0.25, (214, 206, 180, 255)), (0.4, 0.9, 0.5, (190, 180, 150, 255))]),
-        'anchor_study_filing': dict(kind='drawer', rect=(279, 67, 308, 77), depth=11, base=108,
-                                    contents=[(0.1, 0.9, 0.2, (218, 208, 178, 255)), (0.15, 0.85, 0.55, (200, 190, 160, 255))]),
-    },
-    'kitchen': {
-        'anchor_centre_fridge': dict(kind='door_h', rect=(7, 34, 37, 103), angle=33, base=106, hinge='l',
-                                     cavity='fridge', items=fridge_items),
-        'anchor_centre_oven': dict(kind='door_drop', rect=(157, 87, 183, 105), angle=72, base=106),
-    },
-    # --- the other variants (owner round 45: "more furniture items need to open up when interacted with") — rects read off the finished art
-    'bedroom_b': {
-        'anchor_bedroom_desk_drawer': dict(kind='drawer', rect=(14, 99, 20, 107), depth=8, base=108,
-                                           contents=[(0.1, 0.5, 0.3, (200, 190, 160, 255)), (0.55, 0.9, 0.5, (120, 90, 80, 255))]),
-    },
-    'kitchen_c': {
-        'anchor_kitchen_dresser_drawer': dict(kind='drawer', rect=(10, 91, 40, 99), depth=10, base=108,
-                                              contents=[(0.08, 0.45, 0.3, (206, 200, 186, 255)), (0.5, 0.92, 0.45, (150, 120, 90, 255))]),
-    },
-    'bedroom_c': {
-        'anchor_bedroom_pill_cabinet': dict(kind='drawer', rect=(283, 87, 300, 93), depth=9, base=108,
-                                            contents=[(0.1, 0.5, 0.3, (214, 206, 190, 255)), (0.55, 0.9, 0.5, (96, 140, 150, 255))]),
-    },
-    'dining_room_b': {
-        'anchor_right_lowerdrawers': dict(kind='drawer', rect=(252, 96, 307, 103), depth=9, base=108,
-                                          contents=[(0.08, 0.5, 0.3, (214, 206, 190, 255)), (0.55, 0.92, 0.5, (170, 130, 90, 255))]),
-    },
-    'living_room_d': {
-        'anchor_living_cabinet_cupboard': dict(kind='drawer', rect=(267, 98, 299, 102), depth=8, base=108,
-                                               contents=[(0.1, 0.5, 0.3, (200, 190, 170, 255)), (0.55, 0.9, 0.5, (140, 100, 90, 255))]),
-    },
-    'study_b': {
-        'anchor_study_desk_drawer': dict(kind='drawer', rect=(104, 93, 117, 102), depth=8, base=108,
-                                         contents=[(0.1, 0.55, 0.25, (220, 214, 190, 255)), (0.4, 0.9, 0.5, (190, 184, 160, 255))]),
-    },
-    'dining_room_c': {
-        'anchor_right_upperdrawers': dict(kind='drawer', rect=(258, 84, 308, 92), depth=10, base=108,
-                                          contents=[(0.08, 0.5, 0.3, (214, 206, 190, 255)), (0.55, 0.92, 0.5, (150, 120, 90, 255))]),
-    },
-    'dining_room': {
-        'anchor_right_upperdrawers': dict(kind='drawer', rect=(279, 67, 294, 74), depth=9, base=108,
-                                          contents=[(0.15, 0.55, 0.3, (214, 206, 190, 255)), (0.6, 0.9, 0.5, (150, 120, 90, 255))]),
-        'anchor_right_lowerdrawers': dict(kind='door_h', rect=(279, 76, 294, 101), angle=100, base=108, hinge='l',
-                                          cavity='dark'),
-    },
-}
-
-
-# --- round 45c: "every node, if it makes logical sense, should have an animation" -----------------------------------------------------
-# Everything below plays when the player PRESSES interact on the node. Nodes with no entry here still react (a puff + a sound of what
-# they are made of: scripts/node_reaction.gd). Rects are module-local art px (inclusive), read off the finished art with the grid crops.
+# art -> anchor -> HOW it opens. WHERE it is said by the drawing itself: the room names the front that opens (pixlib.opens), the thing that tips or slides (pixlib.part) or draws the thing open (pixlib.swap).
+# (Round 59: every one of these carried a rectangle typed by hand off a finished picture, and a table of how far each had moved since. Half of them no longer lay on their furniture.)
+#   drawer      depth = how far it comes out, holds = what is in it (props3d.drawer_inside)
+#   door_h      hinge 'l' / 'r', cavity = what is behind it (fill_cavity), swing = how it is seen at rest (angle_for: 0.30 = its front, narrowed to a third; -0.30 = right round, its inner side)
+#   door_drop   angle (an oven's)                              lid      drawn open by the room
+#   topple      dir 'l' / 'r' (how far it turns is worked out from its shape: lying)                                  shift    dx, dy, deg, hump, or path + pivot
+#   screen_off  glass = the colour of the dead glass
 SCREEN = (14, 18, 20)
-
-
-def pizza_items(canvas, rect):
-    """What a pizza box holds: a round pizza, a few toppings (the box's open top, seen from above)."""
-    x0, y0, x1, y1 = rect
-    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
-    ImageDraw.Draw(canvas).ellipse([cx - 7, cy - 3, cx + 7, cy + 3], fill=(214, 148, 72, 255))
-    ImageDraw.Draw(canvas).ellipse([cx - 5, cy - 2, cx + 5, cy + 2], fill=(220, 90, 56, 255))
-    for (dx, dy) in ((-3, -1), (1, 0), (3, 1), (-1, 1)):
-        canvas.putpixel((cx + dx, cy + dy), (246, 214, 110, 255))
-def clock_items(canvas, rect):
-    """A grandfather clock's case: the pendulum hanging in the dark, its brass bob."""
-    x0, y0, x1, y1 = rect
-    mx = (x0 + x1) // 2
-    rect_fill(canvas, mx, y0 + 3, mx, y1 - 14, (176, 148, 86, 255))
-    rect_fill(canvas, mx - 2, y1 - 14, mx + 2, y1 - 10, (196, 164, 84, 255))
-    rect_fill(canvas, mx - 2, y1 - 10, mx + 2, y1 - 10, (120, 98, 52, 255))
-
-
-def plates_items(canvas, rect):
-    """A china cabinet's insides: two shelves of plates stood on edge, a few cups."""
-    x0, y0, x1, y1 = rect
-    for sy in (y0 + (y1 - y0) // 3, y0 + 2 * (y1 - y0) // 3):
-        rect_fill(canvas, x0, sy + 3, x1, sy + 3, (120, 82, 56, 255))
-        px_ = x0 + 1
-        while px_ + 2 <= x1:
-            rect_fill(canvas, px_, sy - 3, px_ + 1, sy + 2, (224, 220, 206, 255))
-            rect_fill(canvas, px_, sy - 1, px_ + 1, sy, (96, 132, 176, 255))
-            px_ += 4
-
-
-OPENINGS_45C = {
-    # ----- kitchens: ovens, a cooker, a microwave, a pizza box, things on tables -----
-    'kitchen_b': {
-        'anchor_centre_oven': dict(kind='door_drop', rect=(102, 90, 122, 106), angle=70, base=106),
-        'anchor_kitchen_formica_table': dict(kind='shift', rect=(205, 87, 213, 91), dx=9, dy=0, deg=32, hump=3,
-                                             bg=[(205, 87), (213, 87), (205, 91)]),
-        'anchor_kitchen_larder': dict(kind='topple', rect=(286, 78, 291, 84), dir='r', bg=[(286, 78), (291, 78), (286, 84)]),
+OPENINGS = {
+    'bedroom': {
+        'anchor_bedside': dict(kind='drawer', depth=9, base=105, holds='odds'),
+        'anchor_floor_underbed': dict(kind='look', sound='drawer'),
+        'anchor_wall_right_upper': dict(kind='door_h', base=104, hinge='l', cavity='wardrobe'),
+        'anchor_wall_right_lower': dict(kind='drawer', depth=10, base=104, holds='clothes'),
     },
-    'kitchen_d': {
-        'anchor_kitchen_microwave': dict(kind='door_h', rect=(193, 63, 210, 76), angle=58, base=108, hinge='l', cavity='lit'),
-        'anchor_kitchen_pizza_boxes': dict(kind='lid', rect=(244, 93, 262, 102), rise=8, base=108, inside=(168, 126, 78), items=pizza_items),
-    },
-    'kitchen_e': {
-        'anchor_centre_oven': dict(kind='door_drop', rect=(204, 91, 222, 106), angle=70, base=106),
-    },
-    # ----- screens: the picture collapses, a dot, dead glass (a live static / TV under it goes dark too) -----
     'bedroom_b': {
-        'anchor_bedroom_desk': dict(kind='screen_off', rect=(29, 62, 44, 74), glass=SCREEN),
+        'anchor_bedroom_desk': dict(kind='screen_off', glass=SCREEN),
+        'anchor_bedroom_desk_drawer': dict(kind='drawer', depth=9, base=108, holds='papers'),
+        'anchor_floor_underbed': dict(kind='look', sound='drawer'),
     },
-    'study_b': {
-        'anchor_centre_desk': dict(kind='screen_off', rect=(131, 59, 144, 70), glass=SCREEN),
-    },
-    'living_room_b': {
-        'anchor_centre_sofaleft': dict(kind='screen_off', rect=(139, 55, 155, 70), glass=(20, 24, 24)),
-    },
-    'study_d': {
-        'anchor_study_radio': dict(kind='screen_off', rect=(151, 63, 167, 73), glass=(18, 26, 20)),
-    },
-    # ----- bathrooms -----
-    'bathroom_b': {
-        'anchor_bathroom_radio_stool': dict(kind='screen_off', rect=(273, 79, 284, 86), glass=(18, 16, 14)),
-        'anchor_bathroom_vanity': dict(kind='door_h', rect=(10, 87, 27, 110), angle=70, base=108, hinge='l', cavity='dark'),
-    },
-    'bathroom_c': {
-        # the bottle swung over to the other side of its bucket, still down in the ice (everything in the rect that is not wall, rim or ice)
-        'anchor_bathroom_champagne': dict(kind='shift', rect=(206, 80, 212, 93), dx=-1, dy=0, deg=-32.0, pivot='bottom', thr=8,
-                                          bg=[(0xe4, 0xde, 0xd2), (0xe4, 0xcc, 0x9a), (0xd0, 0xe3, 0xe9), (0xc6, 0xdd, 0xe5), (0xa9, 0xbe, 0xc5), (0x89, 0x9a, 0x9f), (0x3c, 0x4a, 0x52)]),
-    },
-    'bathroom_e': {
-        'anchor_bathroom_frosted_cabinet': dict(kind='door_h', rect=(281, 77, 292, 99), angle=75, base=108, hinge='l', cavity='dark'),
-        'anchor_bathroom_hamper': dict(kind='lid', rect=(211, 79, 231, 89), rise=9, base=108, inside=(122, 84, 98), under=(150, 100, 114)),
-    },
-    # ----- bedrooms -----
     'bedroom_c': {
-        'anchor_bedroom_wardrobe': dict(kind='door_h', rect=(7, 41, 25, 100), angle=70, base=108, hinge='l', cavity='wardrobe'),
-        'anchor_bedroom_med_trolley': dict(kind='topple', rect=(257, 82, 263, 89), dir='r', fg=[(192, 122, 58)], thr=14),
-    },
-    'bedroom_e': {
-        # the block tower beside the table (bedroom_variants.TOWER_X) falls to the right; the rocking horse stands NEARER than it, so what the horse covers is laid back over the fall
-        'anchor_bedroom_dollhouse': dict(kind='topple', rect=(61, 68, 77, 99), dir='r', front=(78, 88, 114, 99), thr=30,
-                                         bg=[(185, 201, 214), (230, 227, 217), (224, 220, 208), (112, 110, 104)]),
-        'anchor_bedroom_small_wardrobe': dict(kind='door_h', rect=(291, 49, 302, 98), angle=75, base=108, hinge='r', cavity='wardrobe'),     # the library's kid wardrobe, 28 wide (bedroom_variants.WARDROBE_X)
-    },
-    # ----- dining rooms -----
-    'dining_room': {
-        'anchor_dining_trolley': dict(kind='topple', rect=(245, 74, 251, 87), dir='r', fg=[(90, 26, 34)], thr=12),
-    },
-    'dining_room_b': {
-        'anchor_table_left': dict(kind='topple', rect=(148, 70, 166, 94), dir='r',
-                                  fg=[(184, 208, 208), (77, 106, 60), (217, 102, 46), (192, 69, 58), (232, 184, 58)], thr=8),
-        'anchor_dining_record_player': dict(kind='lid', rect=(277, 65, 297, 71), rise=8, base=108),
-    },
-    'dining_room_c': {
-        'anchor_dining_grandfather_clock': dict(kind='door_h', rect=(108, 60, 120, 98), angle=80, base=108, hinge='l', cavity='dark',
-                                                items=clock_items),
-        'anchor_dining_candelabra': dict(kind='topple', rect=(168, 70, 192, 91), dir='r', fg=[(185, 191, 193)], thr=10),
-    },
-    'dining_room_e': {
-        'anchor_table_left': dict(kind='topple', rect=(149, 72, 158, 90), dir='r', fg=[(90, 138, 192), (62, 96, 134)], thr=14),
-    },
-    # ----- living rooms -----
-    'living_room': {
-        'anchor_centre_coffeetable': dict(kind='topple', rect=(172, 93, 180, 100), dir='r', bg=[(172, 93), (180, 93)], thr=45),
-    },
-    'living_room_c': {
-        'anchor_centre_sofaleft': dict(kind='screen_off', rect=(148, 34, 203, 61), glass=(6, 6, 8)),
-    },
-    'living_room_d': {
-        'anchor_living_tea_table': dict(kind='topple', rect=(115, 91, 125, 100), dir='r', bg=[(115, 91), (125, 91), (115, 97)], thr=50),
-    },
-    # ----- studies / kitchens (tables) -----
-    'study': {
-        'anchor_centre_desk': dict(kind='topple', rect=(148, 70, 166, 91), dir='r', fg=[(63, 122, 82), (94, 156, 114), (176, 148, 86)], thr=10),
-    },
-    'study_e': {
-        'anchor_study_trestle': dict(kind='topple', rect=(226, 78, 234, 98), dir='r', fg=[(185, 196, 196), (147, 112, 63)], thr=8),
-    },
-    'kitchen_c': {
-        'anchor_centre_oven': dict(kind='door_h', rect=(134, 86, 159, 107), angle=62, base=106, hinge='l', cavity='oven'),
-        'anchor_kitchen_pine_table': dict(kind='topple', rect=(252, 84, 262, 95), dir='l', fg=[(95, 120, 150)], thr=10),
+        'anchor_bedroom_wardrobe': dict(kind='door_h', base=105, hinge='l', cavity='wardrobe'),
+        'anchor_bedroom_pill_cabinet': dict(kind='drawer', depth=6, base=105, holds='medicine'),
+        'anchor_bedroom_med_trolley': dict(kind='look', sound='lid'),                                # the first-aid box on its lower tray
     },
     'bedroom_d': {
-        'anchor_bedroom_boxes': dict(kind='lid', rect=(283, 62, 303, 72), rise=8, base=108, inside=(88, 66, 40), under=(150, 112, 64)),
+        'anchor_bedroom_boxes': dict(kind='look', sound='lid'),
     },
-    # ----- wardrobes (above and below) -----
-    'bedroom': {
-        'anchor_wall_right_upper': dict(kind='door_h', rect=(277, 42, 293, 88), angle=70, base=108, hinge='l', cavity='wardrobe'),
-    },
-}
-for _art, _d in OPENINGS_45C.items():
-    OPENINGS.setdefault(_art, {}).update(_d)
-
-# --- round 45d: more of them — things that SWING or ROCK (a path of per-frame turns about a pivot), more doors, lids and tips ---
-OPENINGS_45D = {
     'bedroom_e': {
-        'anchor_bed_pillow': dict(kind='topple', rect=(126, 78, 143, 99), dir='r', thr=10,           # the library's teddy (furn_beds._teddy): its ramp, ribbon and outline
-                                  fg=[(192, 158, 126), (166, 117, 72), (124, 84, 46), (80, 54, 30), (63, 44, 27), (47, 31, 17), (30, 20, 11), (192, 74, 82), (214, 192, 171), (224, 122, 130), (72, 60, 47), (56, 25, 20), (30, 26, 22), (96, 79, 64), (76, 39, 28), (95, 52, 35), (123, 82, 68), (119, 89, 80)]),   # + its eyes and the smear across it
+        'anchor_bedroom_dollhouse': dict(kind='topple', dir='r'),                                  # the tower of blocks beside the dolls' house, falling behind the rocking horse
+        'anchor_bedroom_rocking_horse': dict(kind='shift', pivot='bottom', path=[(0, 0, 7), (0, 0, -6), (0, 0, 4), (0, 0, -2), (0, 0, 0)]),
+        'anchor_bed_pillow': dict(kind='topple', dir='r'),
+        'anchor_bedroom_small_wardrobe': dict(kind='door_h', swing=-0.30, base=105, hinge='r', cavity='wardrobe'),
     },
-    'bathroom_c': {
-        'anchor_bathroom_towel_stand': dict(kind='shift', rect=(232, 66, 248, 93), pivot='top', thr=8,
-                                            fg=[(122, 31, 42), (97, 24, 33), (141, 62, 72), (109, 27, 37)],
-                                            path=[(0, 0, 6), (0, 0, -5), (0, 0, 3), (0, 0, -2), (0, 0, 0)]),
+    'living_room': {
+        'anchor_centre_coffeetable': dict(kind='topple', dir='l'),
+    },
+    'living_room_b': {
+        'anchor_centre_sofaleft': dict(kind='look', sound='screen_off'),
+    },
+    'living_room_c': {
+        'anchor_centre_sofaleft': dict(kind='screen_off', glass=(10, 11, 14)),
     },
     'living_room_d': {
-        'anchor_living_china_cabinet': dict(kind='door_h', rect=(269, 80, 283, 97), angle=70, base=108, hinge='l', cavity='dark',
-                                            items=plates_items),
+        'anchor_living_tea_table': dict(kind='look', sound='lid'),
+    },
+    'dining_room': {
+        'anchor_right_upperdrawers': dict(kind='drawer', depth=9, base=104, holds='cutlery'),
+        'anchor_right_lowerdrawers': dict(kind='door_h', swing=-0.30, base=104, hinge='r', cavity='plates'),
+    },
+    'dining_room_b': {
+        'anchor_right_lowerdrawers': dict(kind='drawer', depth=7, base=104, holds='linen'),
+        'anchor_table_left': dict(kind='topple', dir='l'),                                        # the vase of tulips, across the plate
+        'anchor_dining_record_player': dict(kind='look', sound='arm'),
+    },
+    'dining_room_c': {
+        'anchor_dining_cabinet_cupboard': dict(kind='door_h', base=105, hinge='l', cavity='linen', strip=True),
+        'anchor_dining_grandfather_clock': dict(kind='door_h', swing=-0.30, base=105, hinge='l', cavity='clock'),
+        'anchor_dining_candelabra': dict(kind='topple', dir='l'),
+        'anchor_right_upperdrawers': dict(kind='drawer', depth=7, base=104, holds='cutlery'),
+    },
+    'dining_room_e': {
+        'anchor_table_left': dict(kind='topple', dir='r'),
+        'anchor_right_upperdrawers': dict(kind='drawer', depth=4, base=104, holds='linen'),
+    },
+    'bathroom_b': {
+        'anchor_bathroom_vanity': dict(kind='door_h', base=105, hinge='l', cavity='basin'),
+        'anchor_bathroom_radio_stool': dict(kind='screen_off', glass=(24, 20, 16)),
+    },
+    'bathroom_c': {
+        'anchor_bathroom_champagne': dict(kind='look', sound='shift'),
+        'anchor_bathroom_towel_stand': dict(kind='shift', pivot='top', path=[(0, 0, 6), (0, 0, -5), (0, 0, 3), (0, 0, -2), (0, 0, 0)]),
+    },
+    'bathroom_e': {
+        'anchor_bathroom_frosted_cabinet': dict(kind='door_h', swing=-0.30, base=104, hinge='r', cavity='linen'),
+        'anchor_bathroom_hamper': dict(kind='look', sound='lid'),
+    },
+    'kitchen': {
+        'anchor_centre_fridge': dict(kind='door_h', base=105, hinge='l', cavity='fridge'),
+        'anchor_centre_oven': dict(kind='door_drop', angle=72, base=107),
+    },
+    'kitchen_b': {
+        'anchor_centre_oven': dict(kind='door_drop', angle=70, base=107),
+        'anchor_kitchen_formica_table': dict(kind='shift', sound='topple', dx=9, deg=32, hump=3),
+        'anchor_kitchen_larder': dict(kind='topple', dir='l'),
     },
     'kitchen_c': {
+        'anchor_centre_oven': dict(kind='door_h', swing=-0.30, base=106, hinge='r', cavity='oven'),
+        'anchor_kitchen_dresser_drawer': dict(kind='drawer', depth=6, base=105, holds='linen'),
+        'anchor_kitchen_pine_table': dict(kind='topple', dir='l'),
+    },
+    'kitchen_d': {
+        'anchor_kitchen_microwave': dict(kind='door_h', swing=-0.30, base=104, hinge='l', cavity='lit'),
+        'anchor_kitchen_pizza_boxes': dict(kind='look', sound='lid'),
     },
     'kitchen_e': {
-        'anchor_kitchen_bag_table': dict(kind='topple', rect=(280, 81, 294, 96), dir='l', fg=[(78, 110, 160), (62, 88, 128)], thr=8),
-        'anchor_kitchen_buried_counter': dict(kind='topple', rect=(150, 66, 158, 77), dir='r', fg=[(122, 138, 90)], thr=10),
-        'anchor_kitchen_cat_tins': dict(kind='shift', rect=(264, 114, 271, 123), dx=9, dy=0, deg=180, hump=2.5, fg=[(78, 122, 160)], thr=10),
+        'anchor_centre_oven': dict(kind='door_drop', angle=70, base=107),
+        'anchor_kitchen_bag_table': dict(kind='topple', dir='l'),
+        'anchor_kitchen_buried_counter': dict(kind='topple', dir='r'),
+        'anchor_kitchen_cat_tins': dict(kind='shift', dx=9, deg=180, hump=2.5),
+    },
+    'study': {
+        'anchor_centre_desk': dict(kind='topple', dir='l'),
+    },
+    'study_b': {
+        'anchor_centre_desk': dict(kind='screen_off', glass=SCREEN),
+        'anchor_study_desk_drawer': dict(kind='drawer', depth=8, base=105, holds='files'),
     },
     'study_d': {
-        'anchor_study_boxes': dict(kind='lid', rect=(207, 69, 224, 82), rise=7, base=108, inside=(88, 66, 40), under=(150, 112, 64)),
-        'anchor_study_handset': dict(kind='shift', rect=(235, 76, 249, 100), pivot='bottom', thr=10,
-                                     fg=[(168, 50, 44), (92, 27, 24), (134, 40, 35)],
-                                     path=[(0, 0, 8), (1, 0, -6), (0, 0, 3), (0, 0, 0)]),
+        'anchor_study_radio': dict(kind='screen_off', glass=(24, 20, 16)),                       # the tuning scale goes dark
+        'anchor_study_handset': dict(kind='shift', pivot='bottom', path=[(0, 0, 8), (1, 0, -6), (2, 0, 3), (2, 0, 0)]),
+    },
+    'study_e': {
+        'anchor_study_trestle': dict(kind='topple', dir='r'),
     },
 }
-for _art, _d in OPENINGS_45D.items():
-    OPENINGS.setdefault(_art, {}).update(_d)
-
-
-def render(art_img, spec, f, ref=None):
-    cv = art_img.copy()
-    kind = spec['kind']
-    if kind == 'drawer':
-        draw_drawer(cv, art_img, spec['rect'], f, spec['depth'], spec['base'], spec.get('contents'))
-    elif kind == 'door_h':
-        draw_door_h(cv, art_img, spec['rect'], f, spec['angle'], spec['base'], spec.get('hinge', 'l'),
-                    spec.get('cavity', 'dark'), spec.get('items'))
-    elif kind == 'door_drop':
-        draw_door_drop(cv, art_img, spec['rect'], f, spec['angle'], spec['base'])
-    elif kind == 'topple':
-        draw_topple(cv, art_img, spec['rect'], f, spec.get('dir', 'r'), spec.get('bg'), spec.get('thr', 36), spec.get('pad', 0), spec.get('fg'), ref, spec.get('front'))
-    elif kind == 'shift':
-        nfr = len(spec['path']) if spec.get('path') else int(spec.get('frames', DEFAULT_FRAMES['shift']))
-        draw_shift(cv, art_img, spec['rect'], f, spec.get('dx', 0), spec.get('dy', 0), spec.get('deg', 0.0), spec.get('bg'),
-                   spec.get('thr', 36), spec.get('hump', 0.0), spec.get('fg'), ref, spec.get('path'), int(round(f * nfr)) - 1,
-                   spec.get('pivot', 'center'))
-    elif kind == 'screen_off':
-        draw_screen_off(cv, art_img, spec['rect'], f, spec.get('glass', (14, 18, 20)))
-    elif kind == 'lid':
-        draw_lid(cv, art_img, spec['rect'], f, spec.get('rise', 10), spec.get('base', 108), spec.get('items'), spec.get('inside'), spec.get('under'))
-    else:
-        raise SystemExit('unknown opening kind %r' % kind)
-    return cv
 
 
 DEFAULT_FRAMES = {'topple': 4, 'screen_off': 4, 'shift': 4}
 
 
-def _shifted(spec, dx, dy):
-    out = dict(spec)
-    for k in ('rect', 'front'):
-        if out.get(k) is not None:
-            r = out[k]
-            out[k] = (r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy)
-    if out.get('bg'):
-        out['bg'] = [((p[0] + dx, p[1] + dy) if len(p) == 2 else p) for p in out['bg']]      # (a 2-tuple is a sample POINT, a 3-tuple a colour)
-    if 'base' in out and dy:
-        out['base'] = out['base'] + dy
-    return out
+def render(art_img, spec, f, ref=None):
+    cv = art_img.copy()
+    kind = spec['kind']
+    if ('look' in spec) != (kind == 'look'):
+        raise SystemExit('the table says %s, the drawing %s a look of its own (pixlib.swap)' % (kind, 'draws' if 'look' in spec else 'does not draw'))
+    if kind == 'look':
+        draw_look(cv, art_img, spec['look'][max(0, int(round(f * len(spec['look']))) - 1)], ref)
+    elif kind == 'drawer':
+        draw_drawer(cv, art_img, spec['rect'], f, spec['depth'], spec['base'], spec.get('holds', 'linen'))
+    elif kind == 'door_h':
+        hinge = spec.get('hinge', 'l')
+        draw_door_h(cv, art_img, spec['rect'], f, angle_for(spec['rect'], hinge, spec['base'], spec.get('swing', 0.30)), spec['base'], hinge, spec.get('cavity', 'dark'))
+    elif kind == 'door_drop':
+        draw_door_drop(cv, art_img, spec['rect'], f, spec['angle'], spec['base'])
+    elif kind == 'topple':
+        draw_topple(cv, art_img, spec, f, ref)
+    elif kind == 'shift':
+        nfr = len(spec['path']) if spec.get('path') else int(spec.get('frames', DEFAULT_FRAMES['shift']))
+        draw_shift(cv, art_img, spec, f, int(round(f * nfr)) - 1, ref)
+    elif kind == 'screen_off':
+        draw_screen_off(cv, art_img, spec['rect'], f, spec.get('glass', SCREEN))
+    else:
+        raise SystemExit('unknown opening kind %r' % kind)
+    if 'rect' in spec:
+        _nearer(cv, art_img, spec)
+    return cv
 
 
 def _design_canvas(img):
@@ -732,18 +737,57 @@ def _design_canvas(img):
     return cv
 
 
+PARTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'open_parts')      # written by the room's own drawing (pixlib.opens / pixlib.part)
+_parts = {}
+
+
+def _cells(rows):
+    return [(x + PAD, y) for (y, x0, x1) in rows for x in range(x0, x1 + 1)]
+
+
+def _colours(rows):
+    """Rows of [y, x0, x1, the colours one after another as hex] (module coordinates) as {(x, y): (r, g, b)} on the design canvas."""
+    out = {}
+    for (y, x0, x1, hx) in rows:
+        for i, x in enumerate(range(x0, x1 + 1)):
+            out[(x + PAD, y)] = tuple(int(hx[6 * i + 2 * k:6 * i + 2 * k + 2], 16) for k in range(3))
+    return out
+
+
+def _told_by_drawing(art_name, anchor):
+    """What the room's drawing says moves at this anchor, on the design canvas: {'rect': …} for a front that opens (pixlib.opens); {'seen', 'behind', 'over'} for a thing that tips or slides (pixlib.part);
+    {'look': one {pixel: colour} a frame} for a thing the room draws open itself (pixlib.swap)."""
+    if art_name not in _parts:
+        path = os.path.join(PARTS_DIR, art_name + '.json')
+        _parts[art_name] = json.load(open(path)) if os.path.exists(path) else {}
+    p = _parts[art_name].get(anchor)
+    if p is None:
+        raise SystemExit('%s %s: the drawing names nothing that opens here (pixlib.opens / part / swap)' % (art_name, anchor))
+    if 'rect' in p:
+        x0, y0, x1, y1 = p['rect']
+        return {'rect': (x0 + PAD, y0, x1 + PAD, y1), 'over': _cells(p.get('over', []))}
+    if 'frames' in p:
+        return {'look': [_colours(rows) for rows in p['frames']]}
+    behind = _colours(p['rows'])
+    return {'seen': sorted(behind), 'behind': behind, 'over': _cells(p.get('over', []))}
+
+
 def build_one(art_name, run, anchor, spec):
     path = os.path.join(ROOMS, art_name + RUN_SUFFIX[run] + '.png')
     if not os.path.exists(path):
         return None
-    sh = SHIFTS.get('%s|%s' % (art_name, anchor))
-    if sh is None:
-        return None
-    spec = _shifted(spec, sh[0], sh[1])
-    base = _design_canvas(Image.open(path).convert('RGBA'))
-    first = os.path.join(ROOMS, art_name + '.png')
-    ref = _design_canvas(Image.open(first).convert('RGBA')) if run != 1 and os.path.exists(first) else None
-    nfr = len(spec['path']) if spec.get('path') else int(spec.get('frames', DEFAULT_FRAMES.get(spec['kind'], FRAMES)))
+    LOOK[0] = run
+    spec = dict(spec, **_told_by_drawing(art_name, anchor))
+
+    def finished(suffix):
+        img = Image.open(os.path.join(ROOMS, art_name + suffix + '.png')).convert('RGBA')
+        if spec.get('strip'):                                       # a piece of the balcony strip: it is a picture of its own, laid over the room
+            lay_ = Image.open(os.path.join(ROOMS, art_name + suffix + '_strip.png')).convert('RGBA')
+            img.alpha_composite(lay_)
+        return _design_canvas(img)
+    base = finished(RUN_SUFFIX[run])
+    ref = finished('') if run != 1 else None
+    nfr = len(spec['look']) if spec.get('look') else len(spec['path']) if spec.get('path') else int(spec.get('frames', DEFAULT_FRAMES.get(spec['kind'], FRAMES)))
     fracs = [(i + 1) / float(nfr) for i in range(nfr)]
     frames = [render(base, spec, f, ref) for f in fracs]
     bp = base.load()
@@ -770,7 +814,7 @@ def build_one(art_name, run, anchor, spec):
                     sp[k * w + x, y] = fp[x0 + x, y0 + y]
     name = '%s__%s%s.png' % (art_name, anchor, RUN_SUFFIX[run])
     sheet.save(os.path.join(OUT, name))
-    return {'x': x0 - PAD, 'y': y0, 'w': w, 'h': h, 'frames': nfr, 'kind': spec['kind']}, frames[-1], base      # (module coordinates: x is the design x less the pad)
+    return {'x': x0 - PAD, 'y': y0, 'w': w, 'h': h, 'frames': nfr, 'kind': spec.get('sound', spec['kind'])}, frames[-1], base      # (module coordinates: x is the design x less the pad)
 
 
 FAILED = []
@@ -800,8 +844,18 @@ def main():
                 if run == 1:
                     meta.setdefault(art, {})[anchor] = m
                     preview.append((art + ' ' + anchor, base, last, m))
+    # the drawing, the table and the room's nodes name the same things
+    for fn in sorted(os.listdir(PARTS_DIR)):
+        for anchor in json.load(open(os.path.join(PARTS_DIR, fn))):
+            if anchor not in OPENINGS.get(fn[:-5], {}):
+                FAILED.append('%s %s: the drawing says it opens, the table does not say how' % (fn[:-5], anchor))
+    for art, anchors in OPENINGS.items():
+        nodes = set(re.findall(r'\[node name="(anchor_\w+)"', open(os.path.join(ROOT, 'scenes', 'Room_Modules', art + '.tscn')).read()))
+        for anchor in anchors:
+            if anchor not in nodes:
+                FAILED.append('%s %s: the room has no such node to search' % (art, anchor))
     if FAILED:
-        print('OPENABLES: %d openings do not fit the 240 px module:' % len(FAILED))
+        print('OPENABLES: %d openings are wrong:' % len(FAILED))
         for f in FAILED:
             print('  ', f)
         sys.exit(1)

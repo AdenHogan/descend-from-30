@@ -4,15 +4,10 @@ shaded candles and crystal drops, a stack of sheets with their edges, plates in 
 
 Each function draws into a canvas at (ox, oy) inside the footprint its @piece declares (furn_*.py delegate here).
 """
-import math
 import random
 
 import propkit as K
-from pixlib import hexc, shade, mix
-
-
-def _px(c, x, y, col):
-    c.put(int(x), int(y), col)
+from pixlib import hexc, shade
 
 
 def bin_bags(c, ox, oy, p):

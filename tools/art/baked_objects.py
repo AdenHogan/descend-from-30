@@ -14,6 +14,7 @@ import os
 
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shared_json
 from pixlib import MW as W          # the MODULE's width (pixlib.MW)
 H = 144
 MIN_PX = 60                         # smaller than this is a speck (a nail, a crumb), not an object
@@ -101,10 +102,6 @@ def write(name, img, bare, root, art=None):
     `art` = the picture exported as assets/rooms/<name>.png (what the staleness hash covers)."""
     objs = objects(img, bare)
     path = os.path.join(root, META)
-    data = {}
-    if os.path.exists(path):
-        data = json.load(open(path))
-    data[name] = {'sha': sha(art if art is not None else img), 'objects': objs}
-    with open(path, 'w') as f:
-        f.write('{\n' + ',\n'.join('%s: %s' % (json.dumps(k), json.dumps(data[k], sort_keys=True, separators=(',', ':'))) for k in sorted(data)) + '\n}\n')
+    mine = {name: {'sha': sha(art if art is not None else img), 'objects': objs}}
+    shared_json.update(path, lambda data: data.update(mine), lambda data: '{\n' + ',\n'.join('%s: %s' % (json.dumps(k), json.dumps(data[k], sort_keys=True, separators=(',', ':'))) for k in sorted(data)) + '\n}\n')
     return objs

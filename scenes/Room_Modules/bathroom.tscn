@@ -40,7 +40,7 @@ position = Vector2(108, 88)
 position = Vector2(144, 88)
 
 [node name="anchor_floor_laundrybag" type="Marker2D" parent="."]
-position = Vector2(181, 93)
+position = Vector2(181, 88)
 
 [node name="anchor_wall_shower" type="Marker2D" parent="."]
 position = Vector2(215, 96)

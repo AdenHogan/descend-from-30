@@ -13,14 +13,14 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from pixlib import persp
-from pixlib import Canvas, hexc, shade, rrect, finish_module, setback
+from pixlib import Canvas, hexc, shade, mix, finish_module, setback
 import furn as F
+import pixlib as PX
+import propkit as K
 
 CHROME = hexc('a9aeb0')
 CHROME_DK = hexc('7b8083')
 STEEL = hexc('9aa1a3')
-STEEL_DK = hexc('737a7c')
-BLOOD = hexc('4a1d1b', 150)
 DARK = hexc('2c2620')
 
 
@@ -39,8 +39,9 @@ def base_units(c, x0, x1, top, P, worktop, worktop_edge, doors=None, open_door=N
         d0 = x0 + 2 + i * w
         d1 = d0 + w - 2
         if i == open_door:
-            c.rect(d0, top + 6, d1, 93, DARK)
-            c.poly([(d0, top + 6), (d0 - 5, top + 8), (d0 - 5, 91), (d0, 93)], b)
+            import props3d
+            props3d.cupboard(c, d0, top + 6, d1, 93, DARK, hexc('7a5e44'), shelves=1, seed=x0 + i)
+            props3d.door_ajar(c, d0, top + 6, 93, 6, -1, b, lt, dk, drop=(1, 2))
             continue
         c.box(d0, top + 6, d1, 93, b, dk)
         c.hline(d0 + 1, d1 - 1, top + 7, lt)
@@ -57,10 +58,9 @@ def wall_units(c, x0, x1, top, bottom, P, open_door=None):
         d0 = x0 + 2 + i * w
         d1 = d0 + w - 2
         if i == open_door:
-            c.rect(d0, top + 2, d1, bottom - 2, DARK)
-            c.hline(d0, d1, (top + bottom) // 2, dk)
-            c.rect(d0 + 2, (top + bottom) // 2 - 6, d0 + 5, (top + bottom) // 2 - 1, hexc('c0a060'))
-            c.rect(d0 + 7, bottom - 8, d1 - 2, bottom - 3, hexc('b0453a'))
+            import props3d
+            props3d.cupboard(c, d0, top + 2, d1, bottom - 2, DARK, hexc('7a5e44'), shelves=1, seed=x0)
+            props3d.door_ajar(c, d1, top + 2, bottom - 2, 5, 1 if i == doors - 1 else -1, b, lt, dk, drop=(1, 2))
             continue
         c.box(d0, top + 2, d1, bottom - 2, b, dk)
         c.hline(d0 + 1, d1 - 1, top + 3, lt)
@@ -68,24 +68,30 @@ def wall_units(c, x0, x1, top, bottom, P, open_door=None):
         c.rect(hx, bottom - 8, hx + 1, bottom - 4, CHROME)
 
 
-def cooker(c, x0, top, body, body_dk, out, hob=hexc('2e2c29')):
+def cooker(c, x0, top, body, body_dk, out, hob=hexc('2e2c29'), opens='anchor_centre_oven'):
     """A free-standing cooker slotted into the run: hob on top, a knob strip, the oven door."""
     x1 = x0 + 26
     c.rect(x0, top - 1, x1, top + 2, hob)
+    c.hline(x0 + 1, x1 - 1, top - 1, shade(hob, 1.2))
     c.box(x0, top + 3, x1, 99, body, out)
     c.rect(x0 + 1, top + 4, x1 - 1, top + 7, body_dk)
     for kx in range(x0 + 4, x1 - 2, 5):
         c.put(kx, top + 5, out)
     c.box(x0 + 3, top + 10, x1 - 3, 94, body, out)
+    PX.opens(opens, x0 + 3, top + 10, x1 - 3, 94)
     c.rect(x0 + 6, top + 14, x1 - 6, top + 22, hexc('2f2a26'))
     c.hline(x0 + 5, x1 - 5, top + 11, CHROME)
 
 
-def a_frame_sink(c, x0, x1, top, steel=STEEL, steel_dk=STEEL_DK):
-    c.rect(x0, top, x1, top + 2, steel)
-    c.hline(x0 + 2, x1 - 2, top + 1, steel_dk)
-    c.rect((x0 + x1) // 2 - 1, top - 8, (x0 + x1) // 2, top - 1, CHROME_DK)
-    c.hline((x0 + x1) // 2 - 4, (x0 + x1) // 2, top - 8, CHROME_DK)
+def steel_sink(c, tf, x0, x1, tap_h=8):
+    """A steel sink let INTO the worktop (round 59: it was a strip along the front edge): the basin, the drainer to its right, a mixer tap at the wall. `tf` = the worktop's pixlib.TopFace."""
+    import props3d as P3
+    split = x0 + int(round((x1 - x0) * 0.62))
+    P3.basin(c, tf, x0, split, 0.10, 0.92, STEEL, hexc('5f6b62'))
+    P3.drainer(c, tf, split + 1, x1, 0.10, 0.92, STEEL)
+    back = tf.rows()[0]
+    P3.mixer_tap(c, tf.x_at((x0 + split) // 2 - 3, back), back, tap_h, 5, STEEL)
+    return split
 
 
 # ============================================================================================
@@ -103,10 +109,8 @@ def b_wall(c):
         c.hline(0, 172, y, hexc('c8c2b0'))
     for x in range(0, 173, 6):
         c.vline(x, 56, 93, hexc('c8c2b0'))
-    c.ellipse(136, 64, 14, 6, hexc('c8b890', 70))                                           # grease behind the hob,
-    c.ellipse(138, 66, 8, 3, hexc('b8a478', 70))                                            # soaked into the grout
-    for i in range(5):
-        c.ellipse(180 + i * 6, 14 + (i % 2) * 3, 7, 5, hexc('8a9a70', 60))
+    F.grease(c, 136, 65, 15, 7, hexc('b8a068'))                                              # grease behind the hob, soaked into the grout
+    F.ceiling_damp(c, 176, 212, 11, hexc('8a9a70'), seed=50)
 
 
 def b_decor(c):
@@ -127,37 +131,28 @@ def b_furniture(c):
     def _run(c):
         base_units(c, 48, 170, 70, YEL, hexc('d6d2c4'), hexc('8a8678'), doors=6, open_door=2)
         cooker(c, 122, 70, hexc('ece8dc'), hexc('c9c5b8'), hexc('5e5a50'))
-        c.rect(126, 67, 135, 69, hexc('9aa1a3')); c.rect(137, 67, 143, 69, hexc('b0453a'))   # a kettle, a pan (low: the window's box ends at row 66)
-        a_frame_sink(c, 50, 70, 70)
-        c.rect(152, 63, 166, 69, hexc('d9c24a'))                                                # a bread bin
-        c.hline(152, 166, 63, hexc('b89830'))
-    setback(c, _run, depth=7, top=69, x_range=(47, 171), rake=1.0)
-    # the dinette: a formica table with chrome legs, a chair pulled out, side-on (the second chair went with the 80 px)
+    tf = PX.TopFace(69, setback(c, _run, depth=7, top=69, x_range=(47, 171), rake=1.0, plain_side=True))
+    import furn_embed as FE
+    import props3d as P3
+    steel_sink(c, tf, 51, 69)
+    for hx in (129, 142):
+        P3.hob_ring(c, tf, hx, 0.5, 4)
+    P3.kettle(c, tf.x_at(129, tf.row(0.5)) - 6, tf.row(0.5))                                    # the kettle and a red pan on the rings, the bread bin beside them (the library's own)
+    P3.saucepan(c, tf.x_at(142, tf.row(0.4)), tf.row(0.4), 4.0, 5, hexc('b0453a'), handle=1)
+    FE.lay(c, 'bread_bin', 'cream', 154, tf.row(0.45), floor=False)
+    # the dinette: a formica table with chrome legs, a chair pulled out from it, turned half round (the second chair went with the 80 px)
     chr_ = (CHROME, hexc('c9ced0'), CHROME_DK, hexc('4a4e50'))
+    P3.chair_beyond(c, 165, 119, CHROME, hexc('d8584a'), 'ladder', 48)
     F.table_front(c, 178, 232, 92, 120, chr_, depth=5, cloth=hexc('d86a5a'), cloth_dk=hexc('b0453a'), hem=101)
     for y in range(93, 97):
-        for x in range(178, 233, 4):
-            c.put(x + (y % 2) * 2, y, hexc('e8a090'))
-    F.side_chair(c, 160, 120, chr_, facing_right=True)
-    c.rect(160, 101, 173, 103, hexc('d86a5a'))
-    c.rect(186, 87, 194, 91, hexc('ece8dc')); c.rect(210, 88, 216, 91, hexc('6f8fa0'))       # a plate, a cup
-    c.ellipse(204, 90, 3, 1, BLOOD)
-    # a tall larder cupboard at the right end (x 237..270, clear of the edge column)
-    def _larder(c):
-        d = -40
-        c.shadow(293 + d, 100, 17, 2, 100)
-        c.box(277 + d, 16, 310 + d, 99, YEL[0], YEL[3])
-        c.box(280 + d, 19, 307 + d, 56, YEL[0], YEL[2])
-        c.rect(280 + d, 58, 307 + d, 96, DARK)                                              # its lower door open
-        for sy in (68, 80):
-            c.hline(280 + d, 307 + d, sy, YEL[2])
-        for (x, h, col) in ((282, 8, hexc('c0a060')), (288, 6, hexc('b0453a')), (294, 9, hexc('6a8a5a')), (301, 5, hexc('c0a060'))):
-            c.rect(x + d, 67 - h, x + 4 + d, 67, col)
-        for (x, col) in ((282, hexc('9aa3a8')), (287, hexc('9aa3a8')), (297, hexc('c9b86a'))):
-            c.rect(x + d, 74, x + 3 + d, 79, col)
-        c.poly([(310 + d, 58), (314 + d, 60), (314 + d, 94), (310 + d, 96)], YEL[0])         # the door, swung
-        c.rect(304 + d, 36, 305 + d, 42, CHROME)
-    setback(c, _larder, depth=4, top=16, x_range=(237, 270), rake=1.0)
+        for x in range(181, 230, 6):
+            c.put(x + (y % 2) * 3, y, hexc('e8a090'))
+    P3.plate_down(c, 194, 95, r=5.5, cutlery='done')
+    PX.part(c, 'anchor_kitchen_formica_table', lambda l: P3.mug(l, 210, 97, 2.6, 6, hexc('6f8fa0')))
+    P3.packet(c, 219, 96, 6, 9, hexc('e0b83a'))
+    # the library's tall larder at the right end, the last tin on its middle shelf standing on its own (it goes over when you search; until round 59 it hung in the air above the others)
+    FE.lay(c, 'larder_tall', 'yellow', 240, 105, params={'clear': {1: 11}})
+    PX.part(c, 'anchor_kitchen_larder', lambda l: P3.can(l, 262.5, 84, 2.5, 6, hexc('b84a3a')))
     F.pendant(c, 205, 24, 'orange', dome=True)                                    # over the table (clear of the clock)
 
 B_ANCHORS = [('anchor_kitchen_wall_units', 138, 42, 'bp'), ('anchor_kitchen_base_units', 98, 84, 'bp'),
@@ -213,24 +208,29 @@ def range_cooker(c, x0, x1, top):
     green, green_dk, green_lt, out = hexc('3e6a4a'), hexc('2e5238'), hexc('4e7e5a'), hexc('1a2a1e')
     c.shadow((x0 + x1) // 2, 100, (x1 - x0) // 2 + 2, 2, 110)
     c.rect(x0 - 1, top - 3, x1 + 1, top, hexc('9aa1a3'))                                   # hob lids
-    for hx in (x0 + 6, x1 - 16):
-        c.ellipse(hx + 5, top - 3, 6, 2, hexc('b9bfc1'))
+    c.hline(x0 - 1, x1 + 1, top - 3, hexc('c4cacc')); c.hline(x0 - 1, x1 + 1, top, hexc('6a7072'))
     c.box(x0, top + 1, x1, 99, green, out)
     c.hline(x0 + 1, x1 - 1, top + 2, green_lt)
     for (d0, d1) in ((x0 + 3, (x0 + x1) // 2 - 2), ((x0 + x1) // 2 + 2, x1 - 3)):
         c.box(d0, top + 5, d1, top + 18, green, green_dk)
         c.hline(d0 + 2, d1 - 2, top + 7, hexc('d6d2c4'))
         c.box(d0, top + 21, d1, 95, green, green_dk)
+        if d1 == x1 - 3:                                                                    # (the other oven's door has the towel over it)
+            PX.opens('anchor_centre_oven', d0, top + 5, d1, top + 18)
         c.hline(d0 + 2, d1 - 2, top + 23, hexc('d6d2c4'))
     c.hline(x0 - 2, x1 + 2, top + 3, hexc('d6d2c4'))                                        # the rail
-    c.rect(x0 + 4, top + 4, x0 + 12, top + 12, hexc('d8d2c2'))                              # a tea towel on it
+    import props3d
+    props3d.towel_on_rail(c, x0 + 5, x0 + 12, top + 3, top + 14)                            # a tea towel on it
 
 
 def c_furniture(c):
     # WITH DEPTH (owner round 14): the dresser (3px left, clear of window L), the butler sink, the range
-    setback(c, lambda l: F.moved(l, _dresser, 39, 0), depth=5, top=20, x_range=(44, 82), rake=1.0)
+    setback(c, lambda l: F.moved(l, _dresser, 39, 0), depth=5, top=20, x_range=(44, 82), rake=1.0, plain_side=True)
     F.moved(c, butler_sink, 40, 0)                                                          # (240 px module: everything left of the range moved 36-39 px in)
-    setback(c, lambda l: range_cooker(l, 135, 191, 70), depth=6, top=67, rake=1.0)
+    tf = PX.TopFace(67, setback(c, lambda l: range_cooker(l, 135, 191, 70), depth=6, top=67, rake=1.0, plain_side=True))
+    import props3d
+    for hx in (149, 177):                                                                   # its two domed lids, lying shut IN the top (torn across its front edge they were two crosses)
+        props3d.chrome_lid(c, tf, hx, 0.5, 9)
     _c_rest(c)
 
 
@@ -241,12 +241,13 @@ def _dresser(c):
     c.rect(10, 22, 44, 57, hexc('4a3620'))
     for sy in (34, 46):
         c.rect(10, sy, 44, sy + 1, F.PINE[1])
-    for i, px in enumerate(range(14, 44, 8)):
-        c.ellipse(px, 28, 3, 4, hexc('e6ddc8')); c.ellipse(px, 28, 1, 2, hexc('5f7896'))
-        if i != 2:
-            c.ellipse(px, 40, 3, 4, hexc('e6ddc8')); c.ellipse(px, 40, 1, 2, hexc('b0453a'))
-    c.rect(12, 50, 16, 56, hexc('c9a06a')); c.rect(20, 51, 28, 56, hexc('7a8a5a'))
-    F.chest(c, 8, 46, 60, 100, F.PINE, drawers=2, open_row=1)
+    import props3d
+    for i, px in enumerate((15, 27, 39)):                                                   # the plates, round and standing on edge along the rack, one gone from the lower row
+        props3d.plate_up(c, px, 33, 9, china=hexc('e6ddc8'), rim=hexc('4f6a90'))
+        if i != 1:
+            props3d.plate_up(c, px, 45, 9, china=hexc('e6ddc8'), rim=hexc('b0453a'), pattern='dots')
+    props3d.mug(c, 16, 57, 3.0, 6, hexc('c9a06a')); props3d.mug(c, 27, 57, 3.0, 6, hexc('7a8a5a')); props3d.mug(c, 38, 57, 3.0, 6, hexc('5f7896'))
+    PX.opens('anchor_kitchen_dresser_drawer', *F.chest(c, 8, 46, 60, 100, F.PINE, drawers=2, open_row=1)[1])
 
 
 def butler_sink(c):
@@ -274,34 +275,24 @@ def butler_sink(c):
     c.put(d_[0], d_[1], hexc('5a5850'))                                   # the plughole
     c.hline(f['fl'][0] + 1, f['fr'][0] - 1, f['fl'][1] + 1, hexc('f8f6ee'))
     c.hline(f['fl'][0] + 2, f['fr'][0] - 2, f['fbl'][1] - 1, porc_dk)
-    c.rect(70, 68, 72, 72, CHROME_DK)                                     # the tap, off the wall (kept
-    c.hline(70, 76, 67, CHROME)                                           # under the L window box)
-    c.vline(76, 68, 70, CHROME_DK)
+    import props3d
+    props3d.mixer_tap(c, 68, 73, 6, 5, hexc('b4bcc0'))                    # the tap, at the wall (under the L window box)
 
 
 def _c_rest(c):
     # the long pine table with a bench, out in the room
+    import props3d as P3
+    for (cx, yaw) in ((222, 8), (253, -8)):
+        P3.chair_beyond(c, cx, 114, F.PINE[0], None, 'ladder', yaw)
     F.table_front(c, 204, 270, 94, 121, F.PINE, depth=6)
-    F.chair_back(c, 214, 80, 94, F.PINE, width=16)
-    F.chair_back(c, 246, 80, 94, F.PINE, width=16)
-    c.rect(207, 112, 267, 114, F.PINE[1])                                                   # the bench
-    c.hline(207, 267, 112, F.PINE[3])
+    c.hline(208, 266, 111, shade(F.PINE[1], 1.12)); c.hline(207, 267, 112, F.PINE[1])       # the bench along its near side, its seat seen from above
+    c.rect(207, 113, 267, 114, shade(F.PINE[0], 0.92)); c.hline(208, 266, 115, F.PINE[3])
     for lx in (210, 262):
-        c.rect(lx, 115, lx + 1, 121, F.PINE[2])
-    c.ellipse(232, 92, 7, 2, hexc('e6ddc8'))                                                # a loaf, a jug, a knife
-    c.rect(228, 88, 236, 91, hexc('c9904a'))
-    c.rect(246, 86, 251, 93, hexc('5f7896'))
-    c.line(254, 93, 262, 92, hexc('b9bfc1'))
-    c.ellipse(258, 95, 3, 1, BLOOD)
-    def _veg(c):
-        # a basket of veg set down on the table
-        c.shadow(112, 121, 10, 2, 110)
-        c.poly([(102, 110), (122, 110), (120, 121), (104, 121)], hexc('b39a6a'))
-        for y in range(112, 121, 3):
-            c.hline(103, 121, y, hexc('8a7348'))
-        c.ellipse(108, 108, 3, 2, hexc('c9904a')); c.ellipse(115, 108, 3, 2, hexc('7a8a3a'))
-        c.poly([(117, 106), (124, 100), (122, 108)], hexc('4e7e3a'))
-    F.moved(c, _veg, 108, -27)
+        for k, t in enumerate((1.12, 0.9, 0.62)):
+            c.vline(lx + k, 116, 121, shade(F.PINE[0], t))
+    P3.basket_veg(c, 221, 97)
+    PX.part(c, 'anchor_kitchen_pine_table', lambda l: P3.jug(l, 238, 98, hexc('5f7896')))
+    P3.loaf(c, 245, 98)
     F.pendant(c, 258, 24, 'green')                                                # over the pine table (right of the R window box)
 
 C_ANCHORS = [('anchor_kitchen_pine_dresser', 62, 40, 'bp'), ('anchor_kitchen_dresser_drawer', 63, 88, 'bp'),
@@ -321,10 +312,8 @@ def d_wall(c):
     c.rect(100, 58, 230, 93, hexc('d8d2c2'))                                                 # a white splashback
     for y in range(58, 94, 7):
         c.hline(100, 230, y, hexc('b9b3a4'))
-    c.ellipse(170, 66, 12, 5, hexc('b8a878', 60))                                           # a grease stain
-    c.ellipse(168, 67, 7, 3, hexc('a8986a', 60))
-    for i in range(6):
-        c.ellipse(26 + i * 7, 14 + (i % 2) * 4, 9, 5, hexc('6a6a4a', 60))
+    F.grease(c, 170, 67, 14, 7, hexc('a89458'))                                              # grease behind the hob
+    F.ceiling_damp(c, 34, 78, 13, hexc('6a6a4a'), seed=52)
 
 
 def d_decor(c):
@@ -351,7 +340,7 @@ def d_furniture(c):
     for (px_, py_, rx, ry) in ((53, 109, 7, 2), (59, 111, 5, 1.6), (49, 111, 3, 1)):
         c.ellipse(px_, py_, rx, ry, hexc('d8d4c8')); c.ellipse(px_ - 0.5, py_ - 0.3, rx - 1, max(0.6, ry - 0.6), hexc('f2efe4'))
     c.put(51, 108, hexc('ffffff')); c.put(58, 110, hexc('ffffff'))
-    setback(c, _d_run, depth=7, top=72, x_range=(99, 233), rake=1.0)
+    _d_on_the_run(c, setback(c, _d_run, depth=7, top=72, x_range=(99, 233), rake=1.0, plain_side=True))
     _d_rest(c)
 
 
@@ -409,7 +398,7 @@ def _d_fridge(c):
     # the fridge floor: a crisper on the right (lettuce, a tomato); on the left the milk has pooled
     # and run out over the sill
     c.rect(23, 89, 37, 96, hexc('b9c8c8')); c.hline(23, 37, 89, hexc('dfeaea'))
-    c.ellipse(28, 93, 3, 2, hexc('7a9a4a')); c.ellipse(33, 93, 2, 1.5, hexc('c0453a'))
+    K.sphere(c, 28.0, 93.0, 2.9, 2.6, hexc('7a9a4a'), gloss=True); K.sphere(c, 33.5, 93.6, 1.9, 1.9, hexc('c0453a'), gloss=True); K.sphere(c, 36.0, 94.0, 1.4, 1.5, hexc('c0453a'))
     c.hline(11, 22, 96, MILK); c.hline(12, 20, 95, shade(MILK, 0.92))
     c.vline(15, 97, 99, MILK); c.vline(16, 97, 98, shade(MILK, 0.9))        # over the sill
 
@@ -441,7 +430,8 @@ def _d_fridge_door(c):
     # the egg tray at the top: a row of eggs in their cups
     for i in range(3):
         ex = 3 + i * max(2, (w - 4) // 3 + 1)
-        src.ellipse(ex, 9, 1.4, 2.0, hexc('e8d8b8')); src.put(ex, 8, hexc('f4ead0'))
+        for (dx, dy, k) in ((0, 0, 1.12), (-1, 1, 1.06), (0, 1, 1.2), (1, 1, 0.94), (-1, 2, 1.0), (0, 2, 1.04), (1, 2, 0.84), (0, 3, 0.86), (-1, 3, 0.9)):      # an egg, small end up
+            src.put(ex + dx, 7 + dy, shade(hexc('e6d2ae'), k))
     bin_(13)
     kx = 2                                                                  # ketchup + mustard on the shelf
     src.rect(kx, 21, kx + 2, 29, hexc('b0453a')); src.put(kx + 1, 20, hexc('f4f0e4')); src.put(kx, 22, hexc('d8625a'))
@@ -457,59 +447,52 @@ def _d_run(c):
     # the counter run with a sink full of dishes and a microwave
     base_units(c, 100, 232, 72, (hexc('e6e2d6'), hexc('f0ece2'), hexc('c9c5b8'), hexc('6d6c64')),
                hexc('6a6a66'), hexc('3a3a38'), doors=6, open_door=4)
-    a_frame_sink(c, 130, 164, 72)
-    # (round 18: flat coloured ovals read as fish) the washing-up piled in the sink: plates stood on
-    # edge, a saucepan with its handle out, a mug, the tap behind them
-    c.rect(148, 58, 150, 66, hexc('9aa3a8'))
-    c.hline(145, 150, 58, hexc('7a8083'))
-    for (x, col) in ((133, hexc('e6ddc8')), (136, hexc('e6ddc8')), (139, hexc('d8cfb4'))):
-        c.ellipse(x, 66, 1.6, 5.5, shade(col, 0.8))
-        c.ellipse(x - 0.4, 66, 1.0, 4.6, col)
-    c.rect(143, 64, 154, 71, hexc('8a9094'))                                                 # the saucepan
-    c.hline(143, 154, 64, hexc('b9c0c2')); c.vline(154, 64, 71, hexc('6a7072'))
-    c.ellipse(148, 64, 5, 1, hexc('4a5052'))
-    c.line(155, 65, 163, 61, hexc('3a3a38')); c.line(155, 66, 163, 62, hexc('2a2a28'))    # its handle
-    c.rect(157, 66, 160, 71, hexc('5f7896')); c.put(161, 68, hexc('5f7896'))                # a mug
-    c.hline(157, 160, 66, hexc('7f98b6'))
-    c.box(168, 56, 200, 71, hexc('3a3a3d'), hexc('1c1c1e'))                                 # microwave (left of the R window box)
-    c.rect(171, 59, 190, 68, hexc('22302c'))
-    c.rect(192, 59, 198, 68, hexc('26262a'))
-    c.put(195, 61, hexc('4e8a5a'))
-    c.rect(106, 66, 114, 71, hexc('c9b58a')); c.rect(116, 65, 120, 71, hexc('9aa3a8'))       # cereal, a can
+
+
+def _d_on_the_run(c, shift):
+    """On the student's worktop: a steel sink with the washing-up still IN it (two plates and a bowl standing in the water), a pan and a mug on the drainer, the microwave, a box of cereal, a tin."""
+    import furn_embed as FE
+    import props3d as P3
+    tf = PX.TopFace(72, shift)
+    split = steel_sink(c, tf, 124, 160, tap_h=10)
+    foot = tf.row(0.30)
+    wash = Canvas(bg=(0, 0, 0, 0), seed=12)                                                      # what stands in the basin, on a layer of its own: its feet are under the water
+    for (x, rim, dy) in ((129, hexc('8aa0b8'), 0), (134, hexc('b0453a'), 0)):                   # two plates on edge, one half behind the other
+        P3.plate_up(wash, tf.x_at(x, foot), foot + dy, 9, rim=rim, china=hexc('e6ddc8'))
+    x = tf.x_at(143, foot)
+    K.cyl(wash, x, foot - 10, foot, 4.6, hexc('8a9094'), ry=1.5, cap=True, inner=hexc('34383a'), gloss=True)      # a stock pot left to soak, a band and two ears
+    wash.hline(x - 4, x + 3, foot - 6, hexc('6a7072')); wash.put(x - 6, foot - 8, hexc('5a6062')); wash.put(x + 5, foot - 8, hexc('4a5052'))
+    wash.hline(x - 6, x - 5, foot - 7, hexc('7a8082')); wash.hline(x + 4, x + 5, foot - 7, hexc('4a5052'))
+    for y in range(foot - 13, foot + 2):
+        for xx in range(tf.x_at(124, foot), tf.x_at(split, foot) + 3):
+            q = wash.px[xx, y]
+            if q[3]:
+                c.put(xx, y, mix(q, hexc('4c5852'), 0.70) if y >= foot - 1 else q)               # the waterline
+    c.hline(tf.x_at(124, tf.rows(0.10)[-1]), tf.x_at(split, tf.rows(0.10)[-1]), tf.rows(0.10)[-1], shade(STEEL, 1.24))      # the near rim, in front of all of it
+    y = tf.row(0.42)
+    P3.saucepan(c, tf.x_at(split + 6, y), y, 4.6, 6, hexc('8a9094'), handle=1)
+    y = tf.row(0.45)
+    FE.lay(c, 'microwave', 'black', tf.x_at(173, y), y, floor=False, opens='anchor_kitchen_microwave')      # (left of the R window box, x 204)
+    x = tf.x_at(108, y)
+    K.slab(c, x, y - 9, x + 6, y, hexc('c9a24a'), d=2, inset=1)                                 # cereal: a tall box, its band and its bowl
+    c.rect(x + 1, y - 7, x + 5, y - 5, hexc('b0453a')); c.rect(x + 2, y - 3, x + 4, y - 2, hexc('f0e8d0'))
+    F.tin(c, tf.x_at(120, y), y, 3, 6, hexc('b4b8b4'), label=hexc('4e7aa0'), handle=False)
 
 
 def _d_rest(c):
     # the camping table out in the room: a kettle, mugs, an ashtray (240 px module: it stands in front of the counter's left end, 28 px right of where it was)
-    F.moved(c, _d_camp_table, 28, 0)
+    import furn_embed as FE
+    import furn_kitchen as FK
+    FE.lay(c, 'table_kitchen', 'camping', 94, 119, override=dict(draw=lambda cc, ox, oy, p: FK.table_kitchen(cc, ox, oy, dict(p, seat=False))))      # (its chair has no room between two step-up spots)
     _d_rest_floor(c)
-
-
-def _d_camp_table(c):
-    c.shadow(84, 121, 18, 2, 110)
-    c.poly([(69, 92), (99, 92), (102, 98), (66, 98)], hexc('b9c0c2'))             # its top, from above
-    c.hline(69, 99, 92, hexc('8a9294'))
-    c.rect(66, 98, 102, 100, hexc('8f9698'))                                     # the aluminium edge
-    c.hline(66, 102, 98, hexc('d9e0e2'))
-    c.line(70, 101, 78, 121, hexc('7b8083')); c.line(78, 101, 70, 121, hexc('7b8083'))
-    c.line(90, 101, 98, 121, hexc('7b8083')); c.line(98, 101, 90, 121, hexc('7b8083'))
-    c.rect(72, 90, 80, 97, hexc('9aa3a8')); c.put(81, 92, hexc('9aa3a8'))
-    c.rect(86, 93, 90, 97, hexc('e6ddc8')); c.rect(93, 94, 97, 97, hexc('4e6ea0'))
 
 
 def _d_rest_floor(c):
     # two pizza boxes on the floor against the wall, between the counter and the bins (owner round 17:
     # the old stack of four with its lid up against the wall clipped the counter and looked messy) —
     # flat square boxes seen from above, a grease ring through the top lid
-    from pixlib import pbox, pellipse
-    wx0, wx1 = 224.0, 242.0
-    card, card_dk, card_out = hexc('c9b58a'), hexc('a8946a'), hexc('7a6a45')
-    c.shadow(238, 111, 13, 2, 110)
-    for i in range(2):
-        jx = (0, 1.5)[i]
-        pbox(c, wx0 + jx, 100 - 2.6 * (i + 1), wx1 + jx, 100 - 2.6 * i, 1, 10, card, shade(card, 1.1), card_dk, card_out)
-    y_top = 100 - 2.6 * 2
-    pellipse(c, (wx0 + wx1) / 2 + 2, y_top, 3, 8, 5, hexc('b39a6a'))                   # the grease ring
-    pellipse(c, (wx0 + wx1) / 2 + 2, y_top, 4, 7, 3.5, shade(card, 1.1))
+    import props3d
+    PX.swap(c, 'anchor_kitchen_pizza_boxes', lambda l, t: props3d.pizza_boxes(l, 230, 249, 109, d=8, n=2, lean=-6, opened=t))      # searched, the top one's lid goes back
     F.bin_bag(c, 255, 105, 22, 24, seed=11)                                    # standing out on the floor
     F.bin_bag(c, 267, 106, 14, 16, seed=5)
     F.bare_bulb(c, 160, 26)
@@ -551,34 +534,9 @@ def e_floor(c):
     F.floor_lino(c, hexc('8a7a5e'), hexc('a08e6e'), size=16)
 
 
-def paper_stack(c, x0, base, h, w=16, lean=0):
-    """A bundle of old newspapers (round 17: neat white slabs with a red string read as a tower of
-    pizza boxes): thin sheets of mixed newsprint, a little out of line, the folded edges showing
-    grey print, tied with brown twine down the front and over the top."""
-    import random as _r
-    rng = _r.Random(x0 * 7 + h)
-    tones = [hexc('d8d2c0'), hexc('cfc8b2'), hexc('e0dac8'), hexc('c4bda6'), hexc('d4ccb4')]
-    c.shadow(x0 + w // 2, base, w // 2 + 2, 1, 110)
-    for i in range(0, h, 2):
-        dx = (lean * i) // max(h, 1) + rng.choice((-1, 0, 0, 0, 1))
-        col = rng.choice(tones)
-        c.rect(x0 + dx, base - i - 1, x0 + dx + w, base - i, col)
-        c.hline(x0 + dx, x0 + dx + w, base - i, shade(col, 0.86))
-        for _ in range(2):                                                     # print on the folds
-            px = x0 + dx + rng.randrange(1, w - 1)
-            c.hline(px, min(x0 + dx + w - 1, px + rng.randrange(1, 4)), base - i - 1, hexc('9a9484'))
-        if rng.random() < 0.15:                                                # a yellowed one
-            c.hline(x0 + dx, x0 + dx + w, base - i - 1, hexc('d8c89a'))
-    tw = hexc('7a5a36')
-    mid = x0 + w // 2 + lean // 2
-    c.vline(mid, base - h, base - 1, tw)                                       # the twine
-    for y in (base - h // 3, base - 2 * h // 3):
-        c.put(mid - 1, y, tw); c.put(mid + 1, y + 1, tw)                      # where it bites the edges
-
-
 def e_furniture(c):
     # WITH DEPTH (owner round 14): the counter run + cooker, the newspaper stacks
-    setback(c, _e_run, depth=7, top=71, x_range=(99, 211), rake=1.0)
+    _e_on_the_run(c, setback(c, _e_run, depth=7, top=71, x_range=(99, 211), rake=1.0, plain_side=True))
     setback(c, _e_stacks, depth=4, rake=1.0, x_range=(46, 102))
     _e_rest(c)
 
@@ -588,61 +546,70 @@ def _e_run(c):
     base_units(c, 100, 182, 72, (hexc('d6cfb8'), hexc('e6e0cc'), hexc('b9b29a'), hexc('5e584a')),
                hexc('8a8270'), hexc('4a4638'), doors=4, open_door=2)
     cooker(c, 184, 72, hexc('e6e0cc'), hexc('c9c2b1'), hexc('5e584a'))
-    for (x, h, col) in ((104, 10, hexc('9aa3a8')), (110, 14, hexc('c9b86a')), (118, 8, hexc('b0453a')),
-                        (126, 16, hexc('d8cfb4')), (140, 12, hexc('9aa3a8')), (150, 6, hexc('7a8a5a')),
-                        (160, 9, hexc('d8cfb4')), (172, 9, hexc('c9b86a'))):
-        if col == hexc('d8cfb4'):                                                # a carton / a roll of papers
-            c.rect(x, 71 - h, x + 7, 71, col)
-            c.hline(x, x + 7, 71 - h, shade(col, 1.15))
-            c.vline(x + 7, 71 - h, 71, shade(col, 0.75))
-        else:                                                                    # tins and jars: cylinders
-            F.tin(c, x + 3, 71, 3, h, col, label=shade(col, 0.8) if h > 8 else None, handle=False)
-    c.rect(188, 64, 202, 69, hexc('7a6a58'))                                     # a pile of pans on the hob (left of the R window box)
-    c.rect(190, 59, 200, 63, hexc('5a5249'))
+
+
+def _e_on_the_run(c, shift):
+    """What the hoarder keeps ON the worktop (tins, jars and cartons, some at the wall, some nearer: drawn with the run they were cut in two at its front edge), and a pile of pans on the
+    old cooker's hob: the biggest at the bottom, one IN another (left of the R window box)."""
+    import props3d as P3
+    tf = PX.TopFace(71, shift)
+    def stand(cc, x, h, t, kind, col):
+        y = tf.row(t) + 1
+        x = tf.x_at(x, y)
+        w = {'packet': 8, 'can': 7, 'jar': 6}[kind]
+        cc.shadow(x + w / 2.0 + 0.5, y, w / 2.0 + 1.5, 1.2, 90)
+        L = K.Layer(cc)
+        if kind == 'packet':
+            P3.packet(L.c, x, y, w, h, hexc(col))
+        elif kind == 'can':
+            P3.can(L.c, x + 3.5, y, 3.5, h, hexc(col))
+        else:
+            P3.jar(L.c, x + 3.0, y, 3.0, h, hexc(col), lid=hexc('b84a3a') if h > 10 else hexc('c8a050'))
+        L.flush()
+    for it in ((125, 17, 0.75, 'packet', 'd8cfb4'), (110, 13, 0.75, 'jar', 'c9a24a'), (141, 12, 0.75, 'can', '5f7896'), (160, 11, 0.7, 'packet', 'b84a3a'), (102, 10, 0.4, 'can', 'c9b86a'),
+               (117, 9, 0.35, 'can', 'b0453a'), (172, 11, 0.45, 'jar', '8a4a2a')):
+        stand(c, *it)
+    PX.part(c, 'anchor_kitchen_buried_counter', lambda l: stand(l, 149, 8, 0.3, 'can', '7a8a5a'))
+    y = tf.row(0.4)
+    x = tf.x_at(195, y)
+    P3.saucepan(c, x, y, 7.0, 5, hexc('7a6a58'), handle=-1)
+    P3.saucepan(c, x + 1, y - 5, 5.4, 4, hexc('5e564c'), handle=1)
+    P3.saucepan(c, x, y - 9, 4.2, 4, hexc('8a7a66'), handle=-1)
 
 
 def _e_stacks(c):
     # newspaper stacks along the left wall
-    for (x, h, lean) in ((48, 40, 1), (66, 52, -1), (84, 30, 0)):
-        paper_stack(c, x, 99, h, 16, lean)
+    import props3d as P3
+    for k, (x, h) in enumerate(((48, 40), (66, 52), (84, 30))):
+        c.shadow(x + 8, 99, 10, 1, 110)
+        L = K.Layer(c)
+        P3.paper_stack(L.c, x, 99, 16, h, seed=21 + k)
+        L.flush()
 
 
 def _e_rest(c):
     # a stack slid off the pile: newspapers FANNED across the floor at its foot, print showing (a flat
     # slab read as planks — owner round 14)
-    for i, (sx, sy, dx) in enumerate(((98, 104, 0), (106, 102, 1), (115, 105, -1), (122, 101, 1))):
-        pts = [(sx, sy), (sx + 16, sy - 2 + dx), (sx + 17, sy + 3 + dx), (sx + 1, sy + 5)]
-        c.poly(pts, hexc('d8cfb4') if i % 2 else hexc('cfc6aa'))
-        c.line(sx, sy, sx + 16, sy - 2 + dx, hexc('e8e0c8'))
-        for k in range(3):                                                   # the print, pale dashes
-            y = sy + 1 + k + (dx if k else 0) // 2
-            for xx in range(sx + 2, sx + 15, 4):
-                c.hline(xx, xx + 2, y + (xx - sx) * (dx - 2) // 32, hexc('a89e86'))
+    import props3d as P3
+    for i, (sx, sy, skew) in enumerate(((105, 111, -4), (87, 113, 2), (106, 118, -2))):
+        P3.paper_lying(c, sx, sy, 20, 6, skew, hexc('d8cfb4') if i % 2 else hexc('cfc6aa'), seed=i + 2)
     # a table out in the room buried in plastic carrier bags + cat food tins
     F.table_front(c, 214, 274, 96, 121, F.WOOD, depth=5)
-    for (x, col) in ((216, hexc('e6e0cc')), (230, hexc('c0453a')), (244, hexc('e6e0cc')), (258, hexc('4e6ea0'))):
-        # a full carrier bag: wider at the base, creased, two LOOP handles standing up
-        dk = shade(col, 0.8)
-        c.poly([(x + 1, 88), (x + 11, 88), (x + 12, 96), (x, 96)], col)
-        c.line(x + 3, 90, x + 5, 95, dk)
-        c.line(x + 9, 89, x + 8, 94, dk)
-        c.hline(x + 2, x + 10, 91, shade(col, 1.12))                             # a printed stripe
-        for hx in (x + 2, x + 7):                                               # the handles
-            c.vline(hx, 84, 87, dk); c.vline(hx + 3, 84, 87, dk); c.hline(hx, hx + 3, 83, dk)
+    for k, (x, col) in enumerate(((222, hexc('e6e0cc')), (235, hexc('c0453a')), (248, hexc('e6e0cc')))):
+        P3.carrier_bag(c, x, 99, w=13, h=(11, 12, 10)[k], col=col, seed=k + 1)
+    PX.part(c, 'anchor_kitchen_bag_table', lambda l: P3.carrier_bag(l, 262, 99, w=12, h=11, col=hexc('4e6ea0'), seed=4))
     # (round 18: nine tins in a perfect row read as a pattern) cat food tins under the table: a
     # stack, two by it, one rolled over on its side
     tin_c, lab = hexc('b9bfc1'), hexc('c9763a')
     for (x, base) in ((228, 120), (228, 115), (236, 120)):
         F.tin(c, x, base, 3, 4, tin_c, label=lab, handle=False)
     F.tin(c, 244, 121, 3, 4, tin_c, label=hexc('4e7aa0'), handle=False)
-    c.rect(250, 117, 257, 120, tin_c); c.rect(252, 117, 255, 120, lab)                       # on its side
-    c.ellipse(257, 118.5, 1.2, 1.8, shade(tin_c, 1.1))
+    PX.part(c, 'anchor_kitchen_cat_tins', lambda l: P3.tin_lying(l, 251, 121, r=2, n=7, label=hexc('4e7aa0'), lid=False))
     # a cat bowl by the cooker, a cat nowhere to be seen
-    c.ellipse(190, 102, 6, 2, hexc('a8322c'))
-    c.ellipse(190, 101, 4, 1, hexc('6a4a2a'))
+    P3.pet_bowl(c, 169, 113)                                                 # (clear of the spots where the player steps up to the cupboard and the cooker)
     F.bare_bulb(c, 262, 24)
 
-E_ANCHORS = [('anchor_kitchen_paper_stacks', 72, 70, 'bp'), ('anchor_kitchen_toppled_papers', 116, 102, 'bp'),
+E_ANCHORS = [('anchor_kitchen_paper_stacks', 72, 70, 'bp'), ('anchor_kitchen_toppled_papers', 106, 112, ''),
              ('anchor_kitchen_buried_counter', 140, 80, 'bp'), ('anchor_centre_oven', 197, 88, 'bp'),
              ('anchor_kitchen_bag_table', 250, 92, ''), ('anchor_kitchen_cat_tins', 234, 116, '')]
 

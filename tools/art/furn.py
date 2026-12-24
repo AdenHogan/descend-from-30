@@ -6,19 +6,17 @@ overlapping pieces stay readable. Coordinates are module-local (320 x 144; wall/
 walking line 129). Pieces against the back wall stand on y 99/100; pieces out in the room stand
 on 108..122 (the nearer, the bigger y).
 """
-from pixlib import hexc, shade, mix, rrect, light
+from pixlib import hexc, shade, mix, light, flat_piece
 
 WOOD = (hexc('5e3d28'), hexc('76513a'), hexc('472d1d'), hexc('27180f'))
 PINE = (hexc('b58a55'), hexc('c9a06a'), hexc('93703f'), hexc('4a3620'))
 TEAK = (hexc('8a6443'), hexc('9e7550'), hexc('6b4a31'), hexc('3a2718'))
 METAL = (hexc('6f7572'), hexc('878d89'), hexc('565b59'), hexc('2e3130'))
-WHITE = (hexc('dcd8cc'), hexc('ecE8de'), hexc('bdb8aa'), hexc('5e5a50'))
 BOOKS = [hexc('7a2e28'), hexc('2f4a63'), hexc('5d6b3a'), hexc('8a6a3a'), hexc('4b3a5c'),
          hexc('b8a782'), hexc('3b5550'), hexc('6b4a36'), hexc('9c4f33')]
 BRASS = hexc('b09456')
 PAPER = hexc('d8cfb4')
 PAPER_DK = hexc('b7ad92')
-BLOOD = hexc('4a1d1b', 150)
 DARK = hexc('24180f')
 
 
@@ -26,34 +24,28 @@ def chest(c, x0, x1, top, base, P, drawers=3, open_row=None, knobs=BRASS, legs=T
     """A chest of drawers / cabinet against the wall: a top lip, drawers, feet. `open_row` pulls
     that drawer out (its dark inside shows). Drawn with volume in tools/art/props3d.py (round 48j)."""
     import props3d
-    props3d.chest(c, x0, x1, top, base, P, drawers, open_row, knobs, legs, DARK)
+    return props3d.chest(c, x0, x1, top, base, P, drawers, open_row, knobs, legs, DARK)
 
 
 def shelves(c, x0, x1, top, base, P, rows, rng, fill=0.85, back=DARK):
-    """An open shelving unit / bookcase: uprights, shelf boards at `rows` (y of each board), books
-    standing on each board (some gaps, one leaning)."""
+    """An open shelving unit / bookcase: uprights (the left one lit), thick boards at `rows` (y of each board) with a shadow under each, a dark back, and books the way the furniture library's bookcases
+    have them (furn_case: every height, banded spines, one leaning - round 59: these were flat coloured strips). fill=0 leaves the shelves bare for something else."""
+    from furn_case import _bay
     b, lt, dk, out = P
     c.shadow((x0 + x1) // 2, base + 1, (x1 - x0) // 2 + 2, 2, 100)
     c.box(x0, top, x1, base - 1, b, out)
     c.rect(x0 + 2, top + 2, x1 - 2, base - 3, back)
-    prev = top + 2
+    c.vline(x0 + 1, top + 1, base - 2, shade(lt, 1.08)); c.vline(x1 - 1, top + 1, base - 2, dk)
+    c.hline(x0 + 1, x1 - 1, top + 1, shade(lt, 1.12))
+    prev = top + 1
     for ry in rows:
-        x = x0 + 3
-        while x < x1 - 3:
-            bw = rng.choice((2, 2, 3, 3, 4))
-            if x + bw > x1 - 3:
-                break
-            if rng.random() > fill:
-                x += bw + 1
-                continue
-            bh = min(rng.randint(7, 11), ry - prev - 2)
-            col = rng.choice(BOOKS)
-            c.rect(x, ry - bh, x + bw - 1, ry - 1, col)
-            c.hline(x, x + bw - 1, ry - bh + 1, shade(col, 1.2))
-            x += bw
-        c.rect(x0 + 2, ry, x1 - 2, ry + 1, lt)
-        prev = ry + 2
+        c.hline(x0 + 2, x1 - 2, prev + 1, shade(back, 0.55)); c.vline(x0 + 2, prev + 1, ry - 1, shade(back, 0.7))
+        if fill > 0 and ry - prev >= 9:
+            _bay(c, x0 + 3, x1 - 2, ry - 1, min(13, ry - prev - 2), rng)
+        c.hline(x0 + 2, x1 - 2, ry, shade(lt, 1.12)); c.hline(x0 + 2, x1 - 2, ry + 1, dk)
+        prev = ry + 1
     c.rect(x0 + 2, base - 3, x1 - 2, base - 2, dk)
+    c.hline(x0 + 2, x1 - 2, base - 3, b)
 
 
 def leaning_book(c, x_foot, shelf_y, h, w, col, lean=-1, slope=0.34):
@@ -165,119 +157,51 @@ def _register_feet(name, spans, base):
 
 
 def table_front(c, x0, x1, top, base, P, depth=5, cloth=None, cloth_dk=None, hem=None):
-    """A table standing out in the room, seen from the front and a little above: the top surface
-    (`depth` rows), an apron, four legs (the far pair set back + darker). Optional cloth."""
+    """A table standing out in the room, seen from the front and a little above: the top surface (`depth` rows, its back edge drawn in toward the room's middle the way everything here is), a moulded
+    edge, an apron in its shade, four square legs lit on the left (the far pair set back and darker). Optional cloth, hanging in folds over a scalloped hem."""
     b, lt, dk, out = P
     c.shadow((x0 + x1) // 2, base + 1, (x1 - x0) // 2 + 3, 3, 110)
     _register_feet('table', [(x0 + 2, x0 + 4), (x1 - 4, x1 - 2), (x0 + 6, x0 + 7), (x1 - 7, x1 - 6)], base)
-    c.rect(x0 + 6, top + depth + 3, x0 + 7, base - 3, shade(dk, 0.8))      # far legs
-    c.rect(x1 - 7, top + depth + 3, x1 - 6, base - 3, shade(dk, 0.8))
-    c.rect(x0 + 2, top + depth + 2, x0 + 4, base, dk)                         # near legs
-    c.rect(x1 - 4, top + depth + 2, x1 - 2, base, dk)
+    for (a, z) in ((x0 + 6, x0 + 7), (x1 - 7, x1 - 6)):                      # far legs
+        c.rect(a, top + depth + 3, z, base - 3, shade(dk, 0.72)); c.vline(a, top + depth + 3, base - 3, shade(dk, 0.86))
+    for a in (x0 + 2, x1 - 4):                                                 # near legs: the lit arris, the front, the shaded side
+        for (k, t) in enumerate((1.22, 0.96, 0.62)):
+            c.vline(a + k, top + depth + 2, base, shade(b, t))
+        c.hline(a, a + 2, base, shade(dk, 0.6))
+    front = top + depth
+    ink = b if cloth is None else cloth
+
+    def edge(x, y):                                                            # where the top's edge is on row y: straight to the vanishing point (160, 0), eased - the table is not as deep as its top is drawn
+        k = 1.0 - (front - y) * 0.0085
+        return int(round(160 + (x - 160) * k))
+    ex0, ex1 = (x0, x1) if cloth is None else (x0 - 1, x1 + 1)
+    for y in range(top, front + 1):
+        f = (y - top) / float(max(1, depth))
+        a, z = edge(ex0, y), edge(ex1, y)
+        c.hline(a, z, y, shade(lt if cloth is None else ink, 0.90 + 0.14 * f))
+        if cloth is None and 0 < y - top:                                      # the grain, a few long flakes a row
+            for x in range(a + 3 + (y * 7) % 13, z - 6, 17 + (y % 3) * 5):
+                c.hline(x, x + 4 + (x + y) % 4, y, shade(lt, 0.84 + 0.1 * f))
+    c.hline(edge(ex0, top), edge(ex1, top), top, shade(lt, 1.12) if cloth is None else shade(ink, 1.05))
     if cloth is None:
-        c.rect(x0, top, x1, top + depth, lt)
-        c.hline(x0, x1, top, out)
-        c.rect(x0, top + depth + 1, x1, top + depth + 3, b)
-        c.hline(x0, x1, top + depth + 3, out)
+        c.hline(x0, x1, front, shade(lt, 1.2))                                 # the near arris
+        c.rect(x0, front + 1, x1, front + 2, b)
+        c.hline(x0, x1, front + 1, shade(b, 1.12)); c.hline(x0, x1, front + 2, shade(b, 0.82))
+        c.hline(x0 + 1, x1 - 1, front + 3, out)
+        c.rect(x0 + 5, front + 4, x1 - 5, front + 5, shade(dk, 0.92)); c.hline(x0 + 5, x1 - 5, front + 4, shade(dk, 0.62))     # the apron under the overhang
+        c.vline(x1, front + 1, front + 2, dk)
     else:
-        c.rect(x0 - 1, top, x1 + 1, top + depth, cloth)
-        c.hline(x0 - 1, x1 + 1, top, cloth_dk)
         hem = hem or (top + depth + 7)
         for x in range(x0 - 1, x1 + 2):
-            h = hem + (1 if (x // 6) % 3 == 0 else 0)
-            c.vline(x, top + depth + 1, h, cloth_dk if (x - x0) % 11 in (0, 1) else cloth)
-        c.hline(x0 - 1, x1 + 1, top + depth + 1, shade(cloth, 1.06))
-
-
-def chair_back(c, x0, top, bottom, P, width=18, slats=2):
-    """A chair tucked in behind a table: only its back shows above the table top."""
-    b, lt, dk, out = P
-    c.rect(x0, top, x0 + 2, bottom, b)
-    c.rect(x0 + width - 2, top, x0 + width, bottom, b)
-    c.rect(x0, top, x0 + width, top + 2, lt)
-    c.hline(x0, x0 + width, top, out)
-    for i in range(slats):
-        y = top + 6 + i * 6
-        if y < bottom - 1:
-            c.rect(x0 + 3, y, x0 + width - 3, y + 1, dk)
-
-
-def side_chair(c, x0, base, P, facing_right=True):
-    """A chair seen exactly side-on (14px deep): back post up to the top rail, seat plank, front
-    leg, a stretcher."""
-    b, lt, dk, out = P
-    d = 1 if facing_right else -1
-    back = x0 if facing_right else x0 + 13
-    front = x0 + 12 if facing_right else x0 + 1
-    seat_y = base - 17
-    c.shadow(x0 + 7, base, 9, 2, 110)
-    c.rect(min(back, back + d), base - 40, max(back, back + d), base, b)
-    c.vline(back + d, base - 40, base, dk)
-    for ry in (base - 36, base - 30, base - 24):
-        c.rect(back + d, ry, back + 2 * d, ry + 1, dk)
-    c.rect(min(back, front), seat_y, max(back, front) + 1, seat_y + 2, b)
-    c.hline(min(back, front), max(back, front) + 1, seat_y, lt)
-    c.rect(min(front, front + d), seat_y + 3, max(front, front + d), base, b)
-    c.vline(front + d, seat_y + 3, base, dk)
-    c.hline(min(back, front) + 1, max(back, front), base - 6, dk)
-
-
-def cardboard_box(c, x0, x1, top, base, open_flaps=True, label=True, col=hexc('a88a5c')):
-    import props3d
-    props3d.cardboard_box(c, x0, x1, top, base, open_flaps, label, col)
-
-
-def poster(c, x0, y0, x1, y1, bg, fg, accent=None, torn=False):
-    c.rect(x0, y0, x1, y1, bg)
-    c.rect(x0 + 2, y0 + 2, x1 - 2, y0 + (y1 - y0) * 3 // 5, fg)
-    if accent is not None:
-        c.rect(x0 + 2, y1 - 5, x1 - 2, y1 - 4, accent)
-        c.rect(x0 + 2, y1 - 3, (x0 + x1) // 2, y1 - 2, accent)
-    for (tx, ty) in ((x0, y0), (x1, y0)):
-        c.put(tx, ty, PAPER)
-    if torn:
-        c.poly([(x1 - 6, y1), (x1, y1 - 7), (x1, y1)], shade(bg, 0.6))
-    else:
-        c.put(x0, y1, PAPER)
-        c.put(x1, y1, PAPER)
-
-
-def frame_pic(c, x0, y0, x1, y1, fr, fill, wire=True):
-    """A framed picture: a bevelled moulding in the frame colour's family, a mat, the glass; `fill` is the card."""
-    import wallart
-    r = wallart.frame(c, x0, y0, x1, y1, wallart.kind_for(fr), mat=None, thick=1, hang='wire' if wire else None, lip=False)
-    c.rect(r[0], r[1], r[2], r[3], fill)
-    wallart.glint(c, r, 36)
-
-
-def rug(c, x0, x1, y0, y1, col, border, pattern=None, fringe=None):
-    inset = 6
-    c.poly([(x0 + inset, y0), (x1 - inset, y0), (x1, y1), (x0, y1)], border)
-    c.poly([(x0 + inset + 2, y0 + 2), (x1 - inset - 2, y0 + 2), (x1 - 3, y1 - 2), (x0 + 3, y1 - 2)], col)
-    if pattern is not None:
-        for x in range(x0 + 12, x1 - 10, 10):
-            c.put(x, (y0 + y1) // 2, pattern)
-            c.put(x + 1, (y0 + y1) // 2 + 1, pattern)
-    if fringe is not None:
-        for x in range(x0, x1 + 1, 2):
-            c.put(x, y1 + 1, fringe)
-
-
-def floor_lamp(c, x, top, base, shade_col, pole):
-    import props3d
-    c.shadow(x, base + 1, 6, 2, 90)
-    props3d.floor_lamp(c, x, top, base, shade_col, pole)
-    light(x, top + 8, 'floor')
-
-
-def candle(c, x, base, h=5):
-    import props3d
-    props3d.candle(c, x, base, h)
-
-
-def potted_plant(c, cx, base, dead=False, big=False):
-    import props3d
-    props3d.potted_plant(c, cx, base, dead, big)
+            h = hem + (1 if (x // 3) % 2 == 0 else 0)
+            u = (x - x0) % 11
+            for y in range(front + 1, h + 1):
+                t = 0.98 - 0.10 * (y - front) / float(max(1, h - front))
+                t *= 0.80 if u == 0 else 1.07 if u in (1, 2) else 0.95 if u >= 8 else 1.0      # each fold: its crease, its lit shoulder, turning away
+                c.put(x, y, shade(cloth, t))
+            c.put(x, h, shade(cloth_dk, 0.86))
+        c.hline(x0 - 1, x1 + 1, front + 1, shade(cloth, 1.12))
+        c.vline(x1 + 1, front + 1, hem, shade(cloth, 0.74))
 
 
 # --- walls + floors --------------------------------------------------------------------------
@@ -388,73 +312,55 @@ def moved(c, fn, dx, dy):
 
 
 def file_shelf(c, x0, x1, top, base, P, rng):
-    """A small two-tier shelf for box files: files standing upright on the top tier (spine
-    labels, finger holes), a few lying flat on the bottom tier. Stands on the floor at the wall."""
+    """A small two-tier shelf for box files: files standing upright on the top tier (rounded spines, labels, finger holes with a ring), a few lying flat on the bottom tier. Stands on the floor at the wall."""
     b, lt, dk, out = P
     mid = (top + base) // 2
     c.shadow((x0 + x1) // 2, base + 1, (x1 - x0) // 2 + 2, 2, 100)
     c.box(x0, top, x1, base - 1, b, out)
     c.rect(x0 + 2, top + 2, x1 - 2, base - 3, DARK)
-    cols = [hexc('2f4a63'), hexc('7a2e28'), hexc('5d6b3a'), hexc('2f4a63'), hexc('8a6a3a'), hexc('4b3a5c')]
+    c.vline(x0 + 1, top + 1, base - 2, shade(lt, 1.08)); c.vline(x1 - 1, top + 1, base - 2, dk); c.hline(x0 + 1, x1 - 1, top + 1, shade(lt, 1.12))
+    cols = [hexc('3a6088'), hexc('9a3a32'), hexc('6e8048'), hexc('3a6088'), hexc('a8824a'), hexc('5e4a74')]
+    card = hexc('e6e0cc')
     x = x0 + 3
     i = 0
-    while x + 4 < x1 - 2:                                    # upright files on the top tier
+    while x + 4 < x1 - 1:                                    # upright files on the top tier
         col = cols[(i + rng.randrange(0, 2)) % len(cols)]
         h = min(mid - top - 4, rng.choice((11, 12, 12)))
-        c.rect(x, mid - h, x + 4, mid - 1, col)
-        c.vline(x, mid - h, mid - 1, shade(col, 1.2))
-        c.rect(x + 1, mid - h + 2, x + 3, mid - h + 4, hexc('e6e0cc'))     # the spine label
-        c.put(x + 2, mid - 4, hexc('141010'))                              # finger hole
+        for (dx, f) in ((0, 1.25), (1, 1.1), (2, 1.0), (3, 0.86), (4, 0.6)):
+            c.vline(x + dx, mid - h, mid - 1, shade(col, f))
+        c.hline(x, x + 4, mid - h, shade(col, 1.4)); c.hline(x, x + 4, mid - 1, shade(col, 0.55))
+        c.rect(x + 1, mid - h + 2, x + 3, mid - h + 4, card); c.vline(x + 3, mid - h + 2, mid - h + 4, shade(card, 0.8)); c.hline(x + 1, x + 2, mid - h + 3, hexc('8a8272'))      # the label
+        c.put(x + 2, mid - 4, hexc('141010')); c.put(x + 2, mid - 5, hexc('c8ccd0'))                      # the finger hole in its metal ring
         x += 5
         i += 1
-    c.rect(x0 + 2, mid, x1 - 2, mid + 1, lt)                   # the middle shelf
+    c.hline(x0 + 2, x1 - 2, mid, shade(lt, 1.12)); c.hline(x0 + 2, x1 - 2, mid + 1, dk); c.hline(x0 + 2, x1 - 2, mid + 2, shade(DARK, 0.55))                                     # the middle shelf
     for k in range(3):                                         # files lying flat below
         col = cols[(k * 2 + 1) % len(cols)]
-        y = base - 6 - k * 4
-        xs = x0 + 3 + (k % 2)
-        c.rect(xs, y, x1 - 4 - (k % 2) * 2, y + 3, col)
-        c.hline(xs, x1 - 4 - (k % 2) * 2, y, shade(col, 1.2))
-        c.rect(xs + 2, y + 1, xs + 6, y + 2, hexc('e6e0cc'))
+        y = base - 7 - k * 4
+        xs, xe = x0 + 3 + (k % 2), x1 - 4 - (k % 2) * 2
+        c.rect(xs, y, xe, y + 3, col)
+        c.hline(xs, xe, y, shade(col, 1.36)); c.hline(xs, xe, y + 3, shade(col, 0.55)); c.vline(xs, y, y + 3, shade(col, 1.2)); c.vline(xe, y, y + 3, shade(col, 0.62))
+        c.rect(xs + 2, y + 1, xs + 6, y + 2, card); c.hline(xs + 3, xs + 5, y + 2, hexc('a89e88'))
     c.rect(x0 + 2, base - 3, x1 - 2, base - 2, dk)
+    c.hline(x0 + 2, x1 - 2, base - 3, b)
 
 
 def side_cabinet(c, x0, x1, top, base, P):
-    """A low closed cabinet (two doors, knobs) — something to put things ON instead of the floor."""
+    """A low closed cabinet (a lipped top, two raised-panel doors, brass knobs) - something to put things ON instead of the floor."""
     b, lt, dk, out = P
     c.shadow((x0 + x1) // 2, base + 1, (x1 - x0) // 2 + 2, 2, 100)
     c.box(x0, top, x1, base - 1, b, out)
-    c.hline(x0 + 1, x1 - 1, top + 1, lt)
+    c.hline(x0 + 1, x1 - 1, top + 1, shade(lt, 1.15)); c.hline(x0 + 1, x1 - 1, top + 2, dk)
+    c.vline(x0 + 1, top + 3, base - 2, lt); c.vline(x1 - 1, top + 3, base - 2, dk)
     mid = (x0 + x1) // 2
-    c.vline(mid, top + 3, base - 4, dk)
     for (a, e) in ((x0 + 2, mid - 1), (mid + 1, x1 - 2)):
         c.box(a, top + 3, e, base - 4, b, dk)
-    c.put(mid - 2, (top + base) // 2, lt)
-    c.put(mid + 2, (top + base) // 2, lt)
+        c.box(a + 2, top + 5, e - 2, base - 6, shade(b, 1.08), shade(b, 0.8)); c.hline(a + 2, e - 2, top + 5, lt)
+    for (kx, f) in ((mid - 2, 1.0), (mid + 2, 0.85)):
+        ky = (top + base) // 2
+        c.put(kx, ky, shade(hexc('d8b25a'), f)); c.put(kx, ky + 1, hexc('6e5426'))
+    c.vline(mid, top + 3, base - 4, out)
     c.rect(x0 + 1, base - 3, x1 - 1, base - 2, dk)
-
-
-def book_stack(c, x0, top_y, widths, cols, fallen=None):
-    """Books lying flat in a stack whose TOP surface rests at top_y (sitting on furniture)."""
-    import props3d
-    props3d.book_stack(c, x0, top_y, widths, cols)
-
-
-def magazine_rack(c, x0, x1, top, base, metal=None, papers=None):
-    """A wire magazine rack on the floor, newspapers folded into it, sticking up over its rim."""
-    metal = metal or hexc('3a3a40')
-    papers = papers or [hexc('e6e0cc'), hexc('cfc5a6'), hexc('d9d2bc'), hexc('b8ae94')]
-    c.shadow((x0 + x1) // 2, base + 1, (x1 - x0) // 2 + 2, 2, 100)
-    for i, col in enumerate(papers):                             # the papers, standing folded
-        px0 = x0 + 2 + i * ((x1 - x0 - 4) // len(papers))
-        c.rect(px0, top - 7 + (i % 2) * 2, px0 + (x1 - x0 - 4) // len(papers), base - 3, col)
-        c.hline(px0, px0 + (x1 - x0 - 4) // len(papers), top - 7 + (i % 2) * 2, shade(col, 1.08))
-        c.vline(px0, top - 7 + (i % 2) * 2, base - 3, shade(col, 0.8))
-    c.hline(x0, x1, top, metal)                                  # the wire basket over them
-    c.hline(x0, x1, base - 3, metal)
-    for x in range(x0, x1 + 1, 3):
-        c.vline(x, top, base - 3, metal)
-    c.line(x0, base - 3, x0 - 1, base, metal)                    # feet
-    c.line(x1, base - 3, x1 + 1, base, metal)
 
 
 # --- LIGHT FIXTURES (owner round 14) ---------------------------------------------------------------
@@ -475,13 +381,6 @@ def table_lamp(c, x, surface, shade='cream', base=None, tall=False):
     sc, sd = LAMP_SHADES[shade]
     top = props3d.table_lamp(c, x, surface, sc, sd, base or hexc('8a6a44'), tall)
     light(x, top + 5, 'table')
-
-
-def desk_lamp(c, x, surface, col=None, facing=1):
-    """An angled desk lamp (anglepoise): a heavy foot, two arms, a cone head tipped at the desk."""
-    import props3d
-    hx = props3d.desk_lamp(c, x, surface, col or hexc('3a3a40'), facing)
-    light(hx, surface - 11, 'desk')
 
 
 def pendant(c, x, drop=24, shade='cream', dome=False):
@@ -511,10 +410,6 @@ def tube_light(c, x, w=34):
     import props3d
     props3d.tube_light(c, x, w)
     light(x, 3, 'tube')
-
-
-def shade_col(col, f):
-    return shade(col, f)
 
 
 # --- A BED IN PERSPECTIVE (owner round 16: "do the beds") ------------------------------------------
@@ -555,24 +450,27 @@ def persp_bed(c, x0, x1, base, head='left', head_top=70, foot_top=80, board=None
     def draw_board(side, bx0, bx1, top, part='back'):
         if iron:
             k_ = knob or hexc('c9a24a')
-            for dd in ((0.5,) if part == 'back' else (d1,)):          # the post(s)
+            import propkit as K_
+            hi = mix(col, hexc('b4b8be'), 0.42)                         # iron catches the light: a soft grey line (it was shade(col, 1.9), which is white: a zigzag down each rail)
+            for dd in ((0.5,) if part == 'back' else (d1,)):          # the post(s): a lit side and a shaded one, a brass ball on top
                 a_, b_ = _q(pp(bx0 + 1, top, dd)), _q(pp(bx0 + 1, 100 if dd == d1 else ymb, dd))
                 c.rect(a_[0] - 1, a_[1], a_[0], b_[1], col if dd == d1 else shade(col, 0.8))
-                c.ellipse(a_[0], a_[1] - 1, 1.5, 1.5, k_)
+                c.vline(a_[0] - 1, a_[1] + 1, b_[1] - 1, mix(col, hi, 0.55) if dd == d1 else shade(col, 1.05))
+                K_.sphere(c, a_[0], a_[1] - 0.5, 1.9, 1.9, k_, n=5, gloss=True)
             if part != 'back':
                 return
-            hi = shade(col, 1.9)                                        # iron catches the light
             y_lo = ym - 1
             for yy in (top + 3, y_lo):                                  # the rails, back to front
                 a_, b_ = _q(pp(bx0 + 1, yy, 0.5)), _q(pp(bx0 + 1, yy, d1))
                 c.line(a_[0], a_[1], b_[0], b_[1], col)
                 c.line(a_[0], a_[1] - 1, b_[0], b_[1] - 1, hi)
-            for k in range(1, 7):                                       # spindles
-                dd = 0.5 + (d1 - 0.5) * k / 7.0
+            across = abs(pp(bx0 + 1, top, d1)[0] - pp(bx0 + 1, top, 0.5)[0])
+            n_ = max(1, int(across / 2.4) - 1)                          # spindles: as many as the frame has ROOM for, seen this nearly edge-on (six closed up into a black panel)
+            for k in range(1, n_ + 1):
+                dd = 0.5 + (d1 - 0.5) * k / float(n_ + 1)
                 a_, b_ = _q(pp(bx0 + 1, top + 3, dd)), _q(pp(bx0 + 1, y_lo, dd))
                 c.line(a_[0], a_[1], b_[0], b_[1], col)
-                if k % 2:
-                    c.put(a_[0], (a_[1] + b_[1]) // 2, hi)
+                c.put(a_[0], a_[1] + 2, hi)
             return
         f = pbox(c, bx0, top, bx1, 100, 0, d1 + 0.5, col, lt, shade(col, 0.82), out)
         # a panel moulding on the face we see
@@ -695,10 +593,6 @@ def pin(c, x, y, col=hexc('c0453a')):
     c.put(x + 1, y + 1, shade(col, 0.6))
 
 
-def tape(c, x, y):
-    c.rect(x - 2, y - 1, x + 2, y, hexc('e8e0c0', 200))
-
-
 def note(c, x0, y0, lines, w=None, paper=PAPER, ink=INK, fix='pin', tilt=0):
     """A paper with words: each line in the 3x5 capitals, centred; `fix` = 'pin' / 'tape' / None."""
     import wallart
@@ -761,215 +655,154 @@ def photo(c, x0, y0, x1, y1, people, bg=hexc('9ac0d8'), ground=hexc('7a9a5a'), b
             c.put(x1 + 1, yy, hexc('000000', 46))
     c.rect(x0, y0, x1, y1, border)
     ix0, iy0, ix1, iy1 = x0 + 1, y0 + 1, x1 - 1, y1 - (3 if frame is None else 1)
-    c.rect(ix0, iy0, ix1, iy1, bg)
-    c.rect(ix0, iy1 - (iy1 - iy0) // 3, ix1, iy1, ground)
+    hz = iy1 - (iy1 - iy0) // 3
+    for y in range(iy0, hz):                                                   # the sky pales toward the horizon
+        c.hline(ix0, ix1, y, shade(bg, 0.94 + 0.16 * (y - iy0) / float(max(1, hz - iy0))))
+    c.hline(ix0, ix1, hz - 1, shade(ground, 0.78))                             # a hedge along it
+    for y in range(hz, iy1 + 1):
+        c.hline(ix0, ix1, y, shade(ground, 1.10 - 0.22 * (y - hz) / float(max(1, iy1 - hz))))
     n = len(people)
     span = ix1 - ix0
     for i, (skin, hair, cloth, hgt) in enumerate(people):
         px = ix0 + int(span * (i + 1) / (n + 1))
         base = iy1 - 1
         top = base - hgt
-        c.rect(px - 1, top + 3, px + 1, base, cloth)                        # body
-        c.rect(px - 1, top, px + 1, top + 2, skin)                          # head
-        c.hline(px - 1, px + 1, top, hair)
+        c.hline(px, px + 2, base + 1, shade(ground, 0.62))                     # the shade at their feet
+        for x, t in ((px - 1, 1.16), (px, 1.0), (px + 1, 0.74)):               # the body: lit, front, turned away (narrower at the neck for anyone tall enough to have shoulders)
+            c.vline(x, top + 3, base, shade(cloth, t))
+        if hgt >= 9:
+            c.put(px - 2, top + 5, shade(cloth, 1.1)); c.put(px + 2, top + 5, shade(cloth, 0.66)); c.vline(px - 2, top + 5, top + 7, shade(cloth, 1.08)); c.vline(px + 2, top + 5, top + 7, shade(cloth, 0.62))
+            c.put(px - 2, top + 8, shade(skin, 0.96)); c.put(px + 2, top + 8, shade(skin, 0.74))
+            c.vline(px, base - 2, base, shade(cloth, 0.62))
+        c.rect(px - 1, top, px + 1, top + 2, skin); c.put(px + 1, top + 2, shade(skin, 0.76)); c.put(px + 1, top + 1, shade(skin, 0.84))
+        c.hline(px - 1, px + 1, top, hair); c.put(px - 1, top, shade(hair, 1.3))
         c.put(px - 1, top + 1, hair)
     return (x0, y0, x1, y1)
 
 
-def newspaper(c, x0, y0, headline, sub=None, w=None):
-    """A front page taped to the wall: the masthead rules, a big headline you can read, a halftone photo
-    with a skyline, and the columns."""
+def portrait(c, x0, y0, x1, y1, sitter='man', bg=None, coat=None, skin=None, hair=None, frame=None, nth=0):
+    """A head-and-shoulders portrait someone sat for: the furniture library's own painter (tools/art/portrait_gallery.py - a face with planes to it, a coat with its lit shoulder, a studio backdrop),
+    so a painted room's grandfather and a planned room's are the same hand (round 59: these were the flat figures the owner likened to a cartoon in round 49f). `sitter` = 'man', 'woman', 'girl', 'old'
+    (an old man) or 'old_woman'; `nth` picks another of the same. bg / coat / skin / hair are accepted for the old callers and not used: the gallery decides."""
+    import portrait_gallery as PG
     import wallart
-    w = w or max(22, text3_width(headline) + 5)
-    return wallart.draw_newspaper(c, x0, y0, headline, sub, w)
+    spec = dict(PG.SPECS[PG.pick({'old': 'old_man'}.get(sitter, sitter), 'oil', nth)], kind='oil')
+    if frame is not None:
+        wallart.frame(c, x0 - 2, y0 - 2, x1 + 2, y1 + 2, wallart.kind_for(frame), mat=None, thick=1, lip=True)
+    PG.paint(c, x0, y0, x1, y1, spec)
+    wallart.glint(c, (x0, y0, x1, y1))
+    return (x0, y0, x1, y1)
 
 
-def missing_poster(c, x0, y0, name='ANNA', col=hexc('f0ece0')):
-    """MISSING — a photo of the face, the name, a row of phone-number tabs torn off at the bottom."""
-    import wallart
-    return wallart.draw_missing(c, x0, y0, name, col)
+def _stain(c, lobes, col, rng, line, up=False, rail=None, runs=0):
+    """The one way damp is drawn on a wall (round 59; it was see-through ovals, which come out spiky at this size): the union of a few rounded `lobes` (cx, rx, reach) hanging from row `line` (the ceiling),
+    or standing on it (`up`: rising from the skirting); a 1 px TIDE MARK where it dried, a fainter, broken, older mark inside it, `runs` weeping from its lowest points. `rail` = the rows of a wooden rail
+    that stands proud of the wall and stays dry."""
+    def mask(shrink):
+        out = set()
+        for (cx, rx, reach) in lobes:
+            rx_, ry_ = rx - shrink, reach - shrink
+            if rx_ < 1 or ry_ < 1:
+                continue
+            for k in range(int(ry_) + 1):
+                for x in range(int(cx - rx_) - 1, int(cx + rx_) + 2):
+                    if ((x - cx) / float(rx_)) ** 2 + ((k + 0.5) / float(ry_)) ** 2 <= 1.0:
+                        out.add((x, line - k if up else line + k))
+        return set(p for p in out if sum(((p[0] + dx, p[1] + dy) in out) for (dx, dy) in ((1, 0), (-1, 0), (0, 1), (0, -1))) >= 2)      # no lone pixels at a lobe's tip
+
+    beyond = 1 if up else -1                                                 # the row past the line the damp comes from: not an edge
+    def rim(m):
+        return set((x, y) for (x, y) in m if any(((x + dx, y + dy) not in m) and y + dy != line + beyond for (dx, dy) in ((1, 0), (-1, 0), (0, 1), (0, -1))))
+
+    dry = set(range(rail[0], rail[1] + 1)) if rail else set()
+    body = mask(0)
+    if not body:
+        return
+    edge, old = rim(body), rim(mask(3))
+    tide = shade(col, 0.72)
+    reach = float(max(abs(p[1] - line) for p in body) or 1)
+    for (x, y) in sorted(body):
+        if y in dry:
+            continue
+        if (x, y) in edge:
+            c.put(x, y, tide[:3] + (104 + 22 * ((x * 5 + y * 3) % 3 == 0),))
+        elif (x, y) in old and (x * 7 + y * 11) % 5:
+            c.put(x, y, tide[:3] + (62,))
+        else:
+            c.put(x, y, col[:3] + (int(40 + 26 * (1.0 - abs(y - line) / reach) + 12 * ((x * 3 + y * 7) % 7 == 0)),))
+    low = {}
+    for (x, y) in edge:
+        low[x] = max(low.get(x, -1), y)
+    done = []
+    for x in sorted(low, key=lambda k: (-low[k], k)):                         # a run weeps from the lowest points of the edge; a second is far off and much shorter (two alike read as legs)
+        if len(done) >= runs:
+            break
+        if all(abs(x - d) > 12 for d in done):
+            ln = rng.randrange(6, 11) if not done else rng.randrange(2, 4)
+            done.append(x)
+            for k in range(ln):
+                if low[x] + 1 + k not in dry:
+                    c.put(x, low[x] + 1 + k, tide[:3] + (int(112 * (1 - k / float(ln)) + 18),))
 
 
-def text_spray(c, x, y, word, col, scale=2, drips=True, seed=3):
-    """Big spray-painted capitals (the 3x5 font at 2x), soft-edged, with a few runs dripping down."""
+def ceiling_damp(c, x0, x1, depth, col, seed=1, rail=None, runs=1, top=6):
+    """Damp come through from the flat above: it hangs from the ceiling line in soft lobes between x0 and x1, `depth` rows at its deepest."""
     import random as _r
     rng = _r.Random(seed)
-    x0 = x
-    for ch in word:
-        g = FONT3.get(ch, FONT3[' '])
-        for gy, row in enumerate(g):
-            for gx, v in enumerate(row):
-                if v == '1':
-                    c.rect(x + gx * scale, y + gy * scale, x + gx * scale + scale - 1, y + gy * scale + scale - 1, col)
-                    if drips and gy == 4 and rng.random() < 0.35:
-                        ln = rng.randrange(2, 7)
-                        c.vline(x + gx * scale, y + 5 * scale, y + 5 * scale + ln, col[:3] + (180,))
-        x += (len(g[0]) + 1) * scale
-    return x - x0
+    w = x1 - x0
+    mid = x0 + w * (0.4 + 0.2 * rng.random())
+    lobes = [(mid, w * 0.27, depth), (x0 + w * 0.21, w * 0.21, depth * (0.5 + 0.22 * rng.random())), (x1 - w * 0.2, w * 0.2, depth * (0.42 + 0.22 * rng.random()))]
+    if w > 30:
+        lobes.append((mid + w * (0.2 if rng.random() < 0.5 else -0.2), w * 0.14, depth * (0.74 + 0.14 * rng.random())))
+    _stain(c, lobes, col, rng, top, rail=rail, runs=runs)
 
 
-def portrait(c, x0, y0, x1, y1, sitter='man', bg=hexc('4a4234'), coat=hexc('2a2a30'), skin=hexc('d8b89a'),
-             hair=hexc('4a3424'), frame=None):
-    """A head-and-shoulders portrait someone actually sat for (owner round 17: blank ovals read as
-    nothing): shoulders in a dark coat with a white collar, a face with eyes and a mouth, and the
-    sitter's hair — 'man' (short, a moustache), 'woman' (hair up in a bun), 'girl' (long, a bow),
-    'old' (grey, balding, spectacles)."""
-    if frame is not None:
-        import wallart
-        wallart.frame(c, x0 - 2, y0 - 2, x1 + 2, y1 + 2, wallart.kind_for(frame), mat=None, thick=1, lip=False)
-    c.rect(x0, y0, x1, y1, bg)
-    for yy in range(y0, y1 + 1):                                        # a painter's dark vignette
-        c.put(x0, yy, shade(bg, 0.8)); c.put(x1, yy, shade(bg, 0.8))
-    w, h = x1 - x0, y1 - y0
-    cx = (x0 + x1) // 2
-    hr = max(2.5, w * 0.19)                                             # head half-width
-    hy = y0 + int(h * 0.40)                                             # head centre
-    sh = y0 + int(h * 0.68)                                             # shoulder line
-    c.poly([(cx - int(w * 0.40), y1), (cx - int(w * 0.30), sh), (cx + int(w * 0.30), sh), (cx + int(w * 0.40), y1)], coat)
-    c.line(cx - int(w * 0.30), sh, cx - int(w * 0.40), y1, shade(coat, 1.3))
-    c.rect(cx - 1, sh - 2, cx + 1, sh, skin)                            # neck
-    c.poly([(cx - 3, sh), (cx, sh + 4), (cx + 3, sh)], hexc('ece8dc'))  # collar
-    c.ellipse(cx, hy, hr, hr * 1.25, skin)
-    c.vline(int(cx + hr), hy - 1, hy + 2, shade(skin, 0.8))             # the shadowed cheek
-    ey = hy - 1
-    c.put(cx - 2, ey, hexc('2a2220')); c.put(cx + 2, ey, hexc('2a2220'))
-    c.put(cx, hy + 1, shade(skin, 0.82))                                # nose
-    c.hline(cx - 1, cx + 1, hy + 3, shade(skin, 0.6))                   # mouth
-    top = int(round(hy - hr * 1.25))
-    if sitter == 'man':
-        c.ellipse(cx, top + 1, hr, 2, hair)
-        c.put(int(cx - hr), top + 2, hair); c.put(int(cx - hr), top + 3, hair)
-        c.hline(cx - 2, cx + 2, hy + 2, hair)                           # moustache
-    elif sitter == 'woman':
-        c.ellipse(cx, top + 1, hr + 0.5, 2.5, hair)
-        c.ellipse(cx, top - 2, 2, 2, hair)                              # the bun
-        c.vline(int(cx - hr), top + 1, hy, hair); c.vline(int(cx + hr), top + 1, hy, hair)
-        c.put(cx - 1, sh + 2, hexc('d9c9a0')); c.put(cx + 1, sh + 2, hexc('d9c9a0'))   # a brooch
-    elif sitter == 'girl':
-        c.ellipse(cx, top + 1, hr + 0.5, 2.5, hair)
-        c.rect(int(cx - hr - 1), top + 1, int(cx - hr), sh, hair)
-        c.rect(int(cx + hr), top + 1, int(cx + hr + 1), sh, hair)
-        c.rect(int(cx + hr - 1), top - 1, int(cx + hr + 1), top, hexc('c0453a'))   # a bow
-    elif sitter == 'old':
-        c.put(int(cx - hr), hy - 2, hexc('c9c4bc')); c.put(int(cx + hr), hy - 2, hexc('c9c4bc'))
-        c.put(int(cx - hr), hy - 1, hexc('c9c4bc')); c.put(int(cx + hr), hy - 1, hexc('c9c4bc'))
-        c.hline(cx - 3, cx - 1, ey, hexc('8a8478')); c.hline(cx + 1, cx + 3, ey, hexc('8a8478'))   # spectacles
-        c.put(cx - 2, ey, hexc('2a2220')); c.put(cx + 2, ey, hexc('2a2220'))
-    return (x0, y0, x1, y1)
+def rising_damp(c, x0, x1, height, col, seed=1, base=93):
+    """Damp drawn up out of the floor: it stands on the skirting in soft lobes between x0 and x1, with the same tide mark."""
+    import random as _r
+    rng = _r.Random(seed)
+    w = x1 - x0
+    lobes = [(x0 + w * (0.4 + 0.2 * rng.random()), w * 0.3, height), (x0 + w * 0.22, w * 0.22, height * (0.5 + 0.25 * rng.random())), (x1 - w * 0.22, w * 0.22, height * (0.45 + 0.25 * rng.random()))]
+    _stain(c, lobes, col, rng, base, up=True)
 
 
-def landscape(c, x0, y0, x1, y1, sky=hexc('9ab8c8'), hills=hexc('5a7a4a'), water=None, boat=False):
-    """A painted view: sky, a far hill line, and a near field — or the sea, with a sailing boat."""
-    import math as _m
-    c.rect(x0, y0, x1, y1, sky)
-    hz = y0 + (y1 - y0) * 3 // 5
-    if water is not None:
-        c.rect(x0, hz, x1, y1, water)
-        for yy in range(hz + 2, y1, 3):
-            c.hline(x0 + 1 + (yy % 4), x1 - 2, yy, shade(water, 1.15))
-        if boat:
-            bx = x0 + (x1 - x0) * 2 // 5
-            c.poly([(bx, hz - 1), (bx, hz - 9), (bx + 5, hz - 1)], hexc('f0ece0'))       # the sail
-            c.vline(bx, hz - 10, hz, hexc('3a3028'))
-            c.poly([(bx - 4, hz), (bx + 7, hz), (bx + 5, hz + 2), (bx - 2, hz + 2)], hexc('6a3a2a'))
-    else:
-        for x in range(x0, x1 + 1):
-            yy = hz - 3 + int(2.5 * _m.sin((x - x0) / 4.0)) + int(1.5 * _m.sin((x - x0) / 1.7))
-            c.vline(x, yy, y1, shade(hills, 0.8))
-        c.rect(x0, hz + 2, x1, y1, hills)
-        c.ellipse(x1 - 4, y0 + 3, 1.5, 1.5, hexc('f4e6b0'))
-    return (x0, y0, x1, y1)
+def grease(c, cx, cy, rx, ry, col):
+    """Cooking grease on a wall or a splashback: a yellowed bloom with no edge to it (it thins out in the dither), a few spots thrown wider."""
+    bayer = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
+    for y in range(int(cy - ry), int(cy + ry) + 1):
+        for x in range(int(cx - rx), int(cx + rx) + 1):
+            d = ((x - cx) / float(rx)) ** 2 + ((y - cy) / float(ry)) ** 2
+            if d < 1.0 and (1.0 - d) * 1.25 > (bayer[y % 4][x % 4] + 0.5) / 16.0:
+                c.put(x, y, col[:3] + (int(56 + 40 * (1.0 - d)),))
+    for (dx, dy) in ((-1.05, -0.5), (0.9, -0.75), (1.12, 0.2), (-0.85, 0.85), (0.35, -1.2), (-0.4, 1.15)):
+        c.put(int(cx + dx * rx), int(cy + dy * ry), col[:3] + (120,))
 
 
-def waste_basket(c, cx, base, r, h, body=hexc('3a3a44'), paper=True):
-    """A round wastepaper basket on the floor, seen from a little above: a mesh cylinder (lit left,
-    dark right), its OPEN rim an ellipse with the dark inside and crumpled paper heaped in it."""
-    import props3d
-    props3d.waste_basket(c, cx, base, r, h, body, paper)
-
-
-def water_stain(c, cx, cy, rx, ry, col, seed=1, run=True):
-    """A damp stain from the flat above (round 18: rectangles of dither read as noise): a FILLED
-    irregular patch, darkest in the tide line where it dried, a fainter ring inside, a run weeping
-    down from its lowest edge. `col` is the stain's colour (its alpha is ignored)."""
+def floor_stain(c, cx, cy, rx, ry, col, seed=1, alpha=(120, 80), spots=3):
+    """A dried spill on a floor, a rug or a mattress: an irregular tide-line with an unbroken darker rim, a paler middle, a few spots flicked out beyond the edge. `alpha` = the rim's
+    and the middle's. One drawing for the painted rooms and the laid-out stain (furn_floor.py)."""
     import math as _m
     import random as _r
     rng = _r.Random(seed)
     ph = [rng.random() * 6.28 for _ in range(3)]
-    tide = shade(col, 0.75)
-    low = {}
-    for y in range(int(cy - 2 * ry), int(cy + 2 * ry) + 1):
-        for x in range(int(cx - 2 * rx), int(cx + 2 * rx) + 1):
-            ang = _m.atan2((y - cy) / ry, (x - cx) / rx)
-            k = 1.0 + 0.26 * _m.sin(3 * ang + ph[0]) + 0.14 * _m.sin(5 * ang + ph[1]) + 0.07 * _m.sin(9 * ang + ph[2])
-            dd = (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2) ** 0.5 / k
-            if dd <= 0.84:
-                c.put(x, y, col[:3] + (90 if abs(dd - 0.55) < 0.06 else 46 + int(30 * dd),))
-            elif dd <= 1.0:
-                c.put(x, y, tide[:3] + (120 if dd < 0.94 else 70,))
-            if dd <= 1.0:
-                low[x] = max(low.get(x, -1), y)
-    if run and low:
-        xs = sorted(low)
-        rx_ = xs[len(xs) // 2 + rng.randrange(-len(xs) // 5, len(xs) // 5 + 1)]
-        ln = rng.randrange(6, 14)
-        for j in range(ln):
-            c.put(rx_, low[rx_] + 1 + j, tide[:3] + (int(110 * (1 - j / float(ln))) + 15,))
 
-
-def floor_stain(c, cx, cy, rx, ry, col, seed=1):
-    """A dried spill on a floor or a mattress: a soft flat patch, darker at its dried rim."""
-    import math as _m
-    import random as _r
-    rng = _r.Random(seed)
-    ph = rng.random() * 6.28
-    rim = shade(col, 0.8)
-    for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
-        for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
-            ang = _m.atan2((y - cy) / ry, (x - cx) / rx)
-            dd = (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2) ** 0.5 / (1 + 0.2 * _m.sin(3 * ang + ph))
-            if dd <= 0.8:
-                c.put(x, y, col[:3] + (70,))
-            elif dd <= 1.0:
-                c.put(x, y, rim[:3] + (110,))
-
-
-def silver(c, kind, cx, base, col=hexc('b9bfc1')):
-    """Silver / china pieces with a body (owner round 19: flat grey rectangles on a sideboard read
-    as nothing): a round TEAPOT (belly, spout, handle, lid + knob), a tall COFFEE pot, a SUGAR bowl,
-    a CUP on its saucer — each lit on the left with a hot highlight, shaded on the right, sitting on
-    a flat foot."""
-    lt, dk, hi = shade(col, 1.12), shade(col, 0.66), hexc('f4f6f6')
-    def belly(cx_, cy_, rx, ry):
-        c.ellipse(cx_, cy_, rx, ry, col)
-        c.ellipse(cx_ + rx * 0.45, cy_ + 0.5, rx * 0.5, ry * 0.85, dk)
-        c.ellipse(cx_ + rx * 0.2, cy_, rx * 0.55, ry * 0.8, col)
-        c.put(int(cx_ - rx * 0.45), int(cy_ - ry * 0.35), hi)
-        c.put(int(cx_ - rx * 0.45), int(cy_ - ry * 0.35) + 1, lt)
-    if kind == 'teapot':
-        c.hline(cx - 3, cx + 3, base, dk)                                    # foot
-        belly(cx, base - 3, 5, 3.2)
-        c.line(cx + 5, base - 3, cx + 8, base - 6, col); c.put(cx + 8, base - 7, col)    # spout
-        c.line(cx - 5, base - 5, cx - 7, base - 3, dk); c.line(cx - 7, base - 3, cx - 5, base - 1, dk)  # handle
-        c.hline(cx - 2, cx + 2, base - 6, lt); c.put(cx, base - 7, dk)        # lid + knob
-    elif kind == 'coffee':
-        c.hline(cx - 3, cx + 3, base, dk)
-        c.rect(cx - 3, base - 10, cx + 3, base - 1, col)
-        c.vline(cx - 3, base - 10, base - 1, lt); c.vline(cx + 3, base - 10, base - 1, dk)
-        c.vline(cx + 2, base - 10, base - 1, shade(col, 0.82)); c.vline(cx - 2, base - 8, base - 4, hi)
-        c.hline(cx - 2, cx + 2, base - 11, lt); c.put(cx, base - 12, dk)
-        c.line(cx + 3, base - 9, cx + 6, base - 11, col)                    # spout
-        c.line(cx - 4, base - 9, cx - 5, base - 3, dk)                      # handle
-    elif kind == 'sugar':
-        c.hline(cx - 2, cx + 2, base, dk)
-        belly(cx, base - 2, 3.5, 2)
-        c.hline(cx - 3, cx + 3, base - 4, lt)
-    elif kind == 'cup':
-        c.ellipse(cx, base, 4, 1, dk); c.ellipse(cx, base - 0.4, 3.5, 0.8, lt)   # saucer
-        c.rect(cx - 2, base - 4, cx + 2, base - 1, col)
-        c.vline(cx + 2, base - 4, base - 1, dk); c.vline(cx - 2, base - 4, base - 1, lt)
-        c.hline(cx - 2, cx + 2, base - 4, shade(col, 0.8))
-        c.put(cx + 3, base - 3, dk)
+    def r_at(x, y):
+        u, v = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
+        th = _m.atan2(v, u)
+        return _m.sqrt(u * u + v * v) / (1.0 + 0.16 * _m.sin(2 * th + ph[0]) + 0.10 * _m.sin(3 * th + ph[1]) + 0.05 * _m.sin(5 * th + ph[2]))
+    with flat_piece(c):
+        ys, xs = range(int(_m.floor(cy - ry * 1.3)) - 1, int(cy + ry * 1.3) + 2), range(int(_m.floor(cx - rx * 1.3)) - 1, int(cx + rx * 1.3) + 2)
+        wet = {(x, y): r_at(x, y) for y in ys for x in xs if r_at(x, y) <= 1.0}
+        for ((x, y), r) in sorted(wet.items()):
+            if r > 0.82 or any((x + dx, y + dy) not in wet for (dx, dy) in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                c.put(x, y, shade(col, 0.8 if rng.random() < 0.18 else 0.62)[:3] + (alpha[0],))           # the dried rim
+            else:
+                q = mix(shade(col, 0.92), shade(col, 1.18), 1.0 - r) if rng.random() > 0.12 else shade(col, 0.85)
+                c.put(x, y, tuple(q[:3]) + (alpha[1],))
+        for _ in range(spots):
+            a = rng.random() * 6.28
+            k = 1.12 + 0.18 * rng.random()
+            c.put(int(round(cx + _m.cos(a) * rx * k)), int(round(cy + _m.sin(a) * ry * k)), shade(col, 0.7)[:3] + (alpha[0],))
 
 
 # --- THINGS STANDING ON A SET-BACK PIECE'S TOP, in the same perspective as the piece (owner round 38: "the computer
@@ -1010,7 +843,7 @@ def box_on_top(c, P, x0, y0, x1, y1, uf, ub, front, top, side, out):
     return {'fl': fl, 'fr': fr, 'fbl': fbl, 'fbr': fbr, 'bl': bl, 'br': br}
 
 
-def crt_on_top(c, shift, cx, top, with_can=True):
+def crt_on_top(c, shift, cx, top, with_can=True, opens=None):
     """An old beige CRT computer standing on a desk whose top is at flat y `top` (a set-back piece moved forward by
     `shift`): a slab keyboard with rows of keys at the front lip, a swivel foot, the bezel with the tube housing LOFTED
     away behind it (the back face smaller and set up and to the right, the way the desk's own sides converge, so the
@@ -1054,6 +887,8 @@ def crt_on_top(c, shift, cx, top, with_can=True):
     c.hline(sx0, sx1, sy0, hexc('0e1614')); c.vline(sx0, sy0, sy1, hexc('0e1614'))            # shadow inside the lip
     for (ly, lw) in ((sy0 + 3, 9), (sy0 + 5, 5), (sy0 + 7, 8)):                              # a few lines of text,
         c.hline(sx0 + 2, min(sx1 - 2, sx0 + 2 + lw), ly, hexc('4e8a5a'))
+    if opens:                                                       # (the anchor whose search puts the screen out)
+        PX.opens(opens, sx0, sy0, sx1, sy1)
     c.hline(sx0 + 2, sx0 + 4, sy0 + 9, hexc('7ac08a'))                                       # the prompt,
     PX.anim(sx0 + 6, sy0 + 9, 'blink', color='9ae0aa', w=2, h=1)                             # the cursor waiting
     c.put(sx0 + 1, sy0 + 1, hexc('5a7a6a')); c.put(sx0 + 2, sy0 + 1, hexc('4a6a5a')); c.put(sx0 + 1, sy0 + 2, hexc('4a6a5a'))   # glass glare

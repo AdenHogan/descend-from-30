@@ -14,11 +14,10 @@ every 32px.
 import os
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
+import pixlib as PX
 from pixlib import persp
-from pixlib import (Canvas, hexc, shade, W, H, check_window_boxes, check_edge_columns,
-                    save_floor_strip, floor_is_periodic, rrect, finish_module)
+from pixlib import Canvas, hexc, shade, W, H, finish_module
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 SEED = 61
 
 PAPER = hexc('7a5a4c')          # faded rose damask
@@ -48,27 +47,11 @@ WOOD_OUT = hexc('27180f')
 BRASS = hexc('b09456')
 CLOTH = hexc('d6d0bf')          # tablecloth
 CLOTH_DK = hexc('b9b2a0')
-CLOTH_LT = hexc('e6e1d3')
 PLATE = hexc('e8e4d8')
-PLATE_DK = hexc('c3beb0')
 PLATE_BLUE = hexc('5f7896')
-FOOD = hexc('6b4a2f')
-MOULD = hexc('7d8a5a')
-WINE = hexc('5a1a22', 200)
-GLASS = hexc('b6c4c6')
-CANDLE = hexc('e3dcc6')
-METAL = hexc('6f7572')
-METAL_DK = hexc('565b59')
-METAL_LT = hexc('878d89')
-SHADE = hexc('c9ab7e')
-SHADE_DK = hexc('a88c62')
 FRAME = hexc('7a5a2a')
 FRAME_DK = hexc('3b2718')
-LEAF_DEAD = hexc('7a6a3e')
-LEAF_DEAD2 = hexc('5f5231')
-POT = hexc('9a5a3a')
 DAMP = hexc('4f3d36', 70)
-BLOOD = hexc('4a1d1b', 150)
 
 
 def wall(c):
@@ -103,14 +86,13 @@ def wall(c):
 
 def decay(c):
     # damp stains + a strip of paper peeling off, the wainscot scuffed and chipped
-    for i in range(7):
-        c.ellipse(236 + i * 6, 16 + (i % 3) * 3, 8, 5, DAMP)
+    import furn as F
+    F.ceiling_damp(c, 226, 270, 12, DAMP, seed=63)
     c.poly([(208, 20), (216, 18), (214, 36), (209, 40)], shade(PAPER, 1.12))
     c.line(209, 40, 214, 36, PAPER_MOTIF2)
     for x in (110, 176, 238):
         c.dither(x, 84, x + 6, 92, WAINS_DK, 0.5)
     import furn as F
-    F.water_stain(c, 16, 10, 12, 5, DAMP, seed=31)                          # damp in the corner
 
 
 @persp
@@ -147,21 +129,6 @@ def sideboard(c):
     c.rect(29, top + 13, 30, top + 15, BRASS)
     c.rect(x0 + 1, base - 4, x0 + 3, base - 1, WOOD_DK)
     c.rect(x1 - 3, base - 4, x1 - 1, base - 1, WOOD_DK)
-    for cx in (13, 22):                                       # candlesticks (a pair: the window box's x 72 is just right of the sideboard's 85)
-        c.rect(cx - 2, top - 1, cx + 2, top - 1, BRASS)
-        c.vline(cx, top - 6, top - 2, BRASS)
-        c.rect(cx - 1, top - 11, cx + 1, top - 7, CANDLE)
-    c.ellipse(27, top - 2, 7, 2, PLATE_DK)                     # the bowl
-    c.put(24, top - 4, MOULD); c.put(27, top - 5, MOULD); c.put(30, top - 4, FOOD); c.put(26, top - 4, FOOD)
-
-
-def radiator(c):
-    x0, x1, top, base = 56, 90, 76, 97
-    c.shadow(73, 100, 17, 2, 80)
-    c.box(x0, top, x1, base, METAL, METAL_DK)
-    for x in range(x0 + 3, x1 - 1, 4):
-        c.vline(x, top + 2, base - 2, METAL_DK)
-        c.vline(x + 1, top + 2, base - 2, METAL_LT)
 
 
 # --- the room ---------------------------------------------------------------------------------
@@ -195,94 +162,20 @@ def back_chairs(c):
 def table(c):
     # pulled forward to the lane (base 114); we look down onto the cloth-covered top (86..95), the
     # cloth hangs over the front edge; a meal left half-eaten (nodes: either end of the top)
-    x0, x1, top, front, base = 118, 208, 86, 95, 114        # (90 px wide: it was 96 — the 240 px module)
-    c.shadow(163, base + 1, 47, 3, 110)
-    c.rect(x0 + 4, front, x0 + 7, base, WOOD_DK)                 # legs
-    c.rect(x1 - 7, front, x1 - 4, base, WOOD_DK)
-    c.rect(x0 + 20, front, x0 + 22, base - 4, shade(WOOD_DK, 0.8))   # the far legs, set back
-    c.rect(x1 - 22, front, x1 - 20, base - 4, shade(WOOD_DK, 0.8))
-    c.rect(x0, top, x1, front, CLOTH)                            # the top
-    c.hline(x0, x1, top, CLOTH_DK)
-    c.hline(x0 + 1, x1 - 1, top + 1, CLOTH_LT)
-    hem = [104, 105, 105, 104, 103, 104, 105, 106, 105, 104]
-    for x in range(x0, x1 + 1):                                  # the drop over the front edge
-        h = hem[(x // 11) % len(hem)]
-        c.vline(x, front + 1, h, CLOTH_DK if (x - x0) % 13 in (0, 1) else CLOTH)
-        c.put(x, h, shade(CLOTH_DK, 0.9))
-    c.hline(x0, x1, front + 1, CLOTH_LT)
-    c.dither(x0 + 2, front + 5, x1 - 2, 103, CLOTH_DK, 0.3)
-    # the meal: plates, a tureen, glasses, a candle burnt down, a spill of wine
-    for (px, py) in ((132, 90), (162, 89), (200, 90)):
-        c.ellipse(px, py, 7, 2, PLATE_DK)
-        c.ellipse(px, py, 6, 1, PLATE)
-        c.hline(px - 3, px + 2, py, FOOD)
-    c.put(201, 90, MOULD); c.put(133, 89, MOULD)
-    c.ellipse(182, 88, 8, 3, WINE)                               # the spill, running off the edge
-    c.vline(185, 95, 101, WINE); c.put(185, 102, WINE)
-    c.rect(175, 84, 177, 88, GLASS)                              # a glass, one knocked over
-    c.poly([(188, 90), (196, 89), (196, 91), (188, 92)], GLASS)
-    c.box(142, 80, 152, 88, PLATE, PLATE_DK)                     # the tureen
-    c.hline(141, 153, 80, PLATE_DK)
-    c.put(147, 79, PLATE_DK)
-    c.hline(143, 151, 84, PLATE_BLUE)
-    c.rect(167, 83, 169, 88, CANDLE)                             # the candle in its holder
-    c.hline(165, 171, 89, BRASS)
-    c.dither(165, 88, 171, 88, hexc('d8cfb4'), 0.5)             # wax run
-
-
-def side_chair(c, x0, base, facing_right=True):
-    """A ladder-back dining chair pulled out from the table, seen exactly side-on: the back post
-    runs from the floor up past the seat to the top rail, the seat is a thin plank, the front leg
-    drops from the seat's far end, a stretcher low between the legs. 14px deep."""
-    d = 1 if facing_right else -1
-    back = x0 if facing_right else x0 + 13          # the back post's x
-    front = x0 + 12 if facing_right else x0 + 1     # the front leg's x
-    seat_y = base - 17
-    c.shadow(x0 + 7, base, 9, 2, 110)
-    c.rect(min(back, back + d), base - 42, max(back, back + d), base, WOOD)           # back post
-    c.vline(back + d, base - 42, base, WOOD_DK)
-    c.rect(min(back, back + d) , base - 43, max(back, back + d), base - 43, WOOD_LT)   # finial
-    for ry in (base - 38, base - 32, base - 26):                                      # ladder rails, end-on
-        c.rect(back + d, ry, back + 2 * d, ry + 1, WOOD_DK)
-    c.rect(min(back, front), seat_y, max(back, front) + 1, seat_y + 2, WOOD)            # seat plank
-    c.hline(min(back, front), max(back, front) + 1, seat_y, WOOD_LT)
-    c.rect(min(front, front + d), seat_y + 3, max(front, front + d), base, WOOD)       # front leg
-    c.vline(front + d, seat_y + 3, base, WOOD_DK)
-    c.hline(min(back, front) + 1, max(back, front), base - 6, WOOD_DK)                # stretcher
-
-
-def trolley(c, x0, base):
-    """A brass drinks trolley pulled out near the lane, bottles on its two shelves (node)."""
-    x1 = x0 + 30
-    c.shadow(x0 + 15, base, 17, 2, 110)
-    for lx in (x0, x1):
-        c.vline(lx, base - 30, base - 2, BRASS)
-        c.ellipse(lx, base - 1, 1, 1, hexc('2a2622'))                   # castors
-    for sy in (base - 30, base - 12):
-        c.rect(x0, sy, x1, sy + 1, hexc('5e3d28'))
-        c.hline(x0, x1, sy, BRASS)
-    for i, (bx, col, h) in enumerate(((x0 + 3, hexc('3a5a3a'), 11), (x0 + 9, hexc('7a4a2a'), 9),
-                                      (x0 + 15, hexc('c9c2b1'), 7), (x0 + 22, hexc('5a1a22'), 10))):
-        c.rect(bx, base - 30 - h, bx + 3, base - 31, col)
-        c.rect(bx + 1, base - 33 - h, bx + 2, base - 31 - h, col)
-    c.rect(x0 + 4, base - 17, x0 + 8, base - 13, GLASS)                 # glasses below, one broken
-    c.rect(x0 + 12, base - 16, x0 + 16, base - 13, GLASS)
-    c.poly([(x0 + 20, base - 13), (x0 + 24, base - 16), (x0 + 26, base - 13)], GLASS)
-
-
-def plant(c):
-    # a dead plant in a pot under the R window box (top below y 67)
-    c.shadow(246, 100, 11, 2, 90)
-    c.poly([(238, 86), (254, 86), (252, 99), (240, 99)], POT)
-    c.rect(237, 84, 255, 86, shade(POT, 1.1))
-    c.hline(240, 252, 99, shade(POT, 0.6))
-    c.line(246, 84, 243, 72, LEAF_DEAD2)
-    c.line(246, 84, 250, 70, LEAF_DEAD2)
-    c.line(246, 84, 254, 76, LEAF_DEAD2)
-    for (lx, ly) in ((242, 72), (250, 69), (254, 75), (244, 77), (238, 80)):
-        c.poly([(lx, ly), (lx + 4, ly + 2), (lx + 1, ly + 4)], LEAF_DEAD)
-    c.poly([(256, 99), (262, 97), (262, 99)], LEAF_DEAD)               # fallen leaves
-    c.put(232, 99, LEAF_DEAD2); c.put(234, 98, LEAF_DEAD)
+    import furn as F
+    import props3d as PR
+    x0, x1, top, base = 118, 208, 86, 114                         # (90 px wide: it was 96 - the 240 px module)
+    F.table_front(c, x0, x1, top, base, (WOOD, WOOD_LT, WOOD_DK, WOOD_OUT), depth=9, cloth=CLOTH, cloth_dk=CLOTH_DK, hem=104)
+    wine = hexc('7a1f2c')
+    # the meal: three places, the tureen, a candle burnt down, the wine gone over the edge
+    PR.plate_down(c, 131, 91, 6.0, band=PLATE_BLUE, food=True, cutlery='laid')
+    PR.tureen(c, 148, 90)
+    PR.candlestick(c, 164, 91, h=3)
+    PR.spill(c, 180, 92, 7.0, 1.8, wine)
+    c.vline(182, 94, 101, wine); c.vline(183, 94, 98, shade(wine, 0.7)); c.put(182, 102, shade(wine, 1.2))
+    PR.glass_lying(c, 178, 91, wine=wine)
+    PR.wine_glass(c, 170, 90, wine=wine)
+    PR.plate_down(c, 198, 91, 6.0, band=PLATE_BLUE, food=True, cutlery='laid')
 
 
 def dresser(c):
@@ -299,30 +192,34 @@ def dresser(c):
     c.rect(x0 + 5, 16, x1 - 5, 55, hexc('2a1c13'))
     for sy in (29, 42, 55):
         c.rect(x0 + 5, sy, x1 - 5, sy + 1, WOOD_LT)
-    # plates standing on the rack, a gap where two are gone, one smashed
-    for i, px in enumerate(range(x0 + 10, x1 - 5, 9)):
-        if i == 2:
-            continue
-        c.ellipse(px, 23, 4, 5, PLATE)
-        c.ellipse(px, 23, 2, 3, PLATE_BLUE)
-    for i, px in enumerate(range(x0 + 10, x1 - 5, 9)):
-        c.ellipse(px, 36, 4, 5, PLATE)
-        c.ellipse(px, 36, 2, 3, PLATE_BLUE if i % 2 else hexc('8a5a4a'))
-    for px in range(x0 + 7, x1 - 6, 6):                                  # hooked cups
-        c.rect(px, 47, px + 3, 51, PLATE)
-        c.put(px + 4, 48, PLATE_DK)
+    # plates standing on edge along the rack (round, the library's own: props3d.plate_up), a gap where one is gone, and mugs on the lowest shelf
+    import props3d
+    for i, px in enumerate((x0 + 10, x0 + 19, x0 + 28)):
+        if i != 1:
+            props3d.plate_up(c, px, 28, 9, china=PLATE, rim=hexc('3a5a98'))
+        props3d.plate_up(c, px - (1 if i == 0 else 0), 41, 9, china=PLATE, rim=hexc('8a5a4a') if i % 2 == 0 else hexc('3a5a98'), pattern='dots')
+    for i, px in enumerate((x0 + 10, x0 + 18, x0 + 26)):
+        props3d.mug(c, px, 55, 2.4, 5, (PLATE, hexc('8a5a4a'), PLATE_BLUE)[i])
     # the counter, two drawers, the cupboard
     c.rect(x0 - 1, 57, x1 + 1, 59, WOOD_LT)
     c.hline(x0 - 1, x1 + 1, 57, shade(WOOD_LT, 1.1))
     c.box(x0, 60, x1, base - 1, WOOD, WOOD_OUT)
     c.box(x0 + 2, 62, 291, 69, WOOD, WOOD_DK)
+    PX.opens('anchor_right_upperdrawers', x0 + 2, 62, 291, 69)
     c.box(293, 62, x1 - 2, 69, WOOD, WOOD_DK)
     c.rect(282, 65, 285, 65, BRASS)
     c.rect(299, 65, 302, 65, BRASS)
-    c.poly([(293, 62), (x1 - 2, 62), (x1, 67), (295, 67)], WOOD_DK)       # one drawer pulled out
-    c.rect(296, 61, 306, 62, hexc('c9c2b1'))                               # napkins in it
+    # the right-hand drawer stands open: we look down into it (its floor in shade, folded napkins), its front hangs a little lower and nearer
+    c.rect(294, 62, x1 - 3, 65, shade(WOOD_DK, 0.55)); c.hline(294, x1 - 3, 62, shade(WOOD_DK, 0.36))
+    c.vline(294, 62, 65, shade(WOOD, 0.8)); c.vline(x1 - 3, 62, 65, shade(WOOD, 0.62))
+    for (nx, col) in ((296, 'd8d2c2'), (301, 'c4a49a')):
+        c.rect(nx, 63, nx + 3, 65, hexc(col)); c.hline(nx, nx + 3, 63, shade(hexc(col), 1.14)); c.vline(nx + 3, 64, 65, shade(hexc(col), 0.78))
+    c.rect(292, 66, x1 - 1, 72, WOOD); c.hline(292, x1 - 1, 66, shade(WOOD_LT, 1.12)); c.vline(292, 67, 72, WOOD_LT); c.vline(x1 - 1, 67, 72, WOOD_DK); c.hline(292, x1 - 1, 72, WOOD_DK)
+    c.hline(293, x1 - 2, 73, shade(WOOD, 0.5))                             # its shade on the door below
+    c.rect(299, 69, 302, 69, BRASS); c.hline(299, 302, 70, shade(BRASS, 0.6))
     c.box(x0 + 2, 71, 291, base - 3, WOOD, WOOD_DK)
     c.box(293, 71, x1 - 2, base - 3, WOOD, WOOD_DK)
+    PX.opens('anchor_right_lowerdrawers', 293, 74, x1 - 2, base - 3)               # (from under the open drawer)
     c.hline(x0 + 3, 290, 72, WOOD_LT)
     c.hline(294, x1 - 3, 72, WOOD_LT)
     c.rect(289, 82, 289, 85, BRASS)
@@ -332,10 +229,17 @@ def dresser(c):
 
 def strip(c):
     # (240 px module, docs/MODULE_WIDTH.md: the balcony strip is design x 44..136 now, so its pieces stand 40 px right of where they were drawn)
-    from pixlib import setback
     import furn as F
-    setback(c, lambda l: F.moved(l, sideboard, 40, 0), depth=4, top=70, x_range=(47, 87), rake=1.0)     # with depth (owner round 14)
-    setback(c, lambda l: F.moved(l, radiator, 40, 0), depth=2, top=76, x_range=(96, 130))              # stands off the wall on its brackets
+    import furn_embed as FE
+    import props3d as PR
+    sh = PX.setback(c, lambda l: F.moved(l, sideboard, 40, 0), depth=4, top=70, x_range=(47, 87), rake=1.0, plain_side=True)     # with depth (owner round 14)
+    tf = PX.TopFace(70, sh, rake=1.0)                                                                   # on it: a pair of candlesticks, a bowl of fruit gone over
+    y = tf.row(0.5)
+    FE.lay(c, 'fruit_bowl', 'rotten', tf.x_at(46, y), y, floor=False)                              # (all of it left of the window box, design x 72)
+    for x in (60, 67):
+        PR.candlestick(c, tf.x_at(x, y), y, h=5)
+    PR.plate_stack(c, tf.x_at(80, y), y, 5, 2, hexc('e6dfcf'))
+    FE.lay(c, 'radiator', 'iron', 94, 105, floor=False)
 
 
 def build(c=None):
@@ -349,7 +253,7 @@ def build(c=None):
     F.moved(c, table, 21, 0)
     # the dresser with depth (owner round 14)
     from pixlib import setback
-    setback(c, lambda l: F.moved(l, dresser, -38, 0), depth=4, top=12, x_range=(232, 274), rake=1.0)
+    setback(c, lambda l: F.moved(l, dresser, -38, 0), depth=4, top=12, x_range=(232, 274), rake=1.0, plain_side=True)
     return c
 
 

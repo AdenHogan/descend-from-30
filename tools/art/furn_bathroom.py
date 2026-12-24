@@ -8,19 +8,16 @@ The fixtures are NOT redrawn: they are the old bathroom's own solids (tools/art/
 the module into pieces. They draw at the bucket's x on the full module canvas, so each carries the perspective of where it stands; every one is registered with its feet on the row the old art drew
 them on (front plane 114), so a piece placed at that row lands exactly where it was drawn. Their nodes are FRONT nodes (you stand at a toilet), as before.
 """
-import math
 import os
-import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bathroom as BR
-import furn as F
-import furnlib as FL
-import propkit as K
+import pixlib
+import props3d
 import solid3d as S3
 from furnlib import piece
-from pixlib import hexc, shade, mix, rrect, setback, pbox, pp, flat_piece
+from pixlib import hexc, shade, mix
 from solid3d import P as _P3
 
 Y_FRONT = 114                                                                                       # the feet row of a front-plane piece: the pieces draw on the old module's rows
@@ -31,8 +28,6 @@ AVO, AVO_LT, AVO_DK, AVO_OUT = BR.AVO, BR.AVO_LT, BR.AVO_DK, BR.AVO_OUT
 GOLD, GOLD_LT, GOLD_DK, GOLD_OUT = BR.GOLD, BR.GOLD_LT, BR.GOLD_DK, BR.GOLD_OUT
 PINK, PINK_LT, PINK_DK, PINK_OUT = BR.PINK, BR.PINK_LT, BR.PINK_DK, BR.PINK_OUT
 CHROME, CHROME_DK, IRON, BLOOD, MIRROR, MIRROR_HI, GLASS = BR.CHROME, BR.CHROME_DK, BR.IRON, BR.BLOOD, BR.MIRROR, BR.MIRROR_HI, BR.GLASS
-E_TILE = BR.E_TILE
-TOWELS = BR.TOWELS
 
 
 def _fixture(pid, w, h, **kw):
@@ -75,7 +70,6 @@ def toilet(c, ox, oy, p):
        variants={'white': {'paper': 'ece6d6'}, 'cream': {'paper': 'e4d8b8'}, 'pink': {'paper': 'ecc8d0'}},
        note='a spare roll of paper standing on its end on the cistern, the cardboard tube hollow at the top')
 def toilet_roll_spare(c, ox, oy, p):
-    import props3d
     props3d.spare_roll(c, ox + 4.5, oy, hexc(p['paper']))
 
 
@@ -110,12 +104,12 @@ def basin(c, ox, oy, p):
 # ================================================================================================================================ the vanity and the washstand
 @_fixture('vanity', 62, 40, sill=True, rooms={'bathroom': 7}, styles={'avocado': 9}, tags=('basin', 'wet', 'storage'),
           variants={'avocado': {'for': ['avocado']}},
-          anchors=({'name': 'vanity', 'dx': 3, 'dy': -24}, {'name': 'worktop', 'dx': 52, 'dy': -38}),
+          anchors=({'name': 'vanity', 'dx': 3, 'dy': -24}, {'name': 'worktop', 'dx': 52, 'dy': -38}), opens={'kind': 'door_h', 'frames': 3, 'anchor': 'vanity'},
           note='a vanity unit standing out from the wall: a tiled upstand, a worktop slab with an avocado basin set into it, two panelled doors over a recessed plinth — one open on bleach and sponges — and a tumbler on the slab')
 def vanity(c, ox, oy, p):
     cx = ox + 25
     BR.vanity3d(c, cx - 22, cx + 22, 72)
-    BR.rim_things(c, cx + 30, 76, mug=hexc('e8a0b0'))
+    BR.vanity_things(c, cx + 22, 72, mug=hexc('e8a0b0'))
 
 
 @_fixture('washstand', 60, 42, sill=True, rooms={'bathroom': 7}, styles={'gilded': 9}, tags=('basin', 'wet', 'storage'),
@@ -150,63 +144,28 @@ def bath(c, ox, oy, p):
     cx = ox + 52
     if k == 'claw':
         d = cx - 150
-        c.rect(186 + d, 50, 187 + d, 70, CHROME_DK)                                                  # the riser + hand shower, its hose hanging to the tap end
-        c.rect(184 + d, 48, 189 + d, 50, CHROME)
-        c.line(187 + d, 71, 182 + d, 80, CHROME_DK)
+        tp = BR.hand_shower(c, S3.wall_x(cx, 13) + 32, 80)                                           # the riser and its hose, on the wall behind the tap end (the bath is 64 long about cx)
         wx0, wx1, _opening = BR.clawfoot3d(c, cx, 64, 80, PORC, PORC_LT, PORC_DK, PORC_OUT, IRON, hexc('4d5a52'), water=BR.WATER_BLUE, ripple=('r', 12), seed=11)
-        tp = _P3(wx1 - 3, 80, 13)                                                                    # standing taps at the right end
-        c.rect(tp[0] - 1, tp[1] - 6, tp[0] + 1, tp[1] - 1, CHROME)
-        c.line(tp[0], tp[1] - 6, tp[0] - 4, tp[1] - 3, CHROME)
-        c.put(tp[0] - 4, tp[1] - 2, CHROME_DK)
-        e0 = _P3(wx0 + 2, 80, 13)                                                                    # a towel slung over the left end; a streak of blood down the bath
-        c.poly([(e0[0] - 2, e0[1] - 2), (e0[0] + 8, e0[1] - 3), (e0[0] + 9, e0[1] + 13), (e0[0] - 1, e0[1] + 15)], TOWELS[3])
-        c.vline(e0[0] + 8, e0[1] - 2, e0[1] + 13, shade(TOWELS[3], 0.8))
-        c.hline(e0[0] - 1, e0[0] + 8, e0[1] - 2, shade(TOWELS[3], 1.15))
+        BR.standing_tap(c, tp)                                                                       # the standing tap at the right end
+        BR.bath_towel(c, wx0)                                                                        # a towel slung over the left end; a streak of blood down the bath
         c.line(152 + d, 102, 154 + d, 112, BLOOD)
     elif k == 'gold':
         wx0, wx1, _o = BR.clawfoot3d(c, cx, 62, 82, GOLD, GOLD_LT, GOLD_DK, GOLD_OUT, GOLD_DK, hexc('6a5418'), water=mix(BR.WATER_BLUE, hexc('d8e8f4'), 0.35), ripple=('r', 14), seed=12)
-        for (bx, bd) in ((wx0 + 12, 8), (wx0 + 20, 12), (wx0 + 28, 7), (wx0 + 36, 13), (wx0 + 44, 9), (wx1 - 12, 11)):   # bubbles heaped up
-            q = S3.P(bx, 81, bd)
-            c.ellipse(q[0], q[1] - 1, 3, 2, hexc('f4f2ec'))
-            c.put(q[0] - 1, q[1] - 2, hexc('ffffff'))
-        dk_ = S3.P(wx1 - 10, 81, 15)
-        BR.rubber_duck(c, dk_[0] - 6, dk_[1] - 8)                                                    # a rubber duck, afloat in the bubbles
+        BR.gold_foam(c, wx0, wx1, _o)                                                                # bubbles heaped on the water, a rubber duck afloat in them
     elif k == 'panel':
         x0, x1, rim = cx - 48, cx + 48, 78
         tx = int(round(S3.wall_x(x0, 20)))
         wx0, wx1, f = BR.bath3d(c, x0, x1, rim, body=AVO, lit=AVO_LT, dk=AVO_DK, out=AVO_OUT, inside=hexc('5f6a34'), water=BR.WATER_BLUE, ripple=('l', 11), seed=13)
-        c.rect(tx + 4, rim - 7, tx + 6, rim - 1, CHROME)                                             # taps on the wall at the left end
-        c.rect(tx + 10, rim - 7, tx + 12, rim - 1, CHROME)
-        c.hline(tx + 3, tx + 13, rim - 7, CHROME_DK)
-        c.rect(tx + 2, 30, tx + 3, rim - 8, CHROME_DK)                                               # a shower riser
-        c.rect(tx + 1, 30, tx + 7, 32, CHROME)
-        fl, fr, fbr = f['fl'], f['fr'], f['fbr']
-        c.box(fl[0] + 4, fl[1] + 4, fr[0] - 4, fbr[1] - 4, AVO, AVO_DK)                             # the moulded front panel
-        c.dither(fl[0] + 5, fbr[1] - 8, fr[0] - 5, fbr[1] - 5, AVO_DK, 0.5)
-        bx, by = fl[0], fbr[1]                                                                       # kicked in at one corner
-        c.poly([(bx + 10, by - 1), (bx + 16, by - 12), (bx + 26, by - 10), (bx + 30, by - 1)], hexc('1e1a16'))
-        c.line(bx + 16, by - 12, bx + 26, by - 10, AVO_LT)
-        s0, s1 = _P3(wx0 + 2, 34, 19), _P3(wx0 + 26, rim, 19)                                        # the glass screen on the front edge
-        for y in range(s0[1], s1[1]):
-            for x in range(s0[0], s1[0] + 1):
-                c.put(x, y, GLASS)
-        c.vline(s1[0], s0[1], s1[1] - 1, CHROME_DK)
-        c.hline(s0[0], s1[0], s0[1], CHROME_DK)
-        c.vline(s0[0], s0[1], s1[1] - 1, CHROME_DK)
-        c.line(s0[0] + 4, s1[1] - 8, s0[0] + 12, s0[1] + 8, hexc('dde6e6'))
+        BR.bath_plumbing(c, tx, rim, 26)
+        BR.bath_panel_broken(c, f, AVO, AVO_LT, AVO_DK)
+        BR.bath_screen(c, wx0, rim)                                                                  # the glass screen on the front edge
     elif k == 'curtain':
         x0, x1, rim = cx - 45, cx + 45, 80
         wx0, wx1, f = BR.bath3d(c, x0, x1, rim, inside=hexc('8a8a70'), water=BR.WATER_BLUE, ripple=('l', 14), seed=14)
         d_r, rail_y = 11, 13
         BR.shower_rail(_Stay(c), wx0, wx1, rail_y, d_r)
         xa, xb, top, hem = BR.curtain_in_tub(c, wx0, wx1, rim, d_r, rail_y, hexc('c9c48a'), wx0 + 13, wx1, wx0 + 13)
-        for (fx, fy, fl_) in ((xa + 14, top + 10, False), (xa + 40, top + 6, True), (xa + 26, top + 26, True), (xa + 52, top + 28, False)):   # ducks printed on it
-            BR.rubber_duck(c, fx, fy, printed=True, flip=fl_, fold=(xa, 7))
-        BR.grime_patch(c, xa, hem - 20, xb, hem - 8, hexc('7a7a4a'), seed=32, cover=0.28)             # grime low down
-        c.line(xa + 3, top + 40, xa + 9, top + 58, BLOOD)                                            # a smear down the plastic
-        c.line(xa + 5, top + 40, xa + 10, top + 54, BLOOD)
-        for (hx, hy) in ((xa + 1, top + 44), (xa + 1, top + 47), (xa + 1, top + 50)):                # fingers round its edge
-            c.rect(hx - 2, hy, hx, hy + 1, hexc('8a6a5a'))
+        BR.curtain_ducks(c, xa, xb, top, hem, ((12, 10, False), (38, 6, True), (24, 26, True), (50, 28, False)))
         fl, fbr = BR.bath_front(c, wx0, wx1, rim, d_r)
         c.box(fl[0] + 4, fl[1] + 5, fbr[0] - 4, fbr[1] - 4, PORC, PORC_DK)                          # the bath panel
         c.hline(fl[0] + 5, fbr[0] - 5, fl[1] + 6, PORC_LT)
@@ -216,16 +175,11 @@ def bath(c, ox, oy, p):
         x0, x1, rim = cx - 44, cx + 44, 80
         wx0, wx1, f = BR.bath3d(c, x0, x1, rim, body=PINK, lit=PINK_LT, dk=shade(PINK, 0.8), out=PINK_OUT, inside=hexc('b07a86'), water=BR.WATER_BLUE, ripple=('l', 10), seed=15)
         tx = int(round(wx0))
-        c.rect(tx + 4, rim - 8, tx + 6, rim - 1, CHROME)                                             # taps on the wall
-        c.rect(tx + 10, rim - 8, tx + 12, rim - 1, CHROME)
-        c.hline(tx + 3, tx + 13, rim - 8, CHROME_DK)
+        BR.bath_plumbing(c, tx, rim, 24)
         d_r, rail_y = 11, 14
         BR.shower_rail(_Stay(c), wx0, wx1, rail_y, d_r)
         xa, xb, top, hem = BR.curtain_in_tub(c, wx0, wx1, rim, d_r, rail_y, hexc('efe8d8'), wx1 - 16, wx1, wx1)
-        for (x, y) in ((xb - 10, top + 12), (xb - 4, top + 28), (xb - 9, top + 44)):                 # little pink fish on it
-            c.rect(x, y, x + 3, y + 1, PINK_DK)
-            c.put(x + 4, y, PINK_DK)
-            c.put(x + 4, y + 1, PINK_DK)
+        BR.curtain_fish(c, xa, top)
         fl, fbr = BR.bath_front(c, wx0, wx1, rim, d_r, body=PINK, lit=PINK_LT, dk=shade(PINK, 0.8), out=PINK_OUT)
         for y in range(fl[1] + 5, fbr[1], 6):                                                        # the tiled plinth
             c.hline(fl[0] + 1, fbr[0] - 1, y, BR.E_TUB_GROUT)
@@ -262,7 +216,7 @@ def washer(c, ox, oy, p):
 # ================================================================================================================================ baskets, buckets, stools
 @piece('laundry_basket3d', 30, 20, 'floor', keep='clothes', bucketed=True, lean=False, rooms={'bathroom': 7}, styles={'wetroom': 9, 'tub': 5, 'avocado': 4, 'pink': 4, 'gilded': 0.01}, tags=('clutter', 'clothes', 'laundry'),
        variants={'plastic': {'k': 'plastic', 'for': ['wetroom']}, 'wicker': {'k': 'wicker', 'for': ['tub', 'avocado']}, 'white': {'k': 'white', 'for': ['pink']}},
-       anchors=({'name': 'laundry_basket', 'dx': 14, 'dy': -10},), feet=(118, 118), near=('wet',), limit=1,
+       anchors=({'name': 'laundry_basket', 'dx': 14, 'dy': -10},), opens={'kind': 'lid', 'frames': 3, 'anchor': 'laundry_basket', 'if': {'k': 'white'}}, feet=(118, 118), near=('wet',), limit=1,
        note='a laundry basket by the wall: a blue plastic tub with slots, washing heaped in it; a round wicker hamper with a lid and a towel caught under it; or a white wicker one with a pink rim')
 def laundry_basket3d(c, ox, oy, p):
     cx = ox + 15
@@ -272,18 +226,11 @@ def laundry_basket3d(c, ox, oy, p):
     elif k == 'wicker':
         BR.wicker_hamper3d(c, cx)
     else:
-        def _hamper(c_):
-            c_.shadow(cx, 100, 12, 2, 100)
-            c_.poly([(cx - 12, 81), (cx + 12, 81), (cx + 10, 100), (cx - 10, 100)], hexc('efe8d8'))
-            for y in range(84, 100, 3):
-                c_.hline(cx - 11, cx + 11, y, hexc('d0c8b4'))
-            c_.rect(cx - 14, 78, cx + 14, 81, PINK_DK)
-            c_.poly([(cx - 8, 78), (cx - 2, 72), (cx + 2, 78)], TOWELS[1])
-        setback(c, _hamper, depth=3, top=78, x_range=(cx - 14, cx + 14))
+        BR.white_hamper(c, cx, 100, p['open'])
 
 
 @piece('stool_radio', 24, 38, 'floor', keep='stand', bucketed=True, lean=False, rooms={'bathroom': 5}, styles={'avocado': 9}, tags=('clutter', 'music'),
-       variants={'teak': {'for': ['avocado']}}, anchors=({'name': 'radio_stool', 'dx': 12, 'dy': -17},), feet=(118, 118),
+       variants={'teak': {'for': ['avocado']}}, opens={'kind': 'screen_off', 'frames': 1, 'anchor': 'radio_stool'}, anchors=({'name': 'radio_stool', 'dx': 12, 'dy': -17},), feet=(118, 118),
        note='a wooden stool against the wall with a transistor radio on it, its aerial up, a speaker grille and a tuning dial')
 def stool_radio(c, ox, oy, p):
     BR.stool_radio3d(c, ox + 12)
@@ -376,12 +323,6 @@ def mirror_bath(c, ox, oy, p):
     k = p['k']
     if k == 'cabinet':
         BR.mirror_cabinet(_Off(c, ox - 24 + 7, oy - 24), 24, 24, 48, 54, hexc('d6d2c4'), PORC_OUT, open_door='left')
-    elif k == 'round':
-        s = _Off(c, ox - 39 + 11, oy - 38 + 11)
-        s.ellipse(39, 38, 9.5, 9.5, hexc('9a8660'))
-        s.ellipse(39, 38, 7.5, 7.5, MIRROR)
-        s.line(34, 43, 42, 32, MIRROR_HI)
-        s.line(35, 33, 44, 42, shade(MIRROR, 0.8))
     elif k == 'gilt':
         s = _Off(c, ox - 24 + 4, oy - 20 + 5)
         BR.gilt_mirror(s, 24, 20, 48, 50)
@@ -392,23 +333,20 @@ def mirror_bath(c, ox, oy, p):
         s.line(29, 48, 44, 34, MIRROR_HI)
         s.line(34, 34, 40, 48, shade(MIRROR, 0.75))
         s.line(40, 48, 45, 42, shade(MIRROR, 0.75))
-    else:
-        s = _Off(c, ox - 37 + 13, oy - 32 + 13)
-        s.ellipse(37, 32, 11, 11, PINK_DK)
-        s.ellipse(37, 32, 9, 9, MIRROR)
-        s.line(32, 38, 41, 25, MIRROR_HI)
     import wall_art3d
-    wall_art3d.glass_shade(c, ox, oy, 36, 36)
     if k == 'round':
-        wall_art3d.convex_ring(c, ox + 11, oy + 11, 9.5, 7.5, hexc('9a8660'))
-    elif k == 'pink':
-        wall_art3d.convex_ring(c, ox + 13, oy + 13, 11.0, 9.0, PINK_DK)
-    elif k == 'tile':
+        wall_art3d.round_mirror(c, ox + 11.5, oy + 11.5, 9.5, 7.5, hexc('9a8660'), crack=True)
+        return
+    if k == 'pink':
+        wall_art3d.round_mirror(c, ox + 13.5, oy + 13.5, 10.7, 8.7, PINK_DK)
+        return
+    wall_art3d.glass_shade(c, ox, oy, 36, 36)
+    if k == 'tile':
         wall_art3d.bevel_frame(c, ox + 5, oy, ox + 29, oy + 22, hexc('7a8480'), 2)
 
 
 # ================================================================================================================================ the linen cupboard and the chandelier
-@piece('linen_cupboard', 34, 54, 'wall', rooms={'bathroom': 6}, styles={'pink': 9, 'tub': 2, 'avocado': 2}, tags=('storage', 'linen'), depth=5,
+@piece('linen_cupboard', 34, 56, 'wall', rooms={'bathroom': 6}, styles={'pink': 9, 'tub': 2, 'avocado': 2}, tags=('storage', 'linen'), depth=5,
        variants={'cream': {'for': ['pink', 'tub', 'avocado']}}, anchors=({'name': 'linen_cupboard', 'dx': 16, 'dy': -26},), opens={'kind': 'door_h', 'frames': 3, 'anchor': 'linen_cupboard'}, feet=(105, 108),
        note='a cream linen cupboard with a cornice: open shelves of folded towels and spare rolls over two panelled doors, bun feet; the right-hand door swings open when searched')
 def linen_cupboard(c, ox, oy, p):
@@ -422,35 +360,16 @@ def linen_cupboard(c, ox, oy, p):
     s.rect(x0 + 2, top + 3, x1 - 2, 70, hexc('b8aaa8'))
     s.rect(x0 + 2, 58, x1 - 2, 59, body)
     s.hline(x0 + 2, x1 - 2, 58, shade(body, 1.05))
-    for (tx, ty, col) in ((x0 + 4, 53, TOWELS[1]), (x0 + 4, 50, hexc('f4f0e6')), (x0 + 4, 47, TOWELS[1]), (x0 + 16, 54, hexc('f4f0e6')), (x0 + 16, 51, PINK)):
-        s.rect(tx, ty, tx + 10, ty + 3, col)
-        s.hline(tx, tx + 10, ty + 3, shade(col, 0.8))
-        s.vline(tx + 10, ty, ty + 3, shade(col, 0.85))
-    for k in range(4):
-        rx = x0 + 4 + k * 6
-        s.rect(rx, 64, rx + 4, 69, hexc('f4f0e6'))
-        s.put(rx + 2, 66, hexc('b8b0a0'))
+    BR.folded_towels(s, x0, 57)
+    s.hline(x0 + 2, x1 - 2, 60, shade(hexc('b8aaa8'), 0.66)); s.hline(x0 + 2, x1 - 2, top + 3, shade(hexc('b8aaa8'), 0.66))
+    BR.spare_rolls(s, x0, 69)
     s.rect(x0 + 2, 70, x1 - 2, 71, body)
-    t = p['open']
     mid = (x0 + x1) // 2
-    for k, (d0, d1) in enumerate(((x0 + 2, mid - 1), (mid + 1, x1 - 2))):
-        if k == 1 and t > 0:                                                              # the right-hand door swings out on its hinge (the right edge): the leaf narrows as it turns, the dark inside shows
-            s.rect(d0, 73, d1, 93, hexc('3a342e'))
-            s.hline(d0, d1, 82, shade(hexc('3a342e'), 1.9))                                     # a shelf
-            for (tx, ty, col) in ((d0 + 1, 77, TOWELS[1]), (d0 + 1, 86, hexc('f4f0e6'))):
-                s.rect(tx, ty, tx + 6, ty + 3, col)
-                s.hline(tx, tx + 6, ty + 3, shade(col, 0.8))
-            ww = max(3, int(round((d1 - d0) * (1.0 - 0.7 * t))))
-            lip = 1 if t >= 0.75 else 0                                                         # its free edge is nearer: a pixel taller
-            s.box(d1 - ww, 73 - lip, d1, 93 + lip, body, body_dk)
-            s.box(d1 - ww + 2 if ww > 5 else d1 - ww, 75, d1 - 2 if ww > 5 else d1, 91, body, body_dk)
-            s.put(d1 - ww + 1, 83, CHROME)
-            continue
+    for (d0, d1) in ((x0 + 2, mid - 1), (mid + 1, x1 - 2)):                                   # two small doors: the right-hand one opens (tools/art/openables.py)
         s.box(d0, 73, d1, 93, body, body_dk)
         s.box(d0 + 2, 75, d1 - 2, 91, body, body_dk)
-    s.put(mid - 3, 83, CHROME)
-    if t <= 0:
-        s.put(mid + 3, 83, CHROME)
+    s.put(mid - 3, 83, CHROME); s.put(mid + 3, 83, CHROME)
+    pixlib.front(*(s._pt(mid + 1, 73) + s._pt(x1 - 2, 93)), kind='door_h', hinge='r', swing=0.30, cavity='linen')
     for fx in (x0 + 1, x1 - 3):
         s.rect(fx, 96, fx + 2, 99, PINK_OUT)
 
@@ -471,18 +390,12 @@ MAT_W = 50
                  'leopard': {'col': 'c89a4a', 'dk': '4a3220', 'leopard': True, 'for': ['gilded']}},
        note='a bath mat flat on the floor: a shaggy gold one, a fluffy pink one, or a leopard-skin rug under the gold tub')
 def bath_mat(c, ox, oy, p):
-    col = hexc(p['col'])
-    top, bot = oy - 11, oy - 1
-    for y in range(top, bot + 1):
-        f = (y - top) / float(bot - top)
-        inset = int(round(3.5 * (1.0 - f)))
-        for x in range(ox + 3 + inset, ox + MAT_W - 4 - inset):
-            c.put(x, y, shade(col, 0.9 + 0.2 * ((x * 7 + y * 13) % 5) / 4.0))
-    if p.get('leopard'):
-        rng = random.Random(7)
-        for _ in range(13):
-            x, y = rng.randint(ox + 8, ox + MAT_W - 10), rng.randint(top + 2, bot - 1)
-            c.rect(x, y, x + 2, y + 1, hexc(p['dk']))
+    if p.get('leopard'):                                                                         # (one drawing for the gilded bathroom's big rug and this one)
+        top, bot = oy - 11, oy - 1
+        cells = set()
+        for y in range(top, bot + 1):
+            ins = int(round(3.5 * (bot - y) / float(bot - top))) + (2 if y in (top, bot) else 0)
+            cells |= {(x, y) for x in range(ox + 3 + ins, ox + MAT_W - 4 - ins)}
+        props3d.leopard(c, cells)
     else:
-        c.hline(ox + 4, ox + MAT_W - 6, top, shade(col, 1.15))
-        c.hline(ox + 3, ox + MAT_W - 4, bot, shade(col, 0.72))
+        props3d.mat_tufted(c, ox + 2, ox + MAT_W - 4, oy - 11, oy - 2, hexc(p['col']))

@@ -40,7 +40,7 @@ import os
 import random
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
-from pixlib import Canvas, hexc, shade, mix
+from pixlib import side_by_side, Canvas, hexc, shade, mix
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 CW, CH = 1120, 192
@@ -170,43 +170,86 @@ def doormats(c, mats, lvl):
             c.vline(x, y0 + 2, y1 - 2, shade(col, 0.88))
 
 
-def radiator(c, cx, body=hexc('e2ded2')):
-    x0, x1, y0, y1 = cx - 17, cx + 17, 126, 146
-    c.rect(x0, y0, x1, y1, body)
-    for x in range(x0 + 2, x1, 3):
-        c.vline(x, y0 + 2, y1 - 1, shade(body, 0.86))
-    c.hline(x0, x1, y0, shade(body, 1.06))
-    c.hline(x0, x1, y1, shade(body, 0.66))
-    c.vline(x0, y0, y1, shade(body, 0.8))
-    c.vline(x1, y0, y1, shade(body, 0.72))
-    c.rect(x0 - 3, y1 - 3, x0 - 1, y1 - 1, hexc('c8c6be'))                   # valve + pipe to the floor
-    c.vline(x0 - 2, y1, FLOOR_Y - 1, hexc('b8b6ae'))
+def wall_shade(c, x0, y0, x1, y1, deep=2):
+    """What a box screwed to the wall throws on it: the sconce is above, so it falls under the box and a little to the right, softer as it goes."""
+    for k in range(1, deep + 1):
+        a = 104 - 38 * (k - 1)
+        c.hline(x0 + 1, x1 + 1, y1 + k, (0, 0, 0, a))
+        if k == 1:
+            c.vline(x1 + 1, y0 + 2, y1, (0, 0, 0, 72))
 
 
-def console_table(c, cx, wood, top):
-    """A hotel console under a sconce: a narrow table against the panelling, a vase on it."""
-    x0, x1 = cx - 15, cx + 15
-    c.rect(x0, 126, x1, 129, top)
-    c.hline(x0, x1, 126, shade(top, 1.2))
-    c.hline(x0, x1, 129, shade(top, 0.6))
-    c.rect(x0 + 1, 130, x1 - 1, 133, wood)
-    for x in (x0 + 2, x1 - 3):
-        c.rect(x, 134, x + 1, FLOOR_Y + 2, shade(wood, 0.8))
-    c.rect(cx - 3, 116, cx + 3, 125, hexc('b8c4c0'))                           # a vase
-    c.rect(cx - 2, 113, cx + 2, 115, hexc('a8b4b0'))
-    c.hline(cx - 3, cx + 3, 125, hexc('7a8a86'))
-    for (dx, dy) in ((-4, 108), (0, 105), (4, 109), (-2, 110), (2, 108)):      # dried stems
-        c.line(cx, 113, cx + dx, dy, hexc('8a7a5a'))
+def radiator(c, cx):
+    """The column radiator between two doors: the furniture library's own, seen straight on (one drawing per thing: furn_fillers.radiator)."""
+    import furnlib as FL
+    import furn_fillers                                                       # noqa: F401  (registers it)
+    pc = FL.REGISTRY['radiator']
+    spr, info = FL.render(pc, pc.variants['cream'], 160)                      # 160 = the vanishing point's own column: no side shows, only the top
+    c.img.alpha_composite(spr, (cx - pc.w // 2 - info['rx'], FLOOR_Y + 2 - info['ry']))
+
+
+def console_table(c, cx, wood):
+    """A hotel console under a sconce, flowers and the post on it: the corridor dressing's own hall table (one drawing per thing: corridor_props3d.hall_table)."""
+    import corridor_props3d as C3
+    from corridor_props import SHADOW
+    got = []
+    C3.hall_table(lambda _name, k: got.append(k.img), 'console', 11, kind='flowers', wood=wood)
+    c.img.alpha_composite(got[0], (cx - got[0].width // 2, FLOOR_Y + 5 - (got[0].height - 1 - SHADOW)))
+
+
+def call_point(c, cx, cy):
+    """A fire-alarm call point: a red box standing off the wall, its face let into it - the black dot one presses and the two arrows at it - and the keyhole under it."""
+    red = hexc('b02e28')
+    x0, y0, x1, y1 = cx - 6, cy - 6, cx + 6, cy + 6
+    wall_shade(c, x0, y0, x1, y1)
+    c.box(x0, y0, x1, y1, red, hexc('561814'))
+    c.hline(x0 + 1, x1 - 1, y0 + 1, shade(red, 1.42)); c.vline(x0 + 1, y0 + 2, y1 - 1, shade(red, 1.22))
+    c.hline(x0 + 1, x1 - 1, y1 - 1, shade(red, 0.62)); c.vline(x1 - 1, y0 + 2, y1 - 1, shade(red, 0.72))
+    c.box(cx - 4, cy - 3, cx + 4, cy + 3, hexc('ece8dc'), shade(red, 0.52))
+    c.hline(cx - 3, cx + 3, cy - 2, hexc('b9b3a4')); c.vline(cx - 3, cy - 1, cy + 2, hexc('cfc9ba'))        # the lip's shade on the face
+    ink = hexc('1e1c1c')
+    c.rect(cx - 1, cy - 1, cx + 1, cy + 1, ink); c.put(cx - 1, cy - 1, hexc('55504c'))
+    c.put(cx - 3, cy, ink); c.put(cx + 3, cy, ink)
+    c.put(cx, y1 - 1, hexc('2a0c0a'))
 
 
 def hose_reel(c, cx):
-    """A fire-hose reel cabinet: red box, glass door, the reel inside."""
-    x0, d = cx - 11, PIC_DY + 6                                              # under the sconce
-    c.box(x0, 30 + d, x0 + 22, 58 + d, hexc('b8322a'), hexc('5a1a16'))
-    c.rect(x0 + 3, 33 + d, x0 + 19, 55 + d, hexc('7a8a8a'))
-    c.ellipse(cx, 44 + d, 7, 7, hexc('a82a22'))
-    c.ellipse(cx, 44 + d, 3, 3, hexc('3a2a26'))
-    c.rect(x0 + 3, 33 + d, x0 + 19, 34 + d, hexc('b8c8c8'))
+    """A fire-hose cabinet: a red steel box with a glazed door, the hose wound on its drum in the dark inside, the brass nozzle clipped beside it, a latch."""
+    import math
+    d = PIC_DY + 6                                                            # under the sconce
+    x0, y0, x1, y1 = cx - 11, 30 + d, cx + 11, 58 + d
+    red = hexc('b8322a')
+    wall_shade(c, x0, y0, x1, y1, deep=3)
+    c.box(x0, y0, x1, y1, red, hexc('561814'))
+    c.hline(x0 + 1, x1 - 1, y0 + 1, shade(red, 1.40)); c.vline(x0 + 1, y0 + 2, y1 - 1, shade(red, 1.20))
+    c.hline(x0 + 1, x1 - 1, y1 - 1, shade(red, 0.60)); c.vline(x1 - 1, y0 + 2, y1 - 1, shade(red, 0.70))
+    gx0, gy0, gx1, gy1 = x0 + 3, y0 + 3, x1 - 3, y1 - 3
+    c.rect(gx0, gy0, gx1, gy1, hexc('2c2624'))
+    for y in range(gy0 + 1, gy1 + 1):                                         # the back of the box, the lamp reaching into its foot
+        c.hline(gx0 + 1, gx1, y, shade(hexc('6a4a42'), 0.62 + 0.40 * (y - gy0) / float(gy1 - gy0)))
+    rx, ry, R = cx, gy0 + 10, 7.4
+    for y in range(int(ry - R), int(ry + R) + 2):
+        for x in range(int(rx - R), int(rx + R) + 2):
+            r = math.hypot(x - rx, y - ry)
+            if r > R:
+                continue
+            lit = 1.0 - 0.34 * ((x - rx) + (y - ry)) / (R * 1.42)              # lit from above and the left
+            if r > R - 1.2:
+                col = shade(red, 0.90 * lit)                                  # the drum's rim
+            elif r > 2.6:
+                col = shade(hexc('8d8478'), (0.98 if int(r * 1.05) % 2 else 0.60) * lit)      # the hose, turn upon turn
+            else:
+                col = shade(hexc('9aa0a0'), 0.92 * lit) if r > 0.8 else hexc('2c2624')         # the steel hub, the spindle's end in it
+            c.put(x, y, col)
+    c.vline(rx + 7, ry + 1, gy1 - 4, hexc('8d8478')); c.put(rx + 7, ry, hexc('b9b0a2'))                      # the free end, down to its nozzle
+    c.rect(rx + 6, gy1 - 3, rx + 8, gy1 - 2, hexc('b88a3a')); c.put(rx + 6, gy1 - 3, hexc('f0d488')); c.put(rx + 7, gy1 - 1, hexc('8a6426'))
+    for y in range(gy0 + 1, gy1 + 1):                                         # the pane: the light slants across its corner, and a thin line after it
+        for x in range(gx0 + 1, gx1 + 1):
+            s = (x - gx0) + (y - gy0)
+            if s <= 7 or 10 <= s <= 11:
+                c.put(x, y, (222, 232, 232, 50 if s <= 7 else 34))
+    c.hline(gx0, gx1, gy1 + 1, shade(red, 1.30))                              # the sill of the door's frame catches the light
+    c.rect(x1 - 2, y0 + 13, x1 - 1, y0 + 16, hexc('9aa0a2')); c.put(x1 - 2, y0 + 13, hexc('dfe4e4')); c.hline(x1 - 2, x1 - 1, y0 + 17, shade(red, 0.55))     # the latch
 
 
 # --- the three sections, and their near-identical variants -----------------------------------
@@ -266,8 +309,8 @@ def high(c, P, occ):
     # (owner round 24: no picture frames out in a corridor — a sconce hangs between the doors)
     for i, x in enumerate(LAYOUT['spots']):
         if P.get('console') == i:
-            console_table(c, x, hexc('4a2a1e'), hexc('6e4230'))
-            occ.append((x - 16, 104, x + 16, FLOOR_Y + 2))
+            console_table(c, x, hexc('6e4230'))
+            occ.append((x - 17, 104, x + 17, FLOOR_Y + 7))
     exit_sign(c)
 
 
@@ -302,7 +345,7 @@ def mid(c, P, occ):
     for i, x in enumerate(LAYOUT['spots']):
         if P.get('radiators'):
             radiator(c, x)
-            occ.append((x - 20, 124, x + 17, FLOOR_Y - 1))
+            occ.append((x - 20, 124, x + 19, FLOOR_Y + 3))
     exit_sign(c)
 
 
@@ -336,8 +379,7 @@ def low(c, P, occ):
         kind = P['fixtures'][i]
         d = PIC_DY + 4                                                          # under the sconce
         if kind == 'call':
-            c.box(x - 6, 40 + d, x + 6, 52 + d, hexc('a8322c'), hexc('5a1a16'))          # an alarm call point
-            c.rect(x - 3, 43 + d, x + 3, 49 + d, hexc('e6e2d6'))
+            call_point(c, x, 46 + d)
             occ.append((x - 7, 39 + d, x + 7, 53 + d))
         elif kind == 'hose':
             hose_reel(c, x)
@@ -436,9 +478,9 @@ WEAR = {
 _NONE = {k: 0 for k in WEAR[0]}
 RUN_EXTRA = {
     2: dict(_NONE, dim=0.95, scuffs=20, stains=6, tide=1, cracks=3, peel=2,
-            graffiti=1, debris=10, bags=1, blood=0),
+            graffiti=1, debris=10, bags=1),
     3: dict(_NONE, dim=0.88, scuffs=30, stains=12, tide=2, cracks=6, peel=4, holes=1,
-            kick=1, graffiti=2, mould=0.2, torn=1, debris=24, bags=2, blood=0),
+            kick=1, graffiti=2, mould=0.2, torn=1, debris=24, bags=2),
 }
 TAN = (140, 112, 76, 255)
 
@@ -678,18 +720,57 @@ def wear_floor(c, w, sp, rng):
 
 
 def flat_box(c, x0, sp, rng):
-    """A flattened cardboard box leaning against the wall."""
+    """A flattened cardboard box stood against the wall: two panels either side of a scored fold, the flaps top and bottom slit from each other, the corrugations showing along its cut edge,
+    a strip of brown tape hanging off it, this-way-up arrows, its foot gone dark with damp - and the shade it throws on the wall behind."""
     w = rng.randrange(20, 28)
-    x1, y0, y1 = x0 + w, 124, FLOOR_Y + 3
-    card = hexc('a8845a')
-    c.poly([(x0, y1), (x0 + 5, y0), (x1 + 5, y0), (x1, y1)], card)
-    c.line(x0, y1, x0 + 5, y0, shade(card, 0.7))
-    c.line(x1, y1, x1 + 5, y0, shade(card, 0.62))
-    c.hline(x0 + 5, x1 + 5, y0, shade(card, 1.12))
-    c.line(x0 + w // 2, y1, x0 + w // 2 + 5, y0, shade(card, 0.84))       # the fold
-    c.rect(x0 + 6, y0 + 10, x0 + 12, y0 + 14, hexc('3a3a3a'))             # a printed mark
+    y0, y1 = 124, FLOOR_Y + 3
+    card, ink = hexc('a8845a'), hexc('5c422a')
+    fold = int(w * 0.62)
     c.shadow(x0 + w // 2, y1, w // 2 + 2, 2, alpha=90)
-    sp.take(x0, y0, x1 + 6, y1)
+
+    def at(y):
+        return x0 + int(round(5.0 * (y1 - y) / (y1 - y0)))                    # it has slid a little to one side
+    for y in range(y0 + 2, y1 + 1):                                          # the shade on the wall: wider toward the foot, which stands out from it
+        k = 2 + int(round(3.0 * (y - y0) / (y1 - y0)))
+        for x in range(at(y) + w + 2, at(y) + w + 2 + k):
+            if y < FLOOR_Y:
+                c.put(x, y, (0, 0, 0, 62))
+    for y in range(y0, y1 + 1):
+        a, f = at(y), (y - y0) / float(y1 - y0)
+        damp = max(0.0, (f - 0.84) / 0.16)
+        for x in range(w + 1):
+            main = x < fold
+            k = (1.10 if main else 0.95) - 0.16 * f - 0.24 * damp
+            if x % 4 == 2:
+                k -= 0.035                                                   # the flutes under the paper
+            c.put(a + x, y, shade(card, k))
+        c.put(a, y, shade(card, 1.26 - 0.2 * f))
+        c.put(a + fold, y, shade(card, 0.70)); c.put(a + fold + 1, y, shade(card, 1.12 - 0.16 * f))                          # the fold: a crease and its lit far side
+        c.put(a + w + 1, y, shade(card, 0.86 if y % 2 else 0.52))            # the cut edge: paper, gap, paper
+    for (ya, away) in ((y0 + 7, -1), (y1 - 8, 1)):                           # the scores the flaps turn on, and the slits between the flaps
+        a = at(ya)
+        c.hline(a + 1, a + w, ya, shade(card, 0.76)); c.hline(a + 1, a + w, ya + 1, shade(card, 1.08))
+        for n in range(1, 7):
+            y = ya + away * n
+            c.put(at(y) + fold, y, shade(card, 0.36)); c.put(at(y) + fold + 1, y, shade(card, 0.56))
+    a = at(y0)
+    c.hline(a, a + w, y0, shade(card, 1.30))
+    for k in range(3):                                                       # one top flap leans out at its corner: a lit lip, its shade under it
+        c.hline(a + 2, a + fold - 3 - k, y0 + 1 + k, shade(card, 1.22 - 0.05 * k))
+    c.hline(at(y0 + 4) + 2, at(y0 + 4) + fold - 6, y0 + 4, shade(card, 0.66))
+    xa, ya = at(y0 + 16) + (fold - 5) // 2, y0 + 12                           # this way up: one broad arrow over a line
+    for (n, half) in ((0, 0), (1, 1), (2, 2)):
+        c.hline(xa + 2 - half, xa + 2 + half, ya + n, ink)
+    c.vline(xa + 2, ya + 3, ya + 7, ink); c.hline(xa - 1, xa + 5, ya + 9, ink)
+    tape = hexc('bd9a62')
+    for y in range(y1 - 14, y1 - 2):                                         # the brown tape that held its bottom shut, still stuck across the score, its top end peeling
+        xa = at(y) + fold - 6
+        for (n, k) in ((0, 1.16), (1, 1.02), (2, 0.90)):
+            c.put(xa + n, y, shade(tape, k - 0.012 * (y - y1 + 14)))
+        c.put(xa + 3, y, (0, 0, 0, 80 if y < y1 - 11 else 34))
+    xa = at(y1 - 15) + fold - 6
+    c.hline(xa + 1, xa + 3, y1 - 15, shade(tape, 1.3)); c.put(xa + 4, y1 - 15, (0, 0, 0, 80))
+    sp.take(x0, y0, x0 + w + 6, y1)
 
 
 def props(c, w, sp, rng, zones):
@@ -703,60 +784,6 @@ def props(c, w, sp, rng, zones):
         x = rng.randrange(8, CW - 8)
         y = FLOOR_Y + 2 + rng.randrange(0, 4)
         c.rect(x, y, x + rng.randrange(0, 2), y, rng.choice([hexc('d2c2a6'), hexc('8a8478'), hexc('5a544a')]))
-
-
-def blood(c, n, sp, rng, zones):
-    # smears at hand height, a handprint, drips, and (run 3) a trail dragged along the floor
-    red, dk = hexc('5e1c18', 200), hexc('3e1210', 220)
-
-    def put(x, y, col):
-        if 0 <= x < CW and WALL_TOP < y < SKIRT_Y and sp.free(x, y, x, y, 0):
-            c.put(x, y, col)
-    for i in range(n):
-        at = sp.find(rng, 40, 24, 70, 120, pad=3, zones=zones)
-        if not at:
-            continue
-        x0, y0 = at
-        kind = i % 3
-        if kind == 0:                                                    # a smear dragged sideways
-            ln = rng.randrange(18, 38)
-            for k in range(ln):
-                for t in range(max(1, 3 - k * 3 // ln)):
-                    if rng.random() < 1.0 - k / ln * 0.6:
-                        put(x0 + k, y0 + 6 + t + k // 9, red if t else dk)
-            for k in range(rng.randrange(2, 4)):                           # runs off it
-                dx = x0 + rng.randrange(2, ln // 2)
-                for y in range(y0 + 8, y0 + 8 + rng.randrange(4, 14)):
-                    put(dx, y, red)
-        elif kind == 1:                                                  # a handprint
-            hx, hy = x0 + 8, y0 + 8
-            for y in range(hy, hy + 7):
-                for x in range(hx - 3, hx + 4):
-                    if ((x - hx) / 3.2) ** 2 + ((y - hy - 3) / 3.2) ** 2 <= 1.0:
-                        put(x, y, red)
-            for (fx, ln) in ((-3, 3), (-1, 4), (1, 4), (3, 3)):
-                for k in range(ln):
-                    put(hx + fx, hy - 1 - k, red)
-            put(hx + 5, hy + 2, red)
-            put(hx + 6, hy + 1, red)
-            for y in range(hy + 6, hy + 6 + rng.randrange(3, 9)):             # a drip from the palm
-                put(hx, y, red)
-        else:                                                            # a spray of drips
-            for k in range(rng.randrange(6, 12)):
-                x = x0 + rng.randrange(0, 26)
-                y = y0 + rng.randrange(0, 8)
-                put(x, y, dk)
-                for yy in range(y + 1, y + rng.randrange(2, 10)):
-                    put(x, yy, red)
-        sp.take(x0, y0, x0 + 40, y0 + 24)
-    if n >= 4:                                                           # something was dragged
-        x0 = rng.randrange(60, CW - 260)
-        y = rng.randrange(166, 174)
-        for k in range(rng.randrange(120, 220)):
-            if rng.random() < 0.75 - k / 400.0:
-                c.put(x0 + k, y + (k // 40) % 2, hexc('4a1612', 150))
-                if rng.random() < 0.5:
-                    c.put(x0 + k, y + 1 + (k // 40) % 2, hexc('4a1612', 110))
 
 
 def corridor(section, variant, level, run, seed):
@@ -788,7 +815,6 @@ def corridor(section, variant, level, run, seed):
             wear_walls(c, x, sp, rr, zones)
             wear_floor(c, x, sp, rr)
             props(c, x, sp, rr, zones)
-            blood(c, x['blood'], sp, rr, zones)
     LAST_TAKEN[:] = sp.taken
     return c.img
 
@@ -960,6 +986,21 @@ def fire_overlay(zone, seed):
 HALLWAY = dict(HIGH['a'], wall='cdbf9c', motif='b9a882', mats=(1, 3))
 
 
+LOOK = {1: '', 2: '_r2', 3: '_r3'}
+
+
+def _draw(job):
+    """One image, and what already stands in it (for main's pool)."""
+    if job[0] == 'lobby':
+        import lobby_wall
+        return lobby_wall.build(job[1]), []
+    LAYOUT.clear()
+    LAYOUT.update({'recess': (0,), 'spots': []} if job[0] == 'hallway' else {'recess': (0, 1), 'spots': SPOTS})
+    if job[0] == 'fire':
+        return fire_overlay(job[1], job[2]), []
+    return corridor(*job), list(LAST_TAKEN)
+
+
 def main():
     from PIL import Image
     import lobby_wall
@@ -984,40 +1025,31 @@ def main():
         im.save(os.path.join(out_dir, '%s.png' % name))
         made[name] = im.copy()
         keep.add(name)
+    SECTION['hallway'] = dict(SECTION['high'], variants={'h': HALLWAY})
+    jobs = []                                              # (the image's name, the base image whose layout it adds to, what to draw)
     for si, section in enumerate(('high', 'mid', 'low')):
         for level in SECTION_LEVELS[section]:
             for vi, variant in enumerate(('a', 'b', 'c')):
-                seed = 200 + si * 100 + level * 10 + vi
+                base = 'corridor_%s_w%d%s' % (section, level, variant)
                 for run in (1, 2, 3):
-                    LAYOUT.clear()
-                    LAYOUT.update({'recess': (0, 1), 'spots': SPOTS})
-                    name = 'corridor_%s_w%d%s%s' % (section, level, variant, '' if run == 1 else '_r%d' % run)
-                    save(name, corridor(section, variant, level, run, seed))
-                    base = 'corridor_%s_w%d%s' % (section, level, variant)
-                    rects = layout.setdefault(base, [])
-                    for r in LAST_TAKEN:                  # everything taken in ANY run's look
-                        r = [int(v) for v in r]
-                        if r not in rects:
-                            rects.append(r)
-            print('wrote corridor_%s_w%d (a/b/c, runs 1-3)' % (section, level))
-    SECTION['hallway'] = dict(SECTION['high'], variants={'h': HALLWAY})
-    for run in (1, 2, 3):
-        LAYOUT.clear()
-        LAYOUT.update({'recess': (0,), 'spots': []})
-        save('corridor_hallway' + ('' if run == 1 else '_r%d' % run), corridor('hallway', 'h', 0, run, 74))
-    for run in (1, 2, 3):
-        save('corridor_lobby' + ('' if run == 1 else '_r%d' % run), lobby_wall.build(run))
-    print('wrote corridor_hallway, corridor_lobby')
+                    jobs.append((base + LOOK[run], base, (section, variant, level, run, 200 + si * 100 + level * 10 + vi)))
+    jobs += [('corridor_hallway' + LOOK[run], None, ('hallway', 'h', 0, run, 74)) for run in (1, 2, 3)]
+    jobs += [('corridor_lobby' + LOOK[run], None, ('lobby', run)) for run in (1, 2, 3)]
+    jobs += [('fire_%s' % zone, None, ('fire', zone, 900 + i)) for i, zone in enumerate(FIRE_ZONES)]
+    for ((name, base, _args), (im, taken)) in zip(jobs, side_by_side(_draw, [j[2] for j in jobs])):
+        save(name, im)
+        if base:
+            rects = layout.setdefault(base, [])
+            for r in taken:                                # everything taken in ANY run's look
+                r = [int(v) for v in r]
+                if r not in rects:
+                    rects.append(r)
+    print('wrote', len(jobs), 'corridor images')
     import json
     with open(os.path.join(out_dir, 'corridor_layout.json'), 'w') as fh:     # for corridor_decals.gd
         json.dump({'note': 'tools/art/corridor.py: per base image, local rects [x0,y0,x1,y1] already '
                            'holding a fixture, picture, prop or damage in any run look',
                    'taken': layout}, fh, separators=(',', ':'))
-    LAYOUT.clear()
-    LAYOUT.update({'recess': (0, 1), 'spots': SPOTS})
-    for i, zone in enumerate(FIRE_ZONES):
-        save('fire_%s' % zone, fire_overlay(zone, 900 + i))
-    print('wrote fire_%s' % '/'.join(FIRE_ZONES))
     for f in os.listdir(out_dir):                          # old looks this script no longer makes
         if f.endswith('.png') and f[:-4] not in keep:
             os.remove(os.path.join(out_dir, f))

@@ -230,11 +230,28 @@ def on_top_of(pc):
     return s // 2 if s > 1 else s
 
 
-def _lean(c, fn, depth, top, x_range):
+# A leaning piece's side is ONE panel (pixlib._side_colours) - except where what we see at its edge really runs round the corner: courses of brick and stone, stacked paper,
+# a trunk's iron bands, a radiator's columns.
+COURSED_SIDES = ('fireplace', 'range_recess', 'newspaper_stacks', 'trunk', 'radiator')
+SIDE_COLOURS = {'canvases_leaning': 'cfc6aa'}            # an edge of another material than the face: the bare canvas folded round its stretcher, not the painted sea (a piece's module may add its
+                                                         # own: a colour, or a function of the variant's parameters that gives one or None - an open fridge's flank is enamel, not what its door holds)
+
+
+def _side_rule(pc, p):
+    own = SIDE_COLOURS.get(pc.id)
+    if callable(own):
+        own = own(p)
+    return pixlib.hexc(own) if own else pc.id not in COURSED_SIDES
+
+
+OVER_TOP = {'dressing_table': 'its mirror is fixed to the back of the top'}      # pieces that do rise above their declared surface
+
+
+def _lean(c, fn, depth, top, x_range, plain_side=True, above=False):
     """pixlib.setback WITHOUT its back-off loop (a piece must come out the same depth at every x — the back-off was for a module's window boxes, which a sprite knows
     nothing about): extrude toward the module's vanishing point, then lay the body forward and the things standing ON it (above `top`) to the middle of the surface."""
     want = pixlib.setback_depth(depth)
-    ext, lyr, _opaque = pixlib._setback_render(fn, want, top, x_range, pixlib.VP_X, 1.0, 0)
+    ext, lyr, _opaque = pixlib._setback_render(fn, want, top, x_range, pixlib.VP_X, 1.0, 0, plain_side, above)
     shift = want
     on_top = shift // 2 if (top is not None and shift > 1) else shift
     c.img.alpha_composite(ext)
@@ -260,18 +277,26 @@ def _lean(c, fn, depth, top, x_range):
     return shift
 
 
-def render(pc, params, xk=160, state=0.0):
+def render(pc, params, xk=160, state=0.0, whole=None):
     """Render one sprite of a piece at bucket x `xk`. Returns (RGBA image, info): info = {w, h, rx, ry (the reference point R — the front-left corner at the feet row — in sprite
     px), l, r, t, b (the sprite's extents relative to R)}."""
     pixlib.LIGHTS.clear()
     pixlib.ANIMS.clear()
+    pixlib.FRONTS.clear()
     c = blank()
     p = dict(params)
     p['open'] = state
     ox = int(round(xk - pc.w / 2.0)) if (pc.bucketed or pc.lean) else 40
     oy = {'decor': 40, 'rug': 100, 'ceiling': 0, 'floor': 118, 'top': 80, 'front': 114}.get(pc.plane, SEAM_Y - 1)
-    if pc.lean:
-        _lean(c, lambda l: pc.draw(l, ox, oy, p), pc.depth, oy - pc.surface_h + 1, (ox - 2, ox + pc.w + 1))
+    if pc.lean and p.get('turned'):                                                        # a TURNED piece (a round table on a pedestal) looks the same from every side: it comes forward with the rest
+        lyr = blank()                                                                      # and has no side panel to show (extruded, its stem was a grey slab and its foot a paper dart: round 59)
+        pc.draw(lyr, ox, oy, p)
+        c.img.alpha_composite(lyr.img.transform((W, H), Image.AFFINE, (1, 0, 0, 0, 1, -shift_of(pc)), Image.NEAREST))
+        c.px = c.img.load()
+    elif pc.lean:
+        height = pc.opens.get('surface_h', pc.surface_h) if state and pc.opens else pc.surface_h      # (a trunk with its lid up ends lower)
+        _lean(c, lambda l: pc.draw(l, ox, oy, p), pc.depth, oy - height + 1, (ox - 2, ox + pc.w + 1),
+              _side_rule(pc, p), pc.id in OVER_TOP)
     else:
         pc.draw(c, ox, oy, p)
     if pc.post is not None:
@@ -287,6 +312,12 @@ def render(pc, params, xk=160, state=0.0):
             'l': bb[0] - ox, 'r': bb[2] - 1 - ox, 't': bb[1] - feet, 'b': bb[3] - 1 - feet}
     sp_ = spr.load()
     solid = [y for y in range(spr.height) if any(sp_[x, y][3] >= 200 for x in range(spr.width))]
+    if pixlib.FRONTS:                                                                      # the face that opens (pixlib.front), relative to R: the body and its feet come forward together
+        fx0, fy0, fx1, fy1, how = pixlib.FRONTS[0]
+        info['front'] = (fx0 - ox, fy0 - oy, fx1 - ox, fy1 - oy)
+        if whole is not None:                                                              # (build_piece draws the opening on the whole picture, tools/art/openables.py)
+            s_ = shift_of(pc)
+            whole.update(img=c.img.copy(), box=bb, spec=dict(how, rect=(fx0, fy0 + s_, fx1, fy1 + s_), base=feet))
     info['sb'] = (max(solid) if solid else spr.height - 1) - info['ry']           # the lowest SOLID row relative to R: a thing drawn below its feet row (spilled tablets) or not (a shadow does not count)
     pixlib.LIGHTS.clear()
     pixlib.ANIMS.clear()
@@ -324,7 +355,7 @@ def _resolve(pc, items, params):
     out = []
     for a in items:
         cond = a.get('if')
-        if cond and any(params.get(k) != v for k, v in cond.items()):
+        if cond and any(params.get(k) not in (v if isinstance(v, (tuple, list)) else (v,)) for k, v in cond.items()):
             continue
         d = {k: v for k, v in a.items() if k not in ('if', 'head_rel')}
         if a.get('head_rel') and params.get('head') == 'right':
@@ -407,6 +438,40 @@ def _settle_slots(pc, slots, sprs):
     return out
 
 
+def _open_strip(pc, params, xk, spr, info):
+    """The closed piece, then its frames opening, side by side. The face the piece's draw code names (pixlib.front) is opened by tools/art/openables.py, the way the painted rooms' furniture is; a piece
+    that names none draws its own state (`p['open']`: a toilet roll unrolling, a wireless going dark). An open door or drawer may reach past the closed piece on any side, so a cell can be bigger than the
+    closed sprite: `info['open_pad']` = how much, (left, top, right, bottom). (Until round 59 it was cut off at the closed sprite's edge.)"""
+    frames = int(pc.opens.get('frames', 3))
+    info['open_kind'] = params.get('open_kind', pc.opens['kind'])                    # (what it sounds like: a base unit's variant opens a drawer or a door)
+    whole = {}
+    render(pc, params, xk, whole=whole)
+    cells = []                                                             # (picture, the column and row of R in it)
+    if whole and 'kind' in whole['spec']:
+        import openables
+        spec = whole['spec']
+        info['open_kind'] = spec['kind']
+        for f in range(1, frames + 1):
+            full = openables.render(whole['img'], spec, f / float(frames))
+            bb = _bbox(full, 1)
+            cells.append((full.crop(bb), whole['box'][0] + info['rx'] - bb[0], whole['box'][1] + info['ry'] - bb[1]))
+    else:
+        for f in range(1, frames + 1):
+            st_spr, st_info = render(pc, params, xk, state=f / float(frames))
+            cells.append((st_spr, st_info['rx'], st_info['ry']))
+    left = max(0, max(rx for (_, rx, _y) in cells) - info['rx'])
+    top = max(0, max(ry for (_, _x, ry) in cells) - info['ry'])
+    right = max(0, max(im.width - rx for (im, rx, _y) in cells) - (spr.width - info['rx']))
+    bottom = max(0, max(im.height - ry for (im, _x, ry) in cells) - (spr.height - info['ry']))
+    info['open_pad'] = [left, top, right, bottom]
+    w, h = spr.width + left + right, spr.height + top + bottom
+    strip = Image.new('RGBA', (w * (frames + 1), h), (0, 0, 0, 0))
+    strip.paste(spr, (left, top))
+    for k, (im, rx, ry) in enumerate(cells):
+        strip.paste(im, (w * (k + 1) + left + info['rx'] - rx, top + info['ry'] - ry))
+    return strip                                                                    # (shown INSTEAD of the closed sprite: scripts/room_furniture.gd)
+
+
 def build_piece(pc):
     """Render every variant × bucket (and the open-state strips). Returns (the JSON record, {relative filename: image})."""
     files = {}
@@ -428,16 +493,8 @@ def build_piece(pc):
             info['file'] = name
             info['bx'] = xk
             measured.append((spr, info))
-            if pc.opens:
-                frames = int(pc.opens.get('frames', 3))
-                strip = Image.new('RGBA', (spr.width * (frames + 1), spr.height), (0, 0, 0, 0))
-                strip.paste(spr, (0, 0))
-                for f in range(1, frames + 1):
-                    st_spr, st_info = render(pc, params, xk, state=f / float(frames))
-                    cell = Image.new('RGBA', spr.size, (0, 0, 0, 0))
-                    cell.paste(st_spr, (info['rx'] - st_info['rx'], info['ry'] - st_info['ry']), st_spr)      # anchored on R; an open state may be bigger — it is cropped to the closed box
-                    strip.paste(cell, (spr.width * f, 0))
-                files['open/' + name + '_open.png'] = strip
+            if pc.opens and all(params.get(k) == v for (k, v) in pc.opens.get('if', {}).items()):          # (`if`: the variants that open - a hamper with a lid, not an open basket)
+                files['open/' + name + '_open.png'] = _open_strip(pc, params, xk, spr, info)
                 info['open_file'] = name + '_open'
             sprites.append(info)
         slots = _settle_slots(pc, _resolve(pc, pc.slots, params), measured)

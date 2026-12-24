@@ -90,8 +90,7 @@ def kshell_b():
             c.hline(0, 319, y, hexc('c8c2b0'))
         for x in range(0, 320, 6):
             c.vline(x, 56, 93, hexc('c8c2b0'))
-        for i in range(5):
-            c.ellipse(180 + i * 6, 14 + (i % 2) * 3, 7, 5, hexc('8a9a70', 60))
+        F.ceiling_damp(c, 176, 212, 11, hexc('8a9a70'), seed=50)
     _kitchen('kitchen_shell_b', 'kitchen/retro', 34, wall, KV.b_floor)
 
 
@@ -115,8 +114,7 @@ def kshell_d():
         c.rect(0, 58, 319, 93, hexc('d8d2c2'))                                              # a white splashback all along
         for y in range(58, 94, 7):
             c.hline(0, 319, y, hexc('b9b3a4'))
-        for i in range(6):
-            c.ellipse(26 + i * 7, 14 + (i % 2) * 4, 9, 5, hexc('6a6a4a', 60))
+        F.ceiling_damp(c, 34, 78, 13, hexc('6a6a4a'), seed=52)
     _kitchen('kitchen_shell_d', 'kitchen/student', 36, wall, KV.d_floor)
 
 

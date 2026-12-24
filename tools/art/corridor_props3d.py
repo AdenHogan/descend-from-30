@@ -1458,7 +1458,7 @@ def recycling_box(save, name, seed, cardboard=False):
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------ hall table
-def hall_table(save, name, seed, kind='flowers'):
+def hall_table(save, name, seed, kind='flowers', wood=None):
     """A slim console table by the door: a top of real thickness with a lit grained face, a bevelled drawer with a brass knob in its apron, four legs (the near pair square and tapering,
     lit on the left, with a shaded side) and whatever lives on it — flowers in a glass vase with a fan of letters, a lamp with a bowl of keys, or a pot plant with the post."""
     rng = random.Random(seed)
@@ -1466,7 +1466,8 @@ def hall_table(save, name, seed, kind='flowers'):
     h = 40 + d + SHADOW
     C = h - 1 - SHADOW
     c = new(w, h, seed)
-    wood = rng.choice([hexc('5a3a26'), hexc('7a5236'), hexc('3a2a22')])
+    rolled = rng.choice([hexc('5a3a26'), hexc('7a5236'), hexc('3a2a22')])
+    wood = wood or rolled                                                          # (a hotel floor's console has its panelling's own wood: corridor.py)
     ground(c, 1, w - 2, C - d, C, 85)
     ty = C - 20
     x0, x1, dd, s = 1, w - 4, 6, 2
@@ -1626,8 +1627,7 @@ def shoe_rack(save, name, seed, metal=False, sprawled=False):
         base.lying_shoe(c, 0, C - 7, 'trainer', hexc('d0603c'), 'side')
         base.shoe_back(c, 6, C - 1, 'heel', hexc('d23a3a'))
         base.lying_shoe(c, x0 + 10, C - 3, 'trainer', hexc('2a4a8a'), 'side')
-        base.shoe_side(c, w - 3, C - 5, 'trainer', hexc('ffffff'), -1, 0.9)
-        base.lying_shoe(c, w - 12, C - 3, 'brogue', hexc('1e1a18'), 'side')
+        base.shoe_side(c, w - 2, C - 1, 'trainer', hexc('ffffff'), -1, 0.9)              # (round 59: it stood five rows up, on nothing, over another shoe: one shoe, on the floor)
         base.lying_shoe(c, x0 + 3, tiers[1] - 5, 'trainer', hexc('3a3a3e'), 'sole')
     save(name, c)
     record(name, "door", d, C)

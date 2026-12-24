@@ -3,21 +3,18 @@
 Same method as furn_props.py: a few tones per material lit from the upper left (propkit), a selective outline, a contact shadow. Worktop things declare `on=('worktop',)` (or `appliance`) and stand on
 the slots the units give them; wall cupboards hang `above` the run; the notes and calendars are the flatmates' / survivors' paper (wallart.py).
 """
-import math
 import os
 import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import furn as F
-import furnlib as FL
 import propkit as K
-import wallart as W
 from furnlib import piece
-from pixlib import hexc, shade, mix
-from furn_kitchen import FIN, _fin, _door_slab, _handle, INTERIOR, STEEL, STEEL_DK, STEEL_LT
+import pixlib
+from pixlib import hexc, shade
+from furn_kitchen import _fin, _door_slab, _handle, INTERIOR
 
-OUTLINE = hexc('2a1c17')
 
 
 def _shadow(c, cx, cy, rx, ry=1.4, a=90):
@@ -29,15 +26,8 @@ def _shadow(c, cx, cy, rx, ry=1.4, a=90):
        variants={'steel': {'col': 'b4bcc0', 'for': ['classic', 'student', 'retro']}, 'red': {'col': 'b8362e', 'for': ['retro', 'classic', 'country']},
                  'cream': {'col': 'e0d8bc', 'for': ['hoarder', 'country', 'classic']}}, note='a kettle with a spout and a bakelite handle')
 def kettle(c, ox, oy, p):
-    col = hexc(p['col'])
-    _shadow(c, ox + 6, oy + 0.5, 6.0)
-    L = K.Layer(c)
-    lc = L.c
-    K.frustum(lc, ox + 6.0, oy - 11, oy - 1, 3.6, 5.2, col, ry_t=1.2, ry_b=1.4, rim=shade(col, 1.25), gloss=True)
-    K.sphere(lc, ox + 6.0, oy - 12.5, 1.3, 1.1, hexc('2a2622'))                                       # the lid knob
-    lc.line(ox + 10, oy - 6, ox + 12, oy - 9, shade(col, 0.8)); lc.put(ox + 12, oy - 9, shade(col, 0.6))   # the spout
-    lc.vline(ox + 1, oy - 9, oy - 4, hexc('2a2622')); lc.hline(ox + 1, ox + 3, oy - 10, hexc('2a2622'))    # the handle
-    L.flush()
+    import props3d
+    props3d.kettle(c, ox, oy, hexc(p['col']))
 
 
 @piece('toaster', 12, 10, 'top', rooms={'kitchen': 5}, styles=None, tags=('small', 'cooking'), on=('worktop',),
@@ -103,25 +93,25 @@ def bread_bin(c, ox, oy, p):
        variants={'a': {'cols': ('e6e0cc', '3f6a8a')}, 'b': {'cols': ('b8362e', 'e8d45a')}, 'c': {'cols': ('4a7a5a', 'e6e0cc')}},
        note='two mugs, one nearer than the other, and a jar of spoons')
 def mugs(c, ox, oy, p):
-    """Two mugs (a glazed body shaded across its width, a dark inside seen through an elliptical rim, a handle with thickness) at DIFFERENT depths, and a spoon jar behind them
-    (owner round 48i: the three coloured things "feel flat")."""
+    """Two mugs at DIFFERENT depths and a jar of spoons behind them (owner round 48i: the three coloured things "feel flat"). The mug is props3d's (one drawing), its ear on the right, its mouth open."""
+    import props3d
     _shadow(c, ox + 8, oy + 0.5, 8.6)
     L = K.Layer(c)
     lc = L.c
     jar = hexc('a8c8c0')
-    K.cyl(lc, ox + 14.0, oy - 11, oy - 3, 2.9, jar, ry=1.1, cap=True, inner=hexc('3a2a20'), gloss=False, n=4, lo=0.66, hi=1.2)
-    lc.vline(ox + 12, oy - 9, oy - 6, shade(jar, 1.5))
-    lc.hline(ox + 12, ox + 16, oy - 5, shade(jar, 0.72))                                          # a label band round the jar
-    for k in range(4):                                                                            # spoon handles standing in it
-        lc.line(ox + 12 + k, oy - 10, ox + 11 + k + (k % 2) * 2, oy - 14, hexc('b08a52') if k % 2 else hexc('c8ccd0'))
-    for i, (hx, mx, dy) in enumerate(zip(p['cols'], (ox + 3.4, ox + 9.6), (0, -1))):              # the second mug stands a row further back
-        col = hexc(hx)
-        top = oy - 8 + dy
-        K.cyl(lc, mx, top, oy - 1 + dy, 2.7, col, ry=1.1, cap=True, inner=hexc('3a2a20'), gloss=False, n=4, lo=0.62, hi=1.22)
-        lc.vline(int(mx) - 1, top + 2, top + 4, shade(col, 1.5))                                  # a short highlight, not a stripe the whole height
-        for hy in (top + 2, top + 5):                                                             # the handle: a C with thickness, shaded
-            lc.put(int(mx) + 3, hy, shade(col, 0.8)); lc.put(int(mx) + 4, hy, shade(col, 0.55))
-        lc.put(int(mx) + 4, top + 3, shade(col, 0.7)); lc.put(int(mx) + 4, top + 4, shade(col, 0.6))
+    K.cyl(lc, ox + 14.5, oy - 9, oy - 2, 2.9, jar, ry=0.9, cap=True, inner=hexc('2e3a36'), gloss=False, n=4, lo=0.62, hi=1.2)
+
+    def spoons(cc):
+        for (dx, top, col) in ((-1, -14, 'b08a52'), (0, -13, 'c8ccd0'), (1, -15, 'c49a60')):
+            for y in range(oy + top, oy - 6):
+                cc.put(ox + 14 + dx + (1 if dx > 0 and y < oy - 11 else -1 if dx < 0 and y < oy - 11 else 0), y, hexc(col))
+            cc.put(ox + 14 + dx * 2, oy + top, shade(hexc(col), 1.25)); cc.put(ox + 14 + dx * 2, oy + top - 1, hexc(col))
+    K.into(lc, ox + 14.5, oy - 9, 2.9, 0.9, spoons)
+    lc.vline(ox + 12, oy - 7, oy - 4, shade(jar, 1.5))
+    for x in range(ox + 12, ox + 17):
+        lc.put(x, oy - 4, shade(hexc('d8d2bc'), 1.05 - 0.09 * (x - ox - 12)))                          # a label band round the jar
+    props3d.mug(lc, ox + 9.5, oy, 2.6, 7, hexc(p['cols'][1]))
+    props3d.mug(lc, ox + 3.0, oy + 1, 2.6, 7, hexc(p['cols'][0]))
     L.flush()
 
 
@@ -163,7 +153,7 @@ def canisters(c, ox, oy, p):
 
 
 @piece('microwave', 22, 14, 'top', rooms={'kitchen': 5}, styles={'student': 8, 'hoarder': 3, 'classic': 2, 'retro': 2}, tags=('small', 'cooking'), on=('appliance',),
-       anchors=({'name': 'microwave', 'dx': 11, 'dy': -6},), variants={'black': {'col': '24262a', 'for': ['student', 'hoarder']}, 'white': {'col': 'e0e0da', 'for': ['classic', 'retro', 'hoarder']}},
+       opens={'kind': 'door_h', 'frames': 3, 'anchor': 'microwave'}, anchors=({'name': 'microwave', 'dx': 11, 'dy': -6},), variants={'black': {'col': '24262a', 'for': ['student', 'hoarder']}, 'white': {'col': 'e0e0da', 'for': ['classic', 'retro', 'hoarder']}},
        note='a microwave oven: a glass door with a dark window, a display and a handle')
 def microwave(c, ox, oy, p):
     col = hexc(p['col'])
@@ -176,6 +166,7 @@ def microwave(c, ox, oy, p):
     lc.rect(ox + 5, oy - 8, ox + 7, oy - 7, hexc('2a3a3e'))
     lc.rect(ox + 16, oy - 10, ox + 19, oy - 8, hexc('0a1a10')); lc.put(ox + 17, oy - 9, hexc('4ad868'))     # the display
     lc.vline(ox + 15, oy - 10, oy - 3, shade(col, 0.6))
+    pixlib.front(ox + 2, oy - 11, ox + 15, oy - 2, kind='door_h', hinge='l', swing=-0.30, cavity='lit')
     for ky in (oy - 6, oy - 4):
         lc.hline(ox + 16, ox + 19, ky, shade(col, 0.7))
     L.flush()
@@ -184,16 +175,8 @@ def microwave(c, ox, oy, p):
 @piece('teapot', 11, 11, 'top', rooms={'kitchen': 4, 'dining_room': 4}, styles=None, tags=('small', 'food'), on=('worktop',),
        variants={'brown': {'col': '8a5a3a', 'for': ['classic', 'country', 'family']}, 'blue': {'col': '4f6f8a', 'for': ['classic', 'country', 'formal']}}, note='a glazed teapot in a knitted cosy')
 def teapot(c, ox, oy, p):
-    col = hexc(p['col'])
-    _shadow(c, ox + 5.5, oy + 0.5, 5.6)
-    L = K.Layer(c)
-    lc = L.c
-    K.sphere(lc, ox + 5.0, oy - 5.0, 4.4, 3.8, col, gloss=True)
-    K.sphere(lc, ox + 5.0, oy - 9.0, 1.4, 1.0, shade(col, 1.2))
-    lc.line(ox + 9, oy - 6, ox + 11, oy - 8, shade(col, 0.8))
-    lc.vline(ox, oy - 7, oy - 3, shade(col, 0.7)); lc.put(ox + 1, oy - 7, shade(col, 0.7))
-    lc.hline(ox + 2, ox + 7, oy - 3, hexc('c8483a'))                                                  # the cosy's band
-    L.flush()
+    import props3d
+    props3d.teapot(c, ox, oy, hexc(p['col']), hexc('c8483a'))                                         # (the cosy's band)
 
 
 @piece('tin_stack', 14, 12, 'top', rooms={'kitchen': 5}, styles={'hoarder': 8, 'student': 4, 'classic': 1}, tags=('small', 'food'), on=('worktop',), anchors=(),
@@ -278,38 +261,22 @@ def box_cardboard(c, ox, oy, p):
     L.flush()
 
 
-@piece('pizza_boxes', 24, 9, 'floor', keep='rubbish', rooms={'kitchen': 5, 'living_room': 3}, styles={'student': 8, 'hoarder': 2}, tags=('clutter', 'food'), feet=(106, 116), anchors=({'name': 'pizza_boxes', 'dx': 12, 'dy': -4},),
+@piece('pizza_boxes', 24, 9, 'floor', keep='rubbish', rooms={'kitchen': 5, 'living_room': 3}, styles={'student': 8, 'hoarder': 2}, tags=('clutter', 'food'), feet=(106, 116), opens={'kind': 'lid', 'frames': 3, 'anchor': 'pizza_boxes'}, anchors=({'name': 'pizza_boxes', 'dx': 12, 'dy': -4},),
        near=('unit',), variants={'a': {}}, note='three flat pizza boxes, grease through the lids, one askew')
 def pizza_boxes(c, ox, oy, p):
-    _shadow(c, ox + 12, oy + 0.6, 12.4, 1.4, 100)
-    L = K.Layer(c)
-    lc = L.c
-    for k, dx in enumerate((0, 1, -1)):
-        K.slab(lc, ox + 2 + dx, oy - 3 - k * 3, ox + 21 + dx, oy - 1 - k * 3, hexc('c8a878') if k % 2 else hexc('b8986a'), d=3, inset=2)
-    lc.rect(ox + 8, oy - 12, ox + 14, oy - 11, hexc('a8483a'))
-    lc.put(ox + 11, oy - 12, hexc('e8d8a8'))
-    L.flush()
+    import props3d
+    props3d.pizza_boxes(c, ox + 2, ox + 21, oy - 1, d=5, n=3, opened=p['open'])
 
 
 @piece('newspaper_stacks', 38, 50, 'wall', rooms={'kitchen': 6, 'living_room': 1, 'study': 1}, styles={'hoarder': 9}, tags=('clutter', 'paper'), depth=3, feet=(105, 108), limit=1,
        anchors=({'name': 'newspapers', 'dx': 18, 'dy': -24},), variants={'a': {'for': ['hoarder']}},
        note='tied bundles of old newspapers stacked against the wall, stepped, the string cutting into the edges')
 def newspaper_stacks(c, ox, oy, p):
-    rng = random.Random(12)
+    import props3d
     c.shadow(ox + 19, oy + 1, 20, 2, 100)
-    paper, paper_dk = hexc('d8d0b8'), hexc('a89c82')
-    for (bx, bw, bh) in ((0, 13, 46), (12, 11, 38), (22, 12, 30)):
+    for k, (bx, bw, bh) in enumerate(((0, 13, 46), (13, 11, 38), (24, 12, 30))):
         L = K.Layer(c)
-        lc = L.c
-        x0, x1, top = ox + bx, ox + bx + bw - 1, oy - bh
-        for y in range(top, oy + 1):
-            for x in range(x0, x1 + 1):
-                lc.put(x, y, shade(mix(paper, hexc('c8bca0'), ((y * 7 + x * 3) % 5) / 6.0), 1.06 - 0.22 * ((x - x0) / float(bw))))
-            if (y - top) % 3 == 0:
-                lc.hline(x0, x1, y, paper_dk)
-        for sy in range(top + 6, oy, 14):                                                            # the twine round each bundle
-            lc.hline(x0, x1, sy, hexc('8a6a3a'))
-        lc.hline(x0, x1, top, hexc('f0e8d0'))
+        props3d.paper_stack(L.c, ox + 1 + bx, oy, bw - 1, bh, seed=12 + k)
         L.flush()
 
 
@@ -406,12 +373,9 @@ def wall_cupboards(c, ox, oy, p):
         b = a + dw - 1
         broken = (p['fin'] == 'white' and i == n - 1) or (p['fin'] == 'sage' and i == 0)
         if broken:
-            c.rect(a, top + 2, b, bot - 2, INTERIOR)
-            c.hline(a, b, top + 16, shade(INTERIOR, 1.6))
-            c.rect(a + 3, top + 8, a + 7, top + 15, hexc('b7a36e'))
-            c.rect(a + 10, top + 10, a + 13, top + 15, hexc('8a9aa0'))
-            c.rect(a + 3, top + 20, a + 10, top + 29, hexc('c05a3a'))
-            c.poly([(a, top + 2), (a - 3, top + 4), (a - 3, bot - 3), (a, bot - 2)], shade(fin['door'], 0.85))
+            import props3d
+            props3d.cupboard(c, a, top + 2, b, bot - 2, INTERIOR, hexc('7a5e44'), shelves=1, seed=n + i)
+            props3d.door_ajar(c, a, top + 2, bot - 2, 3, 1 if i == 0 else -1, fin['door'], fin['lt'], fin['dk'], drop=(1, 2))
         else:
             _door_slab(c, a, top + 2, b, bot - 2, fin)
             _handle(c, b - 3 if i % 2 == 0 else a + 2, bot - 13, fin, True, p['fin'] == 'pine')
@@ -425,18 +389,8 @@ def shelf_jars(c, ox, oy, p):
     c.rect(ox, y, ox + 39, y + 2, hexc('8a6a4a')); c.hline(ox, ox + 39, y, hexc('b08a62')); c.hline(ox, ox + 39, y + 2, hexc('4a3220'))
     for bx in (ox + 4, ox + 34):
         c.vline(bx, y + 3, y + 7, hexc('3a3f48')); c.line(bx, y + 7, bx + 3, y + 3, hexc('3a3f48'))
-    L = K.Layer(c)
-    lc = L.c
-    x = ox + 2
-    cols = [hexc('c8883a'), hexc('6a8a52'), hexc('b0453a'), hexc('d8d0b8'), hexc('4f6f8a')]
-    while x < ox + 36:
-        w = rng.choice((5, 6, 7))
-        h = rng.randint(9, 15)
-        c0 = rng.choice(cols)
-        K.cyl(lc, x + w / 2.0, y - h, y - 1, w / 2.0, shade(c0, 1.0), ry=1.0, cap=True, cap_col=hexc('c4cacc'), gloss=True)
-        lc.rect(x + 1, y - h + 4, x + w - 2, y - h + 7, hexc('ece6d4'))
-        x += w + 1
-    L.flush()
+    import props3d
+    props3d.goods(c, ox + 2, ox + 37, y, room=13, seed=4, kinds=('jar', 'jar', 'packet', 'can', 'jar', 'sack', 'can'))
 
 
 @piece('tea_towel', 11, 22, 'decor', rooms={'kitchen': 6}, styles=None, tags=('cloth',), wall_y=(24, 36), variants={'red': {'col': 'b8594a', 'for': ['classic', 'country', 'retro']},

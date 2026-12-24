@@ -69,6 +69,8 @@ def draw(put, rect, body):
     cols = [(132, 62, 62), (66, 84, 118), (122, 108, 70), (92, 72, 104), (70, 100, 84), (150, 130, 112)]
     gx = x0 + wall_l + 1
     i = 0
+    if gx + 2 >= x1 - wall_r:                                          # a single narrow door: one garment, end on, fills it
+        wall_r, gx = 0, x0 + wall_l
     while gx + 2 < x1 - wall_r:
         gw = 3 if i % 3 else 4
         gl = 14 + (i * 5) % 13                                          # garments hang to different lengths

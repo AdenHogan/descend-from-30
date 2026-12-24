@@ -18,6 +18,7 @@ import chair3d as C3
 import furn as F
 import furnlib as FL
 import propkit as K
+import props3d
 from furnlib import piece
 from pixlib import hexc, shade, mix
 
@@ -91,9 +92,7 @@ def _draw_sofa(c, ox, oy, p, width, seats, w):
         if xs:
             tx = min(xs) + (max(xs) - min(xs)) * 2 // 3
             ty = min(y for (x, y) in cbuf if pbuf[(x, y)].startswith('backcush')) + 4
-            for k in range(5):
-                c.put(cx + tx + k, by + ty + k // 2, hexc('d8d0bc'))
-            c.put(cx + tx + 2, by + ty + 3, hexc('3a3228'))
+            props3d.slash(c, cx + tx - 3, by + ty - 1, base)
 
 
 @piece('sofa', 82, 44, 'front', rooms={'living_room': 10}, styles=None, tags=('seating_lounge', 'sofa'), variants=_sofa_variants(), limit=1, feet=(108, 112),
@@ -148,8 +147,7 @@ def coffee_table(c, ox, oy, p):
         _leg(c, ox + 38, oy - 15, ground - 1, shade(wd, 0.8))
         c.rect(ox + 6, ground - 6, ox + 43, ground - 5, shade(wd, 0.85))             # the lower shelf
         c.hline(ox + 6, ox + 43, ground - 6, shade(wl, 0.9))
-        for i, col in enumerate(('a0584a', '5a7a8a', 'c8b070', '7a6a8a')):           # a magazine rack's worth of spines on the shelf
-            c.rect(ox + 10 + i * 8, ground - 9, ox + 16 + i * 8, ground - 7, hexc(col))
+        props3d.magazines_lying(c, ox + 9, ox + 41, ground - 7, seed=3)              # magazines and a paper lying on it
         _table_top(c, ox + 1, ox + 48, oy - 16, 3, wl, wood, d=4, inset=3)
     elif k == 'kidney':
         teak, tl, td = hexc('9a6234'), hexc('c08a52'), hexc('5e3a1e')
@@ -218,7 +216,7 @@ def pouf(c, ox, oy, p):
     c.shadow(cx, oy - 1, 13, 2, 110)
     L = K.Layer(c)
     lc = L.c
-    K.cyl(lc, cx, oy - 12, oy - 4, 10.5, col, ry=3.0, cap_col=shade(col, 1.12), n=5)
+    K.cyl(lc, cx, oy - 12, oy - 4, 10.5, col, ry=2.9, cap_col=shade(col, 1.12), n=5)
     K.ell(lc, cx, oy - 12.3, 8.2, 2.2, shade(col, 1.2))
     lc.hline(int(cx - 9), int(cx + 8), oy - 8, shade(col, 0.6))                          # the seam
     lc.put(int(cx), oy - 12, shade(col, 0.5))                                             # the button

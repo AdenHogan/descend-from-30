@@ -12,14 +12,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chair3d as C3
-import furn as F
-import furnlib as FL
 import propkit as K
 from furnlib import piece
+import pixlib
 from pixlib import hexc, shade, mix
 from furn_seats import WOODS, SEATS
 
-BRASS, BRASS_LT = hexc('b89a48'), hexc('e4cc78')
 
 
 def _chair(c, cx, by, style, wood, seat, yaw=0, fallen=None, srad=9):
@@ -152,40 +150,62 @@ def _diner(c, ox, oy):
        variants={'silver': {'col': 'c8ccd0'}, 'brass': {'col': 'c8a050'}}, lights=({'dx': 7, 'dy': -20, 'kind': 'lantern', 'top': True},),
        note='a three-branch candelabrum with a candle in each arm, the flames small and warm')
 def candelabra(c, ox, oy, p):
-    col = hexc(p['col'])
-    K.contact_shadow(c, ox + 7, oy + 0.5, 7, 1.3, 95)
-    L = K.Layer(c)
-    lc = L.c
-    K.cyl(lc, ox + 7, oy - 2, oy - 1, 3.2, col, ry=1.0, gloss=True)                              # the foot
-    lc.vline(ox + 7, oy - 12, oy - 2, col)
-    K.sphere(lc, ox + 7, oy - 6, 1.6, 1.6, col, gloss=True)
-    lc.line(ox + 3, oy - 12, ox + 11, oy - 12, col)                                              # the arms: a shallow vee
-    lc.line(ox + 3, oy - 12, ox + 3, oy - 10, col)
-    lc.line(ox + 11, oy - 12, ox + 11, oy - 10, col)
-    for cx in (ox + 3, ox + 7, ox + 11):
-        lc.rect(cx, oy - 18 if cx == ox + 7 else oy - 17, cx, oy - 13 if cx == ox + 7 else oy - 12, hexc('ece4cc'))
-        lc.put(cx, oy - 19 if cx == ox + 7 else oy - 18, hexc('f8d870'))
-    L.flush()
+    import props3d
+    props3d.candelabra(c, ox + 6, oy, hexc(p['col']))                                              # (one drawing: the formal dining room's stands on its table with the candles burnt down)
 
 
 @piece('vase_flowers', 12, 22, 'top', rooms={'dining_room': 7, 'living_room': 2}, styles={'family': 6, 'diner': 6, 'formal': 4, 'cosy': 4, 'parlour': 3}, tags=('small', 'plant'), on=('table', 'small'), limit=1,
        variants={'tulips': {'bloom': 'e8503a', 'vase': '8ab4c0'}, 'daisies': {'bloom': 'f4f0e0', 'vase': 'c8a860'}, 'dead': {'bloom': '6a5a3a', 'vase': '8ab4c0', 'dead': True}},
        note='a glass vase of tulips or daisies on the table — or the same flowers long dead, brown heads hanging over the rim')
 def vase_flowers(c, ox, oy, p):
+    """A glass vase of cut flowers (round 59: the blooms were red crosses on three sticks): the stems go down INTO its mouth, strap leaves fold over the rim, each head is a cup of petals lit
+    from the left / a ring of petals round an eye; the dead ones hang over the rim, their petals on the table."""
     K.contact_shadow(c, ox + 6, oy + 0.5, 6, 1.2, 90)
-    L = K.Layer(c)
-    lc = L.c
     vase, bloom = hexc(p['vase']), hexc(p['bloom'])
     dead = p.get('dead', False)
+    kind = 'dead' if dead else 'daisy' if min(bloom[:3]) > 200 else 'tulip'
+    L = K.Layer(c)
+    lc = L.c
     K.frustum(lc, ox + 6, oy - 8, oy - 1, 2.6, 3.6, vase, ry_t=1.0, ry_b=1.0, inner=shade(vase, 0.5), rim=shade(vase, 1.3), gloss=True)
-    for dx, h in ((-3, 9), (0, 12), (3, 8)):
-        sx = ox + 6 + dx
-        lc.vline(sx, oy - 8 - h, oy - 8, hexc('5a7a3a') if not dead else hexc('6a5a38'))
-        by = oy - 9 - h + (3 if dead else 0)
-        for (ddx, ddy) in ((0, 0), (-1, 1), (1, 1), (0, 2)) if not dead else ((0, 0), (1, 1), (0, 2)):
-            lc.put(sx + ddx, by + ddy, bloom)
-        lc.put(sx, by + 1, shade(bloom, 1.3) if not dead else shade(bloom, 0.7))
     L.flush()
+    stem, leaf = (hexc('5a7a3a'), hexc('4a6e34')) if not dead else (hexc('6a5a38'), hexc('57492e'))
+    heads = {'tulip': ((2, -17), (6, -20), (9, -16)), 'daisy': ((2, -16), (6, -19), (9, -15)), 'dead': ((1, -11), (8, -15), (11, -10))}[kind]
+
+    def greenery(cc):
+        if kind == 'dead':                                                                         # gone limp: up out of the mouth, over, and hanging
+            for (path, k) in ((((6, -8), (4, -13), (2, -14), (1, -12)), 1.1), (((6, -8), (6, -14), (6, -17), (8, -16)), 1.0), (((7, -8), (8, -12), (10, -13), (11, -11)), 0.85)):
+                for (p0, p1) in zip(path, path[1:]):
+                    cc.line(ox + p0[0], oy + p0[1], ox + p1[0], oy + p1[1], shade(stem, k))
+            return
+        for (hx, hy) in heads:                                                                    # the stems, out of the mouth
+            n = max(1, -8 - hy)
+            for k in range(n + 1):
+                f = k / float(n)
+                cc.put(ox + 6 + int(round((hx - 6) * f ** 1.5)), oy - 8 - k, shade(stem, 1.1 if hx < 6 else 0.88))
+        for (side, n) in ((-1, 5), (1, 4)):                                                        # two strap leaves, folding over
+            for k in range(n + 1):
+                x = ox + 6 + side * (1 + k)
+                y = oy - 9 - (k if k < 3 else 6 - k)
+                cc.put(x, y, shade(leaf, 1.3 if side < 0 else 0.95)); cc.put(x, y + 1, shade(leaf, 0.95 if side < 0 else 0.7))
+    K.into(c, ox + 6, oy - 8, 2.6, 1.0, greenery)
+    for i, (hx, hy) in enumerate(heads):
+        x, y = ox + hx, oy + hy
+        lit, mid, dk = shade(bloom, 1.28), bloom, shade(bloom, 0.68)
+        if kind == 'tulip':
+            rows = (('l', '.', 'm'), ('l', 'm', 'd'), ('l', 'm', 'd'), ('.', 'd', '.'))
+        elif kind == 'daisy':
+            rows = (('.', 'l', 'l', 'm', '.'), ('l', 'm', 'y', 'm', 'd'), ('.', 'm', 'd', 'd', '.'))
+        else:
+            rows = (('.', 'd', '.'), ('m', 'd', 'k'), ('l', 'k', 'k'), ('.', 'k', '.'))
+        w = len(rows[0]) // 2
+        pal = {'l': lit, 'm': mid, 'd': dk, 'k': shade(bloom, 0.5), 'y': hexc('e0b23a')}
+        for r, row in enumerate(rows):
+            for q, ch in enumerate(row):
+                if ch != '.':
+                    c.put(x - w + q, y - 1 + r, pal[ch])
+    if dead:                                                                                      # what has dropped
+        for (dx, dy) in ((0, 0), (2, 1), (10, 0)):
+            c.put(ox + dx, oy + dy, shade(bloom, 1.1)); c.put(ox + dx + 1, oy + dy, shade(bloom, 0.66))
 
 
 @piece('place_settings', 30, 6, 'top', rooms={'dining_room': 8}, styles={'family': 8, 'formal': 8, 'party': 2, 'diner': 3}, tags=('small', 'food'), on=('table',), limit=1,
@@ -236,25 +256,13 @@ def party_hats(c, ox, oy, p):
        anchors=({'name': 'boombox', 'dx': 11, 'dy': -8, 'top': True},),
        note='a boombox: two speaker cones, a tape deck with a window, a row of buttons and a telescopic aerial')
 def boombox(c, ox, oy, p):
-    body = hexc(p['body'])
-    K.contact_shadow(c, ox + 11, oy + 0.5, 11, 1.4, 95)
-    L = K.Layer(c)
-    lc = L.c
-    K.slab(lc, ox + 1, oy - 12, ox + 20, oy - 1, body, d=2, top=shade(body, 1.3))
-    for cx in (ox + 5, ox + 16):
-        K.sphere(lc, cx, oy - 6, 3.6, 3.6, shade(body, 0.7))
-        K.sphere(lc, cx, oy - 6, 1.6, 1.6, shade(body, 1.4))
-    lc.rect(ox + 8, oy - 10, ox + 13, oy - 7, hexc('1a1a1e'))
-    lc.rect(ox + 9, oy - 9, ox + 12, oy - 8, hexc('c8a050'))
-    for bx in range(ox + 8, ox + 14, 2):
-        lc.put(bx, oy - 5, hexc('c8c8c0'))
-    lc.line(ox + 18, oy - 13, ox + 22, oy - 22, hexc('b8bcc0'))
-    L.flush()
+    import props3d
+    props3d.boombox(c, ox, oy, hexc(p['body']))
 
 
 @piece('record_player', 22, 12, 'top', rooms={'dining_room': 5, 'living_room': 4}, styles={'diner': 8, 'mid': 5, 'parlour': 2}, tags=('small', 'music'), on=('table', 'small', 'tv'), limit=1,
        variants={'teak': {'case': '9a6234'}, 'white': {'case': 'e8e4d8'}},
-       anims=({'kind': 'spin', 'dx': 7, 'dy': -8, 'w': 10, 'h': 3, 'color': '1a1a1e', 'top': True},),
+       anims=({'kind': 'spin', 'dx': 10, 'dy': -8, 'w': 6, 'h': 1, 'color': '8a8a94', 'top': True},),      # (w, h = the glint's half-axes: at 10 x 3 round dx 7 a black dot circled OUTSIDE the case)
        note='a record player in a teak case: the lid up, a black record on the turntable and the tonearm over it')
 def record_player(c, ox, oy, p):
     case = hexc(p['case'])
@@ -264,7 +272,9 @@ def record_player(c, ox, oy, p):
     K.slab(lc, ox + 1, oy - 6, ox + 20, oy - 1, case, d=3, top=shade(case, 1.15))
     K.ell(lc, ox + 10, oy - 7.5, 8.0, 2.2, hexc('1a1a1e'))
     K.ell(lc, ox + 10, oy - 7.5, 2.0, 0.8, hexc('c8483a'))
-    lc.line(ox + 19, oy - 11, ox + 12, oy - 8, hexc('c8ccd0'))
+    t = p['open']                                                   # the arm over the record; searched (a baked room's), lifted off it and back to its rest
+    lc.line(ox + 19, oy - 11, ox + 12 + int(round(6 * t)), oy - 8 - int(round(2 * t)), hexc('c8ccd0'))
+    lc.put(ox + 12 + int(round(6 * t)), oy - 8 - int(round(2 * t)), hexc('3a3a40')); lc.rect(ox + 18, oy - 11, ox + 19, oy - 10, hexc('8a8e94'))      # its head, its pivot
     L.flush()
 
 
@@ -272,23 +282,18 @@ def record_player(c, ox, oy, p):
        variants={'wine': {'cols': ('3a5a3a', '6a2a2a', '3a5a3a')}, 'spirits': {'cols': ('c8a050', '4a6a8a', '6a2a2a')}},
        note='three bottles stood in a row: dark wine bottles or a decanter set, the labels pale')
 def bottles_row(c, ox, oy, p):
+    import props3d
     L = K.Layer(c)
-    lc = L.c
     K.contact_shadow(c, ox + 11, oy + 0.5, 11, 1.2, 90)
     for k, hx in enumerate(p['cols']):
-        col = hexc(hx)
-        cx = ox + 4 + k * 7
-        K.cyl(lc, cx, oy - 8, oy - 1, 2.4, col, ry=0.8, gloss=True)
-        K.cyl(lc, cx, oy - 13, oy - 8, 1.1, col, ry=0.5, gloss=True)
-        lc.rect(int(cx) - 1, oy - 6, int(cx), oy - 3, hexc('e8dcc0'))
-        lc.put(int(cx), oy - 14, hexc('c8a050'))
+        props3d.bottle(L.c, ox + 4 + k * 7, oy, hexc(hx), shadow=False)
     L.flush()
 
 
 # ================================================================================================================================ the grandfather clock
 @piece('clock_grandfather', 20, 78, 'wall', rooms={'dining_room': 6, 'living_room': 3}, styles={'formal': 9, 'family': 2, 'parlour': 3, 'cosy': 1}, tags=('clock', 'storage'), depth=5,
        variants={'mahogany': {'wood': '6a3a2a'}, 'oak': {'wood': 'a07848'}},
-       anchors=({'name': 'clock', 'dx': 10, 'dy': -40},), feet=(105, 108),
+       opens={'kind': 'door_h', 'frames': 3, 'anchor': 'clock'}, anchors=({'name': 'clock', 'dx': 10, 'dy': -40},), feet=(105, 108),
        anims=({'kind': 'pendulum', 'dx': 10, 'dy': -45, 'fall': 25, 'w': 4, 'color': 'd8b860'},),
        note='a grandfather clock: a hooded case with a pale round dial and roman numerals, a long glass door showing a brass pendulum that SWINGS (module_anim `pendulum`, a swing a second) between two weights, a plinth')
 def clock_grandfather(c, ox, oy, p):
@@ -313,6 +318,7 @@ def clock_grandfather(c, ox, oy, p):
     c.rect(x0 + 1, top + 25, x1 - 1, top + 28, wl)                                                # the waist
     c.hline(x0 + 1, x1 - 1, top + 26, hexc('d8b860'))                                             # a brass band along it
     c.rect(x0 + 2, top + 29, x1 - 2, base - 12, wood)                                             # the long case with its glass door
+    pixlib.front(x0 + 2, top + 29, x1 - 2, base - 13, kind='door_h', hinge='l', swing=-0.30, cavity='clock_case')
     c.rect(x0 + 4, top + 31, x1 - 4, base - 14, hexc('2a2018'))
     c.vline(x1 - 3, top + 29, base - 13, wd)                                                      # the door's hinge-side edge, in shadow
     c.put(x1 - 3, top + 40, hexc('e8d080')); c.put(x1 - 3, top + 41, hexc('e8d080'))             # a brass catch
@@ -386,7 +392,10 @@ def balloons(c, ox, oy, p):
     for k, col in enumerate(cols):
         bx, by = spots[k]
         cx, cy = ox + bx, oy + by
-        lc.line(int(cx), int(cy + 5), knot[0], knot[1], hexc('d8d0c0'))                           # the ribbon, down to the knot on the weight
+        n_ = 24                                                                                   # its ribbon: ONE thread with a lazy curl, down to the knot (outlined with the rest, three ribbons
+        for i in range(n_ + 1):                                                                   # were ropes: round 59)
+            t_ = i / float(n_)
+            c.put(int(round(cx + (knot[0] - cx) * t_ + math.sin(t_ * 6.283 + k) * 0.7 * (1 - t_))), int(round(cy + 5 + (knot[1] - cy - 5) * t_)), shade(mix(col, hexc('f0eadc'), 0.72), 0.86 if i % 5 == 0 else 1.0))
         K.sphere(lc, cx, cy, 3.9, 4.7, col, gloss=True)
         lc.put(int(cx), int(cy + 5.2), shade(col, 0.55))                                         # the tied end
     lc.put(knot[0], knot[1], hexc('f0eadc'))

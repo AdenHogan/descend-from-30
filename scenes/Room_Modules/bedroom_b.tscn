@@ -34,7 +34,7 @@ position = Vector2(14, 99)
 metadata/back_plane = true
 
 [node name="anchor_bedroom_clothes_pile" type="Marker2D" parent="."]
-position = Vector2(164, 109)
+position = Vector2(140, 115)
 
 [node name="anchor_bedroom_beanbag" type="Marker2D" parent="."]
 position = Vector2(96, 90)
@@ -44,16 +44,16 @@ metadata/back_plane = true
 position = Vector2(184, 88)
 
 [node name="anchor_floor_underbed" type="Marker2D" parent="."]
-position = Vector2(160, 110)
+position = Vector2(175, 115)
 
 [node name="anchor_bedroom_crate" type="Marker2D" parent="."]
-position = Vector2(221, 95)
+position = Vector2(221, 90)
 metadata/back_plane = true
 
 [node name="Lights" type="Node2D" parent="."]
 
 [node name="lamp_0" type="Node2D" parent="Lights"]
-position = Vector2(218, 76)
+position = Vector2(216, 74)
 metadata/kind = "lava"
 
 [node name="lamp_1" type="Node2D" parent="Lights"]
@@ -72,10 +72,10 @@ metadata/w = 2
 metadata/h = 1
 
 [node name="anim_1" type="Node2D" parent="Anims"]
-position = Vector2(215, 70)
+position = Vector2(213, 68)
 script = ExtResource("4_anim")
 metadata/kind = "lava"
 metadata/fall = 0
-metadata/color = "d98a4a"
+metadata/color = "f0902e"
 metadata/w = 6
-metadata/h = 12
+metadata/h = 10

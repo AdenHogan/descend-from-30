@@ -9,10 +9,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import furn as F
-import furnlib as FL
-import propkit as K
 from furnlib import piece
-from pixlib import hexc, shade, mix
+import pixlib
+from pixlib import hexc, shade
 from furn_wardrobes import _raised, BRASS, BRASS_LT, BRASS_DK
 
 
@@ -27,7 +26,7 @@ def _knob(c, x, y):
 
 
 @piece('desk_crt', 43, 28, 'wall', rooms={'bedroom': 8, 'study': 4}, styles={'teen': 8, 'adult': 1, 'bedsit': 0}, tags=('work', 'storage'), depth=8,
-       variants={'pine': {}}, anchors=({'name': 'desk', 'dx': 22, 'dy': -21}, {'name': 'desk_drawer', 'dx': 8, 'dy': -11}), feet=(105, 108),
+       variants={'pine': {}}, opens={'kind': 'drawer', 'frames': 3, 'anchor': 'desk_drawer'}, anchors=({'name': 'desk', 'dx': 22, 'dy': -21}, {'name': 'desk_drawer', 'dx': 8, 'dy': -11}), feet=(105, 108),
        needs={'tag': 'seat', 'dx': [38, 52], 'chance': 1.0}, post=_desk_post,
        note='a pine desk: a lit top edge, a dark kneehole with a pencil drawer, a pedestal of two raised-panel drawers at each end with brass knobs, a plinth, a sticker and a scratched doodle (it wants its chair)')
 def desk_crt(c, ox, oy, p):
@@ -55,6 +54,8 @@ def desk_crt(c, ox, oy, p):
         c.vline(p0, top + 3, base - 1, lt)
         c.vline(p1, top + 3, base - 1, dk)
         for (d0, d1) in ((top + 5, top + 13), (top + 15, top + 23)):
+            if p0 == x0 + 2 and d0 == top + 5:
+                pixlib.front(p0 + 1, d0, p1 - 1, d1, kind='drawer', depth=8, holds='papers')              # (this one opens: tools/art/openables.py)
             _raised(c, p0 + 2, d0, p1 - 2, d1, mid, lt, dk, out)
             _knob(c, (p0 + p1) // 2, (d0 + d1) // 2)
             for _ in range(3):                                                                    # pine grain: short horizontal flecks

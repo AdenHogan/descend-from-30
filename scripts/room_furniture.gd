@@ -8,6 +8,7 @@ extends RefCounted
 ##
 ## The furniture is drawn at its morning look; the run's grime is a tint on every sprite (the shell's own art carries the damp and cracks).
 
+const ModuleGeo := preload("res://scripts/module_geo.gd")
 const RUN_TINT := [Color(1.0, 1.0, 1.0), Color(0.95, 0.94, 0.93), Color(0.87, 0.86, 0.87)]
 
 static var _tex_cache: Dictionary = {}
@@ -52,7 +53,7 @@ static func build(module: Node2D, pl: Dictionary, apt: String, run: int) -> Dict
 		n += 1
 		made["sprites"].append(s)
 		if String(it.get("opens", "")) != "" and String(it.get("open_file", "")) != "":
-			var o := _open_overlay(module, it, tex, apt, tint)
+			var o := _open_overlay(module, it, s, apt, tint)
 			if o != null:
 				module.add_child(o)
 				module.move_child(o, at)
@@ -102,12 +103,15 @@ static func build(module: Node2D, pl: Dictionary, apt: String, run: int) -> Dict
 	return made
 
 
-## The open state of a piece: a strip (closed cell, then the opening frames) over its own sprite, played when its anchor's search begins (open_furniture.gd).
-static func _open_overlay(module: Node2D, it: Dictionary, closed: Texture2D, apt: String, tint: Color) -> Sprite2D:
-	var tex := texture("open/" + String(it["open_file"]))
+## The open state of a piece: a strip (closed cell, then the opening frames) shown in its own sprite's place, played when its anchor's search begins (open_furniture.gd). A door swung out or a drawer
+## reaches past the closed sprite, so a cell is bigger than it by the record's `open_pad` (left, top, right, bottom; tools/art/furnlib.py).
+static func _open_overlay(module: Node2D, it: Dictionary, closed: Sprite2D, apt: String, tint: Color) -> Sprite2D:
+	var frames: int = 1 + int(it.get("frames", 3))
+	var pad: Array = it.get("open_pad", [0, 0, 0, 0])
+	var at := Vector2(int(it["x"]) - int(it["rx"]) - int(pad[0]), int(it["y"]) - int(it["ry"]) - int(pad[1]))
+	var tex := _inside_room(texture("open/" + String(it["open_file"])), String(it["open_file"]), frames, int(at.x))
 	if tex == null or closed == null:
 		return null
-	var frames: int = maxi(1, int(round(float(tex.get_width()) / float(maxi(1, closed.get_width())))))
 	var s := Sprite2D.new()
 	s.set_script(load("res://scripts/open_furniture.gd"))
 	s.name = "Open_" + String(it["opens"])
@@ -117,10 +121,34 @@ static func _open_overlay(module: Node2D, it: Dictionary, closed: Texture2D, apt
 	s.kind = String(it.get("kind", "drawer"))
 	s.centered = false
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	s.position = Vector2(int(it["x"]) - int(it["rx"]), int(it["y"]) - int(it["ry"]))
+	s.position = at
 	s.modulate = tint
 	s.apartment_id = apt
 	s.anchor_name = String(it["opens"])
+	s.closed = closed
 	s.add_to_group("open_furniture")
 	s.refresh()
 	return s
+
+
+## A drawer pulled out at the very end of a room stops at the room's wall: the columns of each cell that would lie outside the module (0 .. ModuleGeo.WIDTH) are cleared. Nearly every strip is
+## returned as it is.
+static func _inside_room(tex: Texture2D, file: String, frames: int, x: int) -> Texture2D:
+	if tex == null:
+		return null
+	var w: int = tex.get_width() / frames
+	var cut_l: int = clampi(-x, 0, w)
+	var cut_r: int = clampi(x + w - int(ModuleGeo.WIDTH), 0, w)
+	if cut_l == 0 and cut_r == 0:
+		return tex
+	var key := "%s|%d|%d" % [file, cut_l, cut_r]
+	if not _tex_cache.has(key):
+		var img := tex.get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		for k in range(frames):
+			img.fill_rect(Rect2i(k * w, 0, cut_l, img.get_height()), Color(0, 0, 0, 0))
+			img.fill_rect(Rect2i((k + 1) * w - cut_r, 0, cut_r, img.get_height()), Color(0, 0, 0, 0))
+		_tex_cache[key] = ImageTexture.create_from_image(img)
+	return _tex_cache[key]

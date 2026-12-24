@@ -59,4 +59,4 @@ position = Vector2(214, 64)
 metadata/back_plane = true
 
 [node name="anchor_dining_hammer" type="Marker2D" parent="."]
-position = Vector2(196, 116)
+position = Vector2(203, 118)

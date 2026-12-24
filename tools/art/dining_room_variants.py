@@ -16,17 +16,18 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from pixlib import persp
-from pixlib import Canvas, hexc, shade, rrect, finish_module, setback
+from pixlib import hexc, shade, finish_module, setback
 from pixlib import pp, _ip as _ipt
 import furn as F
 import chair3d as C3
 import pixlib as PX
 import party3d as P3
+import propkit as K
+import props3d as PR
 
 BLOOD = hexc('4a1d1b', 150)
 BLOOD_DK = hexc('3a1512', 190)
 PLATE = hexc('e8e4d8')
-PLATE_DK = hexc('c3beb0')
 SILVER = hexc('b9bfc1')
 
 
@@ -71,10 +72,10 @@ def b_decor(c):
         c.box(168, 28, 216, 62, hexc('efe8d6'), hexc('7a7262'))
         c.rect(170, 30, 214, 60, hexc('2e2c26'))
         c.rect(170, 30, 214, 32, hexc('1e1c18'))
-        c.hline(183, 201, 42, hexc('4a4034'))                                                     # a shelf of jars
-        for (jx, col) in ((185, hexc('5a5a44')), (189, hexc('6a4a34')), (193, hexc('4a5448')), (198, hexc('5a4a3a'))):
-            c.rect(jx, 37, jx + 2, 41, col)
-        c.vline(196, 44, 47, hexc('4a4a48')); c.ellipse(196, 50, 3, 3, hexc('3e3e3c'))           # a pan on a hook
+        c.rect(182, 42, 202, 42, hexc('6a5a48')); c.hline(182, 202, 43, hexc('1c1a16'))                # a shelf of jars
+        for (jx, h, col, lid) in ((185, 6, '8a7a4a', 'b84a3a'), (190, 5, '8a5a3a', 'a89868'), (195, 6, '6a7a5a', 'b84a3a'), (200, 5, '8a6a4a', 'a89868')):
+            PR.jar(c, jx, 42, 2, h, shade(hexc(col), 0.86), lid=shade(hexc(lid), 0.8))
+        c.vline(196, 43, 47, hexc('4a4a48')); K.ell(c, 196.5, 50.5, 3.4, 3.4, hexc('45453f')); K.ell(c, 196.5, 50.5, 2.2, 2.2, hexc('38382f'))      # a pan on a hook
         c.rect(170, 55, 214, 57, hexc('3a362e'))
         c.rect(168, 58, 216, 62, hexc('f2ede2'))                                                 # its sill
         c.hline(168, 216, 62, hexc('bdb4a0'))
@@ -82,8 +83,7 @@ def b_decor(c):
             c.rect(d0, 31, d1, 57, hexc('efe8d6'))
             for y in range(33, 56, 3):
                 c.hline(d0 + 1, d1 - 1, y, hexc('c9bfa6'))
-        c.rect(186, 52, 192, 57, PLATE)                                                           # a plate left on the sill
-        c.put(191, 51, hexc('d9662e'))
+        PR.plate_stack(c, 189, 57, 4, 3, PLATE)                                                   # plates waiting on the sill to be carried through
     F.moved(c, _hatch, 28, 0)                                                                 # (240 px module: the hatch, the photo and the clock hang right of the balcony strip)
     # a sunburst clock over the sideboard — the furniture library's starburst clock (one drawing per thing)
     import furn_embed as FE
@@ -115,7 +115,7 @@ def b_floor(c):
 
 
 def b_strip(c):
-    setback(c, lambda l: F.moved(l, _drinks, 33, 0), depth=4, top=62, x_range=(45, 67), rake=1.0)           # (240 px module: the balcony strip is design x 44..136; the cabinet is narrower so it stays left of the L window box)
+    setback(c, lambda l: F.moved(l, _drinks, 33, 0), depth=4, top=62, x_range=(45, 67), rake=1.0, plain_side=True)           # (240 px module: the balcony strip is design x 44..136; the cabinet is narrower so it stays left of the L window box)
     _pouffe_at(c)
 
 
@@ -125,23 +125,24 @@ def _drinks(c):
     c.shadow(23, 100, 16, 2, 100)
     c.box(11, 62, 34, 99, MUSTARD, out)
     c.hline(12, 33, 63, shade(MUSTARD, 1.15))
-    c.rect(13, 64, 32, 80, hexc('2a1d14'))
-    for (x, h, col) in ((14, 12, hexc('3a5a3a')), (20, 10, hexc('7a4a2a')), (26, 13, hexc('c9c2b1'))):
-        c.rect(x, 80 - h, x + 3, 79, col)
-        c.rect(x + 1, 80 - h - 3, x + 2, 80 - h - 1, col)
-    c.rect(30, 76, 31, 79, hexc('d8e0e0'))                                                   # a tumbler
-    c.box(13, 82, 32, 97, MUSTARD, shade(MUSTARD, 0.7))
-    c.rect(21, 88, 25, 88, F.BRASS)
-    c.poly([(13, 80), (32, 80), (34, 84), (11, 84)], shade(MUSTARD, 1.1))                     # the drop flap
+    c.rect(13, 64, 32, 81, hexc('2a1d14')); c.hline(13, 32, 64, hexc('1a110b')); c.hline(13, 32, 65, hexc('1a110b')); c.vline(13, 64, 81, hexc('1e140d')); c.vline(32, 64, 81, hexc('3a2a1c'))
+    c.rect(14, 80, 31, 81, hexc('4a3424'))                                                    # the floor of it
+    PR.bottle(c, 17, 81, hexc('3a5a3a'), hexc('e8dcc0'), h=14, r=2.4, shadow=False)
+    PR.bottle(c, 23, 81, hexc('7a4a2a'), hexc('d8c088'), h=12, r=2.4, cap=hexc('b0453a'), shadow=False)
+    PR.bottle(c, 29, 81, hexc('9ab0b0'), hexc('5a7aa0'), h=13, r=2.0, shadow=False)
+    c.rect(12, 86, 33, 97, shade(MUSTARD, 0.96)); c.hline(12, 33, 86, shade(MUSTARD, 1.12)); c.hline(12, 33, 97, shade(MUSTARD, 0.7)); c.vline(33, 87, 97, shade(MUSTARD, 0.76)); c.vline(12, 87, 97, shade(MUSTARD, 1.1))
+    c.rect(21, 90, 25, 90, F.BRASS); c.hline(21, 25, 91, shade(F.BRASS, 0.55))
+    for y in range(82, 85):                                                                   # the drop flap, let down toward us on its stays
+        k = (y - 82)
+        c.hline(13 - k, 32 + k, y, shade(MUSTARD, 1.08 + 0.06 * k))
+    c.hline(11, 34, 85, shade(MUSTARD, 0.72)); c.hline(12, 33, 86, shade(MUSTARD, 0.6))
+    c.line(13, 74, 11, 82, hexc('b0a890')); c.line(32, 74, 34, 82, hexc('8a8470'))
+    PR.tumbler(c, 25, 83, h=3, spirit=hexc('c07a2a'))                                          # poured, not drunk
 
 
 def _pouffe_at(c):
-    # a round velvet pouffe beside the cabinet (real 3D, like the chairs)
-    m = C3.Model()
-    C3.prism(m, 0, 0, 9.0, 0, 9.5, 'pouffe', 'fab', 18)
-    C3.draw_model(c, 102, 106, m, 0, {'fab': hexc('2f6a6a')}, srad=10)
-    for x in (98, 102, 106):
-        c.put(x, 96, hexc('1f4a4a'))                                                          # its buttons
+    import furn_embed as FE
+    FE.lay(c, 'pouf', 'teal', 91, 107)                                                        # a round velvet pouffe beside the cabinet (the library's own)
 
 
 def b_furniture(c):
@@ -154,56 +155,51 @@ def b_furniture(c):
         # what was on the table: two places laid, a vase of tulips going over, a glass knocked down,
         # the wine running off the edge
         top = base - 24
-        for (px, py) in ((142, top - 1), (172, top + 1)):
-            c.ellipse(px, py, 6, 1.6, PLATE_DK); c.ellipse(px, py, 5, 1.1, PLATE)
-        c.ellipse(172, top + 1, 2, 0.8, hexc('b0653a'))                                          # food left on it
-        c.line(135, top + 1, 137, top - 1, SILVER); c.line(149, top + 1, 150, top - 2, SILVER)      # cutlery
-        c.rect(156, top - 7, 160, top - 1, hexc('b8d0d0')); c.hline(156, 160, top - 7, hexc('dfeeee'))   # the vase
-        for (dx, dy, col) in ((-4, -12, hexc('d9662e')), (0, -14, hexc('e8b83a')), (4, -11, hexc('c0453a')), (6, -8, hexc('d9662e'))):
-            c.line(158, top - 7, 158 + dx, top - 7 + dy + 3, hexc('4d6a3c'))
-            c.ellipse(158 + dx + (1 if dx > 0 else -1 if dx < 0 else 0), top - 7 + dy + 2, 1.5, 1.5, col)   # tulips, drooping
-        c.put(165, top - 1, hexc('d9662e')); c.put(163, top, hexc('c0453a'))                     # dropped petals
-        c.line(178, top - 3, 184, top - 2, hexc('d8e0e0')); c.put(185, top - 2, hexc('d8e0e0'))    # a wine glass on its side
-        c.ellipse(186, top + 1, 5, 1, hexc('6a1a22'))                                             # its wine, spreading
-        c.vline(181, top + 3, top + 5, hexc('6a1a22'))
-        PX.anim(181, top + 5, 'drip', 22, color='6a1a22')                                         # still dripping
-        c.ellipse(181, base + 5, 4, 1, hexc('5a1a22'))                                            # a puddle below
-    F.moved(c, _tbl, 12, 0)                                                                  # the table stands 12 px right of where it was (the chair that stood at its left went with the 80 px)
+        ware, glaze = hexc('cdb688'), hexc('9a5a2a')                                                # 70s stoneware
+        PR.plate_down(c, 145, top - 2, 5.5, china=ware, band=glaze, cutlery='laid')
+        PR.plate_down(c, 172, top + 1, 6.0, china=ware, band=glaze, food=True, cutlery='done')
+
+    def _spilt(c):
+        cx, base = 158, 118
+        top = base - 24
+        for (x, y, col) in ((163, top + 3, 'e8503a'), (160, top + 5, 'c0453a')):                    # dropped petals
+            c.hline(x, x + 1, y, hexc(col)); c.put(x + 1, y + 1, shade(hexc(col), 0.6))
+        wine = hexc('7a1f2c')
+        PR.spill(c, 147, top + 5, 5.0, 1.3, wine)                                                   # a glass knocked over near the front edge, its wine over the side
+        PR.glass_lying(c, 147, top + 4, wine=wine)
+        c.vline(143, top + 6, top + 8, wine)
+        PX.anim(143, top + 9, 'drip', 21, color='7a1f2c')                                          # still dripping
+        PR.spill(c, 143, base + 4, 4.0, 1.4, wine)                                                 # a puddle below
+    import furn_embed as FE
+    F.moved(c, _tbl, 12, 0)
+    PX.part(c, 'anchor_table_left', lambda l: FE.lay(l, 'vase_flowers', 'tulips', 164, 94, floor=False))      # a vase of tulips in the middle of it: searched, it goes over, across the plate
+    F.moved(c, _spilt, 12, 0)                                                                # the table stands 12 px right of where it was (the chair that stood at its left went with the 80 px)
     fallen = C3.fall(C3.tulip_chair(), 'side', 8.0)
     C3.draw_model(c, 212, 121, fallen, 35, TULIP, shadow='footprint')                         # knocked over — behind the walking line (base row 121; owner round 45b)
     cx, base = 158, 118
     # a plate smashed on the floor by the fallen chair, a napkin dropped
-    for (sx, sy) in ((196, 131), (199, 133), (193, 134), (202, 130), (190, 132)):
-        c.rect(sx, sy, sx + 1, sy, PLATE); c.put(sx + 2, sy, PLATE_DK)
-    c.poly([(226, 134), (234, 133), (236, 136), (227, 137)], hexc('f4efe2'))
-    c.hline(227, 235, 136, hexc('d8d0bc'))
+    PR.plate_broken(c, 190, 135)
+    PR.napkin_dropped(c, 226, 137)
     # a white-lacquered sideboard with a record player on the right (with depth)
     def _sb(c):
-        F.chest(c, 244, 294, 72, 100, LACQUER, drawers=2, open_row=1)
-        c.rect(243, 72, 295, 73, hexc('b07a4a'))                                               # its teak top
-        c.ellipse(257, 70, 6, 1.8, hexc('d86a3a')); c.ellipse(257, 69, 5, 1, hexc('f0a060'))
-        for (fx, col) in ((255, hexc('e8b83a')), (258, hexc('6a9a3a')), (260, hexc('b0453a'))):
-            c.ellipse(fx, 68, 1.5, 1.2, col)
-        for i, col in enumerate((hexc('2f4a63'), hexc('d9c24a'), hexc('c0453a'))):
-            c.rect(264 + i, 70 - i, 271 + i, 70 - i, col)
-        for y in range(56, 66):                                                               # the lid, open
-            for x in range(273 + (65 - y) // 4, 294 - (65 - y) // 4):
-                c.put(x, y, hexc('5a5a60', 90))
-        c.hline(273, 293, 65, hexc('3a3a40'))
-        c.rect(272, 66, 294, 71, F.TEAK[0]); c.hline(272, 294, 66, F.TEAK[1])
-        c.hline(272, 294, 71, F.TEAK[3])
-        c.rect(273, 67, 293, 68, hexc('b9bfc1'))
-        c.ellipse(281, 67, 7.5, 2, hexc('1c1c1e'))
-        c.ellipse(281, 67, 5, 1.2, hexc('2a2a2e'))
-        c.ellipse(281, 67, 1.6, 0.8, hexc('c0453a'))
-        PX.anim(281, 67, 'spin', color='8a8a94', w=6, h=1)
-        c.put(292, 67, SILVER); c.line(292, 67, 285, 68, SILVER)
-        c.rect(289, 69, 291, 70, hexc('d9c24a'))
-    setback(c, lambda l: F.moved(l, _sb, -23, 0), depth=4, top=72, x_range=(220, 274))
+        fr = F.chest(c, 244, 294, 72, 100, LACQUER, drawers=2, open_row=1)
+        PX.opens('anchor_right_lowerdrawers', *fr[1])
+        c.rect(243, 72, 295, 73, hexc('b07a4a'))                                               # its teak edge
+    tf = PX.TopFace(72, setback(c, lambda l: F.moved(l, _sb, -23, 0), depth=4, top=72, x_range=(220, 274), plain_side=True), rake=PX.TOP_RAKE)
+    # on it, the furniture library's own things (one drawing per thing): a bowl of fruit, records in their sleeves, the record player still turning
+    y = tf.rows()[-1]                                                                          # (nearest the room: the serving hatch's sill hangs just above, rows to 62)
+    FE.lay(c, 'fruit_bowl', 'fresh', tf.x_at(224, y), y, floor=False)
+    y = tf.row(0.30)
+    for i, col in enumerate((hexc('2f4a63'), hexc('d9c24a'), hexc('c0453a'))):                  # each sleeve a hair of its own edge, the top one seen whole
+        c.hline(238 + i % 2, 248 + i % 2, y - i, shade(col, 0.8))
+    for k in range(3):
+        c.hline(239 + k // 2, 249 + k // 2, y - 3 - k, hexc('c0453a'))
+    c.hline(242, 246, y - 4, hexc('e8d8b0'))
+    PX.swap(c, 'anchor_dining_record_player', lambda l, t: FE.lay(l, 'record_player', 'teak', 250, y + 1, floor=False, state=t), frames=3)      # searched, the arm is lifted off the record
     F.pendant(c, cx + 12, 22, 'orange', dome=True)                                           # a 70s dome pendant
 
 B_ANCHORS = [('anchor_dining_drinks_cabinet', 56, 72, 'bp s'), ('anchor_dining_pouffe', 102, 97, 's'),
-             ('anchor_table_left', 154, 93, ''), ('anchor_table_right', 184, 95, ''),
+             ('anchor_table_left', 166, 90, ''), ('anchor_table_right', 186, 95, ''),
              ('anchor_dining_record_player', 258, 67, 'bp'),
              ('anchor_right_lowerdrawers', 253, 88, 'bp')]
 
@@ -217,8 +213,7 @@ def c_wall(c):
     F.wall_motif(c, hexc('4a586a'), hexc('34404e'), y1=58)
     for x in range(0, 320, 32):                                                                # dado panels
         c.box(x + 4, 67, x + 27, 90, hexc('4a3024'), hexc('36221a'))
-    for i in range(6):
-        c.ellipse(20 + i * 6, 18 + (i % 2) * 3, 8, 5, hexc('2a303a', 70))
+    F.ceiling_damp(c, 34, 70, 15, hexc('2a303a'), seed=46, rail=(16, 17))
 
 
 def c_decor(c):
@@ -245,44 +240,19 @@ def c_floor(c):
     LV.parquet_floor(c, hexc('5a3a26'), hexc('4e321f'), hexc('33200f'))
 
 
-def grandfather_clock(c, x0, base):
-    x1 = x0 + 18
-    c.shadow(x0 + 9, base, 11, 2, 100)
-    c.box(x0 + 3, base - 50, x1 - 3, base, F.WOOD[0], F.WOOD[3])                              # the trunk
-    c.box(x0, base - 76, x1, base - 50, F.WOOD[0], F.WOOD[3])                                 # the hood
-    c.poly([(x0, base - 76), (x0 + 9, base - 84), (x1, base - 76)], F.WOOD[1])
-    c.ellipse(x0 + 9, base - 64, 7, 7, hexc('e6ddc8'))
-    c.ellipse(x0 + 9, base - 64, 7, 7, hexc('e6ddc8'))
-    c.vline(x0 + 9, base - 69, base - 64, hexc('26262a')); c.line(x0 + 9, base - 64, x0 + 13, base - 62, hexc('26262a'))
-    c.rect(x0 + 5, base - 46, x1 - 4, base - 16, hexc('2a1d14'))                               # the pendulum window, nine wide so a pendulum swings clear inside it
-    PX.anim(x0 + 9, base - 46, 'pendulum', fall=26, color='d8b860', w=3)                       # (owner round 49f: "the pendulum actually swinging every second") hung from the top of the window
-
-
 def c_strip(c):
-    # the china cabinet with depth (owner round 14), 3px left of where it stood flat (clear of window L)
-    setback(c, lambda l: F.moved(l, _china, 36, 0), depth=3, top=27, x_range=(44, 68), rake=1.0)
-
-
-def _china(c):
-    # (240 px module: 26 px wide so it stays left of the L window box)
-    c.shadow(20, 100, 14, 2, 100)
-    c.box(9, 30, 32, 99, F.WOOD[0], F.WOOD[3])
-    c.rect(9, 27, 32, 30, F.WOOD[1])
-    c.box(11, 34, 29, 72, hexc('9fb3b0'), F.WOOD[2])
-    c.vline(20, 34, 72, F.WOOD[2])
-    for py in (44, 58):
-        c.hline(12, 28, py + 6, F.WOOD[2])
-        for px in range(15, 28, 7):
-            c.ellipse(px, py, 2, 3, PLATE)
-            c.put(px, py, hexc('7ea0b8'))
-    c.line(13, 36, 19, 52, hexc('d6e2e0'))
-    c.box(11, 76, 29, 96, F.WOOD[0], F.WOOD[2])
-    c.vline(20, 76, 96, F.WOOD[2])
-    c.put(18, 86, F.BRASS); c.put(22, 86, F.BRASS)
+    # the china cabinet with depth (owner round 14): the library's own, 23 px wide so that it stays left of the window box (design x 72)
+    from furn_living2 import china_cabinet
+    p = {'fin': 'walnut', 'open': 0.0, 'w': 23}
+    def _cab(k):
+        PX.opens('anchor_dining_cabinet_cupboard', *china_cabinet(k, 45, 99, p))
+    setback(c, _cab, depth=3, top=25, x_range=(44, 69), rake=1.0, plain_side=True)
 
 
 def c_furniture(c):
-    setback(c, lambda l: F.moved(l, lambda l2: grandfather_clock(l2, 104, 100), 34, 0), depth=3, rake=1.0)
+    import furn_embed as FE
+    FE.lay(c, 'clock_grandfather', 'mahogany', 140, 105, floor=False)
+    PX.opens('anchor_dining_grandfather_clock', 143, 58, 156, 92)
     def _c_table(c):
         # the long table, high-backed chairs behind it, a candelabra
         HIGH = {'wood': hexc('4a2c1c'), 'seat': hexc('5a3622'), 'fab': hexc('6a2a2e')}
@@ -290,86 +260,49 @@ def c_furniture(c):
             C3.draw_model(c, x, 100, C3.dining_chair('high'), yaw, HIGH, srad=10)
         pass                                                                                       # (the toppled chair is drawn after the group moves, at its true place)   # (base row 121, behind the walking line — owner round 45b) the third, knocked flying — CLEAR of the table's legs (owner round 34) AND of the sideboard's step-up spot (owner round 36i: the player walked over it)
         F.table_front(c, 126, 206, 92, 120, F.WOOD, depth=6)                                       # (80 px wide: it was 110 — the 240 px module)
-        c.rect(125, 92, 207, 98, F.WOOD[1])
-        c.hline(125, 207, 92, F.WOOD[3])
-        c.rect(140, 91, 198, 93, hexc('d6d0bf'))                                                 # a runner
-        c.line(195, 93, 199, 95, hexc('d6d0bf'))                                                 # dragged askew at one end
-        cx = 166                                                                                  # the candelabra
-        c.rect(cx - 3, 88, cx + 3, 90, SILVER)
-        c.vline(cx, 76, 88, SILVER)
-        c.hline(cx - 10, cx + 10, 80, SILVER)
-        for dx in (-10, 0, 10):
-            c.vline(cx + dx, 76, 80, SILVER)
-        F.candle(c, cx - 10, 75, 5)                                                               # burnt down unevenly,
-        F.candle(c, cx, 75, 2)                                                                    # one guttered to a stub
-        c.put(cx + 10, 75, hexc('d8cfb4')); c.put(cx + 11, 76, hexc('d8cfb4'))                   # the third knocked out —
-        c.rect(176, 89, 181, 90, hexc('e3dcc6')); c.put(182, 89, hexc('3a2a1a'))                 # — lying on the runner
-        c.hline(176, 181, 90, hexc('c8bfa6'))
+        # a linen runner down the middle, dragged askew at one end
+        linen = hexc('d6d0bf')
+        for (y, a, b_) in ((93, 138, 197), (94, 137, 199), (95, 136, 201), (96, 136, 203)):
+            c.hline(a, b_, y, shade(linen, 1.04 if y < 95 else 0.96))
+        c.hline(136, 203, 97, shade(linen, 0.72))
+        for x in range(137, 203, 3):
+            c.put(x, 96, shade(linen, 0.84))
+        silver = hexc('b8bec2')
         # a DINNER LEFT MID-MEAL (owner round 20: "a broken cup and a puddle… says way more than four
         # generic cups in a row"): one plate still served, one shoved back, a chair's place bare, a wine
-        # glass knocked over — the wine runs to the edge and still drips to the floor
-        def plate(px, py, food=False):
-            c.ellipse(px, py, 6, 1.4, PLATE_DK); c.ellipse(px, py - 0.3, 5, 1, PLATE)
-            c.ellipse(px, py - 0.3, 3, 0.6, shade(PLATE, 0.9))
-            if food:
-                c.ellipse(px - 1, py - 1, 2.2, 0.9, hexc('7a4a2a')); c.put(px + 2, py - 1, hexc('5e8240'))
-                c.put(px + 1, py - 1, hexc('5e8240')); c.put(px - 2, py - 2, hexc('9a6a3a'))
-        plate(141, 95, food=True)
-        c.line(134, 96, 136, 93, SILVER); c.line(147, 97, 150, 95, SILVER)                       # its knife + fork, put down
-        plate(163, 93)                                                                            # shoved back, empty
-        c.line(157, 97, 161, 97, SILVER)
-        c.ellipse(186, 94, 3, 0.8, BLOOD)                                                         # someone bled here
-        c.put(189, 95, BLOOD)
-        wine, wine_lt = hexc('6a1620'), hexc('9a2e36')
-        c.ellipse(199, 96, 5, 1.2, wine); c.ellipse(196, 97, 3, 1, wine)                          # the spill, to the edge
-        c.rect(193, 97, 196, 98, wine); c.put(197, 95, wine_lt); c.put(201, 96, wine_lt)
-        c.vline(194, 99, 101, wine); c.vline(195, 99, 100, shade(wine, 0.8))                     # down the apron
-        c.line(200, 95, 205, 94, hexc('d8e2e4')); c.put(205, 93, hexc('eef4f4'))                  # the glass on its side
-        c.vline(206, 92, 95, hexc('b8c8cc')); c.put(199, 95, hexc('c8d4d6'))                      # its foot, its rim
-        PX.anim(194, 101, 'drip', fall=15, color='7a1c26')
-        c.ellipse(194, 117, 3, 0.8, wine); c.put(193, 117, wine_lt)                               # the drip's pool below
-    F.moved(c, _c_table, 37, 0)                                                               # the table stands 37 px right of where it was drawn (right of the clock's spot)
-    HIGH = {'wood': hexc('4a2c1c'), 'seat': hexc('5a3622'), 'fab': hexc('6a2a2e')}
-    C3.draw_model(c, 215, 121, C3.fall(C3.dining_chair('high'), 'side', -8.0), -30, HIGH, shadow='footprint')   # the third chair, knocked over (base row 121, behind the walking line — owner round 45b)
+        # glass knocked over - the wine runs to the edge and still drips to the floor
+        gold = hexc('c9a24a')
+        PR.plate_down(c, 135, 95, 5.5, band=gold, food=True, cutlery='laid')
+        PR.plate_down(c, 183, 94, 5.5, band=gold, cutlery='done')                                 # shoved back, empty
+        # (the candelabra itself: after the table has moved to its place, below - it falls over when it is searched)
+        c.hline(169, 174, 96, hexc('efe6cc')); c.hline(169, 174, 97, hexc('b0a68a')); c.put(175, 96, hexc('3a2a1a'))      # - lying on the runner
+        PR.spill(c, 175, 98, 2.4, 0.8, BLOOD)                                                     # someone bled here
+        wine = hexc('7a1f2c')
+        PR.spill(c, 194, 97, 5.0, 1.2, wine)                                                      # the spill, to the edge
+        PR.glass_lying(c, 193, 96, wine=wine)
+        c.vline(191, 98, 103, wine); c.vline(192, 98, 100, shade(wine, 0.7))                      # down the apron
+        PX.anim(191, 104, 'drip', fall=14, color='7a1f2c')
+        PR.spill(c, 191, 119, 4.0, 1.2, wine)                                                     # the drip's pool below
     # a sideboard with the TEA SET — someone was pouring when it happened (round 20: it stood in a
     # tidy row): the tray pushed askew, the teapot's lid off beside it, one cup still on its saucer,
     # the sugar bowl tipped, the other cup on its side in its own spill (added after the setback, on
     # the top face) and its twin smashed on the floor
     def _sb(c):
-        F.chest(c, 250, 290, 72, 100, F.WOOD, drawers=2)                                       # (40 px wide: it was 60 — the 240 px module)
-        F.silver(c, 'cup', 262, 71, hexc('e6ddc8'))
-        c.line(265, 71, 268, 70, SILVER)                                                      # a spoon on its saucer
-        F.silver(c, 'sugar', 272, 71, SILVER)
-        for (gx, gy) in ((267, 71), (268, 70), (266, 71), (264, 71), (276, 71)):               # sugar spilt round it
-            c.put(gx, gy, hexc('f2efe6'))
-        c.ellipse(282, 71, 8, 1.4, shade(SILVER, 0.7)); c.line(274, 70, 290, 69, SILVER)    # the tray, pushed askew
-        F.silver(c, 'teapot', 281, 70, SILVER)
-        c.hline(279, 283, 64, hexc('3a3a40')); c.put(281, 63, SILVER)                          # its lid off —
-        c.ellipse(288, 69, 2.2, 0.8, shade(SILVER, 1.1)); c.put(288, 68, shade(SILVER, 0.66))   # — lying on the tray
-    def _coffee(c):
-        cup, cup_dk, cup_lt = hexc('e6ddc8'), hexc('b0a690'), hexc('f6f0e2')
-        coffee, coffee_lt = hexc('3a2010'), hexc('7a5030')
-        c.ellipse(253, 77, 4, 1, coffee); c.rect(249, 77, 254, 77, coffee)                        # the spill, to the edge
-        c.put(252, 77, coffee_lt); c.put(256, 77, coffee)
-        c.hline(256, 259, 72, cup_lt); c.rect(255, 73, 260, 75, cup)                              # the cup, on its side:
-        c.hline(256, 259, 76, cup_dk); c.vline(261, 73, 75, cup_dk)                               # a round body,
-        c.vline(254, 73, 75, cup_dk); c.put(254, 74, coffee); c.put(255, 74, coffee)              # its mouth to the spill,
-        c.put(257, 71, cup_dk); c.put(258, 70, cup_dk); c.put(259, 71, cup_dk)                    # its handle up
-        c.vline(250, 78, 84, coffee); c.vline(251, 78, 81, shade(coffee, 1.3))                    # run down the front
-        PX.anim(250, 85, 'drip', fall=18, color='4a2c16')
-        c.ellipse(251, 104, 6, 1.3, coffee); c.ellipse(254, 105, 3, 0.8, coffee)                  # a puddle on the boards —
-        c.put(248, 104, coffee_lt); c.put(253, 104, coffee_lt)
-        shard, shard_dk = hexc('c8bea8'), hexc('7e7662')                                          # — its twin smashed in it
-        for (sx, sy, sw) in ((256, 104, 2), (259, 106, 1), (246, 106, 1)):
-            c.hline(sx, sx + sw, sy, shard); c.put(sx, sy + 1, shard_dk)
-        c.put(262, 104, shard_dk); c.put(263, 103, shard); c.put(263, 105, shard_dk)              # its snapped-off handle
-    setback(c, lambda l: F.moved(l, _sb, -18, 0), depth=4, top=72, x_range=(232, 273))
-    F.moved(c, _coffee, -18, 0)
+        fr = F.chest(c, 250, 290, 72, 100, F.WOOD, drawers=2)
+        PX.opens('anchor_right_upperdrawers', *fr[0])                                       # (40 px wide: it was 60 — the 240 px module)
+    tf = PX.TopFace(72, setback(c, lambda l: F.moved(l, _sb, -18, 0), depth=4, top=72, x_range=(232, 273), plain_side=True), rake=PX.TOP_RAKE)
+    _tea_things(c, tf)
+    PX.settled(c)
+    F.moved(c, _c_table, 37, 0)
+    PX.part(c, 'anchor_dining_candelabra', lambda l: PR.candelabra(l, 197, 96, hexc('b8bec2'), arm=7, candles=((6, False), (2, False), (0, False))))      # burnt down unevenly, one guttered to a stub, the third knocked out
+    #                                                               # the table stands 37 px right of where it was drawn (right of the clock's spot)
+    HIGH = {'wood': hexc('4a2c1c'), 'seat': hexc('5a3622'), 'fab': hexc('6a2a2e')}
+    C3.draw_model(c, 215, 121, C3.fall(C3.dining_chair('high'), 'side', -8.0), -30, HIGH, shadow='footprint')   # the third chair, knocked over (base row 121, behind the walking line — owner round 45b)
     F.flush_light(c, 207)                                                         # above the portraits
 
 C_ANCHORS = [('anchor_dining_china_cabinet', 55, 52, 'bp s'), ('anchor_dining_cabinet_cupboard', 53, 86, 'bp s'),
              ('anchor_dining_grandfather_clock', 147, 70, 'bp'), ('anchor_table_left', 179, 95, ''),
-             ('anchor_table_right', 232, 95, ''), ('anchor_dining_candelabra', 203, 84, ''),
+             ('anchor_table_right', 232, 95, ''), ('anchor_dining_candelabra', 197, 86, ''),
              ('anchor_right_upperdrawers', 260, 80, 'bp')]
 
 
@@ -378,8 +311,8 @@ C_ANCHORS = [('anchor_dining_china_cabinet', 55, 52, 'bp s'), ('anchor_dining_ca
 # ============================================================================================
 def d_wall(c):
     F.wall_plain(c, hexc('8a7a6a'), hexc('6a5a4a'), hexc('3e3026'), texture=hexc('7e6e5e'))
-    for (sx, sy, rx, ry) in ((30, 20, 24, 14), (240, 12, 34, 8)):
-        c.ellipse(sx, sy, rx, ry, hexc('5a4a3a', 70))
+    F.ceiling_damp(c, 32, 78, 15, hexc('5a4a3a'), seed=47, runs=2)
+    F.ceiling_damp(c, 212, 262, 9, hexc('5a4a3a'), seed=48)
 
 
 def _board(c, x0, y0, x1, y1, th=4):
@@ -420,10 +353,7 @@ def d_decor(c):
     _board(c, 142, 32, 188, 36, 4)
     _board(c, 140, 44, 190, 48, 4)
     with PX.wall_mark(c):                  # a mark on the wall: it can run down behind the sideboard
-        for i in range(4):                                                                    # a bloody handprint (240 px module: right of the hole, over the table)
-            c.line(198 + i * 2, 58, 197 + i * 2, 50 - i, BLOOD)
-        c.ellipse(201, 60, 4, 3, BLOOD)
-        c.line(201, 63, 202, 80, BLOOD)
+        PR.hand_print(c, 196, 46, BLOOD, dark=BLOOD_DK, drag=14, seed=5)                      # a bloody hand, dragged down the wall (240 px module: right of the hole, over the table)
 
 
 @persp
@@ -432,34 +362,11 @@ def d_floor(c):
 
 
 def d_strip(c):
-    F.moved(c, _d_chairs, 36, 0)                      # (240 px module: the balcony strip is design x 44..136)
-    F.moved(c, _d_handbag, 36, -21)
-
-
-def _d_chairs(c):
-    # a heap of broken chairs piled against the wall (bits to barricade with, pulled over in a panic)
-    c.shadow(30, 100, 22, 2, 100)
-    for (a, b) in (((10, 99), (40, 72)), ((16, 99), (46, 80)), ((8, 84), (44, 90)), ((24, 70), (30, 99))):
-        c.line(a[0], a[1], b[0], b[1], F.WOOD[0])
-        c.line(a[0] + 1, a[1], b[0] + 1, b[1], F.WOOD[2])
-    c.rect(14, 86, 34, 88, F.WOOD[1])                                                         # a seat
-    c.rect(26, 74, 44, 76, F.WOOD[1])
-    c.line(30, 70, 30, 62, F.WOOD[0]); c.line(34, 72, 34, 64, F.WOOD[0])                       # (the legs stand up left of the L window box's x 72)
-
-
-def _d_handbag(c):
-        # a handbag dropped by whoever dragged the chairs over, its things spilled beside the broken chairs
-        c.shadow(72, 120, 10, 2, 110)
-        leather, leather_dk = hexc('7a4a32'), hexc('4a2c1e')
-        c.rect(64, 108, 82, 120, leather)
-        c.hline(64, 82, 108, shade(leather, 1.25)); c.vline(64, 108, 120, shade(leather, 1.12)); c.vline(82, 108, 120, leather_dk)
-        c.hline(64, 82, 120, leather_dk)
-        c.rect(71, 109, 75, 111, hexc('c9a24a'))                                   # the clasp
-        for (a, b) in (((66, 108), (67, 102)), ((67, 102), (72, 99)), ((72, 99), (77, 99)), ((77, 99), (79, 102)), ((79, 102), (80, 108))):
-            c.line(a[0], a[1], b[0], b[1], leather_dk)                            # the strap
-        c.rect(84, 117, 88, 119, hexc('b0453a'))                                   # a lipstick, rolled out
-        c.rect(88, 118, 91, 119, hexc('c9c7bd'))
-        c.rect(92, 115, 96, 120, hexc('2a2a30')); c.hline(92, 96, 115, hexc('5a5a64'))   # a phone, face down
+    # a heap of broken chairs piled against the wall (bits to barricade with, pulled over in a panic), and a handbag dropped by whoever dragged them over, its things spilled beside it
+    # (240 px module: the balcony strip is design x 44..136)
+    PR.broken_chairs(c, 71, 100, F.WOOD[0], F.WOOD[1])
+    PR.handbag(c, 100, 99)
+    PR.spilled(c, 121, 100)
 
 
 def d_furniture(c):
@@ -469,7 +376,7 @@ def d_furniture(c):
     def _d_table(c):
         x0, x1, top, base = 118, 214, 80, 121
         wood_top = shade(F.WOOD[0], 1.15)
-        F.chair_back(c, 152, 60, 80, F.WOOD, width=16)                                            # a chair wedged behind it
+        PR.chair_beyond(c, 160, 100, F.WOOD[0], F.WOOD[1], 'ladder', yaw=168)                     # a chair wedged behind it
         c.shadow((x0 + x1) // 2, base + 1, (x1 - x0) // 2 - 4, 3, 120)
         for lx in (x0 + 6, x1 - 10):                                                              # the legs, running back
             ax, ay = lx, top
@@ -488,14 +395,13 @@ def d_furniture(c):
         for (x, y) in ((140, 94), (176, 100), (196, 90)):                                        # gouges, something clawed at it
             c.line(x, y, x + 6, y + 8, hexc('2a1a10'))
             c.line(x + 3, y, x + 9, y + 8, hexc('2a1a10'))
-        c.ellipse(160, 104, 5, 3, BLOOD_DK)
-        c.line(158, 106, 157, 118, BLOOD)
+        K.ell(c, 160.5, 103.5, 5.2, 3.0, BLOOD_DK); K.ell(c, 163.5, 101.5, 2.4, 1.6, BLOOD_DK)      # blood against it, run down
+        for (x, n) in ((157, 13), (160, 7), (163, 4)):
+            c.vline(x, 106, 106 + n, BLOOD); c.put(x, 107 + n, BLOOD_DK)
     F.moved(c, _d_table, 20, 0)                                                              # (240 px module: the table stands 20 px right of where it was, clear of the balcony strip)
     # a MATTRESS dragged off a bed and propped against the wall (the planks that leaned beside it went with the 80 px): its top against the wall, its foot out on the floor
     _leaning_mattress(c, 243, 260, 30, 100)
-    c.shadow(236, 120, 8, 1, 110)                                             # the hammer, dropped at the table's foot
-    c.rect(226, 116, 244, 118, F.WOOD[1])
-    c.rect(240, 112, 246, 118, hexc('5a5a52'))
+    PR.hammer(c, 235, 122)                                                      # the hammer, dropped at the table's foot
 
 
 def _leaning_mattress(c, wx0, wx1, wtop, wbot, lean=6, thick=4):
@@ -527,8 +433,7 @@ def _leaning_mattress(c, wx0, wx1, wtop, wbot, lean=6, thick=4):
             y = ftl[1] + rows * v
             c.put(int(round(x)), int(round(y)), shade(tick, 0.6))
     sx, sy = (ftl[0] + ftr[0]) // 2 + 2, ftl[1] + 36                            # a dried stain, tide-marked
-    c.ellipse(sx, sy, 6, 9, hexc('b8a67a', 150))
-    c.ellipse(sx + 1, sy + 1, 4, 6, hexc('c8b88e', 120))
+    F.floor_stain(c, sx, sy, 6.0, 9.0, hexc('a08a58'), seed=3)
     c.line(ftl[0], ftl[1], fbl[0], fbl[1], shade(side, 0.7))                   # outline
     c.line(ftr[0], ftr[1], fbr[0], fbr[1], shade(tick, 0.62))
     c.line(fbl[0], fbl[1], fbr[0], fbr[1], shade(tick, 0.55))
@@ -537,7 +442,7 @@ def _leaning_mattress(c, wx0, wx1, wtop, wbot, lean=6, thick=4):
 
 D_ANCHORS = [('anchor_dining_broken_chairs', 64, 86, 'bp s'), ('anchor_dining_handbag', 109, 91, 'bp s'),
              ('anchor_dining_behind_table', 188, 90, ''), ('anchor_table_right', 224, 110, ''),
-             ('anchor_dining_mattress', 254, 64, 'bp'), ('anchor_dining_hammer', 236, 116, '')]
+             ('anchor_dining_mattress', 254, 64, 'bp'), ('anchor_dining_hammer', 243, 118, '')]
 
 
 # ============================================================================================
@@ -550,23 +455,12 @@ def e_wall(c):
     F.wall_plain(c, hexc('d9c9a0'), hexc('a8986e'), hexc('6a5438'), rail=hexc('8a6443'), rail_y=64)
     F.wall_motif(c, hexc('c9b98e'), hexc('b0a078'), y1=60)
     c.rect(0, 66, 319, 93, hexc('b9a880'))
-    for i in range(5):
-        c.ellipse(24 + i * 6, 18 + (i % 2) * 3, 8, 5, hexc('8a7a50', 60))
+    F.ceiling_damp(c, 34, 72, 12, hexc('8a7a50'), seed=49)
 
 
 def e_decor(c):
     # bunting strung across the wall, a hand-painted banner, a few balloons gone soft
-    for (x0, x1, sag) in ((142, 258, 8),):                                        # (240 px module: right of the balcony strip, left of the edge)
-        prev = None
-        for x in range(x0, x1 + 1):
-            t = (x - x0) / float(x1 - x0)
-            y = 20 + int(4 * sag * t * (1 - t))
-            if prev:
-                c.line(prev[0], prev[1], x, y, hexc('6a5438'))
-            prev = (x, y)
-            if (x - x0) % 10 == 0 and x0 < x < x1:
-                col = PARTY[((x - x0) // 10) % len(PARTY)]
-                c.poly([(x - 3, y + 1), (x + 3, y + 1), (x, y + 7)], col)
+    PR.bunting(c, 142, 258, 18, 8, PARTY)                                         # (240 px module: right of the balcony strip, left of the edge)
     import wallart as WA                                                         # the banner: a sheet of paper (grain, a soft light-to-shade gradient, a curling corner) taped at both ends, hand-painted
     WA.sheet(c, 140, 34, 218, 44, hexc('efe8d8'), seed=3, fold=None, curl='br', grain=0.05)
     WA.tape(c, 140, 33, 6, 3, 0); WA.tape(c, 213, 33, 6, 3, 0)
@@ -628,22 +522,19 @@ def _e_balloons(c):
     # balloons TIED to the chair backs (round 17: their strings ended in mid-air; round 23: drawn in FRONT of the chairs,
     # the string knotted round the top rail instead of vanishing behind it). The LEFT one is part of the room; the cluster
     # over the right-hand chair is a front-layer piece (e_front) so it can drift across the window beside it.
-    for (x, y, col, top) in ((136, 53, PARTY[1], 70),):
+    for (x, y, col, top) in ((136, 55, PARTY[1], 70),):
         _balloon(c, x, y, col, top)
 
 
 def _balloon(c, x, y, col, top, tie=None):
-    c.ellipse(x, y, 5, 6, col)
-    c.ellipse(x - 2, y - 2, 1, 2, shade(col, 1.3))
-    c.put(x, y + 6, shade(col, 0.7))                                          # the knot
+    PR.balloon(c, x, y, col, (tie if tie is not None else x, top), seed=x)
     tx = tie if tie is not None else x
-    c.line(x, y + 7, (x + tx) // 2 + 1, y + 11, hexc('9a927e')); c.line((x + tx) // 2 + 1, y + 11, tx, top, hexc('9a927e'))
-    c.put(tx - 1, top, hexc('9a927e')); c.put(tx + 1, top, hexc('9a927e'))     # tied round the rail
+    c.put(tx - 1, top, hexc('b4aa92')); c.put(tx + 1, top, hexc('8a8270'))                      # tied round the rail
 
 
 def e_front(c):
     # a bunch of balloons rising off the right-hand chair — the last one drifts out over the window on that side
-    for (x, y, col) in ((201 + PARTY_DX, 54, PARTY[0]), (211 + PARTY_DX, 47, PARTY[2]), (218 + PARTY_DX, 38, PARTY[3])):
+    for (x, y, col) in ((201 + PARTY_DX, 57, PARTY[0]), (210 + PARTY_DX, 50, PARTY[2]), (218 + PARTY_DX, 42, PARTY[3])):
         _balloon(c, x, y, col, 70, tie=201 + PARTY_DX)
 
 
@@ -664,7 +555,8 @@ def _party(c):
         px, py = P3.scr(xw, top + 4.5, T_D1 + 1.2)
         c.put(px, py, PARTY[(xw // 8) % len(PARTY)])
     # plates + the hats left on them
-    for (xw, dd, col, dk) in ((137, 13.5, PARTY[0], shade(PARTY[0], 0.7)), (150, 17.0, PARTY[1], shade(PARTY[1], 0.7)),
+    P3.disc(c, 137, top, 13.5, 6.0, hexc('efe8d8'), edge=hexc('c3beb0'))                       # (its hat: _first_hat, which falls over when the table is searched)
+    for (xw, dd, col, dk) in ((150, 17.0, PARTY[1], shade(PARTY[1], 0.7)),
                               (187, 12.5, PARTY[3], shade(PARTY[3], 0.7)), (199, 16.5, PARTY[4], shade(PARTY[4], 0.7))):
         P3.disc(c, xw, top, dd, 6.0, hexc('efe8d8'), edge=hexc('c3beb0'))
         P3.cone(c, xw, top, 10.0, dd, 3.6, col, dk, stripe=hexc('efe8d8'), pom=PARTY[2])
@@ -696,25 +588,54 @@ def _party(c):
     C3.draw_model(c, 175, 121, C3.fall(mdl, 'side', 8.0), 40, PINEP, shadow='footprint')
 
 
+def _tea_things(c, tf):
+    """What was going on when they left the table (round 59: drawn ON the sideboard's top with the shared things: as flat marks they were one heap of cream and grey, and the tray's silver lay
+    along the front edge): the silver tray pushed askew with its teapot, the sugar tipped over on it, a cup on its side and the coffee gone over the edge."""
+    silver, china = SILVER, hexc('e6ddc8')
+    coffee, coffee_lt = hexc('3a2010'), hexc('7a5030')
+    y = tf.row(0.45)
+    x = tf.x_at(262, y)
+    PR.tray(c, x, y, 10.0, 2.6, silver)
+    PR.teapot(c, x - 6, y + 1, silver)
+    y = tf.row(0.30)
+    PR.sugar_tipped(c, tf.x_at(247, y), y, silver)
+    y = tf.row(0.25)
+    front = tf.rows()[-1]
+    x = tf.x_at(236, y)
+    for (yy, a, b) in ((y, x - 3, x + 2), (y + 1, x - 5, x + 4), (front, x - 4, x - 1)):       # the spill, from its mouth to the edge
+        if yy <= front:
+            c.hline(a, b, yy, coffee)
+    c.put(x - 2, y, coffee_lt); c.put(x - 3, min(front, y + 1), coffee_lt)
+    PR.cup_lying(c, x + 1, y, china, coffee)
+    c.vline(x - 3, front + 1, front + 11, coffee); c.vline(x - 2, front + 1, front + 7, hexc('5a3418'))      # run down the front
+    PX.anim(x - 3, front + 12, 'drip', fall=104 - (front + 12), color='4a2c16')
+    K.ell(c, x - 2, 104.5, 6.5, 1.6, coffee); c.put(x - 5, 104, coffee_lt); c.put(x, 104, coffee_lt)               # a puddle on the boards,
+    shard, shard_dk = hexc('c8bea8'), hexc('7e7662')                                           # the cup's twin smashed in it
+    for (sx, sy, sw) in ((x + 3, 104, 2), (x + 6, 106, 1), (x - 7, 106, 1)):
+        c.hline(sx, sx + sw, sy, shard); c.put(sx, sy + 1, shard_dk)
+    c.put(x + 9, 104, shard_dk); c.put(x + 10, 103, shard); c.put(x + 10, 105, shard_dk)       # its snapped-off handle
+
+
+def _first_hat(c):
+    P3.cone(c, 137, T_TOP, 10.0, 13.5, 3.6, PARTY[0], shade(PARTY[0], 0.7), stripe=hexc('efe8d8'), pom=PARTY[2])
+
+
 def e_furniture(c):
     F.moved(c, _party, PARTY_DX, 0)
+    PX.part(c, 'anchor_table_left', lambda l: F.moved(l, _first_hat, PARTY_DX, 0))
     # a sideboard with a cassette player (240 px module: a narrower chest against the right wall, the boombox on it)
     def _sb(c):
-        F.chest(c, 244, 274, 72, 100, F.PINE, drawers=2, open_row=0)
-        # a boombox for the party (round 19: it read as a dark box): two speaker cones, the
-        # cassette deck between them, a carry handle, an aerial
-        c.ellipse(248, 70, 3.5, 1.4, hexc('c0453a')); c.ellipse(248, 69, 2.6, 0.9, hexc('e8b83a'))   # a bowl of crisps
-        c.put(247, 68, hexc('f0cf6a')); c.put(249, 68, hexc('f0cf6a'))
-        c.box(252, 62, 272, 71, hexc('3a3a3d'), hexc('1c1c1e'))
-        c.hline(253, 271, 63, hexc('5a5a60'))
-        for sx in (256, 268):
-            c.ellipse(sx, 67, 3.5, 3.5, hexc('1c1c1e')); c.ellipse(sx, 67, 2.5, 2.5, hexc('6a6e72'))
-            c.ellipse(sx - 0.5, 66.5, 1, 1, hexc('9aa3a8'))
-        c.rect(259, 65, 265, 69, hexc('9aa3a8')); c.rect(260, 66, 264, 68, hexc('2a2a2e'))     # the cassette deck
-        c.put(261, 67, hexc('d9c24a')); c.put(263, 67, hexc('d9c24a'))
-        c.line(254, 62, 256, 58, hexc('7a8083')); c.hline(256, 268, 58, hexc('7a8083')); c.line(268, 58, 270, 62, hexc('7a8083'))
-        c.line(271, 62, 274, 51, hexc('9aa3a8'))                                               # the aerial
-    setback(c, _sb, depth=4, top=72, x_range=(243, 275))
+        fr = F.chest(c, 244, 274, 72, 100, F.PINE, drawers=2, open_row=0)
+        PX.opens('anchor_right_upperdrawers', *fr[0])
+    tf = PX.TopFace(72, setback(c, _sb, depth=4, top=72, x_range=(243, 275), plain_side=True), rake=PX.TOP_RAKE)
+    y = tf.row(0.45)
+    PR.boombox(c, tf.x_at(273, y) - 21, y)                                                     # the party's boombox (the library's own)
+    y = tf.row(0.2)
+    x = tf.x_at(247, y)
+    K.contact_shadow(c, x, y + 0.5, 4, 1.0, 90)
+    K.frustum(c, x, y - 3, y - 1, 3.8, 2.4, hexc('c0453a'), ry_t=1.2, ry_b=0.9, inner=hexc('7a2a22'))      # a bowl of crisps, heaped
+    for (dx, dy, col) in ((-2, -4, 'e8b83a'), (-1, -5, 'f0cf6a'), (0, -4, 'd89a2a'), (1, -5, 'e8b83a'), (2, -4, 'f0cf6a'), (0, -6, 'e8b83a')):
+        c.put(int(x) + dx, y + dy, hexc(col))
     F.flush_light(c, 160)
 
 E_ANCHORS = [('anchor_dining_presents', 66 + STRIP_DX, 77, 's'), ('anchor_dining_torn_box', 82 + STRIP_DX, 114, 's'),

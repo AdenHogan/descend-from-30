@@ -85,7 +85,7 @@ RECIPES.update({
         tops=0.9, decor=[5, 7], clutter=[2, 4], rug=0.0, ceiling=1.0, min_front=2,
         fallback=[dict(id='unit_sink', variant='yellow', x=63, y=106), dict(id='fridge_tall', variant='mint', x=101, y=106), dict(id='unit_cooker', variant='white_kettle', x=134, y=106), dict(id='table_kitchen', variant='dinette', x=182, y=120), dict(id='light_dome_orange', variant='orange', x=183, y=0)],
         fallback_left=[dict(id='unit_sink', variant='yellow', x=76, y=106), dict(id='unit_base', variant='yellow_drawers', x=114, y=106), dict(id='unit_cooker', variant='white_bare', x=177, y=106), dict(id='fridge_tall', variant='mint', x=144, y=106), dict(id='table_kitchen', variant='dinette', x=209, y=118), dict(id='light_dome_orange', variant='orange', x=153, y=0)],
-        fallback_right=[dict(id='unit_sink', variant='yellow', x=208, y=106), dict(id='washer_unit', variant='yellow', x=178, y=106), dict(id='unit_cooker', variant='white_kettle', x=117, y=106), dict(id='fridge_tall', variant='mint', x=145, y=106), dict(id='table_kitchen', variant='dinette', x=44, y=117), dict(id='light_dome_orange', variant='orange', x=205, y=0)]),
+        fallback_right=[dict(id='unit_sink', variant='yellow', x=208, y=106), dict(id='washer_unit', variant='yellow', x=178, y=106), dict(id='unit_cooker', variant='white_kettle', x=117, y=106), dict(id='fridge_tall', variant='mint', x=145, y=106), dict(id='table_kitchen', variant='dinette', x=45, y=117), dict(id='light_dome_orange', variant='orange', x=205, y=0)]),
     'kitchen/country': dict(
         legacy=2, weight=18, shell='kitchen_shell_c',
         centre=dict(tag='dining', x=[120, 250], anywhere=True),

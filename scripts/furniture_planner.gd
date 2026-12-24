@@ -359,7 +359,7 @@ static func _make(id: String, vid: String, x: int, y: int, host: int = -1) -> Di
 	var info := _sprite_for(rec, vid, float(x) + float(rec["w"]) * 0.5)
 	var rect := Rect2(x + int(info["l"]), y + int(info["t"]), int(info["r"]) - int(info["l"]) + 1, int(info["b"]) - int(info["t"]) + 1)
 	return {"id": id, "variant": vid, "plane": rec["plane"], "x": x, "y": y, "file": info["file"], "rx": int(info["rx"]), "ry": int(info["ry"]),
-		"open_file": info.get("open_file", ""), "rect": rect, "face": Vector2(x, x + int(rec["w"]) - 1), "w": int(rec["w"]), "host": host, "tags": rec["tags"],
+		"open_file": info.get("open_file", ""), "open_pad": info.get("open_pad", [0, 0, 0, 0]), "open_kind": String(info.get("open_kind", "")), "rect": rect, "face": Vector2(x, x + int(rec["w"]) - 1), "w": int(rec["w"]), "host": host, "tags": rec["tags"],
 		"sb": int(info.get("sb", -1)), "params": rec["variants"][vid].get("params", {})}
 
 
@@ -631,10 +631,12 @@ static func _result(st: Dictionary, room_type: String, style: String, rcp: Dicti
 				k += 1
 			used_names[nm] = true
 			anchors.append({"name": nm, "x": a["x"], "y": a["y"], "bp": a["bp"], "item": n})
-			if rec.get("opens", null) != null and String(rec["opens"].get("anchor", "")) == String(a["name"]) and String(it["open_file"]) != "":
+			if rec.get("opens", null) != null and String(rec["opens"].get("anchor", "")) == String(a["name"]) and String(it["open_file"]) != "" \
+					and not (String(rec["opens"]["kind"]) == "lid" and items.any(func(o2): return int(o2.get("host", -1)) == int(o[3]))):       # (a lid does not go up under the lamp that stands on it)
 				d["opens"] = nm
-				d["kind"] = String(rec["opens"].get("kind", "drawer"))
+				d["kind"] = String(it.get("open_kind", "")) if String(it.get("open_kind", "")) != "" else String(rec["opens"].get("kind", "drawer"))
 				d["frames"] = int(rec["opens"].get("frames", 3))
+				d["open_pad"] = it.get("open_pad", [0, 0, 0, 0])
 		for l in v.get("lights", []):
 			lights.append({"kind": String(l["kind"]), "x": int(it["x"]) + int(l["dx"]), "y": int(it["y"]) + int(l["dy"])})
 		for an in v.get("anims", []):

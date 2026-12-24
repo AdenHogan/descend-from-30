@@ -754,7 +754,7 @@ func allows_survivor_prey() -> bool:
 # it up at once, and it's never remembered lying down (a dormant riser isn't recorded, so it lies
 # there again on return; a risen one is remembered standing, like any other).
 # ---------------------------------------------------------------------------------------------
-const RISER_HEELS := 15.0         # lying, its heels are this far from where it will stand (its head end 73 the other way: 88 px of it, nest.py RISER_W); measured off the strip, breach_test
+const RISER_HEELS := 38.0         # lying, its toes are this far from where it will stand (its head end 74-78 the other way: up to 116 px of it, nest.py RISER_W); measured off the strip, breach_test
 const RISER_FEET := 49.0          # origin → feet (collision-bottom), measured (docs/Y_PLANES.md)
 const RISE_ANIM := "Rise"
 const RISE_FIRST := 3             # the strip's first frame of getting up: 0 is lying there, 1 and 2 a twitch

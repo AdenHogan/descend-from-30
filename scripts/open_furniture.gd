@@ -5,7 +5,8 @@ extends Sprite2D
 ## to begin the scavenge of the node, not after… every node, if it makes logical sense, should have an animation: search a table and a glass falls
 ## over, search the oven and the oven door opens, search a computer and the screen turns off").
 ## tools/art/openables.py bakes, per module art + anchor, a small frame sheet of the thing happening in true perspective
-## (assets/rooms/open/<art>__<anchor>[_r2|_r3].png + open_meta.json: a `kind` — drawer / door_h / door_drop / lid / topple / screen_off — and the frames);
+## (assets/rooms/open/<art>__<anchor>[_r2|_r3].png + open_meta.json: a `kind` — drawer / door_h / door_drop / lid / topple / shift / screen_off / arm (a record player's:
+## the needle's own sound, node_reaction.gd SPECIAL, is all we hear) — and the frames);
 ## this node lies it over the module's art, just above the baked picture and below the scavenge orbs.
 ## It PLAYS the moment the search BEGINS (Interactable.on_search_begin → `play`, which also notes WorldState.opened_anchors and makes the sound of
 ## its kind); a search walked away from leaves it open. An anchor already opened or searched (a re-entry, a load) simply shows the rest state.
@@ -22,6 +23,7 @@ var apartment_id := ""
 var anchor_name := ""
 var frames_total := 1
 var kind := "drawer"
+var closed: Sprite2D = null              # a laid-out piece's own sprite (room_furniture.gd): this one, open, is drawn in its place - a lid that is up is not on the box as well
 var _tween: Tween = null
 
 
@@ -87,11 +89,17 @@ func is_open() -> bool:
 	return visible
 
 
+func _show(on: bool) -> void:
+	visible = on
+	if closed != null and is_instance_valid(closed):
+		closed.visible = not on
+
+
 ## Show the rest state (open if pressed on or searched, hidden if not) with no animation.
 func refresh() -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
-	visible = WorldState.is_anchor_opened(apartment_id, anchor_name)
+	_show(WorldState.is_anchor_opened(apartment_id, anchor_name))
 	frame = frames_total - 1
 	if visible:
 		_stop_live_screens()
@@ -101,7 +109,7 @@ func refresh() -> void:
 func play() -> void:
 	if visible:
 		return
-	visible = true
+	_show(true)
 	frame = 0
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
@@ -111,7 +119,11 @@ func play() -> void:
 		_tween.tween_callback(func(): frame = i)
 	if kind == "screen_off":
 		_tween.tween_callback(_stop_live_screens)
-	NodeReaction.play_kind_sound(get_parent() if get_parent() != null else self, kind, _centre())
+	var holder: Node = get_parent() if get_parent() != null else self
+	if kind == "shift":                                         # shoved, swung, turned in its ice: what it is made of is what we hear
+		NodeReaction.play_material_sound(holder, NodeReaction.material_for(anchor_name), _centre())
+	else:
+		NodeReaction.play_kind_sound(holder, kind, _centre())
 
 
 ## A search is finished: make sure it is open (it normally has been since the press). Kept as the old entry point (group call / tools).

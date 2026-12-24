@@ -6,6 +6,7 @@ Run:  python3 tools/art/build_all.py
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -16,8 +17,10 @@ TYPES = ['living_room', 'bedroom', 'kitchen', 'bathroom', 'study', 'dining_room'
 
 
 def main():
-    for s in SCRIPTS:
-        r = subprocess.run([sys.executable, os.path.join(HERE, s)], capture_output=True, text=True)
+    # each script draws its own rooms and writes only their files, so they run side by side; what they say is printed in the order of the list
+    with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        runs = list(pool.map(lambda s: (s, subprocess.run([sys.executable, os.path.join(HERE, s)], capture_output=True, text=True)), SCRIPTS))
+    for (s, r) in runs:
         print(r.stdout.strip())
         if r.returncode != 0:
             print(r.stderr.strip())

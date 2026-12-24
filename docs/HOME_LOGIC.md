@@ -182,7 +182,7 @@ A piece tagged `small` is never kept on the floor. A thing on a SURFACE is at mo
 | `rag_doll` | toy | 20 | sleeping | bedroom, living_room |
 | `rocking_horse` | toy | 30 | sleeping | bedroom, living_room |
 | `shoes_pair` | footwear | 7 | sleeping | bedroom, living_room |
-| `slippers` | footwear | 5 | sleeping | bathroom, bedroom |
+| `slippers` | footwear | 7 | sleeping | bathroom, bedroom |
 | `stool_dressing` | seat | 22 | — | bedroom |
 | `stool_piano` | seat | 22 | — | bedroom, dining_room, living_room, study |
 | `stool_radio` | stand | 38 | — | bathroom |

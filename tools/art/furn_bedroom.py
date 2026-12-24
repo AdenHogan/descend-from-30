@@ -13,18 +13,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import furn as F
-import furnlib as FL
-from furnlib import piece, box3, knob, foot_shadow
-from pixlib import hexc, shade, mix
+from furnlib import piece
+from pixlib import hexc
 
-OUT = hexc('2a1c17')
-BRASS = hexc('b09456')
 
 # --- palettes shared by the adult room's pieces (from bedroom.py) --------------------------------------------------------------
-WOOD = hexc('5d3f2c')
-WOOD_DK = hexc('46301f')
-WOOD_LT = hexc('71503a')
-WOOD_OUT = hexc('2b1c13')
 
 
 def _legacy(c, fn, dx, dy=0):
@@ -42,16 +35,11 @@ CLOTH = [hexc('8a4a42'), hexc('4e5d70'), hexc('c1b69c'), hexc('5f6b4e'), hexc('7
 # --- the ceiling ----------------------------------------------------------------------------------------------------------------------------------
 # --- the rug --------------------------------------------------------------------------------------------------------------------------------------
 # ================================================================================================================================ ADULT, more pieces
-WOOD_PALS = {'dark': (WOOD, WOOD_LT, WOOD_DK, WOOD_OUT), 'light': (hexc('8a6a4a'), hexc('a2805a'), hexc('6c5038'), hexc('3a281a')),
-             'oak': (hexc('7a5a3a'), hexc('8e6a46'), hexc('5e4430'), hexc('2e2014'))}
 
 
-LAMP_PENDANTS = ('cream', 'rose', 'green', 'mustard')
 
 
 # --- a chair to sit in ---------------------------------------------------------------------------------------------------------------------------------
-FABRICS = {'mustard': (hexc('b08a3a'), hexc('8a6a28'), hexc('c9a24e')), 'green': (hexc('5a7a55'), hexc('42603f'), hexc('6f8f68')),
-           'rose': (hexc('a85a62'), hexc('86444c'), hexc('bf7078')), 'grey': (hexc('7a7f88'), hexc('5e636c'), hexc('90959e'))}
 
 
 # --- small things ---------------------------------------------------------------------------------------------------------------------------------

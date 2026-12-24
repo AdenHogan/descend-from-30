@@ -11,11 +11,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import furn as F
-import furnlib as FL
-import propkit as K
 from furnlib import piece
+import pixlib
 from pixlib import hexc, shade, mix
-from furn_wardrobes import _raised, _grain, _pull, _feet, _mirror_glass, _escutcheon, BRASS, BRASS_LT, BRASS_DK
+from furn_wardrobes import _raised, _grain, _feet, _mirror_glass, BRASS, BRASS_LT, BRASS_DK
 
 WOOD = hexc('5d3f2c')
 WOOD_DK = hexc('46301f')
@@ -49,7 +48,9 @@ def _book(c, x, yb, w, h, col, rng):
     if w >= 3:
         c.hline(x + 1, x + w - 1, top + 2, hexc('c9a84a') if rng.random() < 0.6 else shade(col, 1.45))      # a gilt band
         c.hline(x + 1, x + w - 1, yb - 2, hexc('c9a84a') if rng.random() < 0.5 else shade(col, 0.6))
-        c.put(x + w // 2, top + 5 + rng.randint(0, 2), hexc('e8e0c8'))                                       # the title
+        ty = top + 5 + rng.randint(0, 2)
+        if ty <= yb - 3:                                                                                     # the title (a short book has no room for one: it was put on the shelf under it)
+            c.put(x + w // 2, ty, hexc('e8e0c8'))
     c.put(x, yb, shade(col, 0.55))
 
 
@@ -140,19 +141,14 @@ def chest_drawers(c, ox, oy, p):
     c.rect(x0 + 1, top + 4, x1 - 1, base - 5, shade(W_, 0.88))
     c.vline(x0 + 1, top + 4, base - 5, shade(WL, 0.95))
     c.vline(x1 - 1, top + 4, base - 5, shade(WD, 1.0))
-    t = p['open']
-    dy = int(round(6 * t))
     heights = [(top + 6, top + 13), (top + 15, top + 23), (top + 25, top + 33)]
     for i, (ya, yb) in enumerate(heights):
-        off = dy if i == 0 else 0
-        if i == 0 and dy:
-            c.rect(x0 + 3, ya - 1, x1 - 3, ya + dy, hexc('1c1410'))                                  # the dark gap the drawer came out of
-            c.rect(x0 + 4, ya + 1, x1 - 4, ya + 2, hexc('c8b8a0'))                                   # a folded shirt on top of what's inside
-            c.hline(x0 + 4, x1 - 4, ya + 1, hexc('e8dcc4'))
-        c.rect(x0 + 2, ya + off, x1 - 2, yb + off, WO)
-        _raised(c, x0 + 3, ya + 1 + off, x1 - 3, yb - 1 + off, W_, WL, WD, WO)
-        _hgrain(c, x0 + 5, ya + 2 + off, x1 - 5, yb - 2 + off, shade(W_, 0.93), shade(WL, 1.0), 6 + i * 3)
-        my = (ya + yb) // 2 + off
+        if i == 0:
+            pixlib.front(x0 + 2, ya, x1 - 2, yb, kind='drawer', depth=9, holds='clothes')                                                       # (the top one opens: tools/art/openables.py)
+        c.rect(x0 + 2, ya, x1 - 2, yb, WO)
+        _raised(c, x0 + 3, ya + 1, x1 - 3, yb - 1, W_, WL, WD, WO)
+        _hgrain(c, x0 + 5, ya + 2, x1 - 5, yb - 2, shade(W_, 0.93), shade(WL, 1.0), 6 + i * 3)
+        my = (ya + yb) // 2
         for bx in (x0 + 10, x1 - 14):                                                                  # a bail pull: two posts and a bar
             c.rect(bx, my - 1, bx + 4, my, BRASS)
             c.hline(bx, bx + 4, my - 1, BRASS_LT)
@@ -165,11 +161,25 @@ def chest_drawers(c, ox, oy, p):
 
 
 # ================================================================================================================================ the dressing table
+def _lace_post(c, ox, oy, p, shift):
+    """The lace mat lies IN the plane of the top (drawn with the body it was a pale strip along the front edge)."""
+    import pixlib
+    W_, WL = p['pal'][0], p['pal'][1]
+    tf = pixlib.TopFace(oy - 33, shift)
+    lace, hole = mix(WL, hexc('efe7d4'), 0.8), mix(WL, hexc('e0d6c0'), 0.35)
+    rs = tf.rows(0.12, 0.95)
+    for i, y in enumerate(rs):
+        a, b = tf.x_at(ox + 4, y), tf.x_at(ox + 18, y)
+        for x in range(a, b + 1):
+            edge = i in (0, len(rs) - 1) or x in (a, b)
+            c.put(x, y, (lace if (x + i) % 2 else hole) if edge else (hole if (x + 2 * i) % 5 == 0 else lace))
+
+
 @piece('dressing_table', 43, 34, 'wall', rooms={'bedroom': 6}, styles={'adult': 6, 'kid': 1}, tags=('storage', 'mirror', 'dressing'), depth=5,
        variants={'dark': {'pal': WOOD_PALS['dark'], 'cracked': False}, 'light': {'pal': WOOD_PALS['light'], 'cracked': False}, 'dark_cracked': {'pal': WOOD_PALS['dark'], 'cracked': True}},
        slots=({'id': 'top', 'dx0': 24, 'dx1': 40, 'dy': -33, 'top': True, 'kinds': ('small', 'vanity')},),
-       anchors=({'name': 'dressing_table', 'dx': 32, 'dy': -37, 'top': True, 'note': 'the jewellery box on the top'},),
-       feet=(105, 108), needs={'tag': 'stool_dressing', 'dx': [48, 54], 'dx_left': [-26, -21], 'chance': 1.0},
+       opens={'kind': 'drawer', 'frames': 3, 'anchor': 'dressing_table'}, anchors=({'name': 'dressing_table', 'dx': 32, 'dy': -37, 'top': True, 'note': 'the jewellery box on the top'},),
+       feet=(105, 108), needs={'tag': 'stool_dressing', 'dx': [48, 54], 'dx_left': [-26, -21], 'chance': 1.0}, surface_h=34, post=_lace_post,
        note='a dressing table: a swivel mirror on turned posts (one is cracked), a lace doily on the top, two drawers with brass pulls, turned feet')
 def dressing_table(c, ox, oy, p):
     W_, WL, WD, WO = p['pal']
@@ -197,12 +207,12 @@ def dressing_table(c, ox, oy, p):
     c.hline(x0 - 1, x1 + 1, top, shade(WL, 1.3))
     c.hline(x0 - 1, x1 + 1, top + 2, shade(WL, 0.8))
     c.hline(x0, x1, top + 3, WO)
-    c.rect(x0 + 3, top, x0 + 17, top + 1, mix(WL, hexc('e0d6c0'), 0.7))                                # the doily
     # the body: two wide drawers over a shaped apron, short turned legs
     c.rect(x0, top + 3, x1, base - 5, WO)
     c.rect(x0 + 1, top + 4, x1 - 1, base - 5, shade(W_, 0.88))
     c.vline(x0 + 1, top + 4, base - 5, shade(WL, 0.95))
     c.vline(x1 - 1, top + 4, base - 5, WD)
+    pixlib.front(x0 + 2, top + 5, x1 - 2, top + 13, kind='drawer', depth=8, holds='odds')                    # the top drawer opens
     for (ya, yb) in ((top + 5, top + 13), (top + 16, base - 7)):
         c.rect(x0 + 2, ya, x1 - 2, yb, WO)
         _raised(c, x0 + 3, ya + 1, x1 - 3, yb - 1, W_, WL, WD, WO)

@@ -20,7 +20,7 @@ import furnlib as FL  # noqa: F401
 import propkit as K
 from furnlib import piece
 from furn_more import _leaf
-from pixlib import hexc, shade, mix
+from pixlib import hexc, shade
 
 SOIL = hexc('3a2a20')
 SOIL_DRY = hexc('8a7a68')
@@ -40,11 +40,6 @@ def _pot(lc, cx, oy, rt, rb, ph, col, band=None, glaze=False, dry=False, crack=F
         x = int(cx) + 1
         for y in range(int(ytop) + 3, int(ybot) - 1):
             lc.put(x + (1 if (y % 3) == 0 else 0), y, hexc('2a1c14'))
-
-
-def _stem(lc, x0, y0, x1, y1, col, thick=1):
-    for k in range(thick):
-        lc.line(int(round(x0)) + k, int(round(y0)), int(round(x1)) + k, int(round(y1)), shade(col, 0.78 if k else 1.0))
 
 
 def _frond(lc, bx, by, ang, ln, bend, tn, leaflet, droop=0.5, stem=None):
@@ -76,11 +71,6 @@ def _frond(lc, bx, by, ang, ln, bend, tn, leaflet, droop=0.5, stem=None):
             lc.line(int(round(px_)), int(round(py_)), int(round(ex)), int(round(ey)), col)
 
 
-def _specks(lc, rng, cx, cy, rx, ry, col, n):
-    for _ in range(n):
-        lc.put(int(cx + rng.uniform(-rx, rx)), int(cy + rng.uniform(-ry, ry)), col)
-
-
 # ---------------------------------------------------------------------------------------------------------------------------------------- the big floor plant
 POTS = {                                      # (body colour, band colour or None, glazed)
     'terra': (hexc('b0643c'), None, False),
@@ -88,6 +78,7 @@ POTS = {                                      # (body colour, band colour or Non
     'teal': (hexc('2f6a74'), hexc('4a8c98'), True),
     'cream': (hexc('d8d0bc'), hexc('b0a688'), True),
     'char': (hexc('3a3a42'), hexc('55555e'), True),
+    'gold': (hexc('c39a3a'), hexc('e8c868'), True),                   # (only the gilded bathroom's, painted)
 }
 
 
@@ -246,13 +237,17 @@ def plant_desk(c, ox, oy, p):
             _leaf(lc, cx + dx * 0.2, soil_y + 1, cx + dx, soil_y + dy, w, tn[int(dx + dy) % 4])
         lc.put(int(cx), int(soil_y) - 5, hexc('d88a9a'))                                    # a small bud at the heart
     elif kind == 'cactus':
+        # a ball cactus, as wide as it is tall: ribs curving over it, spines on the ribs, a ring of small yellow flowers round its crown (round 59: it was a green column with a pink cap)
         col = hexc('4a8a52')
-        K.cyl(lc, cx, soil_y - 9, soil_y, 2.6, col, ry=1.1, cap=True, n=5)
-        lc.vline(int(cx), int(soil_y) - 8, int(soil_y) - 1, shade(col, 0.7))                 # the ridge down its front
-        for y in range(int(soil_y) - 8, int(soil_y) - 1, 2):
-            lc.put(int(cx) - 1, y, hexc('e8e0b0'))
-            lc.put(int(cx) + 1, y + 1, hexc('e8e0b0'))                                      # the spines
-        K.sphere(lc, cx + 0.5, soil_y - 10.5, 1.5, 1.2, hexc('d85a7a'), n=4)                   # the flower on top
+        by = soil_y - 4.0
+        K.sphere(lc, cx, by, 5.4, 4.9, col, n=6)
+        for rx_ in (-3.4, -1.1, 1.1, 3.4):
+            for y in range(int(by) - 3, int(by) + 5):
+                u = (y + 0.5 - by) / 4.9
+                if abs(u) < 0.94:
+                    lc.put(int(math.floor(cx + rx_ * math.sqrt(1.0 - u * u))), y, shade(col, 0.62) if (y - int(by)) % 2 else hexc('e4dcae'))
+        for (dx, dy) in ((-3, -4), (0, -5), (2, -4)):
+            lc.put(int(cx) + dx, int(by) + dy, hexc('f2d25a')); lc.put(int(cx) + dx + 1, int(by) + dy, hexc('d89a34'))
     elif kind == 'fern':
         tn = K.tones(hexc('3f7a44'), 4, 0.7, 1.34)
         for (ang, ln, bend) in ((-64, 6, 16), (-30, 8, 10), (0, 9, 4), (28, 8, 10), (62, 6, 16)):

@@ -16,13 +16,11 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from pixlib import persp
-from pixlib import Canvas, hexc, shade, mix, SEAM_Y, W, H, check_window_boxes, check_edge_columns, save_floor_strip, floor_is_periodic, finish_module, rrect
+from pixlib import Canvas, hexc, shade, W, H, finish_module
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 
 # --- palette (greasy, sun-faded, 1970s) --------------------------------------------------------
 PAINT = hexc('a39a6b')         # tired yellow-olive paint
-PAINT_DK = hexc('948b60')
 PAINT_TOP = hexc('8a8259')
 CROWN = hexc('6d6647')
 CROWN_HI = hexc('857d58')
@@ -48,25 +46,17 @@ WORKTOP_LT = hexc('a6a193')
 WORKTOP_EDGE = hexc('5e5a50')
 HANDLE = hexc('b7b3a6')
 
-FRIDGE = hexc('d2cbb2')
-FRIDGE_DK = hexc('b4ad95')
-FRIDGE_LT = hexc('e2dcc6')
 CHROME = hexc('a9aeb0')
-CHROME_DK = hexc('7b8083')
 
 OVEN = hexc('dcd5bf')
 OVEN_DK = hexc('b8b19b')
 OVEN_GLASS = hexc('2f2a26')
 HOB = hexc('2e2c29')
 POT = hexc('7a6f63')
-POT_DK = hexc('5a5249')
 
 STEEL = hexc('9aa1a3')
-STEEL_DK = hexc('737a7c')
 WATER = hexc('5f6b62')
 
-BIN = hexc('8a8f8e')
-BIN_DK = hexc('6b706f')
 GREASE = hexc('5b4a2e', 70)
 DAMP = hexc('5e5a3c', 60)
 BLOOD = hexc('4a1d1b', 150)
@@ -95,9 +85,7 @@ def wall(c):
 
 def decay(c):
     import furn as F
-    F.water_stain(c, 150, 12, 16, 6, DAMP, seed=32)                          # damp along the ceiling
-    for i in range(5):                              # a water stain from the flat above
-        c.ellipse(24 + i * 5, 12 + i * 2, 6, 4, DAMP)
+    F.ceiling_damp(c, 128, 172, 11, DAMP, seed=64)                            # damp from the flat above
     c.put(100, 60, TILE_DK); c.line(100, 60, 104, 66, GROUT)   # a cracked tile
 
 
@@ -122,32 +110,13 @@ def floor(c):
 
 
 def fridge(c):
-    # left of the L window box (x < 50): a rounded 50s fridge, one door
-    x0, x1, top, base = 8, 44, 24, 100
-    c.shadow(26, base, 19, 2, 100)
-    rrect(c, x0, top, x1, base - 1, OUT, 5)
-    rrect(c, x0 + 1, top + 1, x1 - 1, base - 2, FRIDGE, 5)
-    c.vline(x0 + 3, top + 6, base - 6, FRIDGE_LT)
-    c.vline(x1 - 3, top + 6, base - 6, FRIDGE_DK)
-    c.hline(x0 + 2, x1 - 2, top + 30, FRIDGE_DK)       # freezer seam
-    c.rect(x1 - 7, top + 34, x1 - 5, top + 48, CHROME)  # handle
-    c.vline(x1 - 5, top + 34, top + 48, CHROME_DK)
-    c.rect(x0 + 6, base - 6, x1 - 6, base - 3, CHROME_DK)   # vent grille
-    # under magnets: a school photo and a child's drawing — a house, the sun (round 17: ruled lines on a
-    # scrap of paper said nothing)
-    import furn as F
-    F.photo(c, 14, top + 38, 22, top + 48, [(hexc('e0c0a0'), hexc('a8783a'), hexc('3a5a8a'), 6)],
-            bg=hexc('7a9ab8'), ground=hexc('5a7aa0'))
-    c.put(18, top + 37, hexc('b0453a'))
-    c.rect(24, top + 52, 32, top + 61, hexc('f4f0e4'))
-    c.hline(24, 32, top + 61, hexc('c9c2ae'))
-    c.poly([(25, top + 57), (27, top + 55), (29, top + 57)], hexc('c0453a'))            # the roof
-    c.rect(25, top + 57, 29, top + 60, hexc('c9a06a'))
-    c.put(27, top + 59, hexc('4a3424'))
-    c.put(31, top + 54, hexc('e8b83a')); c.put(30, top + 53, hexc('e8b83a'))             # the sun
-    c.hline(24, 32, top + 60, hexc('6a9a4a'))
-    c.put(28, top + 51, hexc('3e7a4c'))                                                  # its magnet
-    c.ellipse(20, base - 12, 5, 2, BLOOD)                   # a smear low on the door
+    """The library's own round-shouldered fridge (one drawing per thing), left of the counter; somebody's hand slid down its door."""
+    import furn_embed as FE
+    import props3d as P3
+    x, foot = 46, 105
+    FE.lay(c, 'fridge_tall', 'cream', x, foot)
+    PX.opens('anchor_centre_fridge', x + 2, foot - 51, x + 30, foot - 8)
+    P3.hand_print(c, x + 2, foot - 30, BLOOD, drag=11, seed=3)
 
 
 def counter(c):
@@ -162,10 +131,8 @@ def counter(c):
         import props3d
         if dx0 == 228:
             # one door hanging open (the centre cupboard node): the dark inside + a tin
-            c.rect(228, 75, 247, 96, CAB_IN)
-            c.hline(228, 247, 85, shade(CAB_IN, 1.4))
-            c.rect(232, 80, 236, 84, hexc('9c4a3a'))
-            c.poly([(228, 75), (222, 77), (222, 95), (228, 96)], CAB_LT)    # the door, swung
+            props3d.cupboard(c, 228, 75, 247, 93, CAB_IN, hexc('8a6a4a'), shelves=1, seed=6)
+            props3d.door_ajar(c, 228, 75, 93, 7, -1, CAB, CAB_LT, CAB_DK, drop=(1, 2))
             continue
         props3d.door_slab(c, dx0, 75, dx0 + 19, 96, CAB, CAB_LT, CAB_DK)
         c.rect(dx0 + 16, 83, dx0 + 16, 88, HANDLE)
@@ -190,12 +157,9 @@ def wall_cupboards(c):
     for i, (a, b) in enumerate(doors):
         if i == 2:
             # the right-hand door hangs open (the left cupboard node: it moved here when the room got 80 px narrower, so the table could stand under the others): shelves, a jar, a box of cereal
-            c.rect(a, top + 2, b, bot - 2, CAB_IN)
-            c.hline(a, b, top + 16, shade(CAB_IN, 1.5))
-            c.rect(a + 4, top + 8, a + 9, top + 15, hexc('b7a36e'))
-            c.rect(a + 12, top + 10, a + 16, top + 15, hexc('8a9aa0'))
-            c.rect(a + 19, top + 20, a + 27, top + 29, hexc('c05a3a'))
-            c.poly([(a, top + 2), (a - 3, top + 4), (a - 3, bot - 3), (a, bot - 2)], CAB_LT)
+            import props3d
+            props3d.cupboard(c, a, top + 2, b, bot - 2, CAB_IN, hexc('8a6a4a'), shelves=1, seed=8)
+            props3d.door_ajar(c, a, top + 2, bot - 2, 6, -1, CAB, CAB_LT, CAB_DK, drop=(1, 2))
         else:
             import props3d
             props3d.door_slab(c, a, top + 2, b, bot - 2, CAB, CAB_LT, CAB_DK)
@@ -208,21 +172,17 @@ def cooker(c):
     # an enamel cooker in the counter run (x 152..188), a pot on the hob, grease above
     x0, x1 = 152, 188
     c.box(x0, 70, x1, 98, OVEN, OUT)
-    c.rect(x0 + 1, 70, x1 - 1, 72, HOB)                          # hob
-    for bx in (x0 + 7, x1 - 9):
-        c.hline(bx - 3, bx + 3, 71, hexc('4a4640'))
+    c.rect(x0, 69, x1, 72, OUT)                                  # hob: its own front edge, right across the run's (the worktop's lit line used to run through it)
+    c.rect(x0 + 1, 69, x1 - 1, 72, HOB)
+    c.hline(x0 + 1, x1 - 1, 69, hexc('5a5650'))
     c.rect(x0 + 3, 74, x1 - 3, 76, OVEN_DK)                      # knob panel
     for kx in range(x0 + 6, x1 - 4, 6):
         c.put(kx, 75, OUT)
     c.box(x0 + 4, 79, x1 - 4, 94, OVEN, OVEN_DK)                 # oven door (the node)
+    PX.opens('anchor_centre_oven', x0 + 4, 79, x1 - 4, 94)
     c.rect(x0 + 8, 82, x1 - 8, 89, OVEN_GLASS)
     c.hline(x0 + 8, x1 - 8, 82, hexc('4a423c'))
     c.rect(x0 + 8, 80, x1 - 8, 80, CHROME)                        # handle
-    # the pot (stays between the window boxes — they're only 50..94 and 226..270)
-    c.rect(x0 + 18, 61, x0 + 30, 69, POT)
-    c.hline(x0 + 17, x0 + 31, 61, POT_DK)
-    c.hline(x0 + 19, x0 + 29, 60, hexc('8b8074'))
-    c.rect(x0 + 14, 63, x0 + 17, 64, POT_DK)                      # handle
 
 
 def grease(c):
@@ -232,25 +192,36 @@ def grease(c):
             c.ellipse(170 + (i % 2) * 3, 58 - i * 4, 7 - i, 3, GREASE)
 
 
+def on_the_run(c, shift):
+    """What is let INTO the worktop and what stands ON it, once the run has come forward (round 59: drawn with the body, the sink was a steel strip along the front edge, the pot was cut in
+    two at it): the hob's rings and the pot on one of them, the basin of dirty water under a dripping tap, the drainer with a stack of plates."""
+    import props3d as P3
+    from pixlib import TopFace, TOP_RAKE
+    tf = TopFace(69, shift, rake=TOP_RAKE)
+    for (hx, t) in ((150, 0.24), (150, 0.74), (170, 0.74), (170, 0.24)):
+        P3.hob_ring(c, tf, hx, t, 4)
+    y = tf.row(0.20)
+    P3.saucepan(c, tf.x_at(168, y), y, 6.0, 8, POT, handle=-1)
+    P3.basin(c, tf, 183, 201, 0.12, 0.90, STEEL, WATER)
+    P3.drainer(c, tf, 202, 214, 0.12, 0.90, STEEL)
+    back = tf.row(0.95)
+    tip = P3.mixer_tap(c, tf.x_at(189, back), back, 9, 5, STEEL)                                    # (left of the R window box, x 204)
+    PX.anim(tip[0], tip[1] + 1, 'drip', fall=tf.row(0.42) - tip[1] - 1, color='b8ccd4')            # still dripping into the dirty water
+    y = tf.row(0.34)
+    P3.plate_stack(c, tf.x_at(208, y), y, 5, 4)                                                    # (under the window box's sill, row 66)
+    tin_box(c, tf)
+
+
 def sink(c):
-    # a steel sink + drainer in the worktop (x 192..224) with the tap rising behind (x < 226)
-    c.rect(192, 69, 224, 72, STEEL)
-    c.hline(192, 224, 69, hexc('b9bfc1'))
-    c.rect(196, 70, 212, 71, WATER)                               # the basin, dirty water
-    for x in range(214, 224, 2):
-        c.vline(x, 69, 70, STEEL_DK)                               # drainer grooves
-    c.rect(203, 58, 204, 68, STEEL_DK)                             # tap
-    c.rect(203, 58, 209, 59, STEEL_DK)
-    c.put(209, 60, STEEL)
-    PX.anim(209, 61, 'drip', fall=9, color='b8ccd4')             # still dripping into the dirty water
-    # dishes stacked on the drainer
-    c.rect(214, 67, 222, 68, hexc('d8d2c2'))                      # (low: the stack stays under the R window box's sill, row 66)
-    c.hline(214, 222, 68, hexc('b8b1a0'))
-    # the cupboard under the sink: doors, one ajar with a bucket inside (the sink cupboard node)
-    c.rect(196, 75, 220, 96, CAB_IN)
-    c.box(196, 75, 207, 96, CAB, CAB_DK)
-    c.rect(210, 84, 218, 95, hexc('4f6f8a'))                       # a bucket
-    c.hline(210, 218, 84, hexc('6a8aa4'))
+    # the cupboard under the sink: doors, one ajar with a bucket inside (the sink cupboard node). The basin itself: on_the_run
+    import props3d
+
+    def under(cc, x0, x1, base):
+        props3d.sink_trap(cc, x0 + 1, 76, base - 3)
+        props3d.bucket_small(cc, x0 + 7.5, base, h=8, r=4.0, col=hexc('4f6f8a'))
+    props3d.cupboard(c, 208, 75, 220, 93, CAB_IN, hexc('8a6a4a'), shelves=0, floor=under)
+    props3d.door_slab(c, 196, 75, 207, 93, CAB, CAB_LT, CAB_DK)
+    c.vline(205, 83, 88, HANDLE); c.put(206, 83, shade(HANDLE, 0.5))
 
 
 def counter_end(c):
@@ -265,65 +236,29 @@ def bin_bags(c):
     # one split with rubbish spilling onto the lino
     F.bin_bag(c, 256, 100, 20, 24, seed=3)
     F.bin_bag(c, 267, 100, 14, 16, split=True, seed=7)
-    c.rect(260, 99, 264, 101, hexc('d8d2c2'))                              # paper
-    c.put(254, 101, hexc('c7b16a')); c.put(257, 102, hexc('7a8a5a'))
-    # a broken plate dropped at the foot of the counter
-    c.rect(190, 101, 195, 102, hexc('d8d2c2'))
-    c.put(193, 100, hexc('d8d2c2')); c.put(198, 102, hexc('d8d2c2'))
+    import props3d
+    props3d.kitchen_scraps(c, 246, 103)
+    props3d.plate_broken(c, 188, 102)                                       # a plate dropped at the foot of the counter
 
 
 def table(c):
-    # a small kitchen table pulled out toward the lane, under the L window (node: its top), a chair
-    # tucked behind it; an oilcloth with a red check
-    x0, x1, top, base = 54, 100, 94, 121
-    c.shadow(77, base, 26, 2, 110)
-    # the chair behind: only its back shows over the top
-    ch = hexc('6a4a33')
-    c.rect(66, 76, 68, 94, ch)
-    c.rect(84, 76, 86, 94, ch)
-    c.rect(66, 76, 86, 78, shade(ch, 1.15))
-    c.rect(69, 83, 83, 84, ch)
-    # legs (the far pair set back and darker), apron, the top seen from above
-    leg = hexc('5a3d29')
-    c.rect(x0 + 5, top + 8, x0 + 6, base - 3, shade(leg, 0.75))
-    c.rect(x1 - 6, top + 8, x1 - 5, base - 3, shade(leg, 0.75))
-    c.rect(x0 + 2, top + 8, x0 + 4, base, leg)
-    c.rect(x1 - 4, top + 8, x1 - 2, base, leg)
-    c.rect(x0, top + 5, x1, top + 7, shade(leg, 0.85))
-    cloth, check = hexc('d9d2c0'), hexc('b0453a')
-    for y in range(top, top + 5):
-        for x in range(x0 - 2, x1 + 3):
-            on = ((x // 3) + (y // 2)) % 2 == 0
-            c.put(x, y, check if on else cloth)
-    c.hline(x0 - 2, x1 + 2, top, shade(cloth, 0.9))
-    for x in range(x0 - 2, x1 + 3):                     # the cloth's hang over the front edge
-        h = top + 5 + (1 if (x // 5) % 3 == 0 else 0)
-        c.vline(x, top + 5, h, check if (x // 3) % 2 == 0 else cloth)
-    # on it: a teapot, a mug, a tin
-    c.rect(64, top - 5, 72, top - 1, hexc('4f6f8a'))
-    c.hline(65, 71, top - 6, hexc('4f6f8a'))
-    c.put(73, top - 4, hexc('4f6f8a')); c.put(74, top - 5, hexc('4f6f8a'))
-    c.put(63, top - 3, hexc('4f6f8a'))
-    c.rect(80, top - 4, 83, top - 1, hexc('e6dfcc'))
-    c.rect(88, top - 5, 92, top - 1, hexc('b0453a'))
-    c.hline(88, 92, top - 3, hexc('d8d2c2'))
+    # the kitchen table pulled out toward the lane, a chair on its far side, a checked oilcloth, the teapot, a mug and a tin: the library's own (node: its top)
+    import furn_embed as FE
+    FE.lay(c, 'table_kitchen', 'cloth', 98, 121)
 
 
-def tin_box(c):
+def tin_box(c, tf):
     # a row of tins on the worktop at the end of the counter (node: the tins) — right of the R window box (x 248). The cardboard box they stood in on the floor went when the room lost 80 px.
-    top = 69
-    for i, col in enumerate((hexc('b0453a'), hexc('c9b86a'), hexc('6a8a5a'), hexc('b0453a'))):
-        tx = 251 + i * 5
-        c.rect(tx, top - 6, tx + 4, top - 1, col)
-        c.hline(tx, tx + 4, top - 6, hexc('c9c7bd'))
-        c.hline(tx, tx + 4, top - 3, shade(col, 0.8))
+    import furn as F
+    y = tf.row(0.20)
+    for i, col in enumerate((hexc('b0453a'), hexc('c9b86a'), hexc('6a8a5a'))):
+        F.tin(c, tf.x_at(255 + i * 7, y), y, 3, 6 if i != 1 else 5, hexc('b4b8b4'), label=col, handle=False)
 
 
 def _run(c):
     counter(c)
     shifted_x(c, cooker, -10)                                  # the sink's tap must stay left of the R window box (x 204): cooker + sink moved 10 px left
     shifted_x(c, sink, -10)
-    tin_box(c)
 
 
 def build(c=None):
@@ -336,12 +271,13 @@ def build(c=None):
     decay(c)
     grease(c)
     floor(c)
-    setback(c, lambda l: shifted_x(l, fridge, 37), depth=6, top=24, x_range=(42, 78), rake=1.0)
-    setback(c, _run, depth=7, top=69, x_range=(92, 272))
-    setback(c, wall_cupboards, depth=4, top=16)
+    fridge(c)
+    on_the_run(c, setback(c, _run, depth=7, top=69, x_range=(92, 272), plain_side=True))
+    setback(c, wall_cupboards, depth=4, top=16, plain_side=True)
     counter_end(c)
     setback(c, bin_bags, depth=0, forward=7)          # soft sacks: brought forward, never extruded
-    shifted_x(c, table, 44)                                   # the table stands in front of the cupboards now, not the (moved) fridge
+    PX.settled(c)                                     # (the oven's door drops behind the table's cloth)
+    table(c)
     import furn as F
     F.tube_light(c, 160)                  # a fluorescent batten above the wall cupboards
     return c
@@ -372,7 +308,7 @@ ANCHORS = [('anchor_centre_fridge', 60, 70, 'bp'), ('anchor_right_trashcan', 261
            ('anchor_centre_oven', 160, 86, 'bp'), ('anchor_right_sink', 194, 70, 'bp'),
            ('anchor_right_sinkcupboard', 204, 90, 'bp'),
            ('anchor_kitchen_table', 128, 95, ''), ('anchor_kitchen_teapot', 112, 91, ''),
-           ('anchor_kitchen_tins', 262, 64, 'bp')]
+           ('anchor_kitchen_tins', 261, 71, 'bp')]
 
 
 if __name__ == '__main__':

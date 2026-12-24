@@ -83,7 +83,7 @@ func _test_meta() -> void:
 		for anchor in meta[art].keys():
 			var k := String(meta[art][anchor].get("kind", ""))
 			kinds[k] = int(kinds.get(k, 0)) + 1
-	var known := ["drawer", "door_h", "door_drop", "lid", "topple", "shift", "screen_off"]
+	var known := ["drawer", "door_h", "door_drop", "lid", "topple", "shift", "screen_off", "arm"]
 	var unknown := []
 	for k in kinds.keys():
 		if not known.has(k):

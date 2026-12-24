@@ -26,11 +26,11 @@ texture = ExtResource("1_art")
 centered = false
 
 [node name="anchor_living_crates" type="Marker2D" parent="."]
-position = Vector2(11, 72)
+position = Vector2(11, 68)
 metadata/back_plane = true
 
 [node name="anchor_living_crate_books" type="Marker2D" parent="."]
-position = Vector2(25, 96)
+position = Vector2(25, 92)
 metadata/back_plane = true
 
 [node name="anchor_living_pallet_table" type="Marker2D" parent="."]

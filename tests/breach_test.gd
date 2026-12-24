@@ -609,7 +609,7 @@ func _test_risers() -> void:
 	# the lying body rests on the floor: the lowest solid row of what is drawn is its feet line, and it is as long as a person and as low as one lying down
 	var ink := _drawn_rect(spr)
 	check(absf(ink.end.y - feet_y) <= 2.0, "...its body rests on the floor (lowest drawn row %.0f, feet %.0f)" % [ink.end.y, feet_y])
-	check(ink.size.x >= 70.0 and ink.size.x <= 104.0 and ink.size.y <= 34.0, "...lying, not standing (drawn %.0f x %.0f)" % [ink.size.x, ink.size.y])
+	check(ink.size.x >= 70.0 and ink.size.x <= 118.0 and ink.size.y <= 34.0, "...lying, not standing (drawn %.0f x %.0f)" % [ink.size.x, ink.size.y])
 	# ...where the story round it is drawn for (tools/art/nest.py lays the scene to that spot): its heels there, its head away from them, so it gets up without sliding
 	var spot: Dictionary = room._riser_spot
 	var lie: float = float(spot["dir"])

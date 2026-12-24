@@ -33,7 +33,7 @@ metadata/back_plane = true
 position = Vector2(76, 106)
 
 [node name="anchor_kitchen_dishes" type="Marker2D" parent="."]
-position = Vector2(106, 75)
+position = Vector2(106, 70)
 metadata/back_plane = true
 
 [node name="anchor_kitchen_student_cupboard" type="Marker2D" parent="."]
@@ -41,7 +41,7 @@ position = Vector2(146, 95)
 metadata/back_plane = true
 
 [node name="anchor_kitchen_microwave" type="Marker2D" parent="."]
-position = Vector2(144, 69)
+position = Vector2(144, 64)
 metadata/back_plane = true
 
 [node name="anchor_kitchen_pizza_boxes" type="Marker2D" parent="."]

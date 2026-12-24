@@ -10,10 +10,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chair3d as C3
-import furnlib as FL
 import propkit as K
 from furnlib import piece
-from pixlib import hexc, shade, mix
+from pixlib import hexc, shade
 from furn_seats import extrude_yz
 
 STEEL = hexc('a4adb2')
@@ -133,7 +132,7 @@ def wheelchair(c, ox, oy, p):
 
 # ================================================================================================================================ the medicine trolley
 @piece('med_trolley', 34, 38, 'floor', keep='stand', rooms={'bedroom': 4}, styles={'sick': 8}, tags=('medical',), variants={'a': {}, 'b': {'alt': True}},
-       anchors=({'name': 'med_trolley', 'dx': 10, 'dy': -28},), near=('sleeping',), feet=(116, 120),
+       opens={'kind': 'lid', 'frames': 2, 'anchor': 'med_trolley'}, anchors=({'name': 'med_trolley', 'dx': 10, 'dy': -28},), near=('sleeping',), feet=(116, 120),
        note='a two-tier steel medicine trolley on castors: an enamel basin, a stack of towels, bottles on the top tray; a first-aid box and a folded blanket below')
 def med_trolley(c, ox, oy, p):
     alt = p.get('alt', False)
@@ -170,11 +169,8 @@ def med_trolley(c, ox, oy, p):
         if lab:
             lc.rect(bx, top_y - h + 3, bx + 2, top_y - h + 5, lab)
     # on the lower tray: a first-aid box with a white cross, a folded blanket
-    lc.rect(ox + 5, low_y - 6, ox + 15, low_y - 1, hexc('e8e8e0'))
-    lc.hline(ox + 5, ox + 15, low_y - 6, hexc('ffffff'))
-    lc.hline(ox + 5, ox + 15, low_y - 1, hexc('a8a89c'))
-    lc.rect(ox + 9, low_y - 5, ox + 11, low_y - 2, hexc('c0453a'))
-    lc.rect(ox + 8, low_y - 4, ox + 12, low_y - 3, hexc('c0453a'))
+    import props3d
+    props3d.first_aid_box(lc, ox + 5, ox + 15, low_y - 7, low_y - 1, p['open'])
     lc.rect(ox + 18, low_y - 4, ox + 28, low_y - 1, hexc('6e7f95') if not alt else hexc('8a6a5a'))
     lc.hline(ox + 18, ox + 28, low_y - 4, shade(hexc('6e7f95') if not alt else hexc('8a6a5a'), 1.3))
     lc.hline(ox + 18, ox + 28, low_y - 2, shade(hexc('6e7f95') if not alt else hexc('8a6a5a'), 0.7))

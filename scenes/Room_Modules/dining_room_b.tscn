@@ -49,13 +49,13 @@ position = Vector2(62, 97)
 metadata/balcony_strip = true
 
 [node name="anchor_table_left" type="Marker2D" parent="."]
-position = Vector2(114, 93)
+position = Vector2(126, 90)
 
 [node name="anchor_table_right" type="Marker2D" parent="."]
-position = Vector2(144, 95)
+position = Vector2(146, 95)
 
 [node name="anchor_dining_record_player" type="Marker2D" parent="."]
-position = Vector2(218, 70)
+position = Vector2(218, 67)
 metadata/back_plane = true
 
 [node name="anchor_right_lowerdrawers" type="Marker2D" parent="."]
@@ -71,16 +71,16 @@ metadata/kind = "pendant"
 [node name="Anims" type="Node2D" parent="."]
 
 [node name="anim_0" type="Node2D" parent="Anims"]
-position = Vector2(153, 99)
+position = Vector2(115, 103)
 script = ExtResource("4_anim")
 metadata/kind = "drip"
-metadata/fall = 22
-metadata/color = "6a1a22"
+metadata/fall = 21
+metadata/color = "7a1f2c"
 metadata/w = 1
 metadata/h = 1
 
 [node name="anim_1" type="Node2D" parent="Anims"]
-position = Vector2(218, 70)
+position = Vector2(220, 69)
 script = ExtResource("4_anim")
 metadata/kind = "spin"
 metadata/fall = 0
