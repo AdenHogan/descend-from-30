@@ -16,6 +16,11 @@ Rules for this file:
 
 | Round | Bug | Cause | Proof |
 |---|---|---|---|
+| 60 | **The night's rain in the flats had never been heard**: it stopped the moment it began | a WAV told to loop and not told where its end is ends at once | `Sfx.looped`; `enemy_voice_test` (the rain is still falling half a second in; no script may set a loop by hand) |
+| 60 | **The slow heart of the hiding places and the opening's hum went round the first fifth of themselves** | the loop's end was worked out from the size of the data, which is packed five to one | the same; seven loops checked against their whole length |
+| 60 | The hiding heart ticked at its join | its first beat was filtered from a standing start | filtered as a ring (`gen_hide_audio.py`); `audio_audit.py --check` judges its seam now (6.3, was not judged; 0.33) |
+| 60 | **A newborn half of the Bloated, and a Bloated letting go of the wall, made no sound**, though both were written to | they played a mouth that had never been given a sound | `enemy_voice_test` |
+| 60 | **A blow landing on the player made no sound at all**, a creature's or a resident's; nor did a burning flat, the extinguisher or the Seam's slash | never built | `enemy_voice_test` |
 | 59 | **The dead Servant, drawn whole for the first time, was stiff and square and seemed to wear shoes** (owner: "too angular looking especially at the legs so it just looks a bit shapey and rectangular", "it looks like it has shoes") | its limbs were straight bones end to end and its feet a dark slab, alive as well as dead; the Deep, the Chimera, the Bloated and its halves were drawn the same way | one soft brush (`creatures.flow` / `soft`), bare feet alive and dead, every kind's fall and body drawn again; looked at pose by pose (no test can see this one); `corpse_art_test` keeps them whole |
 | 59 | **The things lying in the corridors still had the old body** after the rooms' were redrawn | `corridor_decals.py` holds a picture of it and had not been run | run; `docs/GOTCHAS.md` |
 | 59 | **The residents lying dead in flats and corridors were the bought pack's 33 px figure doubled**, stripes of colour beside the Servant | never redrawn | eight people, `tools/art/residents_dead.py`; `breach_test`, `corpse_depth_test` |

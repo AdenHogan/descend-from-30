@@ -28,6 +28,7 @@ const CROUCH_BODY_H := 40.0        # px: how tall a crouched player is (the caps
 const ZONE_MIN_W := 2.4            # px: once the slash is thinner than this it hurts nothing (the last two Fade frames: the thin, broken one)
 const LIGHT_ENERGY := 0.8
 const LIGHT_REACH := 110.0         # px
+const HUM_REACH := 420.0           # px: how far off its hum can be heard
 const LIGHT_LAP := 2.4             # s for its light to go once round ice -> lilac -> mint
 const HUES := [Color(0.62, 0.90, 1.0), Color(0.80, 0.62, 1.0), Color(0.55, 1.0, 0.82)]
 
@@ -41,6 +42,7 @@ var _burn := 0.0                   # seconds the player has stood in it without 
 var _spr: AnimatedSprite2D = null
 var _light: PointLight2D = null
 var _phase_hue := 0.0
+var _hum: AudioStreamPlayer2D = null
 
 
 static func meta() -> Dictionary:
@@ -97,12 +99,27 @@ func _set_phase(p: String) -> void:
 		"form":
 			_spr.visible = true
 			_spr.play("Form")
+			_tear()
 		"stand":
 			_spr.play("Slash")
 		"fade":
 			_spr.play("Fade")
 		"gone":
 			queue_free()
+
+
+## It tears open with a crack, and it hums for as long as it stands (scripts/enemy_voice.gd: the Seam's own recordings).
+func _tear() -> void:
+	EnemyVoice.at(get_parent(), "flyer", "slash", global_position, 0.0, 900.0)
+	_hum = AudioStreamPlayer2D.new()
+	_hum.name = "Hum"
+	_hum.stream = Sfx.looped(Sfx.pick(EnemyVoice.streams("flyer", "slash_loop")))
+	_hum.volume_db = -60.0
+	_hum.max_distance = HUM_REACH
+	if AudioServer.get_bus_index(Game.ENEMY_BUS) != -1:
+		_hum.bus = Game.ENEMY_BUS
+	add_child(_hum)
+	_hum.play()
 
 
 ## The slash's length and width in px NOW, from the frame it is drawn at: {"len": px, "w": px}. 0 / 0 while nothing is drawn.
@@ -173,6 +190,8 @@ func _process(delta: float) -> void:
 			want = LIGHT_ENERGY * clampf(1.0 - _t / FADE_TIME, 0.0, 1.0)
 	_light.energy = want
 	_light.visible = want > 0.01
+	if _hum != null:
+		_hum.volume_db = linear_to_db(maxf(want / LIGHT_ENERGY, 0.001))          # as loud as it is bright
 	_light.color = hue_at(_phase_hue + _clock / (LIGHT_LAP * (2.5 if calm else 1.0)))
 	_burn_tick(delta)
 

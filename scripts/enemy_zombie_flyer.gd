@@ -41,7 +41,6 @@ const DIVE_SPEED := 340.0
 const DIVE_COOLDOWN := 3.4
 const STRIKE_FRAME := 4            # the Attack frame it is held on through the lunge (creatures.STRIKE_FRAME): the rift wide open, the rings out
 const BODY_DY := 8.0               # px: the drawn body's centre is this far BELOW the sprite's centre (the cell is drawn with the body's centre at row 46 of 76)
-const SHRIEK_PITCH := 1.35         # the moan, pitched up (a placeholder: no shriek sound is recorded yet)
 
 # its light
 const LIGHT_REACH_CLOSED := 90.0   # px (the cookie's reach): a dim glow that lights its own bay
@@ -272,11 +271,7 @@ func wall_mode_blocks() -> bool:
 
 
 func _scream() -> void:
-	if moan_player != null:
-		moan_player.stream = MOAN_STREAMS.pick_random()
-		moan_player.pitch_scale = SHRIEK_PITCH
-		moan_player.volume_db = 4.0
-		moan_player.play()
+	EnemyVoice.say(self, "shriek")
 
 
 ## Stop diving (a hit, a shove, the dive done, death). `cool` = start the cooldown; `animate` = put the art back too (a hit has already put the Hit frames on: leave them). A lunge that ends of itself lets the
@@ -290,8 +285,6 @@ func _end_dive(cool: bool, animate: bool = true) -> void:
 	dive = ""
 	if animated_sprite != null and animate and not is_dead:
 		animated_sprite.play("Attack" if was == "spin" else "Walk")
-	if moan_player != null:
-		moan_player.volume_db = -2.0
 
 
 func _deliver_attack(distance: float) -> void:

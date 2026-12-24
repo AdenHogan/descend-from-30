@@ -155,4 +155,5 @@ func _end(at: Vector2, on_player: bool) -> void:
 		splat.setup(SPLAT.BODY if on_player else SPLAT.FLOOR, _dir)
 		host.add_child(splat)
 		splat.global_position = at.round()
+		EnemyVoice.at(get_parent(), "spitter", "splat", at, 0.0 if on_player else -3.0, 600.0)
 	queue_free()

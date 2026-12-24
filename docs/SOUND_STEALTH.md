@@ -102,14 +102,12 @@ Focusing is dangerous. On listen start, one random roll:
 `assets/audio/` (licenses in its LICENSE.md — all CC0):
 - **Footsteps** (Kenney): carpet for crouch/scavenge, concrete for walk/run;
   cadence + volume per gait mirror the noise table.
-- **Zombie moans**: positional `AudioStreamPlayer2D` on both types. Four synth
-  variants (low groan ×2, short grunt, long wail); each zombie picks a fixed
-  voice pitch (0.82–1.22) at spawn so a crowd never choruses in unison, and
-  fires on random 3–14s intervals. Audible ~650–800px — the off-screen
-  presence signal that replaces roaming listen. Big zombie uses the deeper
-  set, pitched down. (Synth placeholders — replace with recorded SFX
-  eventually; earlier version's breath-noise layer read as "ocean static"
-  and was cut.)
+- **The creatures' voices** (recorded since round 60, a set of its own for every
+  kind: `scripts/enemy_voice.gd`, `AUDIO.md` "The recorded sounds"): a positional
+  `AudioStreamPlayer2D` on each. An idle sound at random intervals (3–14 s for a
+  Servant), at most three at once; audible 420 px (a plant) to 800 px (the Deep),
+  the off-screen presence signal that replaces roaming listen. They also say so
+  when they see you, strike, are hurt and die.
 - **Gunshot** (synth), **barricade plank rips + door-force impacts + lock
   latch** (Kenney), **listen heartbeat** (synth, swells with the grey).
 
@@ -118,8 +116,9 @@ breach-room track plays while a breach flat's dead stand — see `AUDIO.md`.
 
 ## Open tasks
 
-- **Audio upgrade:** replace synth moans/gunshot/heartbeat with recorded
-  SFX (Freesound CC0 / OpenGameArt); ambient building tone per time-of-day.
+- **Audio upgrade:** the creatures and the fire are recorded (round 60); still
+  synthesised: the gunshot, the heartbeat, the shuffles, the glass, the storm;
+  ambient building tone per time-of-day.
   (The shuffle/drag footfalls while zombies walk are BUILT — `enemy_steps.gd`,
   generated scuffs in `assets/audio/zombie/shuffle_*.wav`.)
 - **Art:** listen animations — cupping ear at a door / leaning over the

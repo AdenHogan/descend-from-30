@@ -17,7 +17,6 @@ const REROOT_AFTER := 14.0
 const BURN_EVERY := 1.0
 const BURN_DAMAGE := 2
 const HP_SCALE := 1.6
-const RUSTLE := [preload("res://assets/audio/room/rustle_0.wav"), preload("res://assets/audio/room/rustle_1.wav"), preload("res://assets/audio/room/rustle_2.wav")]
 const LEAF_TONES := [Color("7cb84c"), Color("3f7a34"), Color("a8c45c"), Color("bca45a")]
 
 var rooted: bool = true
@@ -65,6 +64,7 @@ func _physics_process(delta: float) -> void:
 
 func _take_root() -> void:
 	rooted = true
+	EnemyVoice.hush(self)
 	_still_t = 0.0
 	velocity.x = 0.0
 	prey = null
@@ -115,9 +115,7 @@ func wake(now: bool = false) -> void:
 	_still_t = 0.0
 	animated_sprite.speed_scale = 1.0
 	_leaf_burst()
-	moan_player.stream = RUSTLE.pick_random()
-	moan_player.pitch_scale = randf_range(0.62, 0.78)
-	moan_player.play()
+	EnemyVoice.say(self, "wake")
 	EnemyMind.tell(self, "alert")
 	if not now:
 		_tear_t = TEAR_TIME

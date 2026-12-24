@@ -738,7 +738,7 @@ func _build_maintenance_props() -> void:
 ## The box's live layer, over the painted art (same local pixels). If its generated files are missing (never in a shipped build) the three flat slots stand in.
 const SPRINKLER_ART := "res://assets/rooms/sprinkler_panel.png"
 const SPRINKLER_SOUND := preload("res://assets/audio/fire/sprinkler_flood.wav")
-const SPRINKLER_RUN := 5.5                # s the panel shows its fuse burning (the length of the sound)
+const SPRINKLER_RUN := 6.0                # s the panel shows its fuse burning (the length of the sound)
 var _sprinkler: Sprite2D = null
 var _sprinkler_ui = null
 
@@ -774,7 +774,7 @@ func _on_flooded(floor_num: int) -> void:
 	HUD.show_feedback("The pipes shudder. Floor %d is under water." % floor_num)
 	var p := AudioStreamPlayer.new()
 	p.stream = SPRINKLER_SOUND
-	p.volume_db = -5.0
+	p.volume_db = -1.0
 	add_child(p)
 	p.play()
 	p.finished.connect(p.queue_free)
@@ -2385,8 +2385,9 @@ func _tutorial_process(_delta: float) -> void:
 					# beat below would teach a move the game then refuses. Draw them back to combat first.
 					WorldState.is_scavenge_mode = false
 					HUD.update_mode_indicator()
-				if player.has_method("receive_hit"):
-					player.receive_hit(1)
+				EnemyVoice.say(tut_zombie, "strike")
+				if player.has_method("receive_hit") and player.receive_hit(1):
+					EnemyVoice.blow(player)
 				TutorialManager.prompt(
 					TutorialManager.LINES["3003_push"], "push", _on_tut_push,
 						"[%s] to shove" % TutorialManager.key("push"), true)

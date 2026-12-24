@@ -139,6 +139,7 @@ static func spotted(e: Node2D, who: Node2D) -> void:
 	e.set("mind", "")
 	e.set("_seen_valid", true)
 	tell(e, "alert", 0.9)
+	EnemyVoice.say(e, "spot")
 	if float(e.get("_spread_cd")) > 0.0:
 		return
 	e.set("_spread_cd", SPREAD_COOLDOWN)
@@ -185,6 +186,7 @@ static func tick_ally(e, ally: Node2D, speed: float, windup: float) -> void:
 		e.state_timer = windup
 		e.velocity.x = 0.0
 		spr.play("Attack")
+		EnemyVoice.say(e, "strike")
 	else:
 		e.state = "chase"
 		e.velocity.x = dir * speed
@@ -198,6 +200,7 @@ static func deliver_ally_attack(e, damage: int) -> void:
 		return
 	if AiMind.gap(e, a) <= e._attack_reach() + 10.0:
 		a.receive_damage(damage, "bite")
+		EnemyVoice.blow(a, damage)
 
 
 ## True while the enemy's current prey is a survivor (not the player).

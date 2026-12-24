@@ -2293,6 +2293,7 @@ func _try_buffered_attack() -> void:
 
 const EXTINGUISHER_SPRAY := preload("res://scripts/extinguisher_spray.gd")
 var _jet_no := 0          # counts the canister jets, so a blaze's cell takes one jet once (FireField.spray_span)
+var _hissed_jet := -2     # the last of them that was heard landing on flames
 const HELD_EXTINGUISHER := preload("res://scripts/held_extinguisher.gd")
 
 
@@ -2303,6 +2304,7 @@ func _spawn_extinguisher_spray(dir: float) -> void:
 	can.direction = dir
 	can.position = Vector2(dir * 10.0, 2.0)        # at the hands (child of the player, ~waist)
 	add_child(can)
+	FireSound.jet(self)
 	var spray = EXTINGUISHER_SPRAY.new()
 	spray.direction = dir
 	# Into the player's OWN scene (never current_scene: the wrong scene mid-pan, null mid-change).
@@ -2325,6 +2327,10 @@ func douse_span(field: Node, x0: float, x1: float, jet: int = -1) -> void:
 	if not has_field and not is_inside_tree():
 		return
 	if has_field:
+		var mid := (x0 + x1) * 0.5
+		if jet != _hissed_jet and field.has_method("flame_near") and float(field.flame_near(mid)) <= (x1 - x0) * 0.5:
+			_hissed_jet = jet                    # (one jet, one hiss, however many of its waves reach the flames)
+			FireSound.doused(get_parent(), Vector2(mid, global_position.y))
 		if jet >= 0 and field.has_method("spray_span"):
 			field.spray_span(x0, x1, jet)
 		elif field.has_method("extinguish_span"):
@@ -2665,10 +2671,12 @@ func heal(states: int) -> bool:
 	return true
 
 
-func receive_hit(amount: int = 1) -> void:
+## True when the hit LANDED (nothing lands on a rolling player): whoever threw it knows to make the sound of it (EnemyVoice.blow).
+func receive_hit(amount: int = 1) -> bool:
 	if not _begin_hit():
-		return
+		return false
 	take_damage(amount)
+	return true
 
 
 ## One tick of fire (WorldState "FIRE DAMAGE"): the same reaction as any hit — the flash, the hurt pose, the pack slammed shut — but

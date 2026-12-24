@@ -15,7 +15,7 @@ extends RefCounted
 const ENEMY_PLANE := preload("res://scripts/enemy_plane.gd")
 
 ## Actors in a corridor or a flat share one walking LANE, so the vertical origin gap between rigs (the player
-## 386, a standard zombie 370, a homeless-pack survivor 419 …) must never count — only the plane does.
+## 386, a standard zombie 370, a survivor 419 …) must never count — only the plane does.
 const NO_REACH := INF
 
 

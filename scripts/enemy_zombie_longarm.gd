@@ -74,20 +74,26 @@ func _physics_process(delta: float) -> void:
 
 ## The RED lash (low, straight, quick). A survivor in its jaws takes the one blow at the end (the base's `deliver_ally_attack`), not two.
 func _deliver_red(distance: float) -> void:
+	EnemyVoice.at(get_parent(), "longarm", "lash_red", global_position)
 	if EnemyMind.prey_is_ally(self):
 		return
 	if distance <= RED_REACH + _reach_bonus() + _crowd_bonus:
 		if player and player.has_method("receive_hit"):
-			player.receive_hit(ATTACK_DAMAGE * (2 if on_fire else 1))
+			var hit: int = ATTACK_DAMAGE * (2 if on_fire else 1)
+			if player.receive_hit(hit):
+				EnemyVoice.blow(player, hit)
 
 
 ## The WHITE lash (over the top in an arc), as the attack timer runs out: reaches further than the red one.
 func _deliver_attack(distance: float) -> void:
 	_red_landed = false
 	_combo_done = true
+	EnemyVoice.at(get_parent(), "longarm", "lash_white", global_position)
 	if distance <= WHITE_REACH + _reach_bonus() + _crowd_bonus:
 		if player and player.has_method("receive_hit"):
-			player.receive_hit(ATTACK_DAMAGE * (2 if on_fire else 1))
+			var hit: int = ATTACK_DAMAGE * (2 if on_fire else 1)
+			if player.receive_hit(hit):
+				EnemyVoice.blow(player, hit)
 
 
 ## What the player's SHOVE may reach (player.gd `_can_strike_me`: "anything that can strike you can be shoved"). NOT the lashes' length - a shove is a hand's length - so a Chimera is shoved as any

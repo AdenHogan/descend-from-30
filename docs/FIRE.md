@@ -95,7 +95,7 @@ fire when the run began (`WorldState.stair_in_fire`), and one that catches aligh
 
 ## 7. What this audit did not check
 
-The look of any fire (engine captures exist from rounds 29-49, none new), fire sound (the Molotov has its own loops, the corridor field's sound was not looked at), a flat's fire in play, the stairwell's
+The look of any fire (engine captures exist from rounds 29-49, none new), fire sound (recorded and in the flats too since round 60, `docs/AUDIO.md`; nobody has listened to it), a flat's fire in play, the stairwell's
 own flames, the HUD's smoke veil, how a whole run feels with 46 % of the building alight (run 3), and the existing `fire_test` / `molotov_test` / `building_floors_test` beyond running the first two green
 this round. Run-to-run persistence of the creep (a snapshot restored only at the same stage) was read, not exercised.
 

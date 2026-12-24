@@ -516,8 +516,8 @@ func _violent_tick(p: Node, dx: float, dist: float, p_ok: bool, delta: float) ->
 
 
 func _strike(p: Node, dist: float, p_ok: bool) -> void:
-	if p_ok and dist <= REACH + 8.0 and p.has_method("receive_hit"):
-		p.receive_hit(1)
+	if p_ok and dist <= REACH + 8.0 and p.has_method("receive_hit") and p.receive_hit(1):
+		_blow_lands(p)
 	_attack_cd = ATTACK_CD
 	if _lashing:
 		# A scared one only ever snaps ONCE, then it's running again.
@@ -526,6 +526,15 @@ func _strike(p: Node, dist: float, p_ok: bool) -> void:
 		_set_state("flee")
 		return
 	_set_state("wary")
+
+
+## Their blow landing on you: the sound of what they hit you with (the list the survivors use), a thud for a bare fist.
+func _blow_lands(p: Node2D) -> void:
+	var with := AllyCombat.kind_of(weapon)
+	if with == "fists":
+		EnemyVoice.blow(p)
+	else:
+		Sfx.at(get_parent(), Sfx.pick(AllyCombat.melee_sounds(with)), p.global_position, -6.0, randf_range(0.92, 1.08), 600.0)
 
 
 ## Turns on the player (says `moment`, persisted).

@@ -32,6 +32,6 @@ A player with no fuse, no canister and no flat in reach must go back up and look
 
 ## Placeholders and not built
 
-- `sprinkler_flood.wav`, `mist_loop.wav` are generated (`tools/gen_fire_audio.py`), like the rest of the fire's audio; heard by nobody yet. The corridor fire now crackles as well (it was silent until this round).
+- `sprinkler_flood.wav`, `mist_loop.wav` are cut from recordings since round 60, like the rest of the fire's audio (`docs/AUDIO.md` "The recorded sounds"); heard by nobody yet. The corridor fire crackles as well (it was silent until this round), a burning flat since round 60.
 - A flat's own fire is not a wall (it has no route to shut). The descent bot does not know the wall, so `docs/BOT_RUNS.md` numbers predate it.
 - Art: `tools/art/sprinkler_panel.py` (in the gate).

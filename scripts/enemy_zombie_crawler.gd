@@ -128,6 +128,7 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 		animated_sprite.modulate = POUNCE_TINT
 		velocity.x = 0.0
 		state = "chase"
+		EnemyVoice.say(self, "strike")               # the squeal of the coil: it lasts through the leap, so the bite it lands with has no cry of its own
 		return true
 	return false
 
@@ -222,9 +223,7 @@ func _begin_drop() -> void:
 	animated_sprite.flip_v = false
 	animated_sprite.speed_scale = 1.0
 	animated_sprite.play("Attack")
-	if moan_player != null:
-		moan_player.pitch_scale = voice_pitch * 1.35
-		moan_player.play()
+	EnemyVoice.say(self, "drop")
 
 
 func _land() -> void:

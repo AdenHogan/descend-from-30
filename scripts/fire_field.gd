@@ -598,42 +598,17 @@ func tick(dt: float) -> void:
 	_walls_stale = true
 
 
-# THE SOUND OF IT: the corridor fire crackles (until 2026-12-22 only a Molotov did). One loop, as loud as the nearest flame is near, deeper and heavier for a blaze. Not in a backdrop.
-const LOOP_SOUND := preload("res://assets/audio/fire/fire_loop.wav")
-const LOOP_NEAR_DB := {STAGE_LIGHT: -15.0, STAGE_BLAZE: -8.0}
-const LOOP_REACH := 620.0
+# THE SOUND OF IT (scripts/fire_sound.gd): one loop, as loud as the nearest flame is near the player; a light fire crackles, a blaze roars.
 var _loop: AudioStreamPlayer = null
 
 
-## How loud the fire is at x, 0 (silent) to 1 (standing by it).
-func loudness_at(x: float) -> float:
+## How far x is from the nearest burning cell, px (INF: nothing burns).
+func flame_near(x: float) -> float:
 	var near := INF
 	for i in range(cell_count):
 		if state_of(i) == BURNING:
 			near = minf(near, absf(cell_x(i) - x))
-	return clampf(1.0 - near / LOOP_REACH, 0.0, 1.0) if near < INF else 0.0
-
-
-func _update_sound(delta: float) -> void:
-	var root := get_parent()
-	var p = root.get_node_or_null("Player") if root != null else null
-	if p == null or root.get("passive") == true:
-		return
-	var loud := loudness_at(p.global_position.x)
-	if _loop == null:
-		if loud <= 0.0:
-			return
-		var st: AudioStreamWAV = LOOP_SOUND.duplicate()
-		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		st.loop_end = int(st.get_length() * st.mix_rate)
-		_loop = AudioStreamPlayer.new()
-		_loop.stream = st
-		_loop.volume_db = -60.0
-		_loop.pitch_scale = 0.8 if stage == STAGE_BLAZE else 1.0
-		add_child(_loop)
-		_loop.play(randf() * 2.0)
-	var want: float = float(LOOP_NEAR_DB.get(stage, -15.0)) + linear_to_db(maxf(loud * loud, 0.001))
-	_loop.volume_db = move_toward(_loop.volume_db, want, delta * 60.0)
+	return near
 
 
 func _exit_tree() -> void:
@@ -643,7 +618,7 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	_update_sound(delta)
+	_loop = FireSound.tend(self, _loop, stage, delta)
 	_acc += delta
 	while _acc >= SIM_DT:
 		_acc -= SIM_DT

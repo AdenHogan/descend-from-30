@@ -27,7 +27,6 @@ const HALF_POUNCE_BITE_WIND := 0.2
 # the birth: thrown out of the puddle either way, sliding to a stop, in the Hit pose (the strip's first two frames are the pale flash of the burst), unable to act - and a hit still kills it
 const EMERGE_TIME := 0.6
 const EMERGE_SPEED := 220.0          # px/s at the throw; it dies away as the square of what is left of EMERGE_TIME (~44 px in all)
-const BORN_VOICE := 1.6              # the squeal: its voice, this much higher
 
 var _emerge_t := 0.0
 var _emerge_dir := 1.0
@@ -66,9 +65,7 @@ func begin_emerge(dir: float, parent_enemy: Node = null) -> void:
 		_alert_positional = bool(parent_enemy.get("_alert_positional"))
 		_seen_x = float(parent_enemy.get("_seen_x"))
 		_seen_valid = bool(parent_enemy.get("_seen_valid"))
-	if moan_player != null:
-		moan_player.pitch_scale = voice_pitch * BORN_VOICE
-		moan_player.play()
+	EnemyVoice.say(self, "born")
 
 
 func is_emerging() -> bool:

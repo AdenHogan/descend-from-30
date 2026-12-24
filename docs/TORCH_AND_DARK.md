@@ -268,6 +268,5 @@ burned at about half a second - its first tick; a floor-12 Seam has 1-2 hp by th
 where it had hung for about six seconds (tinting the wall green, then lilac, as its hue went round) and broke up at the end, and a flat violet scorch with a few glints lay on the floor
 under it. Not seen: a real monitor, any sound, the reduce-flashing variant, a Seam at the other hover heights in play.
 
-**Not known / not built:** how any of it LOOKS on a real monitor; the shriek is the standard moan pitched up 1.35x and its death burst and its slash have no
-sound of their own; no drawn "closing against the light" pose (the flinch is the Hit strip); the Seam itself is not fooled by a hide (it hunts by the
+**Not known / not built:** how any of it LOOKS on a real monitor; (its shriek, burst and slash have recordings of their own since round 60;) no drawn "closing against the light" pose (the flinch is the Hit strip); the Seam itself is not fooled by a hide (it hunts by the
 same sight and noise rules as the rest: the proposal's first guess, kept); whether the beam is too strong or too weak against a real Seam in play.

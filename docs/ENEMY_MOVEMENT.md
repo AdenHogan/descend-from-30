@@ -39,7 +39,7 @@ and its light under 125 %.
   Heights are of the sprite's LOWEST drawn pixel (what `EnemyFeet` lifts: the falling bead of Idle frame 0), which hangs `MASS_DROP` 9 px under the mass: 35 / 41 / 29 are the old ball's 44 / 50 / 38 less 9, so the mass sits where the ball's
   underside did. The SPRITE is lifted and thrown about; the collision box stays on the floor, because every feet measurement reads it (`EnemyFeet`, the shadow, the plane checks).
 - **SURGES**: `SPEED` is rewritten every frame (0.25-1.75 x 56), so it lurches in bursts and stalls.
-- **THE DIVE**: inside `DIVE_RANGE` 190 px (and outside its bite reach) it stops and SHRIEKS for 0.7 s (the tell: the Attack frames, the rift opening; the standard moan pitched up to 1.35 — a placeholder, no shriek is recorded), then
+- **THE DIVE**: inside `DIVE_RANGE` 190 px (and outside its bite reach) it stops and SHRIEKS for 0.7 s (the tell: the Attack frames, the rift opening; a recorded shriek of its own since round 60, `docs/AUDIO.md`), then
   LUNGES at you at 340 px/s for 0.55 s, held wide open on the strike frame (it does NOT spin any more), and bites where it lands; the rift then closes (the Attack plays on from the strike frame). 3.4 s cooldown; a hit, a shove, the torch or
   death ends it. The state names `"scream"` / `"spin"` are kept (`"spin"` is the lunge).
 - **Melee**: `can_be_meleed()` is true only while it is at or below `MELEE_MAX_H` 41 px. `player._do_melee_attack` skips a target that answers false. A bullet always lands.
@@ -114,7 +114,7 @@ tip; a hit mid-combo that must leave no stale blow), with a control for each gua
 
 **Judgement calls for the owner** (every number is a first guess): two blows of 1 damage each (a combo that lands both costs 2); the 0.24 s pause rather than none; no crouch rule; speed 24 (it is slow on purpose); sight 190 px;
 +2 health; the shove treated as a hand's length; the descent ramp's +8 reach applies to both lashes (on floor 12 the red reach is 159 px and the white 188 px).
-**Not done:** no balance re-measure (fight odds, `docs/NPC_BALANCE.md`, the descent bot: the reach is much longer than the Stretched's 62 px, so these numbers are STALE for the long-arm); no sound of its own (the standard's moan);
+**Not done:** no balance re-measure (fight odds, `docs/NPC_BALANCE.md`, the descent bot: the reach is much longer than the Stretched's 62 px, so these numbers are STALE for the long-arm); its own voice since round 60 (`docs/AUDIO.md` "The recorded sounds");
 a Chimera recorded dead is re-laid on re-entry as the standard husk (`CorpseSprite` has no long-arm body: the same as the Stretched and the Bloated); no `PointLight2D`.
 
 ## The spitter - the plant (rounds 50x-50z; the POD is BUILT, round 51d; the BULB is BUILT, round 51e; its spawn rules and the molotov parts, rounds 51e / 51f)
@@ -141,7 +141,7 @@ green sheaths, an open lime flower over a bowl of acid; B the Pod: an ivory husk
 
 `tests/pod_test.tscn` (44 checks: numbers against the real strips, SpriteFrames and monsters.json; the shot fired for real at a stand-in player, standing and crouching, and from a lane off; fire against a Servant as the control;
 the death and the recorded kind; passable alive against a Servant in a real corridor), mutation-checked with seven breaks. **Judgement calls for the owner:** the kiting, ranges, cooldown and 1 damage are the old spitter's, unchanged; its
-speed stays 30 px/s; the capsule is smaller than the old one; the shrivel is a drying and a sag of the idle drawing, not a hand-drawn death (the flower does not fold on its own); it keeps the standard moan (no sound of its own).
+speed stays 30 px/s; the capsule is smaller than the old one; the shrivel is a drying and a sag of the idle drawing, not a hand-drawn death (the flower does not fold on its own); it creaks, spits and splats with recordings of its own since round 60 (`docs/AUDIO.md`).
 **Not done when 51d landed (the next block did the spawn ramp, the Bulb and the molotov parts):** no balance re-measure (fight odds, `docs/NPC_BALANCE.md`, the descent bot).
 
 **Round 51e - THE BULB IS WIRED, and WHERE THE PLANTS GROW; round 51f - THE MOLOTOV PARTS** (BUILT v1; the LOOK seen in engine captures, the FEEL unplayed; every number a first guess for the owner to steer). Owner, 2026-12-06: "Wire it all yeah", on top of "Bulb only from floor 12 down",
@@ -178,8 +178,8 @@ never a pile), the two kinds are shuffled along the floor, none lies on a door's
 a re-roll / a rest / a save / a new run, the parts plan, the keep-out and the Bulb on the real floor live and as a pan's backdrop, and the real player walking from the stair to all four parts and being held by the real Bulb: the control with the Bulb gone walks on through); `enemy_variety_test` covers the Pod's table and the Bulb's settle line.
 
 **Judgement calls for the owner:** the three chances; the gloop is a slow and nothing more; no Bulb on floor 1; a Bulb floor has no survivors, boss, haven or husk; the Servants near it are skipped; the melee pocket against its body is safe (it cannot strike a body standing against it);
-a climber arriving from below steps off on the far side of the Bulb from the parts, but never needs to pass it (they go back down by the stair they came up). **Not done:** no balance re-measure (`docs/NPC_BALANCE.md`, the descent bot: `tools/bot_run` sets only `survivor_rule`, so bots meet no Bulb); no sound of its own (the
-standard's moan); no `PointLight2D`; a save made while standing inside a would-be Bulb spot is not guarded (the physics pushes the player out).
+a climber arriving from below steps off on the far side of the Bulb from the parts, but never needs to pass it (they go back down by the stair they came up). **Not done:** no balance re-measure (`docs/NPC_BALANCE.md`, the descent bot: `tools/bot_run` sets only `survivor_rule`, so bots meet no Bulb); (its creaks, burst and splats are recordings of its own since round 60:
+`docs/AUDIO.md`); no `PointLight2D`; a save made while standing inside a would-be Bulb spot is not guarded (the physics pushes the player out).
 
 **Round 50z, their answers to the open questions** (each is built in the concept; the Pod's are wired by the round 51d block above, the Bulb's by the round 51e block below): "I actually meant can't. So push would be useless. Additionally, with the pod and bulb, fire should double damage. The bulb needs to have additional health too.
 This would also shakeup the item meta, requiring players to find and create molotovs." / "Four would be good, for the big one, they should be bigger, mucusey and gross, and potentially leave a green residue on the floor." / "Correct, sleeping, moving, idle, just not attack." /

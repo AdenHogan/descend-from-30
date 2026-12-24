@@ -38,8 +38,7 @@ const BLACKOUT_MIN := 9.0
 const BLACKOUT_MAX := 21.0
 const MOAN_MIN := 16.0
 const MOAN_MAX := 34.0
-const MOAN_DB := -19.0
-const MOANS := ["res://assets/audio/zombie/moan_1.wav", "res://assets/audio/zombie/moan_2.wav", "res://assets/audio/zombie/moan_3.wav", "res://assets/audio/zombie/moan_4.wav"]
+const MOAN_DB := -17.0
 # [x to start, low end, high end of the stretch of corridor it keeps to] — three shamblers. The hall's bicycle stands in the lamp's pool at x 602..666 (the first thing the title shows —
 # owner round 48h: it must read on its own), so no stretch crosses it: one dead keeps to the left of it, one to the right, one down by the menu (title_test checks the gap).
 const DEAD := [[530.0, 470.0, 575.0], [780.0, 690.0, 880.0], [430.0, 380.0, 460.0]]
@@ -258,13 +257,11 @@ func _moan_tick(delta: float) -> void:
 	if _moan_in > 0.0 or _moan == null:
 		return
 	_moan_in = _rng.randf_range(MOAN_MIN, MOAN_MAX)
-	var path: String = String(MOANS[_rng.randi() % MOANS.size()])
-	if ResourceLoader.exists(path) and not _moan.playing:
-		var s = load(path)
-		if s is AudioStream:
-			_moan.stream = s
-			_moan.pitch_scale = _rng.randf_range(0.80, 0.96)       # low and far
-			_moan.play()
+	var pool := EnemyVoice.streams("standard", "idle")             # the Servants' own (scripts/enemy_voice.gd)
+	if not pool.is_empty() and not _moan.playing:
+		_moan.stream = pool[_rng.randi() % pool.size()]
+		_moan.pitch_scale = _rng.randf_range(0.80, 0.96)           # low and far
+		_moan.play()
 
 
 # ---- the dead --------------------------------------------------------------------------------------------------------------------

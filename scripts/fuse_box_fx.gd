@@ -163,12 +163,8 @@ func setup(seed_value: int = 0) -> bool:
 	_arc_light.texture_scale = 0.5
 	_arc_light.position = _centre
 	add_child(_arc_light)
-	var hum_stream: AudioStreamWAV = (SND_HUM as AudioStreamWAV).duplicate()
-	hum_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	hum_stream.loop_begin = 0
-	hum_stream.loop_end = int(hum_stream.get_length() * float(hum_stream.mix_rate))
 	_hum = AudioStreamPlayer2D.new()
-	_hum.stream = hum_stream
+	_hum.stream = Sfx.looped(SND_HUM)
 	_hum.volume_db = -22.0
 	_hum.max_distance = 330.0
 	_hum.position = _centre

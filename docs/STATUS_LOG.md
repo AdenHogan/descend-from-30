@@ -3443,3 +3443,8 @@ Owner: "Do all the still to do" (of round 59's list), "But not the pixel lab one
 - What moved with it: running away 100 / 95 -> 150 / 142 px/s; a threatening resident stands still and shakes the thing at you; a gun-holder steps back facing what comes; the one at the lift stands in front of the doors, back to us (x 984 -> 1046).
 - **Found by its own test:** a held thing one pixel off the fist in 20 of 2,910 grips; the one at the lift facing the wrong way until the first tick.
 - `enemy_mind_test`'s prey check pins the Servant's sight now (somebody who runs at 150 left its 100 px within ten frames).
+- **Recorded sounds** (`docs/AUDIO.md` "The recorded sounds"; `tools/cut_recordings.py`, `scripts/enemy_voice.gd`, `fire_sound.gd`, `sfx.gd`; suite `enemy_voice_test`; `cut_recordings.py --check` in the gate): 116 sounds cut from 67 CC0
+  recordings (FSD50K), nothing bought. Every kind has a voice of its own for idling, seeing you, striking, pain and death; the fire is recorded, by stage, and burns out loud in flats too. The old generator of the fire's sounds is retired; the four
+  synthesised moans lie unused until the owner has heard the new ones. Nobody has listened to any of it: chosen by measurement and by spectrogram.
+- **Silent until now, and nobody had noticed:** a blow landing on the player (a creature's or a resident's), a burning flat, the extinguisher, the Seam's slash, a newborn half, a Bloated letting go of the wall, and **the night's rain in every flat** (a WAV told
+  to loop and not told where it ends stops at once). The slow heart of the hiding places and the opening's hum went round the first fifth of themselves. One door for loops now, `Sfx.looped`, and the suite refuses a second.

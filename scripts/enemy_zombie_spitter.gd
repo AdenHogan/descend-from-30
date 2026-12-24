@@ -140,6 +140,7 @@ func _deliver_attack(_distance: float) -> void:
 	var feet_y: float = _player_feet_y()
 	proj.lob(Vector2(global_position.x + dir * MUZZLE_DX, feet_y - MUZZLE_HEIGHT), dir, player.global_position.x, feet_y)
 	get_parent().add_child(proj)
+	EnemyVoice.at(get_parent(), "spitter", "spit", global_position, 0.0, 600.0)
 
 
 ## The floor line the player stands on: their origin plus the bottom of their collision box (the same measure the enemies' feet use, EnemyFeet).

@@ -290,7 +290,7 @@ and you get a deliberately vague report (a number only for Alex). The roaming "T
 behind a sofa or an armchair, flat against the wall beside a doorway (on the side the dead are not coming from), or — at night, torch off — in a DARK ZONE (round 52e: a few drawn pools of black, one or two to a night floor or flat, where the lights really are out — and none while a true light is on the screen; the dark elsewhere makes you harder to see but is not a place to hide). A dead thing too
 close when you commit has you; one further off shambles past; a searcher that lingers finds you. The dead see less far into the dark and further to a lit torch. PARTIAL: story
 (baked) rooms have no furniture to hide in, corridors have only the dark zones, creeping behind furniture as cover and combat from cover are not built.
-Audio is CC0 / generated: footsteps, zombie shuffles, moans, glass, fire, storm, room hums, a tonal opening drone. **Round 46 (`AUDIO.md`):** cleaned of static (pink noise under steep ceilings,
+Audio is CC0: recorded (the creatures' voices, a set for each of the nine kinds, and the fire: **round 60**, `AUDIO.md` "The recorded sounds", unheard) or generated (shuffles, glass, storm, room hums, a tonal opening drone), with Kenney's footsteps and impacts. **Round 46 (`AUDIO.md`):** cleaned of static (pink noise under steep ceilings,
 a Master limiter, a gate that measures every file), a recomposed stereo exploration loop, and a **pulse-pounding 140 BPM breach-room track** that takes over while a breach flat's dead stand.
 
 ## 9. Risk and resource design
@@ -421,7 +421,7 @@ final fire/FX (impact puffs, muzzle flash). All in-house art (rooms, corridors, 
 made to be replaced by an artist working from the locked templates.
 
 ### C. Audio
-Replace the synthetic moans / gunshot / heartbeat with recorded SFX; an ambient building tone per time of day; listen
+The gunshot, the heartbeat and the shuffles are still synthetic (the creatures and the fire are recorded since round 60); the player makes no sound when hurt; an ambient building tone per time of day; listen
 animation audio; resident voices; pack flap/slam, rummage; an opening music cue; more music moods on the claim system (`Game.music_claim` — a merchant, a rest, a boss, the lobby); a loudness / true-peak pass and volume sliders in Settings. (Drawer / door-open / node sounds are built — round 45c/d.)
 
 ### D. Platform and verification debt

@@ -11,7 +11,7 @@ const SHADOW_NEAR := Color(0.40, 0.43, 0.46, 1.0)      # ...and what it comes to
 const NEAR := 46.0
 const FAR := 120.0
 const LOOP := preload("res://assets/audio/fire/mist_loop.wav")
-const LOOP_DB := -17.0
+const LOOP_DB := -16.0
 
 const SHADER := "
 shader_type canvas_item;
@@ -78,11 +78,8 @@ func _exit_tree() -> void:
 func _process(_delta: float) -> void:
 	shade_bodies()
 	if _loop == null and get_parent().get("passive") != true:
-		var st: AudioStreamWAV = LOOP.duplicate()
-		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		st.loop_end = int(st.get_length() * st.mix_rate)
 		_loop = AudioStreamPlayer.new()
-		_loop.stream = st
+		_loop.stream = Sfx.looped(LOOP)
 		_loop.volume_db = LOOP_DB
 		add_child(_loop)
 		_loop.play()

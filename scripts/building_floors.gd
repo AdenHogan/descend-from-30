@@ -661,11 +661,7 @@ func _emerge(z: Node, x: float, on_left: bool, is_up: bool) -> void:
 	if is_up and spr != null:
 		spr.modulate.a = 0.0
 		create_tween().tween_property(spr, "modulate:a", 1.0, FOLLOW_EMERGE_FADE)
-	var moan = z.get("moan_player")        # the tell: a moan from the stairwell (the riser's own, a notch lower), so you hear it arrive
-	if moan != null and is_instance_valid(moan):
-		moan.stream = z.MOAN_STREAMS.pick_random()
-		moan.pitch_scale = float(z.voice_pitch) * 0.8
-		moan.play()
+	EnemyVoice.arrive(z, 0.86)             # the tell: its voice from the stairwell, a notch lower, so you hear it arrive
 
 
 # --- The long way round (scripts/flank.gd) ---

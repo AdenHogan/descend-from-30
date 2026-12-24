@@ -126,5 +126,6 @@ func _burst(x: float) -> void:
 		g.setup(row)
 		parent.add_child(g)
 		g.global_position = Vector2(x, _floor_y)
+		EnemyVoice.at(parent, "bulb", "splat", Vector2(x, _floor_y), -2.0, 600.0)
 	landed.emit(x)
 	queue_free()

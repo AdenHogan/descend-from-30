@@ -132,10 +132,7 @@ func _start_sound(spec: Array) -> void:
 	if not (s is AudioStream):
 		return
 	if s is AudioStreamWAV:
-		var wav := s as AudioStreamWAV
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_begin = 0
-		wav.loop_end = int(wav.get_length() * float(wav.mix_rate))
+		s = Sfx.looped(s)
 	_loud = float(spec[1])
 	_near = float(spec[2])
 	_reach = float(spec[3])

@@ -34,6 +34,7 @@ var seed_salt: String = ""         # apartment id, for the per-apartment seed
 var _spots: Array = []             # [{x, sz}] actively burning patches
 var _scars: Array = []             # [x] doused/charred patches → scorch + smoulder smoke
 var _t: float = 0.0
+var _loop: AudioStreamPlayer = null   # its roar (FireSound.tend)
 
 
 
@@ -48,6 +49,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_update_lights()
+	_loop = FireSound.tend(self, _loop, stage, delta)
 	_smoke_sync_t -= delta
 	if _smoke_sync_t <= 0.0:
 		_smoke_sync_t = 0.25
@@ -170,6 +172,19 @@ func fire_hot_at(x: float) -> bool:
 
 func any_burning() -> bool:
 	return not _spots.is_empty()
+
+
+## How far x is from the nearest burning spot, px (INF: nothing burns). What the fire's sound follows (scripts/fire_sound.gd; until round 60 a burning flat was silent).
+func flame_near(x: float) -> float:
+	var near := INF
+	for s in _spots:
+		near = minf(near, absf(float(s["x"]) - x))
+	return near
+
+
+func _exit_tree() -> void:
+	if _loop != null:
+		_loop.stop()
 
 
 func has_smoulder() -> bool:

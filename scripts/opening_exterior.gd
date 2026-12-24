@@ -846,8 +846,7 @@ func _lay_burning(node: Node2D) -> void:
 func _stream(path: String, loop: bool) -> AudioStream:
 	var s = load(path)
 	if s is AudioStreamWAV and loop:
-		(s as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
-		(s as AudioStreamWAV).loop_end = int((s as AudioStreamWAV).data.size() / 2)
+		return Sfx.looped(s)
 	return s if s is AudioStream else null
 
 

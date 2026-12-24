@@ -62,6 +62,9 @@ func _set_on_fire(v: bool) -> void:
 		_fire_fx = ENEMY_FIRE.new()
 		_fire_fx.position = Vector2(0, -6)
 		add_child(_fire_fx)
+		FireSound.caught(self)
+		if not is_dead and riser_phase == "":
+			EnemyVoice.say(self, "hurt")          # (it feels it)
 	elif not v and _fire_fx != null:
 		_fire_fx.queue_free()
 		_fire_fx = null
@@ -690,18 +693,14 @@ func break_distraction() -> void:
 	state = "chase"
 	animated_sprite.play("Walk")
 
-# Off-screen presence: positional moans/shuffles the player can HEAR before
-# seeing (docs/SOUND_STEALTH.md — this is why roaming listen isn't needed).
-const MOAN_STREAMS = [
-	preload("res://assets/audio/zombie/moan_1.wav"),
-	preload("res://assets/audio/zombie/moan_2.wav"),
-	preload("res://assets/audio/zombie/moan_3.wav"),
-	preload("res://assets/audio/zombie/moan_4.wav"),
-]
-var moan_player: AudioStreamPlayer2D = null
+# ITS VOICE (scripts/enemy_voice.gd: what each kind sounds like, and who may cut whom off). Off-screen presence: the player HEARS it before seeing it (docs/SOUND_STEALTH.md: this is why a
+# roaming listen isn't needed).
+var moan_player: AudioStreamPlayer2D = null       # its mouth
 var moan_timer: float = 0.0
-# Each zombie gets its own voice (pitch offset) so a crowd never choruses.
-var voice_pitch: float = 1.0
+var voice_pitch: float = 1.0                      # each body its own, so a crowd never choruses
+var voice_kind: String = ""
+var voice_moment: String = ""                     # what it said last, and when
+var voice_ms: int = -100000
 
 
 # A breach room's LEADER (owner round 21) that isn't a big zombie — a crawler, a long-arm, a spitter:
@@ -841,10 +840,7 @@ func _riser_tick(delta: float) -> void:
 func _riser_begin_rise() -> void:
 	riser_phase = "rise"
 	_riser_t = 0.0
-	if moan_player != null:
-		moan_player.stream = MOAN_STREAMS.pick_random()
-		moan_player.pitch_scale = voice_pitch * 0.8
-		moan_player.play()
+	EnemyVoice.arrive(self, 0.8)
 	if not riser_scripted and is_instance_valid(player) and absf(player.global_position.x - global_position.x) < 260.0:
 		HUD.show_feedback(RISER_WAKE_LINES[posmod(hash(spawn_key), RISER_WAKE_LINES.size())])
 
@@ -897,17 +893,7 @@ func _ready() -> void:
 	add_to_group("zombie")
 	_set_hp_from_floor()
 	_register_zombie_exceptions()
-	moan_player = AudioStreamPlayer2D.new()
-	moan_player.name = "MoanPlayer"
-	moan_player.volume_db = -2.0
-	moan_player.max_distance = 650.0
-	# Enemy SFX bus so the stair ascent can fade the floor's moans out without
-	# quieting the music (see Game._ensure_enemy_bus).
-	if AudioServer.get_bus_index(Game.ENEMY_BUS) != -1:
-		moan_player.bus = Game.ENEMY_BUS
-	add_child(moan_player)
-	voice_pitch = randf_range(0.82, 1.22)
-	moan_timer = randf_range(0.5, 9.0)
+	moan_player = EnemyVoice.open(self)
 
 func _register_zombie_exceptions() -> void:
 	# Swarm fix: zombies ignore collisions with each other (mutually), so a group
@@ -1105,7 +1091,9 @@ func _reach_bonus() -> float:
 func _deliver_attack(distance: float) -> void:
 	if distance <= _attack_reach() + _crowd_bonus:
 		if player and player.has_method("receive_hit"):
-			player.receive_hit(ATTACK_DAMAGE * (2 if on_fire else 1))
+			var hit: int = ATTACK_DAMAGE * (2 if on_fire else 1)
+			if player.receive_hit(hit):
+				EnemyVoice.blow(player, hit)
 
 
 func receive_damage(amount: int, damage_type: String) -> void:
@@ -1127,6 +1115,7 @@ func receive_damage(amount: int, damage_type: String) -> void:
 			state = "hit"
 			state_timer = HIT_DURATION
 			animated_sprite.play("Hit")
+			EnemyVoice.say(self, "hurt")
 		return
 	current_hp -= amount
 	if current_hp <= 0:
@@ -1155,6 +1144,7 @@ func receive_damage(amount: int, damage_type: String) -> void:
 func _hurt() -> void:
 	hurt_timer = HURT_TIME
 	ENEMY_HURT.blink(self, HURT_TIME)
+	EnemyVoice.say(self, "hurt")
 	_make_passable_to_player()
 	if state == "knockdown":
 		return
@@ -1208,6 +1198,7 @@ func _die() -> void:
 	if riser_phase != "":
 		_riser_up()
 	is_dead = true
+	EnemyVoice.say(self, "death")
 	_fall_off_the_stairs()
 	ENEMY_PLANE.lay_down(self)
 	WorldState.note_kill()          # journal stat: enemies felled this run
@@ -1399,12 +1390,7 @@ func _physics_process(delta: float) -> void:
 			_alert_positional = false
 	_spread_cd = maxf(0.0, _spread_cd - delta)
 
-	moan_timer -= delta
-	if moan_timer <= 0.0:
-		moan_timer = randf_range(3.0, 14.0)
-		moan_player.stream = MOAN_STREAMS.pick_random()
-		moan_player.pitch_scale = voice_pitch * randf_range(0.95, 1.05)
-		moan_player.play()
+	EnemyVoice.tick(self, delta)
 	EnemySteps.tick(self, delta, voice_pitch * 0.9)
 
 	# Stairwell horde: while idle up in the shaft, run the shuffle/slice; it returns
@@ -1557,6 +1543,7 @@ func _physics_process(delta: float) -> void:
 					# having walked at the player - one already in reach where it stood, like a Chimera (its lash is longer than its sight), or one the player has since walked past - swung with its back to them.
 					animated_sprite.flip_h = player.global_position.x < global_position.x
 					animated_sprite.play("Attack")
+					EnemyVoice.say(self, "strike")
 				elif crank > ENEMY_CROWD.MAX_ATTACK_RANK and reach <= stand and distance <= effective_detection:
 					# deep in the pack: hold my place, facing the player, until one opens up
 					state = "chase"

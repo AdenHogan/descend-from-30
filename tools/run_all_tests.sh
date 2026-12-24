@@ -228,6 +228,13 @@ else
 	echo "FAIL   audio quality — see tools/audio_audit.py; regenerate with tools/gen_*audio.py / tools/gen_music.py / tools/audio_clean.py"; grep "AUDIO:" "$LOG_DIR/_audio.log" | head -8
 	bad=$((bad + 1))
 fi
+# Every recorded sound has a recipe that says which recording it came from (and so whose it is), and every recipe has its sound (round 60).
+if python3 tools/cut_recordings.py --check >"$LOG_DIR/_recordings.log" 2>&1; then
+	echo "ok     recorded sounds ($(tail -1 "$LOG_DIR/_recordings.log" | sed 's/^cut_recordings: //'))"
+else
+	echo "FAIL   recorded sounds — see tools/cut_recordings.py"; head -8 "$LOG_DIR/_recordings.log"
+	bad=$((bad + 1))
+fi
 for t in tests/*.tscn; do
 	n=$(basename "$t" .tscn)
 	if [ $# -gt 0 ]; then

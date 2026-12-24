@@ -94,6 +94,7 @@ func _hurt() -> void:
 	if state == "attack":
 		hurt_timer = HURT_TIME
 		ENEMY_HURT.blink(self, HURT_TIME)
+		EnemyVoice.at(get_parent(), "bulb", "hurt", global_position)          # (beside the swell, not instead of it: the swell is the warning)
 		return
 	super()
 
@@ -147,6 +148,7 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 		state = "attack"
 		state_timer = ATTACK_WIND
 		animated_sprite.play("Attack")
+		EnemyVoice.say(self, "strike")               # it swells
 		return true
 	state = "chase" if sees else "idle"
 	animated_sprite.play("Walk" if sees else "Idle")
@@ -168,6 +170,7 @@ func burst() -> Array:
 	var parent := get_parent()
 	if parent == null:
 		return out
+	EnemyVoice.at(parent, "bulb", "burst", global_position)
 	var feet_y: float = _own_feet_y()
 	var dmg: int = GLOB_DAMAGE * (2 if on_fire else 1)
 	for i in range(FAN.size()):

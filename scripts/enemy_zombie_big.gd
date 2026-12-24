@@ -85,6 +85,9 @@ func _set_on_fire(v: bool) -> void:
 		_fire_fx = ENEMY_FIRE.new()
 		_fire_fx.position = Vector2(0, -10)
 		add_child(_fire_fx)
+		FireSound.caught(self)
+		if not is_dead:
+			EnemyVoice.say(self, "hurt")
 	elif not v and _fire_fx != null:
 		_fire_fx.queue_free()
 		_fire_fx = null
@@ -122,14 +125,13 @@ var _fire_dir: float = 0.0
 var _panic_t: float = 0.0
 var _fire_swing: bool = false
 
-# Deep-pitched moans — the big one sounds heavier and carries further.
-const MOAN_STREAMS = [
-	preload("res://assets/audio/zombie/moan_1.wav"),
-	preload("res://assets/audio/zombie/moan_2.wav"),
-	preload("res://assets/audio/zombie/moan_4.wav"),
-]
+# Its voice (scripts/enemy_voice.gd): the same fields the Servant carries. The big one sounds heavier and carries further.
 var moan_player: AudioStreamPlayer2D = null
 var moan_timer: float = 0.0
+var voice_pitch: float = 1.0
+var voice_kind: String = ""
+var voice_moment: String = ""
+var voice_ms: int = -100000
 
 
 ## A noise reached me. With a `source` I go and INVESTIGATE the spot; without one I know where the player is (as before).
@@ -170,15 +172,7 @@ func _ready() -> void:
 		add_to_group("corridor_boss")
 		modulate = Color(1.0, 0.66, 0.62)
 	_register_zombie_exceptions()
-	moan_player = AudioStreamPlayer2D.new()
-	moan_player.name = "MoanPlayer"
-	moan_player.volume_db = 0.0
-	moan_player.max_distance = 800.0
-	# Enemy SFX bus so the stair ascent fades the floor's moans, not the music.
-	if AudioServer.get_bus_index(Game.ENEMY_BUS) != -1:
-		moan_player.bus = Game.ENEMY_BUS
-	add_child(moan_player)
-	moan_timer = randf_range(2.0, 7.0)
+	moan_player = EnemyVoice.open(self)
 
 
 func _register_zombie_exceptions() -> void:
@@ -266,6 +260,7 @@ func receive_damage(amount: int, damage_type: String) -> void:
 	state = "hit"
 	state_timer = HIT_DURATION
 	animated_sprite.play("Hit")
+	EnemyVoice.say(self, "hurt")
 
 
 func is_hurt() -> bool:
@@ -320,6 +315,7 @@ func _die() -> void:
 	if is_dead:
 		return
 	is_dead = true
+	EnemyVoice.say(self, "death")
 	ENEMY_PLANE.lay_down(self)
 	if ai_tell != null and is_instance_valid(ai_tell):
 		ai_tell.clear()
@@ -489,12 +485,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_plane_collision()
 
-	moan_timer -= delta
-	if moan_timer <= 0.0:
-		moan_timer = randf_range(5.0, 12.0)
-		moan_player.stream = MOAN_STREAMS.pick_random()
-		moan_player.pitch_scale = randf_range(0.60, 0.72)
-		moan_player.play()
+	EnemyVoice.tick(self, delta)
 	EnemySteps.tick(self, delta, 0.62, EnemySteps.DEFAULT_DB + 4.0)        # heavy: lower + a touch louder than the standards
 	FireSense.before(self, delta)
 
@@ -513,7 +504,9 @@ func _physics_process(delta: float) -> void:
 					EnemyMind.deliver_ally_attack(self, 2 * (2 if on_fire else 1))      # the swing was for a survivor
 				elif _reach_to_player() <= _attack_reach() + _crowd_bonus:
 					if is_instance_valid(player) and player.has_method("receive_hit"):
-						player.receive_hit(2 * (2 if on_fire else 1))   # alight = double, like every enemy
+						var hit: int = 2 * (2 if on_fire else 1)         # alight = double, like every enemy
+						if player.receive_hit(hit):
+							EnemyVoice.blow(player, hit)
 				state = "chase"
 				animated_sprite.play("Walk")
 		"chase", "idle":
@@ -551,6 +544,7 @@ func _physics_process(delta: float) -> void:
 					state_timer = 1.2
 					animated_sprite.flip_h = (player.global_position.x - global_position.x) < 0
 					animated_sprite.play("Attack")
+					EnemyVoice.say(self, "strike")
 				elif crank > ENEMY_CROWD.MAX_ATTACK_RANK and reach <= stand and distance <= effective_detection:
 					state = "chase"
 					velocity.x = 0
