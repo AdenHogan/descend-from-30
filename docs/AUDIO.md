@@ -129,6 +129,8 @@ The gate's `audio_audit.py --check` covers them (121 files, 0 violations when ad
 
 ## What needs an ear (owner)
 
+* **THE SOUND REEL is the quick way to hear them all:** open `tools/sound_reel.tscn` in the editor and press F6 (SPACE = the next one, R = again; every sound is named on the screen with its file's number). The owner was sent it as a
+  4 min 38 s video on 2026-12-24 and asked which to keep.
 * **All 116 recorded sounds of round 60** (nobody has listened to one): is each creature what it looks like, does the Deep sound big and not silly, is the Seam's shriek a warning or a nuisance, are the plants too human or too quiet, is a
   burning flat too loud, does the crackle still read as static anywhere. **And the rain at night, heard for the first time.** One bad sound is one line in `RECIPES`; a whole kind too loud is its `db` in `EnemyVoice.KINDS`.
 
