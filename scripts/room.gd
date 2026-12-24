@@ -1070,11 +1070,12 @@ func _burnt_body_x(u: float) -> float:
 
 
 ## The stretches of a room's floor nothing may be tipped over on ([x, half width], module px): its hiding places, the dead lying in it, the way out to its balcony.
-func _upheaval_obstacles(module: Node2D, slot: int, has_balcony: bool) -> Array:
+## (The hiding places are read off the plan, not off their StealthSpot nodes: a flat seen from the balcony above has no such nodes, and its piles must lie where they will be when the player gets there.)
+func _upheaval_obstacles(module: Node2D, slot: int, has_balcony: bool, fplan: Dictionary) -> Array:
 	var out: Array = []
-	for c in module.get_children():
-		if c is StealthSpot:
-			out.append([c.position.x, c.half_w])
+	for it in fplan.get("items", []):
+		if Stealth.HIDE_PIECES.has(String(it["id"])):
+			out.append([float(it["x"]) + float(it["w"]) * 0.5, float(it["w"]) * 0.5])
 	for d in _dead_spots:
 		if d["module"] == module:
 			out.append([float(d["pos"].x), Upheaval.BODY_GAP])
@@ -1221,7 +1222,7 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 			_place_before_anchors(instance, window)
 			window.setup(Vector2(wlx, MODULE_WINDOW_Y - instance.position.y), live, absi(hash(apartment_id + "_win_" + str(i))), _apt_floor())
 		if turned_over and not charred_flat and not _is_cabinet_room(apartment_id, i, layout[i]):
-			Upheaval.add_to(instance, apartment_id, i, layout[i], _upheaval_obstacles(instance, i, has_balcony), live)
+			Upheaval.add_to(instance, apartment_id, i, layout[i], style_of(scene_path, layout[i], fplan), _upheaval_obstacles(instance, i, has_balcony, fplan), live)
 		# DEPTH AND LIGHT (scripts/room_depth.gd, round 49s): the shade a room keeps where light does not reach (ceiling, corners, away from its daylight) and, in a planned
 		# room, each piece's own shadow thrown on the wall behind it, away from the window by day and from a lit lamp by night. Live and backdrop alike.
 		var day_x: float = BalconyGeo.CENTER_DX if has_balcony else _window_x(i, layout[i], scene_path, not fplan.is_empty())
@@ -1521,6 +1522,17 @@ static func furniture_plan_for(apt: String, slot: int, room_type: String, breach
 			ctx["blocked"] = [FurniturePlanner.balcony_box()]
 		_furniture_plans[key] = FurniturePlanner.plan(room_type, style, seed_, ctx)
 	return _furniture_plans[key]
+
+
+## The STYLE of a room (FurniturePlanner's: "den", "country"...): the plan's own, or for a painted room the one whose recipe says it is that module (`legacy`). "" for a module nothing describes.
+static func style_of(scene_path: String, room_type: String, fplan: Dictionary) -> String:
+	if not fplan.is_empty():
+		return String(fplan["style"])
+	var idx: int = MODULE_VARIANTS.get(room_type, []).find(scene_path)
+	for s in FurniturePlanner.styles_of(room_type):
+		if idx >= 0 and int(FurniturePlanner.recipe(room_type, String(s["style"])).get("legacy", -1)) == idx:
+			return String(s["style"])
+	return ""
 
 
 ## Is this room the living room that shows the gun cabinet (WorldState.gun_cabinet_slot)? It is never planned: the cabinet, its glass, its key and its looted looks are baked into that module.

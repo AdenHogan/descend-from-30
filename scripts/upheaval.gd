@@ -4,7 +4,9 @@ extends Node2D
 # ROOMS TURNED OVER (owner 2026-12-22: "if those items have physics and weight and are real distinct assets, couldn't they then be repopulated into rooms and allow for more distinct positioning in
 # apartments?"; docs/FURNITURE.md "Turned over"). A flat somebody has already been through - its door stood OPEN, or was broken in - has furniture tipped, leaning and piled on its floor.
 #
-#   THE ART   tools/art/upheaval.py -> assets/furniture/upheaval/: the library's own pieces, settled by the barricades' solver; a mess lies only in a room where every piece of it could live.
+#   THE ART   tools/art/upheaval.py -> assets/furniture/upheaval/: the library's own pieces tipped, the chairs of the room's own set knocked over, what a cupboard held tipped out.
+#   HOME LOGIC (round 59: a second washing basket lay beside the bathroom's own): a mess lies only in a room, of a STYLE, where every piece of it belongs. What a room has one of is never doubled: its own
+#             piece is the one that went over (`_own_pieces`: the standing one is taken away), or, if that one has to stay (it can be searched, hidden behind, it holds a lamp), there is no such mess.
 #   WHERE     `find_place`: on the floor in front of the furniture and BEHIND the lane the player walks, never over a search spot, a hiding place, a body, the balcony's doors, the foot of a doorway,
 #             or a spot the player steps up to. No clear place = no mess. A small loose thing already lying there (nothing in it) is what the mess took the place of.
 #   STILL     it is a picture until something barges into it: the player running, rolling or knocked back through it, or a thing thrown into it. Walking past never touches it. Then whatever was only
@@ -21,6 +23,7 @@ const FLAT_CHANCE := {"open": 0.6, "breached": 1.0}      # by what the flat's do
 const ROOM_CHANCE := 0.75
 const TOP_FLOOR := 29              # nobody has been through floor 30
 const TRIES := 40
+const OWN_NEAR := 24.0             # px either side of where the room's own piece stood, that it lies now
 const NODE_GAP := 6.0              # px between a mess and a search spot in reach of the lane
 const STEP_GAP := 17.0             # ...and the foot of a spot the player steps up to (their half width + a little)
 const BODY_GAP := 52.0             # ...and the middle of a body lying there
@@ -40,10 +43,20 @@ var _t := 0.0
 var _calm := 0.0
 
 
-static func table() -> Dictionary:
+static func _data() -> Dictionary:
 	if _table.is_empty():
 		_table = JSON.parse_string(FileAccess.get_file_as_string(DIR + "upheaval.json"))
 	return _table
+
+
+## Every mess: {name: {rooms: {room: [styles]}, one, with, w, h, falls, pieces}}.
+static func table() -> Dictionary:
+	return _data()["messes"]
+
+
+## What a painted room shows of the things a room has one of, and its table ([] for a laid-out room: that one can be asked).
+static func shown_in(module: Node2D) -> Array:
+	return _data()["painted"].get(module.scene_file_path.get_file().get_basename(), [])
 
 
 ## Has somebody been through this flat?
@@ -55,13 +68,14 @@ static func turned_over(apt: String) -> bool:
 	return rng.randf() < float(FLAT_CHANCE.get(WorldState.door_loot_tier(apt), 0.0))
 
 
-## Turn over one room: at most one mess. `obstacles` = [[x, half width], ...] stretches of floor to keep clear, module px (hiding places, bodies, balcony doors). Returns the mess or null.
-static func add_to(module: Node2D, apt: String, slot: int, room_type: String, obstacles: Array, live_: bool) -> Upheaval:
+## Turn over one room: at most one mess. `style` = the room's (FurniturePlanner's word for it: painted rooms have one too). `obstacles` = [[x, half width], ...] stretches of floor to keep clear, module px
+## (hiding places, bodies, balcony doors). Returns the mess or null.
+static func add_to(module: Node2D, apt: String, slot: int, room_type: String, style: String, obstacles: Array, live_: bool) -> Upheaval:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(WorldState.fire_seed()) + "mess" + apt + ":" + str(slot) + room_type)
 	if rng.randf() >= ROOM_CHANCE:
 		return null
-	var place := find_place(module, room_type, obstacles, rng)
+	var place := find_place(module, room_type, style, obstacles, rng)
 	if place.is_empty():
 		return null
 	for s in place["under"]:
@@ -77,19 +91,71 @@ static func add_to(module: Node2D, apt: String, slot: int, room_type: String, ob
 	return u
 
 
-## {mess, x, under: the loose things it takes the place of}, or {} when nothing fits.
-static func find_place(module: Node2D, room_type: String, obstacles: Array, rng: RandomNumberGenerator) -> Dictionary:
-	var names: Array = table().keys().filter(func(n): return room_type in table()[n]["rooms"])
+## {mess, x, under: what it takes the place of (loose things lying there, and the room's own piece, if that is what went over)}, or {} when nothing fits.
+static func find_place(module: Node2D, room_type: String, style: String, obstacles: Array, rng: RandomNumberGenerator) -> Dictionary:
+	var names: Array = []
+	var own := {}
+	for n in table():
+		if style in table()[n]["rooms"].get(room_type, []):
+			var o = _own_pieces(module, table()[n])
+			if o != null:
+				names.append(n)
+				own[n] = o
+	var fell := names.filter(func(n): return not own[n].is_empty())
+	if not fell.is_empty():                         # (few rooms have a piece that can go: most are searched, sat behind or stood on. Where there is one, that is what went over)
+		names = fell
 	if names.is_empty():
 		return {}
+	var pool := names.map(func(n): return [n, float(table()[n]["weight"])])
 	for i in range(TRIES):
-		var n: String = names[rng.randi() % names.size()]
+		var n := FurniturePlanner._wpick(rng, pool)
 		var half: float = float(table()[n]["w"]) / 2.0
-		var x := roundf(rng.randf_range(MARGIN + half, float(ModuleGeo.WIDTH) - MARGIN - half))
+		var x := rng.randf_range(MARGIN + half, float(ModuleGeo.WIDTH) - MARGIN - half)
+		if not own[n].is_empty():                   # the room's own: it lies about where it stood
+			var stood: Sprite2D = own[n][0]
+			x = clampf(stood.position.x + stood.texture.get_width() / 2.0 + rng.randf_range(-OWN_NEAR, OWN_NEAR), MARGIN + half, float(ModuleGeo.WIDTH) - MARGIN - half)
+		x = roundf(x)
 		var under = _clear(module, x, half, float(table()[n]["h"]), obstacles)
 		if under != null:
+			for s in own[n]:
+				if not (s in under):
+					under.append(s)
 			return {"mess": n, "x": x, "under": under}
 	return {}
+
+
+## The room's own pieces that this mess IS, still standing ([] = the room had none of the kind). null = the mess cannot be here: the room has one already, and it stays; or two, a pair that must go on
+## matching; or a chair's table is not in the room. (`one` holds the library's ids and "kind:<kind>".)
+static func _own_pieces(module: Node2D, t: Dictionary):
+	var has: Array = shown_in(module).duplicate()
+	if t["one"].any(func(o): return o in has):
+		return null
+	var standing := {}                              # what it is called -> the pieces that are one
+	for s in module.get_children():
+		if s is Sprite2D and s.has_meta("furniture"):
+			var id := String(s.get_meta("furniture"))
+			has.append(id)
+			for called in [id, "kind:" + FurniturePlanner._kind_of(id)]:
+				standing.get_or_add(called, []).append(s)
+	if t["with"].any(func(w): return not (w in has)):
+		return null
+	var out: Array = []
+	for o in t["one"]:
+		var them: Array = standing.get(o, [])
+		if them.size() > 1 or them.any(func(s): return not _can_go(module, s)):
+			return null
+		out.append_array(them.filter(func(s): return not (s in out)))
+	return out
+
+
+## May this standing piece be the one that went over? Not if it is searched, lights the room, moves, has something standing on it, or is a hiding place.
+## (Asked of the pieces themselves, never of the StealthSpot nodes: a flat seen from the balcony above has none, and must show the same pile.)
+static func _can_go(module: Node2D, s: Sprite2D) -> bool:
+	var r := Rect2(s.position, s.texture.get_size())
+	if Stealth.HIDE_PIECES.has(String(s.get_meta("furniture"))) or _holds_something(module, r.grow(1.0)):
+		return false
+	return not module.get_children().any(func(c): return c is Sprite2D and c != s and str(c.get_meta("plane", "")) == "top" \
+		and r.has_point(c.position + Vector2(c.texture.get_width() / 2.0, c.texture.get_height() - 1.0)))
 
 
 ## null = something is in the way; else the loose floor things lying there.

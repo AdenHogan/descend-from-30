@@ -180,9 +180,11 @@ COATS = {'grey': hexc('5d6068'), 'green': hexc('4b5a3c'), 'mustard': hexc('a8873
 
 
 @piece('coat_stand', 26, 66, 'wall', rooms={'living_room': 2, 'study': 2, 'bedroom': 1}, depth=0, limit=1, tags=('hall',),
+       styles={s: 1 for s in ('adult', 'bedsit', 'sick', 'cosy', 'lodge', 'mid', 'parlour', 'squat', 'den', 'library', 'office', 'radio', 'studio')},      # (a grown person's coat and bowler: not in a child's room)
        variants={k: {'coat': v} for k, v in COATS.items()}, feet=(105, 109),
        note='a turned hat-and-coat stand on a splayed foot: a slim pole with two rings of pegs, a coat on one, a knitted scarf on another, a bowler on the finial')
-def coat_stand(c, ox, oy, p):
+def coat_stand(c, ox, oy, p, bare=False):
+    """`bare` = without the scarf and the hat (the stand knocked over, tools/art/upheaval.py: they have come off it)."""
     coat = p['coat']
     cx = ox + 13
     wood = hexc('5d3f2c')
@@ -239,6 +241,8 @@ def coat_stand(c, ox, oy, p):
     for y in range(yh + 3, yh + 22):
         c.put(sl, y, shade(coat, 0.62))
         c.put(sl + 1, y, shade(coat, 0.45))
+    if bare:
+        return
     # a knitted scarf on the left-hand peg: two ends, diagonal stripes, a fringe
     sc, sc2 = hexc('8a2e3a'), hexc('d9cfb4')
     for y in range(yh - 1, yh + 12):

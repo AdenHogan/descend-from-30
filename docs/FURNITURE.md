@@ -359,13 +359,21 @@ shared by the live room and its pan backdrop).
 
 - **Which flats:** the ones somebody has already been through: every BREACHED flat, and about 6 in 10 whose door stood OPEN (`WorldState.door_loot_tier`, the same flats that hold half the gear). Never a flat that was shut, floor 30, the tutorial's
   flats, a burnt flat or the gun cabinet's room. Seeded by the building, not the run: a pile seen in the morning is there at night. At most one per room (75 %, and only where there is a clear place).
-- **The art:** `tools/art/upheaval.py` (in the gate) -> `assets/furniture/upheaval/`: 23 messes made of the library's own sprites and let go on one another by the barricades' solver, so nothing floats or balances. HOME LOGIC: a mess lies only in a
-  room where every piece of it could live, read from `data/furniture.json`. Nothing with loose things standing in it is tipped. Add one = a row in `MESS`: `.` stands or lies on the floor, `+` rests on top and can come down, `=` rests there wedged.
+- **The art:** `tools/art/upheaval.py` (in the gate) -> `assets/furniture/upheaval/`: 72 messes, let go on one another by the barricades' solver, so nothing floats or balances. Chairs, armchairs, a wheelchair, what a cupboard or a drawer held
+  (books, papers, tins, bottles, crockery, cutlery, medicines, linen, logs, vegetables, rubbish) are drawn for it, the chairs as 3D models knocked over (`chair3d.fall`); boxes, cases and clocks are the library's sprites, turned. What was tipped out lies
+  at the open end. Nothing with loose things standing in it is tipped. Add one = a row in `MESS`: `.` stands or lies on the floor, `+` rests on top and can come down, `=` rests there wedged.
+- **Home logic (round 59: a second washing basket lay beside the bathroom's own, an artist's easel in an office):**
+  - a mess lies only in a room AND a style where every piece of it belongs: read from the library's own record (`rooms`, `styles`, a variant's `for` / `not`), or `OWN` for what is drawn there. A dining chair is one of the very set round that table, and wants the table in the room (`with`).
+  - what a room has ONE of is never doubled (`one`: `ONE_KINDS`, `ONE_IDS`). In a laid-out room its own piece is the one that went over: the standing one is taken away and the mess lies within 24 px of where it stood. If it cannot go (searched, sat behind, lit, something stands on
+    it, one of a pair) there is no such mess. A painted room says what it shows in `PAINTED`, by hand: a new painted module needs its line.
+  - two or three colours of one thing are dealt together as often as one (`WEIGHT`), or half the bathrooms had a mop on the floor.
+  - the generator stops if any of the 30 room styles has fewer than three of its own, or fewer than two in its painted room. `--homes` prints who has what.
 - **Where in the room** (`scripts/upheaval.gd` `find_place`): on the floor in front of the furniture (module row 121) and behind the lane, clear of every search spot, step-up spot, hiding place, body, the balcony's doors and 34 px at each end. No clear
   place = no mess (about half the tries in a full room). It takes the place of a small loose floor thing with nothing in it. Planned and baked rooms alike.
 - **Still until disturbed:** a picture until the player RUNS, rolls or is knocked through it, or a shoved creature flies into it. Then what rested on top comes down as a body of its own (the barricades' layers: it never meets a person), heard as far
   as running (240 px), and lies where it fell for the rest of the game (`WorldState.fallen_messes`, saved). Walking and creeping never touch it.
-- `tests/upheaval_test` (where / clear / still / fall). **Owner's eye:** the look (engine captures only), how often, and whether the noise is right.
+- A flat seen from the balcony above shows its piles where they are when you get there: what must stay clear is read from the plan, not from the hiding places' nodes, which a backdrop has none of (before that, two flats of the test's sweep showed them somewhere else).
+- `tests/upheaval_test` (where / clear / home / still / fall). **Owner's eye:** the look (engine captures only), how often, and whether the noise is right.
 
 ## Round 59 - the furniture, the painted rooms and what opens (owner: "make sure our backgrounds have that good depth again", "Little details like this matter")
 

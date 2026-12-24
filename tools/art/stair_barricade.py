@@ -181,6 +181,16 @@ class Heap:
         self._press(spr, x, y + sink, touch)
         return t
 
+    def rest(self, spr, cx, sink=1):
+        """Let a finished picture down as it is (a chair already lying the way it fell), on what holds it up on both sides of its centre of gravity; refuses if nothing does."""
+        x = W // 2 + cx - spr.width // 2
+        y, left, right, cog, n, touch = self._rest(spr, x)
+        if left < spr.width * 0.12 or right < spr.width * 0.12:
+            raise SystemExit('BARRICADE: a %dx%d picture at %d has nothing to lie on' % (spr.width, spr.height, cx))
+        self.at(spr, x, y + sink)
+        self.pieces[-1]['touch'] = touch
+        self._press(spr, x, y + sink, touch)
+
     def _press(self, spr, x, y, touch):
         """The weight of a settled piece: a dark line where it bears down."""
         px, sp = self.img.load(), spr.load()

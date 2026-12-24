@@ -71,10 +71,19 @@ def _sole_up(lc, x, base, L=12, col=hexc('2a2220'), heel=hexc('46382e')):
 
 
 @piece('shoes_pair', 25, 7, 'floor', keep='footwear', rooms={'bedroom': 6, 'living_room': 2}, tags=('clutter',),
-       variants={'pale': {'col': 'b8a68a', 'kicked': False}, 'dark': {'col': '3a3036', 'kicked': False}, 'brown': {'col': '7a4a2c', 'kicked': True}, 'black': {'col': '2e2c30', 'kicked': True}},
-       near=('sleeping',), feet=(116, 121), note='a pair of leather shoes, laces undone — one of them sometimes kicked over, sole up')
+       variants={'pale': {'col': 'b8a68a', 'kicked': False, 'not': ['kid']}, 'dark': {'col': '3a3036', 'kicked': False, 'not': ['kid']}, 'brown': {'col': '7a4a2c', 'kicked': True, 'not': ['kid']},
+                 'black': {'col': '2e2c30', 'kicked': True, 'not': ['kid']}, 'small_red': {'col': 'b03a34', 'small': True, 'for': ['kid']}, 'small_blue': {'col': '3a5f96', 'small': True, 'for': ['kid']}},
+       near=('sleeping',), feet=(116, 121), note="a pair of leather shoes, laces undone — one of them sometimes kicked over, sole up; by a child's bed a child's plimsolls")
 def shoes_pair(c, ox, oy, p):
     col = hexc(p['col'])
+    if p.get('small'):
+        _shadow(c, ox + 11, oy + 0.5, 9, 1.1)
+        L = K.Layer(c)
+        for x, y, way in ((ox + 3, oy - 2, 1), (ox + 11, oy, -1)):                  # kicked off anyhow: one points each way
+            _profile(L.c, x, y, [3, 4, 4, 3, 3, 2, 2, 2], col, way, sole=hexc('e8e2d4'), laces=(3, 4), collar=(1, 2))
+            L.c.put(x + (7 if way == 1 else 0), y - 1, hexc('f2ecdf'))              # the rubber toe
+        L.flush()
+        return
     _shadow(c, ox + 12, oy + 0.5, 13, 1.3)
     L = K.Layer(c)
     lc = L.c

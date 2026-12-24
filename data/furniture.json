@@ -14282,7 +14282,21 @@
    "sill": false,
    "snap": false,
    "sound": null,
-   "styles": null,
+   "styles": {
+    "adult": 1,
+    "bedsit": 1,
+    "cosy": 1,
+    "den": 1,
+    "library": 1,
+    "lodge": 1,
+    "mid": 1,
+    "office": 1,
+    "parlour": 1,
+    "radio": 1,
+    "sick": 1,
+    "squat": 1,
+    "studio": 1
+   },
    "tags": [
     "hall"
    ],
@@ -34326,7 +34340,7 @@
     "sleeping"
    ],
    "needs": null,
-   "note": "a pair of leather shoes, laces undone \u2014 one of them sometimes kicked over, sole up",
+   "note": "a pair of leather shoes, laces undone \u2014 one of them sometimes kicked over, sole up; by a child's bed a child's plimsolls",
    "on": [],
    "opens": null,
    "pair": null,
@@ -34351,7 +34365,10 @@
      "lights": [],
      "params": {
       "col": "2e2c30",
-      "kicked": true
+      "kicked": true,
+      "not": [
+       "kid"
+      ]
      },
      "slots": [],
      "sprites": [
@@ -34376,7 +34393,10 @@
      "lights": [],
      "params": {
       "col": "7a4a2c",
-      "kicked": true
+      "kicked": true,
+      "not": [
+       "kid"
+      ]
      },
      "slots": [],
      "sprites": [
@@ -34401,7 +34421,10 @@
      "lights": [],
      "params": {
       "col": "3a3036",
-      "kicked": false
+      "kicked": false,
+      "not": [
+       "kid"
+      ]
      },
      "slots": [],
      "sprites": [
@@ -34426,7 +34449,10 @@
      "lights": [],
      "params": {
       "col": "b8a68a",
-      "kicked": false
+      "kicked": false,
+      "not": [
+       "kid"
+      ]
      },
      "slots": [],
      "sprites": [
@@ -34442,6 +34468,62 @@
        "sb": 1,
        "t": -9,
        "w": 29
+      }
+     ]
+    },
+    "small_blue": {
+     "anchors": [],
+     "anims": [],
+     "lights": [],
+     "params": {
+      "col": "3a5f96",
+      "for": [
+       "kid"
+      ],
+      "small": true
+     },
+     "slots": [],
+     "sprites": [
+      {
+       "b": 2,
+       "bx": 160,
+       "file": "shoes_pair_small_blue",
+       "h": 11,
+       "l": 1,
+       "r": 20,
+       "rx": -1,
+       "ry": 8,
+       "sb": 1,
+       "t": -8,
+       "w": 20
+      }
+     ]
+    },
+    "small_red": {
+     "anchors": [],
+     "anims": [],
+     "lights": [],
+     "params": {
+      "col": "b03a34",
+      "for": [
+       "kid"
+      ],
+      "small": true
+     },
+     "slots": [],
+     "sprites": [
+      {
+       "b": 2,
+       "bx": 160,
+       "file": "shoes_pair_small_red",
+       "h": 11,
+       "l": 1,
+       "r": 20,
+       "rx": -1,
+       "ry": 8,
+       "sb": 1,
+       "t": -8,
+       "w": 20
       }
      ]
     }

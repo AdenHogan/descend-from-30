@@ -2,9 +2,12 @@ extends Node
 
 # ROOMS TURNED OVER (round 58; scripts/upheaval.gd, tools/art/upheaval.py). Real flats, both kinds of room (planned and baked):
 #   where    only behind a door that stood open or was broken in; never on floor 30, in the tutorial's flats, or in a burnt one; the same again on every visit and in every run
-#   clear    over a sweep of flats: no mess over a search spot, a step-up spot, a hiding place, a body or the balcony, all of it inside the room, every piece at home there
+#   clear    over a sweep of flats: no mess over a search spot, a step-up spot, a hiding place, a body or the balcony, all of it inside the room, and the same from the balcony above
+#   home     over the same sweep: every mess is of the room's own style, a chair has its table, nothing the room has one of lies there twice, and what fell left nothing hanging where it had stood
 #   still    walking past, and time, never touch a pile; running through it brings the loose piece down, onto the floor, heard as far as running, and it lies there on the next visit and in a save
-# Run: godot --headless res://tests/upheaval_test.tscn   [-- --only=where,clear,still,fall]
+# Run: godot --headless res://tests/upheaval_test.tscn   [-- --only=where,clear,home,still,fall]
+
+const RoomScript = preload("res://scripts/room.gd")
 
 var failures: int = 0
 var _only: Array = []
@@ -32,6 +35,8 @@ func _ready() -> void:
 		await _test_where()
 	if _wants("clear"):
 		await _test_clear()
+	if _wants("home"):
+		await _test_home()
 	if _wants("still"):
 		await _test_still()
 	if _wants("fall"):
@@ -110,23 +115,29 @@ func _test_where() -> void:
 	check(not seen[0].is_empty() and seen[0] == seen[1] and seen[0] == seen[2], "the same piles on every visit and in every run (%s)" % str(seen[0]))
 
 
-func _test_clear() -> void:
-	var rooms := 0
-	var messes := 0
-	var planned := 0
-	var bad: Array = []
-	var kinds := {}
-	for n in range(26):
+## The flats of the sweep, one after another: [flat, the room's node] each time `each` is called. Behind doors that stood open and doors that were broken in, on every floor, in every run.
+func _sweep(count: int, each: Callable) -> void:
+	for n in range(count):
 		_game(1000 + n * 37)
 		WorldState.current_run = 1 + n % 3
-		var apt := _apt(3 + n, 1 + n % 4, WorldState.DoorState.OPEN if n % 3 else WorldState.DoorState.BREACHED)
+		var apt := _apt(3 + n % 26, 1 + n % 4, WorldState.DoorState.OPEN if n % 3 else WorldState.DoorState.BREACHED)
 		if not Upheaval.turned_over(apt):
 			continue
 		var r = await _room()
+		await each.call(apt, r)
+		r.free()
+		await get_tree().process_frame
+
+
+func _test_clear() -> void:
+	var n := {"rooms": 0, "messes": 0, "planned": 0}
+	var bad: Array = []
+	var kinds := {}
+	await _sweep(26, func(apt: String, r: Node):
 		var layout: Array = WorldState.get_apartment_layout(apt)
-		rooms += layout.size()
+		n["rooms"] += layout.size()
 		for u in _messes(r):
-			messes += 1
+			n["messes"] += 1
 			kinds[u.mess] = true
 			var m: Node2D = u.get_parent()
 			var slot := int(u.key.split(":")[1])
@@ -134,10 +145,8 @@ func _test_clear() -> void:
 			var half: float = float(t["w"]) / 2.0
 			var box := Rect2(u.position.x - half, u.position.y - float(t["h"]), half * 2.0, float(t["h"]))
 			var who := "%s %s in a %s at %d" % [apt, u.mess, layout[slot], int(u.position.x)]
-			if m.get_children().any(func(c): return c.has_meta("furniture")):
-				planned += 1
-			if not (layout[slot] in t["rooms"]):
-				bad.append(who + ": not at home")
+			if _laid_out(m):
+				n["planned"] += 1
 			if box.position.x < 30.0 or box.end.x > 210.0 or u.position.y > 122.0 or u.position.y < 120.0:
 				bad.append(who + ": out of its place")
 			for c in m.get_children():
@@ -151,13 +160,165 @@ func _test_clear() -> void:
 					bad.append(who + ": lies on a body")
 			if WorldState.is_balcony_slot(apt, slot) and box.position.x < 96.0:
 				bad.append(who + ": in front of the balcony doors")
-		r.free()
+		# the same flat as a backdrop, the way a climb down from the balcony above shows it: its piles lie where the player will find them
+		var below = load("res://scenes/room.tscn").instantiate()
+		below.setup_apartment = apt
+		below.passive = true
+		add_child(below)
 		await get_tree().process_frame
+		await get_tree().process_frame
+		var here: Array = _messes(r).map(func(u): return u.key)
+		var there: Array = _messes(below).map(func(u): return u.key)
+		if here != there:
+			bad.append("%s: %s from the balcony above, %s inside" % [apt, str(there), str(here)])
+		below.free())
 	for b in bad.slice(0, 6):
 		print("        ", b)
-	check(bad.is_empty(), "nothing in anything's way over %d messes in %d rooms (%d faults)" % [messes, rooms, bad.size()])
-	check(messes >= 12 and planned >= 3 and messes - planned >= 3, "and the sweep met enough of them, planned rooms and baked (%d planned, %d baked)" % [planned, messes - planned])
+	check(bad.is_empty(), "nothing in anything's way over %d messes in %d rooms, and the same from the balcony above (%d faults)" % [n["messes"], n["rooms"], bad.size()])
+	check(n["messes"] >= 12 and n["planned"] >= 3 and n["messes"] - n["planned"] >= 3, "and the sweep met enough of them, planned rooms and baked (%d planned, %d baked)" % [n["planned"], n["messes"] - n["planned"]])
 	check(kinds.size() >= 7, "of %d different kinds" % kinds.size())
+
+
+func _laid_out(m: Node) -> bool:
+	return m.get_children().any(func(c): return c.has_meta("furniture"))
+
+
+## A room's style, worked out here from what stands in the scene file's name: a painted module is the recipe of its own number ("" / _b / _c...), a laid-out one what the planner says of that flat.
+func _style(apt: String, slot: int, room: String, m: Node2D) -> String:
+	if _laid_out(m):
+		return FurniturePlanner.pick_style(room, hash(str(WorldState.master_seed) + "furn" + apt + ":" + str(slot)))
+	var tail := m.scene_file_path.get_file().get_basename().trim_prefix(room).trim_prefix("_")
+	for s in FurniturePlanner.styles_of(room):
+		if int(FurniturePlanner.recipe(room, s["style"]).get("legacy", -1)) == (0 if tail == "" else tail.unicode_at(0) - "a".unicode_at(0)):
+			return s["style"]
+	return "?"
+
+
+## A bare room with these pieces standing in it: [[library id, x, y], ...].
+func _bare(pieces: Array) -> Node2D:
+	var m := Node2D.new()
+	add_child(m)
+	for q in pieces:
+		var s := Sprite2D.new()
+		var rec: Dictionary = FurniturePlanner.piece(q[0])
+		s.texture = RoomFurniture.texture(String(rec["variants"].values()[0]["sprites"][0]["file"]))
+		s.centered = false
+		s.position = Vector2(q[1], q[2])
+		s.set_meta("furniture", q[0])
+		s.set_meta("plane", String(rec["plane"]))
+		m.add_child(s)
+	return m
+
+
+## What goes over and what cannot, in rooms made for the question: "[]" = nothing of the kind stood there, "null" = no such mess here, else what fell.
+func _falls(mess: String, pieces: Array, node_at := Vector2.INF) -> String:
+	var m := _bare(pieces)
+	if node_at != Vector2.INF:
+		var a := Marker2D.new()
+		a.position = node_at
+		m.add_child(a)
+	var own = Upheaval._own_pieces(m, Upheaval.table()[mess])
+	var said := "null" if own == null else str(own.map(func(s): return str(s.get_meta("furniture"))))
+	m.free()
+	return said
+
+
+func _test_own() -> void:
+	var stand := ["coat_stand", 90.0, 40.0]
+	check(_falls("coat_navy", []) == "[]" and _falls("coat_navy", [stand]) == "[\"coat_stand\"]", "a room without a coat stand may have one on its floor; where one stands, that is the one")
+	check(_falls("coat_navy", [stand, ["coat_stand", 160.0, 40.0]]) == "null", "not one of a pair")
+	check(_falls("coat_navy", [stand], Vector2(100.0, 70.0)) == "null" and _falls("coat_navy", [stand], Vector2(150.0, 70.0)) == "[\"coat_stand\"]", "not one that is searched")
+	check(_falls("armchair_red", [["armchair", 90.0, 70.0]]) == "null", "not one somebody hides behind")
+	check(_falls("table_round", [["side_table", 90.0, 80.0]]) == "[]" and _falls("nightstand_down", [["nightstand_wood", 90.0, 80.0]]) == "[\"nightstand_wood\"]" \
+		and _falls("nightstand_down", [["nightstand_wood", 90.0, 80.0], ["lamp_table", 95.0, 62.0]]) == "null", "not one with something standing on it")
+	check(_falls("family_chair", []) == "null" and _falls("family_chair", [["table_dining", 60.0, 70.0]]) == "[]", "a dining chair has its table in the room")
+	# and it is gone from where it stood, wherever the pile ends up
+	var fell := 0
+	for k in range(30):
+		var m := _bare([stand])
+		var u := Upheaval.add_to(m, "1201", k, "study", "den", [], false)
+		var standing: bool = m.get_children().any(func(c): return c.has_meta("furniture"))
+		if u != null and u.mess.begins_with("coat_"):
+			fell += 1
+			if standing or absf(u.position.x - 103.0) > 26.0:
+				fell = -100
+		elif u != null or not standing:
+			fell = -100                              # (a room whose own piece can go turns that one over and no other)
+		m.free()
+	check(fell >= 15, "it lies about where it stood, and does not stand there too (%d falls)" % fell)
+	var bath = load("res://scenes/Room_Modules/bathroom.tscn").instantiate()
+	check("kind:laundry_basket" in Upheaval.shown_in(bath) and Upheaval._own_pieces(bath, Upheaval.table()["basket_plastic"]) == null, "a painted room with a washing basket is dealt no other")
+	bath.free()
+
+
+func _test_home() -> void:
+	_test_own()
+	var bad: Array = []
+	var n := {"messes": 0, "fell": 0, "laid": 0}
+	var look := func(apt: String, r: Node):
+		var layout: Array = WorldState.get_apartment_layout(apt)
+		for u in _messes(r):
+			n["messes"] += 1
+			var m: Node2D = u.get_parent()
+			var slot := int(u.key.split(":")[1])
+			var t: Dictionary = Upheaval.table()[u.mess]
+			var style := _style(apt, slot, layout[slot], m)
+			var who := "%s %s in a %s %s" % [apt, u.mess, style, layout[slot]]
+			if not (style in t["rooms"].get(layout[slot], [])):
+				bad.append(who + ": not at home")
+			var stands: Array = []
+			for c in m.get_children():
+				if c is Sprite2D and c.has_meta("furniture"):
+					stands.append(c)
+			var ids: Array = stands.map(func(c): return str(c.get_meta("furniture")))
+			ids += stands.map(func(c): return "kind:" + str(FurniturePlanner.piece(c.get_meta("furniture")).get("kind", "")))
+			if stands.is_empty():
+				ids = Upheaval.shown_in(m)
+			for o in t["one"]:
+				if o in ids:
+					bad.append("%s: another %s stands there" % [who, o])
+			for w in t["with"]:
+				if not (w in ids):
+					bad.append("%s: no %s" % [who, w])
+			if stands.is_empty():
+				continue
+			# what of the plan is not standing: it fell, or it lay under the pile. Nothing may be left of it: no search spot, no lamp, nothing that had stood on it
+			n["laid"] += 1
+			var plan: Dictionary = r.furniture_plan_for(apt, slot, layout[slot], false, false)
+			var left := stands.map(func(c): return [str(c.get_meta("furniture")), c.position])
+			for it in plan["items"]:
+				var at := Vector2(int(it["x"]) - int(it["rx"]), int(it["y"]) - int(it["ry"]))
+				if [str(it["id"]), at] in left:
+					continue
+				if str(it["id"]) in t["one"] or ("kind:" + str(FurniturePlanner.piece(it["id"]).get("kind", ""))) in t["one"]:
+					n["fell"] += 1
+				var tex: Texture2D = RoomFurniture.texture(it["file"])
+				var gone := Rect2(at, tex.get_size())
+				for c in m.get_children():
+					if c is Marker2D and gone.has_point(c.position):
+						bad.append("%s: %s went and left %s" % [who, it["id"], c.name])
+					elif c in stands and str(c.get_meta("plane")) == "top" and gone.has_point(c.position + Vector2(c.texture.get_width() / 2.0, c.texture.get_height() - 1.0)):
+						bad.append("%s: %s went from under %s" % [who, it["id"], c.get_meta("furniture")])
+	await _sweep(78, look)
+	var built := 0
+	for k in range(600):                            # few rooms have a piece that can go over: find some by their plans, which cost nothing to read
+		if n["fell"] >= 4 or built >= 30:
+			break
+		_game(90000 + k)
+		var apt := _apt(3 + k % 26, 1 + k % 4, WorldState.DoorState.OPEN)
+		var layout: Array = WorldState.get_apartment_layout(apt)
+		if not Upheaval.turned_over(apt) or not range(layout.size()).any(func(i):
+			return RoomScript.furniture_plan_for(apt, i, layout[i], false, false).get("items", []).any(func(it): return it["id"] in ["chair_wood", "coat_stand"])):
+			continue
+		built += 1
+		var r = await _room()
+		look.call(apt, r)
+		r.free()
+		await get_tree().process_frame
+	for b in bad.slice(0, 8):
+		print("        ", b)
+	check(bad.is_empty(), "every one of %d messes is the room's own: its style, its table, nothing doubled, nothing left in the air (%d faults)" % [n["messes"], bad.size()])
+	check(n["messes"] >= 50 and n["laid"] >= 20 and n["fell"] >= 3, "and the sweep met enough of them (%d in laid-out rooms, %d where the room's own piece is what fell)" % [n["laid"], n["fell"]])
 
 
 func _pile(r: Node) -> Upheaval:
