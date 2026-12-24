@@ -34565,7 +34565,7 @@
     "avocado": 9,
     "pink": 5,
     "tub": 9,
-    "wetroom": 2
+    "wetroom": 20
    },
    "tags": [
     "wet",
@@ -53722,7 +53722,7 @@
    "ceiling": 1.0,
    "centre": {
     "mirror": true,
-    "tag": "shower",
+    "tag": "bath|shower",
     "x": [
      4,
      24
@@ -53854,6 +53854,25 @@
      "wall",
      "front"
     ]
+   },
+   "wall_with": {
+    "bath": {
+     "count": [
+      2,
+      3
+     ],
+     "must": [
+      "toilet",
+      "basin"
+     ],
+     "planes": [
+      "wall",
+      "front"
+     ],
+     "want": [
+      "laundry"
+     ]
+    }
    },
    "weight": 20
   },

@@ -1382,6 +1382,7 @@ func _test_bathroom() -> void:
 	var no_basin := 0
 	var no_bath := 0
 	var no_washer := 0
+	var curtains := 0
 	var rooms := 0
 	for style in BATH_STYLES:
 		for k in range(50):
@@ -1408,14 +1409,17 @@ func _test_bathroom() -> void:
 				no_toilet += 1
 			if not basin:
 				no_basin += 1
-			if style == "wetroom" and not washer:
+			if style == "wetroom" and shower and not washer:             # (round the shower-bath there is no room for the machine)
 				no_washer += 1
+			if style == "wetroom" and bath:
+				curtains += 1
 			if not bath and not shower:
 				no_bath += 1
 	check(no_toilet <= rooms / 25, "a bathroom has its toilet (%d of %d without)" % [no_toilet, rooms])
 	check(no_basin == 0, "…and its basin, the wet room too (%d without)" % no_basin)
 	check(no_bath == 0, "…and always the bath (or walk-in shower) it is built round (%d without)" % no_bath)
-	check(no_washer == 0, "…and the wetroom always has its washing machine (%d without)" % no_washer)
+	check(no_washer == 0, "…and the wetroom with a walk-in shower always has its washing machine (%d without)" % no_washer)
+	check(curtains >= 2 and curtains <= 20, "…while a few wetrooms have the shower-bath behind its curtain, a place to hide (%d of 50)" % curtains)
 	var rules: Dictionary = FurniturePlanner.data().get("rules", {}).get("tag_rooms", {})
 	check(rules.get("toilet", []) == ["bathroom"], "a toilet is a bathroom thing, only")
 

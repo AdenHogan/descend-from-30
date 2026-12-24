@@ -190,7 +190,7 @@ def bath(c, ox, oy, p):
 
 
 # ================================================================================================================================ the shower
-@_fixture('shower_walkin', 44, 56, rooms={'bathroom': 6}, styles={'tub': 9, 'wetroom': 2, 'avocado': 9, 'pink': 5}, tags=('wet', 'shower'),
+@_fixture('shower_walkin', 44, 56, rooms={'bathroom': 6}, styles={'tub': 9, 'wetroom': 20, 'avocado': 9, 'pink': 5}, tags=('wet', 'shower'),
           variants={'glass': {'for': ['tub', 'wetroom']}}, anchors=({'name': 'wall_shower', 'dx': 24, 'dy': -18},),
           note='a walk-in shower standing out into the room: a tiled back wall with its head and riser, a tray coming out with its drain and two bottles, a glass side screen in perspective — soap on a ledge, black mould along the tray')
 def shower_walkin(c, ox, oy, p):

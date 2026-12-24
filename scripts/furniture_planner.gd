@@ -715,8 +715,9 @@ static func _attempt(st: Dictionary, rcp: Dictionary) -> bool:
 			if not _has_tag(st, tag):
 				return _fail("run lacks %s" % String(tag))
 	_place_window_fixture(st)
-	_fill_wall(st, rcp.get("wall", {}))
-	for tag in rcp.get("wall", {}).get("must", []):
+	var wall := _wall_of(rcp, st["items"][centre] if centre >= 0 else {})
+	_fill_wall(st, wall)
+	for tag in wall.get("must", []):
 		if not _has_tag(st, tag):
 			return _fail("wall lacks %s" % String(tag))
 	_fill_gaps(st, rcp)
@@ -736,6 +737,15 @@ static func _attempt(st: Dictionary, rcp: Dictionary) -> bool:
 	if not vs.is_empty():
 		return _fail("validate: %s" % String(vs[0]).substr(0, 60))
 	return true
+
+
+## What stands along the wall, given what the room is built round: a recipe's `wall_with` {tag of the centre piece: wall} says so where one wall does not fit all (a wet room built round a BATH has
+## its toilet and its basin; round a walk-in shower there is room for the washing machine as well).
+static func _wall_of(rcp: Dictionary, centre: Dictionary) -> Dictionary:
+	for tag in rcp.get("wall_with", {}):
+		if not centre.is_empty() and String(tag) in piece(String(centre["id"]))["tags"]:
+			return rcp["wall_with"][tag]
+	return rcp.get("wall", {})
 
 
 ## DESIGNER'S EYE: a room with a window often has its radiator right under it (the ordinary way a home is heated) — before the wall fills up, with this chance, a piece that belongs under the window

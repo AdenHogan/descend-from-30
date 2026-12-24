@@ -283,8 +283,9 @@ RECIPES.update({
         fallback_right=[dict(id='toilet', variant='gold', x=49, y=114), dict(id='bath', variant='gold', x=176, y=114), dict(id='washstand', variant='gilt', x=104, y=114), dict(id='chandelier', variant='gold', x=163, y=0)]),
     'bathroom/wetroom': dict(
         legacy=3, weight=20, shell='bath_shell_d',
-        centre=dict(tag='shower', x=[44, 64], mirror=True),                                     # the shower stands in its corner: the washing machine, the toilet AND a basin need the rest of the wall (it lost its basin four times in five)
+        centre=dict(tag='bath|shower', x=[44, 64], mirror=True),                                # it stands in its corner: the washing machine, the toilet AND a basin need the rest of the wall (it lost its basin four times in five)
         wall=dict(count=[3, 4], must=['toilet', 'laundry', 'basin'], planes=['wall', 'front']),
+        wall_with=dict(bath=dict(count=[2, 3], must=['toilet', 'basin'], want=['laundry'], planes=['wall', 'front'])),      # the shower-bath behind its curtain (a place to hide) leaves no room for the machine
         tops=0.9, decor_must=['mirror_bath'], decor=[2, 4], clutter=[3, 5], rug=0.0, ceiling=1.0, min_front=2,
         fallback=[dict(id='shower_walkin', variant='glass', x=52, y=114), dict(id='basin', variant='bracket', x=213, y=114), dict(id='washer', variant='open', x=97, y=114), dict(id='toilet', variant='wet', x=160, y=114), dict(id='ceiling_flush', variant='a', x=196, y=0)],
         fallback_left=[dict(id='shower_walkin', variant='glass', x=224, y=114), dict(id='washer', variant='shut', x=56, y=114), dict(id='basin', variant='bracket', x=174, y=114), dict(id='toilet', variant='wet', x=125, y=114), dict(id='ceiling_flush', variant='a', x=170, y=0)],
