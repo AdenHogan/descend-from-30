@@ -25,8 +25,8 @@ the front door on the LEFT, so the story runs left → right — for a corpse it
 lies) and records where flies gather (over the pool, the dead) in assets/rooms/nest_meta.json.
 room.gd picks the roles (breach_nest_roles / WorldState.apartment_corpse_slot). Every mark knows the
 module's own layout (bare wall / bare floor / furniture masks from the art), so a trail passes BEHIND
-a table and a handprint never lands on a picture; the dead are the purchased homeless-character pack's
-Death frame at the actors' 2x scale.
+a table and a handprint never lands on a picture; the dead are the residents of tools/art/residents_dead.py
+(round 59; they were a bought pack's Death frame, doubled).
 
 THE DEAD ARE THEIR OWN LAYER (owner round 37 — "there's a clipping situation with this corpse position. If it's a little higher then we
 can have player walk behind the corpse, as it would cover the player's lower legs"): the character is drawn over all baked art, so a
@@ -334,11 +334,6 @@ def _shade(c, f):
     return tuple(max(0, min(255, int(v * f))) for v in c[:3]) + (255,)
 
 
-PEOPLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets',
-                      'homeless-character-pixel-art-pack')
-_DEAD = {}
-
-
 _FLAT = None                     # render()'s FLAT mask — what a body's rise is checked against
 
 
@@ -357,22 +352,19 @@ def _rise(x0, x1, y_top):
     return 0
 
 
-def _dead_sprite(k):
-    # the last frame of person k's Death strip (the purchased homeless-character pack: 6 people, 48px
-    # frames) — lying on their back, head to the right — cropped, drawn at 2x like the player
-    if k not in _DEAD:
-        im = Image.open(os.path.join(PEOPLE, str(k), 'Death.png')).convert('RGBA')
-        f = im.crop((5 * 48, 0, 6 * 48, 48))
-        f = f.crop(f.getbbox())
-        _DEAD[k] = f.resize((f.width * 2, f.height * 2), Image.NEAREST)
-    return _DEAD[k]
+def _dead_sprite(rng, who=0):
+    # one of the residents (tools/art/residents_dead.py: eight of them, in what they had on at home), lying with the head to the right. It was the last frame of a bought pack's Death strip, 33 px long and
+    # doubled: stripes of colour. (The one draw it took from the scene's dice is still taken, so every scene is laid out as it was.) `who` = the how-manieth of them in this scene: never the same person twice.
+    import residents_dead
+    rng.randint(1, 6)
+    return residents_dead.person(zlib.crc32(repr(rng.getstate()[1][:3]).encode()) + who)
 
 
-def _body(L, rng, x, y, s, bitten=True):
+def _body(L, rng, x, y, s, bitten=True, who=0):
     # one of the dead, on their back at the player's scale (a real person sprite, not a smudge): feet at
     # x, head toward s, its underside on floor row y. Greyed a little (the colour's gone out of them) and
     # stained through at the neck and chest where they were bitten — dried dark, not painted red.
-    spr = _dead_sprite(rng.randint(1, 6))
+    spr = _dead_sprite(rng, who)
     if s < 0:
         spr = spr.transpose(Image.FLIP_LEFT_RIGHT)
     w, h = spr.size
@@ -382,7 +374,7 @@ def _body(L, rng, x, y, s, bitten=True):
     y, y0 = y - r, y0 - r
     L.rects.append([int(x0), int(y0), int(x0 + w - 1), int(y + 1), int(y)])
     sp = spr.load()
-    bite = rng.uniform(0.66, 0.76)                                             # the neck / shoulder
+    bite = rng.uniform(0.66, 0.76) - 0.05                                      # the neck / shoulder (never up over the face: there is one to see now)
     for yy in range(h):
         for xx in range(w):
             c = sp[xx, yy]
@@ -392,9 +384,11 @@ def _body(L, rng, x, y, s, bitten=True):
             c = tuple(int((v * 0.7 + g * 0.3) * 0.82) for v in c[:3]) + (255,)
             t = ((xx // 2 * 2) / w) if s > 0 else (1 - (xx // 2 * 2) / w)       # 0 at the feet, 1 at the head
             if bitten and sum(c[:3]) > 90:                                     # soaked through (not the outline)
-                d = ((t - bite) / 0.12) ** 2 + (((yy // 2 * 2) - h * 0.45) / (h * 0.9)) ** 2
-                if d < 1.0:
-                    c = BLOOD_DK if d < 0.35 else BLOOD_OLD
+                low = yy / float(h)                                            # it ran down: wider at the floor than at the top, its edge never straight
+                d = ((t - bite + 0.012 * math.sin(yy * 1.9)) / (0.055 + 0.05 * low)) ** 2 + ((low - 0.62) / 0.75) ** 2
+                if d < 1.0:                                                    # (into the cloth, its folds still there: it was a flat square of red)
+                    k = 0.34 + 0.66 * min(1.0, g / 150.0)
+                    c = tuple(int((v * 0.82 + o * 0.18) * k) for v, o in zip((BLOOD_DK if d < 0.35 else BLOOD_OLD)[:3], c[:3])) + (255,)
             L.put(x0 + xx, y0 + yy, c)
     for xx in range(w):                                                        # its shadow on the floor
         if sp[xx, h - 1][3] >= 128 and rng.random() < 0.9:
@@ -414,7 +408,7 @@ def _heap(L, D, rng, cx, y, s):
     # the dead pulled together where they fed: one laid out along the wall, the next dragged in and
     # dropped in front of it, head to feet
     _stain(L, rng, cx - 40, cx + 40, y, 3)
-    return [_body(D, rng, cx - s * 52, y - 3, s), _body(D, rng, cx + s * 52, y + 4, -s)]
+    return [_body(D, rng, cx - s * 52, y - 3, s), _body(D, rng, cx + s * 52, y + 4, -s, who=1)]
 
 
 MONSTERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'monsters')
@@ -577,7 +571,7 @@ def _flight(wall, floor, obj, rng, bare, flat, e, s):
 
 BODY_W, BODY_H = 74, 21          # the widest dead sprite (72x20) + a pixel: its whole footprint must be clear
 RISER_W, RISER_H = 116, 12       # a real zombie lying there (enemy_zombie_standard.gd riser): toes to neck; its floor footprint
-FOUGHT_BACK = 0.5                # how often the resident took one of them with them
+FOUGHT_BACK = 0.82               # the roll for the resident having taken one of them with them: "about half the time" (owner round 22), and in a third of the rooms there is no place for the 132 px of it
 
 
 def _fits(flat, x0, x1, y0, y1):

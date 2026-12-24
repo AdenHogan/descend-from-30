@@ -374,8 +374,8 @@ def building_notices():
 
 def dead(name, seed, how, fought=False):
     """One of the dead on the corridor floor (owner round 21c — "sporadically there should be bodies
-    across the building"), drawn by the rooms' own code (tools/art/nest.py: the purchased homeless
-    pack's Death frame at 2x, greyed, bitten at the neck) with the blood that says how: 'pool' —
+    across the building"), drawn by the rooms' own code (tools/art/nest.py: one of the residents of
+    tools/art/residents_dead.py, greyed, bitten at the neck) with the blood that says how: 'pool' —
     lying in it; 'crawl' — a trail behind, bloody hands clawing along it, where they gave out. Head
     to the right (flip for the left); the body's floor line is the sprite's bottom row - 3.
     fought (round 22 — "our enemies dead nearby… that neighbour fought and killed one but died of their

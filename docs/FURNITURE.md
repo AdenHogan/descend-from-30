@@ -366,3 +366,33 @@ shared by the live room and its pan backdrop).
 - **Still until disturbed:** a picture until the player RUNS, rolls or is knocked through it, or a shoved creature flies into it. Then what rested on top comes down as a body of its own (the barricades' layers: it never meets a person), heard as far
   as running (240 px), and lies where it fell for the rest of the game (`WorldState.fallen_messes`, saved). Walking and creeping never touch it.
 - `tests/upheaval_test` (where / clear / still / fall). **Owner's eye:** the look (engine captures only), how often, and whether the noise is right.
+
+## Round 59 - the furniture, the painted rooms and what opens (owner: "make sure our backgrounds have that good depth again", "Little details like this matter")
+
+Every one of the 193 pieces and 30 painted rooms was looked at large, on its own and in its room, and what was wrong was put right as a CLASS, with a check where a check can see it.
+
+**How a piece comes forward** (`furnlib._lean`, `pixlib.setback`)
+- **Its declared height must cover its drawing.** Everything above `surface_h` is taken for something standing ON the piece and moves half as far, so a piece drawn 3 px taller than it said came out in two halves (36 pieces were cut by their own top). `render` now raises.
+  A piece that does rise above its surface says so with a reason: `OVER_TOP`. One whose lid lifts gives the lower height for it: `opens['surface_h']`.
+- **What lies IN a top is drawn with `pixlib.TopFace`** (a basin, the rings of a hob, a runner, a tray), in the piece's `post`, after it came forward. Drawn before, it is a strip along the front edge. Round and thin leaning things (tubes, a cane, a coat's hem) are drawn in `post` too: extruded they became slabs.
+- **A side is ONE panel of the piece's own material** (`plain_side`): the old side repeated whatever the front had at its edge, so handles and drawer gaps ran round the corner as stripes. Where the courses really do run round (brick, stacked paper, a trunk's bands) the piece is in `COURSED_SIDES`; another colour is `SIDE_COLOURS`.
+- **A thing on a pedestal is `turned`**: the same from every side, no side panel.
+
+**One drawing per thing.** What a painted room and the library both have (taps, showers, plates, mugs, lamps, records, plants, posters, bottles, tins) is in `props3d.py` / `wall_art3d.py` and both call it. `furn_embed.lay(..., params=)` puts a library piece into a painted room with its lights, its moving parts, its state and what opens.
+
+**What moves when it is searched is told by the drawing**, never by a rectangle typed somewhere else (`openables_shift.json` is gone):
+- In a painted room: `PX.opens(anchor, x0, y0, x1, y1)` names the front that opens; `PX.part(c, anchor, fn)` draws the thing that tips or slides and remembers which pixels are it; `PX.swap(c, anchor, fn)` draws the same thing shut and open; `PX.settled(c)` says that what is drawn from here on stands NEARER, so a drawer comes out behind it.
+  `finish_module` writes it all to `tools/art/open_parts/<room>.json` and `openables.py` draws the frames from that. 56 openings in 25 rooms.
+- On a library piece: `PX.front(x0, y0, x1, y1, kind=...)` in its draw code (the kinds are at the top of `openables.py`), and an `opens` record: `anchor`, `kind`, `frames`, `sound`, and `if` (only the variants whose parameters match: a box already open has nothing to open). **33 pieces open when they are searched** (they used to puff dust): chests, wardrobes, fridges, larders, desks,
+  trunks, hampers, packed boxes, a clock, a toilet. The sheet is `assets/furniture/open/<sprite>_open.png`: the closed cell first, then the frames, each the closed sprite plus the record's `open_pad`. In a laid-out room the sheet REPLACES the piece's sprite; in a painted room the patch lies over the picture.
+- **A lid stays shut while something stands on it** (the planner clears `opens`; the spot still puffs and sounds).
+- `scripts/node_reaction.gd` picks the sound: the kind's own, or `sound`.
+
+**Helpers worth knowing** (`pixlib.py`): `Canvas.ellipse` has rounded tips (one-pixel points at both ends made discs look like lemons); damp, grease, stains and cracks are irregular and fade; `bedding.py` folds a bed; `flat_piece` registers what lies flat on a floor (a mat, a rug, a stain), so the nests and shadows know it can be lain upon.
+
+**Checks that stay** (all in the gate): `support_audit.py --check` also refuses a piece that comes out in two halves (`loose`: 104 on the old art, 0 now) and a moving part that does not sit on what it belongs to (`moving`: 7, now 0: a television's snow above its screen, a dot circling outside a record player); `furnlib.render` refuses a piece cut by its own top (36, now 0);
+`furniture_test` reads every open strip and its records.
+
+**Working on it:** `furn_build.py` and `corridor.py` draw side by side on up to four cores (`ART_JOBS=1` turns that off), `build_all.py` runs the room scripts together (about 45 s for all 30 rooms); scripts that share a record must write it through `shared_json.update`. `furniture_test` runs in parts: `-- --only=library`, `plans_a`, `plans_b`, `rooms_a`, `rooms_b`. **After any redraw run every `--check`, not only that tool's.**
+
+**Owner's eye:** all of it was judged from sheets and engine captures. About 54 of the 257 objects painted straight into the story rooms still measure below the library's bar in `volume_audit.py --baked` (a report, not a failure).

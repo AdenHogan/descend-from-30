@@ -372,5 +372,23 @@ went from floor 19 to 14.
 * **Who does the hurting:** the Servant 193 of 296 hits, the Bloated and its halves 38, fire 18, the Pod's spit and bite 19, the Seam 11, the Deep 7, the Chimera 6, the bosses 4. Kills: the Servant 503, everything else 52.
 * **Barricades:** 20 met, 17 crossed. **The night is not harder than the day** for a character who walks straight on (medians 21 / 24 / 24).
 * **Two more playthroughs that cannot die** (seeds 591, 592) finished the game: all six characters reached the street, 482 flats and 34 maintenance rooms entered, nothing stuck, no engine errors.
-* **Random keys** (`tools/monkey`): 92 sessions, 17 game hours in all. What they found and what became of it is in `docs/BUG_LEDGER.md`, rows 59.
+* **Random keys** (`tools/monkey`): 98 sessions, about 18.7 game hours in all. What they found and what became of it is in `docs/BUG_LEDGER.md`, rows 59; the last fourteen found nothing.
 * **What it is not:** the bot still neither sneaks, hides, throws much, nor thinks about its bag. It is a floor under a careful player, not a forecast. Fifteen characters a set is a small sample.
+
+### A second set, ten more buildings (seeds 511-520, 2026-12-23)
+To see how far five seeds can be trusted: ten other buildings, the same bot, the same code (`a7ba8e59`).
+
+| seed | run 1 | run 2 | run 3 | | seed | run 1 | run 2 | run 3 |
+|---|---|---|---|---|---|---|---|---|
+| 511 | 21 | 16 | 22 | | 516 | 27 | 24 | 25 |
+| 512 | 25 | 27 | 28 | | 517 | 28 | 24 | 26 |
+| 513 | **14** | 27 | 26 | | 518 | 25 | 24 | 25 |
+| 514 | 23 | 23 | 22 | | 519 | 20 | 25 | 23 |
+| 515 | 27 | 23 | 23 | | 520 | 27 | 21 | 25 |
+
+**Median floor 24.5, mean 23.9, best 14; none of 30 reached the lobby, none got stuck, no engine errors.** The same picture as the first set, so the three floors since round 57 are not five unlucky buildings. Medians by run 25 / 24 / 25; by character
+Vivianne 23 (9 of them), Alex 25 (9), Joe 25 (7), Amina 25 (5): no character stands out.
+* **At the last blow** 19 of the 30 had nothing left to hit or shoot with, 4 had a weapon and no breath, 7 could still fight. Median stamina 11 of 100.
+* **Pockets, again:** shown a median of 6.5 melee weapons each (mean 6.3), took 1 (mean 1.7); 139 left because the bag was full. In the bags at the end: an empty gun (29 of 30), a fire extinguisher (26), a crowbar (10), bank notes with no wallet (9).
+* **Who does the hurting:** 582 hits, the Servant 403, the Bloated and its halves 63, the Chimera about 34, the Deep 25, the bosses 21, the Pod 13, fire 12.
+* **A third playthrough that cannot die** (seed 593) also walked all three characters out of the front door: 877 things killed, 4.6 game hours, nothing stuck, no engine errors.

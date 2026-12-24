@@ -48,6 +48,13 @@ standing one.
 - **The light at the lobby's way out is in two places**: painted into the picture (`lobby_exit.py LOOKS[run]['glare']`) and laid over it live (`lobby_exit_fx.gd SPILL_COLOR`). Change both.
 - **An art tool's output can depend on another tool's file** (a balcony's burnt version is baked from the balcony, the lobby's view from the opening): after any redraw run every `--check`, not only that tool's.
 - **A `( ... ) &` subshell inside a `run_in_background` Bash call makes the tool report "completed" at once**; start a long run with `nohup` and wait on a sentinel line in its log (`timeout N bash -c 'until grep -q SENTINEL LOG; do sleep 4; done'`) - never edit the files a mutation run is swapping while it runs.
+- **Limbs, bodies and anything that lies slack are drawn with `creatures.soft`**, one form that swells and bends, never bone by bone in straight bars (owner, 2026-12-24: "shapey and rectangular", "it looks like it has shoes"). A small round thing (a light, a tooth, a toe) is centred on a pixel's middle, or it comes out square.
+- **`creatures.py` leaves existing strips alone unless you pass `--regen`**; after it run `build_all.py` AND `corridor_decals.py` (both hold pictures of the bodies), then the import. The corridor's own bodies kept the old figure for a day because only the rooms were rebuilt.
+- **`corridor_decals.py` and `doors.py` delete their pictures' `.import` files.** Until the next `--import` the game cannot load them, and a corridor quietly has NO props: `room_depth_test` said "0 props". Import first, then judge a red suite; when landing, keep the `.import` files main already has.
+- **The one that gets up is laid out by its drawing:** `RISER_HEELS` (`enemy_zombie_standard.gd`) and `RISER_W` (`nest.py`) come off the Rise strip. A death drawn by squashing the standing picture pops when the body it ends in is taller than the squash: draw the way down.
+- **`random.Random.getstate()[1][:n]` does not change between two draws** (only the index at the end does), so a "different pick each time" made from it is the same pick. Hash the index too.
+- **Bigger bodies need the dice re-read:** half the rolls for "a Servant beside the resident" find no room now, so `nest.FOUGHT_BACK` is 0.82 to come out near the owner's half. After changing a body's size count the scenes (`nest_meta.json`), do not trust the constant.
+- **Look at the WHOLE room before calling a piece done.** On a sheet of its own a cactus is a cactus; in the room it was a green column with a pink cap. Two arrows on a cardboard box read as grave crosses, wallpaper ducks as stars, a pale round thing on a creature as an eye.
 
 ## How the owner works on a frame (learned the hard way)
 

@@ -76,6 +76,9 @@ Round 50h's gloom (asked for, kept: no ambient number was changed) had left a co
 - **The maintenance room** is shaded (`add_to_maintenance`), and **the lift car is drawn** (`tools/art/lift_car.py`; its doors slide behind the wall and open on that floor's own corridor).
 - **The lobby** is furnished along its wall, run by run, its pillars stand on real plinths, and the hole in the floor of its way out (there since round 29, the wall showing through it) is painted.
 
+- **The corridors' own fixtures have bodies now**: radiators with columns, a fire-hose cabinet with its hose on a drum behind glass, call points with a face let into them, console tables that stand on legs, a flattened box with its folds and its corrugated edge. The radiator and the console are the furniture library's own drawings
+  (one drawing per thing). The maintenance room's blockwork, pipes, valve, wired-glass window, cast floor, crate and roller cabinet were drawn again the same way (`tools/art/maintenance.py`).
+
 ### The views out: air between the rows (round 59)
 
 A view out of the building is the deepest thing on the screen, and it was the flattest: box towers on a gradient, under a sky the opening had not shown since round 49. Every window, stairwell and balcony and the lobby's way out now looks out on a stretch of ONE panorama (`tools/art/cityscape.py`), painted

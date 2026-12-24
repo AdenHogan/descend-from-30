@@ -100,6 +100,9 @@ enclosed elevator that spectacle is arguably wrong anyway. Go interior.
 4. Later: the **upgrade station** UI in the room (that's the Scrap system —
    `SCRAP_UPGRADES.md`). *(Still to build — the workbench is a placeholder.)*
 
+> **The room was painted again in round 59** (`tools/art/maintenance.py`, `--check`): painted blockwork block by block with a worn hazard band, round pipes with collars and a stop valve, a Georgian-wired window with one pane cracked, cast slabs with oil in them and a drain, a deal packing crate, a red roller cabinet with a drawer
+> left out. Nothing a player uses moved: the bench, the fuse box, the sprinkler panel, the two search spots and the door stand where they stood.
+
 ### What v1 actually does (steps 2–3, as built)
 
 - **Fuse (item 020)** now carries an `is_fuse` flag and **stacks to 3 per slot**
