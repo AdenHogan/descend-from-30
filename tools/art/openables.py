@@ -772,6 +772,15 @@ def _told_by_drawing(art_name, anchor):
     return {'seen': sorted(behind), 'behind': behind, 'over': _cells(p.get('over', []))}
 
 
+def _window_sides():
+    if not _sides:
+        _sides.update(json.load(open(os.path.join(ROOMS, 'window_sides.json'))))
+    return _sides
+
+
+_sides = {}
+
+
 def build_one(art_name, run, anchor, spec):
     path = os.path.join(ROOMS, art_name + RUN_SUFFIX[run] + '.png')
     if not os.path.exists(path):
@@ -803,6 +812,11 @@ def build_one(art_name, run, anchor, spec):
         raise SystemExit('%s %s: the opened look changes nothing' % (art_name, anchor))
     if x0 < PAD or y0 < 0 or x1 >= base.width - PAD or y1 >= base.height:
         raise SystemExit('%s %s: bounds %s (the module is design x %d..%d)' % (art_name, anchor, (x0, y0, x1, y1), PAD, base.width - PAD - 1))
+    side = _window_sides()[art_name]                                # (the window is drawn over the room: a door swung or a flap folded behind it would lose its edge)
+    cx = PAD + (int(side[1:]) if side[1:].isdigit() else PX.WIN_INSET if side[0] == 'L' else W_DESIGN - 2 * PAD - PX.WIN_INSET)
+    hid = [(x - PAD, y) for fr in frames for (a, t, b, u) in PX.WIN_FRAME for y in range(t, u + 1) for x in range(cx + a, cx + b + 1) if fr.getpixel((x, y)) != bp[x, y]]
+    if hid and not spec.get('strip'):                               # (a balcony's room has no window of its own)
+        raise SystemExit('%s %s: opened, %d of its pixels are behind the window, first %s' % (art_name, anchor, len(hid), hid[0]))
     w, h = x1 - x0 + 1, y1 - y0 + 1
     sheet = Image.new('RGBA', (w * nfr, h), (0, 0, 0, 0))
     sp = sheet.load()

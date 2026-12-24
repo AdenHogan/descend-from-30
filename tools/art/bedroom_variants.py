@@ -220,7 +220,7 @@ def d_decor(c):
     import wallart
     wallart.poster_guitar(c, 102, 26, 131, 55, 'sun')
     wallart.poster_horror(c, 140, 26, 165, 61)
-    F.note(c, 176, 30, ['RENT', 'DUE', 'FRI!'], fix='tape')
+    F.note(c, 171, 30, ['RENT', 'DUE', 'FRI!'], fix='tape')                          # (the window hangs between it and the boxes, clear of both)
 
 
 @persp
@@ -239,7 +239,7 @@ def d_furniture(c):
     PR.mug(c, 49, 80 + sh - 1, 2.4, 5, hexc('c8c0a8'))
     def _stack(l, t):
         # two packed boxes against the wall, right corner; searched, the upper one's flaps are folded out: jumpers and odds and ends
-        for (x0, x1, top, base, lab) in ((251, 271, 78, 99, True), (254, 268, 62, 77, False)):
+        for (x0, x1, top, base, lab) in ((251, 271, 78, 99, True), (256, 270, 62, 77, False)):
             tf = PX.TopFace(top, setback(l, lambda k: PR.cardboard_box(k, x0, x1, top, base, label=lab, seed=top), depth=4, top=top, x_range=(x0, x1), plain_side=True), rake=PX.TOP_RAKE)
             if lab or not t:
                 PR.box_top(l, tf, x0, x1)

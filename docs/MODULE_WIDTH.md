@@ -21,7 +21,10 @@ module's VP is its own centre (120). A piece that stood in the outer 40 px of a 
   converts to module space (anchors, lights, anims, flat / floor pieces, every image) and every export — art, floor strip + `_floor_ext`, strip / front / over layers, nest overlays,
   growth skylines, baked-object report, run looks, the scene — is written at `MW`. Downstream tools take the width from the image / `pixlib.MW` (never a literal 320).
 * **Windows**: a module's wall window is at module x 54 (left) / MW − 54 (right) (the same share of the width as 72 / 320; `WIN_INSET`), i.e. design x 72..116 / 204..248 — the baked rooms must
-  keep *those* boxes bare (the existing `check_window_boxes` enforces it from `WIN_L` / `WIN_R`).
+  keep *those* boxes bare (the existing `check_window_boxes` enforces it from `WIN_L` / `WIN_R`). **Since round 59 those are only the usual places.** The boxes hold the glass; the frame is four pixels wider each
+  way and has a sill (`pixlib.WIN_FRAME`, held against the drawing by `cityscape.self_check`), and it had been slicing the edges off what hung beside it in 22 of the 30 painted rooms. `pixlib.hang_window` now slides a
+  room's window up to 8 px along its wall to where it covers nothing the room keeps there, opened boxes and lids included, and refuses the room if there is no such place; the column is written beside the side in
+  `assets/rooms/window_sides.json` ("L59", "R183"; a bare "L" / "R" = 54 / 186) and the game reads it with `WorldState.window_x_of`. A laid-out room keeps to 54 / 186 and lays its things round the frame.
 * The checks are the to-do list: a room that fails `finish_module` at `DFT_PAD=40 DFT_WIN_INSET=54` lists exactly what is outside the frame (nodes, lights, live details), in a window box, or on
   the edge sample columns.  (`DFT_PAD` is an experiment switch while the change is built; the committed default is flipped once every room passes.)
 

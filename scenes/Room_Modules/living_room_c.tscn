@@ -54,7 +54,7 @@ metadata/kind = "bulb"
 [node name="Anims" type="Node2D" parent="."]
 
 [node name="anim_0" type="Node2D" parent="Anims"]
-position = Vector2(106, 36)
+position = Vector2(104, 36)
 script = ExtResource("4_anim")
 metadata/kind = "tv"
 metadata/fall = 0

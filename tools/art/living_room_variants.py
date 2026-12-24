@@ -233,7 +233,7 @@ def travel_poster(c, x0, y0, x1, y1):
 
 def c_decor(c):
     gig_poster(c, 104, 26, 128, 58)
-    travel_poster(c, 254, 30, 270, 54)          # clear of the TV and the window box
+    travel_poster(c, 256, 30, 272, 54)          # clear of the TV and of the window's frame
 
 
 @persp
@@ -263,7 +263,7 @@ def c_furniture(c):
     # often it goes badly wrong — bars of colour smeared across it — as if something heavy struck it.
     from living_c_props import wall_tv, guitar_on_floor
     TW, TH = 52, 28
-    sx0, sy0 = wall_tv(c, CX - TW // 2 - 2, 34, TW, TH)
+    sx0, sy0 = wall_tv(c, CX - TW // 2 - 4, 34, TW, TH)          # (two pixels short of the window's frame)
     PX.anim(sx0, sy0, 'tv', color='c8d4d0', w=TW, h=TH)
     PX.opens('anchor_centre_sofaleft', sx0, sy0, sx0 + TW - 1, sy0 + TH - 1)
     for y in range(sy0 + TH + 3, 87):                                       # its cable, down to the crate

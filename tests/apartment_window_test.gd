@@ -30,6 +30,7 @@ func _ready() -> void:
 	await _test_exit_through_door()
 	_test_floor_boundary()
 	_test_module_variants()
+	await _test_window_places()
 	_test_live_kinds()
 	await _test_module_sounds()
 	await _test_front_layer()
@@ -507,6 +508,54 @@ func _test_live_kinds() -> void:
 		inst.free()
 	for k in ["lava", "smoke", "pendulum"]:
 		check(kinds.has(k), "a baked room carries a live %s detail" % k)
+
+
+## WHERE A PAINTED ROOM'S WINDOW HANGS (round 59): its own drawing says (assets/rooms/window_sides.json), so that the frame slices nothing that hangs or stands beside it. Every room's frame stays inside the module and
+## clear of the partition, every place is read, and a flat really hangs its window there.
+func _test_window_places() -> void:
+	print("[each painted room's window hangs where its drawing leaves room for it]")
+	var RoomScript = load("res://scripts/room.gd")
+	var moved := 0
+	var n := 0
+	for rt in RoomScript.MODULE_VARIANTS:
+		for path in RoomScript.MODULE_VARIANTS[rt]:
+			var nm: String = String(path).get_file().get_basename()
+			var side := WorldState.baked_window_side(nm)
+			var x := WorldState.window_x_of(path, "501", 0)
+			var home := MG.WINDOW_INSET if side == "left" else float(MG.WIDTH) - MG.WINDOW_INSET
+			n += 1
+			moved += 1 if x != home else 0
+			check(side in ["left", "right"] and absf(x - home) <= 8.0, "%s: a %s window at column %d, within 8 px of the usual %d" % [nm, side, int(x), int(home)])
+	check(n == 30 and moved >= 10, "%d painted rooms, %d of them with a window moved along for what hangs beside it" % [n, moved])
+	WorldState.dev_seed = 20261020
+	WorldState.new_game()
+	WorldState.dev_seed = 0
+	WorldState.is_first_run = false
+	WorldState.current_run = 1
+	var hung := 0
+	var off_home := 0
+	for f in [23, 18, 12, 7]:
+		var apt := "%d02" % f
+		WorldState.set_door_state(apt, WorldState.DoorState.BREACHED)
+		WorldState.current_apartment_id = apt
+		WorldState.current_floor = f
+		WorldState.spawn_source = ""
+		var room = load("res://scenes/room.tscn").instantiate()
+		add_child(room)
+		for i in range(5):
+			await get_tree().process_frame
+		for w in get_tree().get_nodes_in_group("apt_window_light"):
+			var m: Node = w.get_parent().get_parent()
+			if not room.is_ancestor_of(m) or not String(m.scene_file_path).begins_with("res://scenes/Room_Modules/"):
+				continue
+			var want := WorldState.window_x_of(m.scene_file_path, apt, 0)
+			hung += 1
+			off_home += 1 if want != MG.WINDOW_INSET and want != float(MG.WIDTH) - MG.WINDOW_INSET else 0
+			check(w.get_parent().position.x == want, "%s: the %s's window hangs at column %d (%.1f)" % [apt, String(m.scene_file_path).get_file().get_basename(), int(want), w.get_parent().position.x])
+		room.queue_free()
+		for i in range(3):
+			await get_tree().process_frame
+	check(hung >= 6 and off_home >= 2, "%d windows of broken-into flats looked at, %d of them off the usual place" % [hung, off_home])
 
 
 func _test_module_variants() -> void:

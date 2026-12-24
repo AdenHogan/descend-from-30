@@ -11,7 +11,7 @@ Module geometry (docs/blueprints — the locked room template, docs/Y_PLANES.md)
   Runtime WALL WINDOWS may appear at L (50..94, 10..66) or R (226..270, 10..66) — on the
   wallpaper band above the chair rail. Keep wall decor out of those boxes.
 """
-from PIL import Image
+from PIL import Image, ImageChops
 import random
 import zlib
 
@@ -460,6 +460,48 @@ def check_window_boxes(full, wall_only, sides='LR'):
                 if full.getpixel((x, y)) != wall_only.getpixel((x, y)):
                     bad.append((name, x, y))
     return bad
+
+
+# WHERE THE WINDOW HANGS (round 59). The box above is the GLASS; what is hung is its frame, four pixels wider each way, and a sill (assets/city/window_frame_*.png). A cabinet, two mirrors, a
+# cupboard and a television had their edges sliced off by it. So every room is asked with the window's real shape: it hangs in the usual place, or as few pixels along the wall as leave
+# everything the room keeps there whole. Only the sill's own rows may hide something: the back edge of what stands under it (a worktop, a headboard).
+WIN_FRAME = ((-26, 8, 25, 65), (-27, 66, 26, 69))      # the frame, then the sill, round the middle of the glass (x), in module rows
+WIN_SILL_ROW = 66
+WIN_GLASS_ROW = 38                                     # the middle of the glass (room.MODULE_WINDOW_Y); cityscape.self_check holds these numbers against the frame as it is drawn
+WIN_SLIDE = 8                                          # the furthest along the wall from the usual place
+
+
+def window_cut(full, wall_only, cx, opened=()):
+    """The room's own pixels that a window with its glass centred on column cx would cover: (above the sill, behind the sill). `opened` = the pixels its boxes and lids reach when they are searched: not one of
+    those may be behind the window at all."""
+    fp, wp = full.load(), wall_only.load()
+    cells = [(x, y) for (dx0, y0, dx1, y1) in WIN_FRAME for y in range(y0, y1 + 1) for x in range(cx + dx0, cx + dx1 + 1)]
+    cut = [q for q in cells if fp[q] != wp[q]]
+    return [q for q in cut if q[1] < WIN_SILL_ROW] + [q for q in cells if q in opened], [q for q in cut if q[1] >= WIN_SILL_ROW]
+
+
+def opened_cells(parts):
+    """Every pixel that what opens in a room draws somewhere else than it was shut (swap)."""
+    out = set()
+    for p in parts.values():
+        then = p['then'].load() if 'frames' in p else None
+        for im in p.get('frames', ()):
+            box = ImageChops.difference(im.convert('RGB'), p['then'].convert('RGB')).getbbox()
+            px = im.load()
+            out.update((x, y) for y in range(box[1], box[3]) for x in range(box[0], box[2]) if px[x, y] != then[x, y])
+    return out
+
+
+def hang_window(full, wall_only, side, opened=()):
+    """-> (the column of the glass's middle, the pixels it still slices off): see WIN_FRAME. `side` = 'L' or 'R'. Clear wall comes first, then a pixel of wall to spare each side, then the usual place."""
+    home = PAD + WIN_INSET if side == 'L' else PAD + MW - WIN_INSET
+
+    def worth(dx):
+        above, behind = window_cut(full, wall_only, home + dx, opened)
+        crowded = bool(above or behind or any(any(window_cut(full, wall_only, home + dx + d, opened)) for d in (-1, 1)))
+        return (len(above), len(behind), crowded, abs(dx), dx)
+    dx = min(range(-WIN_SLIDE, WIN_SLIDE + 1), key=worth)
+    return home + dx, window_cut(full, wall_only, home + dx, opened)[0]
 
 
 EDGE_COLS = (PAD + 3, PAD + MW - 4)   # module_walls samples each wall face from exactly these columns — furniture
@@ -1456,6 +1498,12 @@ def finish_module(name, room_type, seed, wall_fn, floor_fn, build_fn, anchors, s
     bad = check_window_boxes(nofront, bare.img, window)
     if bad:
         errs.append('furniture inside a runtime window box: %s' % bad[:6])
+    win_x = None
+    if window in ('L', 'R'):
+        win_x, sliced = hang_window(nofront, bare.img, window, opened_cells(open_parts))
+        if sliced:
+            errs.append('the window frame slices what stands / hangs beside it wherever it goes along its wall (best x %d: %d px, columns %d..%d, rows %d..%d) - make room for it' % (
+                win_x - PAD, len(sliced), min(q[0] for q in sliced) - PAD, max(q[0] for q in sliced) - PAD, min(q[1] for q in sliced), max(q[1] for q in sliced)))
     edge = check_edge_columns(full.img, bare.img)
     if edge:
         errs.append('furniture in the side-wall sample columns: %s' % edge[:6])
@@ -1611,6 +1659,8 @@ def finish_module(name, room_type, seed, wall_fn, floor_fn, build_fn, anchors, s
                 sys.exit('%s: run %d look: %s (%s) stands / lies on the walking band (rows %d..%d)' % (name, lv, pn, kind, high, low))
             over_by_look['_r%d' % lv] = to_module(_over_of(FLOOR_PIECES[:n_pm_r]))
             per_level[lv] = (frame(mr.img), frame(fr.img))
+            if win_x is not None and window_cut(fr.img, bare.img, win_x)[0]:
+                sys.exit('%s: in the run-%d look the window frame slices something (%s)' % (name, lv, window_cut(fr.img, bare.img, win_x)[0][:4]))
             cast_looks[lv] = (frame(fr.img), _no_strip(mr.img), to_module(FLAT_PIECES.get(id(fr), {})), to_module(fr.mark_cols))
             for (an, ax, ay, fl_) in anchors_d:
                 ref = fr if 's' in fl_.replace('bp', '') else mr
@@ -1639,14 +1689,15 @@ def finish_module(name, room_type, seed, wall_fn, floor_fn, build_fn, anchors, s
         sheet.paste(im.resize((MW * 2, H * 2), Image.NEAREST), (0, H * 2 * i))
     os.makedirs(os.path.join(prev, 'runs'), exist_ok=True)
     sheet.save(os.path.join(prev, 'runs', name + '_runs.png'))
-    _note_window_side(name, window)
+    _note_window_side(name, window if win_x is None or win_x - PAD in (WIN_INSET, MW - WIN_INSET) else '%s%d' % (window, win_x - PAD))
     write_scene(name, room_type, anchors, strip=strip_fn is not None, lights=lights, anims=main_anims)
     print('wrote', name, '(%d nodes, %d front, %d lights)' % (len(anchors), n_front, len(lights)))
     return full
 
 
 def _note_window_side(name, window):
-    """assets/rooms/window_sides.json: which wall(s) a baked module variant keeps bare for the runtime window ('L', 'R' or 'LR'); the game takes a flat's window side from it."""
+    """assets/rooms/window_sides.json: which wall(s) a baked module variant keeps bare for the runtime window ('L', 'R' or 'LR'), and the column its middle hangs on where that is not the
+    usual one ('L59': hang_window); the game takes a flat's window from it (WorldState.window_side_of / window_x_of)."""
     import json
     import os
     from modscene import ROOT as _R

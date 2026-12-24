@@ -1215,9 +1215,9 @@ def c_build(c):
     gold_foam(c, wx0, wx1, opening)                                       # bubbles heaped on the water, a rubber duck afloat in them
     PX.swap(c, 'anchor_bathroom_champagne', lambda l, t: champagne(l, 211, 118, t))                                                # on its stand by the tub
     # a gold towel stand, a tall plant in a gold pot (right of the R window box: design x 249 on)
-    FE.lay(c, 'towel_rail', 'gold', 229, 69, floor=False, override=dict(variants={'gold': {'k': 'gold', 'bare': True}}))
+    FE.lay(c, 'towel_rail', 'gold', 229, 72, floor=False, override=dict(variants={'gold': {'k': 'gold', 'bare': True}}))
     import wall_art3d
-    PX.part(c, 'anchor_bathroom_towel_stand', lambda l: wall_art3d.towel_on_stand(l, 229, 69))      # the towel on it swings when it is searched
+    PX.part(c, 'anchor_bathroom_towel_stand', lambda l: wall_art3d.towel_on_stand(l, 229, 72))      # the towel on it swings when it is searched
     FE.lay(c, 'plant_floor', 'gilt', 250, 106, override=dict(variants={'gilt': {'kind': 'rubber', 'pot': 'gold'}}))
     return c
 

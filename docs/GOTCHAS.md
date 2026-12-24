@@ -55,6 +55,8 @@ standing one.
 - **`random.Random.getstate()[1][:n]` does not change between two draws** (only the index at the end does), so a "different pick each time" made from it is the same pick. Hash the index too.
 - **Bigger bodies need the dice re-read:** half the rolls for "a Servant beside the resident" find no room now, so `nest.FOUGHT_BACK` is 0.82 to come out near the owner's half. After changing a body's size count the scenes (`nest_meta.json`), do not trust the constant.
 - **Look at the WHOLE room before calling a piece done.** On a sheet of its own a cactus is a cactus; in the room it was a green column with a pink cap. Two arrows on a cardboard box read as grave crosses, wallpaper ducks as stars, a pale round thing on a creature as an eye.
+- **What is drawn over a room is not the box it was planned with** (round 59): the window was planned round as its glass and drawn as its frame, four pixels wider each way with a sill, for thirty rounds. A keep-clear box is held against the DRAWN picture by a check (`cityscape.self_check`, `furniture_test`), and a thing that is drawn over other things has to ask what stands in front of it.
+- **A picture laid into a scene through a mask must be checked for being whole.** Masks answer "may this pixel be drawn here?" one at a time, and half a handbag passes every one of them. Find a place where all of it is seen, or leave it out, and stop the build if any of it is missing (`nest._settle`, `nest.render`).
 
 ## How the owner works on a frame (learned the hard way)
 

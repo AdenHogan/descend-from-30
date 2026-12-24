@@ -3470,19 +3470,34 @@ var _window_sides: Dictionary = {}
 var _window_sides_loaded: bool = false
 
 
-func baked_window_side(art_name: String) -> String:
+## What the table says of a room's window: "L" / "R" (which wall), "L59" (and the column its middle hangs on, where that is not the usual one), "" for a scene it does not know.
+func _baked_window(art_name: String) -> String:
 	if not _window_sides_loaded:
 		_window_sides_loaded = true
 		if FileAccess.file_exists(WINDOW_SIDES_PATH):
 			var parsed = JSON.parse_string(FileAccess.get_file_as_string(WINDOW_SIDES_PATH))
 			if parsed is Dictionary:
 				_window_sides = parsed
-	return {"L": "left", "R": "right"}.get(str(_window_sides.get(art_name, "")), "")
+	return str(_window_sides.get(art_name, ""))
+
+
+func baked_window_side(art_name: String) -> String:
+	var w := _baked_window(art_name)
+	return "" if w.begins_with("LR") else {"L": "left", "R": "right"}.get(w.left(1), "")
 
 
 func window_side_of(scene_path: String, apartment_id: String, slot: int) -> String:
 	var side := baked_window_side(scene_path.get_file().get_basename())
 	return side if side != "" else apartment_window_side(apartment_id, slot)
+
+
+## The column of the module (0 = its left edge) the middle of that window hangs on. A PAINTED room says so itself (`tools/art/pixlib.hang_window`, round 59): the usual place is right for the glass, but the
+## frame round it is wider and sliced the edge off a cabinet, two mirrors, a cupboard and a television, so a room hangs its window the few pixels along that leave them whole.
+func window_x_of(scene_path: String, apartment_id: String, slot: int) -> float:
+	var at := _baked_window(scene_path.get_file().get_basename()).substr(1)
+	if at.is_valid_int():
+		return float(at)
+	return ModuleGeo.WINDOW_INSET if window_side_of(scene_path, apartment_id, slot) == "left" else float(ModuleGeo.WIDTH) - ModuleGeo.WINDOW_INSET
 
 
 func module_variant_index(apartment_id: String, slot: int, room_type: String, count: int) -> int:

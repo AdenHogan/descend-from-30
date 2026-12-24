@@ -444,6 +444,27 @@ func _test_home_logic() -> void:
 ## UNDER the window, a piano and a dressing table have their stool beside them, a floor lamp stands by a seat.
 func _test_designers_eye() -> void:
 	print("[designer's eye: radiator / sink under the window, a stool for the piano and the dressing table, a lamp by a seat]")
+	for run in [1, 2, 3]:
+		# the box the planner keeps clear is the window as it is DRAWN: columns and rows of the frame's solid pixels round the middle of its glass (27, 31), whose module row is 38
+		var fr: Image = load("res://assets/city/window_frame_%d.png" % run).get_image()
+		var solid := Rect2i()
+		var sill_end := 0
+		for y in range(fr.get_height()):
+			for x in range(fr.get_width()):
+				if fr.get_pixel(x, y).a > 0.0:
+					sill_end = maxi(sill_end, y)
+				if fr.get_pixel(x, y).a > 0.99 and y < 59:
+					solid = Rect2i(x, y, 1, 1) if solid.size == Vector2i.ZERO else solid.merge(Rect2i(x, y, 1, 1))
+		var box := FurniturePlanner.window_box("left")
+		check(Rect2(Vector2(solid.position) + Vector2(54 - 27, 38 - 31), Vector2(solid.size.x, box.size.y)) == box and solid.end.y + 38 - 31 == FurniturePlanner.WINDOW_Y1,
+			"run %d: the box kept clear is the frame as drawn (%s, frame %s)" % [run, box, solid])
+		check(sill_end + 38 - 31 == FurniturePlanner.WINDOW_Y1 + FurniturePlanner.WINDOW_SILL, "run %d: …and WINDOW_SILL reaches the last row of the sill's shadow" % run)
+	var at_sill := {"window": "left", "window_box": FurniturePlanner.window_box("left"), "blocked": [FurniturePlanner.window_box("left")]}
+	var top_on_sill := Rect2(46, 69, 16, 12)                          # (its top edge on the sill's last row, in the middle of the window)
+	check(FurniturePlanner._blocked(top_on_sill, at_sill, FurniturePlanner._sill_allow(FurniturePlanner.piece("clock_wall")))
+		and not FurniturePlanner._blocked(Rect2(46, 73, 16, 12), at_sill, FurniturePlanner._sill_allow(FurniturePlanner.piece("clock_wall"))),
+		"a clock is not hung over the window's sill, and may hang right under it")
+	check(not FurniturePlanner._blocked(top_on_sill, at_sill, FurniturePlanner._sill_allow(FurniturePlanner.piece("sideboard"))), "…a sideboard, which stands before the wall, may reach up to it")
 	var rad := FurniturePlanner.piece("radiator")
 	check(bool(rad.get("under_window", false)) and bool(FurniturePlanner.piece("unit_sink").get("under_window", false)) and bool(FurniturePlanner.piece("sink_butler").get("under_window", false)),
 		"the radiator and both sinks are declared as belonging under a window")
@@ -1397,6 +1418,10 @@ func _test_real_rooms(rtype: String) -> void:
 	var lights_ok := true
 	var no_bed_elsewhere := true
 	var checked := 0
+	var sliced: Array = []
+	var windows := 0
+	var raised := 0
+	var opened_before := 0
 	for f in [25, 20, 14, 9, 6, 22, 17, 11, 4, 27, 19]:
 		for col in range(1, 6):
 			if found >= 6 and opened_seen:
@@ -1437,6 +1462,10 @@ func _test_real_rooms(rtype: String) -> void:
 						n_anchors += 1
 						if c.has_meta("back_plane"):
 							n_bp += 1
+				if is_shell and c_window(m) != null:
+					windows += 1
+					raised += _window_slices(m, apt + "/" + rt, sliced)
+					opened_before += _opens_before_the_window(m, apt + "/" + rt, sliced)
 				if rt == rtype and is_shell:
 					found += 1
 					sprites_ok = sprites_ok and n_sprites == plan["items"].size()
@@ -1462,6 +1491,101 @@ func _test_real_rooms(rtype: String) -> void:
 	check(lights_ok, "each room has a light for every fixture of its plan")
 	check(no_bed_elsewhere, "furniture sprites are only ever laid in rooms the planner handles (no planned piece in any other room)")
 	check(opened_seen, "at least one planned %s has a piece that opens when searched" % rtype)
+	check(windows >= 3 and sliced.is_empty(), "the window's frame slices nothing in the %d laid-out rooms with one (%d pieces stand in front of it, %d open in front of it) %s" % [windows, raised, opened_before, str(sliced.slice(0, 4))])
+	if rtype == "kitchen":
+		check(raised >= 1, "…and a kitchen's tap is one of those in front (%d)" % raised)
+
+
+## The window node of a module, or null (a room on a balcony slot has none).
+func c_window(module: Node) -> Node2D:
+	for w in get_tree().get_nodes_in_group("apt_window_light"):
+		if w.get_parent().get_parent() == module:
+			return w.get_parent()
+	return null
+
+
+## THE WINDOW'S FRAME (round 59: a clock, a tap, a hanging lamp cut off by it). Of every piece laid in `module`: what hangs on the wall has no solid pixel under the frame as it is DRAWN; what stands or hangs in front of the
+## wall and has some is drawn again, pixel for pixel, above the window and below the scavenge nodes. Adds what is wrong to `bad`; returns how many pieces are in front.
+func _window_slices(module: Node, label: String, bad: Array) -> int:
+	var win := c_window(module)
+	var frame: Image = win.frame.texture.get_image()
+	var at := Vector2i((win.position + win.frame.position).round())
+	var n := 0
+	for s in module.get_children():
+		if not (s is Sprite2D) or not s.has_meta("furniture"):
+			continue
+		var img: Image = s.texture.get_image()
+		var under: Array = []
+		var o := Vector2i(s.position) - at                                     # the piece's top-left in the frame's own pixels
+		for y in range(maxi(0, o.y), mini(frame.get_height(), o.y + img.get_height())):
+			for x in range(maxi(0, o.x), mini(frame.get_width(), o.x + img.get_width())):
+				if img.get_pixel(x - o.x, y - o.y).a > 0.5 and (frame.get_pixel(x, y).a > 0.8 or (x > 4 and x < 49 and y > 4 and y < 57)):
+					under.append(Vector2i(x, y))
+		if under.is_empty():
+			continue
+		var over = module.get_node_or_null("Over_" + String(s.name))
+		if String(s.get_meta("plane")) in ["decor", "rug"]:
+			bad.append("%s: %s hangs %d px under the frame" % [label, s.name, under.size()])
+		elif over == null:
+			bad.append("%s: %s is cut off by the window (%d px)" % [label, s.name, under.size()])
+		else:
+			n += 1
+			var first := module.get_child_count()
+			for k in range(module.get_child_count()):
+				if module.get_child(k) is Marker2D:
+					first = k
+					break
+			if not (over.get_index() > win.get_index() and over.get_index() < first):
+				bad.append("%s: %s is not between the window and the nodes" % [label, over.name])
+			if over.texture != s.texture or over.position - over.region_rect.position != s.position:
+				bad.append("%s: %s is not the piece where it stands" % [label, over.name])
+			for p in under:
+				if not Rect2(over.position, over.region_rect.size).has_point(Vector2(p + at)):
+					bad.append("%s: %s leaves some of it behind the window" % [label, over.name])
+					break
+	return n
+
+
+## …and what opens before the window opens IN FRONT of it: every frame of its strip with a solid pixel under the frame as drawn is shown above the window, and the shut piece's own raised part goes when it does (a box is
+## shut or open, never both). Returns how many were asked.
+func _opens_before_the_window(module: Node, label: String, bad: Array) -> int:
+	var win := c_window(module)
+	var frame: Image = win.frame.texture.get_image()
+	var at := Vector2i((win.position + win.frame.position).round())
+	var n := 0
+	for o in module.get_children():
+		if not (o is Sprite2D) or not o.is_in_group("open_furniture"):
+			continue
+		var img: Image = o.texture.get_image()
+		var w: int = img.get_width() / o.hframes
+		var off := Vector2i(o.position) - at
+		var over = module.get_node_or_null("Over_" + String(o.name))
+		var shut = module.get_node_or_null("Over_" + String(o.closed.name)) if o.closed != null else null
+		var was_open: bool = o.is_open()
+		o._show(true)
+		if shut != null and shut.visible:
+			bad.append("%s: %s is open and shut at once" % [label, o.name])
+		var reaches := false
+		for f in range(o.hframes):
+			o.frame = f
+			for y in range(maxi(0, off.y), mini(frame.get_height(), off.y + img.get_height())):
+				for x in range(maxi(0, off.x), mini(frame.get_width(), off.x + w)):
+					if img.get_pixel(f * w + x - off.x, y - off.y).a < 0.5 or frame.get_pixel(x, y).a < 0.8:
+						continue
+					reaches = true
+					var p := Vector2(x, y) + Vector2(at)
+					if over == null or not over.visible or not Rect2(over.position, over.region_rect.size).has_point(p) \
+							or Vector2i(over.region_rect.position + p - over.position) != Vector2i(f * w + x - off.x, y - off.y):
+						bad.append("%s: frame %d of %s opens behind the window" % [label, f, o.name])
+						break
+				if not bad.is_empty():
+					break
+		if reaches:
+			n += 1
+		o.refresh()
+		if o.is_open() != was_open or (over != null and over.visible != o.visible) or (shut != null and shut.visible == o.visible):
+			bad.append("%s: %s does not go back as it was" % [label, o.name])
+	return n
 
 
 func _test_story_flats_stay_baked() -> void:

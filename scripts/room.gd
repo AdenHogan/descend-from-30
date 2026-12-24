@@ -1212,8 +1212,7 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 		lamps.setup(instance, apartment_id, i, WorldState.current_run,
 			WorldState.apartment_fire_stage(_apt_floor(), _apt_index()), has_balcony)
 		if not has_balcony:
-			var side := WorldState.window_side_of(scene_path if fplan.is_empty() else baked_scene_for(apartment_id, i, layout[i]), apartment_id, i)
-			var wlx: float = MODULE_WINDOW_INSET if side == "left" else MODULE_WIDTH - MODULE_WINDOW_INSET
+			var wlx: float = _window_x(i, layout[i], scene_path, not fplan.is_empty())
 			var window = load("res://scripts/apartment_window.gd").new()
 			# The window is part of the MODULE (just above its art, below its scavenge nodes) so a piece of furniture drawn in
 			# the module's FRONT layer can stand across it (owner round 36e: "there is never anything blocking part or all of
@@ -1225,11 +1224,15 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 			Upheaval.add_to(instance, apartment_id, i, layout[i], _upheaval_obstacles(instance, i, has_balcony), live)
 		# DEPTH AND LIGHT (scripts/room_depth.gd, round 49s): the shade a room keeps where light does not reach (ceiling, corners, away from its daylight) and, in a planned
 		# room, each piece's own shadow thrown on the wall behind it, away from the window by day and from a lit lamp by night. Live and backdrop alike.
-		var day_x: float = BalconyGeo.CENTER_DX if has_balcony else (MODULE_WINDOW_INSET if WorldState.window_side_of(scene_path if fplan.is_empty() else baked_scene_for(apartment_id, i, layout[i]), apartment_id, i) == "left" else MODULE_WIDTH - MODULE_WINDOW_INSET)
+		var day_x: float = BalconyGeo.CENTER_DX if has_balcony else _window_x(i, layout[i], scene_path, not fplan.is_empty())
 		# (what the doorways' hiding places need to know of this room: are its back corners bare — _add_doorway_hides, after the loop)
 		corner_info.append(_bare_corners(instance, fplan, has_balcony) if (live and not charred_flat and not (WorldState.is_first_run and TUTORIAL_LAYOUTS.has(apartment_id))) else {})
 		RoomDepth.add_to(instance, {"width": MODULE_WIDTH, "end_l": i == 0, "end_r": i == layout.size() - 1, "day_x": day_x, "run": WorldState.current_run,
 			"planned": not fplan.is_empty() and not charred_flat, "charred": charred_flat, "balcony": has_balcony, "lamps": lamps})
+		if not fplan.is_empty() and not has_balcony:
+			var first := i == 0
+			var last := i == layout.size() - 1
+			RoomFurniture.raise_over_window(instance, day_x, func(x: int, y: int): return RoomDepth.shade_at(x, y, MODULE_WIDTH, first, last, day_x, WorldState.current_run))
 		_add_front_art(instance, has_balcony, charred_flat)
 		_add_over_art(instance, charred_flat)
 
@@ -1615,6 +1618,13 @@ static func apply_run_art(module: Node, run: int) -> void:
 			if ResourceLoader.exists(p):
 				spr.texture = load(p)
 				break
+
+
+## The column of module `i` its window hangs on. A painted room's own drawing says where (WorldState.window_x_of). A LAID-OUT room keeps the wall clear at the usual place, on the wall it has as a story room.
+func _window_x(i: int, room_type: String, scene_path: String, planned: bool) -> float:
+	if not planned:
+		return WorldState.window_x_of(scene_path, apartment_id, i)
+	return MODULE_WINDOW_INSET if WorldState.window_side_of(baked_scene_for(apartment_id, i, room_type), apartment_id, i) == "left" else MODULE_WIDTH - MODULE_WINDOW_INSET
 
 
 ## Put `node` in the module's draw order just below its scavenge nodes (the first Marker2D) and above its art + overlays.

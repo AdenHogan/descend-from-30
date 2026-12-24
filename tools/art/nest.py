@@ -6,7 +6,8 @@ kept SHORT (21c: "we don't need a corpse to have dragged itself across all three
            by the door, a shoe, a spilt bag — and the dead came in after them (bare bloody prints).
   KILL     (the next room, where they got to): a hand on the wall that slid to the skirting, a pool at
            its foot, one arc of spatter, a drag of a few steps, and the dead where it stopped — two
-           laid against the back wall where there's room, else one on the floor; a bone or two, rags.
+           laid against the back wall where there's room, else one on the floor; torn cloth, and what came off
+           them (a slipper, their glasses, their phone).
   DOORKILL (both in the door's own room): the flight by the door, caught further in.
 The third room is left alone. No words in blood, nothing growing out of the ceiling, no scattered gore.
   CORPSE   (an ORDINARY flat, now and then — 21c "sporadically there should be bodies across the
@@ -46,12 +47,14 @@ import zlib
 
 from PIL import Image
 
+import dropped
 import shared_json
 from pixlib import MW as W          # the MODULE's width (pixlib.MW: the frame the exports are cropped to)
 H, SEAM = 144, 100
 STAND_Y0, STAND_Y1 = 102, 118                      # = pixlib.STAND_ROWS (the stand zone of a back-plane spot)
 BODY_RISE = 0                    # a lying body sits ON the floor row it was placed on (= scripts/corpse_depth.gd BAKED_RISE). It was 6 (round 37: sat back so it could cover a back-plane player's legs); owner round 48h: "I am standing on top of bodies" — a body 6 px back is BEHIND a player on the lane, who then draws over it. Bodies now draw in front of whoever stands level with them (corpse_depth.gd).
 LANE_Y = 129                     # the walking line (world 353 − the module's top 224): the trail's line
+LANE_FRONT = 131                 # = pixlib.LANE_FRONT_ROW: a thing whose top is no higher than this lies wholly in front of everybody's feet
 OBJECT_BASE_MAX = 122                # dropped OBJECTS (a shoe, a bag, a weapon) sit at or behind this row — never on the walking line (owner round 45b:
                                     # "player standing on the… things that are flat on the floor"; the player draws over every baked pixel). Small flat marks (keys, a bone, a rag) may lie anywhere
 ROLES = ('door_l', 'kill_l', 'doorkill_l', 'corpse_l', 'rise_l', 'door_r', 'kill_r', 'doorkill_r', 'corpse_r', 'rise_r')
@@ -60,11 +63,6 @@ BLOOD = (112, 12, 14, 255)
 BLOOD_DK = (70, 8, 8, 255)
 BLOOD_DRY = (100, 22, 18, 255)
 BLOOD_OLD = (72, 20, 16, 255)
-BONE = (186, 174, 148, 255)
-BONE_DK = (134, 120, 96, 255)
-SKIN = (124, 128, 102, 255)
-SKIN_DK = (86, 92, 70, 255)
-HAIR = (40, 30, 24, 255)
 RAGS = [(70, 78, 96, 255), (96, 84, 66, 255), (80, 64, 70, 255), (110, 106, 96, 255), (58, 70, 60, 255)]
 SPLINTER = [(112, 84, 56, 255), (86, 62, 40, 255), (150, 118, 80, 255)]
 WASH = {'door': (14, 6, 5, 16), 'kill': (12, 5, 4, 40), 'doorkill': (12, 5, 4, 32), 'corpse': (0, 0, 0, 0), 'rise': (0, 0, 0, 0)}
@@ -74,7 +72,7 @@ class Layer:
     def __init__(self):
         self.img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
         self.px = self.img.load()
-        self.rects = []                 # the dead layer: [x0, y0, x1, y1, feet row] of each body drawn (after its rise)
+        self.rects = []                 # [x0, y0, x1, y1, the row it lies on] of each body and each dropped thing drawn
 
     def put(self, x, y, c):
         x, y = int(round(x)), int(round(y))
@@ -237,67 +235,123 @@ def _footprint(L, rng, x, y, s, fade):
         L.put(x + s * (6 + t % 2), y - 1 + t, BLOOD_OLD)
 
 
-_PLACED = []        # (kind, x, bottom row) of every dropped OBJECT this render — checked against OBJECT_BASE_MAX
+_PLACED = []        # (kind, x, the row it lies on, its top row) of every dropped thing this render — the objects are checked against OBJECT_BASE_MAX / LANE_FRONT
 
 
-def _shoe(L, rng, x, y, s):
-    _PLACED.append(('shoe', x, y))
-    _x2(L, _shoe1, x, y, s, rng)
+_ROOM = None             # render()'s room, for laying things in it: {'bare', 'flat': the masks, 'foot': where what stands at a pixel meets the floor, 'bands': the step-up spots' columns}. None = open floor (a corridor's)
+_LAID = []               # (kind, picture, column, row) of every dropped thing where it was laid: render() looks for all of it in the finished picture
+_TAKEN = []              # the boxes of what already lies there: the dead, then each dropped thing as it finds its place
+_WAITING = []            # the dropped things of a room, in the order their dice were thrown: they find their places once the dead lie where they lie (_settle)
+_NUDGES = sorted(((dx, dy) for dx in range(-60, 61) for dy in range(-14, 33)), key=lambda d: (abs(d[0]) + 2 * abs(d[1]), d))
+FIRST = ('bag', 'weapon', 'shoe', 'keys', 'glasses', 'phone', 'slipper', 'rag')      # who chooses first: the big things
+MOST = {'glasses': 1, 'phone': 1, 'rag': 1}                                           # nobody loses two pairs of glasses
+_WHO = []                # which of the residents lie in this scene (residents_dead.LOOKS)
 
 
-def _shoe1(L, x, y, s, rng):
-    col = rng.choice([(40, 34, 30, 255), (98, 70, 48, 255), (150, 60, 58, 255), (180, 176, 168, 255)])
-    for i in range(7):
-        L.put(x + s * i, y, col)
-        if 1 <= i <= 4:
-            L.put(x + s * i, y - 1, col)
-    L.put(x + s * 5, y - 1, tuple(int(v * 0.6) for v in col[:3]) + (255,))
-    L.put(x, y - 2, col); L.put(x + s, y - 2, col)                          # the heel counter
-    L.put(x + s * 6, y + 1, (30, 26, 24, 255))                             # its sole
+def _behind(x, y, base):
+    """Is what is drawn at that pixel BEHIND a thing lying on row `base` (it meets the floor further back)?"""
+    return y <= base - 3 and _ROOM['foot'][x][y] <= base - 3
 
 
-def _x2(L, fn, x, y, s, *args):
-    # draw a dropped thing at the actors' 2x pixel scale (like the dead), its bottom-left on (x, y)
-    T = Layer()
-    fn(T, 4 if s > 0 else 36, 24, s, *args)
-    box = T.img.getbbox()
-    if box is None:
-        return
-    im = T.img.crop(box)
-    im = im.resize((im.width * 2, im.height * 2), Image.NEAREST)
-    ox = x if s > 0 else x - im.width + 1
+def _seen(pic, x, y, s):
+    """Would every pixel of a dropped thing be seen there? Not one off the picture, under what stands nearer, across another dropped thing, or in a step-up spot (the character is drawn over all of this: they would stand in it)."""
+    im, start, foot = pic
+    ox, oy = x - start if s > 0 else x - (im.width - 1 - start), y - foot
+    if any(ox <= b[2] and ox + im.width - 1 >= b[0] and oy <= b[3] and oy + im.height - 1 >= b[1] for b in _TAKEN):
+        return False
     ip = im.load()
     for yy in range(im.height):
         for xx in range(im.width):
-            if ip[xx, yy][3]:
-                L.put(ox + xx, y - im.height + 1 + yy, ip[xx, yy])
+            if ip[xx, yy][3] < 255:
+                continue
+            tx, ty = ox + xx, oy + yy
+            if not (2 <= tx < W - 2 and SEAM - 16 <= ty < H - 1):
+                return False
+            if STAND_Y0 <= ty <= STAND_Y1 and any(lo <= tx <= hi for (lo, hi) in _ROOM['bands']):
+                return False
+            if not ((_ROOM['bare'] if ty < SEAM else _ROOM['flat'])[tx][ty] or _behind(tx, ty, y)):
+                return False
+    return True
 
 
-def _keys(L, x, y):
-    for (dx, dy, c) in ((0, 0, (200, 170, 70, 255)), (1, 0, (160, 130, 50, 255)), (2, 1, (200, 170, 70, 255)),
-                        (3, 1, (180, 180, 186, 255)), (4, 1, (140, 140, 150, 255)), (1, -1, (90, 90, 96, 255))):
-        L.put(x + dx, y + dy, c)
+def _drop(kind, L, pics, x, y, s, lowest=None):
+    """A dropped thing for (x, y): `pics` = its pictures, the one we would rather have first (or a function that says which, once we know who lies here). `lowest` = an object, which may lie no further forward than that row or else wholly in front of the walking line. In a room it waits
+    for the dead (_settle); on a corridor's open floor it is laid at once."""
+    if _ROOM is None:
+        _lay(L, pics[0], x, y, s)
+    else:
+        _WAITING.append((FIRST.index(kind), len(_WAITING), kind, L, pics, x, y, s, lowest))
+
+
+def _settle(lying):
+    """Lay everything that was dropped as near to where it fell as ALL of it is seen, or not at all: half a handbag is worse than none (round 59: they were cut off wherever a step-up spot or a desk began). `lying` = the
+    boxes of the dead, and of the one that will get up: they are drawn over all of this."""
+    _TAKEN.extend(lying)
+    for (_, _, kind, L, pics, x, y, s, lowest) in sorted(_WAITING, key=lambda w: w[:2]):
+        if sum(1 for t in _PLACED if t[0] == kind) >= MOST.get(kind, 9):
+            continue
+        for pic in (pics() if callable(pics) else pics):
+            tall = pic[2]
+            spot = next(((x + dx, y + dy) for (dx, dy) in _NUDGES if SEAM + 5 <= y + dy <= H - 3
+                         and (lowest is None or y + dy <= lowest or y + dy - tall >= LANE_FRONT) and _seen(pic, x + dx, y + dy, s)), None)
+            if spot is not None:
+                _LAID.append((kind, pic[0]) + _lay(L, pic, spot[0], spot[1], s))
+                _PLACED.append((kind, spot[0], spot[1], spot[1] - tall))
+                break
+
+
+def _lay(L, pic, x, y, s):
+    """A dropped thing (tools/art/dropped.py) with the end it starts from at column x, lying on row y toward s; its shadow falls on what is already there."""
+    im, start, foot = pic
+    ox, oy = x - start if s > 0 else x - (im.width - 1 - start), y - foot
+    L.rects.append([ox, oy, ox + im.width - 1, oy + im.height - 1, y])
+    _TAKEN.append(L.rects[-1])
+    ip = im.load()
+    for yy in range(im.height):
+        for xx in range(im.width):
+            tx, ty = ox + xx, oy + yy
+            if ip[xx, yy][3] and 0 <= tx < W and 0 <= ty < H:
+                L.px[tx, ty] = _over(L.px[tx, ty], ip[xx, yy])
+    return ox, oy
+
+
+def _over(under, top):
+    """One pixel laid over another, either of them see-through."""
+    a, b = top[3] / 255.0, under[3] / 255.0
+    out = a + b * (1.0 - a)
+    if out <= 0.0:
+        return (0, 0, 0, 0)
+    return tuple(int(round((top[k] * a + under[k] * b * (1.0 - a)) / out)) for k in range(3)) + (int(round(out * 255)),)
+
+
+def _shoe(L, rng, x, y, s):
+    k = rng.choice((0, 1, 2, 3))
+    _drop('shoe', L, lambda: _off_their_feet('shoe', k, s), x, y, s, OBJECT_BASE_MAX)
+
+
+def _off_their_feet(kind, k, s):
+    """What came off somebody's feet, [] for nothing. Where one of the residents lies dead it is THEIRS: the other of the slippers or the shoes they have on, the pair of slippers for one in socks or barefoot (unless
+    they had shoes on); nobody with boots on has lost a slipper. Where nobody lies, whoever ran out of here lost a shoe."""
+    import residents_dead
+    slipper = lambda col: [dropped.dropped(lambda c, x, base: dropped.slipper(c, x, base, col), s)]
+    lost = [t[0] for t in _PLACED if t[0] in ('shoe', 'slipper')]
+    if not _WHO:
+        return [dropped.shoe(k, s)] if kind == 'shoe' else []
+    (on, tone) = residents_dead.LOOKS[_WHO[0]]['feet']
+    if on == 'slipper':
+        return [] if lost else slipper(tone['m'])
+    if on in dropped.WORN:
+        return [] if lost or kind == 'slipper' else [dropped.shoe(dropped.WORN[on](tone['m']), s)]
+    if kind == 'shoe':
+        return [] if lost else [dropped.shoe(k, s)]
+    return [] if 'shoe' in lost or len(lost) > 1 else slipper(dropped.SLIPPERS[_WHO[0] % 4])
 
 
 def _bag(L, rng, x, y, s):
-    _PLACED.append(('bag', x, y))
-    _x2(L, _bag1, x, y, s, rng)
-
-
-def _bag1(L, x, y, s, rng):
-    # a handbag on its side, spilt: purse, a phone face down, a lipstick, receipts
-    col = rng.choice([(92, 52, 40, 255), (40, 38, 44, 255), (120, 98, 70, 255)])
-    for i in range(8):
-        for j in range(4):
-            L.put(x + s * i, y - j, col if j else tuple(int(v * 0.7) for v in col[:3]) + (255,))
-    for t in range(5):                                                       # the strap
-        L.put(x + s * (1 + t), y - 5 - (1 if 0 < t < 4 else 0), col)
-    things = [((22, 22, 26, 255), 3, 2), ((150, 30, 50, 255), 2, 1), ((210, 204, 190, 255), 3, 2), ((110, 80, 50, 255), 3, 2)]
-    for k, (c, w_, h_) in enumerate(things):
-        tx, ty = x + s * (9 + k * 3 + rng.randint(0, 1)), y - (k % 2)
-        for i in range(w_):
-            for j in range(h_):
-                L.put(tx + s * i, ty - j, c)
+    # a handbag on its back, and what rolled out of it
+    k = rng.choice((0, 1, 2))
+    jog = [rng.randint(0, 1) for _ in range(4)]
+    _drop('bag', L, [dropped.spilt_bag(k, jog, s), dropped.dropped(lambda c, x_, base: dropped.handbag(c, x_, base, dropped.LEATHERS[k]), s)], x, y, s, OBJECT_BASE_MAX)
 
 
 def _splinters(L, rng, e, s, bare):
@@ -315,19 +369,15 @@ def _splinters(L, rng, e, s, bare):
 def _rag(L, rng, x, y):
     col = rng.choice(RAGS)
     w, h = rng.randint(4, 8), rng.randint(2, 3)
-    for yy in range(h):
-        for xx in range(w):
-            if rng.random() < 0.85:
-                L.put(x + xx + (yy % 2), y + yy, col if rng.random() < 0.85 else BLOOD_OLD)
+    roll = [rng.random() for _ in range(w * h) if rng.random() < 0.85]              # (the dice a scene has always thrown for it: what comes after stays where it was)
+    _drop('rag', L, [dropped.dropped(lambda c, x_, base: dropped.rag(c, x_, base, 0 if w < 6 else 1 if w < 8 else 2, col, (roll + [0.5] * 5)[:5]))], x, y + h - 1, 1)
 
 
-def _bone(L, rng, x, y):
-    ln = rng.randint(4, 7)
-    tilt = rng.choice((-1, 0, 0, 1))
-    for i in range(ln):
-        L.put(x + i, y + (tilt * i) // 5, BONE if i % 3 else BONE_DK)
-    L.put(x - 1, y, BONE_DK); L.put(x - 1, y - 1, BONE)
-    L.put(x + ln, y + (tilt * ln) // 5, BLOOD_OLD)
+def _lost(L, rng, x, y):
+    # what came off them: a slipper, their glasses, their phone (it was a bone or two until round 59: hours after it began, beside somebody who is all there)
+    k = rng.randint(4, 7) - 4
+    turn = rng.choice((-1, 0, 0, 1))
+    _drop(('phone', 'glasses', 'slipper', 'slipper')[k], L, (lambda: _off_their_feet('slipper', k, turn or 1)) if k > 1 else [dropped.dropped((dropped.phone, dropped.spectacles)[k], turn or 1)], x, y + 1, turn or 1)
 
 
 def _shade(c, f):
@@ -357,7 +407,8 @@ def _dead_sprite(rng, who=0):
     # doubled: stripes of colour. (The one draw it took from the scene's dice is still taken, so every scene is laid out as it was.) `who` = the how-manieth of them in this scene: never the same person twice.
     import residents_dead
     rng.randint(1, 6)
-    return residents_dead.person(zlib.crc32(repr(rng.getstate()[1][:3]).encode()) + who)
+    _WHO.append((zlib.crc32(repr(rng.getstate()[1][:3]).encode()) + who) % len(residents_dead.LOOKS))
+    return residents_dead.person(_WHO[-1])
 
 
 def _body(L, rng, x, y, s, bitten=True, who=0):
@@ -457,47 +508,12 @@ def _zombie_dead(L, D, rng, x, y, s, under=False):
     return (x0 + spr.width // 2, y - 6 - r)
 
 
-WEAPONS = ('knife', 'hammer', 'pin', 'club', 'pan', 'leg')
+WEAPONS = tuple(dropped.WEAPONS)
 
 
 def _weapon(L, rng, x, y, s, kind):
-    # what the resident fought with, dropped by their hand: 2x, bloodied at the business end
-    _PLACED.append(('weapon', x, y))
-    _x2(L, _weapon1, x, y, s, rng, kind)
-
-
-def _weapon1(L, x, y, s, rng, kind):
-    steel, dark, wood = (176, 180, 186, 255), (70, 70, 76, 255), (120, 82, 50, 255)
-    def run(n, col, dy=0, x0=0):
-        for i in range(n):
-            L.put(x + s * (x0 + i), y + dy, col)
-    if kind == 'knife':
-        run(4, (40, 32, 28, 255)); run(7, steel, 0, 4); run(5, dark, 1, 4)
-        L.put(x + s * 10, y, BLOOD); L.put(x + s * 9, y, BLOOD_DK); L.put(x + s * 8, y + 1, BLOOD_DK)
-    elif kind == 'hammer':
-        run(9, wood); run(9, (90, 60, 36, 255), 1)
-        for j in range(-2, 3):
-            L.put(x + s * 9, y + j, dark); L.put(x + s * 10, y + j, steel if j < 2 else dark)
-        L.put(x + s * 10, y - 2, BLOOD); L.put(x + s * 9, y + 2, BLOOD_DK)
-    elif kind == 'pin':
-        run(2, (150, 110, 70, 255)); run(8, (196, 160, 110, 255), 0, 2); run(8, (160, 124, 80, 255), 1, 2)
-        run(2, (150, 110, 70, 255), 0, 10)
-        L.put(x + s * 7, y, BLOOD); L.put(x + s * 8, y + 1, BLOOD_DK)
-    elif kind == 'club':
-        run(3, (30, 30, 34, 255)); run(12, (200, 200, 206, 255), 0, 3)
-        run(3, (200, 200, 206, 255), -1, 15); run(3, (120, 120, 128, 255), 0, 15)
-        L.put(x + s * 16, y - 1, BLOOD); L.put(x + s * 17, y, BLOOD_DK)
-    elif kind == 'pan':
-        run(6, (40, 40, 44, 255))
-        for j in range(-2, 3):
-            w = 4 - abs(j)
-            for i in range(-w, w + 1):
-                L.put(x + s * (10 + i), y + j, (54, 54, 60, 255) if abs(j) < 2 else dark)
-        L.put(x + s * 11, y - 1, BLOOD); L.put(x + s * 12, y, BLOOD_DK)
-    else:                                                              # a chair leg, broken off
-        run(11, wood); run(11, (86, 58, 34, 255), 1)
-        L.put(x + s * 11, y - 1, (190, 150, 100, 255)); L.put(x + s * 12, y, (190, 150, 100, 255))
-        L.put(x + s * 9, y, BLOOD); L.put(x + s * 10, y + 1, BLOOD_DK)
+    # what the resident fought with, dropped by their hand, bloodied at the business end
+    _drop('weapon', L, [dropped.weapon(kind, s)], x, y, s, OBJECT_BASE_MAX)
 
 
 def _fought_back(floor, obj, dead, rng, flat, fx, fy, s, taken):
@@ -554,7 +570,7 @@ def _pick_floor(bare, rng, xs, ys, half=8):
 def _flight(wall, floor, obj, rng, bare, flat, e, s):
     # the front door's room: the door came in (splinters), the resident ran (keys dropped by the door,
     # a shoe, a spilt bag) and the dead came in after them — bare bloody prints heading into the flat
-    _x2(floor, lambda T, x_, y_, s_: _keys(T, x_, y_), e + s * rng.randint(8, 16), rng.randint(124, 136), s)
+    _drop('keys', floor, [dropped.dropped(dropped.keys, s)], e + s * rng.randint(8, 16), rng.randint(124, 136), s)
     spot = _pick_floor(flat, rng, list(range(min(e + s * 40, e + s * 90), max(e + s * 40, e + s * 90), 4)),
                        range(110, OBJECT_BASE_MAX + 1, 3), 5)
     if spot:
@@ -646,6 +662,11 @@ def _bleed(wall, floor, rng, bare, flat, fx, fy, s, how):
     return flies
 
 
+def _scattered(d, hx, s):
+    """Where something that came off them lies, for a die of -44..40: clear of the body, two in three of them back along the way they were dragged (s = the way they were going), the others past the head."""
+    return hx - s * (BODY_W // 2 + 6 + 2 * (d + 44)) if d < 12 else hx + s * (BODY_W // 2 + 4 + (d - 12))
+
+
 def _kill(wall, floor, obj, dead, rng, bare, masks, s, lo, hi):
     # where they were caught: a hand on the wall that slid to the skirting, a pool at its foot, one
     # arc of spatter — then a SHORT drag (a few steps) to where they lie. Returns (flies, bodies).
@@ -683,9 +704,9 @@ def _kill(wall, floor, obj, dead, rng, bare, masks, s, lo, hi):
         mx = (px + body_back) // 2
         _claw_hand(floor, rng, int(mx), (py + hy) // 2 + rng.choice((-4, 4)), s)
     for k in range(rng.randint(1, 3)):
-        _bone(floor, rng, hx + rng.randint(-40, 36), hy + rng.randint(3, 10))
+        _lost(floor, rng, _scattered(rng.randint(-40, 36), hx, s), hy + rng.randint(3, 10))
     for k in range(rng.randint(1, 2)):
-        _rag(floor, rng, hx + rng.randint(-44, 40), hy + rng.randint(3, 12))
+        _rag(floor, rng, _scattered(rng.randint(-44, 40), hx, s), hy + rng.randint(3, 12))
     return [(hx, hy - 9), (px, py - 4)], bodies
 
 
@@ -696,9 +717,19 @@ def render(name, full, bare_floor, seed, role, flat_pieces=None, keep_clear=()):
     far = W - 1 if s > 0 else 0
     rng = random.Random(zlib.crc32(('nest:%s:%s:%d' % (name, role, seed)).encode()))
     _PLACED.clear()
+    for l in (_TAKEN, _WAITING, _LAID, _WHO):
+        l.clear()
     bare, flat, clear = _masks(full, bare_floor, flat_pieces, keep_clear)
-    global _FLAT
+    foot = [[H] * H for _ in range(W)]                                # where the thing standing at a pixel meets the floor
+    for x in range(W):
+        f = H
+        for y in range(H - 1, -1, -1):
+            if (bare[x][y] if y < SEAM else flat[x][y]):
+                f = y
+            foot[x][y] = f
+    global _FLAT, _ROOM
     _FLAT = flat
+    _ROOM = {'bare': bare, 'flat': flat, 'foot': foot, 'bands': [tuple(b) for b in keep_clear]}
     masks = (clear, flat)
     wall, floor, obj, dead = Layer(), Layer(), Layer(), Layer()
     flies, bodies, riser, zombies = [], [], None, []
@@ -744,9 +775,17 @@ def render(name, full, bare_floor, seed, role, flat_pieces=None, keep_clear=()):
                 if z is not None:
                     flies.append(z)
                     zombies.append(z)
-    low = [t for t in _PLACED if t[2] > OBJECT_BASE_MAX]
+    lying = [r[:4] for r in dead.rects]
+    if riser is not None:
+        lying.append([min(riser[0], riser[0] + s * RISER_W), riser[1] - RISER_H, max(riser[0], riser[0] + s * RISER_W), riser[1] + 2])
+    _settle(lying)
+    low = [t for t in _PLACED if t[0] in ('bag', 'weapon', 'shoe') and t[2] > OBJECT_BASE_MAX and t[3] < LANE_FRONT]
     if low:
         sys.exit('%s %s: dropped objects on the walking line (row > %d): %s' % (name, role, OBJECT_BASE_MAX, low))
+    def before(layer, x, y):
+        # a body or a dropped thing hides what stands behind it, and is hidden by what stands in front of it (it used to be cut away wherever there was not bare floor: a tall body lost its shoulder to a chair leg behind it,
+        # a handbag its whole top to the desk it lay before)
+        return any(a <= x <= b and t <= y <= u and _behind(x, y, r) for (a, t, b, u, r) in layer.rects)
     # composite through the masks: wall marks on bare wall only, floor marks on bare floor only
     out = Image.new('RGBA', (W, H), WASH[part])
     op = out.load()
@@ -756,23 +795,19 @@ def render(name, full, bare_floor, seed, role, flat_pieces=None, keep_clear=()):
         lp = layer.px
         for y in range(H):
             for x in range(W):
-                if lp[x, y][3] and ok(x, y):
-                    op[x, y] = lp[x, y]
+                if lp[x, y][3] and (ok(x, y) or before(layer, x, y)):
+                    op[x, y] = lp[x, y] if lp[x, y][3] == 255 else _over(op[x, y], lp[x, y])
     dead_img = Image.new('RGBA', (W, H), (0, 0, 0, 0))                # the lying dead, on their own layer (same masks as the objects)
     dp, lp = dead_img.load(), dead.px
-    foot = {}                                                         # (column, row) -> where the thing standing there meets the floor
-    for x in range(W):
-        f = H
-        for y in range(H - 1, -1, -1):
-            if (bare[x][y] if y < SEAM else flat[x][y]):
-                f = y
-            foot[(x, y)] = f
     for y in range(H):
         for x in range(W):
-            # a body hides what stands behind it, and is hidden by what stands in front of it (it used to be cut away wherever there was not bare floor, so a tall one lost its shoulder to a chair leg behind it)
-            if lp[x, y][3] and any(a <= x <= b and t <= y <= u and foot[(x, y)] <= r - 3 for (a, t, b, u, r) in dead.rects if y <= r - 3) \
-                    or lp[x, y][3] and (bare[x][y] if y < SEAM else flat[x][y]):
+            if lp[x, y][3] and (before(dead, x, y) or (bare[x][y] if y < SEAM else flat[x][y])):
                 dp[x, y] = lp[x, y]
+    for (kind, im, ox, oy) in _LAID:                                  # every dropped thing is all there in the finished picture
+        ip = im.load()
+        lost = sum(1 for yy in range(im.height) for xx in range(im.width) if ip[xx, yy][3] == 255 and (op[ox + xx, oy + yy][3] < 255 or dp[ox + xx, oy + yy][3]))
+        if lost:
+            sys.exit('%s %s: a dropped %s at (%d, %d) is cut: %d of its pixels do not show' % (name, role, kind, ox, oy, lost))
     return (out, [[int(x), int(y)] for (x, y) in flies], [[int(x), int(y)] for (x, y) in bodies], riser,
             [[int(x), int(y)] for (x, y) in zombies], dead_img, [list(r) for r in dead.rects])
 

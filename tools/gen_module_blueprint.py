@@ -27,6 +27,7 @@ Out:  docs/blueprints/template/  module_template.png, module_template_balcony.pn
                                  to draw over — transparent, pixel-exact)
       docs/blueprints/rooms/<type>/<module>_blueprint.png + <type>_sheet.png
 """
+import json
 import math
 import os
 import re
@@ -43,13 +44,23 @@ BALCONY_TYPES = ("study", "dining_room")             # tools/art/modscene.py
 # --- the room's geometry (module-local y = world y - 224; module box 320 x 144 at world y 224) ------
 MW, MH, TILE = 240, 144, 16          # the module (docs/MODULE_WIDTH.md: 320 -> 240; the art tools' design canvas is still 320, `pixlib.MW` is the same number)
 WORLD_TOP = 224
-WIN_L, WIN_R = (32, 10, 76, 66), (164, 10, 208, 66)  # pixlib.WIN_L / WIN_R less the pad (pane + frame, bare wall; module-local)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "art"))
+from pixlib import WIN_FRAME, WIN_INSET              # the window's true shape round the middle of its glass (the frame, then the sill), and how far in from the module's edge that hangs
 EDGE_COLS = (3, MW - 4)                              # pixlib.EDGE_COLS (module_walls samples the walls)
 STRIP_X = (4, 96)                                    # pixlib.BALCONY_BOX
 NODE_MIN_Y = 40                                      # pixlib: nodes sit at y >= 40
 SEAM = 100                                           # 324 — wall meets floor; set-back furniture's base
 LANE_FEET = 353 - WORLD_TOP                          # 129 — room.ROOM_FEET_Y
 BACK_FEET = LANE_FEET - 14                           # 115 — room.BACK_PLANE_RISE
+
+
+def windows(name=None):
+    """[(tag, x of the middle of the glass)]: both places on the blank template, where its own window hangs for a room (assets/rooms/window_sides.json)."""
+    if name is None:
+        return [("L", WIN_INSET), ("R", MW - WIN_INSET)]
+    said = json.load(open(os.path.join(ROOMS_DIR, "window_sides.json")))[name]
+    home = dict(windows())
+    return [(side, int(said[1:]) if said[1:].isdigit() else home[side]) for side in ("LR" if said == "LR" else said[0])]
 
 
 def _balcony_geo():
@@ -265,9 +276,10 @@ def build(name, template=None):
         d.text((X(gx) - 8, Y(MH) + 6), str(gx), font=F_M, fill=SUB)
 
     # kept-bare zones: window boxes, the wall-face sample columns, the balcony strip
-    for (x0, y0, x1, y1), tag in ((WIN_L, "L"), (WIN_R, "R")):
-        d.rectangle([X(x0), Y(y0), X(x1 + 1), Y(y1 + 1)], fill=(240, 196, 96, 36), outline=(240, 196, 96), width=2)
-        d.text((X(x0) + 4, Y(y0) + 3), "window %s (bare wall)" % tag, font=F_M, fill=(240, 196, 96))
+    for tag, wx in windows(name if template is None else None):
+        for (x0, y0, x1, y1) in WIN_FRAME:
+            d.rectangle([X(wx + x0), Y(y0), X(wx + x1 + 1), Y(y1 + 1)], fill=(240, 196, 96, 36), outline=(240, 196, 96), width=2)
+        d.text((X(wx + WIN_FRAME[0][0]) + 4, Y(WIN_FRAME[0][1]) + 3), "window %s (bare wall)" % tag, font=F_M, fill=(240, 196, 96))
     for ex in EDGE_COLS:
         d.rectangle([X(ex), Y(0), X(ex + 1), Y(SEAM)], fill=(214, 110, 214, 140))
     if t in BALCONY_TYPES:
@@ -405,8 +417,9 @@ def guide_layer(balcony):
     art in any editor: the planes, the kept-bare boxes and columns, the stand-zone band."""
     g = Image.new("RGBA", (MW, MH), (0, 0, 0, 0))
     d = ImageDraw.Draw(g)
-    for (x0, y0, x1, y1) in (WIN_L, WIN_R):
-        d.rectangle([x0, y0, x1, y1], fill=(240, 196, 96, 50), outline=(240, 196, 96, 220))
+    for (_tag, wx) in windows():
+        for (x0, y0, x1, y1) in WIN_FRAME:
+            d.rectangle([wx + x0, y0, wx + x1, y1], fill=(240, 196, 96, 50), outline=(240, 196, 96, 220))
     for ex in EDGE_COLS:
         d.line([ex, 0, ex, SEAM - 1], fill=(214, 110, 214, 220))
     if balcony:

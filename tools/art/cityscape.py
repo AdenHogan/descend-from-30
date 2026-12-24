@@ -29,7 +29,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from PIL import Image  # noqa: E402
-from pixlib import Canvas, hexc, mix, shade  # noqa: E402
+from pixlib import WIN_FRAME, WIN_GLASS_ROW, Canvas, hexc, mix, shade  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 OUT = os.path.join(ROOT, 'assets', 'city')
@@ -269,9 +269,20 @@ def draw_city(c, box, run, at):
             'beacon': [(x0 + x + 2 - at, y0 + top - 7) for (x, _w, top) in tall if at + PAN < x < at + w - PAN and top - 7 >= 1]}
 
 
+def frame_shape(run):
+    """The solid shape of a run's window round the middle of its glass, read off the drawing, in module rows: the frame, then the sill."""
+    px = window_frame(run).load()
+    rows = {}
+    for y in range(FR_H):
+        xs = [x for x in range(FR_W) if px[x, y][3] == 255]
+        if xs:
+            rows.setdefault((xs[0] - FR_CX, xs[-1] - FR_CX), []).append(y - FR_CY + WIN_GLASS_ROW)
+    return tuple((a, min(ys), b, max(ys)) for ((a, b), ys) in sorted(rows.items(), key=lambda q: min(q[1])))
+
+
 def self_check():
-    """What must be true of the panorama whatever is drawn in it: a list of what is not."""
-    bad = []
+    """What must be true of the panorama whatever is drawn in it, and of the window it is seen through: a list of what is not."""
+    bad = ['run %d: the window is drawn as %s, and the rooms are laid out round %s (pixlib.WIN_FRAME)' % (run, frame_shape(run), WIN_FRAME) for run in (1, 2, 3) if frame_shape(run) != WIN_FRAME]
     for run in (1, 2, 3):
         for (what, w, h, ats) in (('window', VIEW_W, GLASS_H, WINDOW_AT), ('stairwell', STAIR_W, STAIR_H, STAIR_AT), ('balcony', 93, 68, (BALCONY_AT,))):
             _pic, pl = panorama(run, h)

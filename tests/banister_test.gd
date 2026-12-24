@@ -89,6 +89,8 @@ func _test_one_hint_at_a_time() -> void:
 	print("[stair hints: never both, listen then jump, each taught once]")
 	var saved: Dictionary = WorldState.hints_taught.duplicate()
 	WorldState.hints_taught = {}
+	if WorldState.is_stair_blocked(15):                     # (a building of its own every time: some have a pile on these very steps, and then the steps speak of the pile - asked for at the end)
+		WorldState.clear_stair_block(15)
 	var bf = load("res://scenes/building_floors.tscn").instantiate()
 	bf.setup_floor = 15
 	bf.passive = true
@@ -139,6 +141,18 @@ func _test_one_hint_at_a_time() -> void:
 	WorldState.note_hint_taught(t.HINT_LISTEN)
 	WorldState.load_profile()
 	check(WorldState.hint_taught(t.HINT_LISTEN) and not WorldState.hint_taught(t.HINT_JUMP), "taught hints survive a profile reload")
+	# A pile on the steps is what the steps speak of, whatever has or has not been taught: never the listening as well.
+	WorldState.hints_taught = {}
+	WorldState.dev_hazard_mode = WorldState.DEV_HAZARD_BARRICADE
+	WorldState.stair_blocks_cleared.clear()
+	t.player_nearby = true
+	t._update_hint(3.0)
+	check(WorldState.is_stair_blocked(15) and (_shown(t).contains("Tear it down") or _shown(t).contains("Pry it open")) and not _shown(t).contains("Listen") and _shown(t.banister) == "",
+		"barricaded steps: the prompt is the pile's, alone (%s)" % _shown(t))
+	check(not WorldState.hint_taught(t.HINT_LISTEN), "…and that teaches nobody to listen")
+	t._on_body_exited(_fake_player())
+	check(_shown(t) == "", "…and it goes with them")
+	WorldState.dev_hazard_mode = WorldState.DEV_HAZARD_NONE
 	bf.free()
 	_fake.free()
 	WorldState.hints_taught = saved

@@ -42,9 +42,10 @@ const FRONT_NODE_MIN_Y := 66       # a node higher than this is out of reach fro
 const WANT_TRIES := 4              # how many spots a recipe's `want` tag is tried at before the room carries on without it
 const NODE_MIN_Y := 46             # no node higher than this at all: from the step-up plane (player origin y 82) a node more than ~44 px away in a straight line cannot be searched, and the window sits above
 const WINDOW_INSET := ModuleGeo.WINDOW_INSET           # room.MODULE_WINDOW_INSET
-const WINDOW_HALF_W := 22
-const WINDOW_Y0 := 10
+const WINDOW_HALF_W := 26              # the FRAME's, not the glass's 22 (round 59: a clock, a mirror, the side of a shelf slid a few pixels under it); its sill is a pixel wider each way, which is the pixel of wall kept
+const WINDOW_Y0 := 8                   # the frame's first row; its shape is tools/art/pixlib.WIN_FRAME
 const WINDOW_Y1 := 66
+const WINDOW_SILL := 5                 # the sill and its shadow, below that: what HANGS on the wall keeps clear of them too, what STANDS in front of the wall may reach up in front (RoomFurniture.raise_over_window)
 const MAX_TRIES := 48
 const DEFAULT_MAX_GAP := 60        # no stretch of the wall line wider than this stays bare (a recipe may say `max_gap`; 0 = off): owner round 48i, "too much free space... very spartan"
 const SPOTS_PER_PIECE := 14        # x candidates tried for one piece before it is given up on
@@ -128,7 +129,7 @@ static func window_box(side: String) -> Rect2:
 	var cx: float = float(WINDOW_INSET) if side == "left" else (float(MODULE_W - WINDOW_INSET) if side == "right" else -1.0)
 	if cx < 0.0:
 		return Rect2()
-	return Rect2(cx - WINDOW_HALF_W, WINDOW_Y0, WINDOW_HALF_W * 2 + 1, WINDOW_Y1 - WINDOW_Y0 + 1)
+	return Rect2(cx - WINDOW_HALF_W, WINDOW_Y0, WINDOW_HALF_W * 2, WINDOW_Y1 - WINDOW_Y0 + 1)
 
 
 ## DESIGNER'S EYE (owner round 48k, tools/art/room_eye.py): a radiator and a butler sink belong UNDER the window, where the room has one. The x of the window's middle, -1.0 with no window (a balcony slot).
@@ -427,14 +428,16 @@ static func _blocked(rect: Rect2, ctx: Dictionary, allow: float = 0.0) -> bool:
 	var wbox = ctx.get("window_box", null)
 	for b in ctx.get("blocked", []):
 		var br: Rect2 = b
-		if allow > 0.0 and wbox != null and br == (wbox as Rect2):
-			br = Rect2(br.position, Vector2(br.size.x, br.size.y - allow))                      # the window box's lower edge gives way to a tap (SILL_INTRUSION)
+		if allow != 0.0 and wbox != null and br == (wbox as Rect2):
+			br = Rect2(br.position, Vector2(br.size.x, br.size.y - allow))                      # the window box's lower edge gives way to a tap (SILL_INTRUSION), and reaches down past the sill for a picture (WINDOW_SILL)
 		if rect.intersects(br.grow(1.0)):
 			return true
 	return false
 
 
 static func _sill_allow(rec: Dictionary) -> float:
+	if String(rec.get("plane", "")) == "decor":
+		return -float(WINDOW_SILL)
 	return float(SILL_INTRUSION) if bool(rec.get("under_window", false)) or bool(rec.get("sill", false)) else 0.0
 
 

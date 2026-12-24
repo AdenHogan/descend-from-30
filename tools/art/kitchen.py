@@ -149,11 +149,11 @@ def counter(c):
 
 
 def wall_cupboards(c):
-    # between the two window boxes (x 98..222), above the splashback
-    x0, x1, top, bot = 94, 202, 16, 48                         # left of the R window box (204..248)
+    # left of the window's frame, above the splashback (it used to run six pixels further, under the frame)
+    x0, x1, top, bot = 94, 196, 16, 48
     c.box(x0, top, x1, bot, CAB, CAB_OUT)
     c.hline(x0, x1, bot, shade(CAB, 0.7))
-    doors = [(x0 + 2, x0 + 36), (x0 + 38, x0 + 72), (x0 + 74, x1 - 2)]
+    doors = [(x0 + 2, x0 + 34), (x0 + 36, x0 + 68), (x0 + 70, x1 - 2)]
     for i, (a, b) in enumerate(doors):
         if i == 2:
             # the right-hand door hangs open (the left cupboard node: it moved here when the room got 80 px narrower, so the table could stand under the others): shelves, a jar, a box of cereal

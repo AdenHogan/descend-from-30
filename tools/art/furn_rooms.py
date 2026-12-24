@@ -94,7 +94,7 @@ RECIPES.update({
         tops=0.9, decor=[4, 6], clutter=[3, 4], rug=0.0, ceiling=0.8, min_front=2,
         fallback=[dict(id='sink_butler', variant='white', x=47, y=106), dict(id='range_recess', variant='green', x=90, y=106), dict(id='unit_base', variant='pine_open', x=166, y=106), dict(id='table_kitchen', variant='pine', x=198, y=120), dict(id='light_bulb', variant='a', x=220, y=0)],
         fallback_left=[dict(id='sink_butler', variant='white', x=80, y=106), dict(id='range_recess', variant='cream', x=181, y=106), dict(id='table_kitchen', variant='pine', x=112, y=117)],
-        fallback_right=[dict(id='sink_butler', variant='white', x=212, y=106), dict(id='range_recess', variant='black', x=122, y=106), dict(id='table_kitchen', variant='pine', x=52, y=118), dict(id='light_bulb', variant='a', x=216, y=0)]),
+        fallback_right=[dict(id='sink_butler', variant='white', x=212, y=106), dict(id='range_recess', variant='black', x=121, y=106), dict(id='table_kitchen', variant='pine', x=52, y=118), dict(id='light_bulb', variant='a', x=216, y=0)]),
     'kitchen/student': dict(
         legacy=3, weight=18, shell='kitchen_shell_d',
         centre=dict(tag='dining', x=[40, 210], anywhere=True),
