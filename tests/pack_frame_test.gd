@@ -43,6 +43,13 @@ func _ready() -> void:
 		print("=== %s (%d failures; the pure parts only) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 		get_tree().quit(1 if failures > 0 else 0)
 		return
+	if "--flat" in OS.get_cmdline_user_args():          # (`-- --flat --seed=N`: the flat of building N alone, to replay a failure)
+		await _setup_flat()
+		await _test_cycles("flat")
+		await _free_scene()
+		print("=== %s (%d failures; the flat only) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
+		get_tree().quit(1 if failures > 0 else 0)
+		return
 	await _setup_corridor()
 	await _test_rest_untouched()
 	await _test_frame_rate()
@@ -370,6 +377,10 @@ func _setup_corridor() -> void:
 
 func _setup_flat() -> void:
 	WorldState.dev_seed = randi() % 2000000000 + 1
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seed="):
+			WorldState.dev_seed = int(a.trim_prefix("--seed="))
+	print("(the flat of building %d)" % WorldState.dev_seed)
 	WorldState.new_game()
 	WorldState.dev_seed = 0
 	WorldState.has_backpack = true
@@ -385,12 +396,16 @@ func _setup_flat() -> void:
 	_take_the_player()
 
 
+## The player and their camera, and nobody else: a blow slams the pack shut, so nothing that can land one may be there or on its way. (One building in thirty has somebody hostile living in this flat, another one in thirty
+## a broken-in door with more of the things to come through it: a full gate met the first in round 60.)
 func _take_the_player() -> void:
 	p = get_tree().get_first_node_in_group("player")
 	cam = p.get_node("Camera2D")
-	for z in get_tree().get_nodes_in_group("zombie"):
+	for z in get_tree().get_nodes_in_group("zombie") + get_tree().get_nodes_in_group("resident_npc"):
 		if is_instance_valid(z):
 			z.queue_free()
+	if bf.get("_entrant_todo") is Array:
+		bf._entrant_todo.clear()
 	p.set_process(false)                       # the test steps the pan by hand, once per physics frame
 
 
@@ -482,7 +497,7 @@ func _test_cycles(kind: String) -> void:
 			var samples: Array = []
 			await _run(54, samples)
 			await _settled()
-			check(p.pack_phase == "open" and HUD.pack_wheel.is_open, "%s: kneeling is over, the ring is up" % tag)
+			check(p.pack_phase == "open" and HUD.pack_wheel.is_open, "%s: kneeling is over, the ring is up (the pack is '%s', the player's health stage %d: a blow would have shut it)" % [tag, p.pack_phase, int(p.health_state)])
 			var c: float = cam.get_screen_center_position().x
 			check(absf(c - float(plan["cx"])) < 0.6, "%s: the camera has landed where the plan says (%.1f against %.1f)" % [tag, c, float(plan["cx"])])
 			check(absf(_screen_x() - float(plan["sx"])) < 1.0, "%s: so has the player on the screen (x %.1f against %.1f; at rest %.1f)" % [tag, _screen_x(), float(plan["sx"]), rest_sx])

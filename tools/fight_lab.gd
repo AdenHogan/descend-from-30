@@ -3,7 +3,7 @@ extends Node
 # THE FIGHT LAB (round 60, the enemy tuning) - what a fight COSTS, measured with the real bodies, the real player and the real rules, so a number is changed because of a table and not a feeling.
 #   godot --headless res://tools/fight_lab.tscn -- --only=stand,groups,kill,bar --floor=24 --trials=6 [--kinds=standard,big] [--json=/tmp/x.json]
 # Sections:
-#   stand    a player who does NOTHING, 1-5 Servants (one side / both sides) and one, two, three of every other kind: how long from the first blow to Dying, how many blows land at once
+#   stand    a player who does NOTHING, 1-5 Servants (one side / both sides) and one, two, three of every other kind (or a mixed crowd: --kinds=standard+flyer): how long from the first blow to Dying, how many blows land at once
 #   groups   the same groups against a player who FIGHTS (`person`: swings at what is in reach, shoves when two are on them, steps back when they are out of breath): who wins, how hurt, what it cost
 #            (`--weapon=001|003|002|none`: a Knife, a Sword, a Hammer, nothing; `--breath=20`: every fight begins with that much breath instead of a full bar, and the person then goes into the quiet stance and
 #            gives ground until there is a swing in them again)
@@ -160,7 +160,7 @@ func _fight(kind: String, n: int, sides: int, style: String, weapon: String) -> 
 	for i in n:
 		var side := 1.0 if (sides == 1 or i % 2 == 0) else -1.0
 		var place := i if sides == 1 else int(i / 2.0)
-		zs.append(_put(kind, ARENA_X + side * (78.0 + 26.0 * place)))
+		zs.append(_put(kind.get_slice("+", i % kind.get_slice_count("+")), ARENA_X + side * (78.0 + 26.0 * place)))
 	var dt := 1.0 / 60.0
 	var t := 0.0
 	var first := -1.0
@@ -304,6 +304,10 @@ func _groups() -> Array:
 			["big", 1, 1], ["big", 2, 1], ["crawler", 1, 1], ["crawler", 2, 1], ["crawler_half", 2, 1], ["crawler_half", 4, 1], ["flyer", 1, 1], ["flyer", 2, 1], ["longarm", 1, 1], ["longarm", 2, 1], ["spitter", 1, 1], ["spitter", 2, 1]]:
 		if _kinds.is_empty() or g[0] in _kinds:
 			out.append(g)
+	for k in _kinds:
+		if "+" in k:                                   # a mixed crowd, nearest first: --kinds=standard+flyer,standard+standard+flyer
+			out.append([k, k.get_slice_count("+"), 1])
+			out.append([k, k.get_slice_count("+"), 2])
 	return out
 
 

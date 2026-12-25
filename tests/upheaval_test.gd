@@ -413,30 +413,30 @@ func _test_still() -> void:
 	check(WorldState.fallen_messes.is_empty(), "a new game starts with nothing fallen")
 
 
-## Every pile that falls, both ways, in worlds of their own: what was on top ends on the floor, at rest on both sides of its middle (never balanced on a corner), inside the room.
-func _test_fall() -> void:
-	_game(9)
-	var all: Array = []
-	for n in Upheaval.table():
-		if not Upheaval.table()[n]["falls"]:
-			continue
-		for d in [-1.0, 1.0, -1.0, 1.0]:
-			var vp := SubViewport.new()
-			vp.size = Vector2i(16, 16)
-			add_child(vp)
-			var u := Upheaval.new()
-			u.mess = n
-			u.key = "fall:%d" % all.size()
-			u.live = true
-			u.position = Vector2(120.0, 121.0)
-			vp.add_child(u)
-			u.fall(d)
-			all.append(u)
+## One pile in a world of its own.
+func _alone(n: String, i: int) -> Upheaval:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(16, 16)
+	add_child(vp)
+	var u := Upheaval.new()
+	u.mess = n
+	u.key = "fall:%d" % i
+	u.live = true
+	u.position = Vector2(120.0, 121.0)
+	vp.add_child(u)
+	return u
+
+
+func _until_they_lie(all: Array) -> void:
 	for i in range(300):
 		await get_tree().physics_frame
 		if all.all(func(u): return not u._fallen.is_empty()):
 			print("        settled after ", i)
 			break
+
+
+## How the loose pieces of these piles came to lie: [those still up on something, those standing on a corner, those out of the room].
+func _how_they_lie(all: Array) -> Array:
 	var high: Array = []
 	var tipsy: Array = []
 	var out: Array = []
@@ -455,7 +455,65 @@ func _test_fall() -> void:
 				tipsy.append("%s %.2f %s" % [u.mess, f[2], str(foot.map(func(q): return roundi(q - f[0]))) + " beside %.0f" % f[0]])
 			if absf(float(f[0])) > 110.0:
 				out.append(u.mess)
+	return [high, tipsy, out]
+
+
+## Every pile that falls, both ways, in worlds of their own: what was on top ends on the floor, at rest on both sides of its middle (never balanced on a corner), inside the room.
+func _test_fall() -> void:
+	_game(9)
+	var all: Array = []
+	for n in Upheaval.table():
+		if not Upheaval.table()[n]["falls"]:
+			continue
+		for d in [-1.0, 1.0, -1.0, 1.0]:
+			var u := _alone(n, all.size())
+			u.fall(d)
+			all.append(u)
+	await _until_they_lie(all)
+	var how := _how_they_lie(all)
 	check(all.size() >= 30, "every pile that falls, both ways (%d falls)" % all.size())
-	check(high.size() <= all.size() / 8, "what was on top ends on the floor (%s did not)" % str(high))
-	check(tipsy.is_empty(), "and lies on a side or against what it fell off, never balanced on a corner (%s)" % str(tipsy))
-	check(out.is_empty(), "inside the room")
+	check(how[0].size() <= all.size() / 8, "what was on top ends on the floor (%s did not)" % str(how[0]))
+	check(how[1].is_empty(), "and lies on a side or against what it fell off, never balanced on a corner (%s)" % str(how[1]))
+	check(how[2].is_empty(), "inside the room")
+	for u in all:
+		u.get_parent().free()
+	# at the top of its tip a piece stands still on one corner for a moment, and half a second of that was taken for rest: one fall in 230 of the two dining chairs (a full gate found it, round 60)
+	var tips: Array = []
+	for k in 21:
+		var u := _alone("classic_pile", 100 + k)
+		u.fall(-1.0)
+		u._bodies[0].angular_velocity = -(2.16 + 0.002 * k)
+		tips.append(u)
+	await _until_they_lie(tips)
+	how = _how_they_lie(tips)
+	check(how[1].is_empty() and tips.all(func(u): return not u._fallen.is_empty()), "the spins that left a chair standing on the point of its back: not any more (%d of %d do)" % [how[1].size(), tips.size()])
+	for u in tips:
+		u.get_parent().free()
+	# but one that leans on the other chair is at rest, whatever it stands on
+	var lean := _alone("classic_pile", 150)
+	lean.fall(-1.0)
+	lean._bodies[0].angular_velocity = -2.15
+	await _until_they_lie([lean])
+	var way: float = lean._fallen[0][2] if not lean._fallen.is_empty() else 0.0
+	check(absf(way + 0.71) < 0.1 and lean._t < 2.5, "one that leans against the other chair is left to it (%.2f, at rest in %.1f s)" % [way, lean._t])
+	lean.get_parent().free()
+	# and every loose piece there is, stood by hand on each of its corners with its weight straight above it
+	var stood: Array = []
+	for n in Upheaval.table():
+		if not Upheaval.table()[n]["falls"]:
+			continue
+		for i in Upheaval.table()[n]["pieces"].filter(func(q): return q["loose"])[0]["hull"].size():
+			var u := _alone(n, 200 + stood.size())
+			u.position.x = 60.0                             # (room for it to go over either way: the pile on its left, the end of the room on its right, both further off than it is long)
+			u.fall(1.0)
+			var b: RigidBody2D = u._bodies[0]
+			var corner: Vector2 = b.get_child(1).shape.points[i]
+			b.transform = Transform2D(-PI / 2.0 - (-corner).angle(), Vector2(95.0, -corner.length() - 0.05))
+			b.linear_velocity = Vector2.ZERO
+			b.angular_velocity = 0.0
+			stood.append(u)
+	await _until_they_lie(stood)
+	how = _how_they_lie(stood)
+	check(stood.size() >= 50 and how[1].is_empty() and stood.all(func(u): return not u._fallen.is_empty()), "a piece stood on any corner of it comes down on a side (%d corners; %s did not)" % [stood.size(), str(how[1])])
+	for u in stood:
+		u.get_parent().free()

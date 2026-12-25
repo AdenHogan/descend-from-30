@@ -27,14 +27,18 @@ func check(cond: bool, label: String) -> void:
 
 func _ready() -> void:
 	_seed = randi() % 2000000000 + 1
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seed="):
+			_seed = int(a.trim_prefix("--seed="))
 	print("=== flat end test (seed %d) ===" % _seed)
 	var live_eyes: Vector2 = await _test_live_flat()
 	await _test_backdrop_agrees(live_eyes)
+	_test_painted_edges()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
 
-## A new game on this run's one seed (so every flat built here is dealt the same rooms; the seed is printed above, a failure can be replayed with `WorldState.dev_seed`).
+## A new game on this run's one seed (so every flat built here is dealt the same rooms; the seed is printed above, a failure can be replayed with `-- --seed=<it>`).
 func _new_game() -> void:
 	WorldState.dev_seed = _seed
 	WorldState.new_game()
@@ -124,6 +128,43 @@ func _test_live_flat() -> Vector2:
 	return eyes
 
 
+## How dark the strip of floor against the back wall is at a module's edge, by floor row, read off the picture that lies there: one of its own in a room laid from pieces (DepthSeam), a part of the shadow sheet in a painted
+## one (DepthCast; round 59). (This asked for the first kind only, and failed on the buildings that deal a painted room to an end of the flat.)
+func _strip_column(mod: Node, right_edge: bool) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for n in ["DepthSeam", "DepthCast"]:
+		var s = mod.get_node_or_null(n)
+		if s is Sprite2D and s.texture != null:
+			var img: Image = s.texture.get_image()
+			var cell: Rect2 = s.region_rect if s.region_enabled else Rect2(Vector2.ZERO, img.get_size())
+			for k in 44:
+				out.append(img.get_pixel(int(cell.position.x) + (int(cell.size.x) - 1 if right_edge else 0), int(cell.position.y) + 100 + k).a)
+			break
+	return out
+
+
+## The wedge runs the floor on in the shade the module keeps at its edge, so a painted room's sheet may have nothing at its two edges but that strip: a shadow reaching the edge would stop dead at the wall's foot.
+func _test_painted_edges() -> void:
+	print("[every painted room: nothing at its edges but the strip]")
+	var edges := 0
+	var worst := 0.0
+	var where := ""
+	for f in DirAccess.get_files_at("res://assets/rooms"):
+		if not f.ends_with("_cast.png"):
+			continue
+		var img: Image = load("res://assets/rooms/" + f).get_image()
+		for run in 3:
+			for cell in int(img.get_width() / 240.0):
+				for x in [cell * 240, cell * 240 + 239]:
+					edges += 1
+					for k in 44:
+						var off := absf(img.get_pixel(x, run * RoomDepth.H + 100 + k).a - RoomDepth.seam_at(100 + k))
+						if off > worst:
+							worst = off
+							where = "%s, run %d, x %d, floor row %d" % [f, run + 1, x, k]
+	check(edges >= 700 and worst < 0.004, "%d edges of the painted rooms' sheets keep the strip and nothing else (worst off by %.4f%s)" % [edges, worst, "" if worst < 0.004 else ": " + where])
+
+
 func _check_end_wears_the_shade(label: String, mod: Node, right_edge: bool, b: Dictionary, eye: float, walls) -> void:
 	var a: PackedFloat32Array = RoomDepth.edge_alpha(mod, right_edge)
 	check(a.size() == RoomDepth.H, "%s: a dark per picture row (%d)" % [label, a.size()])
@@ -153,16 +194,17 @@ func _check_end_wears_the_shade(label: String, mod: Node, right_edge: bool, b: D
 	var ex: int = shade_img.get_width() - 1 if right_edge else 0
 	var worst_row := 0.0
 	var darkest := 1.0
-	var seamed: bool = mod.has_node("DepthSeam")                       # (a planned room: the strip of floor against the back wall is darker still)
+	var strip: PackedFloat32Array = _strip_column(mod, right_edge)     # (the strip of floor against the back wall is darker still)
 	var seam_rows := 0
 	for k in range(mini(44, polys.size())):
 		var m: float = (polys[k]["col"] as Color).r
 		darkest = minf(darkest, m)
 		var shade_a: float = shade_img.get_pixel(ex, 100 + k).a
-		var seam_a: float = RoomDepth.seam_at(100 + k) if seamed else 0.0
+		var seam_a: float = strip[k] if k < strip.size() else 0.0
 		if seam_a > 0.0:
 			seam_rows += 1
 		worst_row = maxf(worst_row, absf(m - (1.0 - shade_a) * (1.0 - seam_a)))
+	check(seam_rows >= 8, "%s: the floor is darker still in a strip against the back wall (%d rows of it, a %s room)" % [label, seam_rows, "painted" if mod.has_node("DepthCast") else "laid"])
 	check(worst_row < 0.004, "%s: every floor row of the wedge keeps what the module's floor keeps at that edge (worst row off by %.4f; %d rows under the seam's strip)" % [label, worst_row, seam_rows])
 	check(darkest < 0.7, "%s: …and that is a real shade, not full light (darkest row keeps %.2f)" % [label, darkest])
 	# the wedge is the triangle between the module edge and the wall's foot: its outer edge is the foot line the tests and tools use

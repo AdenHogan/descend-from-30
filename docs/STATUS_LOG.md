@@ -3460,4 +3460,7 @@ Owner: "Do all the still to do" (of round 59's list), "But not the pixel lab one
     crowds are played in the suite (208 when it was written: about 4,150 blows, none too close).
   - 43 deliberate breakages, all caught; two of them needed new checks, and one check of the suite's own was found to fail on a busy machine (`docs/GOTCHAS.md`).
 - **Found on the way:** a one-frame opening (the tea table) started an empty animation, an engine error (`5837f988`).
+- **The full gate (2026-12-25, 128 suites) had three red, each a rare building or a rare fall:** (1) **a chair left standing on the point of its back** (`upheaval.gd`): at the top of its tip a piece stands still on one corner, and half a second of that was taken for rest; one fall in 230 of the two
+  dining chairs, always at one spin. A piece that is still but stands on one corner, leaning on nothing, is tipped over the way it leans (`_balancing`); every loose piece is stood on each of its 80 corners in the suite; (2) `flat_end_test` asked a painted room for a laid room's strip of shadow (the
+  game was right: all 720 edges of the painted sheets are swept now); (3) `pack_frame_test`'s flat had a hostile resident in it on one building in thirty, whose blow shut the pack, as it should.
 - **For the owner:** `docs/PLAYTEST_CHECKLIST.md` written again (the old one was July's build), and a reel of every new sound (`tools/sound_reel.tscn`, F6; sent as a video).

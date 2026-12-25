@@ -31,6 +31,8 @@ const BARGE_SPEED := 60.0
 const HOP_UP := 90.0               # px/s the loose piece is knocked up as it goes
 const CALM := 0.5                  # s it has to lie still before it is a picture again (a piece half way over a corner is still for a moment)
 const SETTLE_MAX := 4.0
+const FOOT := 2.0                  # px: corners this near the lowest one stand on the floor with it
+const TIP_OVER := 1.6              # rad/s a piece caught standing on a corner is set going at
 
 static var _table: Dictionary = {}
 
@@ -234,12 +236,40 @@ func _physics_process(delta: float) -> void:
 	if not _bodies.is_empty():
 		_t += delta
 		_calm = _calm + delta if _bodies.all(func(b): return b.linear_velocity.length() < 5.0 and absf(b.angular_velocity) < 0.15) else 0.0
-		if _t > SETTLE_MAX or _calm > CALM:
+		if _calm > CALM and _t < SETTLE_MAX and _tip_over():
+			_calm = 0.0
+		elif _t > SETTLE_MAX or _calm > CALM:
 			_lie()
 		return
 	var dir := _barged()
 	if dir != 0.0:
 		fall(dir)
+
+
+## Still, but not at rest: a piece at the very top of its tip stands on one corner for longer than CALM (one fall in 230 of the two dining chairs left the upper one on the point of its back; found by a full gate, round 60).
+## Whatever stands so, leaning on nothing, goes over the way it leans already. Is anything still to come down?
+func _tip_over() -> bool:
+	var any := false
+	for b in _bodies:
+		var way := _balancing(b)
+		if way != 0.0:
+			b.angular_velocity = way * TIP_OVER
+			any = true
+	return any
+
+
+## Which way a piece that stands on one corner leans (-1 / 1); 0 = it lies on a side of itself, or against another piece or the room's end.
+func _balancing(b: RigidBody2D) -> float:
+	if b.get_colliding_bodies().any(func(c): return c is RigidBody2D):
+		return 0.0
+	var pts: Array = Array((b.get_child(1) as CollisionShape2D).shape.points).map(func(q): return b.transform * q)
+	var low: float = pts.map(func(q): return q.y).max()
+	var foot: Array = pts.filter(func(q): return q.y > low - FOOT).map(func(q): return q.x)
+	if foot.min() < b.position.x - 1.0 and foot.max() > b.position.x + 1.0:
+		return 0.0                               # (its weight is at its middle: something of it stands on either side)
+	if pts.any(func(q): return absf(q.x + position.x - 14.0) < 1.5 or absf(q.x + position.x - (float(ModuleGeo.WIDTH) - 14.0)) < 1.5):
+		return 0.0
+	return -1.0 if b.position.x < (foot.min() + foot.max()) / 2.0 else 1.0
 
 
 ## Which way something is barging through it now (0 = nobody is).

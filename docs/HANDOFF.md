@@ -18,7 +18,8 @@
 
 ## Checks
 
-- **Last FULL gate:** GATELINE
+- **Last FULL gate:** 2026-12-25, 00:23 to 00:43 UTC, on `9bc209b6`: 125 of 128 suites. The three red ones each met a rare building or a rare fall, and were cured the same night: a check that did not know painted rooms (`flat_end_test`), a flat that was not as empty as its test
+  thought (`pack_frame_test`), and a real fault, a chair left standing on one corner (`upheaval_test`). Their suites, those that read what changed, and all 29 art checks are green after it.
 - It is a weekend check (`CLAUDE.md` Robustness rule 1); between, run the suites of what you touched, by name. Three suites at a time, each with its own `XDG_DATA_HOME`, takes about 18 minutes on the cloud box; `furniture_test` runs in five parts (`-- --only=rooms_b`).
 - **Fights are measured, not guessed:** `tools/fight_lab.tscn` (about a minute a table) before and after any change to an enemy, a weapon or what a swing costs.
 - `tools/monkey` (random keys) and `tools/bot_run` / `bot_sweep.py` (playthroughs: `docs/BOT_RUNS.md`) are not in the gate: run them after touching the shared core. `tools/stair_border_check.sh` (rendered) only when the stairs' clipping changes.

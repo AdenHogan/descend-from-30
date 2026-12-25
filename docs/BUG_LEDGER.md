@@ -16,6 +16,8 @@ Rules for this file:
 
 | Round | Bug | Cause | Proof |
 |---|---|---|---|
+| 60 | **A chair left standing on the point of its back** when a pile of furniture was knocked over (one fall in 230 of the two dining chairs) | at the top of its tip a piece stands still on one corner, and half a second of stillness was taken for rest | what stands on one corner and leans on nothing is tipped over; `upheaval_test`: the spins that did it, and every loose piece stood by hand on each of its corners (80) |
+| 60 | **A Seam that dived from close by bit out of its turn**, half a second after a Servant (and a Bloated's pounce was 0.06 s out) | it told the others its bite would land after the whole lunge, however near it began | `enemy_turns_test` "word" (every kind, every way it strikes) and "crowds" |
 | 60 | An engine error each time a tea table in living room D (or the struck TV in B) was searched | an opening drawn as ONE frame started an animation with nothing in it; a bot met it (seed 504) | no tween for one frame; `open_furniture_test` "an opening of one frame"; every other `create_tween()` in `scripts/` (84) read for the same fault: none |
 | 60 | **The night's rain in the flats had never been heard**: it stopped the moment it began | a WAV told to loop and not told where its end is ends at once | `Sfx.looped`; `enemy_voice_test` (the rain is still falling half a second in; no script may set a loop by hand) |
 | 60 | **The slow heart of the hiding places and the opening's hum went round the first fifth of themselves** | the loop's end was worked out from the size of the data, which is packed five to one | the same; seven loops checked against their whole length |
