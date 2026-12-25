@@ -61,7 +61,7 @@ Spawn weights per room module (0 = never spawns there):
 | 007 | First Aid Kit | 0 | 0 | 2 | 0 | 0 | 1 |
 | 008 | Clothes | 3 | 0 | 1 | 0 | 1 | 0 |
 | 009 | Torn Clothes | 2 | 0 | 1 | 0 | 1 | 1 |
-| 010 | Painkillers | 1 | 0 | 3 | 1 | 0 | 0 |
+| 010 | Painkillers | 1 | 0 | 2 | 1 | 0 | 0 |
 | 011 | Ice Pack | 2 | 2 | 3 | 1 | 1 | 2 |
 | 012 | Golf Club | 1 | 0 | 0 | 0 | 2 | 0 |
 | 013 | Cricket Bat | 0 | 0 | 0 | 1 | 2 | 0 |
