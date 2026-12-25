@@ -52,7 +52,7 @@
       "ITEM_NAME": "First Aid Kit",
       "ITEM_DESCRIPTION": "When a bandage just won't cut it, turn to the first aid kit, It could save your life. If you manage to find one!",
       "VALUE_PROPERTY": "is_health_item",
-      "PROPERTY_DURABILITY": "single use, heals 3 states",
+      "PROPERTY_DURABILITY": "single use, heals 3 states and restores 16 stamina",
       "PROPERTY_SPAWN_RARITY": 1,
       "PROPERTY_WEIGHT_SIZE": null
     },

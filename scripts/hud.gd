@@ -1473,6 +1473,8 @@ func item_tip_content(inst) -> Dictionary:
 		stats.append("x%d" % inst.count)
 	if d.get("is_health_item", false):
 		stats.append("Heals %d%s" % [inst.base_heals() + WorldState.get_heal_bonus(), "  (part used)" if inst.heal_scale < 0.999 else ""])
+		if inst.heal_breath() > 0.0:
+			stats.append("Restores %d stamina" % int(inst.heal_breath()))
 	var hint := ""
 	if d.get("is_key", false) and str(inst.target_apartment) != "":
 		var tgt: String = str(inst.target_apartment)

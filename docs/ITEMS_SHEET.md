@@ -19,7 +19,7 @@
 | 004 | Gun | is_weapon | 8 uses, needs ammo; wears one mark every 6 shots | 1.0 | Pew, pew, pew. Have you ever fired a gun before indoors? They make a lot of noise, and noise draws in enemies! |
 | 005 | Canned Food | is_throwable | single use, throwable object | 3.0 | You might not be hungry, but a thrown can makes a lot of noise. Could be a useful distraction. |
 | 006 | Bandages | is_health_item | single use, heals 2 states | 2.0 | Walk it off! For boo boos and scrapes, the trusty bandage can get you back on your feet. |
-| 007 | First Aid Kit | is_health_item | single use, heals 3 states | 1.0 | When a bandage just won't cut it, turn to the first aid kit. It could save your life. If you manage to find one! |
+| 007 | First Aid Kit | is_health_item | single use, heals 3 states and restores 16 stamina | 1.0 | When a bandage just won't cut it, turn to the first aid kit. It could save your life. If you manage to find one! |
 | 008 | Clothes | is_tool | single use | 3.0 | This is no time for fashion, but clothing could provide new opportunities for the descent. |
 | 009 | Torn Clothes | is_health_item | single use, heals 1 state | 2.0 | This fabric is no good for making ropes, but they sure could come in handy as a bandage! |
 | 010 | Painkillers | is_health_item | 2 uses, heals 1 state each use | 2.0 | Not feeling your finest? Take a chill pill. Or an actual pill. Seriously, it will help. |

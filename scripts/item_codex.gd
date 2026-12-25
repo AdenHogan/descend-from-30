@@ -82,7 +82,8 @@ static func wear_text(d: Dictionary) -> String:
 	if d.get("is_health_item", false):
 		if max_d > 1:
 			return "One use per dose that actually heals — none is spent at full health."
-		return "Used up when it heals. None is spent at full health."
+		var breath := StaminaRules.heal_breath(String(d.get("id", "")))
+		return "Used up when it heals%s. None is spent at full health." % (", and restores %d stamina" % int(breath) if breath > 0.0 else "")
 	if d.get("is_speed_boost", false):
 		return "One use per dose: restores %d stamina. None is spent at a full bar." % int(StaminaRules.ICE_PACK_POINTS)
 	if d.get("can_repair", false):

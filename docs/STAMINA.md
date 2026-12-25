@@ -8,7 +8,7 @@
 
 > "…as it is currently I can get my pushes and attacks in and then move away from the enemy aggro range so I can regen to max. It's lazy and takes the stress out of managing health and stamina."
 
-So: stamina is spent by actions, and comes back from only three places: **rest** (a merchant floor's rest slot, and a full bar at the start of every run), **items** (the Ice Pack), and a small **reserve refill** that exists so the character is never stranded.
+So: stamina is spent by actions, and comes back from only three places: **rest** (a merchant floor's rest slot, and a full bar at the start of every run), **items** (the Ice Pack, and a little from a First Aid Kit), and a small **reserve refill** that exists so the character is never stranded.
 
 ## The rules
 
@@ -23,6 +23,7 @@ So: stamina is spent by actions, and comes back from only three places: **rest**
 - **Overload** (a load with no backpack) still halves the bar, but putting the load down no longer sends stamina to FULL: the bar gets its size back and nothing else (that was a free refill).
 - **A max-stamina perk hands over the points it adds** (stamina only comes back by rest and items now); a drawback that shrinks the bar cuts what stood above it.
 - **The Ice Pack** is 2 uses of 25 points each (it was 35 % of the bar a use); it is not burned at a full bar.
+- **A First Aid Kit gives back 16 when it heals** (owner, 2026-12-25: "some health items are versatile and offer stamina replenish too"): one shove, one cell of the bar. `StaminaRules.HEAL_BREATH` is the table, by item id. The kit is still not spent at full health, a half-strength one gives half, and Cold Hands is for Ice Packs only.
 
 **What it comes to in play** (round 60, 30 bot lives; `docs/ENEMY_TUNING.md` 3): about 480 points spent in a life, 11 a kill, 58 % of the life at 20 or under. It is what ends a run now. The options, one of them measured (a refill of 6 a second), are there; nothing was changed.
 

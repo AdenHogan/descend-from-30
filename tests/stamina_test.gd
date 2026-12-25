@@ -513,6 +513,27 @@ func _test_bar_and_items() -> void:
 	p.use_item(0)
 	check(WorldState.inventory.size() == 1 and int(WorldState.inventory[0].current_durability) == doses, "…and a use is not burned at a full bar")
 	WorldState.inventory.clear()
+	# a First Aid Kit heals AND gives back one shove (HEAL_BREATH); a bandage only heals; the kit is not spent at full health
+	for row in [["007", 16.0], ["006", 0.0]]:
+		_play_as("dark_woman")
+		WorldState.inventory.clear()
+		WorldState.add_to_inventory(row[0])
+		p.health_state = 4
+		WorldState.player_health = 4
+		WorldState.stamina = 30.0
+		p.use_item(0)
+		check(WorldState.player_health < 4 and _near(WorldState.stamina, 30.0 + float(row[1]), 0.001), "%s heals (4 to %d) and gives back %d stamina (30 to %.1f)" % [row[0], WorldState.player_health, int(row[1]), WorldState.stamina])
+	WorldState.inventory.clear()
+	WorldState.add_to_inventory("007")
+	p.health_state = 0
+	WorldState.player_health = 0
+	WorldState.stamina = 30.0
+	p.use_item(0)
+	check(WorldState.inventory.size() == 1 and _near(WorldState.stamina, 30.0, 0.001), "a First Aid Kit is not spent at full health, winded or not (%.1f)" % WorldState.stamina)
+	WorldState.inventory[0].heal_scale = 0.5
+	check(_near(WorldState.inventory[0].heal_breath(), 8.0, 0.001), "a half-strength kit gives back half")
+	check(str(HUD.item_tip_content(WorldState.inventory[0])["stats"]).contains("Restores 8 stamina"), "the pack's tooltip says so")
+	WorldState.inventory.clear()
 	# resting is still a full bar
 	_play_as("dark_woman")
 	WorldState.rest_available = true
@@ -982,6 +1003,9 @@ func _test_ice_pack_data() -> void:
 	var raw: String = FileAccess.get_file_as_string("res://data/Items.json")
 	check(raw.contains("restores %d stamina a use" % int(StaminaRules.ICE_PACK_POINTS)) and not raw.contains("restores run ability"), "its data says what it restores (%d), not the old 'run ability'" % int(StaminaRules.ICE_PACK_POINTS))
 	check(ItemCodex.wear_text(d).contains("%d stamina" % int(StaminaRules.ICE_PACK_POINTS)) and not ItemCodex.wear_text(d).contains("third"), "the codex says so too (%s)" % ItemCodex.wear_text(d))
+	for id in StaminaRules.HEAL_BREATH:
+		var says := "restores %d stamina" % int(StaminaRules.HEAL_BREATH[id])
+		check(raw.contains("states and " + says) and ItemCodex.wear_text(ItemData.get_item(id)).contains(says), "%s: its data and the codex say what it gives back (%s)" % [id, ItemCodex.wear_text(ItemData.get_item(id))])
 	# the touch overlay's big button names what the hand does: an Ice Pack is USED (it is pressed on, not drunk)
 	WorldState.inventory.clear()
 	WorldState.add_to_inventory("011")

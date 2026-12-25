@@ -2525,7 +2525,10 @@ func use_item(slot_index: int) -> void:
 		# Field Medic upgrade bumps every heal by +1 state.
 		var heals = instance.base_heals() + WorldState.get_heal_bonus()
 		# Don't burn a use of the item if we're already at full health.
+		var breath: float = instance.heal_breath()      # (read before the dose is spent: a stack hands its next unit forward)
 		if heal(heals):
+			if breath > 0.0:
+				restore_stamina(breath)
 			if instance.spend_dose():          # a stack hands its next unit forward; true = nothing left
 				WorldState.remove_from_inventory(slot_index)
 				HUD.selected_slot = -1
