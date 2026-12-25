@@ -282,7 +282,11 @@ and `quest_test` do); an old save has no key = off.
   behind a wall — used to leave a zombie pushing at the wall for ever.
 - **A quest giver cannot be killed before the first conversation** (`Quests.protects`, data opt-out `protected_until_met`): the dead can wound
   them, never finish them. Johnny was dead before he could be met on ~37% of real floors.
-- **Known, deliberate:** survivors are not in `resident_target` (the player's swing/shot/push can never hurt them) and are not in any fire/blast group.
+- **Known, deliberate:** survivors are not in `resident_target` (the player's swing/shot/push can never hurt them) and are not in any blast group.
+- **Fire (round 64, `scripts/fire_fear.gd`):** the living run from flames by the shortest way out, before anything else they were doing, and will not walk into them (the things' own distances, `fire_sense.gd`): a Molotov is a wall to them too. Caught in it, a survivor
+  flinches (nothing they meet but the clock kills them), a resident loses 1 a second and takes it as your doing. Ethel and her husband do not run.
+- **Bare hands and one of them on top (round 64):** a defender with nothing to fight with covers their head; it used to swing at the air.
+- **The answers in a bubble** are one thing for survivors and residents (`scripts/speech_answers.gd`): click, or wheel / shoulder buttons and [interact].
 
 ## Persistence and the pan
 

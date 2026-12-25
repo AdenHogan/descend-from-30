@@ -22,7 +22,7 @@ const SPOT_WEIGHTS := {"007": 3, "020": 3, "035": 2, "019": 2, "014": 2, "036": 
 # What may be asked after, in the order of the list. No guns or blades: a favour is worth a find, not a run.
 const ASK := ["006", "007", "010", "015", "021", "016", "002", "035", "036", "020", "019", "018"]
 const ITEM_SAID := {"006": "bandages", "007": "a first aid kit", "010": "painkillers", "015": "a torch", "021": "a battery", "016": "bullets", "002": "a hammer",
-	"035": "a crowbar", "036": "a fire extinguisher", "020": "a fuse", "019": "a toolbox", "018": "some rope"}
+	"035": "a crowbar", "036": "a fire extinguisher", "020": "a fuse", "019": "a toolbox", "018": "some rope", "005": "a tin of food", "011": "an ice pack"}
 const AMOUNTS := {"016": 5}
 const COUNT_WORDS := ["no", "one", "two", "three", "four", "five", "six"]
 

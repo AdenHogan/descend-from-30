@@ -1,6 +1,6 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-25, after round **63**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-25, after round **64**.
 
 ## Where things stand
 
@@ -12,10 +12,11 @@
   subscribed and said yes.** First thing then: `store` the three, then one take each to look at together before the rest.
 - **Round 60** was round 59's "still to do" list: the living have bodies of their own (`docs/NEIGHBOURS.md`), recorded sounds for every creature and the fire (`docs/AUDIO.md`), the fights measured and tuned (`docs/ENEMY_TUNING.md`), a play checklist (`docs/PLAYTEST_CHECKLIST.md`, 28 lines now).
 - **Round 63: the Rot is built** (`docs/ROT.md`): floors 20-13 go off, thinning to 10 under the plants, corridors and flats; a **Rot Servant** that comes to a hurt player by smell and a **Rot Bloated** that swells and bursts. Round 62 finished the Overgrown floors (`docs/OVERGROWTH.md`).
-- **Next:** the NPC overhaul (the third part of the owner's order). Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
+- **Round 64: the NPC overhaul has begun** (its scope was never written down by anybody; the order is mine). Built: residents you can talk to, help and haggle with, the living's fear of fire (`docs/RESIDENTS.md` "Talking to them", `docs/NPC_AI.md`).
+- **Next in it, in this order:** quest 006 Into the Breach (save the neighbour in time; the prey logic exists), 004 the maintenance worker, 003 the Babysitter, then somebody who walks with you, and the barricade-keeper. Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
 - **Waits for Pixel Lab credit** (0.75 of a generation left; ask before spending): biome art, boss set pieces, and everything in the order above. The merchant in the lift is the last figure in the building still drawn as the coloured
   template: a person row in `tools/art/neighbours.py` would dress them (offered, not asked for).
-- **None of rounds 54-63 has been played by the owner, and nobody has listened to round 60's sounds.** Everything about feel is a first guess.
+- **None of rounds 54-64 has been played by the owner, and nobody has listened to round 60's sounds.** Everything about feel is a first guess.
 
 ## Checks
 
@@ -33,8 +34,9 @@
 2. **The Rot's numbers** (`docs/ROT.md`): how far blood carries (200 / 280 / 350 px), the burst's warning (0.75 s) and its reach (62 px) are first guesses. Its two spoken lines are placeholders.
 3. **The bag** (`docs/ENEMY_TUNING.md` 4): whether bank notes should take a slot before the wallet, and whether an empty gun is worth its slot.
 4. The four old synthesised moans (`assets/audio/zombie/moan_1..4.wav`) lie unused until the owner has heard the new voices.
-5. Placeholder lines: `failing`, `word_*`, `tip_*` in `data/survivor_dialogue.json`; the first barricaded flat's line in `door.gd`.
-6. The older, longer list (Joe's clips, the logo, dark zones, the pack's frame, the stairs): `docs/OWNER_QUESTIONS.md`.
+5. Placeholder lines: everything under `settle`, `talk`, `need_*`, `friend_*`, `goods`, `price`, `any`, `quiet` in `data/npc_dialogue.json`; `failing`, `word_*`, `tip_*` in `data/survivor_dialogue.json`; the first barricaded flat's line in `door.gd`.
+6. **Voices for the living:** recorded human voices would beat anything made here (CC0 sets, or an actor); quest 005 the Prepper sits against "preparedness is not a thing": keep, recast or drop.
+7. The older, longer list (Joe's clips, the logo, dark zones, the pack's frame, the stairs): `docs/OWNER_QUESTIONS.md`.
 
 ## Standing decisions
 - Breath stays as it is (refill 4, a rest every five floors, no rest in key-opened flats). Flat keys are for floors above and below. Bandages only heal, Ice Packs only give stamina, a First Aid Kit gives 16 stamina too and Painkillers 8; healing must not be so common "that injuries feel minor".

@@ -119,8 +119,7 @@ var _bubble_layer: CanvasLayer = null
 var _bubble: PanelContainer = null
 var _bubble_label: Label = null
 var _bubble_t: float = 0.0
-var _choice_box: GridContainer = null
-var _choices_open: bool = false
+var _answers: SpeechAnswers = null
 var _gun_player: AudioStreamPlayer2D = null
 var _melee_player: AudioStreamPlayer2D = null
 var _last_by_moment: Dictionary = {}
@@ -144,7 +143,8 @@ var _wave_t: float = 0.0                           # calling for help with an ar
 var _touched: bool = false             # one of the dead has been ON them in this fight
 var _failing_t: float = 0.0
 var _choices_list: Array = []          # what the answers under the line are (SurvivorWord.menu)
-var _pick: int = -1                    # the answer lit for a controller
+var _pick: int:                        # the answer lit for a controller
+	get: return _answers.pick
 var _aid_kills: int = 0                # the dead put down near this defender while it was fighting (AID_KILLS makes it helped)
 var _hurt_t: float = 0.0
 var _hurt_say_cd: float = 0.0
@@ -156,6 +156,7 @@ var _bang_gap: float = 0.0
 var _calm_t: float = 0.0
 var _retreat_x: float = 0.0
 var _push_v: float = 0.0
+var _fire := FireFear.new()
 var _rng := RandomNumberGenerator.new()
 var _talk_near: bool = false
 var _met_logged: bool = false
@@ -306,12 +307,9 @@ func _build_bubble() -> void:
 	_bubble_label.custom_minimum_size = Vector2(230, 0)
 	_bubble_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_bubble_label)
-	_choice_box = GridContainer.new()
-	_choice_box.name = "Choices"
-	_choice_box.add_theme_constant_override("h_separation", 4)
-	_choice_box.add_theme_constant_override("v_separation", 4)
-	_choice_box.visible = false
-	vb.add_child(_choice_box)
+	_answers = SpeechAnswers.new()
+	_answers.chosen.connect(_on_choice)
+	vb.add_child(_answers)
 	_bubble.visible = false
 	_bubble_layer.add_child(_bubble)
 	_bubble.add_to_group("hud_widget_extra")          # HUD.pointer_over_widget: a click on a choice is not also a swing / a walk
@@ -372,7 +370,7 @@ func _show(moment: String, line: String, hold: float) -> String:
 func _update_bubble(delta: float) -> void:
 	if not _bubble.visible:
 		return
-	if _choices_open:
+	if _answers.open:
 		_bubble_t = maxf(_bubble_t, 0.5)               # an open question stays up
 	_bubble_t -= delta
 	if _bubble_t <= 0.0:
@@ -466,9 +464,14 @@ func _physics_process(delta: float) -> void:
 		if _hurt_t <= 0.0:
 			_play("Idle", true)
 		return
-	if rescuing:
+	var flames: float = _fire.tick(self, delta, _bounds()) if FIGHT_HOLD.has(role) else 0.0      # (Ethel will not leave him, and he cannot get up)
+	if FIGHT_HOLD.has(role) and _fire.burns(self):
+		_flinch()
+	if flames != 0.0:
+		_flee_fire(flames, delta)
+	elif rescuing:
 		_tick_rescue(delta)
-	elif _choices_open and quest_id == "" and _threats(SENSE).is_empty():
+	elif _answers.open and quest_id == "" and _threats(SENSE).is_empty():
 		_play("Idle")                                      # in the middle of a conversation: they stand and look at you
 		if _player() != null:
 			_face = AiMind.facing(global_position.x, _player().global_position.x, _face)
@@ -484,6 +487,17 @@ func _physics_process(delta: float) -> void:
 			_: _set_behaviour("hold")
 	_tick_choices()
 	animated_sprite.face(_face)
+
+
+## Fire comes before everything, the dead included: straight away from it, whatever they were doing.
+func _flee_fire(dir: float, delta: float) -> void:
+	_set_behaviour("flee")
+	_wind = -1.0
+	hide_choices()
+	if _b_t > 0.2:
+		say_once("fire")
+	var b := _bounds()
+	_walk_to(b.y if dir > 0.0 else b.x, RUN, delta)
 
 
 ## One named behaviour at a time; changing it resets its clock and sets the tell.
@@ -544,6 +558,13 @@ func _tick_defender(delta: float) -> void:
 			if wounded:
 				say_once("wounded")
 		_retreat(threats, delta)
+		return
+
+	# …pinned with nothing to fight with: arms over the head, not swinging at the air.
+	if not can_fight and not cornered.is_empty():
+		_set_behaviour("cower")
+		_face = AiMind.facing(global_position.x, cornered["z"].global_position.x, _face)
+		_play("Cower")
 		return
 
 	# 2. FIGHT — choose a target inside the leash.
@@ -1222,44 +1243,21 @@ func mercy_kill() -> void:
 
 ## Shows `list` ([{label, enabled, hint}]) as buttons under the line. Pressing one runs Quests.choose.
 func show_choices(list: Array, columns: int = 1) -> void:
-	hide_choices()
-	if list.is_empty():
-		return
-	_choices_open = true
-	_choice_box.columns = columns
-	_pick = -1
-	for i in list.size():
-		var c: Dictionary = list[i]
-		var b := Button.new()
-		b.name = "Choice%d" % i
-		b.text = str(c["label"]) + ("" if bool(c["enabled"]) or str(c.get("hint", "")) == "" else "  (%s)" % str(c["hint"]))
-		b.disabled = not bool(c["enabled"])
-		b.add_theme_font_override("font", UI_FONT)
-		b.add_theme_font_size_override("font_size", 14)
-		b.focus_mode = Control.FOCUS_NONE
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(_on_choice.bind(i))
-		_choice_box.add_child(b)
-	_choice_box.visible = true
-	_bubble.visible = true
+	_answers.offer(list, columns)
+	if _answers.open:
+		_bubble.visible = true
 	_bubble.reset_size()
 
 
 func hide_choices() -> void:
-	_choices_open = false
-	_pick = -1
-	if _choice_box == null:
+	if _answers == null or not _answers.open:
 		return
-	for c in _choice_box.get_children():
-		_choice_box.remove_child(c)
-		c.queue_free()
-	_choice_box.visible = false
-	if _bubble != null:
-		_bubble.reset_size()
+	_answers.close()
+	_bubble.reset_size()
 
 
 func has_choices() -> bool:
-	return _choices_open
+	return _answers.open
 
 
 func _on_choice(i: int) -> void:
@@ -1269,28 +1267,14 @@ func _on_choice(i: int) -> void:
 		_choose_word(i)
 
 
-## Answers without a pointer: item_next / item_prev (the wheel, a controller's shoulder buttons) step them and [interact] gives the lit one. On a controller the
-## first is lit at once.
 func _input(event: InputEvent) -> void:
-	if not _choices_open or event.is_echo() or not (event.is_action_pressed("item_next") or event.is_action_pressed("item_prev")):
-		return
-	_light(1 if event.is_action_pressed("item_next") else -1)
-	get_viewport().set_input_as_handled()
-
-
-func _light(step: int) -> void:
-	var able: Array = range(_choice_box.get_child_count()).filter(func(i): return not _choice_box.get_child(i).disabled)
-	if able.is_empty():
-		return
-	var at: int = able.find(_pick)
-	_pick = able[0 if at == -1 else posmod(at + step, able.size())]
-	for i in _choice_box.get_child_count():
-		_choice_box.get_child(i).modulate = Color(1.35, 1.15, 0.7) if i == _pick else Color.WHITE
+	if _answers.step_from(event):
+		get_viewport().set_input_as_handled()
 
 
 ## Walk away and the question closes by itself.
 func _tick_choices() -> void:
-	if _choices_open and _player_gap() > TALK_RANGE * 2.6:
+	if _answers.open and _player_gap() > TALK_RANGE * 2.6:
 		hide_choices()
 		_bubble_t = minf(_bubble_t, 1.0)
 
@@ -1345,12 +1329,11 @@ func _update_prompt() -> void:
 			HUD.show_world_prompt(self, "[{interact}] Talk", global_position + Vector2(0, -60))
 		else:
 			HUD.hide_world_prompt(self)
-	if _choices_open and _pick == -1 and SettingsManager.last_device == "pad":
-		_light(0)
+	_answers.light_for_pad()
 	if near:
 		WorldState.claim_interact_for_talk()      # this press is mine — not the door's or the lift's behind me
 		if Input.is_action_just_pressed("interact") and not TutorialManager.tutorial_guard_active() and InteractArbiter.take(self, true):
-			if _choices_open and _pick != -1:
+			if _answers.open and _pick != -1:
 				_on_choice(_pick)
 			else:
 				talk()
@@ -1563,6 +1546,9 @@ func _walk_to(x: float, speed: float, delta: float, ready_to_hit: bool = false, 
 	if absf(d) < 2.0:
 		_stand(ready_to_hit)
 		return true
+	if _fire.bars(self, signf(d)):
+		_stand(ready_to_hit)                       # flames in the way: they wait
+		return false
 	if not backwards and absf(d) > 3.0:
 		_face = signf(d)
 	animated_sprite.face(_face)

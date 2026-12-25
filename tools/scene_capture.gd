@@ -62,7 +62,7 @@ extends Node
 #   people[:<x0>:<x1>[:<size>[:<neighbours|players|dead>]]]  spawn the look-test neighbours (assets/people) walking about on the player's feet line
 #   anchors          print the scavenge nodes of the current scene (name + screen position)
 #   npc:<role>:<weapon|->:<look>:<dx>[:<pose>]  a real survivor (scripts/survivor.gd: defender / hider / waiter / host / patient) <dx> px from the player (@<x> = at that world x); with a pose name it only stands in that pose
-#                    (its thinking off) - to look at the neighbours' art (NeighbourRig, tools/art/neighbours.py) in the real light.  resident:<temper>:<weapon|->:<look>:<dx>  one of the people behind doors
+#                    (its thinking off) - to look at the neighbours' art (NeighbourRig, tools/art/neighbours.py) in the real light.  resident:<temper>:<weapon|->:<look>:<dx>  one of the people behind doors (then talkto[:<answer>+<answer>])
 #   flats:<room>     print the current floor's flats that hold that room type;  spots  print the scene's hiding places;  hidein:<piece|way>  hide the player in the first one of that kind
 #   torch:<on|off>   (a torch is given if the pack has none) switch the player's torch on / off - its beam, in the real scene (spawn a Seam AFTER `lightsout`: that step puts out every light that is not the player's, a Seam's too)
 #   lightsout        put out every light of the scene but the player's own;  face:<left|right>  turn the player;  use:<slot>  use an inventory slot (the torch: on / off)
@@ -645,6 +645,22 @@ func _do(step: String) -> void:
 				var rec_r := {"temper": p[1], "look": int(p[3]), "weapon": "" if p[2] == "-" else p[2], "goods": [{"id": "006", "amount": 0}], "hp": 4, "dead": false, "x": pl_r.global_position.x + float(p[4]),
 					"spot": 0.5, "violent": false, "warned": 0, "traded": false, "met": 0, "lash": false, "turn": false, "searches": 0, "script": ""}
 				load("res://scripts/resident_npc.gd").spawn(get_tree().current_scene, WorldState.current_apartment_id, rec_r, "left")
+			await _frames(1)
+		"talkto":
+			# talkto[:<answer>[+<answer>...]] — talk to the resident here and give those answers (ids of ResidentWord.menu: need, give, trade, good:0 as good=0 ...)
+			var who_t = get_tree().get_first_node_in_group("resident_npc")
+			if who_t != null:
+				who_t._enter_t = 0.0
+				who_t.settled = true
+				who_t.state = "wary"
+				if who_t.talk() == "":
+					print("unknown step: they will not talk")
+				for ans in (p[1].split("+") if p.size() > 1 else []):
+					var id_t: String = str(ans).replace("=", ":")
+					if id_t == "give":
+						WorldState.add_to_inventory(who_t.rec["need"])
+						who_t._open_menu("")
+					who_t._on_choice(who_t._menu.map(func(c): return c["id"]).find(id_t))
 			await _frames(1)
 		"playanim":
 			# playanim:<name> — the player's own processing off, its sprite playing ONE animation (to look at the art in the real scene)

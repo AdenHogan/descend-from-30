@@ -38,6 +38,13 @@ const ZONE_HALF_VIOLENT := 260.0   # one that has turned on you may come this fa
 const KEEP_AWAY := 150.0           # a scared one runs if you come nearer than this
 const TOO_CLOSE := 44.0
 const REACH := 30.0
+const TALK_RANGE := 100.0          # a word can be had from here: a hostile one squares up at STANDOFF
+const PRICE_ROWS := 6              # how many of your things a trader names for one of theirs
+const SETTLE_TIME := 1.4           # stand off and keep still this long with your weapon down and a scared one settles (the hiders' own times, survivor.gd) …
+const SETTLE_TIME_ARMED := 3.2     # … longer with it drawn
+const SETTLE_NEAR := 70.0          # nearer than this is standing over them, not standing off
+const SETTLE_FAR := 230.0
+const RUSH := 120.0                # you, moving faster than this near them, undo it
 const WINDUP := 0.45
 const ATTACK_CD := 1.4
 const CLOSE_GRACE := 1.6           # warned hostile: stay this long within TOO_CLOSE and it swings
@@ -67,9 +74,19 @@ var is_dead: bool = false
 var violent: bool = false
 var state: String = "wary"          # wary | flee | cower | dash | windup | hurt | dead
 var on_fire: bool = false           # (never set — kept so fire code that asks finds a field)
+var settled: bool = false          # a scared one who has stopped being afraid of you (this visit)
+var _settle_t: float = 0.0
+var _fire := FireFear.new()
+var _answers: SpeechAnswers = null
+var _menu: Array = []
+var _bubble_box: StyleBoxFlat = null
+var _prompt: String = ""
+var _good: Dictionary = {}          # the one of theirs being haggled over …
+var _payable: Array = []           # … and what of yours they would take for it
 
 var animated_sprite: NeighbourRig = null           # the body (scripts/neighbour_rig.gd): poses, legs, what is in the hand
 var _shake_t: float = 0.0
+var _set_alight_t: float = 0.0     # (they shout about a fire once, not every time it shifts)
 var _bubble_layer: CanvasLayer = null
 var _bubble: PanelContainer = null
 var _bubble_label: Label = null
@@ -99,6 +116,7 @@ var offer: Dictionary = {}          # {"give": {id, amount}, "get": ItemInstance
 var _pace_phase: float = 0.0
 var _home_x: float = -1.0          # where it was first found: its zone is centred here (saved in the record, so a resident that fled and was left stays put next visit)
 var _met_before: int = 0
+var _said_help_self: bool = false
 var script_lines: Array = []        # the owner's scripted beats [enter, 1st search, 2nd search] — see say_script
 const SCRIPT_KEEPS := ["hurt", "death"]   # the only pool moments a scripted resident still speaks
 
@@ -156,6 +174,7 @@ func _ready() -> void:
 		_lie_dead()
 		return
 	add_to_group("resident_target")
+	add_to_group(InteractArbiter.GROUP)
 	_met_before = int(rec.get("met", 0))
 	WorldState.update_resident(apartment_id, {"met": _met_before + 1})
 
@@ -183,6 +202,7 @@ func _build_bubble() -> void:
 	sb.set_corner_radius_all(5)
 	sb.set_content_margin_all(7)
 	_bubble.add_theme_stylebox_override("panel", sb)
+	_bubble_box = sb
 	var vb := VBoxContainer.new()
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_theme_constant_override("separation", 6)
@@ -202,6 +222,9 @@ func _build_bubble() -> void:
 	_offer_row.add_theme_constant_override("separation", 10)
 	_offer_row.visible = false
 	vb.add_child(_offer_row)
+	_answers = SpeechAnswers.new()
+	_answers.chosen.connect(_on_choice)
+	vb.add_child(_answers)
 	for spec in [["Trade", accept_trade], ["No", decline_trade]]:
 		var b := Button.new()
 		b.name = spec[0]
@@ -222,9 +245,12 @@ func _build_bubble() -> void:
 ## Says a line for `moment` from the dialogue file (never the same line twice running). "" = silent.
 ## A SCRIPTED resident (the owner's three-line scripts) says nothing from the pools but SCRIPT_KEEPS.
 func say(moment: String, hold: float = 0.0) -> String:
+	var lines := WorldState.resident_lines()
+	var pool = lines.get(temper, {}).get(moment, [])
 	if not script_lines.is_empty() and not (moment in SCRIPT_KEEPS):
-		return ""
-	var pool = WorldState.resident_lines().get(temper, {}).get(moment, [])
+		pool = lines.get("quiet", {}).get(moment, [])                       # asked something, somebody with a script answers without words
+	elif not lines.get(temper, {}).has(moment):
+		pool = lines.get("any", {}).get(moment, Survivor.lines().get("all", {}).get(moment, []))
 	if not (pool is Array) or pool.is_empty():
 		return ""
 	var i: int = randi() % pool.size()
@@ -244,6 +270,8 @@ func say_script(n: int) -> String:
 func _show(moment: String, line: String, hold: float) -> String:
 	last_moment = moment
 	last_line = line
+	if ResidentWord.is_friend(rec):
+		_bubble_box.border_color = Color(0.45, 0.72, 0.5)            # a friend's bubble has the green of the survivors who stand with you
 	_bubble_label.text = line
 	_bubble.visible = true
 	_bubble.reset_size()
@@ -265,7 +293,7 @@ func _item_name(id: String) -> String:
 func _update_bubble(delta: float) -> void:
 	if not _bubble.visible:
 		return
-	if not offer.is_empty():
+	if not offer.is_empty() or _answers.open:
 		_bubble_t = maxf(_bubble_t, 0.5)          # an open offer stays up
 	_bubble_t -= delta
 	if _bubble_t <= 0.0:
@@ -311,6 +339,8 @@ func _leash() -> Vector2:
 
 func _process(delta: float) -> void:
 	_update_bubble(delta)
+	if not is_dead:
+		_update_prompt()
 
 
 func _physics_process(delta: float) -> void:
@@ -334,6 +364,31 @@ func _physics_process(delta: float) -> void:
 	if _push_v != 0.0:
 		_move_by(_push_v * delta)
 		_push_v = move_toward(_push_v, 0.0, 600.0 * delta)
+	var flames := _fire.tick(self, delta, _bounds())
+	if _fire.burns(self):
+		receive_damage(1, "fire")
+		if is_dead:
+			return
+	if flames != 0.0:                 # fire comes before you, their things and their temper
+		_hush()
+		_close_offer()
+		if _set_alight_t <= 0.0:
+			say("fire")
+		_set_alight_t = 4.0
+		_face(flames)
+		var b := _bounds()
+		global_position.x = clampf(global_position.x + flames * RUN * delta, b.x, b.y)
+		animated_sprite.stride(flames * RUN)
+		_set_state("wary")
+		return
+	_set_alight_t = maxf(0.0, _set_alight_t - delta)
+	if _answers.open:
+		if violent or not p_ok or dist > TALK_RANGE * 2.0:
+			_hush()
+			_bubble_t = minf(_bubble_t, 1.0)
+		elif state != "hurt":
+			_stand()                  # in the middle of a conversation: they stand and look at you
+			return
 	match state:
 		"hurt":
 			_play("Hurt")
@@ -347,10 +402,16 @@ func _physics_process(delta: float) -> void:
 			return
 	if violent:
 		_violent_tick(p, dx, dist, p_ok, delta)
+	elif ResidentWord.is_friend(rec) and offer.is_empty():
+		_show_weapon(false)
+		_set_state("wary")
+		_stand()
 	else:
 		match temper:
 			"hostile": _hostile_tick(dx, dist, delta)
-			"scared": _scared_tick(dx, dist, delta)
+			"scared":
+				_tick_settling(p, dist, p_ok, delta)
+				_scared_tick(dx, dist, delta)
 			_: _trader_tick(dx, dist, delta)
 		_shout_tick(delta, dist)
 	if not offer.is_empty() and (violent or not WorldState.inventory.has(offer["get"])):
@@ -364,6 +425,9 @@ func _player_reachable(p: Node) -> bool:
 
 
 func _greet() -> void:
+	if ResidentWord.is_friend(rec):
+		say("friend_again")
+		return
 	if not script_lines.is_empty():
 		if _met_before == 0:
 			say_script(0)
@@ -394,8 +458,28 @@ func _shout_tick(delta: float, dist: float) -> void:
 		_shout_t = randf_range(SHOUT_MAX * 2.0, SHOUT_MAX * 3.0)
 
 
+## Stood off, in sight, keeping still: a scared one stops being afraid of you, and can be talked to. Rushing at them undoes it (so does anything that provokes them).
+func _tick_settling(p: Node, dist: float, p_ok: bool, delta: float) -> void:
+	var pace: float = absf(p.velocity.x) if "velocity" in p else 0.0
+	if settled:
+		if pace > RUSH and dist < KEEP_AWAY:
+			settled = false
+			_settle_t = 0.0
+		return
+	if not p_ok or dist < SETTLE_NEAR or dist > SETTLE_FAR or pace > 10.0 or state in ["flee", "dash"]:
+		_settle_t = maxf(0.0, _settle_t - delta)
+		return
+	_settle_t += delta
+	if _settle_t >= (SETTLE_TIME if WorldState.is_scavenge_mode else SETTLE_TIME_ARMED):
+		settled = true
+		say("settle")
+
+
 ## Something happened (a search, a hit, crowding): the shouting starts over.
 func _provoked() -> void:
+	settled = false
+	_settle_t = 0.0
+	_hush()
 	_shouts = 0
 	_calmed = false
 
@@ -439,8 +523,8 @@ func _scared_tick(dx: float, dist: float, delta: float) -> void:
 		if _walk_to(_dash_to, RUN * 1.15, delta):
 			_set_state("flee")
 		return
-	_show_weapon(dist < KEEP_AWAY)
-	if dist >= KEEP_AWAY:
+	_show_weapon(dist < KEEP_AWAY and not settled)
+	if dist >= KEEP_AWAY or settled:
 		_corner_t = 0.0
 		_said_corner = false
 		_set_state("wary")
@@ -555,6 +639,11 @@ func go_violent(moment: String = "attack") -> void:
 func on_scavenge(phase: String, apt_id: String) -> void:
 	if is_dead or apt_id != apartment_id:
 		return
+	if ResidentWord.is_friend(rec):
+		if phase == "start" and not _said_help_self:
+			_said_help_self = true
+			say("friend_search")
+		return                        # what is theirs is yours
 	_react_to_search(phase)
 	# A scripted resident's beats 2 and 3: the first and second time you start searching (kept across re-entry).
 	if phase == "start" and not script_lines.is_empty():
@@ -615,23 +704,14 @@ func make_offer() -> bool:
 
 ## The item in the player's pack this resident would take for its goods (null = nothing it wants).
 func want_from_player():
+	var goods: Array = rec.get("goods", [])
+	if goods.is_empty():
+		return null
+	var in_hand = WorldState.get_instance_at(HUD.selected_slot) if HUD.selected_slot >= 0 else null
 	var best = null
 	var best_score := 0
-	var goods_ids: Array = []
-	for g in rec.get("goods", []):
-		goods_ids.append(str(g.get("id", "")))
-	for i in WorldState.inventory.size():
-		var inst = WorldState.inventory[i]
-		if inst == null:
-			continue
-		var data: Dictionary = ItemData.get_item(inst.item_id)
-		if data.get("is_key", false) or data.get("is_money", false) or inst.item_id in goods_ids:
-			continue
-		var score: int = int(WANT_SCORE.get(inst.item_id, 5 if data.get("is_weapon", false) else 0))
-		if inst.is_depleted:
-			score = 0
-		if score > 0 and i == HUD.selected_slot:
-			score -= 2                         # rather not the thing in your hand
+	for inst in ResidentWord.fair_for(str(goods[0]["id"]), WANT_SCORE, goods.map(func(g): return str(g.get("id", "")))):
+		var score: int = ResidentWord.worth(inst, WANT_SCORE) - (2 if inst == in_hand else 0)         # rather not the thing in your hand
 		if score > best_score:
 			best_score = score
 			best = inst
@@ -651,29 +731,19 @@ func accept_trade() -> bool:
 		_close_offer()
 		return false
 	var give: Dictionary = offer["give"]
-	# A stack of bandages gives up ONE unit (medical items stack, owner round 48h); anything else goes whole.
-	var one_of_stack: bool = inst.count > 1 and ItemData.get_item(inst.item_id).get("is_medical", false)
-	var taken_n: int = 1 if one_of_stack else inst.count
-	if one_of_stack:
-		inst.count -= 1
-	else:
-		WorldState.remove_from_inventory(idx)
+	var held: int = HUD.selected_slot
+	var had: int = inst.count
+	var taken_n := _take_from_pack(inst)
 	if not WorldState.add_to_inventory(str(give["id"]), int(give.get("amount", 0))):
-		if one_of_stack:
-			inst.count += 1
+		if WorldState.inventory.has(inst):
+			inst.count = had
 		else:
 			WorldState.inventory.insert(idx, inst)          # never destroy the player's things
+		HUD.selected_slot = held
 		HUD.show_feedback("No room for it.")
 		HUD.refresh_inventory()
 		return false
-	if not one_of_stack:
-		if HUD.selected_slot == idx:
-			HUD.selected_slot = -1
-		elif HUD.selected_slot > idx:
-			HUD.selected_slot -= 1
-	# A fair swap with a survivor counts as helping them (the session's "NPCs aided" Valour, +4) — once each.
-	if not bool(rec.get("traded", false)):
-		WorldState.note_npc_aided()
+	ResidentWord.credit(rec)          # a fair swap counts as helping them (the session's "NPCs aided" Valour, +4) — once each
 	var goods: Array = rec.get("goods", [])
 	for gi in goods.size():
 		if goods[gi] is Dictionary and str(goods[gi].get("id", "")) == str(give["id"]):
@@ -705,12 +775,224 @@ func _close_offer() -> void:
 		_bubble.reset_size()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	# The interact key takes an open offer too (not while the loot panel owns it).
-	if offer.is_empty() or WorldState.loot_open or not event.is_action_pressed("interact"):
-		return
-	if accept_trade():
+# --- talking (scripts/resident_word.gd) ----------------------------------------------------------
+
+## Will they talk just now? Not while running, swinging or burning; a scared one only once you have stood off quietly (`settled`) or has nowhere left to run.
+func can_talk() -> bool:
+	if is_dead or violent or _enter_t > 0.0 or _fire.running or state in ["hurt", "windup", "dash", "flee"]:
+		return false
+	return temper != "scared" or ResidentWord.is_friend(rec) or settled or state == "cower"
+
+
+func interact_ready() -> bool:
+	var p = _player()
+	if p == null or WorldState.loot_open or not can_talk() or not _player_reachable(p):
+		return false
+	return absf(p.global_position.x - global_position.x) <= (TALK_RANGE if offer.is_empty() else OFFER_RANGE)
+
+
+func interact_x() -> float:
+	return global_position.x
+
+
+func interact_rank() -> int:
+	return InteractArbiter.RANK_TALK
+
+
+func _update_prompt() -> void:
+	var near: bool = interact_ready() and InteractArbiter.answers(self, true)
+	var word: String = "" if not near else ("[{interact}] Talk" if offer.is_empty() else "[{interact}] Trade")
+	if word != _prompt:
+		_prompt = word
+		if near:
+			HUD.show_world_prompt(self, word, global_position + Vector2(0, -60))
+		else:
+			HUD.hide_world_prompt(self)
+	_answers.light_for_pad()
+	if near:
+		WorldState.claim_interact_for_talk()
+		if Input.is_action_just_pressed("interact") and not TutorialManager.tutorial_guard_active() and InteractArbiter.take(self, true):
+			if not offer.is_empty():
+				accept_trade()
+			elif _answers.open and _answers.pick != -1:
+				_on_choice(_answers.pick)
+			else:
+				talk()
+
+
+func _input(event: InputEvent) -> void:
+	if _answers.step_from(event):
 		get_viewport().set_input_as_handled()
+
+
+## Talk to them: a line, and what you can say back.
+func talk() -> String:
+	if not can_talk():
+		return ""
+	settled = true                                 # you spoke, when you could have swung
+	_set_state("wary")
+	var line := ""
+	if ResidentWord.is_friend(rec):
+		line = say("word_owed" if SurvivorWord.owed(rec) else "friend_chat")
+	elif bool(rec.get("asked", false)):
+		line = _say_item("need_again", _need())
+	else:
+		line = say("talk")
+	_open_menu("")
+	return line
+
+
+func has_choices() -> bool:
+	return _answers.open
+
+
+func _need() -> String:
+	return ResidentWord.need_of(rec, apartment_id)
+
+
+func _open_menu(page: String) -> void:
+	_menu = ResidentWord.menu(rec, apartment_id, page)
+	_offer_answers(3 if page == "ask" else 1)
+
+
+func _offer_answers(columns: int = 1) -> void:
+	_answers.offer(_menu, columns)
+	if _answers.open:
+		_bubble.visible = true
+	_bubble.reset_size()
+
+
+func _hush() -> void:
+	if _answers.open:
+		_answers.close()
+		_bubble.reset_size()
+
+
+func _on_choice(i: int) -> void:
+	if i < 0 or i >= _menu.size() or not bool(_menu[i]["enabled"]):
+		return
+	var id: String = str(_menu[i]["id"])
+	var said := {}
+	match id:
+		"bye":
+			_hush()
+			_bubble_t = minf(_bubble_t, 0.6)
+			return
+		"back":
+			_open_menu("")
+			return
+		"ask":
+			say("word_ask")
+			_open_menu("ask")
+			return
+		"need":
+			rec["asked"] = true
+			_say_item("need_ask", _need())
+			HUD.show_feedback("Noted in your journal.")
+			_open_menu("")
+			return
+		"give":
+			give_need()
+			return
+		"trade":
+			_menu_goods()
+			return
+		"spot": said = SurvivorWord.give_spot(rec)
+		"tip": said = SurvivorWord.give_tip(rec)
+		_:
+			if id.begins_with("good:"):
+				_menu_price(int(id.trim_prefix("good:")))
+				return
+			if id.begins_with("pay:"):
+				_agree(int(id.trim_prefix("pay:")))
+				return
+			said = SurvivorWord.give_seen(rec, id.trim_prefix("item:"))
+	_hush()
+	if said.is_empty():
+		return
+	_say_filled(str(said["moment"]), said)
+	_open_menu("")
+
+
+## Hand over the one thing they are short of.
+func give_need() -> bool:
+	var inst := ResidentWord.carried(_need())
+	if inst == null or is_dead or violent or ResidentWord.is_friend(rec):
+		return false
+	_take_from_pack(inst)
+	WorldState.sync_overload()
+	HUD.refresh_inventory()
+	if temper != "trader":
+		var goods: Array = rec.get("goods", [])
+		goods.append({"id": inst.item_id, "amount": 0})
+		rec["goods"] = goods
+	ResidentWord.befriend(rec, apartment_id)
+	_show_weapon(false)
+	_hush()
+	say("need_thanks", 3.5)
+	_open_menu("")
+	return true
+
+
+## One of it out of the pack: a single unit of a stack of medicine (they stack), else the whole thing. Returns how many went.
+func _take_from_pack(inst: ItemInstance) -> int:
+	if inst.count > 1 and ItemData.get_item(inst.item_id).get("is_medical", false):
+		inst.count -= 1
+		return 1
+	var idx: int = WorldState.inventory.find(inst)
+	WorldState.remove_from_inventory(idx)
+	if HUD.selected_slot == idx:
+		HUD.selected_slot = -1
+	elif HUD.selected_slot > idx:
+		HUD.selected_slot -= 1
+	return inst.count
+
+
+func _menu_goods() -> void:
+	say("goods")
+	_menu = []
+	var goods: Array = rec.get("goods", [])
+	for i in goods.size():
+		var n: int = int(goods[i].get("amount", 0))
+		_menu.append({"id": "good:%d" % i, "label": _item_name(str(goods[i]["id"])) + (" x%d" % n if n > 1 else ""), "enabled": true, "hint": ""})
+	_menu.append({"id": "back", "label": "Never mind", "enabled": true, "hint": ""})
+	_offer_answers()
+
+
+func _menu_price(i: int) -> void:
+	var goods: Array = rec.get("goods", [])
+	if i < 0 or i >= goods.size():
+		return
+	_good = goods[i]
+	_payable = ResidentWord.fair_for(str(_good["id"]), WANT_SCORE, goods.map(func(g): return str(g.get("id", "")))).slice(0, PRICE_ROWS)
+	say("price" if not _payable.is_empty() else "no_trade")
+	_menu = []
+	for k in _payable.size():
+		_menu.append({"id": "pay:%d" % k, "label": "My %s" % _item_name(_payable[k].item_id), "enabled": true, "hint": ""})
+	_menu.append({"id": "back", "label": "Never mind", "enabled": true, "hint": ""})
+	_offer_answers()
+
+
+func _agree(k: int) -> void:
+	if k < 0 or k >= _payable.size():
+		return
+	_hush()
+	offer = {"give": _good, "get": _payable[k]}
+	if accept_trade():
+		_open_menu("")
+	else:
+		_close_offer()
+
+
+## A line with a thing's name in it ({item}).
+func _say_item(moment: String, id: String) -> String:
+	return _say_filled(moment, {"item": id, "floor": WorldState._apartment_floor(apartment_id)})
+
+
+func _say_filled(moment: String, said: Dictionary) -> String:
+	if say(moment) == "":
+		return ""
+	return _show(moment, SurvivorWord.fill(last_line, said, WorldState._apartment_floor(apartment_id)), 6.0)
 
 
 # --- being hit ---------------------------------------------------------------------------------
@@ -750,6 +1032,7 @@ func receive_push(force: float) -> void:
 func _hit_reaction() -> void:
 	_provoked()
 	_close_offer()
+	rec["friend"] = false             # (hurt by you, or burnt: that is the end of it)
 	if temper == "scared":
 		if bool(rec.get("lash", false)) and not violent:
 			_lashing = true
@@ -770,6 +1053,9 @@ func _die() -> void:
 	_close_offer()
 	say("death", 2.5)
 	remove_from_group("resident_target")
+	remove_from_group(InteractArbiter.GROUP)
+	_hush()
+	HUD.hide_world_prompt(self)
 	z_index = 0
 	animated_sprite.fall()
 	WorldState.update_resident(apartment_id, {"dead": true, "hp": 0, "x": global_position.x})
@@ -790,6 +1076,8 @@ func _lie_dead() -> void:
 
 
 func _exit_tree() -> void:
+	if _prompt != "":
+		HUD.hide_world_prompt(self)
 	if not is_dead and apartment_id != "":
 		WorldState.update_resident(apartment_id, {"x": global_position.x, "hp": current_hp})
 
@@ -819,7 +1107,7 @@ func _face(dir: float) -> void:
 
 func _move_by(step: float) -> void:
 	var b := _leash()
-	global_position.x = clampf(global_position.x + step, b.x, b.y)
+	global_position.x = clampf(global_position.x + step, minf(b.x, global_position.x), maxf(b.y, global_position.x))      # (one outside their zone - a fire, a fight just over - walks back, never jumps)
 
 
 ## Walks toward x (clamped to the room). True once there. `ready_to_hit`: with the thing in the hand raised. Which way they FACE is not decided here: going the other way they step backwards.
@@ -830,6 +1118,9 @@ func _walk_to(x: float, speed: float, delta: float, ready_to_hit: bool = false) 
 	if absf(d) < 2.0:
 		_stand(ready_to_hit)
 		return true
+	if _fire.bars(self, signf(d)):
+		_stand(ready_to_hit)
+		return false                   # flames in the way
 	var step := signf(d) * minf(absf(d), speed * delta)
 	_move_by(step)
 	animated_sprite.stride(step / maxf(delta, 0.001), ready_to_hit and weapon != "")

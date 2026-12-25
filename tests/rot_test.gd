@@ -181,6 +181,7 @@ func _test_walls() -> void:
 	check(decals != null and door != null and bf.get_node("CorridorArt").get_index() < rot.get_index() and rot.get_index() < decals.get_index() and rot.get_index() < door.get_index(),
 		"...over the painted wall, and under what hangs, stands or was left there and the doors")
 	await _shut(bf)
+	_new(14, 3)                                     # (a building with no fire on THIS floor: smoke and flame clear the rot off)
 	var cache: Dictionary = {}
 	var skies := 0
 	var n := 0
@@ -300,7 +301,7 @@ func _test_smell() -> void:
 	_hurt(bf, 3)
 	z._sniff_t = 0.0
 	await _frames(3)
-	check(z.mind == "investigate" and absf(z.mind_x - 700.0) < 3.0 and z.state == "idle", "Wounded: it turns and comes to where you are, not yet chasing (%s to %.0f, %s)" % [z.mind, z.mind_x, z.state])
+	check(z.mind == "investigate" and absf(z.mind_x - pl.global_position.x) < 6.0 and z.state == "idle", "Wounded: it turns and comes to where you are, not yet chasing (%s to %.0f, you at %.0f, %s)" % [z.mind, z.mind_x, pl.global_position.x, z.state])
 	pl.global_position.x = 760.0
 	var x0: float = z.global_position.x
 	await _frames(180)

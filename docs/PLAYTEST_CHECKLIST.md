@@ -42,7 +42,7 @@ whatever you like. An hour covers it, in the order below.
 
 20. **They look like people now** (twelve neighbours, Ethel, her husband, Johnny). Any you do not like?
 21. **Somebody in trouble.** You have 40 seconds to help the ones who stand and fight, 26 for the ones hiding or waiting at the lift. Too long, too short? Is what they give you worth the risk?
-22. **People behind locked doors:** scared, hostile, trading. Can you tell which before it matters?
+22. **People behind locked doors:** scared, hostile, trading. Can you tell which before it matters? **New:** talk to them. Stand off and keep still for a scared one to settle, ask what they need, bring it back. Is it clear that you can? Is the favour worth the item?
 
 ## 6. The other three
 

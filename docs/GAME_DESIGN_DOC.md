@@ -233,7 +233,8 @@ twice the weapons and three times the building items and always one piece of gea
 
 ### 7.4 Residents (BUILT v1 — `RESIDENTS.md`)
 Survivors behind LOCKED doors: **scared** (run, cower, beg), **hostile** (square up, threaten, attack), **trader** (swap
-offers). They shout, can be fought, die, and return as revenants. Their lines are the owner's, in `data/npc_dialogue.json`.
+offers). They shout, can be fought, die, and return as revenants. **Since round 64 every one can be talked to:** each is short of one thing; bring it and they are a friend, owe a favour and are
+still there in the next run; a trader's whole stock can be haggled over. Their lines are the owner's, in `data/npc_dialogue.json`.
 
 ### 7.4b Survivors, allies and the smarter dead (BUILT v1 — `NPC_AI.md`)
 People the building still has, placed by context: armed **defenders** holding a stairwell or a door in the corridor, **waiters** by the

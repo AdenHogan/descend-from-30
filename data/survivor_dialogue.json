@@ -2,6 +2,7 @@
   "_note": "PLACEHOLDER LINES — functional stand-ins so every moment has a voice. The owner writes the real ones; keep the moment names (the code asks for them) and keep at least one line per moment (survivor_ai_test fails on an empty pool). {player} = the current character's name; in the word_ and tip_ lines {flat} {where} {floor} {item} are filled in by scripts/survivor_word.gd.",
 
   "all": {
+    "fire": ["Fire! Get back!", "It's burning!"],
     "hurt": ["Ah!", "Agh — !", "That hurt!"],
     "death": ["No...", "Not like this...", "Tell someone..."],
     "rescue_call": ["Help! Somebody — help!", "Over here! Please, over here!", "They're coming — please help me!", "Anyone! Please!"],

@@ -525,7 +525,7 @@ func _quest_bbcode() -> String:
 		if e["done"] or e["failed"]:
 			body = "[s]%s[/s]" % str(e["objective"])
 		parts.append(head + "\n" + body)
-	var heard: Array = SurvivorWord.journal()
+	var heard: Array = SurvivorWord.journal() + ResidentWord.journal()
 	if not heard.is_empty():
 		parts.append("[b]What people told me[/b]\n" + "\n".join(heard.map(func(h): return ("[s]- %s[/s]" if h["done"] else "- %s") % str(h["text"]))))
 	if parts.is_empty():

@@ -5406,6 +5406,10 @@ func resident_for(apartment_id: String) -> Dictionary:
 			return r
 		if dev_residents == 0 or not resident_eligible(apartment_id):
 			return {}
+	var friend := ResidentWord.still_there(apartment_id)
+	if not friend.is_empty() and apartment_fire_stage(_apartment_floor(apartment_id), int(apartment_id.right(2))) < 0:
+		residents[k] = friend
+		return friend
 	if not resident_eligible(apartment_id):
 		return {}
 	var rec := _roll_resident(apartment_id)
