@@ -1,6 +1,6 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-25, after round **61**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-25, after round **62**.
 
 ## Where things stand
 
@@ -11,7 +11,7 @@
 - **The Pixel Lab pass is ready to send** (`tools/pixellab/cast_order.py plan`; `docs/PIXELLAB.md` "The order for all four"): the three as eight stills each, and every take for all four, weapons, shove, gun, torch, roll, rope and hiding included. About 159 generations, 240 with retakes; 0.75 are left. **Send nothing until the owner has
   subscribed and said yes.** First thing then: `store` the three, then one take each to look at together before the rest.
 - **Round 60** was round 59's "still to do" list: the living have bodies of their own (`docs/NEIGHBOURS.md`), recorded sounds for every creature and the fire (`docs/AUDIO.md`), the fights measured and tuned (`docs/ENEMY_TUNING.md`), a play checklist (`docs/PLAYTEST_CHECKLIST.md`, 28 lines now).
-- **Next, when the owner says:** the Rot Servant (floors 20-13), growth inside flats on the Overgrown floors, then the NPC overhaul.
+- **Next, when the owner says:** the Rot Servant and the Rot floors (20-13), then the NPC overhaul. (**Round 62: the Overgrown floors are finished**: planned flats grow plants now, and the Overgrown Servant lives in them: `docs/OVERGROWTH.md` "Planned rooms".)
 - **Waits for Pixel Lab credit** (0.75 of a generation left; ask before spending): biome art, boss set pieces, and everything in the order above. The merchant in the lift is the last figure in the building still drawn as the coloured
   template: a person row in `tools/art/neighbours.py` would dress them (offered, not asked for).
 - **None of rounds 54-61 has been played by the owner, and nobody has listened to round 60's sounds.** Everything about feel is a first guess.

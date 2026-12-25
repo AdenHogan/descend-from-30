@@ -19,7 +19,8 @@ static var _plants: Array = []
 
 
 ## The type a corridor slot really holds: `etype` ("zombie_standard"...), or the variant that has taken it.
-static func dress(floor_num: int, spawn_key: String, etype: String) -> String:
+## `green` < 0 = ask the corridor how much grows here; a flat says for itself (0 = nothing on its floor to stand by).
+static func dress(floor_num: int, spawn_key: String, etype: String, green: float = -1.0) -> String:
 	var base := etype.trim_prefix("zombie_")
 	for k in EnemyTraits.kinds():
 		if str(EnemyTraits.value(k, "variant_of", "")) != base:
@@ -27,7 +28,7 @@ static func dress(floor_num: int, spawn_key: String, etype: String) -> String:
 		var floors = EnemyTraits.value(k, "floors", [0, 0])
 		if floor_num > int(floors[0]) or floor_num < int(floors[1]):
 			continue
-		if bool(EnemyTraits.value(k, "needs_growth", false)) and Growth.level(floor_num, WorldState.current_run) <= 0.0:
+		if bool(EnemyTraits.value(k, "needs_growth", false)) and (Growth.level(floor_num, WorldState.current_run) if green < 0.0 else green) <= 0.0:
 			continue
 		var share = EnemyTraits.value(k, "share", [0.0, 0.0, 0.0])
 		var rng := RandomNumberGenerator.new()
@@ -40,11 +41,18 @@ static func dress(floor_num: int, spawn_key: String, etype: String) -> String:
 
 ## Where an overgrown one stands: by the nearest thing growing out of the floor within REACH of its slot (its slot's own x when there is none, or one of them is there already).
 static func stand_x(floor_num: int, x: float, base_name: String, art_x: float, taken: Array) -> float:
+	return _nearest(plants(floor_num, base_name, art_x).filter(func(px): return px >= SPAN.x and px <= SPAN.y and PlantSites.keeps_clear(floor_num, px)), x, taken)
+
+
+## The same in a FLAT: `at` = what grows out of its floor (RoomGrowth.floor_plants), [lo, hi] the stretch its enemies are laid in.
+static func stand_x_flat(at: Array, x: float, lo: float, hi: float, taken: Array) -> float:
+	return _nearest(at.filter(func(px): return px >= lo and px <= hi), x, taken)
+
+
+static func _nearest(at: Array, x: float, taken: Array) -> float:
 	var best := x
 	var gap := REACH
-	for px in plants(floor_num, base_name, art_x):
-		if px < SPAN.x or px > SPAN.y or not PlantSites.keeps_clear(floor_num, px):
-			continue
+	for px in at:
 		if taken.any(func(t): return absf(float(t) - px) < APART):
 			continue
 		if absf(px - x) < gap:

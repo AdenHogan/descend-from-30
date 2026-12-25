@@ -98,7 +98,7 @@ end), `lights`, `slots` (surfaces things stand on: `kinds` it takes), `anims`, `
   The proper fix is to lay story rooms from planned pieces too: nest overlays per shell with their body rects handed to the planner as obstacles, and a runtime burn shader for the
   furniture. Not started.
 * **Run looks for furniture** are a tint only (the shells carry the damp / cracks). Grime, blood and breakage as per-piece variants are future work.
-* **No overgrowth** in planned bedrooms (growth maps are baked per module); no live CRT cursor (the desk's computer is static).
+* Overgrowth: BUILT in round 62 (`docs/OVERGROWTH.md` "Planned rooms"); no live CRT cursor (the desk's computer is static).
 * **Other room types** — all six room types are planned now (rounds 47e-47g); what remains baked is the story rooms. The logic table already names them (`cooking`, `wet`, `toilet`, `dining`, `tv`…), and many pieces list
   other rooms (lamps, pictures, rugs, plants, clocks, mirrors, chests, bookcases, armchairs, backpacks, boxes) — those are the first things the next room type reuses.
 * **Per-piece loot** (a nightstand holding pills, a toy chest holding toys) — loot is still by room type.

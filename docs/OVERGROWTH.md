@@ -54,6 +54,13 @@ outer 14 columns (the perspective walls cover them) nor, on a balcony slot, over
 independent of the wild growth, more likely in a kept-up flat and high in the building; a plant dies lower down
 and later in the day (a dead pot beside a jungle is the story).
 
+### Planned rooms (round 62)
+
+Most ordinary flats are laid piece by piece by the furniture planner (`docs/FURNITURE.md`) and grew NOTHING until round 62. Their map is worked out from the plan (`room_growth.map_for_plan`). What grows on the wall
+(ivy, vines, moss, fungus) lies BEHIND the furniture, and only has to show 60 % of itself (`SHOWS`); what stands on the floor lies over it (`GrowthFront`, under the room's shade) with its footing clear. Nothing crosses
+the window or the balcony doors. Their houseplants are furniture, so none is added. The Overgrown Servant lives in these flats too: `room._dress_flat`, the corridor's shares, only beside something growing out of the
+floor, never on the balcony nor within 120 px of the front door (stepping in would wake it).
+
 ## Balconies
 
 `room_growth.balcony_plan`: four slots (a small shrub or a pot either side of the doorway, a vine from the lintel,

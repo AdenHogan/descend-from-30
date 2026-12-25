@@ -313,12 +313,15 @@ func _ready() -> void:
 				var zombie_scene = preload("res://scenes/enemy_zombie_standard.tscn")
 				var positions = WorldState.get_zombie_positions(zombie_count, apt_rng, 150.0, _x_hi(), 321.0)
 				var on_balcony := WorldState.balcony_spawn_pick(apartment_id, positions.size())
+				var dressed := _dress_flat(positions, on_balcony)
 				for pi in range(positions.size()):
 					var pos: Vector2 = positions[pi]
 					var key = str(WorldState.current_floor) + ":" + str(snappedf(pos.x, 1.0)) + ":" + str(snappedf(pos.y, 1.0))
 					if WorldState.killed_zombies.has(key):
 						continue
-					var zombie = zombie_scene.instantiate()
+					if dressed.has(pi):                       # the plants have taken this one (scripts/enemy_variants.gd); the KEY keeps the seeded x
+						pos.x = dressed[pi]
+					var zombie = (OVERGROWN_SCENE if dressed.has(pi) else zombie_scene).instantiate()
 					zombie.global_position = pos if _arrived_by_balcony else Vector2(_arrival_clear_x(zombie, pos.x, entrance_side == "left"), pos.y)
 					zombie.spawn_key = key
 					add_child(zombie)
@@ -1000,6 +1003,8 @@ const EXIT_WALK_BEYOND := 22.0     # how far past the door's face the exit walk 
 const ROOM_STD_ORIGIN_Y := 304.0       # standard zombie settled origin (feet 353)
 const ROOM_BIG_ORIGIN_Y := 308.0       # big zombie settled origin (feet 353)
 const WORLD_DROP := preload("res://scripts/world_drop.gd")   # REST_LIFT (where a drop rests)
+const ROOTED_DOOR_CLEAR := 120.0       # an Overgrown Servant wakes to a walker within 80 (enemy_zombie_overgrown.WAKE_RANGE) + the two bodies + a step
+const OVERGROWN_SCENE := preload("res://scenes/enemy_zombie_overgrown.tscn")
 const SPITTER_SCENE := preload("res://scenes/enemy_zombie_spitter.tscn")
 const BREACH_SCENES := {
 	"standard": preload("res://scenes/enemy_zombie_standard.tscn"),
@@ -1208,7 +1213,8 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 		if story_role == "" and not breached and not (WorldState.is_first_run and TUTORIAL_LAYOUTS.has(apartment_id)):
 			ROOM_GROWTH.add_to(instance, String(instance.scene_file_path).get_file().get_basename(), _apt_floor(),
 				apartment_id, i, WorldState.current_run, has_balcony,
-				WorldState.apartment_fire_stage(_apt_floor(), _apt_index()))
+				WorldState.apartment_fire_stage(_apt_floor(), _apt_index()),
+				ROOM_GROWTH.map_for_plan(fplan, _window_frame(i, layout[i], scene_path, has_balcony)) if not fplan.is_empty() else {})
 		# The module's LAMPS (scripts/apartment_lights.gd): its drawn fixtures lit or not, steady /
 		# flickering / cutting out — seeded per flat + run, so no two flats light alike. Live and
 		# backdrop alike (a balcony descent sees the flat below lit the same way).
@@ -1642,6 +1648,13 @@ func _window_x(i: int, room_type: String, scene_path: String, planned: bool) -> 
 	if not planned:
 		return WorldState.window_x_of(scene_path, apartment_id, i)
 	return MODULE_WINDOW_INSET if WorldState.window_side_of(baked_scene_for(apartment_id, i, room_type), apartment_id, i) == "left" else MODULE_WIDTH - MODULE_WINDOW_INSET
+
+
+## The box of this planned room's window, frame and sill, in the module's own px (empty where the balcony doors are).
+func _window_frame(i: int, room_type: String, scene_path: String, has_balcony: bool) -> Rect2:
+	if has_balcony:
+		return Rect2()
+	return FurniturePlanner.window_box("left" if _window_x(i, room_type, scene_path, true) < MODULE_WIDTH * 0.5 else "right").grow(2.0)
 
 
 ## Put `node` in the module's draw order just below its scavenge nodes (the first Marker2D) and above its art + overlays.
@@ -2620,6 +2633,28 @@ func _populate_passive_backdrop() -> void:
 	_add_gun_cabinet_art()
 
 
+## Which of this flat's Servants the plants have taken (EnemyVariants), and where each has rooted: {slot: x}. Only in a flat with something growing out of its floor, and only one that has a plant within reach; never the one
+## out on the balcony. A pure function of the flat and the run, so the flat seen from the balcony above holds the same ones.
+func _dress_flat(positions: Array, on_balcony: int) -> Dictionary:
+	var out := {}
+	# (never so near the front door that stepping in wakes it: creeping past it is the way round, and nobody has had the chance yet)
+	var in_x: float = ARRIVAL_X_LEFT if WorldState.get_entrance_side(apartment_id) == "left" else _arrival_x_right()
+	var at: Array = ROOM_GROWTH.floor_plants(self).filter(func(px): return absf(px - in_x) > ROOTED_DOOR_CLEAR)
+	if at.is_empty():
+		return out
+	for i in range(positions.size()):
+		var p: Vector2 = positions[i]
+		if i == on_balcony:
+			continue
+		var key := str(_apt_floor()) + ":" + str(snappedf(p.x, 1.0)) + ":" + str(snappedf(p.y, 1.0))
+		if EnemyVariants.dress(_apt_floor(), apartment_id + key, "zombie_standard", 1.0) != "zombie_overgrown":
+			continue
+		var x: float = EnemyVariants.stand_x_flat(at, p.x, 150.0, _x_hi(), out.values())
+		if at.has(x):
+			out[i] = x
+	return out
+
+
 func _spawn_passive_enemies(floor_num: int, breached: bool) -> void:
 	# Same deterministic spawns as the live room, but FROZEN: no player exists in
 	# a backdrop, so live AI would chase the real player up in the scene above and
@@ -2637,6 +2672,7 @@ func _spawn_passive_enemies(floor_num: int, breached: bool) -> void:
 		apt_rng.seed = hash(str(WorldState.master_seed) + "aptpos" + apartment_id)
 		positions = WorldState.get_zombie_positions(zombie_count, apt_rng, 150.0, _x_hi(), 321.0)
 	var std_scene = preload("res://scenes/enemy_zombie_standard.tscn")
+	var dressed := {} if breached else _dress_flat(positions, WorldState.balcony_spawn_pick(apartment_id, positions.size()))
 	for i in range(positions.size()):
 		var pos = positions[i]
 		var key = str(floor_num) + ":" + str(snappedf(pos.x, 1.0)) + ":" + str(snappedf(pos.y, 1.0))
@@ -2644,7 +2680,9 @@ func _spawn_passive_enemies(floor_num: int, breached: bool) -> void:
 			continue
 		var kind := WorldState.breach_slot_type(apartment_id, i) if breached else "standard"
 		var is_big: bool = kind != "standard"        # every non-standard rig settles on the 308 line
-		var z = BREACH_SCENES[kind].instantiate() if breached else std_scene.instantiate()
+		if dressed.has(i):
+			pos.x = dressed[i]
+		var z = BREACH_SCENES[kind].instantiate() if breached else (OVERGROWN_SCENE if dressed.has(i) else std_scene).instantiate()
 		# Frozen scenery never physics-settles: put it straight on the line the live one settles
 		# onto (spawned at 321 it hung 17px low, then jumped up on landing). Key keeps the 321.
 		z.position = Vector2(pos.x, ROOM_BIG_ORIGIN_Y if is_big else ROOM_STD_ORIGIN_Y)

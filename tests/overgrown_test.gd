@@ -2,10 +2,11 @@ extends Node
 
 # THE OVERGROWN SERVANT (round 59; scripts/enemy_zombie_overgrown.gd, scripts/enemy_variants.gd, docs/ENEMY_AI_TABLE.md section 4).
 #   where    which slots it takes: floors 12-6 only, never where nothing grows, its share by run, only a Servant's slot; the same twice; it stands by something growing; a real floor builds them
+#   flats    behind the doors of those floors too (round 62): only beside something growing on the flat's floor, never out on the balcony, and the flat seen from the balcony above holds the same ones
 #   root     it stands still and silent, is no wall, ignores somebody creeping past, and wakes to a walker, a noise, a hit, a shove
 #   tear     it takes 0.7 s to tear loose and never strikes in that time; its blow is 2; left alone long enough it roots again
 #   burn     a fire costs it 2 a second (a Servant 1 per 1.5 s); its body is laid again as its own kind
-# Numbers are literals on purpose. Run: godot --headless res://tests/overgrown_test.tscn  [-- --only=where,root,tear,burn]
+# Numbers are literals on purpose. Run: godot --headless res://tests/overgrown_test.tscn  [-- --only=where,flats,root,tear,burn]
 
 var failures: int = 0
 var _only: Array = []
@@ -36,6 +37,8 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	if _wants("where"):
 		await _test_where()
+	if _wants("flats"):
+		await _test_flats()
 	if _wants("root"):
 		await _test_root()
 	if _wants("tear"):
@@ -146,6 +149,74 @@ func _test_where() -> void:
 	check(_xs(bf2) == again, "the same building puts them in the same places (%s)" % str(_xs(bf2)))
 	bf2.queue_free()
 	await _frames(3)
+
+
+func _flat(apt: String, passive: bool) -> Node:
+	WorldState.current_apartment_id = apt
+	WorldState.zombie_positions.clear()
+	WorldState.spawn_source = "door"
+	var room = load("res://scenes/room.tscn").instantiate()
+	room.apartment_id = apt
+	room.passive = passive
+	add_child(room)
+	await _frames(4)
+	return room
+
+
+func _test_flats() -> void:
+	print("[flats: behind the doors of the green floors]")
+	var servants := 0
+	var taken := 0
+	var bad: Array = []
+	var differ: Array = []
+	var compared := 0
+	for k in range(26):
+		if k % 5 == 0:
+			_new(8, 3)
+		var apt := "80%d" % (1 + k % 5)
+		if WorldState.get_door_state(apt) == WorldState.DoorState.BREACHED or WorldState.get_apartment_zombie_count(apt) <= 0 or not WorldState.flat_lays_ordinary_dead(apt):
+			continue
+		var room = await _flat(apt, false)
+		var xs := _xs(room)
+		var plants: Array = load("res://scripts/room_growth.gd").floor_plants(room)
+		for z in get_tree().get_nodes_in_group("zombie"):
+			if is_instance_valid(z) and room.is_ancestor_of(z):
+				servants += 1
+		taken += xs.size()
+		for z in get_tree().get_nodes_in_group("overgrown"):
+			if not is_instance_valid(z) or not room.is_ancestor_of(z):
+				continue
+			if not z.is_rooted():
+				bad.append("%s: awake on arrival" % apt)
+			if not plants.any(func(p): return absf(p - z.global_position.x) < 40.0):
+				bad.append("%s: nothing growing by x %.0f" % [apt, z.global_position.x])
+		room.queue_free()
+		await _frames(3)
+		if xs.size() > 0 and compared < 3:
+			compared += 1
+			var seen = await _flat(apt, true)
+			seen.set("position", Vector2.ZERO)
+			var got := _xs(seen)
+			if got.size() != xs.size():
+				differ.append("%s: %s live, %s from the balcony" % [apt, xs, got])
+			seen.queue_free()
+			await _frames(3)
+	check(servants >= 15 and taken >= 3, "some of the Servants in the flats of floor 8 are the plants' (%d of %d on the third run)" % [taken, servants])
+	check(bad.is_empty(), "each is rooted beside something growing out of the flat's floor %s" % str(bad.slice(0, 4)))
+	check(compared >= 1 and differ.is_empty(), "the flat seen from the balcony above holds the same ones (%d flats) %s" % [compared, str(differ)])
+	WorldState.dev_overgrowth = 0.0
+	var room0 = null
+	var none := 0
+	for i in range(1, 6):
+		var apt := "80%d" % i
+		if WorldState.get_door_state(apt) == WorldState.DoorState.BREACHED:
+			continue
+		room0 = await _flat(apt, false)
+		none += _xs(room0).size()
+		room0.queue_free()
+		await _frames(3)
+	WorldState.dev_overgrowth = -1.0
+	check(none == 0, "none in flats where nothing grows (%d)" % none)
 
 
 func _xs(bf: Node) -> Array:
