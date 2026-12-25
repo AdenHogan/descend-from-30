@@ -360,8 +360,6 @@ def parts(g, lie=False):
 
 
 # ---- limbs drawn new --------------------------------------------------------------------------------------------------------------------------------
-FIST = ((0, 0, 1), (0, 0, 1), (1, 1, 2))                                # the near fist: 3 x 3, lit from the front and above
-FIST2 = ((1, 1), (1, 2), (2, 2))                                        # the far one, in his shade
 
 
 def drop_arm(f, near=True, far=True):
@@ -387,53 +385,6 @@ def drop_arm(f, near=True, far=True):
     if far:
         f.clear(ARM2)
         f.hand2 = None
-    return f
-
-
-def arm(f, s, e, h, near=True, open_hand=False, over=True):
-    """An arm laid along two bones: a sleeve, a cuff, a fist. `near` = the arm on our side (lit, in front); the far one is all in shade. `over` False = only where nothing is drawn yet (an arm behind the body)."""
-    sl, cu, ha = ('sleeve', 'cuff', 'hand') if near else ('sleeve2', 'cuff2', 'hand2')
-    x0, x1 = int(min(s[0], e[0], h[0]) - 4), int(max(s[0], e[0], h[0]) + 5)
-    y0, y1 = int(min(s[1], e[1], h[1]) - 4), int(max(s[1], e[1], h[1]) + 5)
-    put = []
-    L = max(0.1, math.hypot(h[0] - e[0], h[1] - e[1]))
-    end = (h[0] - (h[0] - e[0]) / L * 1.6, h[1] - (h[1] - e[1]) / L * 1.6)          # the cuff stops where the fist starts
-    for y in range(y0, y1):
-        for x in range(x0, x1):
-            p = (x + 0.5, y + 0.5)
-            d1, u1 = seg_dist(p, s, e)
-            d2, u2 = seg_dist(p, e, end)
-            wide = 2.15 if near else 1.9
-            if d1 > wide and d2 > wide - 0.1:
-                continue
-            fore = d2 < d1
-            a, b, u = (e, end, u2) if fore else (s, e, u1)
-            nx, ny = p[0] - (a[0] + (b[0] - a[0]) * u), p[1] - (a[1] + (b[1] - a[1]) * u)
-            lit = 0.45 * nx - 0.9 * ny                                              # the light is up and ahead
-            tone = (2 if lit < -0.75 else 1) if near else 3
-            put.append((x, y, cu if fore and u2 > 0.12 else sl, tone))
-    cells = {(x, y) for x, y, _, _ in put}
-    for x, y, role, tone in put:
-        if over or not f.at(x, y):
-            f.put(x, y, role, tone)
-    if near and over:                                                                # the shade it throws on what it lies over
-        for x, y in cells:
-            for q in ((x + 1, y), (x, y + 1)):
-                if q not in cells and f.at(*q) in TORSO and f.t[q[1], q[0]] < 2:
-                    f.t[q[1], q[0]] = 2
-    k = FIST if near else FIST2
-    hx, hy = int(round(h[0] - len(k[0]) / 2.0)), int(round(h[1] - len(k) / 2.0))
-    if open_hand:                                                                    # a palm: three fingers up off it
-        k = ((0, -1, 0, -1), (0, 0, 0, -1), (0, 0, 1, 0), (0, 1, 1, -1)) if near else ((1, -1, 1), (1, 1, 2), (1, 2, 2))
-        hx, hy = int(round(h[0] - 2)), int(round(h[1] - 2.5))
-    for j, row in enumerate(k):
-        for i, t in enumerate(row):
-            if t >= 0 and (over or not f.at(hx + i, hy + j)):
-                f.put(hx + i, hy + j, ha, t)
-    if near:
-        f.hand, f.elbow, f.shoulder = (h[0], h[1]), e, s
-    else:
-        f.hand2 = (h[0], h[1])
     return f
 
 
@@ -480,8 +431,8 @@ BEHIND_AS = {'N': ('neck', 1), 'S': ('sleeve2', 1), 'T': ('sleeve2', 2), 's': ('
              'd': ('leg', 1), 'f': ('leg2', 2), 'q': ('leg2', 3), 'l': ('shoe', 1)}
 
 
-def behind(raised=None):
-    """A figure with its back to us; `raised` = (elbow, hand) from the neck: the right arm is up at something in front of it, beyond the body, so only what stands clear of the body is seen."""
+def behind(raised=False):
+    """A figure with its back to us; `raised` = without the right arm, which is up at something (`lift` puts it on)."""
     f = Fig()
     f.back = True
     rows = BEHIND.strip('\n').split('\n')
@@ -494,9 +445,54 @@ def behind(raised=None):
                     tone = 3 - tone                                      # the side away from the light: the coat's last column, and the sleeve only along its outside
                 f.put(x0 + i, y0 + j, role, tone)
     f.neck, f.belt = (HIP - 0.5, y0 + 1), (HIP - 0.5, y0 + 20)
-    if raised:
-        n = f.neck
-        arm(f, (n[0] + 6.0, n[1] + 4.6), (n[0] + raised[0][0], n[1] + raised[0][1]), (n[0] + raised[1][0], n[1] + raised[1][1]), over=False)
+    return f
+
+
+def raised_arms():
+    """{(frame, 'near' | 'far'): {(dx, dy) from the neck: (role, tone)}}: his own arms held up, from the frames where he reaches for the banister (straight out, right up, half up). He has his back to us there; a sleeve is a
+    sleeve. Every raised arm the neighbours have is one of these (round 61): the ones laid along two bones by hand looked broken at the elbow, and the owner saw it ("disabled joints")."""
+    import cast_parts as CP
+    row, out = CP.shots()['vault_up'], {}
+    for i in (2, 3, 4):
+        f = CP.figure('vault_up', i, row[i])
+        nx, ny = int(math.floor(f.neck[0])), int(f.neck[1])
+        for side in ('near', 'far'):
+            cells = {}
+            for y in range(H):
+                for x in range(W):
+                    role = NAME[f.r[y, x]]
+                    dx, dy = x - nx, y - ny
+                    if role in ('none', 'neck', 'leg', 'leg2', 'shoe') or dy > 7 or not (dx <= -5 if side == 'near' else dx >= 6):
+                        continue
+                    kind = 'hand' if role in ('hand', 'hand2') else 'sleeve'
+                    cells[(dx, dy)] = (kind, int(f.t[y, x]))
+            hand = [q for q, v in cells.items() if v[0] == 'hand']
+            for q, v in list(cells.items()):
+                if v[0] == 'sleeve' and any(abs(q[0] - a) + abs(q[1] - b) <= 2 for a, b in hand):
+                    cells[q] = ('cuff', v[1])
+            out[(i, side)] = cells
+    return out
+
+
+def lift(f, cells, near=True, dx=0, dy=0, over=True, dark=0):
+    """One of those arms on `f`, from its own neck."""
+    nx, ny = int(math.floor(f.neck[0])) + dx, int(f.neck[1]) + dy
+    tail = '' if near else '2'
+    hand = []
+    for (a, b), (kind, t) in cells.items():
+        q = (nx + a, ny + b)
+        if over or not f.at(*q):
+            f.put(q[0], q[1], kind + tail, min(3, t + dark if kind != 'hand' else t))
+        if kind == 'hand':
+            hand.append(q)
+    at = (sum(q[0] for q in hand) / len(hand) + 0.5, sum(q[1] for q in hand) / len(hand) + 0.5)
+    if near:
+        f.hand, f.shoulder = at, (f.neck[0] - 5.0, f.neck[1] + 5.0)
+        low = max(b for _, b in cells)
+        side = [a for a, b in cells if b >= low - 5]
+        f.elbow = (nx + sum(side) / len(side), ny + low - 2.0)
+    else:
+        f.hand2 = at
     return f
 
 
@@ -507,12 +503,16 @@ def on_legs(top, legs):
     out.clear([v for k, v in R.items() if k not in ('none', 'leg', 'leg2', 'shoe', 'shoe2')])
     for y in range(H):
         for x in range(W):
-            if top.r[y, x] and top.r[y, x] not in (R['leg'], R['leg2'], R['shoe'], R['shoe2']):
+            if top.r[y, x] and top.r[y, x] not in (R['leg'], R['leg2'], R['shoe'], R['shoe2']) and (y <= top.belt[1] + 1 or top.r[y, x] in ARM + ARM2):      # (a dark speck by a lifted foot of his is not cloth)
                 out.put(x - dx, y - dy, int(top.r[y, x]), int(top.t[y, x]))
     for k in ('eye', 'neck', 'belt', 'hand', 'elbow', 'shoulder'):
         v = getattr(top, k, None)
         setattr(out, k, None if v is None else (v[0] - dx, v[1] - dy))
     out.face = top.face
+    for blob in _clusters(~np.isin(out.r, [R[v] for v in ('none', 'leg', 'leg2', 'shoe', 'shoe2', 'hand', 'hand2')])):
+        if len(blob) <= 3:                                               # (nor is one level with his hem)
+            for x, y in blob:
+                out.put(x, y, 0, 0)
     return out
 
 
@@ -580,13 +580,14 @@ def animations():
     crouch[3].face = 'blink'
     add('Crouch', crouch, [700, 260, 700, 130])
     # ---- down on the floor with the arms over the head
+    up_arms = raised_arms()
     ball = drop_arm(P['crouch_down'][8].copy(), near=True, far=True)
     cow = []
     for k in range(4):
         f = ball.copy()
         f.eye = (f.eye[0] + 1, f.eye[1] + 4)
         f.face = 'shut'
-        f.late = _cover_head
+        f.late = lambda g: _cover_head(g, up_arms)
         f.shake = (0, 1, 0, -1)[k]
         cow.append(f)
     add('Cower', cow, [90, 90, 90, 90])
@@ -606,70 +607,64 @@ def animations():
     add('Slump', over, [420, 110, 110, 130, 400], loop=False)
     # ---- on their knees, the head down
     add('Kneel', [P['death'][3].copy(), P['death'][4].copy(), P['death'][4].copy(), P['death'][3].copy()], [900, 260, 900, 260])
-    # ---- a thing in the hand, held ready
-    wide = P['walk'][3]
-    bare = drop_arm(up.copy())
-    bare2 = drop_arm(down.copy())
-    stance = lambda t, k=0: lean(on_legs(t, wide), k)
-    n = lambda f, dx, dy: (f.neck[0] + dx, f.neck[1] + dy)
+    # ---- a thing in the hand, held ready: the fist he runs with, up in front of the chest, on planted feet; and the blow, out of the same strides of his: the elbow drawn back, the fist through, the hand low across him
+    wide, run = P['walk'][3], P['run']
+    bare, bare2 = drop_arm(up.copy(), far=False), drop_arm(down.copy(), far=False)
 
-    def armed(base, k, near, far=None, ang=None, face=''):
-        """A stance leaning `k`, the near arm as (elbow, hand) from the neck, the far arm the same (None = it hangs), what is held pointing `ang` degrees."""
-        f = stance(base, k)
-        if far is not None:
-            arm(f, n(f, 4.5, 4.0), n(f, *far[0]), n(f, *far[1]), near=False)
-        arm(f, n(f, -5.5, 4.6), n(f, *near[0]), n(f, *near[1]))
+    def out_of(top, k, ang=None, face='', legs=wide):
+        """A body of his on other legs, brought `k` columns more upright or further over, what is held in the near fist pointing `ang` degrees."""
+        f = lean(on_legs(top, legs), k)
         f.face = face
         f.grip = None if ang is None else (f.hand[0], f.hand[1], ang)
         return f
-    hang = ((6.0, 9.0), (6.0, 14.5))
-    ready = ((-3.0, 12.0), (5.0, 9.5))
-    add('Guard', [armed(bare, 1, ready, hang, -58), armed(bare2, 1, ready, hang, -56)], [420, 420])
-    add('Swing', [armed(bare, 0, ((-10.0, 1.0), (-6.5, -5.5)), hang, -100),
-                  armed(bare, -1, ((-10.5, -0.5), (-7.5, -7.0)), ((9.0, 7.0), (11.0, 11.5)), -150),
-                  armed(bare, 2, ((-1.0, -2.0), (6.5, -4.0)), ((7.0, 9.0), (7.5, 14.0)), -55, 'ow'),
-                  armed(bare, 3, ((1.5, 5.0), (9.5, 6.5)), ((4.0, 10.0), (3.0, 14.5)), 12, 'ow'),
-                  armed(bare2, 3, ((-1.0, 9.5), (6.0, 13.0)), hang, 58),
-                  armed(bare2, 1, ((-6.0, 11.5), (0.0, 14.0)), hang, 30)], [90, 200, 60, 90, 90, 90], loop=False)
+
+    def breath(f):
+        f = f.copy()
+        f.shift(0, 1, (0, int(f.belt[1]) - 5))
+        f.put(int(round(f.belt[0])), int(f.belt[1]) - 5, 'knit', 1)
+        if getattr(f, 'grip', None):
+            f.grip = (f.grip[0], f.grip[1] + 1, f.grip[2] + 2)
+        return f
+    out_ahead = {}                                                       # his far arm thrown forward: what stands clear of his chest
+    f = run[6]
+    for y in range(int(f.neck[1]) + 2, int(f.neck[1]) + 12):
+        for x in range(int(f.neck[0]) + 5, W):
+            if f.r[y, x]:
+                out_ahead[(x - int(math.floor(f.neck[0])), y - int(f.neck[1]))] = ('hand' if f.r[y, x] == R['hand2'] else ('cuff' if f.r[y, x] == R['cuff2'] else 'sleeve'), int(f.t[y, x]))
+    ready = out_of(run[3], -4, -58)
+    add('Guard', [ready, breath(ready)], [420, 420])
+    add('Swing', [out_of(run[7], -4, -122), out_of(run[6], -5, -140), out_of(run[2], -2, -50, 'ow'), out_of(run[3], 0, 14, 'ow'), out_of(run[4], -1, 50), out_of(run[3], -3, -30)], [90, 200, 60, 90, 90, 90], loop=False)
     # ---- and coming on with it raised: a careful step, a brisk one
     for name, legs, ms, speed in (('Advance', P['dying_walk'], 125, float(clips['dying_walk']['design_speed'])), ('Charge', P['walk'], 1000.0 / 12.0, meta['walks']['se2']['design_speed'])):
-        adv = []
-        for k in range(8):
-            f = lean(on_legs(bare if k in (0, 1, 4, 5) else bare2, legs[k]), 1 if name == 'Advance' else 2)
-            arm(f, n(f, 4.5, 4.0), n(f, *hang[0]), n(f, *hang[1]), near=False)
-            arm(f, n(f, -5.5, 4.6), n(f, *ready[0]), n(f, *ready[1]))
-            f.grip = (f.hand[0], f.hand[1], (-58, -58, -56, -56, -60, -60, -56, -56)[k])
-            adv.append(f)
-        add(name, adv, ms, speed=speed)
-    # ---- a gun: both arms out ahead
-    two = ((8.0, 6.5), (13.5, 5.0))
-    add('Aim', [armed(bare, 1, ((1.0, 7.0), (11.5, 5.2)), two, 0), armed(bare2, 1, ((1.0, 7.0), (11.5, 5.2)), two, 0)], [420, 420])
-    add('Shoot', [armed(bare, 1, ((1.0, 7.0), (11.5, 5.2)), two, 0), armed(bare, 0, ((0.0, 5.5), (10.0, 3.0)), ((8.0, 5.0), (12.0, 3.0)), -24),
-                  armed(bare, 0, ((0.5, 6.5), (10.8, 4.4)), ((8.0, 6.0), (12.8, 4.2)), -9)], [350, 80, 110], loop=False)
+        add(name, [out_of(run[3], -4 if name == 'Advance' else -2, (-58, -57, -56, -56, -60, -58, -56, -56)[k], legs=legs[k]) for k in range(8)], ms, speed=speed)
+    # ---- a gun: the fist out ahead and the other arm thrown forward to steady it
+    def point(k, ang, dx=0, dy=0):
+        f = lift(out_of(run[2], k), out_ahead, near=False, dx=dx, dy=dy, over=False, dark=1)
+        f.grip = (f.hand2[0] - 0.5, f.hand2[1] + 0.5, ang)
+        return f
+    aim = point(-3, 0)
+    low = breath(aim)
+    low.grip = (aim.grip[0], aim.grip[1] + 1, 0)
+    add('Aim', [aim, low], [420, 420])
+    add('Shoot', [point(-3, 0), point(-5, -24), point(-4, -9)], [350, 80, 110], loop=False)
     # ---- standing at the lift with their back to us, now and then looking up at the number over the doors; and a fist on them
     wait = [behind() for _ in range(4)]
     for k in (1, 3):                                                     # a breath out
         wait[k].shift(0, 1, (0, int(wait[k].neck[1]) + 14))
     wait[3].face = 'up'
     add('Wait', wait, [900, 800, 900, 1500])
-    add('Knock', [behind(((11.0, 5.0), (10.0, -1.5))), behind(((10.0, 2.0), (8.5, -7.0))), behind(((10.0, 2.5), (8.5, -6.0))), behind(((10.8, 4.4), (9.8, -2.6)))], [70, 70, 110, 80], loop=False)
-    # ---- calling for help: an arm up over the head, waving
+    add('Knock', [lift(behind(True), up_arms[(i, 'far')], near=False) for i in (4, 3, 3, 4)], [70, 70, 110, 80], loop=False)
+    # ---- calling for help: an arm swung up over the head and down again
     sh = []
-    for k, (dx, a) in enumerate(((-1.5, 0), (2.5, 0), (5.0, 0), (2.5, 0))):
-        f = armed(bare if k % 2 == 0 else bare2, 0, ((-8.0, -5.0), (dx - 5.0, -15.5 + abs(dx - 2.5) * 0.5)), hang, None, 'open')
-        f.grip = (f.hand[0], f.hand[1], (-118, -96, -70, -96)[k])
+    for k, i in enumerate((3, 4, 3, 2)):
+        f = lift(on_legs(bare if k % 2 == 0 else bare2, wide), up_arms[(i, 'near')])
+        f.face = 'open'
+        f.grip = (f.hand[0], f.hand[1], (-100, -92, -100, -150)[k])
         sh.append(f)
     add('Shout', sh, 130)
-    # ---- please: both hands held together in front
-    pl = []
-    for k in range(4):
-        f = stance(bare if k < 2 else bare2, 1)
-        f = lean(on_legs(bare if k < 2 else bare2, up), 1)
-        dy = (0.0, -1.0, 0.0, 0.0)[k]
-        arm(f, n(f, 4.5, 4.0), n(f, 6.0, 11.0), n(f, 9.0, 4.6 + dy), near=False)
-        arm(f, n(f, -5.5, 4.6), n(f, -1.0, 12.0), n(f, 7.4, 5.2 + dy))
-        f.face = ('', 'open', '', '')[k]
-        pl.append(f)
+    # ---- please: down on bent knees, both hands out in front
+    pl = [P['crouch_down'][k].copy() for k in (2, 1, 2, 3)]
+    pl[0].face = 'open'
     add('Plead', pl, [260, 200, 260, 200])
     # ---- holding something out
     add('Give', [P['grab'][0], P['grab'][1], P['grab'][5], P['grab'][6], P['grab'][3]], [90, 420, 420, 120, 100], loop=False)
@@ -697,11 +692,10 @@ def _swap_hands(g, f):
     return f
 
 
-def _cover_head(f):
-    """The arms of somebody cowering, laid over the head once it is on: the near hand behind the crown, the far one over the brow."""
-    s = f.shoulder = (f.neck[0] - 4.5, f.neck[1] + 6.0)
-    arm(f, (f.neck[0] + 4.0, f.neck[1] + 5.0), (f.neck[0] + 8.5, f.neck[1] + 1.0), (f.eye[0] + 5.5, f.eye[1] - 3.0), near=False)
-    arm(f, s, (f.eye[0] - 7.0, f.eye[1] + 1.0), (f.eye[0] - 0.5, f.eye[1] - 4.5))
+def _cover_head(f, arms):
+    """The arms of somebody cowering, laid over the head once it is on: a hand on either side of the crown."""
+    lift(f, arms[(4, 'far')], near=False, dx=-3, dy=1, dark=1)
+    lift(f, arms[(4, 'near')], dx=3, dy=1)
 
 
 def _sit(f, lying, k):

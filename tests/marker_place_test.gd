@@ -6,7 +6,7 @@ extends Node
 # loop and its own transform maths - not the helper's - so it can disagree with it:
 #   * the helper, on synthetic art whose top row is known (offset, centring, scale, position, the stance animations only, an empty frame, no art);
 #   * every creature that thinks (a Servant, a Deep, a Bloated and its half, a Seam, a Chimera) and a survivor: the mark's foot stands AiTell.GAP px over the highest pixel of its Idle / Walk art;
-#   * the player: Joe's drawn head is read off his overlay (80 px, the body's number is 59), a template character's agrees with the old number, a crouch and a kneel carry it down;
+#   * the player: the drawn head is read off the overlay (Joe 80 px, the body's number is 59), each of the four's their own; the temporary sprite's agrees with the old number; a crouch and a kneel carry it down;
 #   * the speech bubble: its foot is over the DRAWN head, it never touches the figure, it leans off to the side the figure is not facing, somebody else's line (the merchant's) stays centred;
 #   * the hide prompt hangs where the bubble does.
 #   godot --headless res://tests/marker_place_test.tscn
@@ -203,13 +203,13 @@ func _test_survivor() -> void:
 
 # --- the player's drawn head -----------------------------------------------------------------------------------------------------------------------------------------------------
 
-func _player(joe: bool) -> Node:
+func _player(who: String) -> Node:
 	PlayerRig.use_character_art = false
 	PlayerRig.hand_drawn_joe = true
+	PlayerRig.hand_drawn_cast = true
 	var p = load("res://scenes/player.tscn").instantiate()
 	add_child(p)
-	if joe:
-		PlayerRig.apply(p, p.get_node("AnimatedSprite2D"), "blond_man")
+	PlayerRig.apply(p, p.get_node("AnimatedSprite2D"), who)          # ("" = nobody the game has drawings of: the temporary sprite)
 	p.set_physics_process(false)             # (held where it is: a bare player has no floor)
 	p.global_position = Vector2(576.0, 386.0)
 	return p
@@ -217,7 +217,18 @@ func _player(joe: bool) -> Node:
 
 func _test_player() -> void:
 	print("[THE PLAYER'S DRAWN HEAD: read off the sprite that is on screen]")
-	var p = _player(true)
+	for who in ["blond_woman", "dark_woman", "bald_man"]:
+		var q = _player(who)
+		await _frames(3)
+		var o: HandDrawnOverlay = q.get_node_or_null("HandDrawnOverlay")
+		check(o != null and o.visible and o.who == PlayerRig.key_for(who), "%s is drawn by their own overlay" % PlayerRig.key_for(who))
+		if o != null:
+			var top: float = q.drawn_head_top_position().y
+			var art := _world_top(o, [o.animation])
+			check(absf(top - art) < 0.75 and q.feet_position().y - top > 66.0, "…and the drawn head is the highest pixel of it (%.1f; a scan says %.1f; %.0f px over the floor)" % [top, art, q.feet_position().y - top])
+		q.free()
+		await get_tree().process_frame
+	var p = _player("blond_man")
 	await _frames(3)
 	var ov: HandDrawnOverlay = p.get_node_or_null("HandDrawnOverlay")
 	check(ov != null and ov.visible, "Joe is drawn by his overlay")
@@ -250,11 +261,11 @@ func _test_player() -> void:
 	check(p.facing_sign() == -1.0, "facing left is -1")
 	p.free()
 	await get_tree().process_frame
-	var t = _player(false)
+	var t = _player("")
 	await _frames(3)
 	var drawn_t: float = t.drawn_head_top_position().y
 	var body_t: float = t.head_top_position().y
-	check(absf(drawn_t - body_t) < 4.0, "a template character's drawn head agrees with the number it was measured on (drawn %.1f, body %.1f)" % [drawn_t, body_t])
+	check(absf(drawn_t - body_t) < 4.0, "the temporary sprite's drawn head agrees with the number it was measured on (drawn %.1f, body %.1f)" % [drawn_t, body_t])
 	t.free()
 	await get_tree().process_frame
 
@@ -263,7 +274,7 @@ func _test_player() -> void:
 
 func _test_bubble() -> void:
 	print("[THE BUBBLE: over the drawn head, clear of the figure, leaning off the side he is not facing]")
-	var p = _player(true)
+	var p = _player("blond_man")
 	await _frames(3)
 	var spr: AnimatedSprite2D = p.get_node("AnimatedSprite2D")
 	var line := "This is a line long enough to wrap across a couple of rows of the bubble"
@@ -302,7 +313,7 @@ func _test_bubble() -> void:
 
 func _test_hide_prompt() -> void:
 	print("[THE HIDE PROMPT: hangs over the drawn head, like the bubble]")
-	var p = _player(true)
+	var p = _player("blond_man")
 	await _frames(3)
 	var spot := StealthSpot.new()
 	check(spot._over_head(p) == p.drawn_head_top_position(), "the pill's anchor is the drawn head (%s)" % str(spot._over_head(p)))

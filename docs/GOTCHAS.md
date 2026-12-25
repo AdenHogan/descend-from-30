@@ -63,6 +63,11 @@ standing one.
 - **Look at the WHOLE room before calling a piece done.** On a sheet of its own a cactus is a cactus; in the room it was a green column with a pink cap. Two arrows on a cardboard box read as grave crosses, wallpaper ducks as stars, a pale round thing on a creature as an eye.
 - **What is drawn over a room is not the box it was planned with** (round 59): the window was planned round as its glass and drawn as its frame, four pixels wider each way with a sill, for thirty rounds. A keep-clear box is held against the DRAWN picture by a check (`cityscape.self_check`, `furniture_test`), and a thing that is drawn over other things has to ask what stands in front of it.
 - **A picture laid into a scene through a mask must be checked for being whole.** Masks answer "may this pixel be drawn here?" one at a time, and half a handbag passes every one of them. Find a place where all of it is seen, or leave it out, and stop the build if any of it is missing (`nest._settle`, `nest.render`).
+- **A window counted on the wall's clock closes while a capture is still drawing** (round 61: the banister's second press has 4 s of real time; three rendered captures side by side took longer over the 20 frames between the presses, and `stair_border_check.sh` said BLIND for everybody but a Joe
+  run alone). BLIND is "it did not happen", not "it is wrong": run the same steps alone, and as Joe, before looking for a fault in the figure.
+- **A bound equal to what the thing usually does is a coin waiting to land wrong** (round 61: `enemy_turns_test` wanted two dives in 16 s and there were nearly always exactly two). Do not lower it: set the scene so that it happens often (the two Seams are held where a dive begins: 8), and the check sees more as well. It
+  showed at once that "never two diving" was never true, only "never two lunging, and a beat between them".
+- **`max(set(letters), key=...)` picks a different winner on a tie from one run of Python to the next** (strings hash by a random seed): sort first, or an art script is "stale" one run in ten (round 61, `cast.py`).
 
 ## How the owner works on a frame (learned the hard way)
 

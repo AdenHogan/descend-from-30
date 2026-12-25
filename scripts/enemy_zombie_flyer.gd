@@ -254,7 +254,7 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 		return false                                             # the light holds it off: it does not start a shriek into a torch
 	if _dive_cd <= 0.0 and distance <= detection and reach < INF and reach <= DIVE_RANGE and reach > _attack_reach() + 4.0 and is_instance_valid(player) \
 			and FireSense.path_clear(self, signf(player.global_position.x - global_position.x), DIVE_RANGE) \
-			and ENEMY_CROWD.my_turn(self, player, [SCREAM_TIME + _lunge_time()]):          # (one of a pair dives at a time: enemy_crowd.gd "TAKING TURNS")
+			and ENEMY_CROWD.my_turn(self, player, [SCREAM_TIME + _lunge_time()]):          # (one of a pair lunges at a time, a beat apart: enemy_crowd.gd "TAKING TURNS")
 		dive = "scream"
 		_dive_t = SCREAM_TIME
 		_dive_dir = signf(player.global_position.x - global_position.x)

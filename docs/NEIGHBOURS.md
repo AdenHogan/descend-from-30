@@ -59,6 +59,12 @@ Locked by `tests/neighbour_test` (every person, every frame, both ways round); t
 
 To look at one in the real light: the capture step `npc:<role>:<weapon|->:<look>:<dx|@x>[:<pose>]` or `resident:<temper>:<weapon|->:<look>:<dx>` (`tools/scene_capture.gd`).
 
+## Whose arms they are (round 61)
+
+Owner, 2026-12-25: "because it's you doing them and not pixel lab, it's clear they suffer from some of those disabled joints". The arms of round 60's fighting and calling poses had been laid by hand. They are Joe's own now, cut from frames he
+already has: a guard, a blow and a charge from his run, a levelled gun and a pointing arm from a fist thrown forward in it, arms held up from his climb over the banister (`raised_arms`, `lift` in the script). Guard, Advance, Charge, Swing,
+Aim, Shoot, Knock, Shout, Plead and Cower are all rebuilt that way. A waving hand stops beside the head, never above it. Still laid by hand: the arm of the one who waits at the lift with their back to us. **No new hand-made arm poses**: what Joe's frames cannot give waits for Pixel Lab.
+
 ## What changed in how they behave (small, all from the taller bodies)
 
 - Running away is faster: survivors 150 px/s (was 100), residents 142 (was 95). At 100 a grown person's run looked like wading. Coming at you is the 95 it was (`resident_npc.CHARGE`).
@@ -71,5 +77,4 @@ To look at one in the real light: the capture step `npc:<role>:<weapon|->:<look>
 - Voices. They shout in text only.
 - What a trader holds out is not in the hand (`palms` in `neighbours.json` has the place for it).
 - Turning round is at once: there is no turning frame.
-- Amina, Alex and Vivianne are still stand-in figures (they wait for Pixel Lab credit). This way of dressing Joe's frames would give them a stopgap that costs nothing: the owner's call.
 - The people lying dead in rooms are `tools/art/residents_dead.py`'s eight, not these fifteen; a survivor who is killed lies as themself.

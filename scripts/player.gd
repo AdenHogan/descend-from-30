@@ -203,7 +203,7 @@ var _hide_was_crouching := false    # the stance before a STANDING hiding place 
 var _back_return_y := 0.0           # the walking line to step back down to
 var _back_base_scale := Vector2.ONE
 var _back_stepping := false         # mid step-up / step-down tween
-var _overlay: Node = null            # Joe's hand-drawn overlay (scripts/hand_drawn_overlay.gd), found on first use; stays null for every other character
+var _overlay: Node = null            # the character's hand-drawn overlay (scripts/hand_drawn_overlay.gd; all four have one since round 61), found on first use; stays null when their drawings are switched off
 var _crouch_down_t := 0.0            # seconds of the crouching-down drawing still to show (Joe's overlay), counted from the moment the stance begins
 var _was_crouching := false
 var _search_node: Node2D = null     # the node whose loot panel is open (loot_ui.open tells us): Joe stands turned toward it for the search (owner 2026-12-08)
@@ -654,8 +654,8 @@ func face_search_node(node: Node) -> void:
 	_search_node = node as Node2D
 
 
-## Ask Joe's hand-drawn overlay (scripts/hand_drawn_overlay.gd) to draw the clip `name` instead of the template's animation for `ttl` seconds, again with every call ("" = no pose, at once); `scrub` >= 0 shows
-## it at exactly that fraction of its length. A no-op for every other character: they have no overlay, and their sprite plays on as it always did.
+## Ask the hand-drawn overlay (scripts/hand_drawn_overlay.gd) to draw the clip `name` instead of the template's animation for `ttl` seconds, again with every call ("" = no pose, at once); `scrub` >= 0 shows
+## it at exactly that fraction of its length. A no-op when there is no overlay (the character's drawings are switched off): the template sprite plays on as it always did.
 func _set_pose(name: String, ttl: float = 0.2, scrub: float = -1.0) -> void:
 	if _overlay == null or not is_instance_valid(_overlay):
 		_overlay = get_node_or_null("HandDrawnOverlay")

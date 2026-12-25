@@ -11,7 +11,7 @@ generations left**; **then (round 53h) Joe's other animations were made the same
 
 SPEC = read from Pixel Lab's own public files on 2026-12-07 (`https://api.pixellab.ai/v2/openapi.json`, 149 paths, version "dev"; `/v2/llms.txt`);
 MEASURED = seen in a real call that day; WEB = their web pages through a fetch agent, not re-checked. Plan names and prices are NOT known (their pricing
-page returned 404): the owner is on the FREE trial (40 generations, $0 credit) and will subscribe if the results are good.
+page returned 404; "The order for all four" below has what other sites say): the owner is on the FREE trial (40 generations, $0 credit) and will subscribe if the results are good.
 
 ## Connection (set up)
 
@@ -192,6 +192,27 @@ the clips that came back nearly still were trimmed to the frames that move (`sou
 
 **Not run (kept for later, 0.75 generations left after round 53s spent 1 on the vault's backside landing, round 53r 1 on its squat landing, round 53q 2 on the vault and round 53o 2 on the stairs walks; 0.75 pays for NO clip (1.0 each), so a retry of either vault take - `vault_over` came back face up rather than dropping - waits for the owner's subscription too; the descent's landing TURN - side view, then the front three-quarter, then the S flight, the climb's inverse - needed none: it is built from the strips already here):** the hiding sprites (low priority, the owner), `full sprinting`, and every other character - Alex, Vivianne and Amina each need their own stored
 character (0.25 generations when all eight stills are supplied, as for Joe) and their own clips (about 1 generation a clip): a subscription is the right way to do those, and the recipes in `joe_anims.py` are the starting point. **Steam's AI-content disclosure** still applies to everything generated and is the owner's decision before it ships.
+
+## The order for all four (round 61: READY, nothing sent, nothing spent)
+
+Owner, 2026-12-25: "we'll have to go through pixel lab to get clear and clean animation sprites". Everything that pass needs is prepared, so it can start the day there is credit:
+
+- **The three designs as eight stills each**: `docs/art_reference/cast_pixellab/<who>/char/input_<direction>.png` (the four turning on the spot: `cast_pixellab/turn.png`). They are the figures in the game (`tools/art/cast.py`) drawn on Joe's own approved turn, on his canvas,
+  feet on the same row. With all eight supplied the service draws nothing and stores them as they are (0.25 of a generation each, as measured on Joe), so every take after that moves THEM.
+- **`tools/pixellab/cast_order.py`** holds the whole order and sends nothing without `--go`: `plan` prints it, `store <who>` is step 1, `run <who> <take ...>` step 2 (one job at a time; a take whose answer is saved is never paid for twice; it uses the machinery that made Joe's).
+  `--check` is in the gate: it fails when a still is not what the drawings make any more, or when a take names a thing or a place (what is named gets drawn).
+
+| | Takes | |
+|---|---|---|
+| Vivianne, Amina, Alex | 22 each | what Joe already has, in his own words and views (Vivianne's add her hair swinging) |
+| all four | 20 each | what nobody has: a weapon held (standing, walking, running), the heavy swing, the cut, the stab, the gun levelled / walking / running / fired, the torch (three), the throw, the shove, the lash, the roll, listening, knocking, the rope |
+| all four | 3 each | three ways of hiding (low priority, the owner) |
+
+**About 159 generations for one of everything, about 240 with retakes** (Joe needed about one in two again). A weapon is never drawn by the service: the take is a closed fist, and the game lays its own drawing in it, as it does for the neighbours (`assets/neighbours/held.png`).
+What a plan costs could not be read off Pixel Lab's own pages; other sites say about $12 a month for 2,000 generations on the cheapest one (December 2026, unconfirmed: the owner should look at the price page before paying).
+
+**After the takes come back** the road is Joe's: `anim_assemble.py` (the agreed head pinned, the on-model gate), then into `assets/players/<who>_v2/` over the hand-made strips of the same names. The game needs no change for the strips that exist; each new pose needs the template's animation name (or a pose the
+player script asks for) and the fist's place in each frame.
 
 ## Next (mine, in the owner's order)
 

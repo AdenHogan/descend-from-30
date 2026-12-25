@@ -58,6 +58,7 @@ extends Node
 #   search:<apt>:<anchor>  mark a node searched → its drawer / door opens (open_furniture.gd)
 #   breach:<apt>     make that flat's door BREACHED (before its room loads)
 #   anchor:<apt>:<anchor>:<item>  put an item in a node BEFORE its room loads (so the node is live and drawn)
+#   cast:<joe|vivianne|alex|amina>  draw the player as that character, whoever's run it is (the look only);  lineup[:<animation>[:<gap>]]  the four of them side by side from the player to the right, playing that strip
 #   people[:<x0>:<x1>[:<size>[:<neighbours|players|dead>]]]  spawn the look-test neighbours (assets/people) walking about on the player's feet line
 #   anchors          print the scavenge nodes of the current scene (name + screen position)
 #   npc:<role>:<weapon|->:<look>:<dx>[:<pose>]  a real survivor (scripts/survivor.gd: defender / hider / waiter / host / patient) <dx> px from the player (@<x> = at that world x); with a pose name it only stands in that pose
@@ -745,6 +746,39 @@ func _do(step: String) -> void:
 			# handjoe:<on|off> — switch PlayerRig.hand_drawn_joe (the hand-drawn Joe, on by default) BEFORE the scene that spawns the player, to compare it with the procedural Joe in the same sequence
 			PlayerRig.hand_drawn_joe = not (p.size() > 1 and p[1] == "off")
 			await _frames(1)
+		"cast":
+			# cast:<joe|vivianne|alex|amina> — draw the player on screen as that character, whoever this run belongs to (the look only: name, traits and story stay the run's)
+			var pl_ca = _player()
+			var ch := ""
+			for id in PlayerRig.KEYS:
+				if p.size() > 1 and PlayerRig.KEYS[id] == p[1]:
+					ch = id
+			if pl_ca == null or ch == "":
+				push_warning("cast: no player, or nobody called that (joe / vivianne / alex / amina)")
+			else:
+				PlayerRig.apply(pl_ca, pl_ca.animated_sprite, ch)
+			await _frames(1)
+		"lineup":
+			# lineup[:<animation>[:<gap>]] — the four of them side by side on the player's line, from the player to the right (Joe, Vivianne, Amina, Alex), each playing that strip of theirs (default idle) in the scene's own
+			# light; the player's own figure is hidden
+			var pl_li = _player()
+			if pl_li != null:
+				var gap: float = float(p[2]) if p.size() > 2 else 56.0
+				var li_anim: String = p[1] if p.size() > 1 else "idle"
+				var foot: float = pl_li.feet_position().y
+				for k in range(4):
+					var who_li := Node2D.new()                  # (somebody whose origin is their feet, so that the shadow under them is the game's own)
+					who_li.z_index = 1
+					pl_li.get_parent().add_child(who_li)
+					who_li.global_position = Vector2(pl_li.global_position.x + gap * float(k), foot - preload("res://scripts/enemy_feet.gd").PLAYER_DRAWN_ABOVE_COLLISION)
+					var li := AnimatedSprite2D.new()
+					li.sprite_frames = HandDrawnOverlay.frames_for(["joe", "vivianne", "amina", "alex"][k], PlayerRig.joe_walk, PlayerRig.joe_run, true)
+					li.position = Vector2(0.0, -54.0)
+					who_li.add_child(li)
+					li.play(li_anim)
+					GroundShadow.attach_at_origin(who_li, li, NeighbourRig.SHADOW)
+				pl_li.visible = false
+			await _frames(2)
 		"hideplayer":
 			# hideplayer — the player's sprite is not drawn (to lay a mock-up of another figure over the real scene)
 			var pl_h = _player()

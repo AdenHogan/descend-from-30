@@ -1,8 +1,10 @@
 extends Node
-# A DEAD JOE'S BODY IS HIS DEATH CLIP'S LAST FRAME (round 53i; the owner's list of 2026-12-07 had "dead on floor", and the death clip ends on exactly that picture). The recoverable body of a previous
-# character (scripts/player_corpse.gd) used to be a rectangle and a circle for everyone. Now: Joe's is the last cell of assets/players/joe_v2/clip_death.png, standing ON the floor line (the cell's lowest row is
-# its last, so the body lies on y = 0), mirrored when he fell facing left (the corpse record keeps which way: `left`); anyone else's is still the placeholder; `PlayerRig.joe_clips = false` brings the placeholder
-# back for Joe too. Run: godot --headless res://tests/corpse_art_test.tscn
+# A DEAD CHARACTER'S BODY IS THEIR DEATH CLIP'S LAST FRAME (round 53i for Joe; the owner's list of 2026-12-07 had "dead on floor", and the death clip ends on exactly that picture; all four since round 61). The recoverable
+# body of a previous character (scripts/player_corpse.gd) used to be a rectangle and a circle for everyone. Now each is the last cell of assets/players/<name>_v2/clip_death.png, lying ON the floor line (the cell's lowest
+# row is its last, so the body lies on y = 0), mirrored when they fell facing left (the corpse record keeps which way: `left`); `PlayerRig.joe_clips = false`, or their drawings switched off, brings the placeholder back.
+# Run: godot --headless res://tests/corpse_art_test.tscn
+
+const CAST := {"blond_man": "joe", "blond_woman": "vivianne", "bald_man": "alex", "dark_woman": "amina"}
 
 var failures: int = 0
 
@@ -30,31 +32,33 @@ func _test_picture() -> void:
 	var meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/players/joe_v2/clips.json"))
 	var n: int = int(meta["clips"]["death"]["frames"])
 	var c := PlayerCorpse.new()
-	c.character = "blond_man"
-	var tex := c.body_texture()
-	check(tex is AtlasTexture and String((tex as AtlasTexture).atlas.resource_path).ends_with("joe_v2/clip_death.png"), "Joe's body is cut from his death strip")
-	check(tex is AtlasTexture and (tex as AtlasTexture).region == Rect2((n - 1) * 108, 0, 108, 108), "...the LAST of its %d cells (the body lying flat on its face), 108 px square" % n)
-	for other in ["blond_woman", "bald_man", "dark_woman", ""]:
-		c.character = other
-		check(c.body_texture() == null, "nobody else has art yet: '%s' keeps the placeholder" % other)
-	c.character = "blond_man"
+	var seen: Array = []
+	for who in CAST:
+		c.character = who
+		var tex := c.body_texture()
+		check(tex is AtlasTexture and String((tex as AtlasTexture).atlas.resource_path).ends_with("%s_v2/clip_death.png" % CAST[who]), "%s's body is cut from their own death strip" % CAST[who])
+		check(tex is AtlasTexture and (tex as AtlasTexture).region == Rect2((n - 1) * 108, 0, 108, 108), "...the LAST of its %d cells (the body lying flat on its face), 108 px square" % n)
+		if not (tex is AtlasTexture):
+			continue                                                 # (no picture to measure: the checks above have already failed)
+		# where it lies: the cell's lowest opaque row is its last, and the rect puts that row's bottom edge ON the floor line (y = 0)
+		var img: Image = (tex as AtlasTexture).atlas.get_image().get_region(Rect2i((n - 1) * 108, 0, 108, 108))
+		var box := img.get_used_rect()
+		check(box.end.y == 108 and box.position.y > 40 and box.size.x > box.size.y, "...its lowest row is the cell's last (%d) and it lies low - its top is row %d of 108, not standing" % [box.end.y - 1, box.position.y])
+		check(not seen.has(img.get_data()), "...and it is nobody else's")
+		seen.append(img.get_data())
+	c.character = ""
+	check(c.body_texture() == null, "somebody the game does not know keeps the placeholder")
 	PlayerRig.joe_clips = false
-	check(c.body_texture() == null, "with Joe's clips switched off (PlayerRig.joe_clips) even his body is the placeholder again")
+	c.character = "blond_man"
+	var none := c.body_texture() == null
+	c.character = "bald_man"
+	check(none and c.body_texture() == null, "with the clips switched off (PlayerRig.joe_clips) every body is the placeholder again")
 	PlayerRig.joe_clips = true
-	if not (tex is AtlasTexture):
-		c.free()
-		return                                                       # (no picture to measure: the checks above have already failed)
-	# where it stands: the cell's lowest opaque row is its last, and the rect puts that row's bottom edge ON the floor line (y = 0)
-	var img: Image = (tex as AtlasTexture).atlas.get_image().get_region(Rect2i((n - 1) * 108, 0, 108, 108))
-	var low := -1
-	var high := -1
-	for y in range(108):
-		for x in range(108):
-			if img.get_pixel(x, y).a >= 0.5:
-				if high < 0:
-					high = y
-				low = y
-	check(low == 107 and high > 40, "the body's lowest row is the cell's last (%d) and it lies low - its top is row %d of 108, not standing" % [low, high])
+	PlayerRig.hand_drawn_cast = false
+	none = c.body_texture() == null
+	c.character = "blond_man"
+	check(none and c.body_texture() != null, "with the other three's drawings switched off (PlayerRig.hand_drawn_cast) Alex's is the placeholder and Joe's is still his")
+	PlayerRig.hand_drawn_cast = true
 	var r := c.body_rect()
 	check(is_equal_approx(r.position.x, -54.0) and is_equal_approx(r.size.x, 108.0) and is_equal_approx(r.end.y, 0.0) and is_equal_approx(r.size.y, 108.0), "facing right: the cell's bottom edge on the floor line, the hips on x 0 (%s)" % str(r))
 	c.face_left = true
@@ -80,7 +84,7 @@ func _test_record_and_spawn() -> void:
 	var body = get_tree().get_first_node_in_group("player_corpse")
 	check(body != null and body.face_left == true, "the body that is placed lies the way the record says (left)")
 	check(body != null and String(body.character) == WorldState.run_character(1), "...and knows whose it is: %s, the run's character" % WorldState.run_character(1))
-	check(body != null and (PlayerRig.key_for(body.character) == "joe") == (body._body_tex != null), "...so it carries Joe's picture exactly when it is Joe's")
+	check(body != null and body._body_tex is AtlasTexture and String((body._body_tex as AtlasTexture).atlas.resource_path).contains("/%s_v2/" % PlayerRig.key_for(body.character)), "...so it carries their own picture")
 	body.free()
 	WorldState.player_corpses["1"].erase("left")
 	WorldState.spawn_player_corpse_into(holder, 15, scene)
@@ -93,12 +97,12 @@ func _test_record_and_spawn() -> void:
 
 
 func _test_drawn() -> void:
-	print("[the body draws without a fault, Joe's and the placeholder]")
+	print("[the body draws without a fault, a picture and the placeholder]")
 	WorldState.player_corpses["1"] = {"floor": 15, "scene": "", "apartment_id": "", "x": 400.0, "y": 419.0, "feet": true, "notes": 0, "scrap": 0, "items": [], "left": false}
 	var holder := Node2D.new()
 	add_child(holder)
 	var cell := float(HandDrawnOverlay.CELL)
-	for ch in ["blond_man", "bald_man"]:
+	for ch in ["blond_man", "dark_woman", ""]:
 		for fell_left in [false, true]:
 			var way := "facing left" if fell_left else "facing right"
 			var c := PlayerCorpse.new()
@@ -108,15 +112,15 @@ func _test_drawn() -> void:
 			holder.add_child(c)
 			await get_tree().process_frame
 			await get_tree().process_frame
-			check(is_instance_valid(c) and c.is_inside_tree(), "%s's body (%s) stays in the tree through two frames of drawing" % [ch, way])
-			check(is_instance_valid(c) and (c._body_tex != null) == (ch == "blond_man"), "...with %s" % ("Joe's picture" if ch == "blond_man" else "the placeholder"))
-			if is_instance_valid(c) and ch == "blond_man":
+			check(is_instance_valid(c) and c.is_inside_tree(), "%s's body (%s) stays in the tree through two frames of drawing" % [CAST.get(ch, "a stranger"), way])
+			check(is_instance_valid(c) and (c._body_tex != null) == (ch != ""), "...with %s" % ("their picture" if ch != "" else "the placeholder"))
+			if is_instance_valid(c) and ch != "":
 				# the SAME box for a fall either way (a whole cell, the hips on x 0, its bottom edge on the floor line), mirrored about x = 0 exactly when he fell facing left
 				check(c.drawn_rect == Rect2(-cell * 0.5, -cell, cell, cell) and c.drawn_rect == c.body_rect(),
 					"...and that picture really is what was drawn: a whole cell, the hips on x 0, its bottom edge on the floor line, the same box %s (drawn %s)" % [way, str(c.drawn_rect)])
 				check(c.drawn_mirrored == fell_left, "...mirrored about the hips exactly when he fell facing left (%s: mirrored %s)" % [way, str(c.drawn_mirrored)])
 			elif is_instance_valid(c):
-				check(c.drawn_rect.size == Vector2.ZERO and not c.drawn_mirrored, "...and nothing of Joe's was drawn for them, mirrored or not (drawn %s, mirrored %s)" % [str(c.drawn_rect), str(c.drawn_mirrored)])
+				check(c.drawn_rect.size == Vector2.ZERO and not c.drawn_mirrored, "...and no picture was drawn for them, mirrored or not (drawn %s, mirrored %s)" % [str(c.drawn_rect), str(c.drawn_mirrored)])
 			if is_instance_valid(c):
 				c.free()
 	holder.free()

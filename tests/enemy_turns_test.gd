@@ -401,10 +401,11 @@ func _test_dive() -> void:
 	print("[two Seams dive in turn]")
 	await _open(24)
 	var zs := [_put("flyer", 150.0), _put("flyer", 185.0)]
+	var from := {zs[0]: 150.0, zs[1]: 185.0}
 	var together := 0
 	var dives := 0
-	var was := ""
-	var spun := {}
+	var was := {}
+	var over: Array = []                             # when each lunge was over
 	var ended: Array = []                            # `blow_ago` on the frame a lunge is over
 	var t := 0.0
 	while t < 16.0:
@@ -412,17 +413,21 @@ func _test_dive() -> void:
 		t += FRAME
 		var now := 0
 		for z in zs:
-			now += 1 if z.dive != "" else 0
-			if spun.get(z, "") == "spin" and z.dive == "":
+			now += 1 if z.dive == "spin" else 0
+			dives += 1 if z.dive == "scream" and was.get(z, "") == "" else 0
+			if was.get(z, "") == "spin" and z.dive == "":
 				ended.append(z.blow_ago)
-			spun[z] = z.dive
+				over.append(t)
+			was[z] = z.dive
+			if z.dive == "":
+				z.global_position.x = _p.global_position.x + float(from[z])      # (held out where a dive begins: let come they bite at arm's length instead, two dives in 16 s, and in one pair of fifteen only one)
 		together = maxi(together, now)
-		var first := str(zs[0].dive) + "/" + str(zs[1].dive)
-		if first != was and "scream" in first and not ("scream" in was):
-			dives += 1
-		was = first
-	check(together == 1 and dives >= 2, "never two in a dive at once (%d), and they do dive (%d in 16 s)" % [together, dives])
-	check(ended.size() >= 2 and float(ended.max()) < 0.05, "a lunge is a blow like any other: the rest is counted from its end (%s)" % str(ended))
+	var least := INF
+	for i in range(1, over.size()):
+		least = minf(least, over[i] - over[i - 1])
+	check(together == 1 and dives >= 6, "never two in a lunge at once (%d), and they do dive (%d in 16 s)" % [together, dives])
+	check(over.size() >= 6 and least >= 0.94, "...and one is over a beat after the other (least %.2f s apart, %d lunges): the second may be drawing breath as the first arrives, it never arrives with it" % [least, over.size()])
+	check(ended.size() >= 6 and float(ended.max()) < 0.05, "a lunge is a blow like any other: the rest is counted from its end (%s)" % str(ended))
 	await _shut()
 	# what it says of itself, shrieking (0.4 s of it left) and lunging, 34 px short of its reach: 340 px a second, so a tenth of a second (and the two frames of DIVE_JOINS)
 	await _open(24)

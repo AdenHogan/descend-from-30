@@ -13,7 +13,7 @@ const GLOW_RANGE := 90.0
 const FL := preload("res://scripts/floor_lighting.gd")
 
 var corpse_key: String = ""
-var character: String = ""             # the fallen one's character id (WorldState.run_character of their run, set where the body is placed): Joe's body is his death clip's last frame; anyone else's is still the placeholder below
+var character: String = ""             # the fallen one's character id (WorldState.run_character of their run, set where the body is placed): the body is the last frame of their own death clip
 var face_left: bool = false             # which way they faced when they fell (the clip lies head to the right; the picture is mirrored for a fall facing left)
 var _body_tex: Texture2D = null
 var drawn_rect := Rect2()               # where the last draw put Joe's picture (empty while the placeholder is what is drawn) ...
@@ -185,12 +185,13 @@ func _exit_tree() -> void:
 		HUD.hide_world_prompt(self)
 
 
-## The picture of this body when there is one: JOE's, his death clip's last frame (owner 2026-12-07: "dead on floor" - the clip ends on exactly that picture); null for anyone else (they have no art yet: the placeholder is drawn)
-## and when the clips are switched off (`PlayerRig.joe_clips`).
+## The picture of this body when there is one: the last frame of their own death clip (owner 2026-12-07: "dead on floor" - the clip ends on exactly that picture; Joe's alone until round 61, all four's now); null for nobody the
+## game knows, and when their drawings or the clips are switched off (`PlayerRig.drawn`, `PlayerRig.joe_clips`): the placeholder is drawn.
 func body_texture() -> Texture2D:
-	if not PlayerRig.joe_clips or PlayerRig.key_for(character) != "joe":
+	var key := PlayerRig.key_for(character)
+	if not PlayerRig.joe_clips or not PlayerRig.drawn(key):
 		return null
-	return HandDrawnOverlay.clip_frame("death")
+	return HandDrawnOverlay.clip_frame("death", -1, key)
 
 
 ## Where that picture is drawn, in this node's own space: the cell's bottom edge ON the floor line (the lowest row of the body is the cell's last row, so it lies on the floor - never floating, never sunk), the hips on x 0.

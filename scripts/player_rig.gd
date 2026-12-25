@@ -15,13 +15,16 @@ const KEYS := {"blond_man": "joe", "blond_woman": "vivianne", "bald_man": "alex"
 ## every character is back on the project's ORIGINAL temporary sprite (the 2D-Pixel-Art-Character-Template's 48 x 48 cells in scenes/player.tscn). The procedural rigs below (assets/players/*) stay on disk and
 ## `use_character_art = true` brings them back; the tests that assert on them turn it on themselves.
 static var use_character_art: bool = false
-## JOE'S HAND-DRAWN ANIMATIONS, laid over the template one at a time (scripts/hand_drawn_overlay.gd; today: the idle). Off = the plain template.
+## JOE'S HAND-DRAWN ANIMATIONS, laid over the template one at a time (scripts/hand_drawn_overlay.gd). Off = the plain template.
 static var hand_drawn_joe: bool = true
+## VIVIANNE, AMINA AND ALEX, drawn on Joe's own frames (round 61, tools/art/cast.py; owner 2026-12-25: "Maybe we can get you to try Amina Vivianne and Alex. See if you can make their assets" - a first pass, until Pixel Lab
+## does the real one): the same strips as his, theirs. Off (THE WAY BACK is this one line) = the three are on the temporary sprite again.
+static var hand_drawn_cast: bool = true
 ## WHICH OF JOE'S PIXEL LAB STRIPS the overlay plays in place of the template's plain walk and run (assets/players/joe_v2/walk.json, built by tools/pixellab/walk_assemble.py). Owner 2026-12-07: "a complete walking
 ## animation using SE rotation, and a run animation, again with SE ... Then we wire those into the game. If I can walk around and test this, it would be huge": ON by default, the 3/4 view the game plays
 ## standing (flipped for left). `joe_walk`: "se2" = the stored-character walk (default), "se" / "e" = the two quick-look walks (3/4 and side profile), "" = the template's own. `joe_run`: "se" = the run (default),
 ## "" = the template's own. THE WAY BACK is one line each (`joe_walk = ""`, `joe_run = ""`). A weapon, a gun or a torch in hand, crouch-walk and the stairs keep the template's poses.
-## HandDrawnOverlay.set_gait / set_walk switch a live player.
+## HandDrawnOverlay.set_gait / set_walk switch a live player. The three `joe_*` switches choose for all four: each plays their own strip of that name (the quick-look "se" walk is his alone; anyone else keeps the template's).
 static var joe_walk: String = "se2"
 static var joe_run: String = "se"
 ## JOE'S OTHER MOVES (assets/players/joe_v2/clips.json, built by tools/pixellab/anim_assemble.py from Pixel Lab's PixMiniMax clips of the stored character; owner 2026-12-07: moving up, searching, hurt, dying,
@@ -31,13 +34,22 @@ static func key_for(character: String) -> String:
 	return String(KEYS.get(character, ""))
 
 
+## Whether this character ("joe" / "vivianne" / "alex" / "amina", see `key_for`) is drawn by the hand-drawn overlay: standing, moving and lying dead alike.
+static func drawn(key: String) -> bool:
+	if use_character_art or not (key in KEYS.values()):
+		return false
+	return hand_drawn_joe if key == "joe" else hand_drawn_cast
+
+
 ## Swap `spr` (the player's AnimatedSprite2D) for `character`'s art. Returns true if it did.
 static func apply(player: Node, spr: AnimatedSprite2D, character: String) -> bool:
 	var key := key_for(character)
-	if hand_drawn_joe and not use_character_art and key == "joe":
-		HandDrawnOverlay.attach(player, spr, HandDrawnOverlay.joe_frames(joe_walk, joe_run, joe_clips))      # Joe's hand-drawn idle, his Pixel Lab walk and run (unless switched off) over the template
+	if drawn(key):
+		HandDrawnOverlay.attach(player, spr, HandDrawnOverlay.frames_for(key, joe_walk, joe_run, joe_clips), key)      # their own idle, walk, run and clips (unless switched off) over the template
+	else:
+		HandDrawnOverlay.detach(player)
 	if not use_character_art:
-		return false                                                              # every character keeps the original temporary sprite
+		return false                                                              # every character keeps the original temporary sprite under it
 	if key == "" or spr == null or not ResourceLoader.exists(DIR + key + "_frames.tres") or not FileAccess.file_exists(DIR + "players.json"):
 		return false
 	var meta = JSON.parse_string(FileAccess.get_file_as_string(DIR + "players.json"))
@@ -116,7 +128,7 @@ static func up_pose(d: Vector2) -> String:
 	return ""
 
 
-## The hand-drawn overlay beside `node` (the player, or the player's own sprite), or null: Joe's drawn figure, which hides the template sprite while it plays (hand_drawn_overlay.gd). ONE lookup for every caller.
+## The hand-drawn overlay beside `node` (the player, or the player's own sprite), or null: the drawn figure, which hides the template sprite while it plays (hand_drawn_overlay.gd). ONE lookup for every caller.
 static func overlay_of(node: Node) -> Node:
 	if node == null or not is_instance_valid(node):
 		return null
@@ -138,7 +150,7 @@ static func set_pose(node: Node, name: String, ttl: float = 0.5, scrub: float = 
 
 ## Make the hand-drawn overlay beside `node` take on the player's own sprite's material AT ONCE. Whatever CUTS the body (the stair pan's and the balcony pan's slice: a world-space shader that discards every pixel below / above
 ## a line) sets `material` on the player's own sprite, which is invisible while the overlay draws Joe: call this right after setting or clearing it, so the drawn figure is cut on the very frame the cut is armed (the overlay also
-## mirrors it every frame). False when there is no overlay (another character, or the hand-drawn Joe is off: the player's own sprite is what is drawn and it carries the material itself).
+## mirrors it every frame). False when there is no overlay (the character's drawings are switched off: the player's own sprite is what is drawn and it carries the material itself).
 static func sync_material(node: Node) -> bool:
 	var o = overlay_of(node)
 	if o == null:

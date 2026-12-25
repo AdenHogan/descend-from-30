@@ -1,7 +1,8 @@
 extends Node
 # THE HAND-DRAWN JOE OVER THE TEMPLATE (owner 2026-12-03): every character is on the original template sprite; Joe's hand-drawn SHEET (assets/players/joe_v2/idle.png, 8 frames) plays as an overlay while
 # the player is idling, and the template sprite hides for exactly that. Since round 53g the overlay also plays Joe's Pixel Lab WALK (the stored-character SE walk, "se2") and RUN ("se") by default
-# (owner 2026-12-07: "If I can walk around and test this, it would be huge"). Run: godot --headless res://tests/hand_drawn_joe_test.tscn
+# (owner 2026-12-07: "If I can walk around and test this, it would be huge"). Since round 61 the OTHER THREE have theirs, drawn on his frames (tools/art/cast.py): `_test_cast`.
+# Run: godot --headless res://tests/hand_drawn_joe_test.tscn
 
 var failures: int = 0
 var _clips_n: int = 0                      # how many clips assets/players/joe_v2/clips.json has (the overlay carries them all beside the idle, the walk and the run)
@@ -71,20 +72,14 @@ func _ready() -> void:
 		spr.modulate = Color(1, 1, 1, 1)
 		await _test_pixellab_gaits(player, spr, ov)
 		await _test_clips(player, spr, ov)
-	# the others have no overlay
-	for c in ["blond_woman", "bald_man", "dark_woman"]:
-		var pl := _make_player()
-		var s3: AnimatedSprite2D = pl.get_node("AnimatedSprite2D")
-		PlayerRig.apply(pl, s3, c)
-		check(pl.get_node_or_null("HandDrawnOverlay") == null and s3.sprite_frames == tmpl_frames, "%s stays on the plain template" % c)
-		pl._set_pose("walk_up")
-		check(pl.get_node_or_null("HandDrawnOverlay") == null and not PlayerRig.set_pose(s3, "walk_up") and pl._overlay_seconds("crouch_down") == 0.0, "%s: asking for one of Joe's poses does nothing (no overlay, no crash, no clip)" % c)
-		pl.free()
+	await _test_cast(ov.sprite_frames if ov != null else null, tmpl_frames)
 	# off switch
 	PlayerRig.hand_drawn_joe = false
 	var p4 := _make_player()
 	PlayerRig.apply(p4, p4.get_node("AnimatedSprite2D"), "blond_man")
 	check(p4.get_node_or_null("HandDrawnOverlay") == null, "hand_drawn_joe off: no overlay")
+	PlayerRig.apply(p4, p4.get_node("AnimatedSprite2D"), "bald_man")
+	check(p4.get_node_or_null("HandDrawnOverlay") != null, "...and only his: Alex still has his own")
 	PlayerRig.hand_drawn_joe = true
 	p4.free()
 	player.free()
@@ -644,6 +639,126 @@ func _probe(po: HandDrawnOverlay, at: float, out: Dictionary, key: String) -> vo
 		if is_instance_valid(po):
 			po._process(0.0)
 			out[key] = [String(po.pose), String(po.animation), po.visible])
+
+
+## THE OTHER THREE (round 61; owner 2026-12-25: "Maybe we can get you to try Amina Vivianne and Alex. See if you can make their assets"): Vivianne, Amina and Alex have every strip Joe has, cut from their own folders, with
+## his frame counts, paces and drives; each frame is drawn (never empty, never cut by its cell, on the floor row where his is) and is nobody else's; they stand to one another as they should (Alex the tallest, Amina the
+## shortest); the poses the player script asks for work on them; one switch puts them back on the temporary sprite and takes the overlay off a live player.
+func _test_cast(his: SpriteFrames, tmpl_frames: SpriteFrames) -> void:
+	print("[the other three have every strip he has, and they are their own]")
+	check(PlayerRig.hand_drawn_cast, "PlayerRig.hand_drawn_cast is on: they are in the game")
+	if his == null:
+		check(false, "(Joe has no strips to hold theirs against)")
+		return
+	var names := Array(his.get_animation_names())
+	names.sort()
+	var tall := {"joe": _drawn_rows(his, "idle", 0)}
+	var stills := {"joe": _cell(his, "idle", 0)}
+	for c in {"blond_woman": "vivianne", "bald_man": "alex", "dark_woman": "amina"}:
+		var key: String = PlayerRig.key_for(c)
+		var pl := _make_player()
+		var s3: AnimatedSprite2D = pl.get_node("AnimatedSprite2D")
+		check(not PlayerRig.apply(pl, s3, c) and s3.sprite_frames == tmpl_frames, "%s: the template sprite under them is left alone" % key)
+		var o: HandDrawnOverlay = pl.get_node_or_null("HandDrawnOverlay")
+		check(o != null and o.who == key, "%s: has the overlay, and it knows whose it is" % key)
+		if o == null:
+			pl.free()
+			continue
+		var sf := o.sprite_frames
+		var mine := Array(sf.get_animation_names())
+		mine.sort()
+		check(mine == names, "%s: the same %d animations as Joe" % [key, names.size()])
+		var foreign := 0
+		var differs := 0
+		var bad: Array = []
+		var same_as_his := 0
+		var frames := 0
+		for a in names:
+			if not sf.has_animation(a):
+				continue
+			if sf.get_frame_count(a) != his.get_frame_count(a) or not is_equal_approx(sf.get_animation_speed(a), his.get_animation_speed(a)) or sf.get_animation_loop(a) != his.get_animation_loop(a):
+				differs += 1
+				continue
+			for i in range(sf.get_frame_count(a)):
+				frames += 1
+				var tex = sf.get_frame_texture(a, i)
+				if not (tex is AtlasTexture) or not String((tex as AtlasTexture).atlas.resource_path).contains("/%s_v2/" % key):
+					foreign += 1
+					continue
+				if not is_equal_approx(sf.get_frame_duration(a, i), his.get_frame_duration(a, i)):
+					differs += 1
+				var mine_px := _cell(sf, a, i)
+				var his_px := _cell(his, a, i)
+				var box := mine_px.get_used_rect()
+				var his_box := his_px.get_used_rect()
+				if box.size.x < 12 or box.size.y < 12 or box.position.x <= 0 or box.end.x >= 108 or box.position.y <= 0 or (his_box.end.y == 108 and box.end.y != 108):
+					bad.append("%s %d %s" % [a, i, str(box)])
+				if mine_px.get_data() == his_px.get_data():
+					same_as_his += 1
+		check(foreign == 0 and frames > 190, "%s: every one of %d frames is cut from assets/players/%s_v2" % [key, frames, key])
+		check(differs == 0, "%s: with his frame counts, paces, loops and frame times" % key)
+		check(bad.is_empty(), "%s: no frame is empty or cut by its cell, and each stands on the floor row where his does %s" % [key, str(bad)])
+		check(same_as_his == 0, "%s: no frame is simply his (%d)" % [key, same_as_his])
+		for m in ["design_speed", "drive", "loop_from"]:
+			check(str(sf.get_meta(m)) == str(his.get_meta(m)), "%s: the same `%s` table" % [key, m])
+		tall[key] = _drawn_rows(sf, "idle", 0)
+		stills[key] = _cell(sf, "idle", 0)
+		# they are drawn, and do what the player script asks
+		s3.play("idle")
+		o._process(0.0)
+		check(o.visible and o.animation == "idle" and is_equal_approx(s3.self_modulate.a, 0.0), "%s: idling, their own figure is what is seen" % key)
+		pl._set_pose("walk_up")
+		o._process(0.0)
+		check(o.animation == "walk_up" and PlayerRig.set_pose(s3, "crouch_down") and is_equal_approx(pl._overlay_seconds("crouch_down"), 9.0 / 16.0), "%s: a pose asked for is drawn, and its length is known" % key)
+		check(HandDrawnOverlay.set_gait(pl, "e", "") and String((o.sprite_frames.get_frame_texture("walk", 0) as AtlasTexture).atlas.resource_path).ends_with("%s_v2/walk_e.png" % key) and not o.sprite_frames.has_animation("run"), "%s: another walk asked for is their own strip of it" % key)
+		check(HandDrawnOverlay.set_gait(pl, "se", "se") and not o.sprite_frames.has_animation("walk") and o.sprite_frames.has_animation("run"), "%s: a strip only Joe has (the quick-look walk) adds nothing, and is no error" % key)
+		var last := HandDrawnOverlay.clip_frame("death", -1, key)
+		check(last != null and String(last.atlas.resource_path).ends_with("%s_v2/clip_death.png" % key) and last.region.position.x == 8 * 108, "%s: the last frame of their death is their body" % key)
+		# the way back, on a live player
+		PlayerRig.hand_drawn_cast = false
+		PlayerRig.apply(pl, s3, c)
+		check(pl.get_node_or_null("HandDrawnOverlay") == null and is_equal_approx(s3.self_modulate.a, 1.0), "%s: hand_drawn_cast off takes it off again: the temporary sprite is what is seen" % key)
+		pl._set_pose("walk_up")
+		check(not PlayerRig.set_pose(s3, "walk_up") and pl._overlay_seconds("crouch_down") == 0.0 and not PlayerRig.drawn(key) and PlayerRig.drawn("joe"), "%s: ...asking for a pose does nothing then (no overlay, no crash, no clip), and Joe keeps his" % key)
+		PlayerRig.hand_drawn_cast = true
+		PlayerRig.apply(pl, s3, "blond_man")
+		PlayerRig.apply(pl, s3, c)
+		await get_tree().process_frame
+		var again = pl.get_node_or_null("HandDrawnOverlay")
+		check(again != null and again.who == key and String((again.sprite_frames.get_frame_texture("idle", 0) as AtlasTexture).atlas.resource_path).contains("/%s_v2/" % key), "%s: a player who was Joe a moment ago is them now, not a mixture" % key)
+		pl.free()
+	print("  rows drawn standing: ", tall)
+	check(tall.get("amina", 0) < tall["joe"] and tall.get("alex", 0) > tall["joe"] and absi(tall.get("vivianne", 0) - tall["joe"]) <= 3, "Alex stands over Joe and Amina under him; Vivianne, with her hair, is about his height (%s)" % str(tall))
+	var ks := stills.keys()
+	for a in range(ks.size()):
+		for b in range(a + 1, ks.size()):
+			var alike := _alike(stills[ks[a]], stills[ks[b]])
+			check(alike < 0.35, "%s and %s are two people: %d %% of the pixels alike" % [ks[a], ks[b], int(alike * 100.0)])
+
+
+func _cell(sf: SpriteFrames, anim: String, i: int) -> Image:
+	var t: AtlasTexture = sf.get_frame_texture(anim, i)
+	return t.atlas.get_image().get_region(Rect2i(t.region))
+
+
+func _drawn_rows(sf: SpriteFrames, anim: String, i: int) -> int:
+	return _cell(sf, anim, i).get_used_rect().size.y
+
+
+## The share of two figures' pixels (either's) that are the same colour in both.
+func _alike(a: Image, b: Image) -> float:
+	var either := 0
+	var same := 0
+	for y in range(a.get_height()):
+		for x in range(a.get_width()):
+			var p := a.get_pixel(x, y)
+			var q := b.get_pixel(x, y)
+			if p.a < 0.5 and q.a < 0.5:
+				continue
+			either += 1
+			if p.a >= 0.5 and q.a >= 0.5 and absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) < 0.12:
+				same += 1
+	return float(same) / maxf(1.0, float(either))
 
 
 func _make_player() -> Node:

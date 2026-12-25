@@ -416,7 +416,8 @@ the quest stories themselves and their later stages). The quest **mechanics** be
     nothing measurable to any of them (18 corridors and 36 flats, against the tree of round 58). If doors ever feel slow (a phone), hold the corridor's scene in memory; the risk is a resource changed at run time staying changed.
 
 ### B. Art still placeholder or missing (see `ART_REQUIREMENTS.md`)
-Player rig and animations (scavenge, listen/cup-ear, door knock, **kneel/open pack**, balcony lash — all stand-ins);
+The player's poses with something in the hand, the shove, the roll, listening, knocking, the rope and hiding (the template mannequin, for all four; everything else is drawn: Joe by Pixel Lab, Vivianne, Amina and Alex by code on his frames since round 61, `docs/CHARACTERS.md`; the Pixel Lab order that replaces the stand-ins
+and fills the gaps is ready to send, `docs/PIXELLAB.md`);
 the creatures' final art (all seven kinds are distinct and drawn in-house since rounds 50s-51f, so this is now an artist's pass, not a missing piece); the **merchant**'s body (reuses the player's sheet; the residents and survivors are fifteen people of their own since round 60, `docs/NEIGHBOURS.md`); the **game logo** (an in-house one is BUILT — `assets/logo/`, `docs/logo/README.md` — wired into the title screen in rounds 48e / 48g (the left column over a live hallway inside the building) and, since round 48n, the opening's title (two layers); whether the project icon uses it was not checked; the studio credit lockup is not drawn); the three
 **escape stills** (`assets/escape/escape_<time>.png` — the slot exists, nothing in it); a cat; the maintenance **bench**
 art; the extra survivors the art brief anticipates (up to ~8, now 4); per-section **grotesque** environment + enemy art;

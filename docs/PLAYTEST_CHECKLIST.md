@@ -2,7 +2,7 @@
 
 Rewritten 2026-12-24 (round 60). The old list was about July's build and still called the creatures by names we no longer use; everything on it that still matters is here.
 
-The tests know whether a thing works. They do not know whether it is any good. **None of rounds 54 to 60 has been played by a person yet**, so this is about feel, looks and sound. A word against a number is enough ("3: too slow", "11: fine"); skip
+The tests know whether a thing works. They do not know whether it is any good. **None of rounds 54 to 61 has been played by a person yet**, so this is about feel, looks and sound. A word against a number is enough ("3: too slow", "11: fine"); skip
 whatever you like. An hour covers it, in the order below.
 
 **Handy:** F1 opens the dev tools (god mode, warp to a floor, set the run, put fire or a barricade on a floor, spawn an item). F6 on `tools/sound_reel.tscn` plays every new sound with its name; SPACE is the next one, R is again.
@@ -44,12 +44,19 @@ whatever you like. An hour covers it, in the order below.
 21. **Somebody in trouble.** You have 40 seconds to help the ones who stand and fight, 26 for the ones hiding or waiting at the lift. Too long, too short? Is what they give you worth the risk?
 22. **People behind locked doors:** scared, hostile, trading. Can you tell which before it matters?
 
-## 6. The building
+## 6. The other three
 
-23. **Pulling a barricade down.** It comes apart piece by piece. Does each piece feel as if it weighs something?
-24. **Flats that have been turned over.** Too messy, not messy enough?
-25. **The dead** lying in corridors and flats: bodies, not shapes?
-26. **Night** (F1, Set Run 3): the torch, the few black corners you can hide in, wardrobes and baths. Do you use them?
+*Vivianne, Amina and Alex have bodies of their own now. They are stand-ins until Pixel Lab does the clean version, so what matters is the person, not the joints. (Anything in the hand, a shove, a roll and hiding still show the grey figure, Joe's too.)*
+
+23. **Who they are.** Does each look like their portrait? Is the size right: Amina smaller, Alex bigger?
+24. **Vivianne's hair.** Right length now? Does it move like hair?
+
+## 7. The building
+
+25. **Pulling a barricade down.** It comes apart piece by piece. Does each piece feel as if it weighs something?
+26. **Flats that have been turned over.** Too messy, not messy enough?
+27. **The dead** lying in corridors and flats: bodies, not shapes?
+28. **Night** (F1, Set Run 3): the torch, the few black corners you can hide in, wardrobes and baths. Do you use them?
 
 ## If something breaks
 

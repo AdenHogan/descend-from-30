@@ -21,6 +21,23 @@ upgrades stack on top and nothing is ever written directly into a stat.
 
 The stamina column (round 54c, `docs/STAMINA.md`): the bar is 100 points and only rest and items refill it; the bottom 20 is the reserve; a shove is 16, a swing 7 / 10 / 13 by weapon, a run 3 a second and a combat-pace walk 1 a second. Every number above is one multiplier or addition in the stat fold; nothing is written into the character.
 
+## What they look like (round 61: hand-made stand-ins until the Pixel Lab pass)
+
+All four are drawn in Joe's style now, on Joe's own saved frames, so they walk, climb, search, get hurt and fall exactly as he does and stand beside him as one cast. Owner, 2026-12-25: "great first go through, refine if you can but yeah we'll have to
+go through pixel lab to get clear and clean animation sprites".
+
+| | From their portrait | Size beside Joe (80 rows standing in the 108 cell) |
+|---|---|---|
+| Vivianne | long loose fair hair in many fine strands to the middle of the chest, that swings with the step; a dark green belted coat to the calf over a roll-neck, brown boots | 82 (her hair) |
+| Amina | black hair in a low bun, small earrings, a navy sweatshirt with a fob watch, teal trousers, white trainers | 77: smaller and slighter |
+| Alex | bald, a brown work jacket over a patterned blue roll-neck, dark trousers, tan boots, a ring of keys at the belt | 83: taller and broader |
+
+- **Drawn by** `tools/art/cast.py` (`cast_parts.py` takes Joe's frames to pieces, `cast_heads.py` the heads view by view, `cast_hair.py` the hair that moves) into `assets/players/{vivianne,amina,alex}_v2/`: 25 strips each, 197 frames, the same names, sizes and timings as
+  `joe_v2` (`walk.json` and `clips.json` there serve all four). Never hand-edit the strips. `--check` (in the gate) refuses a frame in pieces, off the floor, cut by its cell or with one of Joe's colours left on it, and any two of the four who are more than 30 % alike.
+- **In the game:** `HandDrawnOverlay` and `PlayerRig.drawn(key)`; the body a later character finds is the last frame of their own death. **One switch back:** `PlayerRig.hand_drawn_cast = false` (Joe's own is `hand_drawn_joe`). Locked by `hand_drawn_joe_test`, `corpse_art_test`, `marker_place_test`.
+- **Still the grey mannequin, for all four:** anything in the hand (held, swung, aimed, thrown), the shove and the punch, the roll, listening at a door, knocking, the rope, the hiding places. No hand-made arms for those: they are in the Pixel Lab order (`docs/PIXELLAB.md` "The order for all four").
+- To look at them: `python3 tools/art/cast.py --sheet out.png`; in the real light the capture steps `cast:<name>` and `lineup[:<animation>[:<gap>]]` (`tools/scene_capture.gd`).
+
 **Stories (owner round 37):** each character also opens their run on their own cue and carries a personal quest — Joe is
 always the tutorial character; Alex hears a scream and finds Mr Hale on 29; Vivianne chases her black cat; Amina is hungry
 and locked out. See docs/CHARACTER_STORIES.md.

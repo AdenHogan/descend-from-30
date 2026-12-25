@@ -10,18 +10,21 @@ extends AnimatedSprite2D
 ## material the body went down a stairwell whole and in front of the art instead of being cut behind the floor's lip - round 53l). Adding the next hand-drawn animation = adding it to the SpriteFrames (`joe_frames`); nothing else changes.
 ## A POSE (`set_pose`) is how the player script asks for a drawing the template has NO animation of (moving up, the crouch-down, a crouched search, the dying walk, the pack's kneel): it names a clip of clips.json and it wins
 ## over whatever the template plays for as long as it is asked for (it lapses by itself a moment after the last ask, so a state that ends cannot leave Joe stuck in it).
+## WHOSE DRAWINGS (round 61): each of the four has a folder of the same strips under the same file names (`folder_of`): Joe's are Pixel Lab's (tools/pixellab/), the other three are drawn on his own frames by tools/art/cast.py,
+## so one walk.json and one clips.json, his, say how long every strip is, how fast it plays and what drives it. "Joe" in the notes below means whoever is being drawn.
 ## HOW A CLIP IS DRIVEN (clips.json `drive`): "own" = its own clock (a gait is played at |velocity| / the ground speed its feet are right for); "main" = scrubbed by how far the TEMPLATE's animation of that name has got
 ## (the hurt and the death keep the old sprite's timing, which the script's timers agree with); "scrub" = an exact fraction the player script gives (the pack's kneel, which runs forward as the bag opens and backward as they stand).
 
 const TEMPLATE_SCALE := 2.0                    # the main sprite's rest scale (scenes/player.tscn)
 const EnemyFeet := preload("res://scripts/enemy_feet.gd")
-const DIR := "res://assets/players/joe_v2/"
+const DIR := "res://assets/players/joe_v2/"      # his own strips, and the two tables of times all four read (walk.json, clips.json)
 const CELL := 108
 const GAIT_MIN := 0.3                          # the playback limits every gait has (scripts/player.gd _sync_gait_cadence)
 const GAIT_MAX := 1.8
 const POSE_STEP_MAX := 0.05                    # a frame counts for at most this much of a pose's life: a pose asked for on every frame must not lapse because ONE frame was long (a hitch, a first draw of a new strip, a slow capture) - the wall clock did
 
 var main: AnimatedSprite2D
+var who: String = "joe"                        # whose strips these are (PlayerRig.KEYS): `set_gait` cuts the same person's again
 var feet_y: float = 0.0                        # the overlay's local y at rest: the 108 px cell's bottom edge 1 px over the collision feet (what the procedural rig did)
 var pose: StringName = &""                     # a clip the player script asked for (see `set_pose`); "" = play whatever the template plays
 var _pose_left: float = 0.0                    # how long (seconds of ENGINE time, see POSE_STEP_MAX) the pose has left before it lapses
@@ -30,11 +33,27 @@ var _last_want: StringName = &""
 var _was_active: bool = false
 
 
-## Joe's hand-drawn SpriteFrames: the idle (8 frames, 3 fps, the blink frame short) and, when `walk` names one of the Pixel Lab walks in assets/players/joe_v2/walk.json ("se2" = the stored-character 3/4 walk, "se" / "e"
+## The folder of a character's strips (PlayerRig.KEYS: "joe" / "vivianne" / "alex" / "amina").
+static func folder_of(key: String) -> String:
+	return "res://assets/players/%s_v2/" % key
+
+
+## A strip, or null when that character has no such file (asked for quietly: the template's own animation plays then).
+static func _strip(key: String, file: String) -> Texture2D:
+	var path := folder_of(key) + file
+	return load(path) if file != "" and ResourceLoader.exists(path) else null
+
+
+## Joe's SpriteFrames (`frames_for` with his own strips).
+static func joe_frames(walk: String = "", run: String = "", clips: bool = true) -> SpriteFrames:
+	return frames_for("joe", walk, run, clips)
+
+
+## A character's hand-drawn SpriteFrames: the idle (8 frames, 3 fps, the blink frame short) and, when `walk` names one of the Pixel Lab walks in assets/players/joe_v2/walk.json ("se2" = the stored-character 3/4 walk, "se" / "e"
 ## = the quick-look 3/4 and side-profile walks), a "walk", and, when `run` names one of its runs ("se"), a "run". "" = none drawn: the template's own plain walk / run plays. Every strip is built by
 ## tools/pixellab/walk_assemble.py and carries its own frame count, pace and the ground speed its drawn feet are right for (`design_speed`), which `_process` plays it by.
-static func joe_frames(walk: String = "", run: String = "", clips: bool = true) -> SpriteFrames:
-	var strip: Texture2D = load(DIR + "idle.png")
+static func frames_for(key: String, walk: String = "", run: String = "", clips: bool = true) -> SpriteFrames:
+	var strip: Texture2D = _strip(key, "idle.png")
 	if strip == null:
 		return null
 	var sf := SpriteFrames.new()
@@ -49,20 +68,20 @@ static func joe_frames(walk: String = "", run: String = "", clips: bool = true) 
 		at.region = Rect2(i * CELL, 0, CELL, CELL)
 		sf.add_frame("idle", at, 0.4 if i == 3 else 1.0)         # frame 3 is the blink
 	if walk != "":
-		_add_gait(sf, "walk", "walks", walk)
+		_add_gait(sf, key, "walk", "walks", walk)
 	if run != "":
-		_add_gait(sf, "run", "runs", run)
+		_add_gait(sf, key, "run", "runs", run)
 	if clips:
-		_add_clips(sf)
-		_add_gait(sf, "walk_side", "walks", "e")                     # the side-profile walk, kept beside the clips as a POSE: the stair pan's climb turns into it on the landing (round 53o)
+		_add_clips(sf, key)
+		_add_gait(sf, key, "walk_side", "walks", "e")                     # the side-profile walk, kept beside the clips as a POSE: the stair pan's climb turns into it on the landing (round 53o)
 		if walk != "":
-			_add_gait(sf, "walk_down_diag", "walks", walk)           # ...and the plain walk's own strip (the front three-quarter view) as a POSE too: the descent's landing turn ends in it, scrubbed, not on the walk's clock (round 53o)
+			_add_gait(sf, key, "walk_down_diag", "walks", walk)           # ...and the plain walk's own strip (the front three-quarter view) as a POSE too: the descent's landing turn ends in it, scrubbed, not on the walk's clock (round 53o)
 	return sf
 
 
 ## Every clip of clips.json (tools/pixellab/anim_assemble.py) as an animation under its own key: a one-shot stops on its last frame, a loop loops. What the overlay needs to drive each is kept on the SpriteFrames as
 ## metas: `design_speed` (a gait clip, px/s; merged with the walk's and the run's), `drive` ("own" / "main" / "scrub" per clip). A clip whose strip is missing adds nothing: the template's own plays.
-static func _add_clips(sf: SpriteFrames) -> void:
+static func _add_clips(sf: SpriteFrames, who_: String = "joe") -> void:
 	var meta = JSON.parse_string(FileAccess.get_file_as_string(DIR + "clips.json")) if FileAccess.file_exists(DIR + "clips.json") else null
 	if not (meta is Dictionary) or not (meta.get("clips") is Dictionary):
 		return
@@ -71,7 +90,7 @@ static func _add_clips(sf: SpriteFrames) -> void:
 	var loop_froms: Dictionary = {}
 	for key in meta["clips"]:
 		var entry: Dictionary = meta["clips"][key]
-		var sheet: Texture2D = load(DIR + String(entry.get("file", "")))
+		var sheet: Texture2D = _strip(who_, String(entry.get("file", "")))
 		if sheet == null or sf.has_animation(String(key)):
 			continue
 		sf.add_animation(String(key))
@@ -94,12 +113,12 @@ static func _add_clips(sf: SpriteFrames) -> void:
 
 ## One strip of walk.json (`group` "walks" / "runs", `key` its name) as the animation `anim`, with the ground speed its drawn feet are right for (px/s) kept on the SpriteFrames (`design_speed`).
 ## A strip the art does not have adds nothing, so the template's own plays.
-static func _add_gait(sf: SpriteFrames, anim: String, group: String, key: String) -> void:
+static func _add_gait(sf: SpriteFrames, who_: String, anim: String, group: String, key: String) -> void:
 	var meta = JSON.parse_string(FileAccess.get_file_as_string(DIR + "walk.json"))
 	if not (meta is Dictionary) or not (meta.get(group) is Dictionary) or not (meta[group].get(key) is Dictionary):
 		return                                                                    # (named in walk.json first: a name it does not know is never loaded)
 	var entry: Dictionary = meta[group][key]
-	var sheet: Texture2D = load(DIR + String(entry.get("file", "")))
+	var sheet: Texture2D = _strip(who_, String(entry.get("file", "")))
 	if sheet == null:
 		return
 	sf.add_animation(anim)
@@ -130,12 +149,12 @@ func clip_seconds(name: StringName) -> float:
 	return float(sprite_frames.get_frame_count(name)) / maxf(0.1, sprite_frames.get_animation_speed(name))
 
 
-## Switch a live player's overlay to another walk and run ("" = the template's own). False when the player has no overlay (not Joe, or the hand-drawn Joe is off).
+## Switch a live player's overlay to another walk and run ("" = the template's own). False when the player has no overlay (their drawings are switched off).
 static func set_gait(player: Node, walk: String, run: String) -> bool:
 	var o = player.get_node_or_null("HandDrawnOverlay") if player != null else null
 	if o == null:
 		return false
-	o.sprite_frames = joe_frames(walk, run, PlayerRig.joe_clips)
+	o.sprite_frames = frames_for(o.who, walk, run, PlayerRig.joe_clips)
 	return o.sprite_frames != null
 
 
@@ -144,16 +163,20 @@ static func set_walk(player: Node, walk: String) -> bool:
 	return set_gait(player, walk, PlayerRig.joe_run)
 
 
-## Add the overlay to `player` beside `main` (once). Returns it, or null if there is no art.
-static func attach(player: Node, main_sprite: AnimatedSprite2D, frames: SpriteFrames) -> HandDrawnOverlay:
+## Add the overlay to `player` beside `main` (once: a player who has one already is given `key`'s drawings). Returns it, or null if there is no art.
+static func attach(player: Node, main_sprite: AnimatedSprite2D, frames: SpriteFrames, key: String = "joe") -> HandDrawnOverlay:
 	if player == null or main_sprite == null or frames == null:
 		return null
 	var existing = player.get_node_or_null("HandDrawnOverlay")
 	if existing != null:
+		if existing.who != key:
+			existing.who = key
+			existing.sprite_frames = frames
 		return existing
 	var o := HandDrawnOverlay.new()
 	o.name = "HandDrawnOverlay"
 	o.main = main_sprite
+	o.who = key
 	o.sprite_frames = frames
 	o.centered = true
 	o.feet_y = EnemyFeet.collision_bottom(player) - EnemyFeet.PLAYER_DRAWN_ABOVE_COLLISION - float(CELL) * 0.5
@@ -161,6 +184,16 @@ static func attach(player: Node, main_sprite: AnimatedSprite2D, frames: SpriteFr
 	player.add_child(o)
 	player.move_child(o, main_sprite.get_index() + 1)           # drawn straight over the main sprite, under whatever was added after it
 	return o
+
+
+## Take the overlay off `player` again (their drawings are switched off): the template sprite under it is what is seen. Nothing happens when there is none.
+static func detach(player: Node) -> void:
+	var o = player.get_node_or_null("HandDrawnOverlay") if player != null else null
+	if o == null:
+		return
+	if o.main != null and is_instance_valid(o.main):
+		o.main.self_modulate.a = 1.0
+	o.free()                                                      # (at once: whoever kept hold of it must not find it still there for the rest of the frame)
 
 
 ## The ground speed an animation's drawn feet are right for (px/s), or 0.0 for one that plays at its own rate (written onto the SpriteFrames by `_add_gait`).
@@ -191,13 +224,13 @@ func _drive_of(anim: StringName) -> String:
 	return String(d.get(String(anim), "own")) if d is Dictionary else "own"
 
 
-## One frame of one of Joe's clips as a texture (the LAST by default; clips.json says where), or null when the clip or its strip is missing. The fallen body of a dead Joe is his death clip's last frame (`PlayerCorpse`).
-static func clip_frame(clip: String, frame: int = -1) -> AtlasTexture:
+## One frame of one of a character's clips as a texture (the LAST by default; clips.json says where), or null when the clip or its strip is missing. A fallen character's body is their death clip's last frame (`PlayerCorpse`).
+static func clip_frame(clip: String, frame: int = -1, key: String = "joe") -> AtlasTexture:
 	var meta = JSON.parse_string(FileAccess.get_file_as_string(DIR + "clips.json")) if FileAccess.file_exists(DIR + "clips.json") else null
 	if not (meta is Dictionary) or not (meta.get("clips") is Dictionary) or not meta["clips"].has(clip):
 		return null
 	var entry: Dictionary = meta["clips"][clip]
-	var sheet: Texture2D = load(DIR + String(entry.get("file", "")))
+	var sheet: Texture2D = _strip(key, String(entry.get("file", "")))
 	var n: int = int(entry.get("frames", 1))
 	if sheet == null or n < 1:
 		return null

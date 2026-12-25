@@ -49,7 +49,7 @@ originals — the markdown here is canonical for development):
   tone, the critical conventions (one feet-baseline, author FLAT so the engine's dynamic
   lighting works, face-right + flip), the full asset list by priority, the sectional
   decay bands, and deliverable/naming spec. Share with any artist.
-- `docs/CHARACTERS.md` — **BUILT v1**: the four characters' stats/traits (the owner's brief →
+- `docs/CHARACTERS.md` — **BUILT v1**: the four characters' looks (round 61: Vivianne, Amina and Alex drawn by `tools/art/cast.py` on Joe's own strips, stand-ins until the Pixel Lab order in `docs/PIXELLAB.md` is sent), stats/traits (the owner's brief →
   what was built), `WorldState.CHARACTER_TRAITS` as the single source, the new stats, and the
   testing note (random seeds → random character in every test).
 - `docs/PROGRESSION.md` — **BUILT v1 (a proposal for the owner to steer)**: all four
@@ -396,4 +396,5 @@ Latest rounds (detail in the log): 49n the interact arbiter; 49o-49t hiding plac
 (the dark hides you only inside a few drawn soft pools of black, on the night run: `docs/TORCH_AND_DARK.md` §5); 53 the fuse box, hiding places, the stairs' post; 54 tells and bubbles, balcony wares; 55 per-kind numbers, fear of fire,
 **fire rebuilt** (a blaze is a wall, the sprinkler panel); 56 loot by the door a flat had; 57 barricades that come apart piece by piece, the bug hunt, `tools/monkey`; 58 flanking, rooms turned over, a survivor's fight that ends and pays;
 59 fire sense for every kind that walks, the Overgrown Servant (floors 12-6), whole dead bodies, depth back in every background (corridors, laid and painted rooms, the lift car, the lobby, the views out of every window), the opening's ground painted again;
-60 the neighbours drawn, recorded voices for every creature and the fire, the things take turns, blades worth carrying.
+60 the neighbours drawn, recorded voices for every creature and the fire, the things take turns, blades worth carrying;
+61 Vivianne, Amina and Alex drawn (`tools/art/cast.py`), the neighbours given Joe's own arms, the Pixel Lab order for all four ready to send.
