@@ -125,7 +125,7 @@ func _test_data() -> void:
 	for k in EnemyTraits.kinds():
 		if EnemyTraits.has_trait(k, "fire_sense"):
 			with.append(k)
-	check(with == ["standard", "big", "crawler", "crawler_half", "flyer", "longarm", "spitter", "overgrown"], "every kind that walks lists fire_sense, the rooted Bulb does not (%s)" % str(with))
+	check(with == ["standard", "big", "crawler", "crawler_half", "flyer", "longarm", "spitter", "overgrown", "rotten", "crawler_rotten"], "every kind that walks lists fire_sense, the rooted Bulb does not (%s)" % str(with))
 	var bf = await _floor()
 	var s = await _creature(bf, "standard", 300.0)
 	var d = await _creature(bf, "big", 340.0)
@@ -163,7 +163,7 @@ func _test_hold() -> void:
 	await _frames(3)
 
 
-const WALKERS := ["big", "crawler", "crawler_half", "flyer", "longarm", "spitter", "overgrown"]
+const WALKERS := ["big", "crawler", "crawler_half", "flyer", "longarm", "spitter", "overgrown", "rotten", "crawler_rotten"]
 
 
 func _test_kinds() -> void:
@@ -172,10 +172,10 @@ func _test_kinds() -> void:
 	var ff = await _fire(bf, FIRE_FROM, FIRE_TO)
 	var edges := _burn_edges(ff, 650.0)
 	var zs := {}
-	var x := 300.0
+	var x := 270.0
 	for k in WALKERS:
 		zs[k] = await _creature(bf, k, x)
-		x += 22.0
+		x += 16.0
 	var from := {}
 	var near := {}
 	for k in WALKERS:

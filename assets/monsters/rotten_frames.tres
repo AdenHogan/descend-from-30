@@ -1,0 +1,509 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/monsters/rotten/Idle.png" id="s_Idle"]
+[ext_resource type="Texture2D" path="res://assets/monsters/rotten/Walk.png" id="s_Walk"]
+[ext_resource type="Texture2D" path="res://assets/monsters/rotten/Attack.png" id="s_Attack"]
+[ext_resource type="Texture2D" path="res://assets/monsters/rotten/Hit.png" id="s_Hit"]
+[ext_resource type="Texture2D" path="res://assets/monsters/rotten/Death.png" id="s_Death"]
+[ext_resource type="Texture2D" path="res://assets/monsters/rotten/Dead_Dead.png" id="s_Dead_Dead"]
+[ext_resource type="Texture2D" path="res://assets/monsters/rotten/Rise.png" id="s_Rise"]
+
+[sub_resource type="AtlasTexture" id="a_rotten_Idle_0"]
+atlas = ExtResource("s_Idle")
+region = Rect2(0, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Idle_1"]
+atlas = ExtResource("s_Idle")
+region = Rect2(162, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Idle_2"]
+atlas = ExtResource("s_Idle")
+region = Rect2(324, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Idle_3"]
+atlas = ExtResource("s_Idle")
+region = Rect2(486, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Idle_4"]
+atlas = ExtResource("s_Idle")
+region = Rect2(648, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Idle_5"]
+atlas = ExtResource("s_Idle")
+region = Rect2(810, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Walk_0"]
+atlas = ExtResource("s_Walk")
+region = Rect2(0, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Walk_1"]
+atlas = ExtResource("s_Walk")
+region = Rect2(162, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Walk_2"]
+atlas = ExtResource("s_Walk")
+region = Rect2(324, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Walk_3"]
+atlas = ExtResource("s_Walk")
+region = Rect2(486, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Walk_4"]
+atlas = ExtResource("s_Walk")
+region = Rect2(648, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Walk_5"]
+atlas = ExtResource("s_Walk")
+region = Rect2(810, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Walk_6"]
+atlas = ExtResource("s_Walk")
+region = Rect2(972, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Walk_7"]
+atlas = ExtResource("s_Walk")
+region = Rect2(1134, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Walk_8"]
+atlas = ExtResource("s_Walk")
+region = Rect2(1296, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Walk_9"]
+atlas = ExtResource("s_Walk")
+region = Rect2(1458, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Walk_10"]
+atlas = ExtResource("s_Walk")
+region = Rect2(1620, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Walk_11"]
+atlas = ExtResource("s_Walk")
+region = Rect2(1782, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Attack_0"]
+atlas = ExtResource("s_Attack")
+region = Rect2(0, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Attack_1"]
+atlas = ExtResource("s_Attack")
+region = Rect2(162, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Attack_2"]
+atlas = ExtResource("s_Attack")
+region = Rect2(324, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Attack_3"]
+atlas = ExtResource("s_Attack")
+region = Rect2(486, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Attack_4"]
+atlas = ExtResource("s_Attack")
+region = Rect2(648, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Attack_5"]
+atlas = ExtResource("s_Attack")
+region = Rect2(810, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Attack_6"]
+atlas = ExtResource("s_Attack")
+region = Rect2(972, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Attack_7"]
+atlas = ExtResource("s_Attack")
+region = Rect2(1134, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Attack_8"]
+atlas = ExtResource("s_Attack")
+region = Rect2(1296, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Attack_9"]
+atlas = ExtResource("s_Attack")
+region = Rect2(1458, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Hit_0"]
+atlas = ExtResource("s_Hit")
+region = Rect2(0, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Hit_1"]
+atlas = ExtResource("s_Hit")
+region = Rect2(162, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Hit_2"]
+atlas = ExtResource("s_Hit")
+region = Rect2(324, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Hit_3"]
+atlas = ExtResource("s_Hit")
+region = Rect2(486, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Death_0"]
+atlas = ExtResource("s_Death")
+region = Rect2(0, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Death_1"]
+atlas = ExtResource("s_Death")
+region = Rect2(162, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Death_2"]
+atlas = ExtResource("s_Death")
+region = Rect2(324, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Death_3"]
+atlas = ExtResource("s_Death")
+region = Rect2(486, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Death_4"]
+atlas = ExtResource("s_Death")
+region = Rect2(648, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Death_5"]
+atlas = ExtResource("s_Death")
+region = Rect2(810, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Death_6"]
+atlas = ExtResource("s_Death")
+region = Rect2(972, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Death_7"]
+atlas = ExtResource("s_Death")
+region = Rect2(1134, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Death_8"]
+atlas = ExtResource("s_Death")
+region = Rect2(1296, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Death_9"]
+atlas = ExtResource("s_Death")
+region = Rect2(1458, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Death_10"]
+atlas = ExtResource("s_Death")
+region = Rect2(1620, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Death_11"]
+atlas = ExtResource("s_Death")
+region = Rect2(1782, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Dead_Dead_0"]
+atlas = ExtResource("s_Dead_Dead")
+region = Rect2(0, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_0"]
+atlas = ExtResource("s_Rise")
+region = Rect2(0, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_1"]
+atlas = ExtResource("s_Rise")
+region = Rect2(162, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_2"]
+atlas = ExtResource("s_Rise")
+region = Rect2(324, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_3"]
+atlas = ExtResource("s_Rise")
+region = Rect2(486, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_4"]
+atlas = ExtResource("s_Rise")
+region = Rect2(648, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_5"]
+atlas = ExtResource("s_Rise")
+region = Rect2(810, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_6"]
+atlas = ExtResource("s_Rise")
+region = Rect2(972, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_7"]
+atlas = ExtResource("s_Rise")
+region = Rect2(1134, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_8"]
+atlas = ExtResource("s_Rise")
+region = Rect2(1296, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_9"]
+atlas = ExtResource("s_Rise")
+region = Rect2(1458, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_10"]
+atlas = ExtResource("s_Rise")
+region = Rect2(1620, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_11"]
+atlas = ExtResource("s_Rise")
+region = Rect2(1782, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_12"]
+atlas = ExtResource("s_Rise")
+region = Rect2(1944, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_13"]
+atlas = ExtResource("s_Rise")
+region = Rect2(2106, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_14"]
+atlas = ExtResource("s_Rise")
+region = Rect2(2268, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_15"]
+atlas = ExtResource("s_Rise")
+region = Rect2(2430, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_16"]
+atlas = ExtResource("s_Rise")
+region = Rect2(2592, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_17"]
+atlas = ExtResource("s_Rise")
+region = Rect2(2754, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_18"]
+atlas = ExtResource("s_Rise")
+region = Rect2(2916, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_19"]
+atlas = ExtResource("s_Rise")
+region = Rect2(3078, 0, 162, 116)
+
+[sub_resource type="AtlasTexture" id="a_rotten_Rise_20"]
+atlas = ExtResource("s_Rise")
+region = Rect2(3240, 0, 162, 116)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_rotten_Idle_0")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Idle_1")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Idle_2")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Idle_3")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Idle_4")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Idle_5")
+}],
+"loop": true,
+"name": &"Idle",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_rotten_Walk_0")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Walk_1")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Walk_2")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Walk_3")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Walk_4")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Walk_5")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Walk_6")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Walk_7")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Walk_8")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Walk_9")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Walk_10")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Walk_11")
+}],
+"loop": true,
+"name": &"Walk",
+"speed": 9.0
+}, {
+"frames": [{
+"duration": 2.880,
+"texture": SubResource("a_rotten_Attack_0")
+}, {
+"duration": 2.880,
+"texture": SubResource("a_rotten_Attack_1")
+}, {
+"duration": 2.880,
+"texture": SubResource("a_rotten_Attack_2")
+}, {
+"duration": 1.080,
+"texture": SubResource("a_rotten_Attack_3")
+}, {
+"duration": 1.080,
+"texture": SubResource("a_rotten_Attack_4")
+}, {
+"duration": 0.840,
+"texture": SubResource("a_rotten_Attack_5")
+}, {
+"duration": 0.840,
+"texture": SubResource("a_rotten_Attack_6")
+}, {
+"duration": 0.840,
+"texture": SubResource("a_rotten_Attack_7")
+}, {
+"duration": 0.840,
+"texture": SubResource("a_rotten_Attack_8")
+}, {
+"duration": 0.840,
+"texture": SubResource("a_rotten_Attack_9")
+}],
+"loop": false,
+"name": &"Attack",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_rotten_Hit_0")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Hit_1")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Hit_2")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Hit_3")
+}],
+"loop": true,
+"name": &"Hit",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_rotten_Death_0")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Death_1")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Death_2")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Death_3")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Death_4")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Death_5")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Death_6")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Death_7")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Death_8")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Death_9")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Death_10")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Death_11")
+}],
+"loop": false,
+"name": &"Death",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_rotten_Dead_Dead_0")
+}],
+"loop": true,
+"name": &"Dead_Dead",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_0")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_1")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_2")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_3")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_4")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_5")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_6")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_7")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_8")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_9")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_10")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_11")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_12")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_13")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_14")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_15")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_16")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_17")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_18")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_19")
+}, {
+"duration": 1.000,
+"texture": SubResource("a_rotten_Rise_20")
+}],
+"loop": false,
+"name": &"Rise",
+"speed": 12.0
+}]

@@ -19,7 +19,7 @@ func _ready() -> void:
 	print("=== enemy cadence test ===")
 	var host := Node2D.new()
 	add_child(host)
-	for kind in ["standard", "big", "longarm", "spitter", "crawler", "flyer", "overgrown"]:
+	for kind in ["standard", "big", "longarm", "spitter", "crawler", "flyer", "overgrown", "rotten", "crawler_rotten"]:
 		var z = load("res://scenes/enemy_zombie_%s.tscn" % kind).instantiate()
 		z.hp_floor = 5
 		host.add_child(z)
@@ -28,7 +28,7 @@ func _ready() -> void:
 		var spd: float = float(z.BASE_SPEED) if kind == "flyer" else float(z.SPEED)      # (the flyer's SPEED surges every frame: its designed speed is BASE_SPEED)
 		var design: float = float(z.WALK_DESIGN_SPEED)
 		var ratio: float = spd / design
-		if kind == "crawler":
+		if kind in ["crawler", "crawler_rotten"]:
 			check(not z.SYNC_CADENCE, "crawler: the blob keeps its own rate (the hump)")
 			continue
 		check(z.SYNC_CADENCE and ratio >= 0.5 and ratio <= 2.4, "%s: speed %.0f against the stride's designed speed %.0f is a %.2fx cadence (inside the 0.5-2.4 band)" % [kind, spd, design, ratio])

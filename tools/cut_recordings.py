@@ -119,6 +119,29 @@ RECIPES = {
                              L(402402, 0.0, 0.32, 0.8, db=-9, at=0.38)),
     C + "crawler_burst_2": R("burst", L(360942, 0.0, 0.45, 0.68, hp=45), L(361030, 0.0, 0.60, 0.9, db=-3, at=0.08), L(234235, 3.52, 3.88, 0.85, db=-11, at=0.03), L(209576, 0.30, 1.08, 0.66, db=-7, at=0.30, hp=90)),
 
+    # ---------------------------------------------------------------- the ROT SERVANT: the Servant's throat with something loose in it; it breathes IN when it has the scent
+    C + "rotten_idle_1": R("idle", L(196721, 0.20, 3.00, 0.66, lp=2000, fout=0.3), L(167454, 0.98, 2.20, 0.60, db=-7, at=0.6, fout=0.2)),
+    C + "rotten_idle_2": R("idle", L(196718, 0.18, 2.30, 0.68, lp=1900), L(209576, 0.30, 1.08, 0.60, db=-12, at=1.1, hp=90, fin=0.1, fout=0.3)),
+    C + "rotten_idle_3": R("breath", L(396048, 0.30, 2.36, 0.60, lp=2200, fin=0.1, fout=0.3), L(167454, 3.30, 4.60, 0.55, db=-8, at=0.9, fout=0.3)),
+    C + "rotten_sniff_1": R("breath", L(426229, 4.45, 5.65, 1.15, fin=0.12, fout=0.08, clean=(2.75, 3.10)), L(426229, 7.15, 8.25, 1.25, at=1.10, fin=0.10, fout=0.08, clean=(2.75, 3.10)), L(167454, 1.00, 1.60, 0.62, db=-6, at=2.0, fout=0.2), loud=-15.0),
+    C + "rotten_spot_1": R("spot", L(196720, 0.18, 0.98, 0.60, lp=2600, fout=0.12), L(196723, 0.03, 1.55, 0.74, db=-3, at=0.35, hp=80, fout=0.4), L(167454, 1.00, 1.92, 0.7, db=-8, at=0.2)),
+    C + "rotten_strike_1": R("strike", L(218895, 9.70, 10.14, 0.62, lp=2600), L(148972, 0.14, 0.60, 0.80, db=-8, at=0.1, hp=120)),
+    C + "rotten_strike_2": R("strike", L(218894, 10.52, 11.24, 0.62, lp=2600), L(167454, 0.30, 0.82, 0.8, db=-6, at=0.15)),
+    C + "rotten_hurt_1": R("hurt", L(218894, 0.00, 0.58, 0.64, lp=2600), L(148972, 0.14, 0.60, 0.72, db=-4, hp=120)),
+    C + "rotten_hurt_2": R("hurt", L(218894, 4.02, 4.52, 0.62, lp=2600), L(148972, 0.14, 0.72, 0.64, db=-4, hp=120)),
+    C + "rotten_death_1": R("death", L(166124, 0.34, 2.42, 0.62, lp=2000, fout=0.3), L(209576, 0.06, 1.08, 0.62, db=-6, at=1.3, hp=90, fout=0.3), L(167454, 3.30, 4.60, 0.5, db=-7, at=1.8, fout=0.5)),
+
+    # ---------------------------------------------------------------- the ROT BLOATED: the Bloated with nothing in it but gas; it whistles, swells and goes (scripts/rot_burst.gd)
+    C + "crawler_rotten_idle_1": R("idle", L(167454, 0.98, 2.20, 0.40, fout=0.3), L(426229, 4.45, 5.65, 0.70, db=-6, at=0.5, hp=300, fin=0.25, fout=0.5, clean=(2.75, 3.10))),
+    C + "crawler_rotten_idle_2": R("idle", L(167454, 3.30, 4.60, 0.42, fout=0.3), L(233173, 0.72, 1.60, 0.52, db=-6, at=1.4)),
+    C + "crawler_rotten_spot_1": R("spot", L(233171, 0.20, 1.12, 0.60), L(269111, 0.40, 1.60, 0.72, db=-7, hp=200)),
+    C + "crawler_rotten_strike_1": R("strike", L(233172, 0.05, 1.10, 0.70), L(160350, 8.48, 9.30, 0.8, db=-7, hp=200)),
+    C + "crawler_rotten_strike_2": R("strike", L(233170, 0.0, 0.84, 0.66), L(160350, 7.32, 7.94, 0.8, db=-7, hp=200)),
+    C + "crawler_rotten_hurt_1": R("hurt", L(148972, 0.14, 0.72, 0.58, hp=120), L(233173, 0.72, 1.45, 0.66, db=-3)),
+    C + "crawler_rotten_death_1": R("death", L(233171, 0.20, 1.12, 0.52, fout=0.2), L(148972, 0.14, 0.72, 0.55, db=-5, hp=120)),
+    C + "crawler_rotten_swell_1": R("strike", L(167454, 1.00, 1.92, glide=(0.75, 1.75)), L(13837, 1.05, 1.92, glide=(0.8, 1.6), db=-5, hp=90)),
+    C + "crawler_rotten_burst_1": R("burst", L(361030, 0.0, 0.60, 0.60, hp=45), L(360942, 0.0, 0.45, 0.70, db=-3, at=0.05), L(209576, 0.06, 1.08, 0.60, db=-5, at=0.18, hp=90), L(402402, 0.0, 0.32, 0.7, db=-8, at=0.45)),
+
     # ---------------------------------------------------------------- ...and its HALVES: the same voice, smaller and quicker
     C + "crawler_half_born_1": R("spot", L(233171, 0.20, 1.00, 1.42, fout=0.18), L(148972, 0.14, 0.72, 1.1, db=-7)),
     C + "crawler_half_born_2": R("spot", L(233172, 0.05, 1.05, 1.52, fout=0.18), L(148972, 0.14, 0.72, 1.2, db=-7)),

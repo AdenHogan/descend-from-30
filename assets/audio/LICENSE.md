@@ -46,35 +46,35 @@ recording make each sound). All of them are **CC0 / public domain** (https://cre
 | 10347 | batchku | 4th dimension banshee death.aif | flyer_shriek |
 | 10356 | batchku | bad dental plan.aif | flyer_shriek, flyer_spot |
 | 10360 | batchku | fingernails won't save you 2.aif | flyer_hurt, flyer_slash |
-| 13837 | adcbicycle | 4.wav | bulb_death, bulb_idle, bulb_swell, overgrown_idle, overgrown_strike, spitter_idle, spitter_strike |
+| 13837 | adcbicycle | 4.wav | bulb_death, bulb_idle, bulb_swell, crawler_rotten_swell, overgrown_idle, overgrown_strike, spitter_idle, spitter_strike |
 | 21066 | elonen | in_sauna_2.wav | fire_douse |
 | 59992 | qubodup | Swosh Sword Swing | longarm_lash |
 | 59995 | qubodup | swosh-08.flac - "stick cutting air" | longarm_lash |
 | 119145 | esperri | Shower.wav | mist_loop, sprinkler_flood |
 | 124372 | lollosound | 23 FIACCOLA PASS.aiff | molotov_whoosh |
-| 148972 | Adam_N | Squelch_4.wav | bulb_hurt, crawler_half_born, crawler_hurt, spitter_death, spitter_hurt, spitter_strike |
+| 148972 | Adam_N | Squelch_4.wav | bulb_hurt, crawler_half_born, crawler_hurt, crawler_rotten_death, crawler_rotten_hurt, rotten_hurt, rotten_strike, spitter_death, spitter_hurt, spitter_strike |
 | 155516 | Planet-Leader | FireExtinguisher.wav | extinguisher_jet |
-| 160350 | qubodup | Hiss.flac | crawler_half_strike, crawler_strike |
-| 166124 | Adam_N | Groan_male.wav | longarm_death, longarm_idle, overgrown_death, standard_death |
-| 167454 | Kneedless | gurgle then slurp.wav | bulb_idle, bulb_swell, crawler_half_idle, crawler_idle |
+| 160350 | qubodup | Hiss.flac | crawler_half_strike, crawler_rotten_strike, crawler_strike |
+| 166124 | Adam_N | Groan_male.wav | longarm_death, longarm_idle, overgrown_death, rotten_death, standard_death |
+| 167454 | Kneedless | gurgle then slurp.wav | bulb_idle, bulb_swell, crawler_half_idle, crawler_idle, crawler_rotten_idle, crawler_rotten_swell, rotten_death, rotten_idle, rotten_sniff, rotten_spot, rotten_strike |
 | 185069 | juryduty | dragonroar.wav | big_death, big_idle, big_spot |
-| 196718 | PaulMorek | SZ_Zombies_04.wav | longarm_idle, overgrown_idle, standard_idle |
-| 196720 | PaulMorek | SZ_Zombies_02.wav | overgrown_spot, standard_spot |
-| 196721 | PaulMorek | SZ_Zombies_01.wav | longarm_death, longarm_idle, overgrown_idle, overgrown_wake, standard_idle |
-| 196723 | PaulMorek | SZ_Zombies_05.wav | longarm_idle, standard_idle, standard_spot |
+| 196718 | PaulMorek | SZ_Zombies_04.wav | longarm_idle, overgrown_idle, rotten_idle, standard_idle |
+| 196720 | PaulMorek | SZ_Zombies_02.wav | overgrown_spot, rotten_spot, standard_spot |
+| 196721 | PaulMorek | SZ_Zombies_01.wav | longarm_death, longarm_idle, overgrown_idle, overgrown_wake, rotten_idle, standard_idle |
+| 196723 | PaulMorek | SZ_Zombies_05.wav | longarm_idle, rotten_spot, standard_idle, standard_spot |
 | 202066 | harleto | härg2.3.wav | big_strike |
 | 202072 | harleto | härg9.0.wav | big_spot |
-| 209576 | Zott820 | Baste Gurgle | bulb_burst, bulb_death, bulb_splat, crawler_burst, crawler_half_death |
-| 218894 | Halgrimm | human grunts 2 | longarm_hurt, longarm_strike, overgrown_hurt, overgrown_strike, standard_hurt, standard_spot, standard_strike |
-| 218895 | Halgrimm | human grunts 3 | big_hurt, longarm_hurt, longarm_strike, overgrown_strike, standard_strike |
+| 209576 | Zott820 | Baste Gurgle | bulb_burst, bulb_death, bulb_splat, crawler_burst, crawler_half_death, crawler_rotten_burst, rotten_death, rotten_idle |
+| 218894 | Halgrimm | human grunts 2 | longarm_hurt, longarm_strike, overgrown_hurt, overgrown_strike, rotten_hurt, rotten_strike, standard_hurt, standard_spot, standard_strike |
+| 218895 | Halgrimm | human grunts 3 | big_hurt, longarm_hurt, longarm_strike, overgrown_strike, rotten_strike, standard_strike |
 | 220058 | Hjaarlmarch | kargyraa Throat Singing | longarm_death, longarm_idle, longarm_spot |
-| 233170 | JarredGibb | Pig - Grunt 2 - 96kHz.wav | crawler_half_strike, crawler_idle, crawler_strike |
-| 233171 | JarredGibb | Pig - Grunt 3 - 96kHz.wav | crawler_half_born, crawler_spot |
-| 233172 | JarredGibb | Pig - Grunt 4 - 96kHz.wav | crawler_half_born, crawler_hurt, crawler_strike |
-| 233173 | JarredGibb | Pig - Grunt 5 (deep) - 96kHz.wav | crawler_half_strike, crawler_hurt, crawler_idle |
+| 233170 | JarredGibb | Pig - Grunt 2 - 96kHz.wav | crawler_half_strike, crawler_idle, crawler_rotten_strike, crawler_strike |
+| 233171 | JarredGibb | Pig - Grunt 3 - 96kHz.wav | crawler_half_born, crawler_rotten_death, crawler_rotten_spot, crawler_spot |
+| 233172 | JarredGibb | Pig - Grunt 4 - 96kHz.wav | crawler_half_born, crawler_hurt, crawler_rotten_strike, crawler_strike |
+| 233173 | JarredGibb | Pig - Grunt 5 (deep) - 96kHz.wav | crawler_half_strike, crawler_hurt, crawler_idle, crawler_rotten_hurt, crawler_rotten_idle |
 | 234235 | ProductionNow | Small Bones Breaking.wav | crawler_burst, longarm_strike |
 | 234550 | Electroviolence | Bonfire 2 | blaze_loop, fire_loop |
-| 269111 | VisualPony | Hissing | crawler_spot |
+| 269111 | VisualPony | Hissing | crawler_rotten_spot, crawler_spot |
 | 320345 | syrvive | Dino Hiss Dragon Roar | big_death |
 | 323496 | Spennnyyy | Dragon Breathing Fire | molotov_ignite |
 | 345731 | noahpardo | Deep Roar Burp.wav | big_hurt |
@@ -82,8 +82,8 @@ recording make each sound). All of them are **CC0 / public domain** (https://cre
 | 354095 | Bini_trns | Seven branches are breaking (short), close up, H6.wav | bulb_burst, bulb_hurt, overgrown_hurt, overgrown_spot, overgrown_wake, spitter_death, spitter_hurt |
 | 354097 | Bini_trns | rip of a rotten bough, close up, H6.wav | overgrown_idle, overgrown_strike, spitter_hurt, spitter_idle, spitter_strike |
 | 354098 | Bini_trns | rip of a rotten bough slowly, close up, cracking, H6.wav | bulb_death, bulb_hurt, bulb_idle, overgrown_death, overgrown_hurt, overgrown_wake, spitter_death |
-| 360942 | gprosser | splat.ogg | bulb_burst, bulb_splat, crawler_burst |
-| 361030 | gprosser | splat2.ogg | bulb_burst, bulb_death, bulb_splat, crawler_burst, crawler_half_death, spitter_splat |
+| 360942 | gprosser | splat.ogg | bulb_burst, bulb_splat, crawler_burst, crawler_rotten_burst |
+| 361030 | gprosser | splat2.ogg | bulb_burst, bulb_death, bulb_splat, crawler_burst, crawler_half_death, crawler_rotten_burst, spitter_splat |
 | 371839 | Iamgiorgio | J7_fire extinguisher.mp3 | extinguisher_jet |
 | 376834 | 13GPanska_Bernard_David | 13GBernardD_benzin.wav | flame_catch, molotov_ignite |
 | 378639 | 13FPanska_Kolar_Jan | fire_short.wav | blaze_loop, fire_loop |
@@ -98,16 +98,16 @@ recording make each sound). All of them are **CC0 / public domain** (https://cre
 | 395336 | ihitokage | Woosh 10 | longarm_lash |
 | 395339 | ihitokage | Woosh 4 | longarm_lash |
 | 395361 | ihitokage | Hit 1 | blow, blow_heavy, flyer_slash |
-| 396048 | rezidentevil | hard breath.wav | overgrown_idle, standard_death, standard_idle |
+| 396048 | rezidentevil | hard breath.wav | overgrown_idle, rotten_idle, standard_death, standard_idle |
 | 396240 | weaveofkev | Welding_Electric Sparks.wav | flyer_slash, flyer_slash_loop |
 | 398448 | brachern | Match Ignite (No Strike) | flame_catch |
-| 402402 | MattLeschuck | splatter.wav | bulb_splat, crawler_burst, crawler_half_death, spitter_spit, spitter_splat |
+| 402402 | MattLeschuck | splatter.wav | bulb_splat, crawler_burst, crawler_half_death, crawler_rotten_burst, spitter_spit, spitter_splat |
 | 405753 | davidh4976 | sizzle4-water-into-hot-pan.wav | fire_douse |
 | 405754 | davidh4976 | sizzle3-water-into-hot-pan.wav | fire_douse |
 | 411034 | anvil278 | SpitintoSinkSplat.wav | spitter_spit, spitter_splat |
 | 411070 | Hjkloom11 | Crumpling Leaves | overgrown_death, overgrown_idle, overgrown_wake, spitter_death |
 | 413292 | Timmeh515 | Fist Hitting Hand | blow, blow_heavy |
-| 426229 | derjuli | zombie breath | crawler_idle, standard_idle |
+| 426229 | derjuli | zombie breath | crawler_idle, crawler_rotten_idle, rotten_sniff, standard_idle |
 | 433735 | Voices_Of_Marz | TiffanyMarzVO_Shrieker_Screeching_Screaming_Nazgul_Demon_Voice.wav | flyer_shriek |
 
 <!-- end of the recorded sounds -->

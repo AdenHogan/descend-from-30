@@ -38,7 +38,7 @@ func _ready() -> void:
 	check(wr > wl + 400.0, "the room's walls are known (%.0f..%.0f)" % [wl, wr])
 	var worst := 0.0
 	var worst_what := ""
-	for kind in ["standard", "big", "crawler", "longarm", "spitter", "flyer", "overgrown"]:
+	for kind in ["standard", "big", "crawler", "longarm", "spitter", "flyer", "overgrown", "rotten", "crawler_rotten"]:
 		for side in ["left", "right"]:
 			for flip in [false, true]:
 				var z = load("res://scenes/enemy_zombie_%s.tscn" % kind).instantiate()

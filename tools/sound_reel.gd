@@ -4,9 +4,9 @@ extends Node
 # sound is PLAYED; whether it is any good is for a person's ear, and this is the quickest way through all of them.
 #   In the editor: open tools/sound_reel.tscn and press F6. SPACE skips to the next, R plays this one again.
 #   As a video:    xvfb-run -a -s "-screen 0 1152x648x24" godot --rendering-driver opengl3 --fixed-fps 24 --write-movie <file>.avi res://tools/sound_reel.tscn -- --only=standard,big      (then ffmpeg to mp4)
-# `--only=` picks chapters: standard overgrown big crawler crawler_half flyer longarm spitter bulb blow fire fight.  The number under a name is the file's (assets/audio/creatures/<kind>_<moment>_<n>.wav).
+# `--only=` picks chapters: standard overgrown rotten crawler_rotten big crawler crawler_half flyer longarm spitter bulb blow fire fight.  The number under a name is the file's (assets/audio/creatures/<kind>_<moment>_<n>.wav).
 
-const NAMES := {"standard": "THE SERVANT", "overgrown": "THE OVERGROWN SERVANT", "big": "THE DEEP", "crawler": "THE BLOATED", "crawler_half": "A HALF OF THE BLOATED", "flyer": "THE SEAM", "longarm": "THE CHIMERA",
+const NAMES := {"standard": "THE SERVANT", "overgrown": "THE OVERGROWN SERVANT", "rotten": "THE ROT SERVANT", "crawler_rotten": "THE ROT BLOATED", "big": "THE DEEP", "crawler": "THE BLOATED", "crawler_half": "A HALF OF THE BLOATED", "flyer": "THE SEAM", "longarm": "THE CHIMERA",
 	"spitter": "THE POD", "bulb": "THE BULB"}
 const SAYS := {"idle": "about its business", "spot": "it has seen you", "wake": "it tears itself loose", "drop": "it lets go of the wall", "strike": "it strikes", "shriek": "the shriek before it dives",
 	"spit": "it spits", "lash_red": "the low lash", "lash_white": "the high lash", "splat": "what it threw lands", "burst": "it bursts", "born": "it is thrown out of the puddle", "hurt": "hurt", "death": "it dies",
@@ -116,7 +116,7 @@ func _corridor() -> void:
 
 func _put(kind: String, dx: float = 95.0) -> Node:
 	var z = load("res://scenes/enemy_zombie_%s.tscn" % kind).instantiate()
-	z.position = Vector2(PX + dx, 370.0 if kind in ["standard", "overgrown"] else 374.0)
+	z.position = Vector2(PX + dx, 370.0 if kind in ["standard", "overgrown", "rotten"] else 374.0)
 	_bf.add_child(z)
 	return z
 

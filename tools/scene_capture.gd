@@ -227,13 +227,13 @@ func _do(step: String) -> void:
 					for other in get_tree().get_nodes_in_group("zombie"):
 						other.queue_free()
 					await _frames(2)
-				elif ["standard", "crawler", "big", "longarm", "spitter", "bulb", "flyer", "overgrown"].has(extra):
+				elif ["standard", "crawler", "big", "longarm", "spitter", "bulb", "flyer", "overgrown", "rotten", "crawler_rotten"].has(extra):
 					kind = extra
 			if pl != null and scn != null:
 				var z = load("res://scenes/enemy_zombie_%s.tscn" % kind).instantiate()
 				z.spawn_key = "capture:chaser"
 				scn.add_child(z)
-				z.global_position = Vector2(pl.global_position.x + float(p[1]), 370.0 if kind in ["standard", "overgrown"] else 374.0)
+				z.global_position = Vector2(pl.global_position.x + float(p[1]), 370.0 if kind in ["standard", "overgrown", "rotten"] else 374.0)
 				z.alert_timer = 99999.0
 				z.state = "chase"
 			await _frames(2)

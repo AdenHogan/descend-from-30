@@ -1,6 +1,6 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-25, after round **62**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-25, after round **63**.
 
 ## Where things stand
 
@@ -11,10 +11,11 @@
 - **The Pixel Lab pass is ready to send** (`tools/pixellab/cast_order.py plan`; `docs/PIXELLAB.md` "The order for all four"): the three as eight stills each, and every take for all four, weapons, shove, gun, torch, roll, rope and hiding included. About 159 generations, 240 with retakes; 0.75 are left. **Send nothing until the owner has
   subscribed and said yes.** First thing then: `store` the three, then one take each to look at together before the rest.
 - **Round 60** was round 59's "still to do" list: the living have bodies of their own (`docs/NEIGHBOURS.md`), recorded sounds for every creature and the fire (`docs/AUDIO.md`), the fights measured and tuned (`docs/ENEMY_TUNING.md`), a play checklist (`docs/PLAYTEST_CHECKLIST.md`, 28 lines now).
-- **Next, when the owner says:** the Rot Servant and the Rot floors (20-13), then the NPC overhaul. (**Round 62: the Overgrown floors are finished**: planned flats grow plants now, and the Overgrown Servant lives in them: `docs/OVERGROWTH.md` "Planned rooms".)
+- **Round 63: the Rot is built** (`docs/ROT.md`): floors 20-13 go off, thinning to 10 under the plants, corridors and flats; a **Rot Servant** that comes to a hurt player by smell and a **Rot Bloated** that swells and bursts. Round 62 finished the Overgrown floors (`docs/OVERGROWTH.md`).
+- **Next:** the NPC overhaul (the third part of the owner's order). Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
 - **Waits for Pixel Lab credit** (0.75 of a generation left; ask before spending): biome art, boss set pieces, and everything in the order above. The merchant in the lift is the last figure in the building still drawn as the coloured
   template: a person row in `tools/art/neighbours.py` would dress them (offered, not asked for).
-- **None of rounds 54-61 has been played by the owner, and nobody has listened to round 60's sounds.** Everything about feel is a first guess.
+- **None of rounds 54-63 has been played by the owner, and nobody has listened to round 60's sounds.** Everything about feel is a first guess.
 
 ## Checks
 
@@ -29,15 +30,14 @@
 ## Waiting on the owner
 
 1. **To play:** `docs/PLAYTEST_CHECKLIST.md`. The fights, the sounds and the people first.
-2. **Breath is what ends a run now** (`docs/ENEMY_TUNING.md` 3): a bot's life is about 480 breath, 11 a kill, and 58 % of it is spent at the bottom of the bar; with the things taking turns a rested player gets a fair fight and a spent one still goes down. Their design, so nothing
-   was changed. The option that was measured: the reserve coming back at 6 a second instead of 4 (`StaminaRules.REFILL_RATE`).
-3. **The bag** (`docs/ENEMY_TUNING.md` 4): packing a spare weapon did not get the bots deeper. Whether bank notes should take a slot before the wallet, whether an empty gun is worth its slot, and whether a key may be for a floor already passed (45 % of them are: `docs/BOT_RUNS.md` "Round 60") is theirs.
+2. **The Rot's numbers** (`docs/ROT.md`): how far blood carries (200 / 280 / 350 px), the burst's warning (0.75 s) and its reach (62 px) are first guesses. Its two spoken lines are placeholders.
+3. **The bag** (`docs/ENEMY_TUNING.md` 4): whether bank notes should take a slot before the wallet, and whether an empty gun is worth its slot.
 4. The four old synthesised moans (`assets/audio/zombie/moan_1..4.wav`) lie unused until the owner has heard the new voices.
 5. Placeholder lines: `failing`, `word_*`, `tip_*` in `data/survivor_dialogue.json`; the first barricaded flat's line in `door.gd`.
 6. The older, longer list (Joe's clips, the logo, dark zones, the pack's frame, the stairs): `docs/OWNER_QUESTIONS.md`.
 
 ## Standing decisions
-
+- Breath stays as it is (refill 4, a rest every five floors, no rest in key-opened flats). Flat keys are for floors above and below. Bandages only heal, Ice Packs only give stamina, a First Aid Kit gives 16 stamina too and Painkillers 8; healing must not be so common "that injuries feel minor".
 - Nothing ever opens a closed door or removes a barricade. The Bloated, the Seam and the Pod may enter an open room or a door ajar.
 - Fires continue, spread a floor a run, get worse, burn out; no fuel; a blaze is a wall on foot; no fire on 27-30; no reserve fuse.
 - Breath comes back only by rest, items and the reserve; keys and bank notes take a slot.

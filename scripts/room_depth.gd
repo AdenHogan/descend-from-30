@@ -279,7 +279,7 @@ static func _over_index(module: Node2D) -> int:
 	var at := 0
 	var i := 0
 	for c in module.get_children():
-		if c.name == "Art" or c.name == "StripArt" or c.has_meta("furniture") or c.has_meta("cast_shadow") or String(c.name).begins_with("Open_") or c.name == "GrowthFront" or c.name == "DepthSeam" or c.name == "DepthCast":
+		if c.name == "Art" or c.name == "StripArt" or c.has_meta("furniture") or c.has_meta("cast_shadow") or String(c.name).begins_with("Open_") or c.name == "GrowthFront" or c.name == "RotFront" or c.name == "DepthSeam" or c.name == "DepthCast":
 			at = i + 1
 		i += 1
 	return at

@@ -37,7 +37,37 @@ const KINDS := {
 	"roots": [0.35, 1.6, ["roots_1", "roots_2", "roots_3"]],
 }
 
+# THE ROT's library (tools/art/rot.py), in the plants' own terms, so one set of rules lays both: "hang" is slime, "creeper" damp and lifting paper, "moss" a wet crust, "flower" puffballs, "tuft" grey fur,
+# "roots" what has run out over the boards; "bloom" (mould, anywhere on a wall) is the rot's own.
+const Rot := preload("res://scripts/rot.gd")
+const ROT_DIR := "res://assets/rot/"
+const ROT_META := "res://assets/rot/rot.json"
+const ROT_KINDS := {
+	"bloom": [0.0, 5.0, ["rot_bloom_1", "rot_bloom_2", "rot_bloom_3", "rot_bloom_6", "rot_bloom_4", "rot_bloom_5"]],
+	"creeper": [0.0, 3.4, ["rot_creeper_1", "rot_creeper_2", "rot_creeper_3", "rot_creeper_5", "rot_creeper_4"]],
+	"tuft": [0.03, 2.0, ["rot_tuft_1", "rot_tuft_2", "rot_tuft_3"]],
+	"hang": [0.06, 3.0, ["rot_hang_1", "rot_hang_2", "rot_hang_3", "rot_hang_4", "rot_hang_6", "rot_hang_5"]],
+	"moss": [0.10, 2.2, ["rot_moss_1", "rot_moss_2", "rot_moss_3", "rot_moss_4"]],
+	"roots": [0.12, 2.0, ["rot_roots_1", "rot_roots_2", "rot_roots_3", "rot_roots_4"]],
+	"fungus": [0.16, 1.4, ["rot_fungus_1", "rot_fungus_2"]],
+	"flower": [0.18, 1.4, ["rot_flower_1", "rot_flower_2", "rot_flower_3"]],
+}
+const ROT_CENTRES := 5
+
 static var _meta: Dictionary = {}
+static var _rot_meta: Dictionary = {}
+
+
+static func kinds_of(theme: String) -> Dictionary:
+	return ROT_KINDS if theme == "rot" else KINDS
+
+
+static func rot_meta() -> Dictionary:
+	if _rot_meta.is_empty() and FileAccess.file_exists(ROT_META):
+		var data = JSON.parse_string(FileAccess.get_file_as_string(ROT_META))
+		if data is Dictionary and data.get("sprites") is Dictionary:
+			_rot_meta = data["sprites"]
+	return _rot_meta
 
 
 static func meta() -> Dictionary:
@@ -49,7 +79,7 @@ static func meta() -> Dictionary:
 
 
 static func _tex(name: String) -> Texture2D:
-	var p := DIR + name + ".png"
+	var p := (ROT_DIR if name.begins_with("rot_") else DIR) + name + ".png"
 	return load(p) if ResourceLoader.exists(p) else null
 
 
@@ -72,8 +102,8 @@ static func _hits(taken: Array, r: Rect2) -> bool:
 
 
 ## (Shrubs were tried and dropped — owner round 26: not for the corridors or the flats. The small ones live on balconies.)
-static func _weight(kind: String, u: float) -> float:
-	var w: float = float(KINDS[kind][1])
+static func _weight(kind: String, u: float, kinds: Dictionary = KINDS) -> float:
+	var w: float = float(kinds[kind][1])
 	if kind == "tuft" or kind == "moss":
 		return w * maxf(0.3, 1.0 - 0.75 * u)              # the small stuff is what starts it; the big kinds take over
 	if kind in ["hang", "creeper", "fern"]:
@@ -81,50 +111,52 @@ static func _weight(kind: String, u: float) -> float:
 	return w
 
 
-static func _pick_kind(rng: RandomNumberGenerator, u: float) -> String:
+static func _pick_kind(rng: RandomNumberGenerator, u: float, kinds: Dictionary = KINDS) -> String:
 	var total := 0.0
-	for k in KINDS:
-		if u >= float(KINDS[k][0]):
-			total += _weight(String(k), u)
+	for k in kinds:
+		if u >= float(kinds[k][0]):
+			total += _weight(String(k), u, kinds)
 	var roll := rng.randf() * total
-	for k in KINDS:
-		if u < float(KINDS[k][0]):
+	for k in kinds:
+		if u < float(kinds[k][0]):
 			continue
-		roll -= _weight(String(k), u)
+		roll -= _weight(String(k), u, kinds)
 		if roll <= 0.0:
 			return String(k)
 	return "tuft"
 
 
 ## The sprite of `kind` for a candidate at threshold u: bigger ones as it gets more overgrown.
-static func _pick_sprite(rng: RandomNumberGenerator, kind: String, u: float) -> String:
-	var list: Array = KINDS[kind][2]
+static func _pick_sprite(rng: RandomNumberGenerator, kind: String, u: float, kinds: Dictionary = KINDS) -> String:
+	var list: Array = kinds[kind][2]
 	var top: int = clampi(int(ceil(float(list.size()) * (0.35 + 0.75 * u))), 1, list.size())
 	return String(list[rng.randi() % top])
 
 
 ## Everything this floor grows at this run: [{name, pos (local), kind, thr}], stable.
-static func plan(floor_num: int, run: int, base_name: String) -> Array:
-	var level: float = Overgrowth.level(floor_num, run)
+static func plan(floor_num: int, run: int, base_name: String, theme: String = "green") -> Array:
+	var rot: bool = theme == "rot"
+	var kinds := kinds_of(theme)
+	var level: float = Rot.level(floor_num, run) if rot else Overgrowth.level(floor_num, run)
 	var out: Array = []
 	if level <= 0.0:
 		return out
 	var fixed: Array = _taken(floor_num, base_name)
 	var placed_rects: Array = []
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(str(WorldState.master_seed) + "corridor_growth" + str(floor_num))
+	rng.seed = hash(str(WorldState.master_seed) + ("corridor_rot" if rot else "corridor_growth") + str(floor_num))
 	# the patches it spreads from: half at the two stairwell ends (the draughts, the broken glass), the
 	# rest anywhere along the wall
 	var centres: Array = []
-	for k in range(CENTRES):
+	for k in range(ROT_CENTRES if rot else CENTRES):
 		var cx: float = rng.randf_range(CD.WALL_X.x, CD.WALL_X.y)
 		if k < 2 and rng.randf() < 0.6:
 			cx = CD.WALL_X.x + 40.0 if k == 0 else CD.WALL_X.y - 40.0
 		centres.append(cx)
 	for i in range(SLOTS):
 		var thr: float = (float(i) + rng.randf()) / float(SLOTS)
-		var kind: String = _pick_kind(rng, thr)
-		var name: String = _pick_sprite(rng, kind, thr)
+		var kind: String = _pick_kind(rng, thr, kinds)
+		var name: String = _pick_sprite(rng, kind, thr, kinds)
 		var tex := _tex(name)
 		# most of it clusters round a patch, which spreads wider as the candidate's threshold rises
 		var near: float = float(centres[rng.randi() % centres.size()]) + rng.randfn(0.0, 55.0 + 230.0 * thr) if rng.randf() < 0.72 else -1.0
@@ -150,6 +182,8 @@ static func _place(rng: RandomNumberGenerator, fixed: Array, placed: Array, kind
 		match kind:
 			"hang":
 				y = CEILING_Y
+			"bloom":
+				y = float(rng.randi_range(22, maxi(23, int(CD.SKIRT_TOP) - 4 - int(size.y))))
 			"creeper":
 				y = float(CD.SKIRT_TOP) + 2.0 - size.y
 			"moss":
@@ -168,7 +202,7 @@ static func _place(rng: RandomNumberGenerator, fixed: Array, placed: Array, kind
 		var r := Rect2(Vector2(x, y), size)
 		var floor_kind: bool = kind in ["tuft", "roots"] or (kind == "fungus" and standing)
 		if not floor_kind:
-			if kind in ["creeper", "moss", "hang", "fungus"]:
+			if kind in ["creeper", "moss", "hang", "fungus", "bloom"]:
 				if _on_door_face(r):
 					continue                                   # ivy may frame a door, never cover its face
 			elif kind in ["shrub", "fern", "flower"]:
@@ -183,10 +217,12 @@ static func _place(rng: RandomNumberGenerator, fixed: Array, placed: Array, kind
 			elif CD._blocked(r, false, true):
 				continue
 		# never over what's reserved (signs, lamps, the exit sign, the lift's plate)…
-		if kind not in ["tuft", "roots", "moss"] and _hits(fixed, r):
+		if (kind not in ["tuft", "roots", "moss"] or (kind == "moss" and tex.resource_path.begins_with(ROT_DIR))) and _hits(fixed, r):      # (a crust is thick: it would lie over a radiator)
 			continue
 		# …and the big kinds only partly overlap each other (ivy and vines may layer into a mass)
 		if kind in ["fern", "shrub"] and _overlap_frac(placed, r, ["fern", "shrub"]) > 0.3:
+			continue
+		if kind == "bloom" and _overlap_frac(placed, r, ["bloom"]) > 0.25:
 			continue
 		placed.append({"r": r, "kind": kind})
 		return Vector2(x, y)
@@ -218,16 +254,17 @@ static func _overlap_frac(placed: Array, r: Rect2, kinds: Array) -> float:
 
 
 ## Adds "CorridorGrowth" over the decals (under the doors and every actor).
-static func add_to(root: Node, floor_num: int, run: int, base_name: String, art_pos: Vector2) -> void:
-	if root.get_node_or_null("CorridorGrowth") != null:
+static func add_to(root: Node, floor_num: int, run: int, base_name: String, art_pos: Vector2, theme: String = "green") -> void:
+	var node_name := "CorridorRot" if theme == "rot" else "CorridorGrowth"
+	if root.get_node_or_null(node_name) != null:
 		return
 	var holder := Node2D.new()
-	holder.name = "CorridorGrowth"
+	holder.name = node_name
 	holder.position = art_pos
-	var items: Array = plan(floor_num, run, base_name)
+	var items: Array = plan(floor_num, run, base_name, theme)
 	# back to front: what stands further up the wall first, floor things by their base
 	items.sort_custom(func(a, b): return float(a["pos"].y) + _tex(a["name"]).get_size().y < float(b["pos"].y) + _tex(b["name"]).get_size().y)
-	var m := meta()
+	var m := rot_meta() if theme == "rot" else meta()
 	for d in items:
 		var s := Sprite2D.new()
 		s.texture = _tex(d["name"])
@@ -241,6 +278,6 @@ static func add_to(root: Node, floor_num: int, run: int, base_name: String, art_
 			Sway.apply_spec(s, spec, hash(str(WorldState.master_seed) + "gsway" + str(floor_num) + str(d["pos"])), run)
 		holder.add_child(s)
 	root.add_child(holder)
-	var decals = root.get_node_or_null("CorridorDecals")
-	if decals != null:
-		root.move_child(holder, decals.get_index() + 1)
+	var under = root.get_node_or_null("CorridorArt" if theme == "rot" else "CorridorDecals")      # (the rot is the wall's own: straight above the painted corridor, below everything hung on it or left in it)
+	if under != null:
+		root.move_child(holder, under.get_index() + 1)

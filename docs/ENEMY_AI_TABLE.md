@@ -132,7 +132,7 @@ it was doing and runs unless it is cornered. **A shove, a stagger or a knockdown
 
 **BUILT, round 59: the Overgrown Servant** (`scripts/enemy_zombie_overgrown.gd`, `scripts/enemy_variants.gd`, the `overgrown` row, art `creatures.py overgrown()`, suite `overgrown_test`): floors 12-6, 25 / 35 / 45 % of a floor's Servants by run, only where a plant
 grows; stands rooted against it, silent, can be walked past if you creep; walking within 80 px, a noise, a hit, a shove or fire tears it loose (0.7 s of leaves and rustling: the warning). Awake: speed 28 (x0.7), 1.6 x the health, hits for 2, burns 2 a second. Left alone 14 s it roots
-again. In the flats of those floors too since round 62 (`docs/OVERGROWTH.md` "Planned rooms"). All numbers are first guesses. The Rot Servant is not built.
+again. In the flats of those floors too since round 62 (`docs/OVERGROWTH.md` "Planned rooms"). All numbers are first guesses. The Rot Servant and a Rot Bloated are built since round 63, with different numbers from the first guesses below: `docs/ROT.md`.
 
 A variant is a base kind + an override block in the same JSON, a `skin` (art), and a biome range. First drafts, all numbers guesses:
 

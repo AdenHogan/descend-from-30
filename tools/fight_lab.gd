@@ -11,7 +11,7 @@ extends Node
 #   bar      how many bodies a FULL bar of breath kills with each weapon, before the player has to stop
 # Game time, not wall time: the tick rate and the time scale go up together, so every step is still 1/60 s of game. Runs in the test sandbox (res://tools/ -> WorldState.data_dir()).
 
-const FEET_ORIGIN := {"standard": 370.0, "overgrown": 370.0}          # (docs/Y_PLANES.md: a Servant's origin; every other kind's is 374)
+const FEET_ORIGIN := {"standard": 370.0, "overgrown": 370.0, "rotten": 370.0}          # (docs/Y_PLANES.md: a Servant's origin; every other kind's is 374)
 const ARENA_X := 620.0
 const LIMIT := 30.0                     # a fight is over after this many seconds of game
 const WEAPONS := {"001": "Knife", "003": "Sword", "002": "Hammer"}
@@ -300,7 +300,7 @@ func _cell(kind: String, n: int, sides: int, style: String, weapon: String) -> D
 
 func _groups() -> Array:
 	var out: Array = []
-	for g in [["standard", 1, 1], ["standard", 2, 1], ["standard", 3, 1], ["standard", 4, 1], ["standard", 5, 1], ["standard", 2, 2], ["standard", 3, 2], ["standard", 4, 2], ["overgrown", 1, 1], ["overgrown", 2, 1], ["overgrown", 3, 1],
+	for g in [["standard", 1, 1], ["standard", 2, 1], ["standard", 3, 1], ["standard", 4, 1], ["standard", 5, 1], ["standard", 2, 2], ["standard", 3, 2], ["standard", 4, 2], ["rotten", 1, 1], ["rotten", 2, 1], ["rotten", 3, 1], ["crawler_rotten", 1, 1], ["overgrown", 1, 1], ["overgrown", 2, 1], ["overgrown", 3, 1],
 			["big", 1, 1], ["big", 2, 1], ["crawler", 1, 1], ["crawler", 2, 1], ["crawler_half", 2, 1], ["crawler_half", 4, 1], ["flyer", 1, 1], ["flyer", 2, 1], ["longarm", 1, 1], ["longarm", 2, 1], ["spitter", 1, 1], ["spitter", 2, 1]]:
 		if _kinds.is_empty() or g[0] in _kinds:
 			out.append(g)

@@ -6078,7 +6078,7 @@ func breach_entrant_delay(apartment_id: String, i: int) -> float:
 const FLAT_FOLLOW_CHANCE := {1: 0.5, 2: 0.6, 3: 0.7}
 const FLAT_FOLLOW_MAX := 2
 const FLAT_FOLLOW_RANGE := 170.0
-const FLAT_FOLLOW_KINDS := ["standard", "crawler", "longarm"]    # not the big (no follow), not the spitter (a turret in a short flat)
+const FLAT_FOLLOW_KINDS := ["standard", "crawler", "longarm", "rotten", "crawler_rotten"]    # not the big (no follow), not the spitter (a turret in a short flat)
 const FLAT_FOLLOW_MIN_DELAY := 1.5
 const FLAT_FOLLOW_MAX_DELAY := 4.5
 const FLAT_FOLLOW_GAP := 0.9

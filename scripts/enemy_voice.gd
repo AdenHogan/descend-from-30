@@ -30,6 +30,23 @@ const SOUNDS := {
 		"hurt": [preload(D + "overgrown_hurt_1.wav"), preload(D + "overgrown_hurt_2.wav")],
 		"death": [preload(D + "overgrown_death_1.wav")],
 	},
+	"rotten": {
+		"idle": [preload(D + "rotten_idle_1.wav"), preload(D + "rotten_idle_2.wav"), preload(D + "rotten_idle_3.wav")],
+		"sniff": [preload(D + "rotten_sniff_1.wav")],                 # it has the scent of your blood
+		"spot": [preload(D + "rotten_spot_1.wav")],
+		"strike": [preload(D + "rotten_strike_1.wav"), preload(D + "rotten_strike_2.wav")],
+		"hurt": [preload(D + "rotten_hurt_1.wav"), preload(D + "rotten_hurt_2.wav")],
+		"death": [preload(D + "rotten_death_1.wav")],
+	},
+	"crawler_rotten": {
+		"idle": [preload(D + "crawler_rotten_idle_1.wav"), preload(D + "crawler_rotten_idle_2.wav")],
+		"spot": [preload(D + "crawler_rotten_spot_1.wav")],
+		"strike": [preload(D + "crawler_rotten_strike_1.wav"), preload(D + "crawler_rotten_strike_2.wav")],
+		"hurt": [preload(D + "crawler_rotten_hurt_1.wav")],
+		"death": [preload(D + "crawler_rotten_death_1.wav")],
+		"swell": [preload(D + "crawler_rotten_swell_1.wav")],
+		"burst": [preload(D + "crawler_rotten_burst_1.wav")],
+	},
 	"big": {
 		"idle": [preload(D + "big_idle_1.wav"), preload(D + "big_idle_2.wav"), preload(D + "big_idle_3.wav"), preload(D + "big_idle_4.wav")],
 		"spot": [preload(D + "big_spot_1.wav")],
@@ -96,6 +113,8 @@ const BLOW_HEAVY := [preload(D + "blow_heavy_1.wav")]
 const KINDS := {
 	"standard": {"db": 0.0, "reach": 650.0, "pitch": [0.86, 1.18], "every": [3.0, 14.0], "first": [0.5, 9.0]},
 	"overgrown": {"db": 0.0, "reach": 600.0, "pitch": [0.90, 1.10], "every": [4.0, 14.0], "first": [2.0, 9.0]},
+	"rotten": {"db": 1.0, "reach": 700.0, "pitch": [0.96, 1.06], "every": [3.0, 12.0], "first": [0.5, 8.0]},
+	"crawler_rotten": {"db": 0.0, "reach": 600.0, "pitch": [0.96, 1.06], "every": [4.0, 13.0], "first": [0.5, 9.0]},
 	"big": {"db": 1.0, "reach": 800.0, "pitch": [0.94, 1.06], "every": [5.0, 12.0], "first": [2.0, 7.0]},
 	"crawler": {"db": -1.0, "reach": 600.0, "pitch": [0.92, 1.10], "every": [4.0, 14.0], "first": [0.5, 9.0]},
 	"crawler_half": {"db": -3.0, "reach": 500.0, "pitch": [0.92, 1.12], "every": [2.5, 8.0], "first": [1.5, 5.0]},
@@ -106,7 +125,7 @@ const KINDS := {
 }
 
 # Who may cut off whom: a moment takes the mouth from one of the same rank or a lower one. (An idle sound never cuts off anything, not even another idle sound.)
-const RANK := {"idle": 0, "spot": 1, "wake": 1, "strike": 2, "shriek": 3, "hurt": 3, "born": 3, "drop": 3, "death": 4}
+const RANK := {"idle": 0, "spot": 1, "sniff": 1, "wake": 1, "strike": 2, "shriek": 3, "hurt": 3, "born": 3, "drop": 3, "death": 4}
 const LOUDER := {"shriek": 3.0}          # dB on top, for one moment: the shriek is the warning to get out of the way
 const VARY := 0.04                       # each time it speaks, its voice sits up to this much higher or lower
 

@@ -36,6 +36,8 @@ const ENEMY_SCENES := {
 	"zombie_flyer": preload("res://scenes/enemy_zombie_flyer.tscn"),
 	"zombie_longarm": preload("res://scenes/enemy_zombie_longarm.tscn"),
 	"zombie_spitter": preload("res://scenes/enemy_zombie_spitter.tscn"),
+	"zombie_rotten": preload("res://scenes/enemy_zombie_rotten.tscn"),                # ...and the floors that have gone off, 20-13: the Rot Servant
+	"zombie_crawler_rotten": preload("res://scenes/enemy_zombie_crawler_rotten.tscn"),     # ...and the Rot Bloated
 	"zombie_overgrown": preload("res://scenes/enemy_zombie_overgrown.tscn"),    # a VARIANT of the standard (scripts/enemy_variants.gd): floors 12-6, by something growing
 	"zombie_bulb": preload("res://scenes/enemy_zombie_bulb.tscn"),    # NOT a mix roll: scripts/plant_sites.gd says which floors hold one and where (`_spawn_bulb`)
 }
@@ -47,6 +49,8 @@ const PRY_ARRIVAL_CLEAR := 330.0
 const ENEMY_SETTLED_Y := {
 	"zombie_standard": 370.0,
 	"zombie_overgrown": 370.0,
+	"zombie_rotten": 370.0,
+	"zombie_crawler_rotten": 374.0,
 	"zombie_big": 374.0,
 	"zombie_crawler": 374.0,
 	"zombie_flyer": 374.0,
@@ -191,6 +195,8 @@ func _apply_corridor_art(floor_num: int) -> void:
 	# ...and this floor's own dressing + horror on top of it (scripts/corridor_decals.gd), so
 	# floors that share a baked image still never look alike; more horror deeper / later.
 	CORRIDOR_DECALS.add_to(self, floor_num, WorldState.current_run, corridor_base_name(floor_num), CORRIDOR_ART_POS)
+	# ...and what has gone bad on the floors between (scripts/rot.gd: 20-13, thinning out under the green to 10): on the walls and the boards themselves, so whatever stands or was left there is in front of it, and the plants lie over it.
+	CORRIDOR_GROWTH.add_to(self, floor_num, WorldState.current_run, corridor_base_name(floor_num), CORRIDOR_ART_POS, "rot")
 	# ...and what is taking the building back: ivy, vines, weeds, shrubs (scripts/corridor_growth.gd —
 	# depth × run via scripts/overgrowth.gd), laid over the decals and under the doors and every actor.
 	CORRIDOR_GROWTH.add_to(self, floor_num, WorldState.current_run, corridor_base_name(floor_num), CORRIDOR_ART_POS)

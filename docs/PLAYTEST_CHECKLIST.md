@@ -57,6 +57,7 @@ whatever you like. An hour covers it, in the order below.
 26. **Flats that have been turned over.** Too messy, not messy enough?
 27. **The dead** lying in corridors and flats: bodies, not shapes?
 28. **Night** (F1, Set Run 3): the torch, the few black corners you can hide in, wardrobes and baths. Do you use them?
+29. **The Rot floors (20-13, round 63).** Do they read as damp and gone off, worse the further down? Get hurt twice and hide: does a Rot Servant coming for you feel fair, and does bandaging up shake it off? Kill a Rot Bloated: is there time to step back before it bursts?
 
 ## If something breaks
 

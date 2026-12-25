@@ -229,7 +229,7 @@ func _test_kinds_live() -> void:
 
 func _test_blows() -> void:
 	print("[a blow that lands on you is heard, one a dive roll goes under is not]")
-	for kind in ["standard", "big", "crawler", "longarm", "overgrown"]:
+	for kind in ["standard", "big", "crawler", "longarm", "overgrown", "rotten", "crawler_rotten"]:
 		var f := _bare()
 		var p := _player(f, 600.0)
 		var z = _put(f, kind, 640.0)

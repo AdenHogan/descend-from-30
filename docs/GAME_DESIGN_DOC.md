@@ -400,7 +400,7 @@ the quest stories themselves and their later stages). The quest **mechanics** be
 5. **Enemies** — a distinct boss silhouette/behaviour; per-type AI beyond the spitter's kiting, the crawler's pounce and the shared
    investigate / search / spot / prey layer (`NPC_AI.md`; fear of fire and flanking built, `ENEMY_AI_TABLE.md`; nothing ever opens a door);
    **depth biomes** (30–21 Hotel, 20–13 Rot, 12–6 Green, 5–1 Nest, each with its own enemy variant — a proposal; the first variant is built, the **Overgrown Servant** on floors 12–6, round 59, and in the flats there since round 62, when every flat on those floors began to grow;
-   the Rot variant and every biome's own art are not);
+   **the Rot** is built since round 63, floors 20–13 and thinning to 10, with a Rot Servant and a Rot Bloated: `docs/ROT.md`; the Hotel and the Nest are not);
    growth in stairwells, in-run growth, light/shade plants.
 6. **Backpack** — drag-to-reorder and stack-splitting on the ring, a quick-use subset, a rummage noise cost, a corpse that
    carries its backpack, a **pack-less mode** (the "ultra difficult" run).

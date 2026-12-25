@@ -10,7 +10,7 @@ extends Node
 # Run: godot --headless res://tests/enemy_turns_test.tscn   (--only=beat,alone,side,order,both,depth,word,mixed,crowds,pounce,dive,plant,stopped,gone,follow,tutorial,shove,weapons)
 
 const CROWD := preload("res://scripts/enemy_crowd.gd")
-const LINE := {"standard": 370.0, "overgrown": 370.0}
+const LINE := {"standard": 370.0, "overgrown": 370.0, "rotten": 370.0}
 const FAST := 6                          # game time runs this many times faster (each step is still 1/60 s)
 const FRAME := 1.0 / 60.0
 
@@ -169,7 +169,7 @@ class EnemyCrowdBeat:
 
 func _test_alone() -> void:
 	print("[one body rests after its own blow]")
-	for row in [["standard", 1.5], ["overgrown", 1.8], ["big", 1.8]]:
+	for row in [["standard", 1.5], ["overgrown", 1.8], ["rotten", 1.7], ["big", 1.8]]:
 		await _open(24)
 		var z := _put(row[0], 60.0)
 		var g := _gaps(await _blows([z], 12.0))
@@ -313,7 +313,7 @@ func _test_mixed() -> void:
 ## The others wait by what a body SAYS of its own blow, so what it says has to be what happens: every kind, every way it has of striking.
 func _test_word() -> void:
 	print("[a body's word]")
-	for row in [["standard", 45.0], ["overgrown", 45.0], ["big", 60.0], ["longarm", 80.0], ["crawler", 45.0], ["crawler", 130.0], ["crawler", 170.0], ["crawler_half", 40.0], ["crawler_half", 130.0], ["flyer", 50.0], ["flyer", 130.0], ["flyer", 170.0]]:
+	for row in [["standard", 45.0], ["overgrown", 45.0], ["rotten", 45.0], ["crawler_rotten", 45.0], ["crawler_rotten", 130.0], ["big", 60.0], ["longarm", 80.0], ["crawler", 45.0], ["crawler", 130.0], ["crawler", 170.0], ["crawler_half", 40.0], ["crawler_half", 130.0], ["flyer", 50.0], ["flyer", 130.0], ["flyer", 170.0]]:
 		await _open(24)
 		var z := _put(row[0], row[1])
 		var began := -1.0
@@ -343,7 +343,7 @@ func _test_crowds() -> void:
 	print("[any crowd, any floor]")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 60
-	var kinds := ["standard", "big", "crawler", "crawler_half", "flyer", "longarm", "overgrown"]
+	var kinds := ["standard", "big", "crawler", "crawler_half", "flyer", "longarm", "overgrown", "rotten", "crawler_rotten"]
 	var total := 0
 	var close: Array = []
 	var idle: Array = []

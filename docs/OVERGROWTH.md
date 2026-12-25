@@ -83,7 +83,7 @@ the journal / a character's line noticing it ("something's growing in here"); lo
 ## Open — depth BIOMES (owner round 33, not built)
 The owner's direction: "different visual biomes that will also have visually distinct enemies around those levels" — the top
 keeps its normalcy and the building gets "worse / creepier / gooier / grosser" going down. The floor-12 growth line is the first
-piece. A proposal to steer (nothing built): **30-21 the Hotel** (normal life, damage + blood only), **20-13 the Rot** (damp, mould,
+piece. A proposal to steer (the Rot is built since round 63: `docs/ROT.md`): **30-21 the Hotel** (normal life, damage + blood only), **20-13 the Rot** (damp, mould,
 peeling, the first goo in the corners; an enemy variant to match), **12-6 the Green** (this overgrowth), **5-1 the Nest** (growth
 turning to flesh / goo; its own enemy variant). The corridor sections (hotel 21-29 / residential 11-20 / institutional 1-10) and the
 per-band enemy tables (`*_CHANCE` LOW/MID/HIGH) are the hooks.

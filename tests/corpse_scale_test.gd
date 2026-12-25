@@ -157,7 +157,7 @@ func _kill_live(parent: Node, scene: String, at: Vector2, key: String) -> Dictio
 ## A BODY IS WHOLE (round 59; owner 2026-12-23: "what does need fixing is the dead body of enemies. The asset is unfinished"): the Servant's and the Deep's were tipped through the floor and cut off at it, the Bloated's ran off
 ## both sides of its cell. Every drawn body stays clear of its cell's sides, rests on the last rows, and holds its share of what stood there alive (measured then: 0.52 and 0.48 cut, 0.99 and 0.77 whole).
 func _test_whole() -> void:
-	for t in {"standard": 0.65, "big": 0.60, "crawler": 0.60, "longarm": 0.35, "overgrown": 0.60}:
+	for t in {"standard": 0.65, "big": 0.60, "crawler": 0.60, "longarm": 0.35, "overgrown": 0.60, "rotten": 0.60, "crawler_rotten": 0.55}:
 		var made := CorpseSprite.make(t)
 		var body: Image = made.sprite_frames.get_frame_texture(made.animation, made.frame).get_image()
 		var alive: Image = made.sprite_frames.get_frame_texture("Idle", 0).get_image()
@@ -165,7 +165,7 @@ func _test_whole() -> void:
 		var r := body.get_used_rect()
 		check(r.position.x >= 2 and r.end.x <= body.get_width() - 2, "%s: its body is not cut at the sides (%d-%d of %d)" % [t, r.position.x, r.end.x, body.get_width()])
 		check(r.end.y >= body.get_height() - 2, "%s: ...and lies on the floor (%d of %d)" % [t, r.end.y, body.get_height()])
-		var want: float = {"standard": 0.65, "big": 0.60, "crawler": 0.60, "longarm": 0.35, "overgrown": 0.60}[t]
+		var want: float = {"standard": 0.65, "big": 0.60, "crawler": 0.60, "longarm": 0.35, "overgrown": 0.60, "rotten": 0.60, "crawler_rotten": 0.55}[t]
 		var share: float = float(_opaque(body)) / float(_opaque(alive))
 		check(share >= want, "%s: ...and is all there (%.2f of the standing figure, at least %.2f)" % [t, share, want])
 

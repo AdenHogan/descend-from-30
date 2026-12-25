@@ -235,6 +235,48 @@
   },
   "scale": 1.9
  },
+ "crawler_rotten": {
+  "anims": {
+   "Attack": [
+    2,
+    10
+   ],
+   "Dead_Dead": [
+    5,
+    1
+   ],
+   "Death": [
+    4,
+    12
+   ],
+   "Hit": [
+    3,
+    4
+   ],
+   "Idle": [
+    0,
+    6
+   ],
+   "Walk": [
+    1,
+    12
+   ]
+  },
+  "cell": [
+   154,
+   110
+  ],
+  "feet_row": 109,
+  "files": {
+   "Attack": "res://assets/monsters/crawler_rotten/Attack.png",
+   "Dead_Dead": "res://assets/monsters/crawler_rotten/Dead_Dead.png",
+   "Death": "res://assets/monsters/crawler_rotten/Death.png",
+   "Hit": "res://assets/monsters/crawler_rotten/Hit.png",
+   "Idle": "res://assets/monsters/crawler_rotten/Idle.png",
+   "Walk": "res://assets/monsters/crawler_rotten/Walk.png"
+  },
+  "scale": 1.9
+ },
  "flyer": {
   "anims": {
    "Attack": [
@@ -363,6 +405,53 @@
    "Idle": "res://assets/monsters/overgrown/Idle.png",
    "Rise": "res://assets/monsters/overgrown/Rise.png",
    "Walk": "res://assets/monsters/overgrown/Walk.png"
+  },
+  "scale": 2.0
+ },
+ "rotten": {
+  "anims": {
+   "Attack": [
+    2,
+    10
+   ],
+   "Dead_Dead": [
+    5,
+    1
+   ],
+   "Death": [
+    4,
+    12
+   ],
+   "Hit": [
+    3,
+    4
+   ],
+   "Idle": [
+    0,
+    6
+   ],
+   "Rise": [
+    6,
+    21
+   ],
+   "Walk": [
+    1,
+    12
+   ]
+  },
+  "cell": [
+   162,
+   116
+  ],
+  "feet_row": 115,
+  "files": {
+   "Attack": "res://assets/monsters/rotten/Attack.png",
+   "Dead_Dead": "res://assets/monsters/rotten/Dead_Dead.png",
+   "Death": "res://assets/monsters/rotten/Death.png",
+   "Hit": "res://assets/monsters/rotten/Hit.png",
+   "Idle": "res://assets/monsters/rotten/Idle.png",
+   "Rise": "res://assets/monsters/rotten/Rise.png",
+   "Walk": "res://assets/monsters/rotten/Walk.png"
   },
   "scale": 2.0
  },

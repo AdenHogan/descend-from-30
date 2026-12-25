@@ -14,7 +14,7 @@ const SCANNED := [
 	"res://scripts/enemy_mind.gd", "res://scripts/enemy_crowd.gd", "res://scripts/follower_exit.gd", "res://scripts/ai_mind.gd",
 	"res://scripts/enemy_plant.gd", "res://scripts/enemy_feet.gd", "res://scripts/enemy_steps.gd", "res://scripts/enemy_plane.gd", "res://scripts/enemy_hurt.gd",
 	"res://scripts/enemy_zombie_standard.gd", "res://scripts/enemy_zombie_big.gd", "res://scripts/enemy_zombie_crawler.gd", "res://scripts/enemy_zombie_crawler_half.gd",
-	"res://scripts/enemy_zombie_flyer.gd", "res://scripts/enemy_zombie_longarm.gd", "res://scripts/enemy_zombie_spitter.gd", "res://scripts/enemy_zombie_bulb.gd", "res://scripts/enemy_zombie_overgrown.gd",
+	"res://scripts/enemy_zombie_flyer.gd", "res://scripts/enemy_zombie_longarm.gd", "res://scripts/enemy_zombie_spitter.gd", "res://scripts/enemy_zombie_bulb.gd", "res://scripts/enemy_zombie_rotten.gd", "res://scripts/enemy_zombie_crawler_rotten.gd", "res://scripts/enemy_zombie_overgrown.gd",
 	"res://scripts/enemy_traits.gd", "res://scripts/fire_sense.gd",          # (the files the AI work adds: skipped while they do not exist)
 ]
 # What may not appear in them: the writes and calls that change a door, a lock or a barricade.
@@ -25,7 +25,7 @@ const FORBIDDEN := [
 const KINDS := {
 	"standard": "res://scenes/enemy_zombie_standard.tscn", "big": "res://scenes/enemy_zombie_big.tscn", "crawler": "res://scenes/enemy_zombie_crawler.tscn",
 	"crawler_half": "res://scenes/enemy_zombie_crawler_half.tscn", "flyer": "res://scenes/enemy_zombie_flyer.tscn", "longarm": "res://scenes/enemy_zombie_longarm.tscn",
-	"spitter": "res://scenes/enemy_zombie_spitter.tscn", "bulb": "res://scenes/enemy_zombie_bulb.tscn", "overgrown": "res://scenes/enemy_zombie_overgrown.tscn",
+	"spitter": "res://scenes/enemy_zombie_spitter.tscn", "bulb": "res://scenes/enemy_zombie_bulb.tscn", "overgrown": "res://scenes/enemy_zombie_overgrown.tscn", "rotten": "res://scenes/enemy_zombie_rotten.tscn", "crawler_rotten": "res://scenes/enemy_zombie_crawler_rotten.tscn",
 }
 const RUN_FRAMES := 720          # twelve seconds of PHYSICS frames (60 a second): a noise walk to the door (the slowest kind needs about 5 s), the 4 s search there, and a while longer
 

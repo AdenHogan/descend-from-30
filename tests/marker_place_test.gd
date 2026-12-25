@@ -13,7 +13,7 @@ extends Node
 
 var failures: int = 0
 const EnemyFeet := preload("res://scripts/enemy_feet.gd")
-const KINDS := ["standard", "big", "crawler", "crawler_half", "flyer", "longarm", "overgrown"]
+const KINDS := ["standard", "big", "crawler", "crawler_half", "flyer", "longarm", "overgrown", "rotten", "crawler_rotten"]
 var _n: int = 0
 
 

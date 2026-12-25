@@ -148,7 +148,7 @@ static func spotted(e: Node2D, who: Node2D) -> void:
 			continue
 		if str(z.get("state")) != "idle" or str(z.get("mind")) != "":
 			continue
-		if AiMind.gap(e, z) <= SPREAD_RANGE:
+		if AiMind.gap(e, z) <= SPREAD_RANGE * float(EnemyTraits.value(EnemyTraits.kind_of(e), "herd", 1.0)):
 			hear(z, who.global_position.x)
 
 

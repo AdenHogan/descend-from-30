@@ -1696,7 +1696,7 @@ func _test_corridor_decals() -> void:
 		var door = bf.get_node_or_null("CorridorDoorDecals")
 		var art = bf.get_node_or_null("CorridorArt")
 		var elev = bf.get_node_or_null("Elevator")
-		check(wall != null and art != null and wall.get_index() == art.get_index() + 1, "decals right above the corridor art%s" % label)
+		check(wall != null and art != null and bf.get_child(wall.get_index() - 1) == (bf.get_node_or_null("CorridorRot") if bf.has_node("CorridorRot") else art) and wall.get_index() <= art.get_index() + 2, "decals right above the corridor art (only the wall's own rot between)%s" % label)
 		check(wall != null and wall.get_index() < bf.get_node("apartment01").get_index(), "...under the doors%s" % label)
 		check(door != null and elev != null and door.get_index() > elev.get_index(), "door marks draw over the doors%s" % label)
 		var plain := 0

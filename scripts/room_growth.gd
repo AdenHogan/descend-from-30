@@ -34,7 +34,7 @@ const FLOOR_DEAD_POTS := ["pot_taldead_10", "pot_taldead_11"]
 # room kinds: how they sit — the skyline they fit, and the row their foot / root is on
 const FIT := {
 	"tuft": "up_floor", "flower": "up_floor", "fern": "up_floor", "shrub": "up_floor", "roots": "up_floor",
-	"creeper": "up_wall", "moss": "up_wall", "hang": "down_ceil", "fungus": "up_wall",
+	"creeper": "up_wall", "moss": "up_wall", "hang": "down_ceil", "fungus": "up_wall", "bloom": "up_wall",
 }
 
 # BALCONIES (owner round 26: "shrubs… shrink them a bit and add them to some balconies so balcony areas look
@@ -86,8 +86,7 @@ static func map_for(art: String) -> Dictionary:
 
 
 static func _tex(name: String) -> Texture2D:
-	var p := DIR + name + ".png"
-	return load(p) if ResourceLoader.exists(p) else null
+	return CG._tex(name)
 
 
 ## Clear room for a sprite `w` wide at column x0 on skyline `sky`: the smallest value over its columns.
@@ -101,25 +100,27 @@ static func clear_over(sky: Array, x0: int, w: int) -> int:
 ## What this module grows at this run: [{name, pos (module-local), kind, thr}], stable per module.
 ## `art` is the module's art name; `slot` 0..2; `balcony` = a balcony's doors are in x < BALCONY_X.
 ## `live_map` = a PLANNED room's map (map_for_plan); empty for a painted one, whose map was measured when it was painted.
-static func plan(art: String, floor_num: int, apartment_id: String, slot: int, run: int, balcony: bool, fire_stage: int = -1, live_map: Dictionary = {}) -> Array:
+static func plan(art: String, floor_num: int, apartment_id: String, slot: int, run: int, balcony: bool, fire_stage: int = -1, live_map: Dictionary = {}, theme: String = "green") -> Array:
 	var out: Array = []
 	var m: Dictionary = live_map if not live_map.is_empty() else map_for(art)
 	if m.is_empty():
 		return out
-	var level: float = Overgrowth.room_level(floor_num, apartment_id, run, fire_stage)
+	var rot: bool = theme == "rot"
+	var kinds: Dictionary = CG.kinds_of(theme)
+	var level: float = CG.Rot.room_level(floor_num, apartment_id, run, fire_stage) if rot else Overgrowth.room_level(floor_num, apartment_id, run, fire_stage)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(str(WorldState.master_seed) + "room_growth" + apartment_id + "/" + str(slot))
+	rng.seed = hash(str(WorldState.master_seed) + ("room_rot" if rot else "room_growth") + apartment_id + "/" + str(slot))
 	var lo_x: int = BALCONY_X if balcony else MARGIN
 	var placed: Array = []                                     # [{r, kind}]
 	for i in range(SLOTS):
 		var thr: float = (float(i) + rng.randf()) / float(SLOTS)
-		var kind: String = CG._pick_kind(rng, thr)
-		var name: String = CG._pick_sprite(rng, kind, thr)
+		var kind: String = CG._pick_kind(rng, thr, kinds)
+		var name: String = CG._pick_sprite(rng, kind, thr, kinds)
 		var tex := _tex(name)
 		var pos = _place(rng, m, placed, kind, tex, lo_x)   # ALWAYS drawn: the stream never depends on the level
 		if tex != null and pos != null and thr < level:
 			out.append({"name": name, "pos": pos, "kind": kind, "thr": thr})
-	if m.has("bodies"):
+	if rot or m.has("bodies"):
 		return out                                             # (a planned room's houseplants are furniture: plant_floor, plant_desk)
 	# a houseplant, if the flat is still kept — independent of the wild growth
 	var hp = _houseplant(rng, m, placed, floor_num, run, lo_x)
@@ -130,7 +131,7 @@ static func plan(art: String, floor_num: int, apartment_id: String, slot: int, r
 
 # A PLANNED ROOM (scripts/furniture_planner.gd, most ordinary flats): its furniture is separate sprites, so what grows ON THE WALL is laid behind them (ivy climbs up behind the wardrobe) and only has to show
 # enough of itself; what stands on the FLOOR is laid in front of them and, as in a painted room, needs its footing clear.
-const BEHIND := ["creeper", "hang", "moss", "fungus"]
+const BEHIND := ["creeper", "hang", "moss", "fungus", "bloom"]
 const SHOWS := 0.6                      # the least of an ivy / a vine that may be left to see past the furniture
 const MASK_STEP := 2
 
@@ -205,19 +206,22 @@ static func _place(rng: RandomNumberGenerator, m: Dictionary, placed: Array, kin
 	# Ivy and vines only go over bare wall. Plants standing on the FLOOR only need their footing clear: the
 	# floor line is in front of the furniture that stands against the back wall, so a fern beside a sofa
 	# is a fern beside a sofa (the nodes draw over it, and it never hides one).
-	var need: int = int(size.y) - int(size.y * 0.25) if kind in ["creeper", "hang"] else (int(size.y) if kind in ["moss", "fungus"] else FOOTING)
+	var need: int = int(size.y) - int(size.y * 0.25) if kind in ["creeper", "hang"] else (int(size.y) if kind in ["moss", "fungus", "bloom"] else FOOTING)
 	var behind: bool = m.has("bodies") and kind in BEHIND
 	for attempt in range(30):
 		var x: int = rng.randi_range(lo_x, int(W - MARGIN - size.x))
-		if not behind and clear_over(sky, x, int(size.x)) < need:
+		var up: int = rng.randi_range(8, maxi(9, int(base) - 18 - int(size.y))) if kind == "bloom" else 0      # (mould is anywhere on the wall: how far off the skirting this one is)
+		if not behind and clear_over(sky, x, int(size.x)) < need + up:
 			continue
-		var y: float = base if kind == "hang" else base - size.y
+		var y: float = base if kind == "hang" else base - size.y - float(up)
 		if kind == "moss" or kind == "roots":
 			y = base + 1.0 - size.y
 		if kind == "fungus" and String(tex.resource_path).contains("fungus_1") or String(tex.resource_path).contains("fungus_2"):
 			y = base - size.y - float(rng.randi_range(6, 26))
 		var r := Rect2(Vector2(x, y), size)
 		if behind and not _shows(r, m):
+			continue
+		if kind == "bloom" and CG._overlap_frac(placed, r, ["bloom"]) > 0.25:
 			continue
 		if kind in ["fern", "shrub", "creeper"] and CG._overlap_frac(placed, r, ["fern", "shrub", "creeper"]) > 0.3:
 			continue
@@ -287,18 +291,19 @@ static func rest_gap(sky: Array, x: int, w: int, h: int, lo: int, hi: int) -> in
 
 ## Lay the growth on a module instance (a Node2D at the module's origin): a "Growth" node straight above its art.
 ## In a planned room (`live_map`) what stands on the floor goes in a second node, "GrowthFront", over the furniture.
-static func add_to(module: Node, art: String, floor_num: int, apartment_id: String, slot: int, run: int, balcony: bool, fire_stage: int = -1, live_map: Dictionary = {}) -> void:
-	if module.get_node_or_null("Growth") != null:
+static func add_to(module: Node, art: String, floor_num: int, apartment_id: String, slot: int, run: int, balcony: bool, fire_stage: int = -1, live_map: Dictionary = {}, theme: String = "green") -> void:
+	var node_name := "Rot" if theme == "rot" else "Growth"
+	if module.get_node_or_null(node_name) != null:
 		return
-	var items: Array = plan(art, floor_num, apartment_id, slot, run, balcony, fire_stage, live_map)
+	var items: Array = plan(art, floor_num, apartment_id, slot, run, balcony, fire_stage, live_map, theme)
 	if items.is_empty():
 		return
 	var holder := Node2D.new()
-	holder.name = "Growth"
+	holder.name = node_name
 	var front := Node2D.new()
-	front.name = "GrowthFront"
+	front.name = node_name + "Front"
 	items.sort_custom(func(a, b): return float(a["pos"].y) + _tex(a["name"]).get_size().y < float(b["pos"].y) + _tex(b["name"]).get_size().y)
-	var meta: Dictionary = CG.meta()
+	var meta: Dictionary = CG.rot_meta() if theme == "rot" else CG.meta()
 	for d in items:
 		var s := Sprite2D.new()
 		s.texture = _tex(d["name"])

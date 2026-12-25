@@ -83,7 +83,7 @@ def main():
                 hard.append('parity: %s %s has %d frames, joe has %d' % (who, k, n, ref[k][1]))
     for kind, info in mj.items():
         want = {'Idle', 'Walk', 'Attack', 'Hit', 'Death', 'Dead_Dead'}
-        if kind in ('standard', 'overgrown'):                      # the Servant that lies in a flat and gets up (enemy_zombie_standard.gd `start_riser`): its own strip since round 59
+        if kind in ('standard', 'overgrown', 'rotten'):                      # the Servant that lies in a flat and gets up (enemy_zombie_standard.gd `start_riser`): its own strip since round 59
             want.add('Rise')
         if set(info['files']) != want:
             hard.append('parity: %s has the wrong strips (%s)' % (kind, sorted(set(info['files']) ^ want)))

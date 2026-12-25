@@ -38,7 +38,66 @@ WHITE = (255, 250, 236, 255)
 def pal(m, d, dd, l):
     """A body's colours, LOUD on purpose (owner: "the monsters are great, but lack colour, depth and shading… All of it is so flat and soft colouring.
     Too soft"): a saturated base, a shadow that changes HUE as well as value, a deep core shadow, a hot light."""
+    if ROTTEN:
+        m, d, dd, l = ROT_OF.get(m, (m, d, dd, l))
     return {'m': P.rgb(m), 'd': P.rgb(d), 'dd': P.rgb(dd), 'l': P.rgb(l), 'll': WHITE}
+
+
+# THE ROT (round 63, floors 20-13): the SAME drawings as the Servant and the Bloated with ROTTEN set for the whole of a kind's build (`build_kind`), so nothing of theirs is drawn twice. Their living tones are
+# answered with these (keyed by the middle tone `pal` is asked for), and the places that show the rot itself (`_rot_front`, `_rot_heap`...) ask the flag. False = byte for byte what they were.
+ROTTEN = False
+ROT_BASE = {'rotten': 'standard', 'crawler_rotten': 'crawler'}
+ROT_OF = {'76666c': ('746644', '4a3c2e', '221a18', 'a4925e'), '5c4654': ('544a38', '342b26', '181314', '706448'), '5e4c5a': ('544a38', '342b26', '181314', '706448'),
+          '6a5468': ('a48e46', '6a5430', '32241a', 'dccb80'),
+          'a04c5c': ('766a3e', '48392a', '201814', 'aa9c5e'), '6a2a38': ('5c4f34', '392e22', '1a130e', '80724a'), 'b86474': ('8a6a4c', '564032', '281a14', 'b89a70'),
+          'd8c890': ('6c5a86', '43345a', '1f162e', 'b09ccc')}
+MOULD = ('b4baa8', '788074', '3e463e', 'e4e8d8')
+MOULD_DK = ('4a5648', '2c362e', '141a16', '7a8a74')
+SLIME = ('8a7a34', '54461e', '241c0e', 'd0c068')
+
+
+def mould(c, x, y, r, seed=0):
+    """A colony of mould on the thing's skin: a ragged patch that follows what it grows on (never a ball stuck on it): sunk and dark at its edge, furred pale toward its middle, pitted, a few threads standing off it."""
+    x, y = _tp(x, y)
+    cx, cy, R = x * K, y * K, r * 1.35 * K
+    dk, lt = pal(*MOULD_DK), pal(*MOULD)
+    rnd = random.Random(seed * 31 + 7)
+    ph = [rnd.uniform(0, 2 * math.pi) for _ in range(3)]
+    was = {}
+    for yy in range(int(cy - R * 1.3), int(cy + R * 1.3) + 1):
+        for xx in range(int(cx - R * 1.3), int(cx + R * 1.3) + 1):
+            if not (0 <= xx < P.CW and 0 <= yy < P.CH):
+                continue
+            dx, dy = (xx + 0.5 - cx) / R, (yy + 0.5 - cy) / (R * 0.8)
+            th = math.atan2(dy, dx)
+            d = math.hypot(dx, dy) / (1.0 + 0.22 * math.sin(3 * th + ph[0]) + 0.14 * math.sin(5 * th + ph[1]) + 0.10 * math.sin(9 * th + ph[2]))
+            if d > 1.0:
+                continue
+            if not c.px[xx, yy][3]:                                                    # off the skin: only its fur
+                if d < 0.55 and (xx * 7 + yy * 3 + seed) % 3 == 0:
+                    was[(xx, yy)] = lt['d']
+                continue
+            n = (xx * 13 + yy * 7 + seed * 5) % 11
+            if d > 0.78:
+                col = dk['dd'] if n % 2 else dk['d']
+            elif d > 0.52:
+                col = dk['m'] if n % 3 else dk['l']
+            elif n in (0, 5):
+                col = lt['dd']
+            else:
+                col = lt['d'] if dy > 0.15 or dx < -0.3 else (lt['l'] if n in (2, 7) else lt['m'])
+            was[(xx, yy)] = col
+    for (xx, yy), col in was.items():
+        c.raw(xx, yy, col)
+
+
+def slime(c, x, y, ln, w=0.8, t=0.0):
+    """A thick rope of it hanging: wide where it leaves, a neck, a heavy bead at the end with a light on it. `t` swings and stretches it."""
+    m = pal(*SLIME)
+    e = ln * (1.0 + 0.16 * math.sin(2 * math.pi * t))
+    soft(c, [(x, y, w * 1.3), (x + 0.2, y + e * 0.35, w * 0.7), (x + 0.3, y + e * 0.75, w * 0.5), (x + 0.3, y + e, w * 1.25)], m)
+    X, Y = _tp(x + 0.5, y + e - 0.3)
+    c.raw(int(X * K), int(Y * K), (250, 240, 190, 255))
 
 
 def one(col):
@@ -416,6 +475,23 @@ def _husk_trunk(c, bob, pulse, sway, ph, walking, fr, gap=None, tongue=True):
         ty = 31.0 + bob + 2.0 * math.sin(2 * math.pi * (ph * 2 if walking else fr / 6.0))
         P.limb(c, (25.6, 31.4 + bob), (tx, ty), 1.9, pal('7a2a3c', '4a1426', '22060e', 'a8505c'))
         P.limb(c, (tx, ty), (tx + 2.4, ty + 1.8), 1.1, one('8a3a4a'))
+    if ROTTEN:
+        _rot_front(c, bob, pulse, ph if walking else fr / 6.0)
+
+
+def _rot_front(c, bob, pulse, t):
+    """What the rot has done to the Servant: its side has fallen in on its ribs, mould has furred its shoulders and hip, one sac has split and runs down its back."""
+    bone = pal('c8ba8a', '8a7850', '46382a', 'ece2b8')
+    hole = pal('3a2018', '200e0c', '100606', '5c3424')
+    blob(c, 17.6, 32.4 + bob, 3.9, 6.0, pal('5e4a30', '3c2c20', '1c130f', '8a744a'), wet=False)      # the edge of it, curling
+    blob(c, 17.7, 32.5 + bob, 3.1, 5.2, hole, wet=False)
+    for i, y in enumerate((28.8, 31.4, 34.0, 36.3)):
+        w = (2.3, 3.1, 3.0, 2.0)[i]
+        soft(c, [(17.6 - w, y + 0.9 + bob, 0.55), (17.4, y - 0.1 + bob, 0.75), (17.6 + w, y + 0.7 + bob, 0.55)], bone)
+    for i, (x, y, r_) in enumerate(((21.8, 18.6, 3.2), (16.8, 20.6, 2.2), (15.0, 38.6, 2.2), (21.8, 40.0, 2.2), (13.4, 24.0, 2.0))):
+        mould(c, x, y + bob, r_, i)
+    slime(c, 12.4, 26.6 + bob, 8.0 + 1.6 * pulse, 0.9, t)
+    slime(c, 15.4, 39.6 + bob, 5.4, 0.7, t + 0.4)
 
 
 def husk(c, ph, pulse, walking, fr):
@@ -456,6 +532,10 @@ def husk(c, ph, pulse, walking, fr):
     if GROWN:
         _grown_arm(c, pts, bob)
         return
+    if ROTTEN:                                                                        # the skin has slid down its forearm and hangs off it (seen when the arm is up or out: at rest it hung in front of the hips)
+        if ATK is not None:
+            slime(c, (pts[0][0] + pts[1][0]) / 2.0, (pts[0][1] + pts[1][1]) / 2.0 + 1.0 + bob, 5.6, 0.9, ph if walking else fr / 6.0)
+        mould(c, pts[0][0] - 0.4, pts[0][1] - 0.8 + bob, 1.4, 9)
     P.limb(c, (pts[1][0], pts[1][1] + bob), (pts[2][0], pts[2][1] + bob), 1.7, one('2a0a22'))
     P.limb(c, (pts[2][0], pts[2][1] + bob), (pts[3][0], pts[3][1] + bob), 1.2, one('2a0a22'))
 
@@ -530,6 +610,11 @@ def ooze(c, ph, pulse, walking, fr):
                 ang = math.pi * (0.1 + 0.16 * q)
                 rd = (1.5 + 4.0 * v) * s
                 c.put(bx + rd * math.cos(ang) * (1 if q % 2 else -1), by_ - rd * math.sin(ang) + 2.2 * v * v * s, (240, 226, 170, 255) if q % 2 else (150, 40, 56, 255))
+    if ROTTEN:                                                                         # mould over the heap's back, thick as fur, riding on its lobes
+        for i, (li, dx_, dy_, r_) in enumerate(((5, -0.4, -2.6, 3.0), (7, 0.6, -2.0, 2.8), (0, -0.6, -2.8, 2.2), (6, 1.4, -2.2, 2.0), (8, 0.8, -1.4, 1.7))):
+            mould(c, spots[li][0] + dx_ * s, spots[li][1] + dy_ * s, r_ * s, i)
+        for i, (li, dx_) in enumerate(((1, -1.0), (3, 1.6))):
+            slime(c, spots[li][0] + dx_, spots[li][1] - 0.6, 3.4 * s, 0.8, t + 0.3 * i)
     # the MOUTH: a seam of teeth down the front at rest; in an attack the wind-up parts it a little and the strike splits it wide open
     m = 0.10 if ATK is None else (0.30 * (-ATK) if ATK < 0 else ATK)
     mxx, myy = X(35.0), gy - 5.2 * s
@@ -1021,15 +1106,16 @@ from PIL import Image, ImageDraw
 # (watched in the game: the louse at 2.0 was 130 px long, the reach at 1.5 filled the corridor's height; the old fuzz at 1.9 was 74 x 53 px (87 x 74 screaming) and "dominated the screen" — owner 2026-12-03: "the flying enemy is crazy big. I think
 # reduce the size by half". The Seam's own SCALE (1.5, creatures_seam.py) keeps that: its mass is ~29 x 41 px, ~37 wide shrieking. Nothing else changes with it: the scene keeps its sprite at the origin and EnemyFeet lifts the drawn feet to the player's
 # line by measurement (Idle frame 0's lowest pixel: the falling bead), so the hover's `_h` is the air under that pixel — see scripts/enemy_zombie_flyer.gd MASS_DROP.)
-SCALE = {'standard': 2.0, 'overgrown': 2.0, 'crawler': 1.9, 'crawler_half': 1.9, 'flyer': SM.SCALE, 'big': 2.0, 'longarm': 1.4, 'spitter': 1.6, 'bulb': 1.6}      # (a half is drawn at the Bloated's own pixel size: the heap is what is smaller; the Pod at the 1.6 the owner saw it at: 102 x 77 px idle)
+SCALE = {'standard': 2.0, 'overgrown': 2.0, 'rotten': 2.0, 'crawler_rotten': 1.9, 'crawler': 1.9, 'crawler_half': 1.9, 'flyer': SM.SCALE, 'big': 2.0, 'longarm': 1.4, 'spitter': 1.6, 'bulb': 1.6}      # (a half is drawn at the Bloated's own pixel size: the heap is what is smaller; the Pod at the 1.6 the owner saw it at: 102 x 77 px idle)
 GOO = {'standard': ('b02840', '6a1028', '2a0612'), 'crawler': ('a83a4c', '5a1a28', '240810'), 'flyer': ('8a7c96', '4a3e58', '1a1026'), 'big': ('8a6a78', '4a3446', '24182c'),
        'longarm': ('8a2a34', '4c1218', '200608'), 'spitter': ('a4ff2a', '3ab81e', '167a2a'), 'bulb': ('a4ff2a', '3ab81e', '167a2a')}
 GOO['overgrown'] = ('5a4a28', '34301a', '14160c')     # sap and rot, not blood
+GOO['rotten'] = GOO['crawler_rotten'] = ('6e5c2c', '3e3218', '181109')      # what is left when flesh has gone to water
 GOO['crawler_half'] = GOO['crawler']                  # the same flesh, the same puddle
 ANIMS = (('Idle', 6, 6.0, True), ('Walk', 12, 9.0, True), ('Attack', 10, 12.0, True), ('Hit', 4, 8.0, True), ('Death', 12, 10.0, False), ('Dead_Dead', 1, 1.0, True))
 RISE_FRAMES = 18                                      # the getting up itself; the strip has three before it: lying, and two twitches
 RISE = ('Rise', 3 + RISE_FRAMES, 12.0, False)          # ...and, for the kinds that can be found lying on a flat's floor, the strip that gets them up (`husk_rise`)
-RISES = ('standard', 'overgrown')
+RISES = ('standard', 'overgrown', 'rotten')
 
 
 def anims_of(name):
@@ -1097,7 +1183,7 @@ def _flash(im, k):
 
 def _pool(size, foot, name, radius):
     """The stuff it leaves on the floor: three flat ellipses on the feet row, darker at the edge."""
-    c1, c2, c3 = (P.rgb(h) for h in GOO[name])
+    c1, c2, c3 = (P.rgb(h) for h in (GOO['rotten'] if ROTTEN else GOO[name]))
     im = Image.new('RGBA', size, (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     fx, fy = foot
@@ -1210,7 +1296,7 @@ def _burst_frame(i, src, foot, k, wide, ch):
 def _puddle(c, X, half, name, seed=3):
     """What ran out of it, seen along the floor: an uneven pool with a NEAR edge as well as a far one (it was the upper half of an ellipse standing on the cell's last row, so it ended in a ruled line), a dark
     skin at the rim, lit where the light lies on it, a few drops thrown clear."""
-    c1, c2, c3 = (P.rgb(h) for h in GOO[name])
+    c1, c2, c3 = (P.rgb(h) for h in (GOO['rotten'] if ROTTEN else GOO[name]))
     lit = tuple(min(255, int(v * 1.35) + 24) for v in c1[:3]) + (255,)
     r = random.Random(seed)
     last = int(math.ceil((G + 1.0) * K)) - 1
@@ -1325,6 +1411,9 @@ def husk_dead(c, X, lift=DEAD_LIFT, waits=None, tilt=0.0):
         soft(c, q([(-1.2, 9.4, 1.1), (0.2, 8.8, 1.6), (1.3, 7.6, 1.6), (2.0, 6.2, 1.2), (2.7, 5.0, 0.45)]), lick, over=0.0)
         soft(c, q([(-0.2, 8.9, 0.28), (0.9, 7.7, 0.28), (1.7, 6.4, 0.28)]), one('3a0e1e'))
         teeth(c, [at(x, h) for x, h in ((-8.0, 9.6), (-5.4, 9.2), (-3.0, 8.8), (3.8, 8.1), (5.8, 7.6))], BONE)
+        if ROTTEN:
+            for i, (x, h, r_) in enumerate(((-13.6, 9.6, 2.0), (5.6, 10.4, 1.7), (-9.0, 5.0, 1.4))):
+                mould(c, *at(x, h), r_, i)
     # the near leg, out along the floor
     bare_foot(c, at(28.2, 1.9), -54 + 9 * jerk, flesh)
     soft(c, q([(8.4, 4.8, 4.4), (13.6, 3.7, 3.4), (18.4, 3.0, 2.5), (22.6, 2.6, 2.4), (28.0, 1.9, 1.4)]), flesh, over=0.25)
@@ -1510,6 +1599,9 @@ def ooze_dead(c, X, s=1.0):
         soft(c, [(x, y, 0.34 * s) for x, y in ((X + a * s, G - b * s) for a, b in pts)], one('4a1626'))
     for bx, by, r in ((-13.8, 8.4, 1.5), (-6.8, 7.2, 1.1), (14.0, 4.2, 1.3), (-17.6, 3.0, 1.0), (9.4, 1.9, 1.1)):       # blisters gone slack
         blob(c, X + bx * s, G - by * s, r * 1.2 * s, r * 0.8 * s, pus, wet=False)
+    if ROTTEN:
+        for i, (bx, by, r_) in enumerate(((-11.6, 8.8, 2.2), (-16.6, 5.0, 1.6), (5.2, 7.0, 1.7), (13.6, 4.0, 1.5))):
+            mould(c, X + bx * s, G - by * s, r_ * s, i)
     for x_, h, dx, dy in ((27.0, 1.5, 1.8, 0.3), (-28.0, 1.2, -1.7, 0.4)):                # ...and two that are not in it any more
         soft(c, q(((x_, h, 0.85), (x_ + dx, h + dy, 0.45))), fang)
 
@@ -1926,7 +2018,7 @@ REGEN = '--regen' in sys.argv
 # WHEN THE HIT LANDS (owner 2026-11-29: "we need to look at enemy attacks"). The enemy scripts deliver the blow when the attack state's timer runs out (standard / long arm / crawler / spitter 0.8 s,
 # the big 1.2 s) — but the Attack art peaked at frame 4 (~0.4 s) and was back to its recovery frames by the time the blow landed, so the strike was seen 0.4 s BEFORE it hurt. Now the Attack's per-frame
 # durations are set from those timer values: a slow WIND-UP (the tell), a short lunge, the STRIKE frame on screen as the blow lands, then the recovery.
-ATTACK_STRIKE = {'standard': 0.8, 'overgrown': 1.0, 'big': 1.2, 'longarm': 0.77, 'spitter': 0.8, 'bulb': 1.0, 'crawler': 0.8, 'crawler_half': 0.5, 'flyer': 0.7}      # (the Bloated's half bites in half a second: scripts/enemy_zombie_crawler_half.gd `ATTACK_WIND`)
+ATTACK_STRIKE = {'standard': 0.8, 'overgrown': 1.0, 'rotten': 0.9, 'crawler_rotten': 0.8, 'big': 1.2, 'longarm': 0.77, 'spitter': 0.8, 'bulb': 1.0, 'crawler': 0.8, 'crawler_half': 0.5, 'flyer': 0.7}      # (the Bloated's half bites in half a second: scripts/enemy_zombie_crawler_half.gd `ATTACK_WIND`)
 STRIKE_FRAME = 4                      # the frame of the Attack drawing where the lunge peaks (`shifts` in build)
 
 
@@ -1949,6 +2041,16 @@ def attack_durations(kind, n=10, fps=12.0):
     return [s * fps for s in secs]
 
 
+def build_kind(name):
+    """`build`, for a kind that may be the ROT's version of another (ROT_BASE): that one's drawing, with ROTTEN set while it is made."""
+    global ROTTEN
+    ROTTEN = name in ROT_BASE
+    try:
+        return build(ROT_BASE.get(name, name))
+    finally:
+        ROTTEN = False
+
+
 def write_all():
     """One PNG STRIP per animation per monster: assets/monsters/<kind>/<Anim>.png (Idle, Walk, Attack, Hit, Death, Dead_Dead), frames left to right (owner 2026-11-25: "a sprite sheet for each
     animation type"). The SpriteFrames points at those files; an existing strip is not overwritten unless the generator is run with --regen (a hand-redrawn one is safe); the frame count is
@@ -1956,7 +2058,7 @@ def write_all():
     from pixlib import side_by_side
     os.makedirs(OUT, exist_ok=True)
     meta = {}
-    for name, (sets, (cw, ch)) in zip(SCALE, side_by_side(build, list(SCALE))):
+    for name, (sets, (cw, ch)) in zip(SCALE, side_by_side(build_kind, list(SCALE))):
         kdir = os.path.join(OUT, name)
         os.makedirs(kdir, exist_ok=True)
         files = {}
