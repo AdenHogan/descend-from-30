@@ -7,7 +7,7 @@ extends Node
 #   * a pounce and a dive are blows like any other; a plant spits on its own cycle and nobody waits for it; the tutorial's scripted body is as it was;
 #   * a shove goes to the one whose blow is on its way;
 #   * a knife, a sword and a blunt weapon cost about the same breath a kill (a rare sword cost twice a hammer's).
-# Run: godot --headless res://tests/enemy_turns_test.tscn   (--only=beat,alone,side,order,both,depth,mixed,pounce,dive,plant,stopped,gone,follow,tutorial,shove,weapons)
+# Run: godot --headless res://tests/enemy_turns_test.tscn   (--only=beat,alone,side,order,both,depth,word,mixed,crowds,pounce,dive,plant,stopped,gone,follow,tutorial,shove,weapons)
 
 const CROWD := preload("res://scripts/enemy_crowd.gd")
 const LINE := {"standard": 370.0, "overgrown": 370.0}
@@ -39,7 +39,7 @@ func _ready() -> void:
 	Engine.physics_ticks_per_second = 60 * FAST
 	Engine.max_physics_steps_per_frame = 64
 	Engine.time_scale = float(FAST)
-	var parts := {"beat": _test_beat, "alone": _test_alone, "side": _test_one_side, "order": _test_order, "both": _test_both_sides, "depth": _test_depth, "mixed": _test_mixed, "pounce": _test_pounce, "dive": _test_dive,
+	var parts := {"beat": _test_beat, "alone": _test_alone, "side": _test_one_side, "order": _test_order, "both": _test_both_sides, "depth": _test_depth, "word": _test_word, "mixed": _test_mixed, "crowds": _test_crowds, "pounce": _test_pounce, "dive": _test_dive,
 		"plant": _test_plant, "stopped": _test_stopped, "gone": _test_gone, "follow": _test_follow_through, "tutorial": _test_tutorial, "shove": _test_shove, "weapons": _test_weapons}
 	for part in parts:
 		if only == "" or part in only.split(","):
@@ -310,6 +310,66 @@ func _test_mixed() -> void:
 	await _shut()
 
 
+## The others wait by what a body SAYS of its own blow, so what it says has to be what happens: every kind, every way it has of striking.
+func _test_word() -> void:
+	print("[a body's word]")
+	for row in [["standard", 45.0], ["overgrown", 45.0], ["big", 60.0], ["longarm", 80.0], ["crawler", 45.0], ["crawler", 130.0], ["crawler", 170.0], ["crawler_half", 40.0], ["crawler_half", 130.0], ["flyer", 50.0], ["flyer", 130.0], ["flyer", 170.0]]:
+		await _open(24)
+		var z := _put(row[0], row[1])
+		var began := -1.0
+		var said := 0.0
+		var came := -1.0
+		var how := ""
+		var was: float = z.blow_ago
+		var t := 0.0
+		while t < 10.0 and came < 0.0:
+			await get_tree().physics_frame
+			t += FRAME
+			var due: Array = z.blows_due()
+			if began < 0.0 and not due.is_empty():
+				began = t
+				said = due[0]
+				how = "a dive" if str(z.get("dive")) == "scream" else ("a pounce" if str(z.get("pounce")) == "wind" else "a blow")
+			if began >= 0.0 and (z.blow_ago < was - 0.0001 or z.get("_red_landed") == true):
+				came = t - began
+			was = z.blow_ago
+		check(came >= 0.0 and absf(came - said) <= 0.035, "%s from %.0f px: %s it says will land in %.2f s lands in %.2f" % [row[0], row[1], how, said, came])
+		await _shut()
+
+
+## Every kind with every other, at any distance, on any floor, from one side or both. (Written after a playthrough's last seconds showed two blows half a second apart: the checks above had each kind in ONE arrangement, and
+## what a body SAYS of its blow - `blows_due` - was wrong for a Seam from close by and 0.06 s out for a Bloated's pounce. 208 such crowds were run then, about 4,150 blows, none too close; these are a dozen of them.)
+func _test_crowds() -> void:
+	print("[any crowd, any floor]")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 60
+	var kinds := ["standard", "big", "crawler", "crawler_half", "flyer", "longarm", "overgrown"]
+	var total := 0
+	var close: Array = []
+	var idle: Array = []
+	var seen := {}
+	for i in 12:
+		var f := rng.randi_range(2, 29)
+		await _open(f)
+		var zs: Array = []
+		var who := "floor %d:" % f
+		for k in rng.randi_range(2, 5):
+			var kind: String = kinds[rng.randi() % kinds.size()]
+			var x := rng.randf_range(35.0, 200.0) * (1.0 if rng.randf() < 0.6 else -1.0)
+			seen[kind] = true
+			zs.append(_put(kind, x))
+			who += " %s %.0f" % [kind, x]
+		var b := await _blows(zs, 12.0)
+		total += b.size()
+		if _least_on_a_side(b) < CROWD.beat(f) - 0.06 or _least_across(b) < CROWD.CROSS_GAP - 0.06:
+			close.append("%s: %.2f s on a side (the beat is %.2f), %.2f s across" % [who, _least_on_a_side(b), CROWD.beat(f), _least_across(b)])
+		if b.size() < 6:
+			idle.append("%s: %d blows in 12 s" % [who, b.size()])
+		await _shut()
+	check(close.is_empty() and seen.size() == kinds.size(), "a dozen crowds of any kinds at any distance keep the beat (%d blows, all %d kinds)%s" % [total, seen.size(), "" if close.is_empty() else " - too close: " + str(close)])
+	check(idle.is_empty(), "...and none of them stands and looks (%d blows in 144 s)%s" % [total, "" if idle.is_empty() else " - idle: " + str(idle)])
+
+
 func _test_pounce() -> void:
 	print("[a pack springs one at a time]")
 	await _open(24)
@@ -344,6 +404,8 @@ func _test_dive() -> void:
 	var together := 0
 	var dives := 0
 	var was := ""
+	var spun := {}
+	var ended: Array = []                            # `blow_ago` on the frame a lunge is over
 	var t := 0.0
 	while t < 16.0:
 		await get_tree().physics_frame
@@ -351,13 +413,41 @@ func _test_dive() -> void:
 		var now := 0
 		for z in zs:
 			now += 1 if z.dive != "" else 0
+			if spun.get(z, "") == "spin" and z.dive == "":
+				ended.append(z.blow_ago)
+			spun[z] = z.dive
 		together = maxi(together, now)
 		var first := str(zs[0].dive) + "/" + str(zs[1].dive)
 		if first != was and "scream" in first and not ("scream" in was):
 			dives += 1
 		was = first
 	check(together == 1 and dives >= 2, "never two in a dive at once (%d), and they do dive (%d in 16 s)" % [together, dives])
+	check(ended.size() >= 2 and float(ended.max()) < 0.05, "a lunge is a blow like any other: the rest is counted from its end (%s)" % str(ended))
 	await _shut()
+	# what it says of itself, shrieking (0.4 s of it left) and lunging, 34 px short of its reach: 340 px a second, so a tenth of a second (and the two frames of DIVE_JOINS)
+	await _open(24)
+	var one := _put("flyer", 100.0)
+	one.set_physics_process(false)
+	one.player = _p
+	one.state = "chase"
+	one.global_position.x = _p.global_position.x + one._attack_reach() + 34.0
+	one.dive = "scream"
+	one._dive_t = 0.4
+	var said_scream: float = one.blows_due()[0]
+	one.dive = "spin"
+	one._dive_t = 0.5
+	var said_spin: float = one.blows_due()[0]
+	check(absf(said_scream - 0.53) < 0.02 and absf(said_spin - 0.13) < 0.02, "a Seam knows when its bite will land from where it is (%.2f s shrieking, %.2f s lunging)" % [said_scream, said_spin])
+	await _shut()
+	# a lunge from close by arrives long before a whole one would (half a second sooner: a playthrough found the two blows)
+	for row in [[["standard", 40.0], ["flyer", 62.0]], [["flyer", 60.0], ["flyer", 90.0]], [["flyer", 120.0], ["standard", 60.0]]]:
+		await _open(24)
+		var near: Array = []
+		for c in row:
+			near.append(_put(c[0], c[1]))
+		var b := await _blows(near, 20.0)
+		check(_least_on_a_side(b) >= 0.94 and b.size() >= 14, "%s: a Seam's lunge from close by comes in its turn too (least %.2f s apart, %d blows in 20 s)" % [str(row), _least_on_a_side(b), b.size()])
+		await _shut()
 
 
 func _test_plant() -> void:

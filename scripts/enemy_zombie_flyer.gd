@@ -254,7 +254,7 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 		return false                                             # the light holds it off: it does not start a shriek into a torch
 	if _dive_cd <= 0.0 and distance <= detection and reach < INF and reach <= DIVE_RANGE and reach > _attack_reach() + 4.0 and is_instance_valid(player) \
 			and FireSense.path_clear(self, signf(player.global_position.x - global_position.x), DIVE_RANGE) \
-			and ENEMY_CROWD.my_turn(self, player, [SCREAM_TIME + DIVE_TIME]):          # (one of a pair dives at a time: enemy_crowd.gd "TAKING TURNS")
+			and ENEMY_CROWD.my_turn(self, player, [SCREAM_TIME + _lunge_time()]):          # (one of a pair dives at a time: enemy_crowd.gd "TAKING TURNS")
 		dive = "scream"
 		_dive_t = SCREAM_TIME
 		_dive_dir = signf(player.global_position.x - global_position.x)
@@ -272,10 +272,17 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 func blows_due() -> Array:
 	match dive:
 		"scream":
-			return [_dive_t + DIVE_TIME]
+			return [_dive_t + _lunge_time()]
 		"spin":
-			return [_dive_t]
+			return [minf(_dive_t + DIVE_JOINS, _lunge_time())]
 	return super()
+
+
+## How long the lunge will really take from here: it bites the moment it reaches them, so from close by that is much sooner than the whole lunge (as the Bloated's `_leap_time`; round 60: a playthrough's last seconds
+## showed a Seam's bite half a second after a Servant's, from the same side).
+const DIVE_JOINS := 0.03         # s: the frame between the shriek and the lunge and the one it arrives on (measured)
+func _lunge_time() -> float:
+	return clampf((_reach_to_player() - _attack_reach()) / DIVE_SPEED, 0.0, DIVE_TIME) + DIVE_JOINS
 
 
 func wall_mode_blocks() -> bool:

@@ -36,9 +36,9 @@ Nothing is stored: who is winding up and who has just struck is read off the bod
 | 4 round you | 0.8 | 1.9 | 1.5 |
 | 1 / 2 Overgrown | 2.0 / 1.0 | 3.6 / 1.9 | 3.6 / 1.8 |
 | 1 / 2 Deep | 2.4 / 1.2 | 3.6 / 1.9 | |
-| 1 / 2 Bloated | 1.6 / 0.8 | 3.2 / 2.1 | |
-| 2 / 4 halves of one | 1.1 / 0.7 | 4.0 / 4.1 | |
-| 1 / 2 Seams | 3.3 / 1.7 | 6.0 / 3.4 | |
+| 1 / 2 Bloated | 1.6 / 0.8 | 3.2 / 2.0 | 3.2 / 1.7 |
+| 2 / 4 halves of one | 1.1 / 0.7 | 4.0 / 3.9 | 2.8 / 2.7 |
+| 1 / 2 Seams | 3.3 / 1.7 | 6.0 / 3.9 | 6.0 / 3.0 |
 | 1 / 2 Chimeras | 2.7 / 2.7 | 3.4 / 3.4 | |
 | 1 Pod | 6.4 | 6.4 | |
 
@@ -117,7 +117,24 @@ bank notes before the wallet, a gun with nothing to put in it (kept in the hope 
 
 ## 5. Whole playthroughs
 
-(being measured now: seeds 501-505 and 511-515, the same buildings before and after)
+Ten buildings (seeds 501-505 and 511-515), a morning, an afternoon and a night character in each, played by the bot before and after: 30 lives each way. (The five by the old game with a person's bag are section 4's; `docs/BOT_RUNS.md` "Round 60" has every floor.)
+
+| 30 lives each way | before | now |
+|---|---|---|
+| deepest floor: median / mean / best | 23 / 23.0 / 14 | 23 / 23.1 / **12** |
+| at the last blow: nothing left to hit with | 15 | 16 |
+| ...a weapon, and no breath to swing it | 8 | 11 |
+| ...**could still fight** | **7** | **3** |
+| from Wounded to down, the median | 0.6 s | 1.6 s |
+| blows taken / kills a life (median) | 20 / 42 | 20 / 38 |
+| breath spent / come back in the reserve / given back by rest and packs, a life (median) | 411 / 165 / 212 | 482 / 254 / 207 |
+| share of a life at the bottom of the bar | 55 % | 58 % |
+
+**Read it like this:** the game is not easier (the same floor, the same number of blows), but it is fairer. Dying with a weapon in hand and the breath to swing it, which is what a mobbing looks like, went from about one life in four to one in ten; the rest are spent when
+they go down. So nothing was made harder to pay for it: the rule set before the measuring was "add pressure only if they get much deeper", and they do not. What moves the depth now is breath (section 3) and nothing else that was tried.
+
+Thirty lives is still a small sample, and the bot does not sneak, hide or throw much. The "now" lives were played before the last correction: watching their last seconds showed a Seam that dived from close by biting half a second after a Servant (it told the others its bite would
+land up to half a second later than it did), and the Bloated's pounce was 0.06 s out. Both say what happens now, and `enemy_turns_test` "word" holds every kind to it; "crowds" plays a dozen mixes of any kinds at any distance (208 were run when it was written, about 4,150 blows, none too close).
 
 ## 6. Left alone, and why
 

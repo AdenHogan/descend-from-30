@@ -141,13 +141,14 @@ func blows_due() -> Array:
 		"wind":
 			return [_pounce_t + _leap_time() + pounce_bite_wind]
 		"leap":
-			return [minf(_pounce_t, _leap_time()) + pounce_bite_wind]
+			return [minf(_pounce_t + POUNCE_JOINS, _leap_time()) + pounce_bite_wind]
 	return super()
 
 
 ## How long the leap will really take from here: it bites the moment it lands, so from close by that is sooner than the whole leap.
+const POUNCE_JOINS := 0.06       # s: the three or four frames between the coil, the leap and the bite (each is taken up on the frame after the last one ends; measured: 0.055 to 0.066 from every distance)
 func _leap_time() -> float:
-	return clampf((_reach_to_player() - _attack_reach()) / pounce_speed, 0.0, pounce_time)
+	return clampf((_reach_to_player() - _attack_reach()) / pounce_speed, 0.0, pounce_time) + POUNCE_JOINS
 
 
 ## Stop pouncing (a hit, a shove, the leap done, the wall). `cool` = start the cooldown.
