@@ -66,6 +66,7 @@ standing one.
 - **A window counted on the wall's clock closes while a capture is still drawing** (round 61: the banister's second press has 4 s of real time; three rendered captures side by side took longer over the 20 frames between the presses, and `stair_border_check.sh` said BLIND for everybody but a Joe
   run alone). BLIND is "it did not happen", not "it is wrong": run the same steps alone, and as Joe, before looking for a fault in the figure.
 - **A bound equal to what the thing usually does is a coin waiting to land wrong** (round 61: `enemy_turns_test` wanted two dives in 16 s and there were nearly always exactly two). Do not lower it: set the scene so that it happens often (the two Seams are held where a dive begins: 8), and the check sees more as well. It
+- **Two creatures in one fixture take turns** (round 60 on): whether BOTH of them act inside a few seconds is chance. A test that asks what one kind does gives it a floor to itself (round 61: `fire_sense_test`).
   showed at once that "never two diving" was never true, only "never two lunging, and a beat between them".
 - **`max(set(letters), key=...)` picks a different winner on a tie from one run of Python to the next** (strings hash by a random seed): sort first, or an art script is "stale" one run in ten (round 61, `cast.py`).
 

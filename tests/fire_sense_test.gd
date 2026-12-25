@@ -229,30 +229,24 @@ func _test_shove() -> void:
 func _test_tactics() -> void:
 	print("[tactics: no spring or lunge across a fire; the Pod does not back into one]")
 	for lit in [false, true]:
-		var bf = await _floor()
-		if lit:
-			await _fire(bf, 640.0, 660.0)
-		var pl = bf.get_node_or_null("Player")
-		var c = await _creature(bf, "crawler", 520.0)
-		var f = await _creature(bf, "flyer", 500.0)
-		pl.global_position = Vector2(760.0, 386.0)
-		c._pounce_cd = 0.0
-		f._dive_cd = 0.0
-		pl.global_position = Vector2(720.0, 386.0)              # 120 off: inside its spring (130)
-		c.global_position.x = 600.0
-		f.global_position.x = 600.0
-		c.alert_to_noise(30.0)
-		f.alert_to_noise(30.0)
-		var sprang := false
-		var lunged := false
-		for i in range(240):
-			await get_tree().physics_frame
-			sprang = sprang or c.pounce != ""
-			lunged = lunged or f.dive != ""
-		check(sprang != lit, "the Bloated %s across %s" % ["does not spring" if lit else "springs", "a fire" if lit else "clear floor"])
-		check(lunged != lit, "the Seam %s across %s" % ["does not lunge" if lit else "lunges", "a fire" if lit else "clear floor"])
-		bf.queue_free()
-		await _frames(3)
+		for kind in ["crawler", "flyer"]:                     # (one at a time: side by side they take turns at the player, and the Seam that had to wait sometimes walked in instead of lunging - round 61)
+			var bf = await _floor()
+			if lit:
+				await _fire(bf, 640.0, 660.0)
+			var pl = bf.get_node_or_null("Player")
+			var z = await _creature(bf, kind, 520.0)
+			z.set("_pounce_cd" if kind == "crawler" else "_dive_cd", 0.0)
+			pl.global_position = Vector2(720.0, 386.0)              # 120 off: inside its spring (130)
+			z.global_position.x = 600.0
+			z.alert_to_noise(30.0)
+			var went := false
+			for i in range(240):
+				await get_tree().physics_frame
+				went = went or str(z.pounce if kind == "crawler" else z.dive) != ""
+			var does: String = "the Bloated " + ("does not spring" if lit else "springs") if kind == "crawler" else "the Seam " + ("does not lunge" if lit else "lunges")
+			check(went != lit, "%s across %s" % [does, "a fire" if lit else "clear floor"])
+			bf.queue_free()
+			await _frames(3)
 	var bf = await _floor()
 	await _fire(bf, 500.0, 520.0)
 	var pl = bf.get_node_or_null("Player")
