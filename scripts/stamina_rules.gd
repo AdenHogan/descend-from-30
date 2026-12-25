@@ -4,7 +4,7 @@ extends RefCounted
 ## THE STAMINA RULES - ONE table of numbers and the pure rules that read them (owner round 54c; the whole design is in docs/STAMINA.md).
 ##
 ## Stamina is a RESOURCE, like health, not a timer: running, walking at the combat pace, swinging, shoving and the dive roll SPEND it, and it comes back from only three
-## places - REST (a full bar at a merchant floor's rest slot, and at the start of every run), ITEMS (an Ice Pack; a little from a First Aid Kit), and the RESERVE REFILL: the bottom 20 % of the bar is an
+## places - REST (a full bar at a merchant floor's rest slot, and at the start of every run), ITEMS (an Ice Pack; a little from a First Aid Kit or Painkillers), and the RESERVE REFILL: the bottom 20 % of the bar is an
 ## emergency section that refills by itself, but ONLY while the character is in the SCAVENGE stance (slow, quiet, searching) - so "fight, back off, wait to full" is gone.
 ##
 ##   the bar            100   (the old scale, so a perk that said "+30 max" keeps its meaning)
@@ -34,7 +34,7 @@ const COLLAPSE_TIME := 3.0
 const SLIVER := 1.0
 const CLIMB_COST := 12.0                # a balcony climb on a rope (a jump costs none: it costs injury)
 const ICE_PACK_POINTS := 25.0           # one use of an Ice Pack (the item has two uses)
-const HEAL_BREATH := {"007": 16.0}      # what a MEDICAL item gives back on top of its healing, by item id: a First Aid Kit, one shove's worth. Another one needs a row here and its line in Items.json
+const HEAL_BREATH := {"007": 16.0, "010": 8.0}      # what a MEDICAL item gives back on top of its healing, by item id: a First Aid Kit, one shove's worth; Painkillers, half that a use. Another one needs a row here and its line in Items.json
 const RESERVE_MAX := 50.0               # however many perks deepen the reserve (Vivianne 36 + Steady Breath 8 + Deep Reserve 16 would be 60), half the bar is the most that refills by itself
 
 ## ADRENALINE (the Adrenaline Junkie upgrade): in the reserve, a run costs nothing for SURGE_TIME seconds, then it wears off, then it needs SURGE_COOLDOWN before it can start again.

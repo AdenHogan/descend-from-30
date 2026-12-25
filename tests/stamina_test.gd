@@ -514,7 +514,7 @@ func _test_bar_and_items() -> void:
 	check(WorldState.inventory.size() == 1 and int(WorldState.inventory[0].current_durability) == doses, "…and a use is not burned at a full bar")
 	WorldState.inventory.clear()
 	# a First Aid Kit heals AND gives back one shove (HEAL_BREATH); a bandage only heals; the kit is not spent at full health
-	for row in [["007", 16.0], ["006", 0.0]]:
+	for row in [["007", 16.0], ["010", 8.0], ["006", 0.0]]:
 		_play_as("dark_woman")
 		WorldState.inventory.clear()
 		WorldState.add_to_inventory(row[0])
@@ -1005,7 +1005,19 @@ func _test_ice_pack_data() -> void:
 	check(ItemCodex.wear_text(d).contains("%d stamina" % int(StaminaRules.ICE_PACK_POINTS)) and not ItemCodex.wear_text(d).contains("third"), "the codex says so too (%s)" % ItemCodex.wear_text(d))
 	for id in StaminaRules.HEAL_BREATH:
 		var says := "restores %d stamina" % int(StaminaRules.HEAL_BREATH[id])
-		check(raw.contains("states and " + says) and ItemCodex.wear_text(ItemData.get_item(id)).contains(says), "%s: its data and the codex say what it gives back (%s)" % [id, ItemCodex.wear_text(ItemData.get_item(id))])
+		check(raw.replace("states and", "state and").contains("state and " + says) and ItemCodex.wear_text(ItemData.get_item(id)).contains(says), "%s: its data and the codex say what it gives back (%s)" % [id, ItemCodex.wear_text(ItemData.get_item(id))])
+	# what does ONE job (bandage: healing, Ice Pack: stamina) is found more often than what does both, in the rooms and on the things
+	var share := {}
+	for r in ["bedroom", "kitchen", "bathroom", "study", "living_room", "dining_room"]:
+		var pool: Dictionary = ItemData.get_spawn_pool_for_room(r)
+		var sum := 0.0
+		for n in pool:
+			sum += float(pool[n])
+		for id in ["006", "011", "010", "007"]:
+			share[id] = float(share.get(id, 0.0)) + float(pool.get(ItemData.get_item(id)["name"], 0.0)) / sum
+	for one in ["006", "011"]:
+		for both in StaminaRules.HEAL_BREATH:
+			check(share[one] > share[both] and WorldState.ZOMBIE_LOOT_POOL.count(one) > WorldState.ZOMBIE_LOOT_POOL.count(both), "%s turns up more often than %s (rooms %.3f / %.3f, drops %d / %d)" % [one, both, share[one], share[both], WorldState.ZOMBIE_LOOT_POOL.count(one), WorldState.ZOMBIE_LOOT_POOL.count(both)])
 	# the touch overlay's big button names what the hand does: an Ice Pack is USED (it is pressed on, not drunk)
 	WorldState.inventory.clear()
 	WorldState.add_to_inventory("011")

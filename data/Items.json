@@ -76,7 +76,7 @@
       "ITEM_NAME": "Painkillers",
       "ITEM_DESCRIPTION": "Not feeling your finest? Take a chill pill. Or an actual pill. Seriously, it will help.",
       "VALUE_PROPERTY": "is_health_item",
-      "PROPERTY_DURABILITY": "2 uses, heals 1 state each use",
+      "PROPERTY_DURABILITY": "2 uses, heals 1 state and restores 8 stamina each use",
       "PROPERTY_SPAWN_RARITY": 2,
       "PROPERTY_WEIGHT_SIZE": null
     },

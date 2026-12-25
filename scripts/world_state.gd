@@ -6805,11 +6805,11 @@ func spawn_player_corpse_into(parent: Node, floor_num: int, scene: String, apart
 # ~18% chance on standard zombie death. Biased toward consumables.
 
 const ZOMBIE_LOOT_POOL = [
-	"006", "006", "006",  # Bandages      weight 3
-	"007", "007",         # First Aid Kit weight 2
-	"009", "009",         # Ice Pack      weight 2
-	"010",                # Painkillers   weight 1
-	"011",                # Adrenaline    weight 1
+	"006", "006", "006",  # Bandages      weight 3   (healing only: the common one)
+	"011", "011",         # Ice Pack      weight 2   (stamina only: the other common one)
+	"009", "009",         # Torn Clothes  weight 2
+	"010",                # Painkillers   weight 1   (heal AND give stamina back, so they are the rarer finds: owner 2026-12-25)
+	"007",                # First Aid Kit weight 1
 	"033", "033", "033",  # Bank Notes    weight 3 (bundle rolled at pickup)
 ]
 const ZOMBIE_LOOT_CHANCE = 0.18
