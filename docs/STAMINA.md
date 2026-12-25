@@ -24,6 +24,8 @@ So: stamina is spent by actions, and comes back from only three places: **rest**
 - **A max-stamina perk hands over the points it adds** (stamina only comes back by rest and items now); a drawback that shrinks the bar cuts what stood above it.
 - **The Ice Pack** is 2 uses of 25 points each (it was 35 % of the bar a use); it is not burned at a full bar.
 
+**What it comes to in play** (round 60, 30 bot lives; `docs/ENEMY_TUNING.md` 3): about 480 points spent in a life, 11 a kill, 58 % of the life at 20 or under. It is what ends a run now. The options, one of them measured (a refill of 6 a second), are there; nothing was changed.
+
 ## The four characters
 
 | | Shove | Swing (bat) | Run | Reserve | Emergency shoves | Leaves after them | Shoves in a full bar |

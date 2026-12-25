@@ -392,3 +392,28 @@ Vivianne 23 (9 of them), Alex 25 (9), Joe 25 (7), Amina 25 (5): no character sta
 * **Pockets, again:** shown a median of 6.5 melee weapons each (mean 6.3), took 1 (mean 1.7); 139 left because the bag was full. In the bags at the end: an empty gun (29 of 30), a fire extinguisher (26), a crowbar (10), bank notes with no wallet (9).
 * **Who does the hurting:** 582 hits, the Servant 403, the Bloated and its halves 63, the Chimera about 34, the Deep 25, the bosses 21, the Pod 13, fire 12.
 * **A third playthrough that cannot die** (seed 593) also walked all three characters out of the front door: 877 things killed, 4.6 game hours, nothing stuck, no engine errors.
+
+## Round 60 — before and after the enemy tuning (45 lives of the old game, 30 of the new)
+Ten buildings, `--human`, three characters each: seeds 501-505 and 511-515 on the game as round 59 left it, then the same ten with the things taking turns and the blades worth carrying (`docs/ENEMY_TUNING.md`). Raw tables: `docs/bot_runs/round60_sweep.md`.
+
+| seed | before (runs 1, 2, 3) | now | | seed | before | now |
+|---|---|---|---|---|---|---|
+| 501 | 22, 20, 23 | 26, 21, 29 | | 511 | 21, 16, 22 | 22, 22, 21 |
+| 502 | 23, 27, 23 | 25, 28, 23 | | 512 | 25, 27, 28 | 20, 25, 23 |
+| 503 | 25, 23, 25 | 22, 29, 25 | | 513 | 14, 27, 26 | 24, 29, 24 |
+| 504 | 20, 26, 28 | 19, 23, 23 | | 514 | 23, 23, 22 | 17, 29, 22 |
+| 505 | 22, 18, 17 | **12**, 18, 21 | | 515 | 27, 23, 23 | 26, 21, 25 |
+
+**Median floor 23 before and 23 now; mean 23.0 and 23.1; best 14 and 12. Nobody reached the lobby, nobody got stuck.** What changed is how they die: with a weapon and the breath to swing it, 7 of 30 before and 3 of 30 now. The table and the reading are in
+`docs/ENEMY_TUNING.md` section 5; the rest here.
+* **The same bot does not play the same life twice** (seed 501 went 17, 24, 22 in round 59 and 22, 20, 23 when the same fights were played again this round), so compare medians of many, never one seed with itself.
+* **The bag.** It packs like a person now (`tools/bot_loot.gd` `person_bag`: a spare weapon before anything but a first aid, what only takes up room goes first). That was measured alone on 501-505: weapons taken 2.1 -> 3.1 a life, weapons left because the bag was full 55 -> 42, median floor
+  23 -> 23. Three spare hammers do not help somebody who cannot lift one.
+* **Breath** is what a life is made of: about 480 spent, 11 a kill, 38 kills, seven floors. 58 % of a life is spent with 20 breath or less.
+* **Who does the hurting** (647 blows): the Servant 459, the Pod's spit and bite about 42, the Chimera 39, the Bloated and its halves 38, the Seam 31, fire 18, the Deep 8, the Overgrown 8, the bosses 3. (The tally calls a blow with nothing inside 120 px `far:` and names the nearest body, so a Pod's
+  spit can be booked to an idle Servant.)
+* **Flat keys seldom pay for their slot:** 127 were found in the 75 lives, 68 taken, **10 opened their door** (none of the 23 taken in the new game). A key's flat is drawn from five floors up to five floors down (`WorldState.get_key_target_for_anchor`), so over the whole building **45 % of keys are for a floor above you**, already
+  passed, 10 % for this one and 45 % for one still ahead (on floors 29 to 20, where these lives were spent: 34 / 11 / 55). Not changed: what a key is for is the owner's (`docs/OWNER_QUESTIONS.md`).
+* **What reading their last seconds found in the game:** a Seam that dived from close by bit half a second after a Servant on the same side, out of its turn; the Bloated's pounce was 0.06 s out. Both fixed after these runs (`9bc209b6`), with a check on every kind.
+* **And in the engine's log:** one line, "Tween started with no Tweeners", from a tea table opened in one frame, in three of the 25 playthroughs. Fixed in the game this round (`5837f988`), after the copy these runs were played on was made.
+* **Random keys** (`tools/monkey`): six sessions on the tuned game, 72 game minutes, half of them mortal: no impossible state, nothing a save loses, no script errors.

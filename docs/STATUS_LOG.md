@@ -3454,7 +3454,10 @@ Owner: "Do all the still to do" (of round 59's list), "But not the pixel lab one
   - **A shove goes to the one whose blow is coming.** The Deep's wind-up and damage are data now, not two literals in its script.
   - **A knife does 2 and a sword 3** (both did 1): a sword cost twice a hammer's breath a kill. A survivor's blade follows, at half.
   - **The playthrough bot packs like a person** (`--bag=person`, the default for `--human`): a spare weapon before anything but a first aid; an empty gun, an extinguisher with no fire ahead go first.
-  - SWEEPLINE
-  - 33 deliberate breakages, all caught; two of them needed new checks, and one check of the suite's own was found to fail on a busy machine (`docs/GOTCHAS.md`).
+  - **Whole playthroughs, ten buildings before and after, 30 lives each way** (`docs/BOT_RUNS.md` "Round 60"): median floor 23 and 23, best 14 and 12, as many blows taken; dying with a weapon in hand and the breath to swing it 7 -> 3. Not easier, fairer; so
+    nothing was made harder to pay for it. What ends a life is breath (480 spent, 11 a kill, 58 % of it at the bottom of the bar): `StaminaRules.REFILL_RATE` 6 instead of 4 was measured as an option and NOT built, the design is the owner's.
+  - **Found by reading their last seconds** (`9bc209b6`): a Seam that dived from close by bit out of its turn (it said "after the whole lunge" however near it was), and a Bloated's pounce was 0.06 s out. Every kind is held to its word now (`enemy_turns_test` "word"), and a dozen random
+    crowds are played in the suite (208 when it was written: about 4,150 blows, none too close).
+  - 43 deliberate breakages, all caught; two of them needed new checks, and one check of the suite's own was found to fail on a busy machine (`docs/GOTCHAS.md`).
 - **Found on the way:** a one-frame opening (the tea table) started an empty animation, an engine error (`5837f988`).
 - **For the owner:** `docs/PLAYTEST_CHECKLIST.md` written again (the old one was July's build), and a reel of every new sound (`tools/sound_reel.tscn`, F6; sent as a video).

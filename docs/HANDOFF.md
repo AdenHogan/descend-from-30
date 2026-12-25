@@ -27,8 +27,9 @@
 ## Waiting on the owner
 
 1. **To play:** `docs/PLAYTEST_CHECKLIST.md`. The fights, the sounds and the people first.
-2. **Breath is what ends a run now** (`docs/ENEMY_TUNING.md` 3): BREATHLINE Their design, so nothing was changed; the options are listed there.
-3. **The bag** (`docs/ENEMY_TUNING.md` 4): packing a spare weapon did not get the bots deeper. Whether bank notes should take a slot before the wallet, and whether an empty gun is worth its slot, is theirs.
+2. **Breath is what ends a run now** (`docs/ENEMY_TUNING.md` 3): a bot's life is about 480 breath, 11 a kill, and 58 % of it is spent at the bottom of the bar; with the things taking turns a rested player gets a fair fight and a spent one still goes down. Their design, so nothing
+   was changed. The option that was measured: the reserve coming back at 6 a second instead of 4 (`StaminaRules.REFILL_RATE`).
+3. **The bag** (`docs/ENEMY_TUNING.md` 4): packing a spare weapon did not get the bots deeper. Whether bank notes should take a slot before the wallet, whether an empty gun is worth its slot, and whether a key may be for a floor already passed (45 % of them are: `docs/BOT_RUNS.md` "Round 60") is theirs.
 4. The four old synthesised moans (`assets/audio/zombie/moan_1..4.wav`) lie unused until the owner has heard the new voices.
 5. Placeholder lines: `failing`, `word_*`, `tip_*` in `data/survivor_dialogue.json`; the first barricaded flat's line in `door.gd`.
 6. The older, longer list (Joe's clips, the logo, dark zones, the pack's frame, the stairs): `docs/OWNER_QUESTIONS.md`.

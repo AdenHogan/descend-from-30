@@ -77,6 +77,21 @@ What each is for now: a **knife** is cheap, quick, short and soon spent; a **swo
 
 Eight goes a cell: read the rows, not a single number. With a hammer the deep floors are as hard as they were and the middle ones a little kinder; with a blade the game is a different one; with nothing in the hand a single Servant still wins in the end.
 
+**The other kinds, and mixed crowds** (hammer, floor 24, a full bar; `--kinds=standard+flyer` is a Servant with a Seam behind it): how many went down, and the stages of health it cost on average (5 is Dying)
+
+| | before | now |
+|---|---|---|
+| 1 of any kind | 0 of 8 | 0 of 8 |
+| 2 Deep | 3 of 8, 4.1 | 0 of 8, 2.8 |
+| 2 Bloated | 5 of 8, 3.6 | 0 of 8, 0.0 |
+| 2 Seams | 0 of 8, 0.4 | 0 of 8, 0.2 |
+| 2 Servants and a Seam: one side / both sides | 0 of 16, 0.6 / 0 of 16, 0.7 | 0 of 16, 0.2 / 0 of 16, 0.6 |
+| 2 Servants and 2 Seams: one side / both sides | 1 of 16, 1.9 / 6 of 16, 3.2 | 0 of 16, 1.2 / 6 of 16, 2.8 |
+| 2 Chimeras, 2 Pods | 8 of 8 | 8 of 8 |
+
+(The lab's person never walks up to something that strikes from further than their arm, so a pair that does always wins: read the last row as "do not stand there", not as a balance fault.) The mixed crowds were measured because the playthroughs' Seams bit twice as often for each one met
+as before (31 blows from 44 Seams, 16 from 43): in the lab no mixture with a Seam in it costs more health than it did, rested or beginning with 20 breath (12 to 16 goes a cell), so that was who happened to meet them.
+
 ## 3. Breath
 
 **What a run dies of is breath, not blows.** A bot spends about 400 breath in a life, 10 to 12 a kill, so a life has about 38 kills in it; of the nine things it meets on a floor it kills five or six, and that is seven or eight floors. It spends 55 to 60 % of its
