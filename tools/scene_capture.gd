@@ -634,6 +634,8 @@ func _do(step: String) -> void:
 					who_n.set_physics_process(false)
 					who_n.animated_sprite.face(-1.0 if at_n > pl_n.global_position.x else 1.0)
 					who_n.animated_sprite.show_held(true)
+					if not who_n.animated_sprite.sprite_frames.has_animation(p[5]):
+						print("unknown step: npc has no pose \"%s\" (%s)" % [p[5], " ".join(who_n.animated_sprite.sprite_frames.get_animation_names())])      # (pose() passes over a name it does not know, and the picture then shows somebody standing)
 					who_n.animated_sprite.pose(p[5], true)
 			await _frames(1)
 		"resident":
