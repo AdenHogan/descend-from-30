@@ -1,6 +1,6 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-25, after round **64**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-26, after round **65**.
 
 ## Where things stand
 
@@ -13,13 +13,15 @@
 - **Round 60** was round 59's "still to do" list: the living have bodies of their own (`docs/NEIGHBOURS.md`), recorded sounds for every creature and the fire (`docs/AUDIO.md`), the fights measured and tuned (`docs/ENEMY_TUNING.md`), a play checklist (`docs/PLAYTEST_CHECKLIST.md`, 28 lines now).
 - **Round 63: the Rot is built** (`docs/ROT.md`): floors 20-13 go off, thinning to 10 under the plants, corridors and flats; a **Rot Servant** that comes to a hurt player by smell and a **Rot Bloated** that swells and bursts. Round 62 finished the Overgrown floors (`docs/OVERGROWTH.md`).
 - **Round 64: the NPC overhaul has begun** (its scope was never written down by anybody; the order is mine). Built: residents you can talk to, help and haggle with, the living's fear of fire (`docs/RESIDENTS.md` "Talking to them", `docs/NPC_AI.md`).
-- **Next in it, in this order:** quest 006 Into the Breach (save the neighbour in time; the prey logic exists), 004 the maintenance worker, 003 the Babysitter, then somebody who walks with you, and the barricade-keeper. Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
+- **Round 65: quest 006 Into the Breach** (`docs/QUESTS.md`) and **voices for the neighbours**: gibberish strung from recorded noises (`docs/VOICES.md`). The four voices are stand-ins cut from public-domain readings until the owner records the noises on that page's sheet.
+- **Next, in the order the owner approved (2026-12-26):** 004 the maintenance worker, 003 the Babysitter, then somebody who walks with you, and the barricade-keeper; 005 the Prepper is KEPT, as a joke (`docs/QUEST_LIST.md`). Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
 - **Waits for Pixel Lab credit** (0.75 of a generation left; ask before spending): biome art, boss set pieces, and everything in the order above. The merchant in the lift is the last figure in the building still drawn as the coloured
   template: a person row in `tools/art/neighbours.py` would dress them (offered, not asked for).
 - **None of rounds 54-64 has been played by the owner, and nobody has listened to round 60's sounds.** Everything about feel is a first guess.
 
 ## Checks
 
+- **The owner opens the project in Godot 4.8** (seen 2026-12-26); the tests here run on 4.6. A first open prints "Could not find script for class" until the editor is relaunched: the class list is not written yet. Ten suites of round 65 were run on 4.8 as well, clean (breach_quest, babble, quest, merchant_smoke, building_floors, controls, transition, seam, profile, fire); the rest have not been.
 - **Last FULL gate:** 2026-12-25, 00:23 to 00:43 UTC, on `9bc209b6`: 125 of 128 suites. The three red ones each met a rare building or a rare fall, and were cured the same night: a check that did not know painted rooms (`flat_end_test`), a flat that was not as empty as its test
   thought (`pack_frame_test`), and a real fault, a chair left standing on one corner (`upheaval_test`). Their suites, those that read what changed, and all 29 art checks are green after it.
 - **Since then, on round 61:** all 128 suites by name in two halves, clean (one test fixture mended: two creatures in one fixture take turns now, so give each its own floor), and all 32 art checks.
@@ -35,7 +37,7 @@
 3. **The bag** (`docs/ENEMY_TUNING.md` 4): whether bank notes should take a slot before the wallet, and whether an empty gun is worth its slot.
 4. The four old synthesised moans (`assets/audio/zombie/moan_1..4.wav`) lie unused until the owner has heard the new voices.
 5. Placeholder lines: everything under `settle`, `talk`, `need_*`, `friend_*`, `goods`, `price`, `any`, `quiet` in `data/npc_dialogue.json`; `failing`, `word_*`, `tip_*` in `data/survivor_dialogue.json`; the first barricaded flat's line in `door.gd`.
-6. **Voices for the living:** recorded human voices would beat anything made here (CC0 sets, or an actor); quest 005 the Prepper sits against "preparedness is not a thing": keep, recast or drop.
+6. **The voices:** the owner's own recordings (`docs/VOICES.md`, the sheet), and whether the playable characters should babble too (silent now). The lines of quest 006 in `data/quests.json`.
 7. The older, longer list (Joe's clips, the logo, dark zones, the pack's frame, the stairs): `docs/OWNER_QUESTIONS.md`.
 
 ## Standing decisions

@@ -111,3 +111,13 @@ recording make each sound). All of them are **CC0 / public domain** (https://cre
 | 433735 | Voices_Of_Marz | TiffanyMarzVO_Shrieker_Screeching_Screaming_Nazgul_Demon_Voice.wav | flyer_shriek |
 
 <!-- end of the recorded sounds -->
+
+## The neighbours' voices (stand-ins, `voices/`)
+Single syllables cut by `tools/cut_voices.py` from recordings their readers dedicated to the public domain through LibriVox (CC0 1.0). Thank you to:
+
+| voice | reader | from |
+|---|---|---|
+| w1 | Cori Samuel | *Frankenstein*, https://archive.org/details/frankenstein_cs_librivox |
+| w2 | Ruth Golding | *The Haunted Man and the Ghost's Bargain*, https://archive.org/details/haunted_man_rg_librivox |
+| m1 | Phil Benson | *The Experienced English Housekeeper*, https://archive.org/details/experienced_housekeeper_pb_librivox |
+| m2 | Simon Evers | *Buried Alive*, https://archive.org/details/buried_alive_1306_librivox |

@@ -1,5 +1,7 @@
 # Audio — how it is made, what "clean" means, the two music tracks
 
+> The neighbours' gibberish voices (round 65) have their own page: `docs/VOICES.md`.
+
 > **BUILT v1 (round 46).** The owner: *"There's a lot of what feels like static and noise in the audio. It needs cleaning. Maybe also create a more pulse
 > pounding track too that fits horror themes for entering breach rooms."* Everything here is generated in code (CC0, `assets/audio/LICENSE.md`) except the
 > Kenney footsteps / impacts / door slams and, **since round 60, the creatures' voices and the fire, which are cut from recordings** (below). **None of it could be listened to in the cloud session — it was judged with numbers and spectrograms; the owner's

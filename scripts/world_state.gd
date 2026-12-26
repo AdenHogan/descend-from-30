@@ -2680,7 +2680,12 @@ func character_traits(cid: String = "") -> Dictionary:
 
 
 func has_trait_flag(flag: String) -> bool:
-	return flag in character_traits().get("flags", [])
+	if flag in character_traits().get("flags", []):
+		return true
+	for id in quest_upgrades:                              # (quest 006 teaches the Super's ear)
+		if flag in Quests.UPGRADES.get(id, {}).get("flags", []):
+			return true
+	return false
 
 
 func _stat_mods_sources() -> Array:
@@ -3105,6 +3110,13 @@ func get_listen_report_for_apartment(apt_id: String) -> Dictionary:
 			"resident": resident_for(apt_id).get("temper", "") if alive else "",
 		}
 	var breached := get_door_state(apt_id) == DoorState.BREACHED
+	var qb: Dictionary = QuestBreach.listen(apt_id) if breached else {}
+	if not qb.is_empty():                              # quest 006: the neighbour in there is what you hear
+		var said: String = str(qb["line"])
+		if has_trait_flag("exact_hearing") and int(qb["dead"]) > 0:
+			said = _exact_listen_line(int(qb["dead"]), "apartment") + " " + said
+		return {"count": int(qb["dead"]), "has_big": bool(qb["big"]), "category": _listen_category(int(qb["dead"]), bool(qb["big"])), "line": said,
+			"nearness": get_listen_nearness("apartment", apt_id), "event": "quest"}
 	var has_big = breached
 	var count: int
 	if has_big:

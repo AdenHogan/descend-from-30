@@ -1,4 +1,4 @@
-# Quests — the framework and the first two (BUILT v1, round 39)
+# Quests — the framework and the first three (BUILT v1, rounds 39 + 65)
 
 > Owner brief: *"Let's start on quest mechanics, and populating our building with NPCs in contextually appropriate areas."*
 > Design lives in `docs/QUEST_LIST.md` (outcomes + rewards per quest, the owner's words). This file is how they RUN.
@@ -105,10 +105,19 @@ bandages**, **put him out of his misery**, **leave**.
   **revolver (5 of 6 rounds)** is on the floor.
 - **Never helped** → by run 2 the couple have turned.
 
+### 006 — Into the Breach (breach, floors 7–23; `scripts/quest_breach.gd`, round 65)
+A third `kind`, **`breach`**: the site is a flat whose door is in pieces (one the building broke open itself, else one this quest breaks open; never a gun cabinet's floor or a two-room flat).
+- **When.** It waits. The screams begin in the run in which somebody first comes to the floor (or steps out on the balcony above it), so nobody loses it on a floor they never reached. From then it is that run's event: walk away or die, and the next character finds a body in an ordinary breach.
+- **The flat.** The neighbour is at the far end. Two Servants (three from run 2) and a **Deep** that leads them are between you, walking away: at half pace, noticing you at 0.6 of their sight (`EnemyMind.INTENT`), until something turns them. The Deep is nearest the door and carries the flat's key.
+- **The clock.** 34 s of one of them being ON the neighbour (`HOLD`; the rescue clock of `Survivor._tick_peril`): about 40 s from the door if nobody interferes. Measured with a simple bot that only swings and backs off, 8 lives a weapon: a new hammer saved them 8 times of 8 with 15-33 s left and was nearly spent;
+  a weaker weapon (item 014) broke first in 6 of 8. A knife alone against all of them is death.
+- **After.** They live, the diary says to see if they are all right, and what they learnt lying still is **Improved Hearing** (`Q_ears`: listens 40% faster, hears the exact number, as the Super does). From then they are somebody you saved: a quiet flat, a favour owed, a patch-up in a later run.
+- The neighbour has no `look` in the data on purpose: they are anybody, one of the building's ordinary faces, drawn per building.
+- Every line is a placeholder. Tests: `breach_quest_test`.
+
 ## Not built yet
 
-- **006 Into the Breach** (a neighbour at the back of a breach room, the dead trudging toward them) — the prey logic exists (the dead go for the
-  nearer meal) but the quest's timed layout hasn't been built. **002 / 003 / 004 / 005 / 007 / 008 / 009 / 011** per `QUEST_LIST.md`; the general
+- **002 / 003 / 004 / 005 / 007 / 008 / 009 / 011** per `QUEST_LIST.md`; the general
   quest log beyond the journal page, quest-room reservation and achievements are still open (GDD §11).
 - Choosing a quest option with a **gamepad or keyboard**: the options are buttons in the bubble (mouse / touch) and nothing focuses them.
 - A dev hook in the F1 menu to jump a quest's stage (tests set it directly).

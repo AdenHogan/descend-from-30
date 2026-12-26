@@ -68,7 +68,7 @@ func _test_data() -> void:
 		for k in ["number", "title", "kind", "floors", "start", "states", "on_giver_died"]:
 			if not d.has(k):
 				problems.append("%s: missing %s" % [qid, k])
-		if not (str(d.get("kind", "")) in ["corridor", "flat"]):
+		if not (str(d.get("kind", "")) in ["corridor", "flat", "breach"]):
 			problems.append("%s: bad kind" % qid)
 		var fl: Array = d.get("floors", [0, 0])
 		if fl.size() != 2 or int(fl[0]) < 2 or int(fl[1]) > 28 or int(fl[0]) > int(fl[1]):
@@ -143,6 +143,8 @@ func _test_sites() -> void:
 				check(false, "seed %d: %s on floor %d breaks the band / merchant / fire rule" % [seed_value, qid, f])
 			if str(d["kind"]) == "flat":
 				check(WorldState.get_door_state(str(s["apt"])) == WorldState.DoorState.OPEN, "…its flat %s is OPEN" % s["apt"])
+			if str(d["kind"]) == "breach":
+				check(WorldState.get_door_state(str(s["apt"])) == WorldState.DoorState.BREACHED, "…its flat %s is BREACHED" % s["apt"])
 	check(seen_floors.size() >= 4, "different seeds put quests on different floors (%d distinct)" % seen_floors.size())
 	# EVERY playthrough has both quests: fire origins are common, and two of them used to rule out a whole band (the quest
 	# silently never existed in ~1 playthrough in 9 — tools/npc_balance_report.tscn `quests`)

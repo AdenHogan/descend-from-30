@@ -390,7 +390,7 @@ static func rescue_dead_key(rec: Dictionary, i: int) -> String:
 ## How many of the three are still to be killed (the kill memory holds the ones already put down this run).
 static func rescue_remaining(rec: Dictionary) -> int:
 	var n := 0
-	for i in RESCUE_DEAD:
+	for i in int(rec.get("foes", RESCUE_DEAD)):         # (quest 006 sends its own number: scripts/quest_breach.gd)
 		var k := rescue_dead_key(rec, i)
 		if not WorldState.killed_zombies.has(k) and not WorldState.followed_away.has(k):      # (one that followed the player away is no longer here)
 			n += 1

@@ -198,6 +198,8 @@ func _ready() -> void:
 	current_hp = int(rec.get("hp", max_hp))
 	post = float(rec.get("post", global_position.x))
 	quest_id = str(rec.get("quest", "")) if Quests.is_giver(rec) else ""
+	if Quests.completed(quest_id) and str(Quests.def(quest_id).get("kind", "")) == "breach":
+		quest_id = ""                                 # (Quests.choose: that one is over, they are somebody you saved)
 	kind = AllyCombat.kind_of(weapon)
 	if kind == "gun" and ammo <= 0 and not AllyCombat.performative:
 		kind = "fists"
@@ -364,6 +366,7 @@ func _show(moment: String, line: String, hold: float) -> String:
 	_bubble.visible = true
 	_bubble.reset_size()
 	_bubble_t = maxf(hold, BUBBLE_MIN + 0.05 * line.length())
+	Babble.say(self, look, line, Babble.mood_of(moment, line))
 	return line
 
 
@@ -1158,6 +1161,7 @@ func _rescued() -> void:
 		WorldState.add_run_trace("Saved a stranger from the things.")
 	remove_from_group("survivor_prey")
 	SurvivorWord.owe(rec)
+	QuestBreach.on_rescued(rec)
 	SurvivorPlan.register_haven(rec, "rescue")             # a corridor post / a flat that is quiet from the next run on
 	_wind = -1.0
 	_show_weapon(false)

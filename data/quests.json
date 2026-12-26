@@ -120,5 +120,42 @@
         ]
       }
     }
+  },
+  "breach": {
+    "number": "006", "title": "Into the Breach", "kind": "breach", "floors": [7, 23],
+    "npcs": {
+      "neighbour": {"role": "hider", "hp": 4, "name": "your neighbour"}
+    },
+    "giver": "neighbour",
+    "listen": "Someone's screaming, right at the back. The things in there aren't in any hurry.",
+    "listen_after": "Somebody moving about, quietly. Alive.",
+    "start": "screams",
+    "on_giver_died": "lost",
+    "states": {
+      "screams": {
+        "journal": "Someone is screaming in flat {flat}. The door is in pieces. Get to them before the things do.",
+        "lines": [], "choices": []
+      },
+      "saved": {
+        "journal": "You got to them in time. See if they're all right.",
+        "lines": [
+          "I counted them. Through the wall, before they ever came in. I just lay here listening.",
+          "You learn their steps. One drags. One never stops. I knew exactly how many were coming, and I still couldn't move."
+        ],
+        "choices": [
+          {"label": "Ask how they could tell", "do": ["upgrade:Q_ears", "complete", "goto:taught"]},
+          {"label": "Let them rest"}
+        ]
+      },
+      "taught": {
+        "journal": "You saved your neighbour, and they showed you how to listen.",
+        "lines": ["Ear flat to the door. Breathe out. Now wait for the second one: there's always a second one."],
+        "choices": []
+      },
+      "lost": {
+        "journal": "You didn't reach flat {flat} in time.",
+        "lines": [], "choices": []
+      }
+    }
   }
 }
