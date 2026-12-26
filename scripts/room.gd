@@ -997,7 +997,7 @@ func _spawn_apartment_fire() -> void:
 # be put on these settled lines directly, or it sits ~17px sunk into the floor. See docs/Y_PLANES.md.
 const ROOM_FEET_Y := 353.0
 const BACK_PLANE_RISE := 14.0      # set-back furniture's scavenge plane: feet 339 — IN FRONT of the furniture's base
-                                   # (bookshelf/drawers stand at 324; at 328 the player read as standing ON them)
+								   # (bookshelf/drawers stand at 324; at 328 the player read as standing ON them)
 const BACK_SPOT_CLUSTER := 40.0    # flagged nodes this close (x) share one back-plane spot
 const EXIT_WALK_BEYOND := 22.0     # how far past the door's face the exit walk carries the player
 const ROOM_STD_ORIGIN_Y := 304.0       # standard zombie settled origin (feet 353)

@@ -637,4 +637,3 @@ func _sync_walk_cadence() -> void:
 	elif _cadence_set:
 		animated_sprite.speed_scale = 1.0              # an Attack / Hit / Idle plays at its own rate
 		_cadence_set = false
-
