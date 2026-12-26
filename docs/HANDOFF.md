@@ -40,7 +40,8 @@
 7. The older, longer list (Joe's clips, the logo, dark zones, the pack's frame, the stairs): `docs/OWNER_QUESTIONS.md`.
 
 ## Standing decisions
-- Breath stays as it is (refill 4, a rest every five floors, no rest in key-opened flats). Flat keys are for floors above and below. Bandages only heal, Ice Packs only give stamina, a First Aid Kit gives 16 stamina too and Painkillers 8; healing must not be so common "that injuries feel minor".
+- **Stamina is on trial at half price (owner, 2026-12-26): `StaminaRules.COST_SCALE` 0.5, one number to turn when the next testers have played** ("in mind but not... micromanaged all the time"). What comes back is unscaled.
+- The refill stays (4 a second, a rest every five floors, no rest in key-opened flats). Flat keys are for floors above and below. Bandages only heal, Ice Packs only give stamina, a First Aid Kit gives 16 stamina too and Painkillers 8; healing must not be so common "that injuries feel minor".
 - Nothing ever opens a closed door or removes a barricade. The Bloated, the Seam and the Pod may enter an open room or a door ajar.
 - Fires continue, spread a floor a run, get worse, burn out; no fuel; a blaze is a wall on foot; no fire on 27-30; no reserve fuse.
 - Breath comes back only by rest, items and the reserve; keys and bank notes take a slot.

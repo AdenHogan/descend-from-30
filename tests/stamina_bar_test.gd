@@ -106,7 +106,7 @@ func _test_cells() -> void:
 	print("[the cells: one shove each, counted up from the reserve line]")
 	var e: PackedFloat32Array = Bar.segment_edges(100.0, 20.0, 16.0)
 	check(_edges_are(e, [0.36, 0.52, 0.68, 0.84, 1.0]), "100 points, a reserve of 20, a shove of 16: five cells ending at 36 / 52 / 68 / 84 / 100 (%s)" % str(e))
-	check(Bar.segment_edges(StaminaRules.BAR, StaminaRules.RESERVE_LINE, StaminaRules.PUSH_COST).size() == 5, "the rules table's own bar is five cells (5 shoves x 16 + 20 = 100)")
+	check(Bar.segment_edges(StaminaRules.BAR, StaminaRules.RESERVE_LINE, StaminaRules.PUSH_COST).size() == int(ceil(80.0 / StaminaRules.PUSH_COST)), "the rules table's own bar is one cell a shove (ten since the fairness dial: 10 x 8 + 20 = 100)")
 	check(_edges_are(Bar.segment_edges(100.0, 20.0, 12.0), [0.32, 0.44, 0.56, 0.68, 0.80, 0.92, 1.0]), "a cheaper shove (the Tenant's 12) cuts more, narrower cells: seven")
 	check(_edges_are(Bar.segment_edges(100.0, 20.0, 18.0), [0.38, 0.56, 0.74, 0.92, 1.0]), "a dearer one (the Super's 18) cuts five, wider, with a part-cell on top")
 	check(_edges_are(Bar.segment_edges(100.0, 36.0, 16.0), [0.52, 0.68, 0.84, 1.0]), "a deeper reserve (the Neighbour's 36) leaves four cells above it")

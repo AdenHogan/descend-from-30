@@ -5,14 +5,16 @@ extends Node
 #   • the table of numbers (scripts/stamina_rules.gd) and each of the four characters' own (push / swing / run / reserve);
 #   • what moving costs (a combat walk, a run), what is free (the scavenge walk, a crouch, god mode), and that nothing comes back above the line;
 #   • the reserve refill: scavenge stance only, from the first frame, up to the line and no further;
-#   • the SLIVER: a swing, a shove or a roll needs its cost + 1 and can never be what empties the bar (an emergency shove from a full reserve leaves 4 / 8 / 2 / 4);
+#   • the SLIVER: a swing, a shove or a roll needs its cost + 1 and can never be what empties the bar (checked shove by shove);
 #   • the COLLAPSE: zero by moving = down for the collapse time, no movement, no shove, no stance change, the things can still hurt; up in the scavenge stance with what refilled;
 #   • the bar always holds the reserve and one shove; a max-stamina perk hands over the points it adds; dropping a load no longer refills the bar; an Ice Pack is 25 and is not burned at a full bar;
-#   • a flat door's boards: a shove's worth (half with a tool), paid as the work is done and never twice, and only from stamina ABOVE the reserve;
+#   • a flat door's boards: a price for bare hands that a full reserve always pays, nothing with a tool, paid as the work is done and never twice;
 #   • the upgrades (stage C): the agreed numbers of every stamina perk, the reserve and its cap, Easy Pace / Brace / Cold Hands / Soft Landing on the live getters, ADRENALINE (the surge's
 #     clock: free running in the reserve for 10 s, a 60 s cooldown, every other cost unchanged), LAST GASP (the first collapse after a rest does not happen), the Ice Pack's data.
 # Every character has its own numbers, so a live-player check reads the getters (a random cast deals any of the four); the table checks deal each of the four on purpose.
 # Run: godot --headless res://tests/stamina_test.tscn
+
+const K := StaminaRules.COST_SCALE      # the fairness dial: every price below is its base times this, so turning the dial does not touch this suite
 
 var failures: int = 0
 var p = null
@@ -110,11 +112,12 @@ func _near(a: float, b: float, tol: float = 0.02) -> bool:
 func _test_table() -> void:
 	print("[the table of numbers]")
 	var R = StaminaRules
-	check(R.BAR == 100.0 and R.RESERVE_LINE == 20.0 and R.PUSH_COST == 16.0 and R.SLIVER == 1.0, "a bar of 100, a reserve of 20, a shove of 16, a sliver of 1")
-	check(is_equal_approx(5.0 * R.PUSH_COST + R.RESERVE_LINE, R.BAR), "five shoves above the reserve and one out of it: 5 x 16 + 20 = 100")
-	check(R.swing_base("knife") == 7.0 and R.swing_base("sword") == 10.0 and R.swing_base("bat") == 13.0, "a swing is 7 / 10 / 13 (knife / sword / bat)")
+	check(R.BAR == 100.0 and R.RESERVE_LINE == 20.0 and R.PUSH_COST == 16.0 * K and R.SLIVER == 1.0, "a bar of 100, a reserve of 20, a shove of 16 x the dial, a sliver of 1")
+	check(K == 0.5, "the fairness dial is at a half (owner 2026-12-26: a test; a turn of it is made on purpose, here and in docs/STAMINA.md)")
+	check(is_equal_approx(5.0 / K * R.PUSH_COST + R.RESERVE_LINE, R.BAR), "ten shoves above the reserve: 10 x 8 + 20 = 100")
+	check(R.swing_base("knife") == 7.0 * K and R.swing_base("sword") == 10.0 * K and R.swing_base("bat") == 13.0 * K and R.swing_base("?") == 10.0 * K, "a swing is 7 / 10 / 13 x the dial (knife / sword / bat)")
 	check(R.swing_base("bat") < R.PUSH_COST and R.swing_base("knife") < R.swing_base("sword") and R.swing_base("sword") < R.swing_base("bat"), "every swing is under a shove, and a bigger weapon costs more")
-	check(R.WALK_DRAIN == 1.0 and R.RUN_DRAIN == 3.0 and R.REFILL_RATE == 4.0 and R.COLLAPSE_TIME == 3.0, "walk 1, run 3, refill 4, collapse 3 s")
+	check(R.WALK_DRAIN == 1.0 * K and R.RUN_DRAIN == 3.0 * K and R.REFILL_RATE == 4.0 and R.COLLAPSE_TIME == 3.0, "walk 1, run 3 (x the dial); the refill 4 and the collapse 3 s are not scaled")
 	check(is_equal_approx(R.RUN_DRAIN / 300.0 / (R.WALK_DRAIN / 150.0), 1.5), "per distance a run costs half as much again as a combat walk (300 px/s against 150)")
 	check(R.COLLAPSE_TIME * R.REFILL_RATE < R.RESERVE_LINE, "a collapse refills about 12, under the line: they get up still inside the reserve")
 	# the pure rules can FAIL
@@ -132,12 +135,12 @@ func _test_table() -> void:
 
 func _test_characters() -> void:
 	print("[the four characters' numbers]")
-	# cid: [push, bat swing, run, reserve line, shoves out of a full reserve, what is left after them, shoves in a full bar]
+	# cid: [push, bat swing, run (all before the dial), reserve line]
 	var rows := {
-		"blond_man": [12.0, 13.0 * 0.85, 3.0, 20.0, 1, 8.0, 8],
-		"blond_woman": [16.0, 13.0, 2.4, 36.0, 2, 4.0, 6],
-		"bald_man": [18.0, 13.0 * 0.70, 3.0, 20.0, 1, 2.0, 5],
-		"dark_woman": [16.0, 13.0, 2.0, 20.0, 1, 4.0, 6],
+		"blond_man": [12.0, 13.0 * 0.85, 3.0, 20.0],
+		"blond_woman": [16.0, 13.0, 2.4, 36.0],
+		"bald_man": [18.0, 13.0 * 0.70, 3.0, 20.0],
+		"dark_woman": [16.0, 13.0, 2.0, 20.0],
 	}
 	for cid in rows.keys():
 		_play_as(cid)
@@ -147,12 +150,12 @@ func _test_characters() -> void:
 		var n: int = StaminaRules.payments(line, push)
 		var left: float = line - float(n) * push
 		check(WorldState.current_character() == cid, "(setup) dealt %s" % cid)
-		check(_near(push, r[0]) and _near(WorldState.swing_cost("bat"), r[1]) and _near(WorldState.get_run_drain(), r[2]) and _near(line, r[3]),
+		check(_near(push, r[0] * K) and _near(WorldState.swing_cost("bat"), r[1] * K) and _near(WorldState.get_run_drain(), r[2] * K) and _near(line, r[3]),
 			"%s: shove %.1f, bat swing %.2f, run %.2f a second, reserve %.0f" % [cid, push, WorldState.swing_cost("bat"), WorldState.get_run_drain(), line])
-		check(n == r[4] and _near(left, r[5]), "%s: %d emergency shove%s out of a full reserve, leaving %.0f" % [cid, n, "" if n == 1 else "s", left])
-		check(StaminaRules.payments(WorldState.get_max_stamina(), push) == r[6], "%s: %d shoves in a full bar of %.0f" % [cid, StaminaRules.payments(WorldState.get_max_stamina(), push), WorldState.get_max_stamina()])
-		check(_near(WorldState.get_walk_drain(), 1.0) and _near(WorldState.get_refill_rate(), 4.0) and _near(WorldState.get_collapse_time(), 3.0) and _near(WorldState.get_ice_points(), 25.0),
-			"%s: a combat walk 1, the refill 4, a collapse 3 s, an Ice Pack 25" % cid)
+		check(n == floori((r[3] - 1.0) / (r[0] * K)) and n >= 1 and left >= 1.0, "%s: %d emergency shove%s out of a full reserve, leaving %.0f" % [cid, n, "" if n == 1 else "s", left])
+		check(StaminaRules.payments(WorldState.get_max_stamina(), push) == floori(99.0 / (r[0] * K)), "%s: %d shoves in a full bar of %.0f" % [cid, StaminaRules.payments(WorldState.get_max_stamina(), push), WorldState.get_max_stamina()])
+		check(_near(WorldState.get_walk_drain(), 1.0 * K) and _near(WorldState.get_refill_rate(), 4.0) and _near(WorldState.get_collapse_time(), 3.0) and _near(WorldState.get_ice_points(), 25.0),
+			"%s: a combat walk 1 x the dial, the refill 4, a collapse 3 s, an Ice Pack 25" % cid)
 	_play_as("blond_woman")
 	check(WorldState.has_trait_flag("exact_hearing") == false and WorldState.get_stamina_regen_mult() == 1.0, "(Vivianne's old +15 % regen is gone: the refill is the same 4 a second for all)")
 	_play_as("bald_man")
@@ -325,7 +328,7 @@ func _test_sliver_and_shoves() -> void:
 		var line: float = WorldState.get_reserve_line()
 		WorldState.stamina = line
 		var done := 0
-		while done < 4:
+		while done < 40:
 			var b: float = WorldState.stamina
 			_shove()
 			if WorldState.stamina == b:
@@ -549,11 +552,11 @@ func _test_bar_and_items() -> void:
 	check(is_equal_approx(WorldState.balcony_slip_chance(), WorldState.BALCONY_SLIP_CHANCE_MODERATE), "one that dips into the reserve can")
 	WorldState.stamina = WorldState.BALCONY_STAMINA_COST
 	check(is_equal_approx(WorldState.balcony_slip_chance(), WorldState.BALCONY_SLIP_CHANCE_HIGH), "one the bar cannot pay in full almost always does")
-	check(WorldState.BALCONY_STAMINA_COST == StaminaRules.CLIMB_COST and StaminaRules.CLIMB_COST == 12.0, "a climb costs 12")
+	check(WorldState.BALCONY_STAMINA_COST == StaminaRules.CLIMB_COST and StaminaRules.CLIMB_COST == 12.0 * K, "a climb costs 12 x the dial")
 	WorldState.stamina = 30.0
 	p._pay_climb()
-	check(_near(WorldState.stamina, 18.0, 0.001), "a rope climb from 30 leaves 18")
-	WorldState.stamina = 12.5
+	check(_near(WorldState.stamina, 30.0 - 12.0 * K, 0.001), "a rope climb from 30 leaves %.0f" % WorldState.stamina)
+	WorldState.stamina = 12.0 * K + 0.5
 	p._pay_climb()
 	check(_near(WorldState.stamina, 1.0, 0.001), "…one that the bar can only just pay leaves the sliver, never zero (%.2f)" % WorldState.stamina)
 	WorldState.stamina = 0.4
@@ -561,8 +564,7 @@ func _test_bar_and_items() -> void:
 	check(_near(WorldState.stamina, 0.4, 0.001), "…and a bar already under the sliver loses nothing more (%.2f)" % WorldState.stamina)
 
 
-## A flat door's boards (round 54c): OPTIONAL work. It costs what a shove costs bare-handed and half of that with a tool, is paid as the work is done,
-## is never paid twice when the job is picked up again, and can only be paid from stamina ABOVE the reserve: in the reserve the flat is locked, tool or no tool.
+## A flat door's boards (owner 2026-12-26): bare hands pay stamina, a full reserve is always enough; a weapon or a screwdriver pays wear instead. Never paid twice when the job is picked up again.
 func _make_door(apt: String) -> Node:
 	var door = load("res://scenes/door.tscn").instantiate()
 	door.apartment_id = apt
@@ -592,18 +594,18 @@ func _tear(door: Node, max_ticks: int = 600) -> int:
 
 
 func _test_door_boards() -> void:
-	print("[a flat door's boards: 20 bare-handed (a full reserve always pays), nothing with a weapon or a screwdriver]")
+	print("[a flat door's boards: 20 x the dial bare-handed (a full reserve always pays), nothing with a weapon or a screwdriver]")
 	_play_as("dark_woman")
 	WorldState.inventory.clear()
 	HUD.selected_slot = -1
 	var D = WorldState.DoorState
 	var door = await _boarded_door("2003")
-	check(door.removal_cost(false) == 20.0 and door.removal_cost(true) == 0.0, "20 with bare hands, nothing with a tool")
+	check(door.removal_cost(false) == 20.0 * K and door.removal_cost(true) == 0.0, "20 x the dial with bare hands, nothing with a tool")
 	WorldState.stamina = 100.0
 	door._attempt_barricade_removal()
 	check(door.is_removing_barricade, "nothing in the hand: the work starts")
 	_tear(door)
-	check(_near(WorldState.stamina, 80.0, 0.01) and WorldState.get_door_state("2003") == D.OPEN, "...it costs 20 (100 -> %.1f) and the way is OPEN: nobody pays and then needs a weapon for the door behind" % WorldState.stamina)
+	check(_near(WorldState.stamina, 100.0 - 20.0 * K, 0.01) and WorldState.get_door_state("2003") == D.OPEN, "...it costs that (100 -> %.1f) and the way is OPEN: nobody pays and then needs a weapon for the door behind" % WorldState.stamina)
 	door.queue_free()
 	await get_tree().process_frame
 	# the emergency reserve pays for one door, and it is never a collapse
@@ -616,17 +618,17 @@ func _test_door_boards() -> void:
 		check(door.can_afford_removal(), "%s, a full reserve and nothing else (%.0f): it can be done" % [who, WorldState.stamina])
 		door._attempt_barricade_removal()
 		_tear(door)
-		check(WorldState.get_door_state("2004") == D.OPEN and WorldState.stamina >= StaminaRules.SLIVER and WorldState.stamina <= WorldState.get_reserve_line() - 18.9, "...the boards come off and there is a breath left (%.1f)" % WorldState.stamina)
+		check(WorldState.get_door_state("2004") == D.OPEN and WorldState.stamina >= StaminaRules.SLIVER and _near(WorldState.stamina, maxf(WorldState.get_reserve_line() - 20.0 * K, StaminaRules.SLIVER), 0.01), "...the boards come off and there is a breath left (%.1f)" % WorldState.stamina)
 		door.queue_free()
 		await get_tree().process_frame
 	_play_as("dark_woman")
 	WorldState.inventory.clear()
 	HUD.selected_slot = -1
 	door = await _boarded_door("2005")
-	WorldState.stamina = 15.0
-	check(not door.can_afford_removal() and door._get_prompt_text().contains("Catch your breath"), "short of a full reserve: the prompt says to catch your breath")
+	WorldState.stamina = 20.0 * K - 5.0
+	check(not door.can_afford_removal() and door._get_prompt_text().contains("Catch your breath"), "short of the price: the prompt says to catch your breath")
 	door._attempt_barricade_removal()
-	check(not door.is_removing_barricade and WorldState.stamina == 15.0, "...and nothing is spent")
+	check(not door.is_removing_barricade and WorldState.stamina == 20.0 * K - 5.0, "...and nothing is spent")
 	# the reserve does not refill while the hands are on the boards, and does again after
 	WorldState.stamina = 20.0
 	WorldState.is_scavenge_mode = true
@@ -652,7 +654,7 @@ func _test_door_boards() -> void:
 	door._pause_barricade_removal()
 	door._attempt_barricade_removal()
 	_tear(door)
-	check(_near(WorldState.stamina, 80.0, 0.01), "a stop and a restart still cost 20 in all (%.2f)" % WorldState.stamina)
+	check(_near(WorldState.stamina, 100.0 - 20.0 * K, 0.01), "a stop and a restart still cost it once (%.2f)" % WorldState.stamina)
 	door.queue_free()
 	await get_tree().process_frame
 	# a screwdriver: no stamina, one use a door, five doors
@@ -698,7 +700,7 @@ func _test_door_boards() -> void:
 		WorldState.stamina = 100.0
 		door._attempt_barricade_removal()
 		_tear(door)
-		check(_near(WorldState.stamina, 80.0, 0.01) and WorldState.inventory.size() == 1 and not WorldState.get_instance_at(0).is_depleted, "%s in the hand: bare hands do it, and it is not spent" % ItemData.get_item(id).get("name", id))
+		check(_near(WorldState.stamina, 100.0 - 20.0 * K, 0.01) and WorldState.inventory.size() == 1 and not WorldState.get_instance_at(0).is_depleted, "%s in the hand: bare hands do it, and it is not spent" % ItemData.get_item(id).get("name", id))
 		door.queue_free()
 		await get_tree().process_frame
 	# a lock behind the boards is still a lock
@@ -791,30 +793,30 @@ func _test_upgrades() -> void:
 	_reset(60.0)
 	for i in 20:
 		p._stamina_tick(0.1, 1.0, false)
-	check(_near(WorldState.stamina, 60.0 - 2.0 * StaminaRules.WALK_DRAIN, 0.001), "(base) two seconds of combat walking cost 2 (%.2f)" % WorldState.stamina)
+	check(_near(WorldState.stamina, 60.0 - 2.0 * StaminaRules.WALK_DRAIN, 0.001), "(base) two seconds of combat walking cost 2 x the dial (%.2f)" % WorldState.stamina)
 	WorldState.active_upgrades = ["U_walk"]
 	_reset(60.0)
 	for i in 20:
 		p._stamina_tick(0.1, 1.0, false)
-	check(_near(WorldState.stamina, 59.0, 0.001), "Easy Pace: the same walk costs half (%.2f)" % WorldState.stamina)
-	check(_near(WorldState.get_run_drain(), 2.0, 0.0001), "…and a run costs what it did (the Nurse's 2 a second)")
+	check(_near(WorldState.stamina, 60.0 - K, 0.001), "Easy Pace: the same walk costs half (%.2f)" % WorldState.stamina)
+	check(_near(WorldState.get_run_drain(), 2.0 * K, 0.0001), "…and a run costs what it did (the Nurse's 2 a second x the dial)")
 	# --- Brace: a shove, the roll and the boards cost a quarter less; it stacks with Brawler
 	WorldState.active_upgrades = ["U_brace"]
-	check(_near(WorldState.push_cost(), 12.0, 0.001), "Brace: a shove costs 12 instead of 16 (%.2f)" % WorldState.push_cost())
+	check(_near(WorldState.push_cost(), 12.0 * K, 0.001), "Brace: a shove costs a quarter less (%.2f)" % WorldState.push_cost())
 	_reset(40.0)
 	p._do_push()
-	check(_near(WorldState.stamina, 28.0, 0.001), "…a live shove from 40 leaves 28 (%.2f)" % WorldState.stamina)
+	check(_near(WorldState.stamina, 40.0 - 12.0 * K, 0.001), "…a live shove from 40 pays that (%.2f)" % WorldState.stamina)
 	_reset(40.0)
 	p._start_roll()
-	check(_near(WorldState.stamina, 28.0, 0.001), "…the dive roll is priced the same (%.2f)" % WorldState.stamina)
+	check(_near(WorldState.stamina, 40.0 - 12.0 * K, 0.001), "…the dive roll is priced the same (%.2f)" % WorldState.stamina)
 	p._end_roll()
 	var door = await _boarded_door("2010")
 	HUD.selected_slot = -1
-	check(door.removal_cost(false) == 20.0, "…but a flat's boards are 20 for everybody")
+	check(door.removal_cost(false) == 20.0 * K, "…but a flat's boards are the same for everybody")
 	door.queue_free()
 	await get_tree().process_frame
 	WorldState.active_upgrades = ["U_brace", "B_brawler"]
-	check(_near(WorldState.push_cost(), 16.0 * 0.75 * 0.8, 0.001), "Brace stacks with Brawler (%.2f)" % WorldState.push_cost())
+	check(_near(WorldState.push_cost(), 16.0 * K * 0.75 * 0.8, 0.001), "Brace stacks with Brawler (%.2f)" % WorldState.push_cost())
 	# --- Cold Hands: Ice Packs restore half as much again
 	_play_as("dark_woman")
 	WorldState.active_upgrades = ["U_cold"]
@@ -862,13 +864,13 @@ func _test_adrenaline() -> void:
 	check(R.free_run(3.0, 10.0, 20.0) and not R.free_run(0.0, 10.0, 20.0) and not R.free_run(3.0, 30.0, 20.0), "running is free only while a surge is on AND the bar is in the reserve")
 	check(R.SURGE_TIME == 10.0 and R.SURGE_COOLDOWN == 60.0 and R.SURGE_WARN == 2.0 and R.SURGE_WARN < R.SURGE_TIME, "ten seconds on, sixty off, the last two flicker")
 	# a character WITHOUT the perk: a run in the reserve costs as ever and starts nothing
-	_play_as("dark_woman")                              # run 2 a second, reserve line 20
+	_play_as("dark_woman")                              # run 2 x the dial a second, reserve line 20
 	WorldState.is_scavenge_mode = false
 	p.is_crouching = false
 	_reset(10.0)
 	check(not WorldState.has_adrenaline() and not WorldState.try_start_surge(), "(without the perk) nothing to start")
 	_step(0.25, 1.0, true)
-	check(_near(WorldState.stamina, 9.5, 0.0001) and WorldState.surge_left == 0.0, "…a run in the reserve costs and starts no surge (%.2f)" % WorldState.stamina)
+	check(_near(WorldState.stamina, 10.0 - 0.5 * K, 0.0001) and WorldState.surge_left == 0.0, "…a run in the reserve costs and starts no surge (%.2f)" % WorldState.stamina)
 	# with it: the first run frame in the reserve starts the surge and is free; so is everything up to ten seconds
 	WorldState.active_upgrades = ["U_db_regenslow"]
 	check(WorldState.has_adrenaline(), "(with the perk)")
@@ -879,14 +881,14 @@ func _test_adrenaline() -> void:
 	check(_near(WorldState.surge_left, 0.25, 0.0001) and WorldState.surge_cooldown == 0.0, "(a quarter of a second of the surge is left)")
 	_step(0.25, 1.0, true)
 	check(WorldState.surge_left == 0.0 and _near(WorldState.surge_cooldown, R.SURGE_COOLDOWN, 0.0001), "at ten seconds it wears off and the cooldown starts (%.2f)" % WorldState.surge_cooldown)
-	check(_near(WorldState.stamina, 9.5, 0.0001), "…and the run costs again from that very step (%.2f)" % WorldState.stamina)
+	check(_near(WorldState.stamina, 10.0 - 0.5 * K, 0.0001), "…and the run costs again from that very step (%.2f)" % WorldState.stamina)
 	# the cooldown: nothing starts while it runs; it runs down while they stand
 	for i in 236:                                       # 59 s
 		WorldState.tick_surge(0.25)
 	check(_near(WorldState.surge_cooldown, 1.0, 0.0001), "(59 s on) the cooldown has a second left")
 	_reset(10.0)
 	_step(0.25, 1.0, true)
-	check(WorldState.surge_left == 0.0 and _near(WorldState.stamina, 9.5, 0.0001), "a run before the cooldown ends is not free and starts nothing (%.2f)" % WorldState.stamina)
+	check(WorldState.surge_left == 0.0 and _near(WorldState.stamina, 10.0 - 0.5 * K, 0.0001), "a run before the cooldown ends is not free and starts nothing (%.2f)" % WorldState.stamina)
 	for i in 4:
 		WorldState.tick_surge(0.25)
 	check(WorldState.surge_cooldown == 0.0, "the cooldown is over")
@@ -897,8 +899,8 @@ func _test_adrenaline() -> void:
 	WorldState.reset_surge()
 	_reset(50.0)
 	_step(0.25, 1.0, true)
-	check(WorldState.surge_left == 0.0 and _near(WorldState.stamina, 49.5, 0.0001), "above the reserve a run costs and starts no surge (%.2f)" % WorldState.stamina)
-	_reset(21.0)
+	check(WorldState.surge_left == 0.0 and _near(WorldState.stamina, 50.0 - 0.5 * K, 0.0001), "above the reserve a run costs and starts no surge (%.2f)" % WorldState.stamina)
+	_reset(20.0 + 1.0 * K)
 	_step(0.25, 1.0, true)
 	_step(0.25, 1.0, true)
 	check(_near(WorldState.stamina, 20.0, 0.0001) and WorldState.surge_left == 0.0, "(setup) a run that has just reached the line (%.2f)" % WorldState.stamina)
@@ -908,7 +910,7 @@ func _test_adrenaline() -> void:
 	WorldState.stamina = 60.0
 	check(not WorldState.run_is_free() and WorldState.surge_left > 0.0, "an Ice Pack over the line: not free any more, though the surge is still on")
 	_step(0.25, 1.0, true)
-	check(_near(WorldState.stamina, 59.5, 0.0001), "…the run costs again (%.2f)" % WorldState.stamina)
+	check(_near(WorldState.stamina, 60.0 - 0.5 * K, 0.0001), "…the run costs again (%.2f)" % WorldState.stamina)
 	# everything else still costs mid-surge: a combat walk, a shove, the roll
 	WorldState.reset_surge()
 	WorldState.surge_left = 5.0
@@ -929,10 +931,10 @@ func _test_adrenaline() -> void:
 		_step(0.25, 1.0, true)
 	check(not p.is_exhausted and _near(WorldState.stamina, 3.0, 0.0001), "ten seconds on three points and no collapse (%.2f)" % WorldState.stamina)
 	var ticks := 0
-	while not p.is_exhausted and ticks < 40:
+	while not p.is_exhausted and ticks < 200:
 		_step(0.25, 1.0, true)
 		ticks += 1
-	check(p.is_exhausted and ticks == 6, "…then the surge is spent and they run dry: down after %d steps" % ticks)
+	check(p.is_exhausted and ticks == int(6.0 / K), "…then the surge is spent and they run dry: down after %d steps" % ticks)
 	# the clock runs in EVERY state, not only while the legs move (a collapse, a hiding place, a switch of stance)
 	_reset(10.0)
 	WorldState.reset_surge()

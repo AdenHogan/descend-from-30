@@ -19,7 +19,7 @@ upgrades stack on top and nothing is ever written directly into a stat.
 | `bald_man` | Alex (the Super) | Knows the building by sound | Hears the **EXACT** enemy count at doors + down the stairwell; listens 25% faster; melee −30% stamina | Unlucky: ~20% more enemies per floor; shoves cost 18 (about 12% more) |
 | `dark_woman` | Amina (the Nurse) | Lucky hands, shaky aim | **Running costs a third less** (2 a second); scavenge spots hold something +8% more often; rare finds likelier, junk rarer | −15% gun hit chance |
 
-The stamina column (round 54c, `docs/STAMINA.md`): the bar is 100 points and only rest and items refill it; the bottom 20 is the reserve; a shove is 16, a swing 7 / 10 / 13 by weapon, a run 3 a second and a combat-pace walk 1 a second. Every number above is one multiplier or addition in the stat fold; nothing is written into the character.
+**Since 2026-12-26 every stamina PRICE on this page is halved by the fairness dial (`StaminaRules.COST_SCALE`, `docs/STAMINA.md`): a shove is 8, Joe's 6, Alex's 9.** The stamina column (round 54c, `docs/STAMINA.md`): the bar is 100 points and only rest and items refill it; the bottom 20 is the reserve; a shove is 16, a swing 7 / 10 / 13 by weapon, a run 3 a second and a combat-pace walk 1 a second. Every number above is one multiplier or addition in the stat fold; nothing is written into the character.
 
 ## What they look like (round 61: hand-made stand-ins until the Pixel Lab pass)
 

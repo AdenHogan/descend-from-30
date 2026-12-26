@@ -2649,7 +2649,7 @@ const CHARACTER_TRAITS := {
 	},
 	"blond_woman": {  # The Neighbour — endurance + quiet, but not quick: a deeper reserve (two emergency shoves), cheaper running
 		"tagline": "Endures and moves quietly — but she's no sprinter.",
-		"perks": ["Sprinting drains 20% less stamina", "A deeper emergency reserve: room for two shoves", "Moves 15% quieter"],
+		"perks": ["Sprinting drains 20% less stamina", "A deeper emergency reserve: nearly twice the size", "Moves 15% quieter"],
 		"flaws": ["Sprints 12% slower"],
 		"mods": {"sprint_drain": {"mult": 0.80}, "reserve_line": {"add": 16.0},
 			"noise_mult": {"mult": 0.85}, "sprint_speed": {"mult": 0.88}},
