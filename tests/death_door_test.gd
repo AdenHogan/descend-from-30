@@ -18,6 +18,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	get_tree().current_scene = stub
 	await _dead_at_a_door()
+	await _the_next_character_opens_doors()
 	await _dying_behind_black()
 	await _saved_in_the_beat()
 	await _no_menu_between_places()
@@ -111,6 +112,59 @@ func _dead_at_a_door() -> void:
 	p.use_item(WorldState.inventory.size() - 1)
 	check(WorldState.inventory.size() >= kit, "(nothing is used up by the dead)")
 	p.is_dead = false
+
+
+## Round 65b, a playtest: "in run 3 she couldn't open any doors. Could listen, but E to open did not work." The character before had died in a flat with something just searched, and the
+## search's own "this press is spent" flag, which doors read too, went into the next run still on: no door on floor 30 answered. The real path: search, die there, the next run, the KEY.
+func _the_next_character_opens_doors() -> void:
+	for run in [1, 2]:
+		print("[the character after run %d can open a door]" % run)
+		await _floor(18)
+		WorldState.current_run = run
+		var home: String = ""
+		for d in get_tree().current_scene.get_children():
+			if d.has_method("_attempt_barricade_removal") and not d.is_maintenance:
+				home = d.apartment_id
+		WorldState.current_apartment_id = home
+		WorldState.spawn_source = "door"
+		get_tree().change_scene_to_file("res://scenes/room.tscn")
+		for i in 6:
+			await get_tree().process_frame
+		var node = null
+		for a in get_tree().current_scene.interactables:
+			if is_instance_valid(a) and a.visible and a.has_method("try_interact"):
+				node = a
+		check(node != null, "(setup) the flat has something to search")
+		WorldState.is_scavenge_mode = true
+		node.try_interact()
+		check(WorldState.interaction_handled, "(setup) searching it spends the press")
+		WorldState.advance_run()
+		WorldState.opener_seen = true                       # (the cold open is not what is on trial)
+		get_tree().change_scene_to_file("res://scenes/hallway.tscn")
+		for i in 6:
+			await get_tree().process_frame
+		var p = get_tree().get_first_node_in_group("player")
+		var door = null
+		for d in get_tree().get_nodes_in_group("door_interact"):
+			if not d._is_sealed() and door == null:
+				door = d
+		WorldState.door_states[door.apartment_id] = WorldState.DoorState.OPEN
+		door._apply_door_state()
+		p.global_position.x = door.global_position.x
+		for i in 6:
+			await get_tree().physics_frame
+		check(door.player_nearby and InteractArbiter.answers(door), "(setup) run %d: at an open door, nothing nearer" % (run + 1))
+		WorldState.current_apartment_id = ""
+		Input.action_press("interact")
+		await get_tree().physics_frame
+		await get_tree().process_frame
+		Input.action_release("interact")
+		check(WorldState.current_apartment_id == door.apartment_id and p.is_cutscene, "run %d: [interact] opens it" % (run + 1))
+		for i in 200:                                          # (through the door and the fade, so nothing is left half-way)
+			await get_tree().process_frame
+			if get_tree().current_scene != null and get_tree().current_scene.scene_file_path.ends_with("room.tscn") and not Transition.busy:
+				break
+		check(get_tree().current_scene.scene_file_path.ends_with("room.tscn"), "...and they are inside")
 
 
 func _dying_behind_black() -> void:

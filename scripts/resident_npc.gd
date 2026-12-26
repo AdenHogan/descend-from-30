@@ -276,6 +276,7 @@ func _show(moment: String, line: String, hold: float) -> String:
 	_bubble.visible = true
 	_bubble.reset_size()
 	_bubble_t = maxf(hold, BUBBLE_MIN_TIME + 0.05 * line.length())
+	Babble.say(self, look, line, Babble.mood_of(moment, line))
 	return line
 
 

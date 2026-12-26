@@ -276,7 +276,12 @@ func _ready() -> void:
 		# A breached apartment that BURNED: its pack burned with it (the fire rules below apply
 		# to breached rooms too — a charred ruin used to still hold a live boss + pack).
 		_burnt_breach(breach_fire)
+	elif door_state == WorldState.DoorState.BREACHED and QuestBreach.holds(apartment_id):
+		# Quest 006 (scripts/quest_breach.gd): a neighbour cornered at the far end and the things making their way there.
+		quest_people = QuestBreach.populate(self, apartment_id, entrance_side, false)
+		_begin_breach_music()
 	elif door_state == WorldState.DoorState.BREACHED:
+		_lay_breach_body()
 		_spawn_breached_enemies()
 		_begin_breach_music()
 	elif WorldState.is_first_run and apartment_id == "3003":
@@ -2625,7 +2630,10 @@ func _populate_passive_backdrop() -> void:
 		_spawn_burnt_corpses(1 + (hash(apartment_id) % 2))
 	elif afs == WorldState.FIRE_CHARRED:
 		pass
+	elif door_state == WorldState.DoorState.BREACHED and QuestBreach.holds(apartment_id):
+		QuestBreach.populate(self, apartment_id, WorldState.get_entrance_side(apartment_id), true)
 	elif door_state == WorldState.DoorState.BREACHED:
+		_lay_breach_body()
 		_spawn_passive_enemies(floor_num, true)
 	else:
 		_spawn_passive_enemies(floor_num, false)
@@ -2817,6 +2825,13 @@ func _spawn_world_drops(floor_num: int, apt_override: String = "") -> void:
 		drop.target_apartment = data.get("target_apartment", "")
 		drop.global_position = Vector2(data["x"], data["y"])
 		add_child(drop)
+
+## Quest 006's neighbour, if nobody came in time: they lie where they stood, and the flat is an ordinary breach round them.
+func _lay_breach_body() -> void:
+	var qid := QuestBreach.quest_of(apartment_id)
+	if qid != "" and QuestBreach.status(qid) == "lost":
+		quest_people = [Survivor.spawn(self, QuestBreach.record(qid), ROOM_FEET_Y, -1.0, passive)]
+
 
 func _spawn_breached_enemies() -> void:
 	# A breach room: its LEADER in slot 0 (WorldState.breach_leader — a big zombie, a crawler nest, a

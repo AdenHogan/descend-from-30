@@ -103,7 +103,10 @@ trade that she needs.
   for access to her apartment.
   - *Reward:* None — makes life harder for your subsequent runs.
 
-## Quest 006: Into the Breach
+> **Kept, as a joke (owner, 2026-12-26):** *"Doomsday preppers exist and we can make it a bit of a joke that they were prepping for an entirely different disaster started by the government, but he/she doesn't rule out that
+> the government unleashed a horde of monsters too."* So their cupboards are full of the wrong things, and their theory is theirs alone: nothing in the game agrees with it.
+
+## Quest 006: Into the Breach (BUILT, round 65)
 
 You hear screams coming from a breached apartment. Inside, the enemies
 aren't watching you, but slowly making their way to the back of the

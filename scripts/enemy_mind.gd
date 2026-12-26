@@ -26,6 +26,11 @@ const ARRIVE := 18.0                # close enough to the noise / last-seen spot
 const SPREAD_RANGE := 170.0         # the dead this near a lunge turn toward it
 const SPREAD_COOLDOWN := 4.0
 const SIGHT_STICKY := 30.0          # a current prey stays prey unless something is this much nearer
+# A pack with its mind on somebody (quest 006, scripts/quest_breach.gd: they are making their way to a cornered neighbour, not looking for you). The numbers live HERE: this file must never name
+# QuestBreach / SurvivorPlan, which preload the creatures' scenes, which use this script (the ring left every drop scene empty: round 65).
+const INTENT := "intent"             # the group
+const CREEP := 0.5                   # of their walking speed, while they are only making their way there
+const INTENT_SIGHT := 0.6            # of how far they notice the player meanwhile
 
 
 static func tell(e: Node, kind: String, hold: float = 1.1) -> void:
@@ -109,7 +114,7 @@ static func idle_tick(e, delta: float, speed: float) -> bool:
 				e.velocity.x = 0.0
 				return false
 			e.state = "idle"                    # (never "chase": that word means "on the player")
-			e.velocity.x = signf(d) * speed
+			e.velocity.x = signf(d) * speed * (CREEP if e.is_in_group(INTENT) else 1.0)
 			spr.flip_h = d < 0.0
 			spr.play("Walk")
 			return true
@@ -150,6 +155,13 @@ static func spotted(e: Node2D, who: Node2D) -> void:
 			continue
 		if AiMind.gap(e, z) <= SPREAD_RANGE * float(EnemyTraits.value(EnemyTraits.kind_of(e), "herd", 1.0)):
 			hear(z, who.global_position.x)
+
+
+## How much of its sight the player gets: less while its mind is on somebody else (quest 006's pack, on its way to a cornered neighbour or already on them).
+static func sight_scale(e: Node2D) -> float:
+	if e.is_in_group(INTENT) and (str(e.get("mind")) == "investigate" or prey_is_ally(e)):
+		return INTENT_SIGHT
+	return 1.0
 
 
 ## The nearer meal: a survivor in sight and nearer than the player (or the player out of sight). null = go for the

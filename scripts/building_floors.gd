@@ -317,6 +317,7 @@ func _ready() -> void:
 	_spawn_zombies(floor_num, false)
 	_spawn_survivors(floor_num, false)
 	_note_floor_arrival(floor_num)
+	QuestBreach.call_out(self, floor_num)
 	_spawn_corpses(floor_num)
 	_place_elevator_kit(floor_num)
 	PlantSites.lay_parts(floor_num, scene_file_path)           # a floor held by a Bulb has the parts of a molotov on its floor (once; scripts/plant_sites.gd)
@@ -1622,6 +1623,7 @@ func go_live() -> void:
 	_apply_stair_visuals(floor_num)        # pure function of the floor — arrival-independent
 	_enable_stair_triggers(floor_num)
 	_wake_scenery_zombies()
+	QuestBreach.call_out(self, floor_num)
 	_spawn_survivors(floor_num, false)      # guarded — the backdrop already placed (and just woke) them
 	# The PASSIVE backdrop build skipped every live hazard (they sit after the
 	# `if passive: return` in _ready), so arriving via the seamless stair PAN left a

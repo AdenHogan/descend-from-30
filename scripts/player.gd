@@ -287,6 +287,7 @@ var _pack_k: float = 0.0                 # how far down the lean is (0 upright .
 func _ready() -> void:
 	add_to_group("player")
 	WorldState.loot_open = false  # defensive: never carry a stuck loot lock into a new scene
+	WorldState.interaction_handled = false       # ...nor the last place's spent press (a character who died mid-search left it on for the next one)
 	# ACTOR LAYER (z 1) — the player, like enemies, always renders above the
 	# corridor backdrop (walls, static doors, the merchant's elevator doors,
 	# and future dynamic door art at z 0). Keep new door/entrance visuals at

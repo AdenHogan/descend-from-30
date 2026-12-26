@@ -238,6 +238,12 @@ else
 	bad=$((bad + 1))
 fi
 # Every recorded sound has a recipe that says which recording it came from (and so whose it is), and every recipe has its sound (round 60).
+if python3 tools/cut_voices.py --check >"$LOG_DIR/_voices.log" 2>&1; then
+	echo "ok     neighbours' voices ($(tail -1 "$LOG_DIR/_voices.log" | sed 's/^voices: //'))"
+else
+	echo "FAIL   neighbours' voices — see tools/cut_voices.py"; head -8 "$LOG_DIR/_voices.log"
+	bad=$((bad + 1))
+fi
 if python3 tools/cut_recordings.py --check >"$LOG_DIR/_recordings.log" 2>&1; then
 	echo "ok     recorded sounds ($(tail -1 "$LOG_DIR/_recordings.log" | sed 's/^cut_recordings: //'))"
 else

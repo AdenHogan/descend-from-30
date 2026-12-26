@@ -25,6 +25,8 @@ const FILE := "res://data/quests.json"
 ## Upgrades only quests grant. Same shape as WorldState.UPGRADE_POOL mods, folded by WorldState._stat_mods_sources.
 const UPGRADES := {
 	"Q_refund": {"name": "Waste Not", "desc": "A shot has a 20% chance not to use up a round.", "mods": {"gun_refund": {"add": 0.20}}},
+	# (quest 006) what someone learned lying still while the things walked past: the exact number, sooner. `flags` = WorldState.has_trait_flag.
+	"Q_ears":   {"name": "Improved Hearing", "desc": "Listen 40% faster, and hear exactly how many are in there.", "mods": {"listen_speed": {"mult": 0.6}}, "flags": ["exact_hearing"]},
 	"Q_crit":   {"name": "Johnny's Eye", "desc": "+10% chance to land a headshot.", "mods": {"headshot_bonus": {"add": 0.10}}},
 }
 const GUN_PRESETS := {
@@ -137,6 +139,8 @@ static func site(qid: String) -> Dictionary:
 		var t = cands[i]
 		cands[i] = cands[j]
 		cands[j] = t
+	if str(d.get("kind", "")) == "breach":
+		return _breach_site(st, cands)
 	for clearance in FIRE_CLEARANCE_STEPS:
 		for f in cands:
 			if f in WorldState.MERCHANT_FLOORS or _fire_near(f, int(clearance)):
@@ -157,6 +161,20 @@ static func site(qid: String) -> Dictionary:
 					post = float(WorldState.APARTMENT_X[1 + rng.randi() % 5]) + (-1.0 if rng.randf() < 0.5 else 1.0) * SurvivorPlan.DOOR_POST_OFFSET
 				st["site"] = {"floor": f, "post": post, "post_kind": kind}
 				return st["site"]
+	return {}
+
+
+## A breached flat (quest 006, scripts/quest_breach.gd): one the building broke open by itself if the band has one clear of the fires, else one this quest breaks open.
+static func _breach_site(st: Dictionary, cands: Array) -> Dictionary:
+	for make in [false, true]:
+		for clearance in FIRE_CLEARANCE_STEPS:
+			for f in cands:
+				if f in WorldState.MERCHANT_FLOORS or _fire_near(f, int(clearance)):
+					continue
+				var apt := QuestBreach.pick_flat(f, make)
+				if apt != "":
+					st["site"] = {"floor": f, "apt": apt}
+					return st["site"]
 	return {}
 
 
@@ -343,6 +361,8 @@ static func listen_state(apt: String) -> Dictionary:
 ## The quest's zombie that was killed this run is gone for good (the kill memory is wiped at the time skip).
 static func settle_time_skip() -> void:
 	for qid in ids():
+		if str(def(qid).get("kind", "")) == "breach":
+			QuestBreach.settle(qid)
 		if str(def(qid).get("kind", "")) != "flat":
 			continue
 		for skey in WorldState.killed_zombies.keys():
@@ -477,6 +497,8 @@ static func choose(who: Node, idx: int) -> bool:
 	var more := choices(qid)
 	if not more.is_empty():
 		who.show_choices(more)
+	elif completed(qid) and str(def(qid).get("kind", "")) == "breach":
+		who.quest_id = ""                    # the quest is over and they are simply somebody you saved (they tend you, they tell you things: Survivor._talk_line)
 	return true
 
 
@@ -617,7 +639,7 @@ static func _kill_npc(qid: String, npc: String, who: Node) -> void:
 
 static func _banner(kicker: String, qid: String) -> void:
 	var d := def(qid)
-	var objective: String = str(state_def(qid, stage(qid)).get("journal", ""))
+	var objective: String = _journal_line(qid, stage(qid))
 	if HUD != null and HUD.has_method("show_quest_banner"):
 		HUD.show_quest_banner(kicker, str(d.get("title", qid)), objective)
 
@@ -661,6 +683,11 @@ static func on_survivor_died(rec: Dictionary) -> void:
 		_banner("QUEST FAILED", qid)
 
 
+## A state's journal line, with the flat's number where it says {flat}.
+static func _journal_line(qid: String, st: String) -> String:
+	return str(state_def(qid, st).get("journal", "")).replace("{flat}", str(state_of(qid)["site"].get("apt", "")))
+
+
 # --- the journal ---------------------------------------------------------------------------------
 
 ## " (4 of 10 bullets given)" for a state that is waiting on a payment; "" otherwise.
@@ -684,7 +711,7 @@ static func journal_entries() -> Array:
 		var st := stage(qid)
 		out.append({
 			"id": qid, "title": str(d.get("title", qid)), "number": str(d.get("number", "")),
-			"objective": str(state_def(qid, st).get("journal", "")) + progress_text(qid),
+			"objective": _journal_line(qid, st) + progress_text(qid),
 			"done": completed(qid), "failed": st == str(d.get("on_giver_died", "")) and not completed(qid),
 		})
 	return out
