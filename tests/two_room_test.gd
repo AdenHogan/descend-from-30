@@ -160,6 +160,8 @@ func _test_the_dead() -> void:
 		WorldState.master_seed = seed_
 		WorldState.apartment_layouts.clear()
 		for id in _all_ids():
+			if WorldState.OPENING_FLAT_CAP.has(WorldState._apartment_floor(id)):
+				continue                                   # (the opening floors' flats are capped: enemy_variety_test)
 			var raw: int = _raw_dead(id)
 			var got: int = WorldState.get_apartment_zombie_count(id)
 			if WorldState.apartment_span(id) >= 3:

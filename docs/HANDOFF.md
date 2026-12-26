@@ -1,6 +1,6 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-26, after round **65**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-26, after round **66**.
 
 ## Where things stand
 
@@ -14,6 +14,7 @@
 - **Round 63: the Rot is built** (`docs/ROT.md`): floors 20-13 go off, thinning to 10 under the plants, corridors and flats; a **Rot Servant** that comes to a hurt player by smell and a **Rot Bloated** that swells and bursts. Round 62 finished the Overgrown floors (`docs/OVERGROWTH.md`).
 - **Round 64: the NPC overhaul has begun** (its scope was never written down by anybody; the order is mine). Built: residents you can talk to, help and haggle with, the living's fear of fire (`docs/RESIDENTS.md` "Talking to them", `docs/NPC_AI.md`).
 - **Round 65: quest 006 Into the Breach** (`docs/QUESTS.md`) and **voices for the neighbours**: gibberish strung from recorded noises (`docs/VOICES.md`). The four voices are stand-ins cut from public-domain readings until the owner records the noises on that page's sheet.
+- **Round 66: a playtest by the owner's partner** (the first by somebody new): floor 30 is a warm-up in EVERY run and 29-27 ease in (flats capped, a first weapon on 30: `docs/THREE_RUN_ARC.md`), listening says how close the nearest one is, barricades come off by hand for 20 stamina and the door behind opens (`docs/STAMINA.md`), more weapons behind open and shut doors. 65b: a character who died mid-search left every door dead for the next one.
 - **Next, in the order the owner approved (2026-12-26):** 004 the maintenance worker, 003 the Babysitter, then somebody who walks with you, and the barricade-keeper; 005 the Prepper is KEPT, as a joke (`docs/QUEST_LIST.md`). Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
 - **Waits for Pixel Lab credit** (0.75 of a generation left; ask before spending): biome art, boss set pieces, and everything in the order above. The merchant in the lift is the last figure in the building still drawn as the coloured
   template: a person row in `tools/art/neighbours.py` would dress them (offered, not asked for).
@@ -21,7 +22,7 @@
 
 ## Checks
 
-- **The owner opens the project in Godot 4.8** (seen 2026-12-26); the tests here run on 4.6. A first open prints "Could not find script for class" until the editor is relaunched: the class list is not written yet. Ten suites of round 65 were run on 4.8 as well, clean (breach_quest, babble, quest, merchant_smoke, building_floors, controls, transition, seam, profile, fire); the rest have not been. The owner is committing the `.import` files 4.8 rewrites (three added lines each): pull them, do not revert them.
+- **The owner opens the project in Godot 4.8** (seen 2026-12-26), and their `.import` files are 4.8's now: **run 4.8 here too** (the container's own `godot` is 4.6, whose `--import` strips three lines from every `.import`: `git checkout` them, never commit that). Fetch 4.8-stable from the Godot releases and put it first on PATH. A first open prints "Could not find script for class" until the editor is relaunched: the class list is not written yet. Ten suites of round 65 were run on 4.8 as well, clean (breach_quest, babble, quest, merchant_smoke, building_floors, controls, transition, seam, profile, fire); the rest have not been. The owner is committing the `.import` files 4.8 rewrites (three added lines each): pull them, do not revert them.
 - **Last FULL gate:** 2026-12-25, 00:23 to 00:43 UTC, on `9bc209b6`: 125 of 128 suites. The three red ones each met a rare building or a rare fall, and were cured the same night: a check that did not know painted rooms (`flat_end_test`), a flat that was not as empty as its test
   thought (`pack_frame_test`), and a real fault, a chair left standing on one corner (`upheaval_test`). Their suites, those that read what changed, and all 29 art checks are green after it.
 - **Since then, on round 61:** all 128 suites by name in two halves, clean (one test fixture mended: two creatures in one fixture take turns now, so give each its own floor), and all 32 art checks.

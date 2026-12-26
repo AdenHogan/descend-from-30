@@ -61,6 +61,9 @@ whatever you like. An hour covers it, in the order below.
 27. **The dead** lying in corridors and flats: bodies, not shapes?
 28. **Night** (F1, Set Run 3): the torch, the few black corners you can hide in, wardrobes and baths. Do you use them?
 29. **The Rot floors (20-13, round 63).** Do they read as damp and gone off, worse the further down? Get hurt twice and hide: does a Rot Servant coming for you feel fair, and does bandaging up shake it off? Kill a Rot Bloated: is there time to step back before it bursts?
+30. **Floors 30 to 27 (round 66).** Is floor 30 a warm-up now, in every run, and does 29 to 27 build up without a jump? Does floor 26 come as a shock after them?
+31. **Listening at a door.** It says how close the nearest one is. Does it warn you without spoiling the fright?
+32. **A barricade with empty hands.** 20 stamina, and the way is open. Fair, or too cheap?
 
 ## If something breaks
 

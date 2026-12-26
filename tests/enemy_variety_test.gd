@@ -541,6 +541,25 @@ func _test_run_opening_grace() -> void:
 		"no dead on the staircases of 29 / 28, at most one on 27's (worst seen %d / %d / %d)" % [worst_stairs[29], worst_stairs[28], worst_stairs[27]])
 	check(worst26 >= 4, "floor 26 (just below the stretch) still rolls busy floors (worst seen %d)" % worst26)
 	check(rolled_untouched, "below the opening stretch the count IS the raw seeded roll (the cap changes nothing there)")
+	# THE FLATS too (owner 2026-12-26: "way too many servant enemies on the 30th… she kept dying on 30 and 29"), a body that would get up included; below them the raw roll stands
+	var over: Array = []
+	var deep_worst := 0
+	var some := 0
+	for ms in 60:
+		WorldState.master_seed = 7000 + ms
+		WorldState.current_run = 1 + ms % 3
+		for f in [30, 29, 28, 27, 25]:
+			for c in range(1, 6):
+				var apt := "%d0%d" % [f, c]
+				var n: int = WorldState.get_apartment_zombie_count(apt)
+				if f == 25:
+					deep_worst = maxi(deep_worst, n)
+					continue
+				some += n
+				if n + (1 if WorldState.apartment_riser(apt) else 0) > int(WorldState.OPENING_FLAT_CAP[f]):
+					over.append(apt)
+	check(over.is_empty() and some > 100, "no flat on floors 30-27 holds more than its cap, risers counted (%s; %d things seen)" % [over.slice(0, 4), some])
+	check(deep_worst > int(WorldState.OPENING_FLAT_CAP[27]), "floor 25's flats are not capped (worst %d)" % deep_worst)
 	await get_tree().process_frame
 
 

@@ -112,14 +112,15 @@ The table is `WorldState.DOOR_LOOT`, by the door a flat had **before the player 
 
 | Door | Weapons | Building items | Fuses | Junk | Least chance a node holds something | Extra gear over the floor's cap |
 |---|---|---|---|---|---|---|
-| Open | x0.5 | x0.5 | x0.25 | x1 | the run's own | 0 |
-| Shut (force it) | x0.75 | x0.75 | x0.5 | x1 | the run's own | 0 |
+| Open | x1 (0.5 until 2026-12-26) | x0.5 | x0.25 | x1 | the run's own | 0 |
+| Shut (force it) | x1.1 (0.75 until 2026-12-26) | x0.75 | x0.5 | x1 | the run's own | 0 |
 | Locked | x1.25 | x1.25 | x1 | x0.8 | 50 % | 0 |
 | **Barricaded** | **x2** | **x3** | **x1.75** | x0.4 | **62 %** | **+2** |
 | Breached | x1 | x1 | x1 | x1 | the run's own | 0 (its leader carries the reward) |
 
 - **Building items** = what is used on the building, not on the things in it: Fuse, Crowbar, Toolbox, Screwdriver, Fire Extinguisher, Rope (`is_building_item`).
 - A barricaded flat that would have dealt no gear **always holds one piece** (`room._stock_barricaded_flat`), except a charred one. It is decided once and kept (`WorldState.flat_stock`, saved): a rest re-rolls the seed and must not deal a second.
+- **2026-12-26** (owner: "we do need to increase the rates of weapons in those rooms too. Screwdrivers are not super common"): the weapon odds above; the Screwdriver's pool weight doubled (2 in kitchens, studies and dining rooms), never thinned by the door or by height, and it no longer takes a weapon's place under a flat's gear cap; weapons on floor 29 are 0.60 of full weight (0.40). **The first weapon:** every character after the tutorial finds one plain blunt weapon in one of floor 30's open flats (`room._arm_opening_flat`), even where the one before searched everything. Measure the top floors with `tools/opening_census.tscn`.
 - A Crowbar is never made rarer; floors 28-29 keep the plain odds behind open doors (a fresh character arrives there with nothing).
 - Fuses move behind barricades but the building's total stays level (about 27 expected over three runs, before and after).
 - Once a run, the first barricaded flat the player walks up to gets a line saying it may be worth it (`door.gd`; placeholder wording).

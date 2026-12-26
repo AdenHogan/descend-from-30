@@ -32,6 +32,7 @@ const RUN_DRAIN := 3.0                  # per second of running (300 px/s)
 const REFILL_RATE := 4.0                # per second, in the reserve, scavenge stance only
 const COLLAPSE_TIME := 3.0
 const SLIVER := 1.0
+const BOARDS_COST := 20.0               # tearing the boards off a flat's door with BARE HANDS (owner 2026-12-26: "a full 20 points"): a whole reserve pays for one door. With a weapon or a screwdriver: nothing
 const CLIMB_COST := 12.0                # a balcony climb on a rope (a jump costs none: it costs injury)
 const ICE_PACK_POINTS := 25.0           # one use of an Ice Pack (the item has two uses)
 const HEAL_BREATH := {"007": 16.0, "010": 8.0}      # what a MEDICAL item gives back on top of its healing, by item id: a First Aid Kit, one shove's worth; Painkillers, half that a use. Another one needs a row here and its line in Items.json
@@ -70,10 +71,20 @@ static func in_reserve(stamina: float, line: float) -> bool:
 	return stamina <= line + EPS
 
 
-## Optional work (tearing the boards off a flat's door) may be paid ONLY from stamina above the reserve: the cost must leave the bar at or over the line, so in the reserve
-## the character is locked out of it, tool or no tool. (The balcony's slip chance reads the same line: a climb paid from above the reserve cannot slip.)
+## Can this be paid from above the reserve? (The balcony's slip chance: a climb paid from above the line cannot slip. A flat's boards read this too until 2026-12-26.)
 static func can_pay_above_reserve(stamina: float, cost: float, line: float) -> bool:
 	return stamina - cost >= line - EPS
+
+
+## Bare hands on a flat's boards: `left` is what is still to pay. A full reserve is ALWAYS enough (owner 2026-12-26: "it can be used once with our emergency replenish stamina too, as a just
+## in case"), so nobody without a weapon is ever locked out for good: they catch their breath first.
+static func can_tear_boards(stamina: float, left: float, line: float) -> bool:
+	return stamina + EPS >= minf(left, line)
+
+
+## What the work leaves in the bar: it never takes it to zero (tearing boards off is not a collapse), it stops at the sliver.
+static func after_boards(stamina: float, cost: float) -> float:
+	return maxf(stamina - cost, minf(stamina, SLIVER))
 
 
 ## One frame of the reserve refill: up to the line and no further, and not at all above it.

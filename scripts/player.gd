@@ -704,7 +704,7 @@ func _stamina_tick(delta: float, direction: float, sprinting: bool) -> void:
 	elif direction != 0 and not is_pushing and not is_crouching and not WorldState.is_scavenge_mode:
 		spent = true
 		WorldState.stamina = StaminaRules.drain(WorldState.stamina, WorldState.get_walk_drain(), delta)
-	elif WorldState.is_scavenge_mode:
+	elif WorldState.is_scavenge_mode and not WorldState.refill_held():
 		WorldState.stamina = StaminaRules.refill(WorldState.stamina, WorldState.get_reserve_line(), WorldState.get_refill_rate(), delta)
 	if WorldState.stamina != before:
 		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
@@ -2005,6 +2005,8 @@ func start_listen(source_pos: Vector2, report: Dictionary) -> void:
 	is_listening = true
 	listen_timer = LISTEN_DURATION * WorldState.get_listen_speed_mult()
 	listen_report_line = report.get("line", "")
+	if str(report.get("near_line", "")) != "":
+		listen_report_line += "\n" + str(report["near_line"])   # how close to the door the nearest one really is
 	if str(report.get("fire_line", "")) != "":
 		listen_report_line += "\n" + str(report["fire_line"])   # a fire below is heard through the floor too
 	velocity.x = 0
@@ -2040,7 +2042,7 @@ func _roll_listen_ambush() -> void:
 				far_zombies.append(zombie)
 	if not far_zombies.is_empty() and roll < LISTEN_AMBUSH_ALERT_CHANCE:
 		far_zombies.pick_random().alert_to_noise(10.0)
-	elif not any_living and roll < LISTEN_AMBUSH_SPAWN_CHANCE:
+	elif not any_living and roll < LISTEN_AMBUSH_SPAWN_CHANCE and WorldState.current_floor < 30:       # (never on the warm-up floor: its corridor is empty, and this filled it)
 		var scene_path: String = WorldState.world_scene_of(self)       # the floor I'm ON (rule 3)
 		if scene_path.contains("building_floors") or scene_path.contains("hallway"):
 			var zombie = preload("res://scenes/enemy_zombie_standard.tscn").instantiate()

@@ -76,7 +76,7 @@ static func wear_text(d: Dictionary) -> String:
 			t += " Forcing a lock or door spends 1; tearing the boards off a barricade spends %d." % BARRICADE_COST
 		return t
 	if d.get("can_force_lock", false) and not d.get("is_tool", false):
-		return "One use per lock or door forced; tearing the boards off a barricade spends %d." % BARRICADE_COST
+		return "One use per lock or door forced, or per barricade levered off."
 	if d.get("is_key", false):
 		return "Used up the moment it opens its door."
 	if d.get("is_health_item", false):

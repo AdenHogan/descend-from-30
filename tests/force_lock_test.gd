@@ -117,7 +117,7 @@ func _test_barricade_boards() -> void:
 		if l != left[left.size() - 1]:
 			left.append(l)
 	check(monotonic and left.size() >= n and left[left.size() - 1] == 0, "they come off one at a time (%s)" % str(left))
-	check(WorldState.get_door_state("2003") == WorldState.DoorState.SHUT_FORCEABLE, "all gone: the door's just shut now")
+	check(WorldState.get_door_state("2003") == WorldState.DoorState.OPEN, "all gone: the way is open")
 	var waited := 0.0
 	while not boards._air.is_empty() and waited < 5.0:
 		await get_tree().process_frame

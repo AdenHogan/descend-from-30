@@ -22,6 +22,7 @@ func _ready() -> void:
 	_test_record()
 	_test_odds()
 	await _test_flat()
+	await _test_first_weapon()
 	WorldState.new_game()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
@@ -106,7 +107,7 @@ func _test_odds() -> void:
 	var plain := _pools("1001", D.BREACHED)
 	var open := _pools("1001", D.OPEN)
 	var bar := _pools("1001", D.BARRICADED_LOCKED)
-	check(open["weapon"] < plain["weapon"] * 0.62 and open["weapon"] > plain["weapon"] * 0.38, "an open door halves the weapons (%d of %d copies)" % [open["weapon"], plain["weapon"]])
+	check(open["weapon"] >= plain["weapon"] * 0.95 and open["weapon"] <= plain["weapon"] * 1.05, "an open door's weapons are the plain odds (%d of %d copies; halved until 2026-12-26)" % [open["weapon"], plain["weapon"]])
 	check(bar["weapon"] > plain["weapon"] * 1.8 and bar["build"] > plain["build"] * 2.7, "a barricade doubles them, and holds three times the building items (%d / %d, %d / %d)" % [bar["weapon"], plain["weapon"], bar["build"], plain["build"]])
 	check(bar["junk"] < plain["junk"] * 0.5 and bar["junk"] > 0, "...and under half the junk (%d of %d)" % [bar["junk"], plain["junk"]])
 	check(open["crow"] >= plain["crow"] * 0.95 and bar["crow"] > plain["crow"] * 2.5, "a crowbar is never rarer behind an open door (%d of %d; %d behind a barricade)" % [open["crow"], plain["crow"], bar["crow"]])
@@ -172,3 +173,37 @@ func _test_flat() -> void:
 	check(stocked >= 4 and changed == 0, "a second visit finds the same one (%d flats with exactly one, %d changed)" % [stocked, changed])
 	check(rolled == 0, "a rest (a new seed) never deals a second guaranteed piece (%d)" % rolled)
 	check(again == 0, "...and once it is taken no other appears (%d)" % again)
+
+
+## Every character after the tutorial finds one plain weapon in an open flat on floor 30, whatever the one before them took; once taken it is gone.
+func _test_first_weapon() -> void:
+	print("[the first weapon, floor 30]")
+	var none: Array = []
+	var twice: Array = []
+	for k in 8:
+		_fresh(900 + k)
+		for run in [1, 2, 3]:
+			WorldState.current_run = run
+			var apt: String = WorldState.opening_arm_flat()
+			if apt == "":
+				none.append([k, run, "no flat"])
+				continue
+			await _visit(apt)
+			var had: Array = WorldState.flat_stock.get("arm:%d" % run, [])
+			if had.is_empty() or WorldState.get_anchor_item(apt, had[0]) != had[1] or not ItemData.get_item(str(had[1])).get("is_weapon", false) or WorldState.is_anchor_searched(apt, had[0]):
+				none.append([k, run, had])
+				continue
+			WorldState.clear_anchor_item(apt, had[0])                  # taken...
+			WorldState.mark_anchor_searched(apt, had[0])
+			for key in WorldState.anchor_items.keys():                 # ...and the whole flat stripped after it
+				if str(key).begins_with(apt + ":"):
+					WorldState.mark_anchor_searched(apt, str(key).get_slice(":", 1))
+					WorldState.anchor_items.erase(key)
+			await _visit(apt)
+			if WorldState.get_anchor_item(apt, had[0]) != "":
+				twice.append([k, run])
+	check(none.is_empty(), "three characters in eight buildings each find one, the stripped flat included (%s)" % [none])
+	check(twice.is_empty(), "...and never a second once it is taken (%s)" % [twice])
+	WorldState.is_first_run = true
+	check(WorldState.opening_arm_flat() == "", "the tutorial hands out its own")
+	WorldState.is_first_run = false

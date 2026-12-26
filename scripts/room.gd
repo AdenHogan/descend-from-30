@@ -1788,6 +1788,33 @@ func _stock_barricaded_flat(nodes: Array, gear_held: int) -> void:
 			WorldState.set_anchor_item(apartment_id, str(kept[0]), str(kept[1]))
 
 
+## THE FIRST WEAPON (owner 2026-12-26, a playtest: a new character "kept dying on 30 and 29"; measured, six buildings in ten had no weapon behind an open door on floor 30, and what there was
+## had gone to the character before). Every character after the tutorial finds one plain weapon in one of floor 30's open flats: somebody has been in since. Decided once a run, kept in
+## `WorldState.flat_stock` (saved), laid even in a spot already searched; once taken it is gone.
+func _arm_opening_flat(nodes: Array) -> void:
+	if WorldState.opening_arm_flat() != apartment_id or nodes.is_empty():
+		return
+	var key := "arm:%d" % WorldState.current_run
+	var had: Array = WorldState.flat_stock.get(key, [])
+	if had.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(str(WorldState.master_seed) + key)
+		var fresh: Array = nodes.filter(func(n): return not n["searched"])
+		var spot: Dictionary = (fresh if not fresh.is_empty() else nodes)[rng.randi() % (fresh.size() if not fresh.is_empty() else nodes.size())]
+		had = [str(spot["anchor"]), WorldState.OPENING_ARMS[rng.randi() % WorldState.OPENING_ARMS.size()]]
+		WorldState.flat_stock[key] = had
+		WorldState.searched_anchors.erase(apartment_id + ":" + had[0])
+	if WorldState.is_anchor_searched(apartment_id, str(had[0])):
+		return
+	for n in nodes:
+		if str(n["anchor"]) == str(had[0]):
+			WorldState.clear_anchor_item(apartment_id, had[0])
+			WorldState.set_anchor_item(apartment_id, had[0], str(had[1]))
+			if n["node"] != null and is_instance_valid(n["node"]):
+				n["node"].visible = true
+				n["node"].set_process(true)
+
+
 func _after_modules_ready() -> void:
 	# Room tutorial hints: place BloodText nodes (scenes/blood_text.tscn) into
 	# the Tutorial room modules in the editor — those modules only load on the
@@ -1946,6 +1973,7 @@ func _after_modules_ready() -> void:
 
 	if not tutorial_apartment:
 		_stock_barricaded_flat(stock_nodes, gear_held)
+		_arm_opening_flat(stock_nodes)
 
 	# Gun/bullet pairing (balance): an apartment that rolled a Gun gets a 40%
 	# seeded chance to convert one junk anchor into Bullets, so finding the

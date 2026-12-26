@@ -161,8 +161,8 @@ func _test_loot_by_depth() -> void:
 						gear_hi += 1 if g else 0
 						crow_hi += 1 if id == "035" else 0
 						junk_hi += 1 if ItemData.get_item(id).get("is_junk", false) else 0
-	check(gear_lo > 0 and float(gear_hi) < float(gear_lo) * 0.55,
-		"floor 29's pools carry well under 55%% of floor 10's gear (%d vs %d copies)" % [gear_hi, gear_lo])
+	check(gear_lo > 0 and float(gear_hi) < float(gear_lo) * 0.68,
+		"floor 29's pools carry well under 68%% (55 until 2026-12-26) of floor 10's gear (%d vs %d copies)" % [gear_hi, gear_lo])
 	# (a character with luck makes some weights fractional, and each node seeds its own extra copy, so the two floors' counts differ by chance:
 	# "untouched" is within 12%, and POOL_SAMPLE_NODES nodes a room type keep that chance far inside the bound)
 	check(crow_lo > 0 and absf(float(crow_hi - crow_lo)) <= 0.12 * float(crow_lo) and absf(float(junk_hi - junk_lo)) <= 0.12 * float(junk_lo),

@@ -2583,7 +2583,7 @@ const UPGRADE_POOL = {
 	"U_reserve_s": {"name": "Steady Breath", "desc": "+8 reserve stamina (the part that refills by itself)", "w": 4, "d": 3, "drawback": false, "mods": {"reserve_line": {"add": 8}}},
 	"U_reserve_m": {"name": "Deep Reserve", "desc": "+16 reserve stamina (the part that refills by itself)", "w": 2, "d": 4, "drawback": false, "mods": {"reserve_line": {"add": 16}}},
 	"U_walk": {"name": "Easy Pace", "desc": "Walking in combat stance costs half the stamina", "w": 3, "d": 3, "drawback": false, "mods": {"walk_cost": {"mult": 0.5}}},
-	"U_brace": {"name": "Brace", "desc": "Shoves and tearing off boards cost 25% less stamina", "w": 3, "d": 3, "drawback": false, "mods": {"push_cost": {"mult": 0.75}}},
+	"U_brace": {"name": "Brace", "desc": "Shoves cost 25% less stamina", "w": 3, "d": 3, "drawback": false, "mods": {"push_cost": {"mult": 0.75}}},
 	"U_cold": {"name": "Cold Hands", "desc": "Ice Packs restore 50% more stamina", "w": 3, "d": 3, "drawback": false, "mods": {"ice_potency": {"mult": 1.5}}},
 	# ---- Inventory (weighted more common per the doc) ----
 	"U_slot": {"name": "Deep Pockets", "desc": "+1 inventory slot", "w": 7, "d": 5, "drawback": false, "mods": {"inventory_slots": {"add": 1}}},
@@ -2776,6 +2776,18 @@ func take_backpack() -> void:
 	HUD.update_backpack_state()
 
 
+## Tearing a barricade off with bare hands (door.gd) stops the reserve refilling while it lasts. A moment, not a switch: whatever ends the work, the refill is back by itself.
+var _refill_hold_msec: int = -100000
+
+
+func hold_refill() -> void:
+	_refill_hold_msec = Time.get_ticks_msec()
+
+
+func refill_held() -> bool:
+	return Time.get_ticks_msec() - _refill_hold_msec < 150
+
+
 func get_stamina_regen_mult() -> float: return _upgrade_stat_mult("stamina_regen")      # (round 54c: it speeds up the RESERVE refill - the only refill there is)
 func get_sprint_drain_mult() -> float: return _upgrade_stat_mult("sprint_drain")        # (the RUN's cost only: a combat walk has its own, `walk_cost`)
 
@@ -2791,7 +2803,7 @@ func stamina_in_reserve() -> bool:
 	return StaminaRules.in_reserve(stamina, get_reserve_line())
 
 
-## What a shove costs (and the dive roll, and - bare-handed - tearing the boards off a flat's door): the Tenant 12, the Super 18, everyone else 16; Brace takes a quarter off.
+## What a shove costs (and the dive roll): the Tenant 12, the Super 18, everyone else 16; Brace takes a quarter off.
 func push_cost() -> float:
 	return StaminaRules.PUSH_COST * _upgrade_stat_mult("push_cost")
 
@@ -3157,6 +3169,7 @@ func get_listen_report_for_apartment(apt_id: String) -> Dictionary:
 		"has_big": has_big,
 		"category": category,
 		"line": line,
+		"near_line": flat_near_line(apt_id, count),   # its own key, like fire_line: the count line above is a fixed table other code matches
 		"nearness": get_listen_nearness("apartment", apt_id),
 		"event": str(ev["kind"]),
 	}
@@ -3187,13 +3200,83 @@ func get_listen_report_for_floor_below() -> Dictionary:
 	}
 
 
+## How close to the way in the nearest thing REALLY is, 0..1 (1 = right behind the door): it drives the ping tempo, and `flat_near_line` puts it into words. (It was a random number until
+## 2026-12-26; a playtest: "text that says whether an enemy sounds close also, that way it can give the player a little awareness of what might be on the other side".)
 func get_listen_nearness(kind: String, id: String) -> float:
-	# Seeded 0..1 "how close to the door/stairs the noise sits" — drives ping
-	# tempo (1.0 = right at the entrance = fast pings). Deterministic per
-	# target per run until interiors get fully pre-simulated positions.
-	var rng = RandomNumberGenerator.new()
-	rng.seed = hash(str(master_seed) + "listennear" + kind + id + str(current_run))
-	return rng.randf()
+	var gap: float = flat_nearest_gap(id) if kind == "apartment" else _below_nearest_gap(int(id))
+	return 0.0 if gap == INF else clampf(1.0 - (gap - LISTEN_AT_DOOR) / LISTEN_FAR, 0.0, 1.0)
+
+
+const LISTEN_AT_DOOR := 110.0      # px from where the player will stand: within an arm's length or two of the door
+const LISTEN_CLOSE := 240.0        # the first room
+const LISTEN_FAR := 500.0          # px past the door at which the pings are at their slowest
+# PLACEHOLDER lines, the owner's to word.
+const LISTEN_NEAR_LINES := {"door": "Something's right behind the door.", "close": "It sounds close.", "close_many": "One of them sounds close.", "far": "Further in, though. Not by the door."}
+
+
+## Px from where the player arrives by the door of flat `apt` to the nearest thing standing in it now; INF when there is none to place (an empty flat, or only a rescue's or a quest's own).
+## The same seeds as `room.gd`'s spawner, the killed left out, one met before where it was left. One out on the balcony is out of earshot of the door.
+func flat_nearest_gap(apt: String) -> float:
+	var at_x: float = 140.0 if get_entrance_side(apt) == "left" else ModuleGeo.right_x(apartment_span(apt)) - 23.0       # (room.ARRIVAL_X_LEFT / _arrival_x_right: listen_noise_test holds them together)
+	var f := _apartment_floor(apt)
+	var best := INF
+	var spots: Array = []                        # [key, x]
+	var out_there := -1
+	if get_door_state(apt) == DoorState.BREACHED:
+		if not QuestBreach.listen(apt).is_empty():
+			return INF
+		for e in get_breached_room_enemies(apt, 150.0, flat_x_hi(apt), 321.0):
+			spots.append(e["position"])
+	elif flat_lays_ordinary_dead(apt):
+		var count := get_apartment_zombie_count(apt)
+		if count > 0:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash(str(master_seed) + "aptpos" + apt)
+			spots = get_zombie_positions(count, rng, 150.0, flat_x_hi(apt), 321.0)
+			out_there = balcony_spawn_pick(apt, spots.size())
+	for i in spots.size():
+		var pos: Vector2 = spots[i]
+		var key := str(f) + ":" + str(snappedf(pos.x, 1.0)) + ":" + str(snappedf(pos.y, 1.0))
+		if killed_zombies.has(key):
+			continue
+		var x: float = pos.x
+		if zombie_positions.has(key):
+			if bool(zombie_positions[key].get("plane", false)):
+				continue
+			x = float(zombie_positions[key].get("x", x))
+		elif i == out_there:
+			continue
+		best = minf(best, absf(x - at_x))
+	var r := revenant_for(apt)
+	if not r.is_empty() and not killed_zombies.has(revenant_key(apt)):
+		best = minf(best, absf(float(zombie_positions.get(revenant_key(apt), r).get("x", 600.0)) - at_x))
+	return best
+
+
+## What that sounds like, "" when there is nothing to place. `count` = how many are heard in there.
+func flat_near_line(apt: String, count: int) -> String:
+	var gap := flat_nearest_gap(apt)
+	if count <= 0 or gap == INF:
+		return ""
+	if gap <= LISTEN_AT_DOOR:
+		return LISTEN_NEAR_LINES["door"]
+	if gap <= LISTEN_CLOSE:
+		return LISTEN_NEAR_LINES["close" if count == 1 else "close_many"]
+	return LISTEN_NEAR_LINES["far"]
+
+
+## The same for the floor below, from the foot of the stairs (`building_floors._spawn_zombies`' seed).
+func _below_nearest_gap(floor_num: int) -> float:
+	var count := get_floor_zombie_count(floor_num)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (master_seed ^ (floor_num * 2246822519) ^ (current_run * 40503)) & 0xFFFFFFFF
+	var at_x: float = 148.0 if canonical_stair_arrival_side(floor_num) == "left" else 1202.0
+	var best := INF
+	for pos in get_zombie_positions(count, rng, 265.0, 1105.0, 388.0):
+		var key := str(floor_num) + ":" + str(snappedf(pos.x, 1.0)) + ":" + str(snappedf(pos.y, 1.0))
+		if not killed_zombies.has(key) and not followed_away.has(key):
+			best = minf(best, absf(float(zombie_positions.get(key, {"x": pos.x}).get("x", pos.x)) - at_x))
+	return best
 
 
 func mark_shop_item_sold(floor_num: int, stock_index: int) -> void:
@@ -3835,6 +3918,12 @@ const OPENING_COUNT_CAP := {29: 2, 28: 2, 27: 3}      # most dead the corridor m
 const OPENING_STAIR_CAP := {29: 0, 28: 0, 27: 1}      # most the dead on a staircase (the shaft of this floor's DOWN stairs)
 
 
+# ...AND SO ARE THEIR FLATS (owner 2026-12-26, a playtest: "way too many servant enemies on the 30th as she was still getting used to controls. So she kept dying on 30 and 29"). The caps above
+# only ever held the CORRIDORS: a flat up there rolled like any other, up to ten in a room, and on floor 30 the flats are all there is. The most that may stand in one flat, every run; a body
+# that would get up (`apartment_riser`) counts as one of them.
+const OPENING_FLAT_CAP := {30: 1, 29: 2, 28: 2, 27: 3}
+
+
 func _opening_capped(floor_num: int, count: int) -> int:
 	return mini(count, int(OPENING_COUNT_CAP[floor_num])) if OPENING_COUNT_CAP.has(floor_num) else count
 
@@ -3950,7 +4039,7 @@ func get_apartment_zombie_count(apartment_id: String) -> int:
 		n = 10
 	else:
 		n = rng.randi() % 4 + 1
-	return _scaled_to_span(n, apartment_id)
+	return mini(_scaled_to_span(n, apartment_id), int(OPENING_FLAT_CAP.get(_apartment_floor(apartment_id), 99)))
 
 
 ## The dead of a flat are dealt for a three-room flat (150..1030 px); a TWO-room flat is 320 px shorter, so the same count would crowd it (owner round 49f: "build in those
@@ -4895,7 +4984,7 @@ func luck_weight(rarity: int) -> float:
 # the crowbar (the barricade tool — a stairwell must stay passable) and the keys. Pure functions of the floor; the rolls stay seeded.
 const LOOT_DEPTH_SPAN := 14.0           # floors from 29 down to full loot
 const LOOT_CHANCE_TOP := 0.70           # × the per-node chance on floor 29
-const LOOT_GEAR_TOP := 0.40             # × a gear item's weight on floor 29
+const LOOT_GEAR_TOP := 0.60             # × a gear item's weight on floor 29 (0.40 until 2026-12-26: seven buildings in eight had no weapon behind an open door there)
 const LOOT_GEAR_CAP_TOP := 1            # gear pieces one flat may hold: floors 25-29
 const LOOT_GEAR_CAP_UPPER := 2          # floors 17-24; deeper = no cap
 
@@ -4920,14 +5009,14 @@ func loot_gear_cap(floor_num: int) -> int:
 	return 99
 
 
-## Gear = what makes a character stronger rather than what keeps them going: any weapon, a fuse, a toolbox, a screwdriver,
-## the extinguisher. (The crowbar is deliberately NOT gear here — see above.)
+## Gear = what makes a character stronger rather than what keeps them going: any weapon, a fuse, a toolbox, the extinguisher.
+## (The crowbar is deliberately NOT gear here — see above — and nor, since 2026-12-26, is the screwdriver.)
 func is_gear_item(item_id: String) -> bool:
 	var d: Dictionary = ItemData.get_item(item_id)
-	if d.is_empty() or d.get("is_crowbar", false):
-		return false
+	if d.is_empty() or d.get("is_crowbar", false) or (d.get("can_force_lock", false) and not d.get("is_weapon", false)):
+		return false                 # (the crowbar and the screwdriver OPEN things: they are never thinned up top, and never take the place of a weapon under a flat's cap)
 	return bool(d.get("is_weapon", false) or d.get("is_fuse", false) or d.get("can_repair", false) \
-			or d.get("can_force_lock", false) or d.get("is_extinguisher", false))
+			or d.get("is_extinguisher", false))
 
 
 # WHAT A DOOR IS WORTH (owner 2026-12-22: "I rarely need to go into barricaded flats meaning a balance change is needed. Less high profile items and weapons being found in
@@ -4936,11 +5025,12 @@ func is_gear_item(item_id: String) -> bool:
 #   gear   x the weight of weapons        build  x the weight of BUILDING items (`is_building_item`)        junk  x the weight of junk
 #   fuse   the same for Fuses: moved behind barricades, but the building's total stays level (owner 2026-12-22: "not enough that players have more potential to ride the elevators")
 #   chance the least share of nodes that hold anything (0 = the run's own)        cap  extra gear pieces on top of the floor's cap (`loot_gear_cap`)
+# 2026-12-26 (owner: "we do need to increase the rates of weapons in those rooms too"): the weapons behind open and shut doors were 0.5 / 0.75 of the plain odds; the building items stay thinned.
 # A barricaded flat that would have dealt no gear at all always holds one piece (`room._stock_barricaded_flat`): nobody tears a barricade down for nothing.
 # A breached flat keeps the plain odds: its leader carries the reward. Floors 28-29 keep the plain odds behind open doors: a fresh character arrives there with nothing.
 const DOOR_LOOT := {
-	"open": {"gear": 0.5, "build": 0.5, "fuse": 0.25, "junk": 1.0, "chance": 0.0, "cap": 0},
-	"shut": {"gear": 0.75, "build": 0.75, "fuse": 0.5, "junk": 1.0, "chance": 0.0, "cap": 0},
+	"open": {"gear": 1.0, "build": 0.5, "fuse": 0.25, "junk": 1.0, "chance": 0.0, "cap": 0},
+	"shut": {"gear": 1.1, "build": 0.75, "fuse": 0.5, "junk": 1.0, "chance": 0.0, "cap": 0},
 	"locked": {"gear": 1.25, "build": 1.25, "fuse": 1.0, "junk": 0.8, "chance": 0.50, "cap": 0},
 	"barricaded": {"gear": 2.0, "build": 3.0, "fuse": 1.75, "junk": 0.4, "chance": 0.62, "cap": 2},
 	"breached": {"gear": 1.0, "build": 1.0, "fuse": 1.0, "junk": 1.0, "chance": 0.0, "cap": 0},
@@ -4952,6 +5042,17 @@ func _note_door_was(apartment_id: String, new_state: int) -> void:
 	var old: int = get_door_state(apartment_id)
 	if old != new_state and old != DoorState.OPEN and not door_was.has(apartment_id):
 		door_was[apartment_id] = old
+
+
+## The flat on floor 30 where this run's character finds a first weapon (room._arm_opening_flat): one of the open ones, "" in the tutorial (it hands out its own).
+const OPENING_ARMS := ["002", "012", "013", "014"]      # hammer, golf club, cricket bat, baseball bat: plain, blunt, common
+
+
+func opening_arm_flat() -> String:
+	if is_first_run:
+		return ""
+	var open: Array = ["3002", "3003", "3004", "3005"].filter(func(a): return get_door_state(a) == DoorState.OPEN and apartment_fire_stage(30, int(a.right(1))) < 0)
+	return "" if open.is_empty() else str(open[posmod(hash(str(master_seed) + "armflat" + str(current_run)), open.size())])
 
 
 func door_loot_tier(apartment_id: String) -> String:
@@ -4990,7 +5091,7 @@ func door_loot_weight(apartment_id: String, item_id: String) -> float:
 		return door_loot(apartment_id, "fuse")
 	if is_building_item(item_id):
 		var b := door_loot(apartment_id, "build")
-		return maxf(b, 1.0) if d.get("is_crowbar", false) else b
+		return maxf(b, 1.0) if d.get("is_crowbar", false) or d.get("can_force_lock", false) else b      # (what opens a way is never made rarer)
 	if d.get("is_weapon", false):
 		return door_loot(apartment_id, "gear")
 	if d.get("is_junk", false):
@@ -5668,6 +5769,8 @@ func apartment_riser(apartment_id: String) -> bool:
 		return false
 	if not resident_for(apartment_id).is_empty():
 		return false                 # someone living here: the body stays a body (no zombies in with them)
+	if get_apartment_zombie_count(apartment_id) >= int(OPENING_FLAT_CAP.get(_apartment_floor(apartment_id), 99)):
+		return false                 # an opening floor's flat is full already: the body stays a body
 	# through an RNG: a bare hash of this key is correlated with apartment_corpse's (near-identical
 	# strings), which made risers all but vanish on some seeds
 	var rng := RandomNumberGenerator.new()

@@ -76,9 +76,12 @@ player's half of the loop needs the SFX pass.
   fixed-vocabulary pattern).
 - **Truthful reads:** categories come from the same deterministic seeds that
   spawn enemies (`get_apartment_zombie_count`, `get_floor_zombie_count`,
-  breach door state), minus recorded kills in that apartment/floor. Ping
-  "nearness" is a per-target seeded value (`get_listen_nearness`) — an
-  honest approximation until interiors get pre-simulated positions.
+  breach door state), minus recorded kills in that apartment/floor.
+- **How close to the door (2026-12-26, a playtest: "text that says whether an enemy sounds close also"):** a second line says where the nearest
+  one really stands, from the spawner's own seeds and the things' remembered places (`flat_nearest_gap`): within 110 px of where you come in
+  "Something's right behind the door.", within 240 (the first room) "It sounds close." / "One of them sounds close.", else "Further in, though. Not by
+  the door." (`LISTEN_NEAR_LINES`, placeholders). The pings follow the same measure (a random number before). Not placed: one out on the balcony, a
+  body that will get up (it makes no sound), a quest's or a rescue's own; an Overgrown Servant is heard where it stood before it took root.
 
 ## Listen ambush ("sometimes, not always")
 

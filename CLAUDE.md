@@ -404,3 +404,4 @@ Latest rounds (detail in the log): 49n the interact arbiter; 49o-49t hiding plac
 61 Vivianne, Amina and Alex drawn (`tools/art/cast.py`), the neighbours given Joe's own arms, the Pixel Lab order for all four ready to send;
 62 the Overgrown floors finished (planned flats grow, the Overgrown Servant lives in them); 63 the Rot floors, the Rot Servant and the Rot Bloated;
 64 the NPC overhaul begun: residents you can talk to, help and haggle with; the living fear fire; 65 quest 006 Into the Breach, and voices for the neighbours.
+66 the first playtest by somebody new: **floor 30 is the warm-up in every run** (`OPENING_FLAT_CAP`), listening says how close, barricades by hand for 20 stamina.

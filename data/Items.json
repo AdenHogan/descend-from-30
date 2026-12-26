@@ -572,11 +572,11 @@
     },
     "Screwdriver": {
       "bedroom": 0,
-      "kitchen": 1,
+      "kitchen": 2,
       "bathroom": 0,
-      "study": 1,
+      "study": 2,
       "living_room": 0,
-      "dining_room": 1
+      "dining_room": 2
     },
     "Crowbar": {
       "bedroom": 0,

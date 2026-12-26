@@ -592,112 +592,136 @@ func _tear(door: Node, max_ticks: int = 600) -> int:
 
 
 func _test_door_boards() -> void:
-	print("[a flat door's boards: a shove's worth, half with a tool, never from the reserve]")
-	_play_as("dark_woman")                          # a bare character: push 16, the reserve line at 20
+	print("[a flat door's boards: 20 bare-handed (a full reserve always pays), nothing with a weapon or a screwdriver]")
+	_play_as("dark_woman")
 	WorldState.inventory.clear()
 	HUD.selected_slot = -1
+	var D = WorldState.DoorState
 	var door = await _boarded_door("2003")
-	check(_near(door.removal_cost(false), WorldState.push_cost(), 0.001) and _near(door.removal_cost(false), 16.0, 0.001), "bare-handed a whole removal costs a shove (%.1f)" % door.removal_cost(false))
-	check(_near(door.removal_cost(true), WorldState.push_cost() * 0.5, 0.001) and _near(door.removal_cost(true), 8.0, 0.001), "…and half of that with a tool (%.1f)" % door.removal_cost(true))
-	# locked out in the reserve - tool or no tool
-	WorldState.stamina = WorldState.get_reserve_line()
-	check(not door.can_afford_removal(), "bare-handed in the reserve: the flat is locked")
-	door._attempt_barricade_removal()
-	check(not door.is_removing_barricade and _near(WorldState.stamina, WorldState.get_reserve_line(), 0.001), "…the work does not start and nothing is spent")
-	check(door._get_prompt_text().contains("Too winded") and not door._get_prompt_text().contains("Remove barricade"), "…the prompt says so (%s)" % door._get_prompt_text().split("  [")[0])
-	WorldState.add_to_inventory("002")              # a hammer: a tool
-	HUD.selected_slot = 0
-	check(not door.can_afford_removal(), "with a tool in the reserve: still locked (a tool is not a way in)")
-	WorldState.stamina = WorldState.get_reserve_line() + door.removal_cost(true) - 0.5
-	check(not door.can_afford_removal(), "a tool needs its 8 points ABOVE the line: 7.5 above is not enough")
-	WorldState.stamina = WorldState.get_reserve_line() + door.removal_cost(true)
-	check(door.can_afford_removal(), "…8 above is, and lands exactly on the line")
-	HUD.selected_slot = -1
-	check(not door.can_afford_removal(), "the same bar, bare-handed (16 needed): locked again")
-	# the whole job, bare-handed and with a tool
+	check(door.removal_cost(false) == 20.0 and door.removal_cost(true) == 0.0, "20 with bare hands, nothing with a tool")
 	WorldState.stamina = 100.0
 	door._attempt_barricade_removal()
-	check(door.is_removing_barricade, "from a full bar the work starts")
+	check(door.is_removing_barricade, "nothing in the hand: the work starts")
 	_tear(door)
-	check(not door.is_removing_barricade and WorldState.get_door_state("2003") == WorldState.DoorState.SHUT_FORCEABLE, "…and finishes: the door is just shut")
-	check(_near(WorldState.stamina, 84.0, 0.01), "a whole bare-handed removal cost exactly a shove: 100 -> %.2f" % WorldState.stamina)
+	check(_near(WorldState.stamina, 80.0, 0.01) and WorldState.get_door_state("2003") == D.OPEN, "...it costs 20 (100 -> %.1f) and the way is OPEN: nobody pays and then needs a weapon for the door behind" % WorldState.stamina)
 	door.queue_free()
 	await get_tree().process_frame
-	door = await _boarded_door("2004")
-	HUD.selected_slot = 0
-	WorldState.stamina = 100.0
-	door._attempt_barricade_removal()
-	_tear(door)
-	check(_near(WorldState.stamina, 92.0, 0.01), "with a tool it cost half: 100 -> %.2f" % WorldState.stamina)
-	door.queue_free()
-	await get_tree().process_frame
-	# picked up again: the part already torn off is never paid for twice (the old code charged it again on the first tick)
+	# the emergency reserve pays for one door, and it is never a collapse
+	for who in ["dark_woman", "blond_woman", "blond_man", "dark_man"]:
+		_play_as(who)
+		WorldState.inventory.clear()
+		HUD.selected_slot = -1
+		door = await _boarded_door("2004")
+		WorldState.stamina = WorldState.get_reserve_line()
+		check(door.can_afford_removal(), "%s, a full reserve and nothing else (%.0f): it can be done" % [who, WorldState.stamina])
+		door._attempt_barricade_removal()
+		_tear(door)
+		check(WorldState.get_door_state("2004") == D.OPEN and WorldState.stamina >= StaminaRules.SLIVER and WorldState.stamina <= WorldState.get_reserve_line() - 18.9, "...the boards come off and there is a breath left (%.1f)" % WorldState.stamina)
+		door.queue_free()
+		await get_tree().process_frame
+	_play_as("dark_woman")
+	WorldState.inventory.clear()
 	HUD.selected_slot = -1
 	door = await _boarded_door("2005")
+	WorldState.stamina = 15.0
+	check(not door.can_afford_removal() and door._get_prompt_text().contains("Catch your breath"), "short of a full reserve: the prompt says to catch your breath")
+	door._attempt_barricade_removal()
+	check(not door.is_removing_barricade and WorldState.stamina == 15.0, "...and nothing is spent")
+	# the reserve does not refill while the hands are on the boards, and does again after
+	WorldState.stamina = 20.0
+	WorldState.is_scavenge_mode = true
+	door._attempt_barricade_removal()
+	door._tick_barricade_removal(0.05)
+	var held: float = WorldState.stamina
+	p._stamina_tick(1.0, 0.0, false)
+	check(WorldState.stamina == held, "no breath is caught while tearing (%.2f)" % held)
+	door._pause_barricade_removal()
+	held = WorldState.stamina
+	await get_tree().create_timer(0.2).timeout
+	WorldState.stamina = held
+	p._stamina_tick(1.0, 0.0, false)
+	check(WorldState.stamina > held, "...it comes back as soon as the work stops")
+	door.queue_free()
+	await get_tree().process_frame
+	# stop and start: one price in all
+	door = await _boarded_door("2006")
 	WorldState.stamina = 100.0
 	door._attempt_barricade_removal()
-	var ticks := 0
-	while door.removal_fraction < 0.5 and ticks < 400:
+	for i in 100:
 		door._tick_barricade_removal(0.05)
-		ticks += 1
-	check(_near(WorldState.stamina, 92.0, 0.15), "half the work cost half the points: %.2f left" % WorldState.stamina)
 	door._pause_barricade_removal()
-	var paused_at: float = WorldState.stamina
 	door._attempt_barricade_removal()
-	door._tick_barricade_removal(0.05)
-	check(paused_at - WorldState.stamina < 0.5, "picking it up again charges only the new work (%.3f, not the %.1f already banked)" % [paused_at - WorldState.stamina, 100.0 - paused_at])
 	_tear(door)
-	check(_near(WorldState.stamina, 84.0, 0.01), "…a stop and a restart still cost one shove in all: %.2f" % WorldState.stamina)
+	check(_near(WorldState.stamina, 80.0, 0.01), "a stop and a restart still cost 20 in all (%.2f)" % WorldState.stamina)
 	door.queue_free()
 	await get_tree().process_frame
-	# what is left to pay decides whether a banked job can be resumed
-	door = await _boarded_door("2006")
-	WorldState.barricade_progress["2006"] = 0.75
-	WorldState.stamina = WorldState.get_reserve_line() + 4.0
-	check(door.can_afford_removal(), "a quarter of the job left costs 4 points: 4 above the line pays it")
-	WorldState.stamina = WorldState.get_reserve_line() + 3.5
-	check(not door.can_afford_removal(), "…3.5 above does not")
-	# the work stops (and banks) the moment the bar can no longer pay it from above the line
-	WorldState.barricade_progress.erase("2006")
-	WorldState.stamina = 36.0                       # exactly a bare removal above the line
-	door._attempt_barricade_removal()
-	_tear(door, 100)
-	var mid: float = door.removal_fraction
-	WorldState.stamina = WorldState.get_reserve_line()   # (something took the rest)
-	door._tick_barricade_removal(0.05)
-	check(not door.is_removing_barricade and _near(door.removal_fraction, mid, 0.0001) and _near(WorldState.stamina, WorldState.get_reserve_line(), 0.0001),
-		"in the reserve mid-job the work stops and banks what is done, spending nothing (%.2f of the job)" % mid)
-	check(_near(float(WorldState.barricade_progress.get("2006", -1.0)), mid, 0.0001), "…the progress is kept on the door")
-	door.queue_free()
-	await get_tree().process_frame
-	# god mode neither pays nor is locked out
-	WorldState.god_mode = true
+	# a screwdriver: no stamina, one use a door, five doors
+	WorldState.add_to_inventory("034")
+	HUD.selected_slot = 0
+	WorldState.stamina = 3.0
+	var tool = WorldState.get_instance_at(0)
+	var opened := 0
+	for i in 5:
+		door = await _boarded_door("210%d" % (i + 1))
+		check(not tool.is_depleted and door._has_removal_tool(), "screwdriver, door %d: it has a use left" % (i + 1))
+		door._attempt_barricade_removal()
+		_tear(door)
+		opened += 1 if WorldState.get_door_state("210%d" % (i + 1)) == D.OPEN else 0
+		door.queue_free()
+		await get_tree().process_frame
+	check(opened == 5 and tool.is_depleted and WorldState.stamina == 3.0, "five doors, no stamina, and it breaks with the fifth (%d open, broken %s, stamina %.0f)" % [opened, tool.is_depleted, WorldState.stamina])
+	# a weapon: no stamina, two uses; one that breaks on the last board still clears the way
+	WorldState.inventory.clear()
+	WorldState.add_to_inventory("002")
+	HUD.selected_slot = 0
+	tool = WorldState.get_instance_at(0)
+	var had: int = tool.current_durability
 	door = await _boarded_door("2007")
-	WorldState.stamina = 0.0
-	check(door.can_afford_removal(), "god mode is never locked out")
 	door._attempt_barricade_removal()
 	_tear(door)
-	check(WorldState.get_door_state("2007") == WorldState.DoorState.SHUT_FORCEABLE and WorldState.stamina == 0.0, "…and the work is free")
+	check(had - tool.current_durability == 2 and WorldState.stamina == 3.0, "a hammer: two uses, no stamina")
+	door.queue_free()
+	await get_tree().process_frame
+	tool.current_durability = 2
+	door = await _boarded_door("2008")
+	door._attempt_barricade_removal()
+	_tear(door)
+	check(tool.is_depleted and WorldState.get_door_state("2008") == D.OPEN, "its last two uses: it breaks with the last board, and the way is clear")
+	door.queue_free()
+	await get_tree().process_frame
+	# what is only called a tool is bare hands (and is not used up)
+	for id in ["008", "018", "020", "035"]:
+		WorldState.inventory.clear()
+		WorldState.add_to_inventory(id)
+		HUD.selected_slot = 0
+		door = await _boarded_door("2009")
+		WorldState.stamina = 100.0
+		door._attempt_barricade_removal()
+		_tear(door)
+		check(_near(WorldState.stamina, 80.0, 0.01) and WorldState.inventory.size() == 1 and not WorldState.get_instance_at(0).is_depleted, "%s in the hand: bare hands do it, and it is not spent" % ItemData.get_item(id).get("name", id))
+		door.queue_free()
+		await get_tree().process_frame
+	# a lock behind the boards is still a lock
+	WorldState.inventory.clear()
+	HUD.selected_slot = -1
+	door = await _boarded_door("2010")
+	WorldState.door_states["2010"] = D.BARRICADED_LOCKED
+	door._apply_door_state()
+	WorldState.stamina = 100.0
+	door._attempt_barricade_removal()
+	_tear(door)
+	check(WorldState.get_door_state("2010") == D.SHUT_LOCKED, "boards over a lock: the lock is still there")
+	door.queue_free()
+	await get_tree().process_frame
+	WorldState.god_mode = true
+	door = await _boarded_door("2011")
+	WorldState.stamina = 0.0
+	door._attempt_barricade_removal()
+	_tear(door)
+	check(WorldState.get_door_state("2011") == D.OPEN and WorldState.stamina == 0.0, "god mode: free")
 	WorldState.god_mode = false
 	door.queue_free()
-	await get_tree().process_frame
-	# Vivianne's deeper reserve moves the line: 50 points is plenty for a bare character, not for her
-	_play_as("blond_woman")
-	HUD.selected_slot = -1
-	door = await _boarded_door("2008")
-	WorldState.stamina = 50.0
-	check(WorldState.get_reserve_line() == 36.0 and not door.can_afford_removal(), "Vivianne at 50: 16 more would take her into her 36-point reserve, so the flat is locked")
-	WorldState.stamina = 52.0
-	check(door.can_afford_removal(), "…at 52 it just fits")
-	door.queue_free()
-	await get_tree().process_frame
-	# Joe's cheaper shove cheapens the boards
-	_play_as("blond_man")
-	HUD.selected_slot = -1
-	door = await _boarded_door("2009")
-	check(_near(door.removal_cost(false), 12.0, 0.001) and _near(door.removal_cost(true), 6.0, 0.001), "Joe pays 12 bare-handed and 6 with a tool")
-	door.queue_free()
-	await get_tree().process_frame
+	await get_tree().create_timer(0.2).timeout             # (the held refill is over before the next test ticks one)
 	WorldState.inventory.clear()
 	HUD.selected_slot = -1
 
@@ -786,7 +810,7 @@ func _test_upgrades() -> void:
 	p._end_roll()
 	var door = await _boarded_door("2010")
 	HUD.selected_slot = -1
-	check(_near(door.removal_cost(false), 12.0, 0.001) and _near(door.removal_cost(true), 6.0, 0.001), "…and so are a flat's boards: 12 bare-handed, 6 with a tool")
+	check(door.removal_cost(false) == 20.0, "…but a flat's boards are 20 for everybody")
 	door.queue_free()
 	await get_tree().process_frame
 	WorldState.active_upgrades = ["U_brace", "B_brawler"]
