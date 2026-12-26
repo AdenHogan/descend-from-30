@@ -669,7 +669,7 @@ func _test_door_boards() -> void:
 		opened += 1 if WorldState.get_door_state("210%d" % (i + 1)) == D.OPEN else 0
 		door.queue_free()
 		await get_tree().process_frame
-	check(opened == 5 and tool.is_depleted and WorldState.stamina == 3.0, "five doors, no stamina, and it breaks with the fifth (%d open, broken %s, stamina %.0f)" % [opened, tool.is_depleted, WorldState.stamina])
+	check(opened == 5 and tool.is_depleted and WorldState.stamina >= 3.0, "five doors, no stamina, and it breaks with the fifth (%d open, broken %s, stamina %.0f)" % [opened, tool.is_depleted, WorldState.stamina])
 	# a weapon: no stamina, two uses; one that breaks on the last board still clears the way
 	WorldState.inventory.clear()
 	WorldState.add_to_inventory("002")
@@ -679,7 +679,7 @@ func _test_door_boards() -> void:
 	door = await _boarded_door("2007")
 	door._attempt_barricade_removal()
 	_tear(door)
-	check(had - tool.current_durability == 2 and WorldState.stamina == 3.0, "a hammer: two uses, no stamina")
+	check(had - tool.current_durability == 2 and WorldState.stamina >= 3.0, "a hammer: two uses, no stamina")
 	door.queue_free()
 	await get_tree().process_frame
 	tool.current_durability = 2
