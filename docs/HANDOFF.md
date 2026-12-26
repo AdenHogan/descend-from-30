@@ -21,7 +21,7 @@
 
 ## Checks
 
-- **The owner opens the project in Godot 4.8** (seen 2026-12-26); the tests here run on 4.6. A first open prints "Could not find script for class" until the editor is relaunched: the class list is not written yet. Ten suites of round 65 were run on 4.8 as well, clean (breach_quest, babble, quest, merchant_smoke, building_floors, controls, transition, seam, profile, fire); the rest have not been.
+- **The owner opens the project in Godot 4.8** (seen 2026-12-26); the tests here run on 4.6. A first open prints "Could not find script for class" until the editor is relaunched: the class list is not written yet. Ten suites of round 65 were run on 4.8 as well, clean (breach_quest, babble, quest, merchant_smoke, building_floors, controls, transition, seam, profile, fire); the rest have not been. The owner is committing the `.import` files 4.8 rewrites (three added lines each): pull them, do not revert them.
 - **Last FULL gate:** 2026-12-25, 00:23 to 00:43 UTC, on `9bc209b6`: 125 of 128 suites. The three red ones each met a rare building or a rare fall, and were cured the same night: a check that did not know painted rooms (`flat_end_test`), a flat that was not as empty as its test
   thought (`pack_frame_test`), and a real fault, a chair left standing on one corner (`upheaval_test`). Their suites, those that read what changed, and all 29 art checks are green after it.
 - **Since then, on round 61:** all 128 suites by name in two halves, clean (one test fixture mended: two creatures in one fixture take turns now, so give each its own floor), and all 32 art checks.

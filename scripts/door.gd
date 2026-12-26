@@ -647,12 +647,13 @@ func _hands_taken(player) -> bool:
 
 
 func _enter_apartment() -> void:
-	if WorldState.interaction_handled:
+	# (Never `WorldState.interaction_handled`: that is the SEARCH's flag. A character who died mid-search left it on, and no door opened for the next one - a playtest, round 65b.
+	# A second press cannot enter twice: the first one's walk is a cutscene, and after it the screen is changing.)
+	if Transition.busy and not Transition.revealing:
 		return
 	var who = get_tree().get_first_node_in_group("player")
 	if who != null and (who.get("is_dead") == true or who.get("is_cutscene") == true or who.get("escaping") == true):
-		return                                       # (approach_door would refuse, and the latch below would then keep every door on the floor shut)
-	WorldState.interaction_handled = true
+		return
 	WorldState.current_apartment_id = apartment_id
 	WorldState.spawn_source = "door"
 	WorldState.exit_spawn_x = global_position.x
