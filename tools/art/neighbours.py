@@ -632,8 +632,14 @@ def animations():
             if f.r[y, x]:
                 out_ahead[(x - int(math.floor(f.neck[0])), y - int(f.neck[1]))] = ('hand' if f.r[y, x] == R['hand2'] else ('cuff' if f.r[y, x] == R['cuff2'] else 'sleeve'), int(f.t[y, x]))
     ready = out_of(run[3], -4, -58)
+
+    def up_and_back(i, ang):
+        """The arm raised to strike: upright, one arm over the head. (It was the widest frames of his run stood up straight, both arms out sideways from a squashed chest: "horrors from the thing", owner round 68.)"""
+        f = lift(on_legs(bare, wide), up_arms[(i, 'near')])
+        f.grip = (f.hand[0], f.hand[1], ang)
+        return f
     add('Guard', [ready, breath(ready)], [420, 420])
-    add('Swing', [out_of(run[7], -4, -122), out_of(run[6], -5, -140), out_of(run[2], -2, -50, 'ow'), out_of(run[3], 0, 14, 'ow'), out_of(run[4], -1, 50), out_of(run[3], -3, -30)], [90, 200, 60, 90, 90, 90], loop=False)
+    add('Swing', [up_and_back(4, -104), up_and_back(3, -122), out_of(run[2], -2, -50, 'ow'), out_of(run[3], 0, 14, 'ow'), out_of(run[4], -1, 50), out_of(run[3], -3, -30)], [90, 200, 60, 90, 90, 90], loop=False)
     # ---- and coming on with it raised: a careful step, a brisk one
     for name, legs, ms, speed in (('Advance', P['dying_walk'], 125, float(clips['dying_walk']['design_speed'])), ('Charge', P['walk'], 1000.0 / 12.0, meta['walks']['se2']['design_speed'])):
         add(name, [out_of(run[3], -4 if name == 'Advance' else -2, (-58, -57, -56, -56, -60, -58, -56, -56)[k], legs=legs[k]) for k in range(8)], ms, speed=speed)
@@ -656,17 +662,25 @@ def animations():
     add('Knock', [lift(behind(True), up_arms[(i, 'far')], near=False) for i in (4, 3, 3, 4)], [70, 70, 110, 80], loop=False)
     # ---- calling for help: an arm swung up over the head and down again
     sh = []
-    for k, i in enumerate((3, 4, 3, 2)):
+    for k, i in enumerate((3, 4, 3, 4)):                                  # (never the arm straight out behind the shoulder: a peg)
         f = lift(on_legs(bare if k % 2 == 0 else bare2, wide), up_arms[(i, 'near')])
         f.face = 'open'
-        f.grip = (f.hand[0], f.hand[1], (-100, -92, -100, -150)[k])
+        f.grip = (f.hand[0], f.hand[1], (-100, -92, -100, -92)[k])
         sh.append(f)
     add('Shout', sh, 130)
     # ---- please: down on bent knees, both hands out in front
     pl = [P['crouch_down'][k].copy() for k in (2, 1, 2, 3)]
     pl[0].face = 'open'
     add('Plead', pl, [260, 200, 260, 200])
-    # ---- holding something out
+    # ---- holding something out (his far hand, open: in the shade it came out one flat square, so it is a column narrower with its underside darker)
+    for f in P['grab']:
+        ys, xs = np.nonzero(f.r == R['hand2'])
+        if len(xs) and xs.max() - xs.min() >= 3:
+            for x, y in zip(xs, ys):
+                if x == xs.max():
+                    f.put(int(x), int(y), 0, 0)
+                elif y == ys.max() or x == xs.min():
+                    f.t[y, x] = 2
     add('Give', [P['grab'][0], P['grab'][1], P['grab'][5], P['grab'][6], P['grab'][3]], [90, 420, 420, 120, 100], loop=False)
     add('Offer', [P['grab'][1].copy(), P['grab'][5].copy()], [620, 620])
     return A
@@ -932,7 +946,7 @@ def dress(f, p):
         if kind == 'check':
             return v % 4 == 0 or u % 4 == 0
         if kind == 'band':
-            return 5 <= v <= 8 and role in ('body', 'knit')
+            return 6 <= v <= 7 and role in ('body', 'knit')         # (two rows: four became a slab across him whenever he bent)
         if kind == 'pin':
             return u % 2 == 0
         if kind == 'diamond':
@@ -1240,7 +1254,7 @@ PEOPLE = {
     21: {'name': 'ethel', 'head': 'ethel', 'hair': 'd6d2d0', 'skin': 'rosy', 'rim': 'b08a3c', 'top': 'open', 'main': 'a48ab4', 'inner': 'f0e8dc', 'buttons': '6a5478', 'legs': 'b89a86', 'shoe': '7a5464', 'sole': '4a3040', 'skirt': {'len': 8, 'hex': '6a5a5e', 'pleat': True}, 'build': {'legs': -3, 'torso': -2}},
     22: {'name': 'husband', 'head': 'tufts', 'hair': 'b6b0a8', 'skin': 'grey', 'top': 'shirt', 'main': 'aebccc', 'pattern': ('pin', '6e84a6'), 'collar': 'c8d2de', 'legs': 'aebccc', 'shoe': '6a4438', 'sole': 'c8b894', 'blood': True, 'build': {'legs': -1}},
     23: {'name': 'johnny', 'head': 'swept', 'hair': '4a3a34', 'skin': 'tan', 'top': 'open', 'main': '2e2a30', 'inner': 'a83c34', 'inner_pattern': ('check', '3a2a30'), 'buckle': 'd6b050', 'legs': '45587c', 'shoe': '7a5034', 'sole': '2c2420', 'build': {'legs': 1}},
-    24: {'name': 'maintenance', 'head': 'cap', 'hair': '8e8a86', 'skin': 'tan', 'hat': '39434f', 'top': 'closed', 'main': '39597a', 'pattern': ('band', 'e0b83a'), 'buttons': 'c8ccd0', 'buckle': 'b8914a', 'legs': '39597a', 'shoe': '6e4c30', 'sole': '241e1c', 'build': {'wide': 1}},
+    24: {'name': 'maintenance', 'head': 'cap', 'hair': '8e8a86', 'skin': 'tan', 'hat': '39434f', 'top': 'closed', 'main': '39597a', 'collar': 'e0b83a', 'buttons': 'c8ccd0', 'buckle': 'b8914a', 'legs': '33506f', 'shoe': '6e4c30', 'sole': '241e1c'},
 }
 
 

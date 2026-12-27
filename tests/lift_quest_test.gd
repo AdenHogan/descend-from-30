@@ -163,7 +163,19 @@ func _test_paid_in_parts() -> void:
 	_fuses(0)
 	h.talk()
 	var c: Dictionary = Quests.choices(Q)[0]
-	check(Quests.started(Q) and not c["enabled"] and c["hint"] == "no fuses" and str(c["label"]).contains("0 of 3"), "empty-handed the button is off (%s / %s)" % [c["label"], c["hint"]])
+	var box = HUD.quest_banner
+	for i in 60:
+		box._process(0.25)
+	check(box.active and not box.visible and h.has_choices(), "the quest box waits while he is asking")
+	h._update_prompt()
+	check(not h._talk_pill, "no [Talk] over a talk that is going on")
+	h.hide_choices()
+	h._bubble.visible = false
+	for i in 4:
+		box._process(0.25)
+	var mid: float = box.position.y + box.size.y * 0.5
+	check(box.visible and mid > 200.0 and mid < 324.0 and box.size.y < 100.0, "...then comes up just above the middle of the screen, small (middle %.0f, %.0f high)" % [mid, box.size.y])
+	check(Quests.started(Q) and not c["enabled"] and c["hint"] == "" and str(c["label"]).contains("0 of 3"), "empty-handed the button is off (%s / %s)" % [c["label"], c["hint"]])
 	WorldState.inventory.clear()
 	WorldState.add_to_inventory("016", 5)
 	check(not Quests.choices(Q)[0]["enabled"], "...and bullets are no use to him")

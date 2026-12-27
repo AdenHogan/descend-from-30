@@ -61,6 +61,9 @@ A `pay` can ask for an item instead (round 68): `{"item": "020", "count": 3, "no
 (robustness rule 5). The giver **dying** (a zombie, a bad fight, the player's hand) moves the quest to its `on_giver_died` state for good,
 with a **QUEST FAILED** banner if it had started.
 
+**The quest box (round 68, owner: "too much text overall... It should be just north of centre").** `scripts/quest_banner.gd`: a kicker, the title and the state's `brief` (38 letters at most, `quest_test`); the journal keeps the full line. Its middle rests at y 252 of 648. It waits while a question is open or a bubble hangs
+where it would go, and prompts step round it. [Talk] is not shown over a conversation already going on; a line stays 5 s (it was 14), and goes at once on "Not now".
+
 ### What persists (`WorldState.quests[qid]`, saved, string keys)
 `{started, stage, outcome, done, flags{}, site{}}`, plus `quest_upgrades[]`; people are records in `WorldState.survivors` keyed
 `q:<qid>:<npc>:r<run>`. `new_game` clears all of it. The journal's **Quests** page lists every begun quest with its current objective and a

@@ -1,5 +1,5 @@
 {
-  "_note": "QUEST DATA (docs/QUESTS.md). The MECHANICS are real; every `lines`, `label` and `journal` string is a PLACEHOLDER the owner rewrites — keep the keys and structure. A quest is a set of STATES; each state has what the giver says (`lines`, optionally per run: {\"1\": [...], \"2\": [...]}), what the journal says (`journal`), and the `choices` the player can make. A choice may `need` something (\"ammo\": N bullets, or \"item\": id), or be a `pay`ment in instalments ({ammo: goal, ledger: name, collect: label, more: line} — whatever the player hands over is added to a ledger that survives all three runs, and `do` runs once the goal is met), and `do` a list of effects: take_ammo:N  take_item:ID  give_item:ID  give_gun:PRESET  upgrade:ID  kill:NPC  outcome:NAME  complete  goto:STATE  banner:TEXT  flag:NAME  ride (quest 004). A `pay` can ask for an item instead of bullets: {item, count, noun: [one, many]}. `hail` is what a giver calls across the corridor before you have met. `world` says what the quest's place looks like in LATER runs, by outcome (\"\" = never resolved): a list of specs per run — {npc,mood} {body} {zombies} {drop,half,key} {gun,key}.",
+  "_note": "QUEST DATA (docs/QUESTS.md). The MECHANICS are real; every `lines`, `label` and `journal` string is a PLACEHOLDER the owner rewrites — keep the keys and structure. A quest is a set of STATES; each state has what the giver says (`lines`, optionally per run: {\"1\": [...], \"2\": [...]}), what the journal says (`journal`), the ONE short line on the quest box (`brief`, 38 letters at most), and the `choices` the player can make. A choice may `need` something (\"ammo\": N bullets, or \"item\": id), or be a `pay`ment in instalments ({ammo: goal, ledger: name, collect: label, more: line} — whatever the player hands over is added to a ledger that survives all three runs, and `do` runs once the goal is met), and `do` a list of effects: take_ammo:N  take_item:ID  give_item:ID  give_gun:PRESET  upgrade:ID  kill:NPC  outcome:NAME  complete  goto:STATE  banner:TEXT  flag:NAME  ride (quest 004). A `pay` can ask for an item instead of bullets: {item, count, noun: [one, many]}. `hail` is what a giver calls across the corridor before you have met. `world` says what the quest's place looks like in LATER runs, by outcome (\"\" = never resolved): a list of specs per run — {npc,mood} {body} {zombies} {drop,half,key} {gun,key}.",
 
   "johnny": {
     "number": "010",
@@ -11,7 +11,7 @@
     "on_giver_died": "lost",
     "states": {
       "offer": {
-        "journal": "Johnny, holding his floor with a gun, will trade a good gun for ten bullets. Hand them over as you find them — he keeps count, across all three of you.",
+        "brief": "Bring Johnny 10 bullets.", "journal": "Johnny, holding his floor with a gun, will trade a good gun for ten bullets. Hand them over as you find them — he keeps count, across all three of you.",
         "lines": ["Hey. You got bullets? Ten of them and I'll make it worth your while.", "Ten bullets. That's the price of a proper gun. Bring what you've got — I keep count."],
         "choices": [
           {"label": "Give bullets ({paid} of {goal})", "pay": {"ammo": 10, "ledger": "gun", "collect": "Take Johnny's gun", "more": "Good. {left} more and the gun's yours. I'll remember."}, "do": ["give_gun:johnny", "banner:Johnny's gun", "goto:paid"]},
@@ -19,7 +19,7 @@
         ]
       },
       "paid": {
-        "journal": "Johnny gave you a gun. Twenty more bullets, in whatever instalments you can manage, and he'll teach you something better.",
+        "brief": "Bring Johnny 20 more bullets.", "journal": "Johnny gave you a gun. Twenty more bullets, in whatever instalments you can manage, and he'll teach you something better.",
         "lines": ["Told you I'd make it worth it. Bring me twenty more — a few at a time is fine — and I'll do more than hand you a gun.", "Twenty more. Then I teach you something."],
         "choices": [
           {"label": "Give bullets ({paid} of {goal})", "pay": {"ammo": 20, "ledger": "upgrade", "collect": "Hear what Johnny will teach", "more": "That's the way. {left} to go."}, "do": ["goto:pick"]},
@@ -27,7 +27,7 @@
         ]
       },
       "pick": {
-        "journal": "Johnny is square on the bullets. He'll teach you one thing.",
+        "brief": "Go and learn something.", "journal": "Johnny is square on the bullets. He'll teach you one thing.",
         "lines": ["That's twenty. Right. One thing I can teach you — pick."],
         "choices": [
           {"label": "Waste fewer rounds", "do": ["upgrade:Q_refund", "complete", "goto:done"]},
@@ -35,12 +35,12 @@
         ]
       },
       "done": {
-        "journal": "Johnny is square with you.",
+        "brief": "Square with Johnny.", "journal": "Johnny is square with you.",
         "lines": ["We're square. Don't go getting yourself killed."],
         "choices": []
       },
       "lost": {
-        "journal": "Johnny is dead.",
+        "brief": "Johnny is dead.", "journal": "Johnny is dead.",
         "lines": [],
         "choices": []
       }
@@ -62,7 +62,7 @@
     "on_giver_died": "lost",
     "states": {
       "offer": {
-        "journal": "Ethel's husband has been bitten. She begs for medicine — or for you to end it.",
+        "brief": "Find medicine for Ethel's husband.", "journal": "Ethel's husband has been bitten. She begs for medicine — or for you to end it.",
         "lines": ["My husband... he was bitten. Please, have you anything for him? Anything at all?", "He's burning up. If there's a cure, a medicine, anything — please."],
         "choices": [
           {"label": "Give her a first aid kit", "need": {"item": "007"}, "do": ["take_item:007", "outcome:supplied", "banner:You gave Ethel supplies", "goto:supplied"]},
@@ -72,17 +72,17 @@
         ]
       },
       "supplied": {
-        "journal": "You gave Ethel supplies. Whether they were enough, you'll learn later.",
+        "brief": "Ethel has what you gave her.", "journal": "You gave Ethel supplies. Whether they were enough, you'll learn later.",
         "lines": ["Thank you. Thank you. We'll stay right here and hope."],
         "choices": []
       },
       "mercy": {
-        "journal": "You put Ethel's husband out of his misery.",
+        "brief": "Ethel's husband is at peace.", "journal": "You put Ethel's husband out of his misery.",
         "lines": [],
         "choices": []
       },
       "lost": {
-        "journal": "Ethel is dead.",
+        "brief": "Ethel is dead.", "journal": "Ethel is dead.",
         "lines": [],
         "choices": []
       }
@@ -133,11 +133,11 @@
     "on_giver_died": "lost",
     "states": {
       "screams": {
-        "journal": "Someone is screaming in flat {flat}. The door is in pieces. Get to them before the things do.",
+        "brief": "Get to flat {flat}. Quickly.", "journal": "Someone is screaming in flat {flat}. The door is in pieces. Get to them before the things do.",
         "lines": [], "choices": []
       },
       "saved": {
-        "journal": "You got to them in time. See if they're all right.",
+        "brief": "See if they're all right.", "journal": "You got to them in time. See if they're all right.",
         "lines": [
           "I counted them. Through the wall, before they ever came in. I just lay here listening.",
           "You learn their steps. One drags. One never stops. I knew exactly how many were coming, and I still couldn't move."
@@ -148,12 +148,12 @@
         ]
       },
       "taught": {
-        "journal": "You saved your neighbour, and they showed you how to listen.",
+        "brief": "You listen better now.", "journal": "You saved your neighbour, and they showed you how to listen.",
         "lines": ["Ear flat to the door. Breathe out. Now wait for the second one: there's always a second one."],
         "choices": []
       },
       "lost": {
-        "journal": "You didn't reach flat {flat} in time.",
+        "brief": "You didn't reach them in time.", "journal": "You didn't reach flat {flat} in time.",
         "lines": [], "choices": []
       }
     }
@@ -168,10 +168,10 @@
     "on_giver_died": "lost",
     "states": {
       "offer": {
-        "journal": "A maintenance worker on floor {floor} can get the lift running, but the shopkeeper took the fuses. Bring him three. Stay within three floors of him: he can't hold out alone.",
+        "brief": "Find 3 fuses. Stay within 3 floors.", "journal": "A maintenance worker on floor {floor} can get the lift running, but the shopkeeper took the fuses. Bring him three. Stay within three floors of him: he can't hold out alone.",
         "lines": [
-          "That shopkeeper had every fuse out of this lift. Bring me three and I'll make it run: ten floors, straight down.",
-          "Three fuses. Try the flats round here, and the staff rooms. Three floors either way, no further. I can't hold this lot off on my own."
+          "Shopkeeper's had all my fuses. Bring me three and she'll run.",
+          "Three fuses. Within three floors of here, mind."
         ],
         "choices": [
           {"label": "Give fuses ({paid} of {goal})", "pay": {"item": "020", "count": 3, "noun": ["fuse", "fuses"], "ledger": "fuses", "more": "Lovely. {left} more. And stay close, will you?"}, "do": ["ride", "outcome:powered", "complete", "goto:done"]},
@@ -179,25 +179,25 @@
         ]
       },
       "done": {
-        "journal": "The lift on floor {floor} is running: ten floors down, once.",
-        "lines": ["There she goes. Ten floors down, one go. Somebody has to stand here and hold this in, so off you pop."],
+        "brief": "The lift goes ten floors down.", "journal": "The lift on floor {floor} is running: ten floors down, once.",
+        "lines": ["There she goes. Ten floors, one trip."],
         "choices": []
       },
       "rode": {
-        "journal": "The maintenance worker got you ten floors down.",
+        "brief": "Ten floors down.", "journal": "The maintenance worker got you ten floors down.",
         "lines": ["Back up here on foot? She only had the one trip in her."],
         "choices": []
       },
       "again": {
-        "journal": "The maintenance worker on floor {floor} still has two good fuses in the lift. One more and it goes down ten floors again.",
-        "lines": ["You're with the one who brought me the fuses? Two of them held. Find me one more and she'll go again."],
+        "brief": "Find one more fuse for the lift.", "journal": "The maintenance worker on floor {floor} still has two good fuses in the lift. One more and it goes down ten floors again.",
+        "lines": ["Two of your mate's fuses held. One more and she'll go again."],
         "choices": [
           {"label": "Give him a fuse", "pay": {"item": "020", "count": 1, "noun": ["fuse", "fuses"], "ledger": "again"}, "do": ["ride", "goto:done"]},
           {"label": "Not now"}
         ]
       },
       "lost": {
-        "journal": "You went too far, and the maintenance worker on floor {floor} was on his own. His fuse box is still open by the lift.",
+        "brief": "You went too far.", "journal": "You went too far, and the maintenance worker on floor {floor} was on his own. His fuse box is still open by the lift.",
         "lines": [], "choices": []
       }
     }

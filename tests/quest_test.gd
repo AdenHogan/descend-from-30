@@ -84,6 +84,8 @@ func _test_data() -> void:
 			var sd: Dictionary = states[sname]
 			if str(sd.get("journal", "")).strip_edges() == "":
 				problems.append("%s.%s: no journal text" % [qid, sname])
+			if str(sd.get("brief", "")) == "" or str(sd.get("brief", "")).length() > 38:
+				problems.append("%s.%s: the quest box needs one short line" % [qid, sname])
 			var lines = sd.get("lines", [])
 			if not sd.get("choices", []).is_empty() and (lines is Array and lines.is_empty()):
 				problems.append("%s.%s: choices but nothing said" % [qid, sname])

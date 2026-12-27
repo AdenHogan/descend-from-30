@@ -802,10 +802,10 @@ func interact_rank() -> int:
 
 func _update_prompt() -> void:
 	var near: bool = interact_ready() and InteractArbiter.answers(self, true)
-	var word: String = "" if not near else ("[{interact}] Talk" if offer.is_empty() else "[{interact}] Trade")
+	var word: String = "" if not near or _answers.open else ("[{interact}] Talk" if offer.is_empty() else "[{interact}] Trade")
 	if word != _prompt:
 		_prompt = word
-		if near:
+		if word != "":
 			HUD.show_world_prompt(self, word, global_position + Vector2(0, NeighbourRig.PROMPT_Y))
 		else:
 			HUD.hide_world_prompt(self)

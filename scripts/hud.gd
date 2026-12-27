@@ -553,6 +553,8 @@ func _prompt_ceiling_y() -> float:
 func _separate_world_prompts(shown: Array) -> void:
 	shown.sort_custom(func(a, b): return a["sx"] < b["sx"] or (a["sx"] == b["sx"] and int(a["id"]) < int(b["id"])))
 	var placed: Array[Rect2] = _bubble_rects()      # a speech bubble keeps its place over the head (owner round 49q): the pills are the ones that step round it
+	if quest_banner != null and quest_banner.visible:
+		placed.append(Rect2(quest_banner.position, quest_banner.size))
 	for e in shown:
 		var panel: Panel = e["panel"]
 		var r := Rect2(panel.position, panel.size)

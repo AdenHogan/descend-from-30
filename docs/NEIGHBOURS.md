@@ -51,6 +51,9 @@ every frame, where the head's top is.
 What they hold (`held.png`): knife, hammer, sword, gun, golf club, the three bats, drawn at every fifteen degrees, the middle of it on the drawn fist. A bat, a club or a sword is in the hand the whole
 time; a knife, a hammer or a gun is in a pocket until it is wanted.
 
+**Round 68 (owner: "unproportional body parts and limbs... horrors from the thing"):** the wind-up of a blow was the widest frames of Joe's run stood up straight, both arms out sideways from a squashed chest: it is an upright body with one arm raised over the head now, for all sixteen. The shout no longer
+holds an arm straight out behind the shoulder; the hand held out is a column narrower and shaded; a band across the chest is two rows, not four. The maintenance worker lost his broad build and his yellow band (a yellow collar instead).
+
 ## The rig (`scripts/neighbour_rig.gd`)
 
 `NeighbourRig.make(look, item)` is the figure; its parent stands on the floor line. `pose(anim)` (it finds its own way: down before a crouch, up before standing, a blow plays through, being hurt and dying do not

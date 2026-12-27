@@ -38,7 +38,7 @@ const GUN_PRESETS := {
 const FIRE_CLEARANCE := 3                      # a quest's floor keeps this far from any seeded fire origin …
 const FIRE_CLEARANCE_STEPS := [3, 2, 1]        # … relaxing in these steps when that leaves no floor (never below 1: two floors clear)
 const POSTS := {"left": 335.0, "right": 1005.0}
-const TALK_HOLD := 14.0                        # how long a conversation bubble stays up
+const TALK_HOLD := 5.0                        # how long a conversation bubble stays up
 
 static var _defs: Dictionary = {}
 
@@ -428,7 +428,7 @@ static func choices(qid: String) -> Array:
 				label = label.replace("{paid}", str(paid)).replace("{goal}", str(goal)).replace("{left}", str(left))
 				if left > 0 and _pay_have(pay) < 1:
 					ok = false
-					hint = "no " + _pay_noun(pay, 2)
+					hint = "" if "{paid}" in str(c.get("label", "")) else "no " + _pay_noun(pay, 2)      # ("0 of 3" has said it)
 		if need.has("ammo") and WorldState.get_ammo_total() < int(need["ammo"]):
 			ok = false
 			hint = "need %d bullets" % int(need["ammo"])
@@ -514,7 +514,9 @@ static func choose(who: Node, idx: int) -> bool:
 		return _pay(qid, c, who)
 	var dos: Array = c.get("do", [])
 	if dos.is_empty():
-		who.hide_choices()                   # "Not now" / "Leave": nothing happens, the quest stays open
+		who.hide_choices()
+		if who.has_method("finish_line"):
+			who.finish_line()                  # "Not now" / "Leave": nothing happens, the quest stays open
 		return true
 	# Everything the player has to hand over is checked BEFORE anything is taken (never half a trade): a gun or an
 	# item they are to RECEIVE needs a slot — counting the slots the payment itself frees.
@@ -578,7 +580,6 @@ static func _pay(qid: String, c: Dictionary, who: Node) -> bool:
 		for e in _pay_takes(pay, give):
 			_apply(qid, str(e), who)
 		state_of(qid)["ledger"][ledger_name] = paid + give
-		HUD.show_feedback("You hand over %d %s." % [give, _pay_noun(pay, give)])
 	var before := stage(qid)
 	if completes:
 		_apply_all(qid, dos, who)
@@ -696,7 +697,7 @@ static func _kill_npc(qid: String, npc: String, who: Node) -> void:
 
 static func _banner(kicker: String, qid: String) -> void:
 	var d := def(qid)
-	var objective: String = _journal_line(qid, stage(qid))
+	var objective: String = _filled(qid, str(state_def(qid, stage(qid)).get("brief", "")))      # one short line: the journal keeps the rest
 	if HUD != null and HUD.has_method("show_quest_banner"):
 		HUD.show_quest_banner(kicker, str(d.get("title", qid)), objective)
 
@@ -742,7 +743,11 @@ static func on_survivor_died(rec: Dictionary) -> void:
 
 ## A state's journal line, with the flat's number where it says {flat}.
 static func _journal_line(qid: String, st: String) -> String:
-	return str(state_def(qid, st).get("journal", "")).replace("{flat}", str(state_of(qid)["site"].get("apt", ""))).replace("{floor}", str(state_of(qid)["site"].get("floor", "")))
+	return _filled(qid, str(state_def(qid, st).get("journal", "")))
+
+
+static func _filled(qid: String, text: String) -> String:
+	return text.replace("{flat}", str(state_of(qid)["site"].get("apt", ""))).replace("{floor}", str(state_of(qid)["site"].get("floor", "")))
 
 
 # --- the journal ---------------------------------------------------------------------------------

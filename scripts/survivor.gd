@@ -120,6 +120,7 @@ var _bubble_layer: CanvasLayer = null
 var _bubble: PanelContainer = null
 var _bubble_label: Label = null
 var _bubble_t: float = 0.0
+var _talk_pill := false
 var _answers: SpeechAnswers = null
 var _gun_player: AudioStreamPlayer2D = null
 var _melee_player: AudioStreamPlayer2D = null
@@ -1286,6 +1287,11 @@ func hide_choices() -> void:
 	_bubble.reset_size()
 
 
+## You have answered: what they said need not hang about.
+func finish_line() -> void:
+	_bubble_t = minf(_bubble_t, 0.6)
+
+
 func has_choices() -> bool:
 	return _answers.open
 
@@ -1355,7 +1361,10 @@ func _update_prompt() -> void:
 	var near: bool = interact_ready() and InteractArbiter.answers(self, true)
 	if near != _talk_near:
 		_talk_near = near
-		if near:
+	var pill: bool = near and not _answers.open and not (_bubble.visible and last_moment == "quest")      # (not under a conversation that is already going on)
+	if pill != _talk_pill:
+		_talk_pill = pill
+		if pill:
 			HUD.show_world_prompt(self, "[{interact}] Talk", global_position + Vector2(0, NeighbourRig.PROMPT_Y))
 		else:
 			HUD.hide_world_prompt(self)
