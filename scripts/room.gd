@@ -597,15 +597,17 @@ func _maintenance_loot(rng: RandomNumberGenerator, floor_num: int = -1) -> Strin
 	# and Notes shares are the widths they always were (MAINT_FUSE_SHARE / 0.16 / 0.10) and the room is emptier by what the toolbox gives up.
 	# Round 49n: the toolbox share is a RAMP over the first descent floors (`WorldState.maintenance_toolbox_share`: 0.36 on floor 29 and above,
 	# 0.18 from floor 25 down) - the first maintenance room is floor 27, so it sits at 0.27.
-	var t: float = WorldState.maintenance_toolbox_share(floor_num if floor_num >= 0 else WorldState.current_floor)
+	var f: int = floor_num if floor_num >= 0 else WorldState.current_floor
+	var t: float = WorldState.maintenance_toolbox_share(f)
+	var fuses: float = MAINT_FUSE_SHARE + QuestLift.maintenance_extra(f)       # (quest 004: a few more near a man who needs them)
 	var r := rng.randf()
 	if r < t:
 		return "019"   # Toolbox (repairs; one use from floor 25 down, `WorldState.toolbox_charges_for`)
-	elif r < t + MAINT_FUSE_SHARE:
+	elif r < t + fuses:
 		return "020"   # Fuse (powers the elevator)
-	elif r < t + MAINT_FUSE_SHARE + 0.16:
+	elif r < t + fuses + 0.16:
 		return "037"   # Scrap Bag — spare parts, spendable at the workbench right here
-	elif r < t + MAINT_FUSE_SHARE + 0.26:
+	elif r < t + fuses + 0.26:
 		return "033"   # Bank Notes
 	return ""          # empty this time
 
@@ -1980,6 +1982,7 @@ func _after_modules_ready() -> void:
 	# seeded chance to convert one junk anchor into Bullets, so finding the
 	# weapon usually means the means to feed it isn't far away.
 	_pair_bullets_with_gun(apartment_id)
+	QuestLift.lay(apartment_id, stock_nodes)      # (quest 004)
 	if SurvivorWord.lay(apartment_id, stock_nodes) > 0:
 		HUD.show_feedback("This is the flat they told you about.")
 	# The GUN CABINET (living room E): always a live node, holding its Lv3 gun until taken (or

@@ -22,7 +22,7 @@ of them (speeds, timing) is unplayed.
 | 10 | cropped white hair and beard, a waistcoat, shirtsleeves | dealt to anybody |
 | 11 | a heavy black fringe, a T-shirt with a band across it | dealt to anybody |
 | 12 | a red bob, a green jumper, an apron | dealt to anybody |
-| 21 / 22 / 23 | Ethel, her husband, Johnny | the quests' own: never dealt to anybody else |
+| 21 / 22 / 23 / 24 | Ethel, her husband, Johnny, the maintenance worker | the quests' own: never dealt to anybody else |
 
 Ids 1-6 are in saved games: **never renumber**. Who may be anybody is written once, in `PEOPLE` / `POOL` of the art script; the game reads it back with
 `NeighbourRig.pool()` (`WorldState` and `SurvivorPlan` have no list of their own any more). Anybody can carry anything: what is held is drawn in the hand, so there is no

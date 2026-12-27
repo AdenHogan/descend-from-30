@@ -131,6 +131,8 @@ static func corridor_records(floor_num: int) -> Array:
 	for role in ["defender", "waiter"]:
 		if not role_fits(role, floor_num):
 			continue
+		if role == "waiter" and QuestLift.floor_of() == floor_num:
+			continue                                  # the maintenance worker has the lift
 		if role == "defender" and (not quest_npcs.is_empty() or not rescue.is_empty() or not haven.is_empty()):
 			continue                                  # the floor's armed post is a quest giver's — the one who is shouting — or the one you stood by
 		var rec := _settled(corridor_key(floor_num, role), role, floor_num, "")

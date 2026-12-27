@@ -1581,6 +1581,7 @@ func on_floor_arrived(floor_num: int) -> void:
 		else:
 			rest_available = true
 	seed_floor_door_states(floor_num)
+	QuestLift.on_floor(floor_num)
 
 
 # ITEM CODEX discovery (owner: a "???" entry until you've found the thing). PROFILE state — it
@@ -5136,6 +5137,8 @@ func get_items_for_anchor(anchor_name: String, apartment_id: String, room_type: 
 		# The toolbox is half as common from floor 25 down (the descent ramp: the full weight above, a straight line between).
 		if item_id == "019":
 			weight *= toolbox_pool_scale(_apartment_floor(apartment_id))
+		if item_id == "020":
+			weight *= QuestLift.fuse_boost(_apartment_floor(apartment_id))      # (quest 004: he is waiting for them)
 		weight *= door_loot_weight(apartment_id, item_id)            # what the door was worth breaking down for
 		var whole = int(floor(weight))
 		for i in range(whole):

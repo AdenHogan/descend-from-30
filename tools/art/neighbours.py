@@ -1222,7 +1222,7 @@ def _head(f, p, put, skin, hair, hat):
 
 
 # ---- the people -------------------------------------------------------------------------------------------------------------------------------------
-# Ids 1-6 are in saved games (a resident's or a survivor's `look`): never renumber. 21-23 are the quests' own people and are dealt to nobody else (data/quests.json).
+# Ids 1-6 are in saved games (a resident's or a survivor's `look`): never renumber. 21-24 are the quests' own people and are dealt to nobody else (data/quests.json).
 PEOPLE = {
     1: {'name': 'bun', 'head': 'bun', 'hair': '7a4a32', 'skin': 'rosy', 'top': 'open', 'main': '3f7f86', 'inner': 'e2d6bc', 'legs': '4a4652', 'shoe': 'b06a62', 'sole': '6a3c3a', 'rib': True, 'build': {'legs': -1, 'torso': -1}},
     2: {'name': 'beard_old', 'head': 'beard_old', 'hair': 'b4b0a8', 'skin': 'rosy', 'top': 'open', 'main': '7a4a34', 'inner': 'd8c89c', 'inner_pattern': ('check', 'a8683c'), 'legs': '6a6250', 'shoe': '5a3a2c', 'buttons': None, 'build': {'wide': 1}},
@@ -1240,6 +1240,7 @@ PEOPLE = {
     21: {'name': 'ethel', 'head': 'ethel', 'hair': 'd6d2d0', 'skin': 'rosy', 'rim': 'b08a3c', 'top': 'open', 'main': 'a48ab4', 'inner': 'f0e8dc', 'buttons': '6a5478', 'legs': 'b89a86', 'shoe': '7a5464', 'sole': '4a3040', 'skirt': {'len': 8, 'hex': '6a5a5e', 'pleat': True}, 'build': {'legs': -3, 'torso': -2}},
     22: {'name': 'husband', 'head': 'tufts', 'hair': 'b6b0a8', 'skin': 'grey', 'top': 'shirt', 'main': 'aebccc', 'pattern': ('pin', '6e84a6'), 'collar': 'c8d2de', 'legs': 'aebccc', 'shoe': '6a4438', 'sole': 'c8b894', 'blood': True, 'build': {'legs': -1}},
     23: {'name': 'johnny', 'head': 'swept', 'hair': '4a3a34', 'skin': 'tan', 'top': 'open', 'main': '2e2a30', 'inner': 'a83c34', 'inner_pattern': ('check', '3a2a30'), 'buckle': 'd6b050', 'legs': '45587c', 'shoe': '7a5034', 'sole': '2c2420', 'build': {'legs': 1}},
+    24: {'name': 'maintenance', 'head': 'cap', 'hair': '8e8a86', 'skin': 'tan', 'hat': '39434f', 'top': 'closed', 'main': '39597a', 'pattern': ('band', 'e0b83a'), 'buttons': 'c8ccd0', 'buckle': 'b8914a', 'legs': '39597a', 'shoe': '6e4c30', 'sole': '241e1c', 'build': {'wide': 1}},
 }
 
 

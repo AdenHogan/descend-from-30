@@ -89,6 +89,7 @@ const CORRIDOR_GROWTH := preload("res://scripts/corridor_growth.gd")
 const CORRIDOR_DECALS := preload("res://scripts/corridor_decals.gd")   # the tilemap's used rect (1120 x 192) — the band
 
 
+const LIFT_PANEL := preload("res://scripts/lift_panel.gd")
 const CORRIDOR_VARIANTS := ["a", "b", "c"]
 const FLOOR_SIGNS := preload("res://scripts/floor_signs.gd")
 
@@ -194,7 +195,9 @@ func _apply_corridor_art(floor_num: int) -> void:
 	add_corridor_art(self, corridor_art_path(floor_num, WorldState.current_run))
 	# ...and this floor's own dressing + horror on top of it (scripts/corridor_decals.gd), so
 	# floors that share a baked image still never look alike; more horror deeper / later.
-	CORRIDOR_DECALS.add_to(self, floor_num, WorldState.current_run, corridor_base_name(floor_num), CORRIDOR_ART_POS)
+	var keep: Array = [Rect2(QuestLift.PANEL_KEEP.position - CORRIDOR_ART_POS, QuestLift.PANEL_KEEP.size)] if QuestLift.floor_of() == floor_num else []
+	CORRIDOR_DECALS.add_to(self, floor_num, WorldState.current_run, corridor_base_name(floor_num), CORRIDOR_ART_POS, keep)
+	LIFT_PANEL.add_to(self, floor_num)          # (quest 004: the maintenance worker's wiring, by the lift)
 	# ...and what has gone bad on the floors between (scripts/rot.gd: 20-13, thinning out under the green to 10): on the walls and the boards themselves, so whatever stands or was left there is in front of it, and the plants lie over it.
 	CORRIDOR_GROWTH.add_to(self, floor_num, WorldState.current_run, corridor_base_name(floor_num), CORRIDOR_ART_POS, "rot")
 	# ...and what is taking the building back: ivy, vines, weeds, shrubs (scripts/corridor_growth.gd —
@@ -841,7 +844,7 @@ func _elevator_ride_process(player) -> void:
 	# prompt near the doors and cut to the interior on E.
 	if _elevator_boarding:
 		return
-	if not WorldState.can_ride_elevator():
+	if not lift_runs():
 		HUD.hide_world_prompt(self)
 		return
 	var elevator = get_node_or_null("Elevator")
@@ -879,9 +882,14 @@ func interact_rank() -> int:
 	return InteractArbiter.RANK_LIFT
 
 
+## The lift will move: a staff room's box is charged, or the maintenance worker is holding this one on (quest 004).
+func lift_runs() -> bool:
+	return WorldState.can_ride_elevator() or QuestLift.ride_ready(WorldState.current_floor)
+
+
 ## True while the powered lift is offering [E] Ride to this player (what the maintenance door asks before it answers a press).
 func lift_answers_press(player) -> bool:
-	if _elevator_boarding or not WorldState.can_ride_elevator():
+	if _elevator_boarding or not lift_runs():
 		return false
 	var elevator = get_node_or_null("Elevator")
 	if elevator == null or not elevator.visible:
@@ -1470,6 +1478,7 @@ func _spawn_survivors(floor_num: int, as_scenery: bool) -> void:
 			if at < 0.0:
 				at = float(rec.get("post", 600.0))
 			SurvivorPlan.spawn_rescue_dead(self, rec, at, ZOMBIE_SETTLED_Y, 265.0, 1105.0, 1.0 if at < 685.0 else -1.0, floor_num, as_scenery)
+	QuestLift.spawn_crowd(self, floor_num, ZOMBIE_SETTLED_Y, as_scenery)
 
 
 func _spawn_corridor_boss(floor_num: int, as_scenery: bool) -> void:

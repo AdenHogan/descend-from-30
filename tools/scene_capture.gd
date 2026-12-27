@@ -23,6 +23,7 @@ extends Node
 #   near:<anchor>    stand the player beside that scavenge node (in reach of it)
 #   go:<px>          walk the player to x (click-to-move target) and wait until arrived
 #   floor:<n> run:<n> set WorldState.current_floor / current_run
+#   arrived:<n>      tell the world the player has just reached floor n (what a stair or a lift does: the maintenance worker's leash reads it)
 #   give:<id>[:<lvl>] put an item in the inventory (optionally at a workbench level)
 #   sel:<n>          select an inventory slot (what the attack key uses)
 #   pack:<k|-1|x>    open the backpack ring (kneel first — add a w: step) with the pointer on item k (-1 = middle, x = close)
@@ -466,6 +467,8 @@ func _do(step: String) -> void:
 			WorldState.scrap_unlocked = true
 			WorldState.scrap = int(p[1])
 			HUD.refresh_inventory()
+		"arrived":
+			WorldState.on_floor_arrived(int(p[1]))
 		"floor":
 			WorldState.current_floor = int(p[1])
 		"run":

@@ -806,7 +806,7 @@ func _update_prompt() -> void:
 	if word != _prompt:
 		_prompt = word
 		if near:
-			HUD.show_world_prompt(self, word, global_position + Vector2(0, -60))
+			HUD.show_world_prompt(self, word, global_position + Vector2(0, NeighbourRig.PROMPT_Y))
 		else:
 			HUD.hide_world_prompt(self)
 	_answers.light_for_pad()

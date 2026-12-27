@@ -19,6 +19,8 @@ const RUN_FROM := 112.0                      # … and above this a run
 const STILL := 7.0                           # slower than this is standing
 
 static var _meta: Dictionary = {}
+const PROMPT_Y := -34.0                    # [Talk] / [Trade] hangs at their belt: their face stays clear, and so does the bubble over it
+
 static var _made: Dictionary = {}            # look -> SpriteFrames, shared by everybody with that look
 
 var look: int = 1

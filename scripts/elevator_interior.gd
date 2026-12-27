@@ -15,6 +15,7 @@ const CAR := preload("res://scripts/elevator_car.gd")
 var _origin_floor: int = 0
 var _dest_floor: int = 0
 var _direction: int = 0
+var _his_ride: bool = false           # this trip is the maintenance worker's (quest 004): ten floors, down only, and it costs the fuse box nothing
 var _phase: String = "idle"          # "idle" | "moving" | "arriving" | "done"
 var _elapsed: float = 0.0
 var _duration: float = 2.4
@@ -25,6 +26,7 @@ var _car_center_y: float = 0.0        # screen y of the car's centre (for UI pla
 var _floor_label: Label = null
 var _title_label: Label = null
 var _choices: VBoxContainer = null
+var _speaker: Node2D = null
 
 
 func _ready() -> void:
@@ -53,6 +55,8 @@ func _spawn_rider() -> void:
 	add_child(p)
 	var spr = p.get_node_or_null("AnimatedSprite2D")
 	if spr:
+		# (without the player's script nobody dresses him: the bare sprite is the rig's colour-coded template, which is what rode the lift until round 68)
+		PlayerRig.apply(p, spr, WorldState.current_character())
 		spr.play("idle")
 
 
@@ -112,15 +116,25 @@ func _build_ui() -> void:
 	_choices.add_theme_constant_override("separation", 6)
 	layer.add_child(_choices)
 
-	var up_dest := WorldState.elevator_destination(1)
-	var down_dest := WorldState.elevator_destination(-1)
-	_choices.add_child(_choice_label(font, "[ ↑ ]  Go UP to floor %d" % up_dest, up_dest != _origin_floor))
+	var up_dest := _dest(1)
+	var down_dest := _dest(-1)
+	if WorldState.can_ride_elevator():
+		_choices.add_child(_choice_label(font, "[ ↑ ]  Go UP to floor %d" % up_dest, up_dest != _origin_floor))
 	_choices.add_child(_choice_label(font, "[ ↓ ]  Go DOWN to floor %d" % down_dest, down_dest != _origin_floor))
-	var hint := _choice_label(font, "3 fuses fitted — this ride spends them.", false)
-	hint.add_theme_font_size_override("font_size", 9)
+	var hint := _choice_label(font, "The maintenance worker is holding it on: one trip down." if _offered() else "3 fuses fitted — this ride spends them.", false)
+	hint.add_theme_font_size_override("font_size", 12)
 	_choices.add_child(hint)
 
 	_refresh_floor_readout()
+
+
+## The maintenance worker has it running on this floor.
+func _offered() -> bool:
+	return QuestLift.ride_ready(_origin_floor)
+
+
+func _dest(direction: int) -> int:
+	return QuestLift.destination(_origin_floor) if direction < 0 and _offered() else WorldState.elevator_destination(direction)
 
 
 func _choice_label(font: Font, text: String, enabled: bool) -> Label:
@@ -166,21 +180,26 @@ func _process(delta: float) -> void:
 
 
 func _start_ride(direction: int) -> void:
-	var dest := WorldState.elevator_destination(direction)
+	if direction > 0 and not WorldState.can_ride_elevator():
+		return                                   # (his only goes down)
+	var dest := _dest(direction)
 	if dest == _origin_floor:
 		# Clamped — that way would overshoot the ends. Stay and let them pick the other.
 		HUD.show_feedback("The lift can't go that far — try the other way.")
 		return
+	_his_ride = direction < 0 and _offered()
 	_direction = direction
 	_dest_floor = dest
 	_phase = "moving"
 	_elapsed = 0.0
 	var steps: int = absi(dest - _origin_floor)
 	# A slower, calmer ride — more of a breather between floors (a 5-floor jump is ~4s).
-	_duration = clampf(steps * 0.8, 2.6, 4.8)
+	_duration = clampf(steps * 0.8, 2.6, 7.0 if _his_ride else 4.8)
+	if _his_ride:
+		_over_the_speaker("going")
 	_car.phase = "moving"
 	_car.direction = direction
-	_choices.visible = false
+	_choices.visible = _his_ride            # (what he says over the speaker)
 	_title_label.text = "▲  GOING UP" if direction > 0 else "▼  GOING DOWN"
 
 
@@ -193,9 +212,13 @@ func _arrive() -> void:
 	WorldState.current_floor = _dest_floor
 	_floor_label.text = "Floor %d" % _dest_floor
 	_title_label.text = "LIFT"
-	_choices.visible = false
+	_choices.visible = _his_ride
 	# Commit the ride now (single-use: 3 more fuses for the next trip).
-	WorldState.consume_elevator_power()
+	if _his_ride:
+		QuestLift.spend_ride()
+		_over_the_speaker("there")
+	else:
+		WorldState.consume_elevator_power()
 	WorldState.on_floor_arrived(_dest_floor)
 	WorldState.spawn_source = "elevator"
 	# Configure this floor's stairwells as a CANONICAL descent arrival (exactly one up +
@@ -215,6 +238,23 @@ func _arrive() -> void:
 	await tw.finished
 	await get_tree().create_timer(0.8, false).timeout
 	Transition.to_scene("res://scenes/building_floors.tscn")
+
+
+## The maintenance worker, over the car's speaker: his voice small in the ceiling, his words under the car.
+func _over_the_speaker(moment: String) -> void:
+	var line := QuestLift.speaker_line(moment)
+	if line == "":
+		return
+	if _speaker == null:
+		_speaker = Node2D.new()
+		_speaker.position = Vector2(0, -CAR.HALF_H)
+		add_child(_speaker)
+	Babble.say(_speaker, int(Quests.def(QuestLift.qid()).get("npc", {}).get("look", 24)), line, "talk", -5.0)
+	for c in _choices.get_children():
+		_choices.remove_child(c)
+		c.queue_free()
+	_choices.add_child(_choice_label(preload("res://assets/fonts/PixelOperator8.ttf"), "\u201c%s\u201d" % line, true))
+	_choices.visible = true
 
 
 func _play_bing_bong() -> void:

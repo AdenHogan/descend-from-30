@@ -1,4 +1,4 @@
-# Quests — the framework and the first three (BUILT v1, rounds 39 + 65)
+# Quests — the framework and the first four (BUILT v1, rounds 39 + 65 + 68)
 
 > Owner brief: *"Let's start on quest mechanics, and populating our building with NPCs in contextually appropriate areas."*
 > Design lives in `docs/QUEST_LIST.md` (outcomes + rewards per quest, the owner's words). This file is how they RUN.
@@ -42,6 +42,7 @@ choice that can't be met is shown disabled with a hint ("need 10 bullets"). Choo
 | `kill:NPC` | `Survivor.mercy_kill()` on that quest person (the owner's "put him out of his misery") |
 | `outcome:NAME` | records the outcome the later runs read |
 | `complete` | marks the quest done (banner, `note_quest_completed` → Valour) |
+| `ride` | (quest 004) the maintenance worker owes the player a lift ride |
 | `banner:TEXT` / `flag:NAME` / `goto:STATE` | feedback line / a once-flag / move to a state |
 
 **Paying in instalments (`pay`, round 41).** A choice can be a *payment* instead of a `need`:
@@ -52,6 +53,7 @@ and the giver says how many are still owed (`more`). The moment the goal is met 
 handed over — **but the instalment that would COMPLETE the price is refused whole while the reward will not fit the pockets** ("No room
 to carry it — make space and come back."; nothing is taken, nothing is left waiting). Round 42, owner: *"rewarding someone's death with a
 free weapon isn't what we do"* — a gun paid for but not yet collected would otherwise go to the next character if the payer died first.
+A `pay` can ask for an item instead (round 68): `{"item": "020", "count": 3, "noun": ["fuse", "fuses"], "ledger": …}`. `complete` always runs last, so its banner reads the state the quest ends on.
 (`pay.collect` — "Take Johnny's gun" — only serves a ledger completed before that rule.)
 
 **Never half a trade.** Everything the player must hand over is checked first; if the quest is to GIVE a gun/item and it won't fit
@@ -115,9 +117,20 @@ A third `kind`, **`breach`**: the site is a flat whose door is in pieces (one th
 - The neighbour has no `look` in the data on purpose: they are anybody, one of the building's ordinary faces, drawn per building.
 - Every line is a placeholder. Tests: `breach_quest_test`.
 
+### 004 — Power the Lift (lift, floors 17–26; `scripts/quest_lift.gd`, `scripts/lift_panel.gd`, round 68)
+A fourth `kind`, **`lift`**: a corridor giver whose post is the lift. Never on a merchant's floor; no other quest shares it and the ride does not end beside a fire while any floor allows that. No waiter stands at his lift.
+- **The man.** Works at an open fuse box between the lift and the stairs (the staff rooms' own box, wired in by hand), his back to us; calls out as you come near, turns round when you are close. The fuses you give him sit in it.
+- **The deal.** Three fuses, a few at a time, on a ledger that lasts all three characters. Then the lift runs once: **ten floors down**, his voice over the car's speaker. It does not touch the staff rooms' fuse box or its charge.
+- **The leash.** From your first word with him in a run until he is paid: a warning at exactly three floors away, and at four he is lost for good. A character who has not spoken to him yet is not held to it.
+- **Lost.** Three of the things stand over his body that run. The fuses he had been given lie by him, no weapon does, and his box now takes fuses from the player: the ordinary ride, **five** floors either way. (The sheet says four; `MAINTENANCE_ELEVATOR.md`, later, settled on five for every ride. One rule was kept.)
+- **Later runs.** He stays at his post. A ride nobody took waits for the next character; one that was taken costs the next character one fuse.
+- **The fuses.** While he waits, a Fuse has twice its weight in a room's pool and a staff room +10 points, within three floors. Measured, that left three findable in one building of six with EVERY flat searched, so five more are hidden in walk-in flats nobody has been in
+  (`HIDDEN`, dealt at the first talk of each run and topped back up to five): walk-in flats and staff rooms then held 5-8 in six buildings of six.
+- Every line is a placeholder (`hail`, `leash_warning`, `speaker` and the states in `data/quests.json`). Tests: `lift_quest_test`.
+
 ## Not built yet
 
-- **002 / 003 / 004 / 005 / 007 / 008 / 009 / 011** per `QUEST_LIST.md`; the general
+- **002 / 003 / 005 / 007 / 008 / 009 / 011** per `QUEST_LIST.md`; the general
   quest log beyond the journal page, quest-room reservation and achievements are still open (GDD §11).
 - Choosing a quest option with a **gamepad or keyboard**: the options are buttons in the bubble (mouse / touch) and nothing focuses them.
 - A dev hook in the F1 menu to jump a quest's stage (tests set it directly).

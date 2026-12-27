@@ -326,7 +326,7 @@ reshuffle, achievements, and the other quests.
 | 001 | Old Lady Ethel | BUILT v1 — flat quest on the framework; supplied → the turned + a half-strength kit, mercy → she mourns, then a revolver (`QUESTS.md`); placeholder lines |
 | 002 | The Shopkeeper (save him on 25) | PARTIAL — the merchant exists on 25/20/15/10/5 **unconditionally**; the elevator-doors rescue, the "dead shopkeeper" hard-run branch and its achievement are not built |
 | 003 | The Babysitter | NOT BUILT |
-| 004 | Power the Elevator | PARTIAL — the fuse/elevator **mechanic** is built as a system (maintenance room, 3 fuses, 5-floor jump); the maintenance-worker NPC encounter is not |
+| 004 | Power the Elevator | **BUILT v1 (round 68)** — the maintenance worker at the lift on a floor 17-26: three fuses in instalments, one ride ten floors down, lost if you go more than three floors from him unpaid (`QUESTS.md`); placeholder lines |
 | 005 | The Prepper | NOT BUILT. **KEPT (owner, 2026-12-26):** played as a joke: they were prepping for an entirely different disaster, started by the government, and do not rule out that the government unleashed a horde of monsters too (`QUEST_LIST.md`) |
 | 006 | Into the Breach | **BUILT v1 (round 65)** — a breached flat on floors 7-23, a neighbour cornered at the far end, two or three Servants and a Deep making their way there, a clock, the key, the upgrade Improved Hearing (`QUESTS.md`) |
 | 007–009, 011 | Stubs | Not designed |
@@ -388,8 +388,8 @@ quest system and the deep narrative.
 the quest stories themselves and their later stages). The quest **mechanics** below are engineering and are listed.*
 
 ### A. Gameplay and systems still to build
-1. **More quests on the framework** (`QUESTS.md` — 001 Ethel, 006 Into the Breach and 010 Johnny are built) — quests 003, 005 and the mechanical halves of
-   002 (rescue + hard-run branch), 004 (maintenance-worker encounter, ten-floor ride) (006 is built, round 65); quest-room reservation
+1. **More quests on the framework** (`QUESTS.md` — 001 Ethel, 004 Power the Lift, 006 Into the Breach and 010 Johnny are built) — quests 003, 005 and the mechanical halves of
+   002 (rescue + hard-run branch); quest-room reservation
    from the building shift ("storied rooms" were never specified); an **achievements**
    system (the shopkeeper hard-run and the pack-less "ultra difficult" run are both specced as achievements).
 2. **Barricade-keeper NPC** — seeded groundwork only.

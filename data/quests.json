@@ -1,5 +1,5 @@
 {
-  "_note": "QUEST DATA (docs/QUESTS.md). The MECHANICS are real; every `lines`, `label` and `journal` string is a PLACEHOLDER the owner rewrites — keep the keys and structure. A quest is a set of STATES; each state has what the giver says (`lines`, optionally per run: {\"1\": [...], \"2\": [...]}), what the journal says (`journal`), and the `choices` the player can make. A choice may `need` something (\"ammo\": N bullets, or \"item\": id), or be a `pay`ment in instalments ({ammo: goal, ledger: name, collect: label, more: line} — whatever the player hands over is added to a ledger that survives all three runs, and `do` runs once the goal is met), and `do` a list of effects: take_ammo:N  take_item:ID  give_item:ID  give_gun:PRESET  upgrade:ID  kill:NPC  outcome:NAME  complete  goto:STATE  banner:TEXT  flag:NAME. `world` says what the quest's place looks like in LATER runs, by outcome (\"\" = never resolved): a list of specs per run — {npc,mood} {body} {zombies} {drop,half,key} {gun,key}.",
+  "_note": "QUEST DATA (docs/QUESTS.md). The MECHANICS are real; every `lines`, `label` and `journal` string is a PLACEHOLDER the owner rewrites — keep the keys and structure. A quest is a set of STATES; each state has what the giver says (`lines`, optionally per run: {\"1\": [...], \"2\": [...]}), what the journal says (`journal`), and the `choices` the player can make. A choice may `need` something (\"ammo\": N bullets, or \"item\": id), or be a `pay`ment in instalments ({ammo: goal, ledger: name, collect: label, more: line} — whatever the player hands over is added to a ledger that survives all three runs, and `do` runs once the goal is met), and `do` a list of effects: take_ammo:N  take_item:ID  give_item:ID  give_gun:PRESET  upgrade:ID  kill:NPC  outcome:NAME  complete  goto:STATE  banner:TEXT  flag:NAME  ride (quest 004). A `pay` can ask for an item instead of bullets: {item, count, noun: [one, many]}. `hail` is what a giver calls across the corridor before you have met. `world` says what the quest's place looks like in LATER runs, by outcome (\"\" = never resolved): a list of specs per run — {npc,mood} {body} {zombies} {drop,half,key} {gun,key}.",
 
   "johnny": {
     "number": "010",
@@ -154,6 +154,50 @@
       },
       "lost": {
         "journal": "You didn't reach flat {flat} in time.",
+        "lines": [], "choices": []
+      }
+    }
+  },
+  "lift": {
+    "number": "004", "title": "Power the Lift", "kind": "lift", "floors": [17, 26],
+    "npc": {"role": "defender", "weapon": "002", "look": 24, "hp": 6, "name": "the maintenance worker", "works": true},
+    "hail": "Oi! You haven't got a fuse on you, have you?",
+    "leash_warning": "Any further and he's on his own up there.",
+    "speaker": {"going": "Still got you. Ten floors, nice and steady.", "there": "That's you. Mind how you go."},
+    "start": "offer",
+    "on_giver_died": "lost",
+    "states": {
+      "offer": {
+        "journal": "A maintenance worker on floor {floor} can get the lift running, but the shopkeeper took the fuses. Bring him three. Stay within three floors of him: he can't hold out alone.",
+        "lines": [
+          "That shopkeeper had every fuse out of this lift. Bring me three and I'll make it run: ten floors, straight down.",
+          "Three fuses. Try the flats round here, and the staff rooms. Three floors either way, no further. I can't hold this lot off on my own."
+        ],
+        "choices": [
+          {"label": "Give fuses ({paid} of {goal})", "pay": {"item": "020", "count": 3, "noun": ["fuse", "fuses"], "ledger": "fuses", "more": "Lovely. {left} more. And stay close, will you?"}, "do": ["ride", "outcome:powered", "complete", "goto:done"]},
+          {"label": "Not now"}
+        ]
+      },
+      "done": {
+        "journal": "The lift on floor {floor} is running: ten floors down, once.",
+        "lines": ["There she goes. Ten floors down, one go. Somebody has to stand here and hold this in, so off you pop."],
+        "choices": []
+      },
+      "rode": {
+        "journal": "The maintenance worker got you ten floors down.",
+        "lines": ["Back up here on foot? She only had the one trip in her."],
+        "choices": []
+      },
+      "again": {
+        "journal": "The maintenance worker on floor {floor} still has two good fuses in the lift. One more and it goes down ten floors again.",
+        "lines": ["You're with the one who brought me the fuses? Two of them held. Find me one more and she'll go again."],
+        "choices": [
+          {"label": "Give him a fuse", "pay": {"item": "020", "count": 1, "noun": ["fuse", "fuses"], "ledger": "again"}, "do": ["ride", "goto:done"]},
+          {"label": "Not now"}
+        ]
+      },
+      "lost": {
+        "journal": "You went too far, and the maintenance worker on floor {floor} was on his own. His fuse box is still open by the lift.",
         "lines": [], "choices": []
       }
     }

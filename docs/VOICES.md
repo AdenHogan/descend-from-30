@@ -5,7 +5,7 @@
 Every speech bubble a neighbour shows is spoken in nonsense. `scripts/babble.gd` strings short recorded noises together to the length of the line: a noise for each beat of each word, a breath at a comma, a
 longer one at a full stop, up at the end of a question, high and loud for a shout, low and close for someone hiding, one single noise for a blow. No line is ever recorded, so every line can be rewritten freely.
 
-- **Four recorded voices, fifteen people.** Each person is one of the four, higher or lower (`Babble.WHO`). The same person saying the same line always says it the same way.
+- **Four recorded voices, sixteen people.** Each person is one of the four, higher or lower (`Babble.WHO`). The same person saying the same line always says it the same way.
 - **The playable characters are silent** for now: only the neighbours were asked for.
 - Lines in brackets (*(holding their breath)*) and "..." are not spoken.
 - One place each shows a bubble and speaks it: `Survivor._show`, `ResidentNpc._show`. The screams from quest 006's flat use it too.

@@ -84,6 +84,7 @@ const BANG_MIN := 22.0
 const BANG_MAX := 34.0
 const BANG_GAP := 0.55
 const BANG_NOISE := 300.0
+const WORK_GAP := 84.0              # nearer than this somebody working (`_works`) turns round to you
 const STARTLE_RANGE := 96.0
 const CALM_TIME := 1.2
 const FLEE_RANGE := 200.0
@@ -262,7 +263,7 @@ func _build_sprite() -> void:
 		_play("Kneel", true)
 	elif role == "hider" and str(rec.get("rescue", "")) == "":
 		_play("Crouch", true)
-	elif role == "waiter":
+	elif role == "waiter" or _works():
 		_face_lift()
 
 
@@ -631,9 +632,15 @@ func _idle_at_post(delta: float, hurt: bool) -> void:
 	if hurt:
 		_play("Wounded")
 		return
-	_play("Idle")
 	if absf(global_position.x - post) > 6.0:
 		_walk_to(post, WALK, delta)
+		return
+	if _works() and not has_choices() and _player_gap() > WORK_GAP:
+		_work(delta)
+		return
+	_play("Idle")
+	if _works():
+		_face = AiMind.facing(global_position.x, _player().global_position.x, _face)
 		return
 	_scan_t -= delta
 	if _scan_t <= 0.0:
@@ -641,11 +648,30 @@ func _idle_at_post(delta: float, hurt: bool) -> void:
 		_face = -_face                       # a slow look the other way: the "holding the post" pattern
 
 
+## Somebody with a job in the wall behind them (quest 004's maintenance worker at the lift's wiring): back to us, a hand up to it now and then.
+func _works() -> bool:
+	return bool(rec.get("works", false))
+
+
+func _work(delta: float) -> void:
+	_face = 1.0
+	_scan_t -= delta
+	if _scan_t <= 0.0:
+		_scan_t = _rng.randf_range(SCAN_MIN, SCAN_MAX)
+		_play("Knock", true)
+	elif not (animated_sprite.animation == &"Knock" and animated_sprite.is_playing()):
+		_play("Wait")
+
+
 func _hold_chatter() -> void:
 	# Say hello once when the player first comes close; a thanks if they have been fighting alongside.
 	var g := _player_gap()
 	if g < 140.0 and not _said.has("greet"):
 		_said["greet"] = true
+		var hail: String = str(Quests.def(quest_id).get("hail", "")) if quest_id != "" and not Quests.started(quest_id) else ""
+		if hail != "":                                 # a quest's own first words, called across the corridor
+			say_text("quest", hail)
+			return
 		say("greet" if int(rec.get("met", 0)) <= 1 else "greet_again")
 		_face = AiMind.facing(global_position.x, _player().global_position.x, _face)
 
@@ -1330,7 +1356,7 @@ func _update_prompt() -> void:
 	if near != _talk_near:
 		_talk_near = near
 		if near:
-			HUD.show_world_prompt(self, "[{interact}] Talk", global_position + Vector2(0, -60))
+			HUD.show_world_prompt(self, "[{interact}] Talk", global_position + Vector2(0, NeighbourRig.PROMPT_Y))
 		else:
 			HUD.hide_world_prompt(self)
 	_answers.light_for_pad()

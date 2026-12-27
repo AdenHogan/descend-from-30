@@ -450,7 +450,52 @@ def build_all():
     sheet, rects = build_sheet()
     g = geometry()
     g['frames'] = rects
+    g['lift_box'] = list(LIFT_BOX[:2])
     return sheet, g
+
+
+# --- the maintenance worker's box ----------------------------------------------------------------------------------------
+LIFT_BOX = (184, 51, 251, 143)       # what is cut out for the corridor (scripts/lift_panel.gd lays it so that x 188 is the lift's frame and y 154 the feet line)
+OUT_LIFT = os.path.join(ROOT, 'assets', 'rooms', 'lift_box.png')
+
+
+def build_lift_box():
+    """The same cabinet on the corridor's wall (quest 004), wired into the lift's frame by hand: a conduit off its top, and three loose wires out of its foot into a hole he has made."""
+    c = Canvas(w=416, h=176)
+    st, dk, lt = hexc('6a7074'), hexc('4a5054'), hexc('8a9094')      # maintenance.py's STEEL three
+    x0, y0, x1, y1 = BOX
+    cx = (x0 + x1) // 2
+    # the conduit: down into the lid's gland, along to the frame
+    for k, col in enumerate((lt, st, dk)):
+        c.hline(LIFT_BOX[0], cx + 1 - k, y0 - 6 + k, col)
+        c.vline(cx + 1 - k if k else cx + 1, y0 - 6 + k, y0 - 3, dk if k == 0 else (st if k == 1 else lt))
+    c.hline(LIFT_BOX[0], cx - 2, y0 - 3, (20, 16, 14, 70))
+    for sx in (189, 203):                                            # its saddles
+        c.vline(sx, y0 - 7, y0 - 3, st)
+        c.put(sx, y0 - 7, lt)
+    paint_box(c, st, dk, lt)
+    # the hole in the wall by the frame, and what he has pulled out of it
+    c.rect(184, 114, 189, 121, WELL)
+    c.hline(184, 189, 114, WELL_DK)
+    c.hline(184, 189, 121, hexc('8a7f6a'))
+    for (px, py) in ((190, 116), (190, 119), (185, 122), (188, 122), (183, 118)):
+        c.put(px, py, hexc('a89c84'))
+    for k, (sx, sag, col) in enumerate(((198, 9, '9a3428'), (203, 13, 'c9a03a'), (208, 18, '3f6a8c'))):
+        col = hexc(col)
+        ex, ey = 189, 116 + k * 2
+        n = 40
+        last = None
+        for i in range(n + 1):                                       # a hanging wire: straight down out of the case, then across
+            t = i / float(n)
+            x = sx + (ex - sx) * t * t
+            y = (y1 + 1) + (ey - y1 - 1) * t + sag * 4 * t * (1 - t) * 0.55
+            p = (int(round(x)), int(round(y)))
+            if p != last:
+                c.put(p[0] + 1, p[1] + 1, (16, 12, 10, 90))
+                c.put(p[0], p[1], shade(col, 1.18) if i % 7 == 1 else col)
+            last = p
+        c.put(sx, y1 + 1, INK)
+    return c.img.crop((LIFT_BOX[0], LIFT_BOX[1], LIFT_BOX[2] + 1, LIFT_BOX[3] + 1))
 
 
 def check():
@@ -459,6 +504,8 @@ def check():
     bad = []
     if not os.path.exists(OUT_SHEET) or Image.open(OUT_SHEET).convert('RGBA').tobytes() != sheet.tobytes():
         bad.append(os.path.relpath(OUT_SHEET, ROOT))
+    if not os.path.exists(OUT_LIFT) or Image.open(OUT_LIFT).convert('RGBA').tobytes() != build_lift_box().tobytes():
+        bad.append(os.path.relpath(OUT_LIFT, ROOT))
     try:
         with open(OUT_JSON) as f:
             on_disk = json.load(f)
@@ -477,8 +524,10 @@ def write():
     sheet, rects = build_sheet()
     os.makedirs(os.path.dirname(OUT_SHEET), exist_ok=True)
     sheet.save(OUT_SHEET)
+    build_lift_box().save(OUT_LIFT)
     g = geometry()
     g['frames'] = rects
+    g['lift_box'] = list(LIFT_BOX[:2])
     with open(OUT_JSON, 'w') as f:
         json.dump(g, f, indent=1, sort_keys=True)
         f.write('\n')

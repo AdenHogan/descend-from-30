@@ -170,6 +170,12 @@ reduce-flashing, the same seed = the same crackle, the room driving it) — muta
 the flat slots back, a powered room replaying its burst, the room not ringing the bell, the old art, a lamp 2 px off, a cartridge 1 px off); `maintenance_test`; the gate also runs `tools/art/fuse_box.py --check` and
 `tools/art/maintenance.py --check` (a stale art file or sheet fails), the audio audit and the volume / support audits. Seen in engine captures under xvfb only.
 
+## The maintenance worker's ride (quest 004, round 68)
+
+On his floor the lift runs without the staff room's box: ten floors, down only, once, and the box's own charge is left alone (`QuestLift.ride_ready`; `building_floors.lift_runs`; the car asks `_dest`). With both, down is his and up is the box's. If he dies, his box by the lift
+fits fuses exactly like the staff rooms' (`lift_panel.gd`). `docs/QUESTS.md` 004.
+Until this round the passenger in the car was drawn as the rig's colour-coded template: nobody dressed a player whose script had been taken off (`PlayerRig.apply` in `_spawn_rider`).
+
 ## Open questions
 
 *Answered by the build (checked against the code, 2026-12-07):*

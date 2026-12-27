@@ -141,6 +141,9 @@ static func site(qid: String) -> Dictionary:
 		cands[j] = t
 	if str(d.get("kind", "")) == "breach":
 		return _breach_site(st, cands)
+	if str(d.get("kind", "")) == "lift":
+		st["site"] = QuestLift.pick_site(cands)
+		return st["site"]
 	for clearance in FIRE_CLEARANCE_STEPS:
 		for f in cands:
 			if f in WorldState.MERCHANT_FLOORS or _fire_near(f, int(clearance)):
@@ -228,7 +231,7 @@ static func npc_record(qid: String, npc: String, x: float, post: float, extra: D
 		"look": int(tpl.get("look", 1)), "weapon": str(tpl.get("weapon", "")), "ammo": int(tpl.get("ammo", 0)),
 		"gift": "", "gift_n": 0, "hp": hp, "max_hp": hp, "dead": false, "x": -1.0, "post": post, "post_kind": "quest",
 		"spot": 0.5, "met": 0, "aided": false, "calm": false, "gave": false, "quest": qid, "npc": npc,
-		"name": str(tpl.get("name", npc)), "mood": "",
+		"name": str(tpl.get("name", npc)), "mood": "", "works": bool(tpl.get("works", false)),
 	}
 	for k in extra:
 		rec[k] = extra[k]
@@ -246,10 +249,14 @@ static func corridor_records(floor_num: int) -> Array:
 		return out
 	for qid in ids():
 		var d := def(qid)
-		if str(d.get("kind", "")) != "corridor":
+		var kind: String = str(d.get("kind", ""))
+		if not (kind in ["corridor", "lift"]):
 			continue
 		var s := site(qid)
 		if s.is_empty() or int(s.get("floor", -1)) != floor_num:
+			continue
+		if kind == "lift":
+			out.append(QuestLift.settle_record(npc_record(qid, "giver", -1.0, float(s["post"]))))      # (his body stays where he worked)
 			continue
 		var key := _npc_key(qid, "giver")
 		if stage(qid) == str(d.get("on_giver_died", "")) and not WorldState.survivors.has(key):
@@ -363,6 +370,8 @@ static func settle_time_skip() -> void:
 	for qid in ids():
 		if str(def(qid).get("kind", "")) == "breach":
 			QuestBreach.settle(qid)
+		if str(def(qid).get("kind", "")) == "lift":
+			QuestLift.settle(qid)
 		if str(def(qid).get("kind", "")) != "flat":
 			continue
 		for skey in WorldState.killed_zombies.keys():
@@ -410,16 +419,16 @@ static func choices(qid: String) -> Array:
 		var need: Dictionary = c.get("need", {})
 		if c.has("pay"):
 			var pay: Dictionary = c["pay"]
-			var goal := int(pay["ammo"])
+			var goal := pay_goal(pay)
 			var paid := ledger_paid(qid, str(pay["ledger"]))
 			var left := maxi(goal - paid, 0)
 			if left <= 0 and str(pay.get("collect", "")) != "":
 				label = str(pay["collect"])                       # paid in full: what is left is taking what is owed
 			else:
 				label = label.replace("{paid}", str(paid)).replace("{goal}", str(goal)).replace("{left}", str(left))
-				if left > 0 and WorldState.get_ammo_total() < 1:
+				if left > 0 and _pay_have(pay) < 1:
 					ok = false
-					hint = "no bullets"
+					hint = "no " + _pay_noun(pay, 2)
 		if need.has("ammo") and WorldState.get_ammo_total() < int(need["ammo"]):
 			ok = false
 			hint = "need %d bullets" % int(need["ammo"])
@@ -437,6 +446,39 @@ static func _has_item(id: String) -> bool:
 	return false
 
 
+# A `pay` asks for bullets ({"ammo": 10}) or for so many of one item ({"item": "020", "count": 3, "noun": ["fuse", "fuses"]}).
+
+static func pay_goal(pay: Dictionary) -> int:
+	return int(pay["ammo"]) if pay.has("ammo") else int(pay["count"])
+
+
+static func _pay_have(pay: Dictionary) -> int:
+	if pay.has("ammo"):
+		return WorldState.get_ammo_total()
+	var n := 0
+	for it in WorldState.inventory:
+		if it != null and it.item_id == str(pay["item"]):
+			n += maxi(it.count, 1)
+	return n
+
+
+static func _pay_noun(pay: Dictionary, n: int) -> String:
+	var words: Array = pay.get("noun", ["bullet", "bullets"])
+	return str(words[0 if n == 1 else 1])
+
+
+## The effects that hand over `n` of what a `pay` asks for.
+static func _pay_takes(pay: Dictionary, n: int) -> Array:
+	if n <= 0:
+		return []
+	if pay.has("ammo"):
+		return ["take_ammo:%d" % n]
+	var out: Array = []
+	for i in n:
+		out.append("take_item:" + str(pay["item"]))
+	return out
+
+
 ## The giver was talked to: start the quest if it hasn't been, say a line, offer the choices. Returns the line.
 static func talk(who: Node) -> String:
 	var qid: String = str(who.get("quest_id"))
@@ -446,6 +488,7 @@ static func talk(who: Node) -> String:
 	if not bool(st["started"]):
 		st["started"] = true
 		_banner("NEW QUEST", qid)
+	QuestLift.on_talk(qid)
 	var lines := _lines_for(qid, stage(qid), who)
 	var line := ""
 	if not lines.is_empty():
@@ -483,8 +526,7 @@ static func choose(who: Node, idx: int) -> bool:
 		HUD.show_feedback("No room to carry it.", true)
 		return false
 	var before := stage(qid)
-	for e in dos:
-		_apply(qid, str(e), who)
+	_apply_all(qid, dos, who)
 	WorldState.sync_overload()
 	HUD.refresh_inventory()
 	who.hide_choices()
@@ -509,12 +551,12 @@ static func choose(who: Node, idx: int) -> bool:
 static func _pay(qid: String, c: Dictionary, who: Node) -> bool:
 	var pay: Dictionary = c["pay"]
 	var ledger_name := str(pay["ledger"])
-	var goal := int(pay["ammo"])
+	var goal := pay_goal(pay)
 	var paid := ledger_paid(qid, ledger_name)
 	var left := maxi(goal - paid, 0)
-	var give := mini(WorldState.get_ammo_total(), left)
+	var give := mini(_pay_have(pay), left)
 	if left > 0 and give <= 0:
-		HUD.show_feedback("You have no bullets to give.")
+		HUD.show_feedback("You have no %s to give." % _pay_noun(pay, 2))
 		return false
 	var completes: bool = give >= left
 	var dos: Array = c.get("do", [])
@@ -524,7 +566,7 @@ static func _pay(qid: String, c: Dictionary, who: Node) -> bool:
 			receives += 1
 	var fits := true
 	if completes and receives > 0:
-		var freed := _slots_freed(["take_ammo:%d" % give]) if give > 0 else 0
+		var freed := _slots_freed(_pay_takes(pay, give))
 		fits = WorldState.inventory.size() - freed + receives <= WorldState.get_inventory_slots()
 	if completes and not fits:
 		# Never half a trade, and no reward left waiting on the counter (owner round 42: "rewarding someone's death with a free weapon
@@ -533,13 +575,13 @@ static func _pay(qid: String, c: Dictionary, who: Node) -> bool:
 		HUD.show_feedback("No room to carry it — make space and come back.")
 		return false
 	if give > 0:
-		WorldState.consume_ammo(give)
+		for e in _pay_takes(pay, give):
+			_apply(qid, str(e), who)
 		state_of(qid)["ledger"][ledger_name] = paid + give
-		HUD.show_feedback("You hand over %d bullet%s." % [give, "" if give == 1 else "s"])
+		HUD.show_feedback("You hand over %d %s." % [give, _pay_noun(pay, give)])
 	var before := stage(qid)
 	if completes:
-		for e in dos:
-			_apply(qid, str(e), who)
+		_apply_all(qid, dos, who)
 	WorldState.sync_overload()
 	HUD.refresh_inventory()
 	who.hide_choices()
@@ -562,14 +604,11 @@ static func _pay(qid: String, c: Dictionary, who: Node) -> bool:
 ## How many inventory slots the `take_*` effects among `dos` would empty (bullets stack; an emptied stack frees its slot).
 static func _slots_freed(dos: Array) -> int:
 	var freed := 0
+	var units := {}                         # item id -> how many are taken: a stack of three gives up its slot on the third, not the first
 	for e in dos:
 		var parts := str(e).split(":", true, 2)
 		if parts[0] == "take_item":
-			for it in WorldState.inventory:
-				if it != null and it.item_id == parts[1]:
-					if it.count <= 1:
-						freed += 1          # a stack of two kits gives up ONE: its slot stays
-					break
+			units[parts[1]] = int(units.get(parts[1], 0)) + 1
 		elif parts[0] == "take_ammo":
 			var remaining := int(parts[1])
 			for i in range(WorldState.inventory.size() - 1, -1, -1):
@@ -580,7 +619,23 @@ static func _slots_freed(dos: Array) -> int:
 					if it.count <= remaining:
 						freed += 1
 					remaining -= mini(it.count, remaining)
+	for id in units:
+		var take: int = units[id]
+		for it in WorldState.inventory:
+			if it != null and it.item_id == id and take > 0:
+				if maxi(it.count, 1) <= take:
+					freed += 1
+				take -= mini(maxi(it.count, 1), take)
 	return freed
+
+
+## A choice's effects, "complete" last whatever order the data has them in: its banner reads the journal of the stage the quest ENDS on (it used to show the objective just met).
+static func _apply_all(qid: String, dos: Array, who: Node) -> void:
+	for e in dos:
+		if str(e) != "complete":
+			_apply(qid, str(e), who)
+	if "complete" in dos:
+		_apply(qid, "complete", who)
 
 
 static func _apply(qid: String, effect: String, who: Node) -> void:
@@ -626,6 +681,8 @@ static func _apply(qid: String, effect: String, who: Node) -> void:
 			HUD.show_feedback(arg)
 		"flag":
 			set_flag(qid, arg)
+		"ride":
+			set_flag(qid, QuestLift.RIDE)
 		"goto":
 			state_of(qid)["stage"] = arg
 
@@ -685,7 +742,7 @@ static func on_survivor_died(rec: Dictionary) -> void:
 
 ## A state's journal line, with the flat's number where it says {flat}.
 static func _journal_line(qid: String, st: String) -> String:
-	return str(state_def(qid, st).get("journal", "")).replace("{flat}", str(state_of(qid)["site"].get("apt", "")))
+	return str(state_def(qid, st).get("journal", "")).replace("{flat}", str(state_of(qid)["site"].get("apt", ""))).replace("{floor}", str(state_of(qid)["site"].get("floor", "")))
 
 
 # --- the journal ---------------------------------------------------------------------------------
@@ -694,10 +751,10 @@ static func _journal_line(qid: String, st: String) -> String:
 static func progress_text(qid: String) -> String:
 	for c in state_def(qid, stage(qid)).get("choices", []):
 		if c.has("pay"):
-			var goal := int(c["pay"]["ammo"])
+			var goal := pay_goal(c["pay"])
 			var paid := ledger_paid(qid, str(c["pay"]["ledger"]))
 			if paid < goal:
-				return "  (%d of %d bullets given)" % [paid, goal]
+				return "  (%d of %d %s given)" % [paid, goal, _pay_noun(c["pay"], goal)]
 	return ""
 
 

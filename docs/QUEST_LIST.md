@@ -65,7 +65,7 @@ a choice must be made. Take the baby with you, or leave it be.
   - *Reward:* No reward for running; a legendary-durability weapon if the
     player kills the parent while hostile.
 
-## Quest 004: Power the Elevator
+## Quest 004: Power the Elevator (BUILT, round 68: `QUESTS.md`)
 
 Beside the elevator on a random floor, you find a maintenance worker. He says
 the maniac shopkeeper took all the fuses that power the elevator and he

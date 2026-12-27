@@ -89,6 +89,8 @@ static func _taken(floor_num: int, base_name: String) -> Array:
 	taken.append_array(load("res://scripts/floor_signs.gd").taken_local())  # stair / floor / lift signs
 	for d in CD.DOORS:
 		taken.append(Rect2(d + 32, 85, 7, 8))                                # light switches
+	if QuestLift.floor_of() == floor_num:
+		taken.append(Rect2(QuestLift.PANEL_KEEP.position - Vector2(115, 243), QuestLift.PANEL_KEEP.size))      # the maintenance worker's panel
 	for sx in SCONCE_LOCAL:
 		taken.append(Rect2(sx - 12.0, 40.0, 24.0, 30.0))                     # a lamp — never grown over
 	return taken

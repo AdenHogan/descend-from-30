@@ -14,7 +14,7 @@ const NAME := "Babble"
 ## Who sounds like whom: look (NeighbourRig) -> [voice, pitch]. Everybody in the building is one of four recorded people, higher or lower.
 const WHO := {
 	1: ["w1", 0.98], 2: ["m2", 0.88], 3: ["m1", 1.0], 4: ["w1", 1.08], 5: ["m2", 1.05], 6: ["m1", 1.12], 7: ["w2", 1.12], 8: ["w2", 1.24], 9: ["m1", 1.05], 10: ["m2", 0.94], 11: ["w1", 1.03], 12: ["w2", 1.18],
-	21: ["w2", 1.05], 22: ["m2", 0.82], 23: ["m1", 0.93],
+	21: ["w2", 1.05], 22: ["m2", 0.82], 23: ["m1", 0.93], 24: ["m2", 1.0],
 }
 const MOODS := {                                    # pitch, how fast, dB, how far it carries
 	"talk":  [1.0, 1.0, -7.0, 620.0],
