@@ -119,13 +119,40 @@ HAZARD = (
 )
 
 
-def paint_box(c, steel_mid, steel_dk, steel_lt):
+def paint_box(c, steel_mid, steel_dk, steel_lt, flush=False):
+    """`flush`: let into the wall, face-on like the lift beside it (quest 004): no case standing proud, no pipe, no door hanging open."""
     s = _steel(c, steel_mid, steel_dk, steel_lt)
     x0, y0, x1, y1 = BOX
     ox0, oy0, ox1, oy1 = OPENING
     cx = (x0 + x1) // 2
 
     # the wall shadow: the case stands off the blockwork by a couple of pixels
+    if flush:
+        _plate(c, s)
+    else:
+        _case(c, s, cx)
+    _face(c, s, flush)
+
+
+def _plate(c, s):
+    """A steel plate level with the wall: one dark line round it, a faint lit edge at the top, a faint dark one at the foot."""
+    x0, y0, x1, y1 = BOX
+    c.rect(x0, y0, x1, y1, STEEL_SH)
+    c.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, s['mid'])
+    c.hline(x0 + 1, x1 - 1, y0 + 1, s['lt'])
+    c.hline(x0 + 1, x1 - 1, y1 - 1, s['dk'])
+    for y in range(y0 + 4, y1 - 3, 3):                               # the brushed grain the lift's doors have
+        c.hline(x0 + 2, x0 + 3, y, shade(s['mid'], 0.94))
+        c.hline(x1 - 3, x1 - 2, y + 1, shade(s['mid'], 1.05))
+    for (sx, sy) in ((x0 + 2, y0 + 2), (x1 - 2, y0 + 2), (x0 + 2, y1 - 2), (x1 - 2, y1 - 2)):
+        c.put(sx, sy, s['sh'])                                       # countersunk
+
+
+def _case(c, s, cx):
+    """The staff rooms' cabinet: a steel case on the wall."""
+    x0, y0, x1, y1 = BOX
+    ox0, oy0, ox1, oy1 = OPENING
+    steel_mid, steel_dk, steel_lt = s['mid'], s['dk'], s['lt']
     for k, a in ((3, 38), (2, 58), (1, 80)):
         c.rect(x0 + k, y0 + k, x1 + k, y1 + k, (20, 16, 14, a))
     # the conduit's gland where the pipe comes down into the lid (the pipe itself is painted by maintenance.pipes)
@@ -155,6 +182,12 @@ def paint_box(c, steel_mid, steel_dk, steel_lt):
     for (sx, sy) in ((x0 + 3, y0 + 3), (x1 - 5, y0 + 3), (x0 + 3, y1 - 5), (x1 - 5, y1 - 5)):
         _screw(c, sx, sy, s)
 
+
+
+def _face(c, s, flush):
+    x0, y0, x1, y1 = BOX
+    ox0, oy0, ox1, oy1 = OPENING
+    steel_dk, steel_lt = s['dk'], s['lt']
     # header: the hazard plate at the left, the LIFT plate at the right
     hx, hy = x0 + 7, y0 + 2
     for ry, row in enumerate(HAZARD):
@@ -193,8 +226,9 @@ def paint_box(c, steel_mid, steel_dk, steel_lt):
         _lamp_socket(c, cxs + LAMP_DX)
         _glyph(c, cxs - 5, LAMP_CY - 2, str(n + 1), CREAM_DK)        # the engraved number, light paint on the board
 
-    _door(c, s)
-    _wear(c, s)
+    if not flush:
+        _door(c, s)
+        _wear(c, s)
 
 
 def _holder(c, cx, n, s):
@@ -455,46 +489,15 @@ def build_all():
 
 
 # --- the maintenance worker's box ----------------------------------------------------------------------------------------
-LIFT_BOX = (184, 51, 251, 143)       # what is cut out for the corridor (scripts/lift_panel.gd lays it so that x 188 is the lift's frame and y 154 the feet line)
+LIFT_BOX = BOX                       # what is cut out for the corridor (scripts/lift_panel.gd lays it)
 OUT_LIFT = os.path.join(ROOT, 'assets', 'rooms', 'lift_box.png')
 
 
 def build_lift_box():
-    """The same cabinet on the corridor's wall (quest 004), wired into the lift's frame by hand: a conduit off its top, and three loose wires out of its foot into a hole he has made."""
+    """The same board let into the corridor's wall (quest 004). It was the staff rooms' cabinet with a pipe, loose wires and its door hung open in perspective, beside a lift drawn face-on (owner, round 68: "too much geometry and
+    3D shaping... it comes out of the wall weirdly compared to the elevator next to it")."""
     c = Canvas(w=416, h=176)
-    st, dk, lt = hexc('6a7074'), hexc('4a5054'), hexc('8a9094')      # maintenance.py's STEEL three
-    x0, y0, x1, y1 = BOX
-    cx = (x0 + x1) // 2
-    # the conduit: down into the lid's gland, along to the frame
-    for k, col in enumerate((lt, st, dk)):
-        c.hline(LIFT_BOX[0], cx + 1 - k, y0 - 6 + k, col)
-        c.vline(cx + 1 - k if k else cx + 1, y0 - 6 + k, y0 - 3, dk if k == 0 else (st if k == 1 else lt))
-    c.hline(LIFT_BOX[0], cx - 2, y0 - 3, (20, 16, 14, 70))
-    for sx in (189, 203):                                            # its saddles
-        c.vline(sx, y0 - 7, y0 - 3, st)
-        c.put(sx, y0 - 7, lt)
-    paint_box(c, st, dk, lt)
-    # the hole in the wall by the frame, and what he has pulled out of it
-    c.rect(184, 114, 189, 121, WELL)
-    c.hline(184, 189, 114, WELL_DK)
-    c.hline(184, 189, 121, hexc('8a7f6a'))
-    for (px, py) in ((190, 116), (190, 119), (185, 122), (188, 122), (183, 118)):
-        c.put(px, py, hexc('a89c84'))
-    for k, (sx, sag, col) in enumerate(((198, 9, '9a3428'), (203, 13, 'c9a03a'), (208, 18, '3f6a8c'))):
-        col = hexc(col)
-        ex, ey = 189, 116 + k * 2
-        n = 40
-        last = None
-        for i in range(n + 1):                                       # a hanging wire: straight down out of the case, then across
-            t = i / float(n)
-            x = sx + (ex - sx) * t * t
-            y = (y1 + 1) + (ey - y1 - 1) * t + sag * 4 * t * (1 - t) * 0.55
-            p = (int(round(x)), int(round(y)))
-            if p != last:
-                c.put(p[0] + 1, p[1] + 1, (16, 12, 10, 90))
-                c.put(p[0], p[1], shade(col, 1.18) if i % 7 == 1 else col)
-            last = p
-        c.put(sx, y1 + 1, INK)
+    paint_box(c, hexc('6a7074'), hexc('4a5054'), hexc('8a9094'), flush=True)
     return c.img.crop((LIFT_BOX[0], LIFT_BOX[1], LIFT_BOX[2] + 1, LIFT_BOX[3] + 1))
 
 

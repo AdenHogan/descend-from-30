@@ -1,14 +1,14 @@
 extends Node2D
 
 # The maintenance worker's open panel, on the wall between the lift and the stairwell (quest 004; scripts/quest_lift.gd). It is the SAME fuse box the staff rooms have (tools/art/fuse_box.py draws
-# both), run into the lift's frame, with the staff rooms' live layer over it: the fuses he has been given sit in it, and it lights when the lift runs.
+# both), but let flat into the wall like the lift beside it, with the staff rooms' live layer over it: the fuses he has been given sit in it, and it lights when the lift runs.
 # While he is alive it is his. Once he is dead the player can fit fuses here themself, exactly as at a staff room's box.
 
 const FX := preload("res://scripts/fuse_box_fx.gd")
 const TEX := "res://assets/rooms/lift_box.png"
-const LOCAL := Vector2(873, 265)          # the staff-room art's (0, 0) in corridor space: the box's middle (215) at x 1088, its foot (108) at y 373
+const LOCAL := Vector2(877, 265)          # the staff-room art's (0, 0) in corridor space: the box's middle (215) at x 1092, its foot (108) at y 373
 const REACH := 34.0
-const X := 1088.0
+const X := 1092.0
 
 var fx: Node2D = null
 var floor_num: int = 0

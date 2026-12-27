@@ -3521,3 +3521,5 @@ Painkillers in bathrooms 3 -> 2, so bandages are "a bit more common than painkil
 
 - **Round 68b (2026-12-27): people's proportions, and less text.** Owner, of the worker's poses: "horrors from the thing"; of the quest box: "too much text overall... still too high. It should be just north of centre". The wind-up, the shout, the held-out hand and the chest band redone for all sixteen neighbours (`docs/NEIGHBOURS.md`), the worker's
   build and band gone; rule 11 in `CLAUDE.md`. The quest box: `brief`, the middle of the screen, waits its turn (`docs/QUESTS.md`); worker's lines shortened; "You hand over..." dropped. (Run `--import` in the main folder after redrawing art, or a suite reads the old picture against the new table: two false reds.)
+
+- **Round 68c (2026-12-27): the worker's fuse box flat in the wall.** Owner: "too much geometry and 3D shaping... it comes out of the wall weirdly compared to the elevator next to it". No case, pipe, loose wires or open door (`paint_box(flush=True)`); the staff rooms keep theirs. **What hangs beside something drawn face-on is drawn face-on.**
