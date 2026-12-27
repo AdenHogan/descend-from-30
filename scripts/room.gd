@@ -679,6 +679,7 @@ var _fuse_slots: Array = []           # the 3 flat slot rects, recoloured to sho
 var _fuse_fx: Node2D = null           # the painted box's live layer: its fuses, pilot lamps and electricity (scripts/fuse_box_fx.gd)
 
 const MAINTENANCE_ART := "res://assets/rooms/maintenance.png"   # tools/art/maintenance.py
+const MAINTENANCE_WINDOW_ENERGY := 1.3        # a flat's own (apartment_window.gd): one window, and no lamp in here
 const MAINTENANCE_META := "res://assets/rooms/maintenance.json"  # where its window's glass is
 const MAINTENANCE_ART_POS := Vector2(97, 208)                     # the tilemap's used rect (416 x 176)
 const FUSE_BOX_FX := preload("res://scripts/fuse_box_fx.gd")       # tools/art/fuse_box.py paints the cabinet + writes the numbers this reads
@@ -692,6 +693,22 @@ func _add_maintenance_view(art: Sprite2D) -> void:
 	var g: Array = meta["glass"]
 	var glass := Rect2(float(g[0]), float(g[1]), float(g[2]) - float(g[0]) + 1.0, float(g[3]) - float(g[1]) + 1.0)
 	load("res://scripts/stair_window.gd").attach_glass(art, "maintenance", glass, WorldState.current_floor / 3 % 2)
+	# …and lights the room the way a flat's window does: daylight / the sunset's pool / moonlight round the glass, a shaft slanting to the floor, and on the night run
+	# the storm (its rain, and the lightning that flashes this light with the sky behind it).
+	var at: Vector2 = art.position + glass.get_center()
+	var light: PointLight2D = load("res://scripts/floor_lighting.gd").make_room_window_light(at, MAINTENANCE_WINDOW_ENERGY)
+	light.name = "WindowLight"
+	light.add_to_group("apt_window_light")
+	light.set_meta("base_energy", light.energy)
+	add_child(light)
+	move_child(light, art.get_index() + 1)
+	var beam: Node2D = load("res://scripts/window_beam.gd").new()
+	beam.name = "WindowBeam"
+	add_child(beam)
+	move_child(beam, art.get_index() + 1)            # on the wall and the floor: under whoever stands in it
+	beam.setup(at, 1.0, 1.0, true)
+	if WorldState.current_run == 3:
+		add_child(load("res://scripts/apartment_storm.gd").new())
 
 
 func _build_maintenance_props() -> void:

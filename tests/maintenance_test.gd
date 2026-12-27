@@ -62,5 +62,28 @@ func _ready() -> void:
 	chk(m._workbench_pos == Vector2(190, 352) and m._fuse_box_pos == Vector2(312, 290), "the stations keep their positions")
 	m.free()
 	await get_tree().process_frame
+	# The window lights the room in every run as a flat's does, under the actors, and only the night run has a storm to flash it.
+	var was_run: int = WorldState.current_run
+	var casts: Array = []
+	for run in [1, 2, 3]:
+		WorldState.current_run = run
+		var r = load("res://scenes/maintenance.tscn").instantiate()
+		add_child(r)
+		for i in range(4): await get_tree().process_frame
+		var a2 = r.get_node_or_null("MaintenanceArt")
+		var lt = r.get_node_or_null("WindowLight")
+		var w2 = a2.get_node_or_null("StairWindow") if a2 != null else null
+		chk(lt is PointLight2D and lt.energy > 0.0 and w2 != null and lt.global_position.distance_to(w2.global_position) < 1.0, "run %d: light comes in at the glass" % run)
+		var beam = r.get_node_or_null("WindowBeam")
+		chk(beam != null and beam.get_index() > a2.get_index() and beam.get_index() < r.get_node("Player").get_index() or (beam != null and r.get_node("Player").z_index > beam.z_index), "run %d: a shaft on the wall, under whoever stands in it" % run)
+		casts.append(lt.color if lt != null else Color.BLACK)
+		var storms := 0
+		for n in r.get_children():
+			storms += 1 if n.is_in_group("apt_storm") else 0
+		chk(storms == (1 if run == 3 else 0), "run %d: %d storm(s)" % [run, storms])
+		r.free()
+		await get_tree().process_frame
+	chk(casts[0] != casts[1] and casts[1] != casts[2], "the light is a different colour by run %s" % [casts])
+	WorldState.current_run = was_run
 	print("=== %s (%d failures) ===" % ["ALL PASSED" if fails == 0 else "FAILED", fails])
 	get_tree().quit(1 if fails > 0 else 0)
