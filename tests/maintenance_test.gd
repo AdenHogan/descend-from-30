@@ -46,6 +46,19 @@ func _ready() -> void:
 	chk(m.get_node_or_null("Workbench") == null and m.get_node_or_null("FuseBox") == null, "no placeholder bench / fuse box polygons")
 	chk(m._fuse_fx != null and m._fuse_fx.slot_count() == 3 and m._fuse_fx.get_index() > art.get_index(), "the fuse box's three live slots, drawn over the art")
 	chk(m._fuse_slots.is_empty(), "...and no flat placeholder slot rects beside them")
+	# The window (round 68d): its glass is a hole the city shows through, and what is hung behind it fills the hole and nothing else.
+	var win = art.get_node_or_null("StairWindow") if art != null else null
+	chk(win != null and win.view != null and win.view.texture != null and win.show_behind_parent, "the city stands behind the maintenance room's window")
+	if win != null and win.view != null:
+		var img: Image = art.texture.get_image()
+		var hole := Rect2i()
+		for y in range(img.get_height()):
+			for x in range(img.get_width()):
+				if img.get_pixel(x, y).a < 0.99:
+					hole = Rect2i(x, y, 1, 1) if hole.size == Vector2i.ZERO else hole.merge(Rect2i(x, y, 1, 1))
+		var hung := Rect2(win.position - win.glass_size * 0.5, win.glass_size)
+		chk(hole.size.x > 40 and hung.encloses(Rect2(hole)), "the glass hung behind covers every see-through pixel (hole %s, hung %s)" % [hole, hung])
+		chk(win.glass_size.x <= 72.0 and win.glass_size.y <= win.view.texture.get_height(), "the view and its rain are big enough for the glass %s" % win.glass_size)
 	chk(m._workbench_pos == Vector2(190, 352) and m._fuse_box_pos == Vector2(312, 290), "the stations keep their positions")
 	m.free()
 	await get_tree().process_frame

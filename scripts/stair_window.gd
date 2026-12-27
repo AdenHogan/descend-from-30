@@ -57,6 +57,24 @@ static func glass_rect_size(kind_: String) -> Vector2:
 static func attach(sprite: Sprite2D, kind_: String, mirrored: bool, variant: int, live: bool = true, floor_n: int = -1) -> Node2D:
 	if sprite == null or not is_instance_valid(sprite):
 		return null
+	var at := glass_centre(kind_, mirrored)
+	if at == Vector2.INF:
+		return null                                   # no meta: the hole shows the dark recess behind — never a crash
+	return _hang(sprite, kind_, at, glass_rect_size(kind_), variant, live, floor_n)
+
+
+## The same view behind any other painted wall with a hole for its glass (the maintenance room): `glass` in the sprite's own px from its top left corner. No wider than
+## the rain sheet (72) and no taller than the view (78).
+static func attach_glass(sprite: Sprite2D, kind_: String, glass: Rect2, variant: int, live: bool = true, floor_n: int = -1) -> Node2D:
+	if sprite == null or not is_instance_valid(sprite) or sprite.texture == null:
+		return null
+	var at := glass.get_center()
+	if sprite.centered:
+		at -= sprite.texture.get_size() * 0.5
+	return _hang(sprite, kind_, at, glass.size, variant, live, floor_n)
+
+
+static func _hang(sprite: Sprite2D, kind_: String, at: Vector2, size: Vector2, variant: int, live: bool, floor_n: int) -> Node2D:
 	var old = sprite.get_node_or_null("StairWindow")
 	if old != null:
 		if old.get("kind") == kind_:
@@ -65,9 +83,6 @@ static func attach(sprite: Sprite2D, kind_: String, mirrored: bool, variant: int
 			return old
 		old.name = "StairWindowOld"
 		old.queue_free()
-	var at := glass_centre(kind_, mirrored)
-	if at == Vector2.INF:
-		return null                                   # no meta: the hole shows the dark recess behind — never a crash
 	var node = new()
 	node.name = "StairWindow"
 	node.kind = kind_
@@ -75,7 +90,7 @@ static func attach(sprite: Sprite2D, kind_: String, mirrored: bool, variant: int
 	node.position = at
 	# The city (72x78) is bigger than either hole and the sprite only masks what it covers — it poked out over the lintel and
 	# past the UP sprite's edge. So the node draws the glass rectangle as a MASK and clips its children to it.
-	node.glass_size = glass_rect_size(kind_)
+	node.glass_size = size
 	sprite.add_child(node)
 	node.setup_view(float(CITY_FX.meta().get("_sizes", {}).get("pan", 0)))
 	node.set_mask_rect(Rect2(-node.glass_size * 0.5, node.glass_size))

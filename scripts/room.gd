@@ -639,7 +639,7 @@ func _setup_maintenance() -> void:
 			if child.name == "anchor_maint_a":
 				child.position = Vector2(408, 340)
 			elif child.name == "anchor_maint_b":
-				child.position = Vector2(462, 340)
+				child.position = Vector2(472, 340)
 			child.set_script(interactable_script)
 			child.apartment_id = apartment_id
 			child._ready()
@@ -679,13 +679,24 @@ var _fuse_slots: Array = []           # the 3 flat slot rects, recoloured to sho
 var _fuse_fx: Node2D = null           # the painted box's live layer: its fuses, pilot lamps and electricity (scripts/fuse_box_fx.gd)
 
 const MAINTENANCE_ART := "res://assets/rooms/maintenance.png"   # tools/art/maintenance.py
+const MAINTENANCE_META := "res://assets/rooms/maintenance.json"  # where its window's glass is
 const MAINTENANCE_ART_POS := Vector2(97, 208)                     # the tilemap's used rect (416 x 176)
 const FUSE_BOX_FX := preload("res://scripts/fuse_box_fx.gd")       # tools/art/fuse_box.py paints the cabinet + writes the numbers this reads
 
 
+## The window's glass is a hole in the painted room (tools/art/maintenance.py writes where): the city stands behind it, seen through the wire and the cracks.
+func _add_maintenance_view(art: Sprite2D) -> void:
+	var meta = JSON.parse_string(FileAccess.get_file_as_string(MAINTENANCE_META)) if FileAccess.file_exists(MAINTENANCE_META) else null
+	if not (meta is Dictionary) or not (meta.get("glass") is Array) or meta["glass"].size() < 4:
+		return
+	var g: Array = meta["glass"]
+	var glass := Rect2(float(g[0]), float(g[1]), float(g[2]) - float(g[0]) + 1.0, float(g[3]) - float(g[1]) + 1.0)
+	load("res://scripts/stair_window.gd").attach_glass(art, "maintenance", glass, WorldState.current_floor / 3 % 2)
+
+
 func _build_maintenance_props() -> void:
 	# The painted room (tools/art/maintenance.py): blockwork + pipes, a pegboard over the WORKBENCH,
-	# the FUSE BOX with its door open (three empty porcelain holders), a wired-glass window, a crate
+	# the FUSE BOX (three empty porcelain holders), a wired-glass window onto the city, a drum, a crate
 	# + tool chest under the loot nodes — right above the tilemap. The stations keep their
 	# positions/reach; the box's fuses, pilot lamps and electricity are a live layer over the art
 	# (scripts/fuse_box_fx.gd) so the 0-3 power state reads and a fuse pushed home crackles.
@@ -701,6 +712,7 @@ func _build_maintenance_props() -> void:
 		if tm != null:
 			move_child(art, tm.get_index() + 1)
 		RoomDepth.add_to_maintenance(art)
+		_add_maintenance_view(art)
 		_workbench_pos = Vector2(_WORKBENCH_X, _FLOOR_Y)
 		_fuse_box_pos = Vector2(_FUSE_BOX_X, _FUSE_BOX_Y)
 		_add_sprinkler_panel()
@@ -760,7 +772,7 @@ func _add_sprinkler_panel() -> void:
 	_sprinkler.texture = load(SPRINKLER_ART)
 	_sprinkler.hframes = 2
 	_sprinkler.centered = false
-	_sprinkler.position = Vector2(_SPRINKLER_X - 21.0, MAINTENANCE_ART_POS.y + 22.0)       # its pipe meets the ones under the ceiling
+	_sprinkler.position = Vector2(_SPRINKLER_X - 21.0, MAINTENANCE_ART_POS.y + 22.0)
 	_sprinkler.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_sprinkler)
 	var art = get_node_or_null("MaintenanceArt")

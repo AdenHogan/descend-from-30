@@ -140,6 +140,11 @@ enclosed elevator that spectacle is arguably wrong anyway. Go interior.
 Covered by `tests/elevator_test.tscn` (stacking, fitting, single-use, the jump +
 clamp, save/load persistence, interior load).
 
+**Round 68d: the room again** (owner: "I'm not overly fond of the strange 3d shape they both have"; the crate and chest "sort of floating mid air… kind of small"; "put the cityscape behind that mesh glass").
+- **Every fuse board is flat in the wall**: the lift's board, the red sprinkler panel and the corridor one are one plate (`fuse_box.plate`), face-on: no case, wall shadow, pipe, valve or hanging door. What follows about the cabinet and its door is history; the holders, fuses, lamps and electricity stand.
+- **The floor starts BEHIND the feet line** (`maintenance.py` `SEAM` = 136, feet 144). It used to start on it, so everything stood against the wall's foot with no floor under it. A bigger crate, a chest-high roller cabinet, an oil drum by the riser; each touches the slabs with a black line and lays its shade on them (`_grounded`).
+- **The window's glass is a hole** (`GLASS`, written to `assets/rooms/maintenance.json`); `stair_window.gd` `attach_glass` hangs the stairwells' city behind it, so it burns, smokes and rains by run. Mesh, dust, sheen and cracks are see-through pixels over the hole.
+
 ### The fuse box's look (round 53d — owner 2026-12-07: "I'm not fond of how fuses look in the fuse box. I'd like them to look more designed and maybe add some crackles of electricity to show they are powering things up")
 
 Before: a flat grey cabinet with a black panel, and three flat colour bars (Polygon2Ds in `room.gd`) that turned amber, then green. Now ONE designed object in two layers that read the SAME numbers
