@@ -139,7 +139,7 @@ func _ready() -> void:
 	line.size.x = SCREEN_W * 0.7
 	line.visible = false
 	add_child(line)
-	hint = _label("[any key]", Transition.SUB_FONT, 14, Color(1.0, 0.9, 0.35), SCREEN_H * 0.6 + 92, 22)
+	hint = _label("", Transition.SUB_FONT, 16, Color(1.0, 0.9, 0.35), SCREEN_H * 0.6 + 92, 22)
 	hint.position.x = SCREEN_W * 0.15
 	hint.size.x = SCREEN_W * 0.7
 	hint.visible = false
@@ -269,6 +269,7 @@ func _process(delta: float) -> void:
 				line_shown = true
 				line.text = line_text if line_text != "" else TutorialManager.LINES["opener_1"]
 				line.visible = true
+				hint.text = SettingsManager.continue_text()
 				hint.visible = true
 
 

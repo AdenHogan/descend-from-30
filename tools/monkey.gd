@@ -51,6 +51,7 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(stub)
 	await get_tree().process_frame
 	get_tree().current_scene = stub
+	TutorialManager.min_read_ms = 0                # (real milliseconds: headless, a third of a second is thousands of frames)
 	_new_floor()
 
 

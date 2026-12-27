@@ -129,6 +129,7 @@ func survived_card(heading: String, line: String, stats: Array, art: Texture2D =
 	t_in.tween_property(survive_box, "modulate:a", 1.0, 0.8)
 	await t_in.finished
 	await get_tree().create_timer(survive_min_hold, true).timeout
+	survive_hint.text = SettingsManager.continue_text()
 	survive_hint.visible = true
 	_continue_pressed = false
 	_awaiting_continue = true

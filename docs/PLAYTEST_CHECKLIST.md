@@ -7,6 +7,7 @@ whatever you like. An hour covers it, in the order below.
 
 **Handy:** F1 opens the dev tools (god mode, warp to a floor, set the run, put fire or a barricade on a floor, spawn an item). F6 on `tools/sound_reel.tscn` plays every new sound with its name; SPACE is the next one, R is again.
 
+- [ ] **The tutorial again, with somebody new** (round 67): do they always know what to do next without asking? Is anything still up too long, or not long enough? Try it once on a pad.
 - [ ] **Into the Breach** (round 65): somewhere on floors 7-23 you hear screaming. Is it clear where from, and does the race feel fair?
 - [ ] **The neighbours' voices** (round 65): do they sound like people talking nonsense? Too loud, too fast, too often?
 

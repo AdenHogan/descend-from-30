@@ -125,7 +125,7 @@ static func advance(to_stage: int, say_line: String = "") -> void:
 	var cid: String = WorldState.current_character()
 	HUD.show_quest_banner("OBJECTIVE UPDATED", str(quest(cid)["title"]), quest_objective(cid, to_stage))
 	if say_line != "":
-		HUD.show_dialogue(say_line)
+		TutorialManager.say(say_line)
 
 
 static func flag(name: String) -> bool:

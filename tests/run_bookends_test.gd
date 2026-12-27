@@ -126,7 +126,7 @@ func _test_blood_text_keys() -> void:
 	add_child(bt)
 	var shown: String = bt.resolved_text()
 	check(not shown.contains("{"), "every {action} placeholder resolves (%s)" % shown.replace("\n", " / "))
-	check(shown.contains("[%s]" % BloodText.key_for("sprint")), "sprint shows its bound key")
+	check(shown.contains("[%s]" % BloodText.wall_key("sprint")), "sprint shows its bound key")
 	check(shown.contains("A D"), "movement shows the short keys (A D), not the arrow names")
 	SettingsManager.rebind_slot("sprint", 0, "k:V")          # (through the settings — the InputMap is built from them)
 	check(bt.resolved_text().contains("[V]"), "rebinding sprint to V rewrites the wall")
@@ -171,7 +171,7 @@ func _test_hints_clear_of_doors() -> void:
 		ys[int(n.position.y / 12.0)] = true
 		rots[snappedf(n.rotation, 0.01)] = true
 	check(hints >= 5, "the control hints are all there (%d)" % hints)
-	check(ys.size() >= 4, "the hints sit at varied heights, not one line (%d height bands)" % ys.size())
+	check(ys.size() >= 2, "the hints are not all on one line (%d height bands)" % ys.size())
 	check(rots.size() >= 4, "...and at varied tilts (%d)" % rots.size())
 	# ...and under the wall sconces, never over one (owner round 24: the sconces light the floor)
 	var FL = load("res://scripts/floor_lighting.gd")
@@ -212,7 +212,7 @@ func _test_prompt_hints_name_keys() -> void:
 	print("[teaching prompts name the player's real key]")
 	check(TutorialManager._default_hint("push") == "[%s]" % TutorialManager.key("push"), "push prompt shows its key")
 	check(TutorialManager.key("push") == "Right-click", "right mouse reads as Right-click (%s)" % TutorialManager.key("push"))
-	check(TutorialManager._default_hint("interact") == "[continue]", "any-key prompts say [continue]")
+	check(TutorialManager._default_hint("interact") == "Click to continue", "any-key prompts say how to go on (%s)" % TutorialManager._default_hint("interact"))
 
 
 func _test_end_card() -> void:

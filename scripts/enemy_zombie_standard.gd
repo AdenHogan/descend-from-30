@@ -127,6 +127,8 @@ var tutorial_frozen: bool = false    # idle until the script releases it
 var tutorial_shamble: bool = false   # after the scripted push: slow pursuit
 var tutorial_long_recover: bool = false
 var tutorial_hits: int = 0
+var tutorial_mercy: bool = false     # the neighbour of the first lesson: her blows stop costing health once the player is Wounded
+const TUTORIAL_MERCY_HEALTH := 3
 # While frozen, a hold point >= 0 makes the zombie WALK there first, then wait
 # facing the player — the barricade beat's "arrive on scene but keep distance
 # until the barricade is down" behaviour (docs/TUTORIAL.md).
@@ -1112,6 +1114,8 @@ func _deliver_attack(distance: float) -> void:
 	if distance <= _attack_reach() + _crowd_bonus:
 		if player and player.has_method("receive_hit"):
 			var hit: int = ATTACK_DAMAGE * (2 if on_fire else 1)
+			if tutorial_mercy and WorldState.player_health >= TUTORIAL_MERCY_HEALTH:
+				hit = 0
 			if player.receive_hit(hit):
 				EnemyVoice.blow(player, hit)
 

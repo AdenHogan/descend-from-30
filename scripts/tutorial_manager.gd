@@ -40,17 +40,18 @@ const LINES := {
 	# --- 3003 scripted encounter ---
 	"3003_curiosity": "Mrs Delacroix…? you okay back there?",
 	"3003_name": "Mrs Delacroix?",         # said again as the body gets up (the wake-up scene)
-	"3003_push": "Mrs Delacroix, gah, no, not like this!!! - shove her back!",
-	"3003_weapon": "That won't stop her...it. I need a weapon - Search the room!",
+	"3003_push": "Mrs Delacroix, gah, no, not like this!!!",
+	"3003_weapon": "That won't stop her... it. I need a weapon.",
 	"3003_weapon_go": "She's getting closer! I need to hurry!",
-	"3003_combat": "A... golf club? She played golf? She was 88! - Swing!",
+	"3003_grab": "Get off me!",            # she caught up while they were still searching: the shove again
+	"3003_combat": "A... golf club? She played golf? She was 88!",
+	"3003_combat_ready": "Right. Come on, then.",
 	"3003_combat_go": "What have I done? Two solid hits. I'm so sorry.",
 	"3003_heal": "She scratched me up - I should patch up with those bandages.",
 	"3003_key": "Wait... this isn't my spare key! This is for 3002.",
 	# --- THE BACKPACK (packless rule): pockets only until it's picked up ---
 	"3003_overloaded": "Her key... but I can't carry any more, and this load is wearing me out. There's a backpack by the door - I could take that.",
 	"3003_backpack": "Her key's on the floor. I should take the backpack by the door too, I can't carry much like this.",
-	"3003_pack_go": "The backpack, by the door.",
 	"pack_intro": "That's better. Now I can carry a proper load.",
 	# --- 3002 reward room ---
 	"3002_entry": "No one is home. I feel bad stealing, but... what else can I do?",
@@ -72,6 +73,13 @@ var _awaiting: bool = false
 var _await_action: String = ""
 var _await_cb: Callable = Callable()
 var _await_strict: bool = false
+var _await_task: String = ""              # the instruction card a strict beat puts up (TutorialCard.TASKS)
+var _await_hint: String = ""              # as written, with its {action} tokens: re-read when the player changes device
+var _await_text: String = ""
+var _queue: Array = []                    # beats waiting for the one on screen to be read: [text, action, cb, hint, strict, task, is_line]
+var _shown_msec: int = 0
+## A beat ignores presses this long after it appears, so a key already being hammered (running, swinging) cannot throw the words away unread.
+var min_read_ms: int = 350
 # The key that dismisses a paused prompt (usually E) is still "just pressed" the
 # frame the game resumes, so polling handlers (door enter, stair use) would fire
 # on that same press — a single tap doing two things. After a resume we mark a
@@ -82,6 +90,13 @@ const INTERACT_GUARD_MS := 300
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	SettingsManager.device_changed.connect(func(_k): _refresh_words())
+	SettingsManager.bindings_changed.connect(_refresh_words)
+
+
+func _process(_delta: float) -> void:
+	if not _queue.is_empty():
+		_pump()
 
 
 ## The action a paused STRICT teaching beat is waiting for ("push" in the shove intro), or "" when none is. The touch
@@ -123,9 +138,19 @@ func stair_block_info() -> Dictionary:
 
 # --- Dialogue -------------------------------------------------------------
 
-func say(text: String) -> void:
-	# A transient first-person line (auto-hides). No pause.
+func say(text: String, after: Callable = Callable()) -> void:
+	# A first-person line. In the tutorial every one of them WAITS to be read (owner, after a first playtest: "many of the speech boxes disappeared too quickly
+	# for her to read. All of those in the tutorial need to be click to continue"): the game stops, any press goes on. Anywhere else it is a passing line that
+	# hides itself. `after` runs once it has been read (at once for a passing line).
+	if is_active():
+		if (_awaiting and _await_text == text) or _queue.any(func(b): return b[0] == text):
+			return                                  # it is up already, or on its way: never the same words twice running
+		_queue.append([text, "interact", after, "", false, "", true])
+		_pump()
+		return
 	HUD.show_dialogue(text)
+	if after.is_valid():
+		after.call()
 
 
 var _said_once: Dictionary = {}
@@ -139,24 +164,81 @@ func say_once(tag: String, text: String) -> void:
 	say(text)
 
 
-func prompt(text: String, action: String, cb: Callable, hint: String = "", strict: bool = false) -> void:
-	# A teaching beat: freeze the game, show the line + an action hint, and wait
-	# for `action`. When the player presses it, unpause and run `cb`. `strict`
-	# beats (e.g. the push intro) accept ONLY their action; loose beats also
-	# take a generic "continue" so the player is never stuck.
-	HUD.show_dialogue(text, hint if hint != "" else _default_hint(action), true)
-	_await_action = action
-	_await_cb = cb
-	_await_strict = strict
-	_awaiting = true
-	get_tree().paused = true
+func prompt(text: String, action: String, cb: Callable, hint: String = "", strict: bool = false, task: String = "") -> void:
+	# A teaching beat: freeze the game, show the line + how to go on, and wait. `strict` beats (the shove, the two stance switches) accept ONLY `action`, and
+	# `task` puts its instruction card up with the button drawn on it; loose beats take any press. One at a time: a beat asked for while another is up waits its turn.
+	_queue.append([text, action, cb, hint, strict, task, false])
+	_pump()
+
+
+func _pump() -> void:
+	while not _awaiting and not _queue.is_empty():
+		if Transition.busy and not Transition.revealing:
+			return                                  # behind the black cover nobody can read it: _process tries again
+		if get_tree().paused:
+			return                                  # the menu or the journal has the screen: it waits until they are put away
+		var b: Array = _queue.pop_front()
+		if bool(b[6]) and not is_active():
+			continue                                # a tutorial line whose floor has been left
+		_await_text = b[0]
+		_await_action = b[1]
+		_await_cb = b[2]
+		_await_hint = b[3]
+		_await_strict = b[4]
+		_await_task = b[5]
+		_awaiting = true
+		_shown_msec = Time.get_ticks_msec()
+		get_tree().paused = true
+		_refresh_words()
+
+
+func _refresh_words() -> void:
+	if not _awaiting:
+		return
+	var hint: String = _await_hint
+	if hint == "" and _await_task == "":
+		hint = _default_hint(_await_action)
+	hint = hint.replace("{continue}", SettingsManager.continue_text())
+	if not _await_strict and hint != "" and not hint.contains(SettingsManager.continue_text()):
+		hint += "\n" + SettingsManager.continue_text()          # every line that waits says how to go on
+	HUD.show_dialogue(_await_text, hint, true)
 
 
 func _default_hint(action: String) -> String:
 	match action:
 		"push", "attack":
 			return "[%s]" % key(action)
-		_: return "[continue]"
+		_: return SettingsManager.continue_text()
+
+
+## Is a line up that is waiting to be read?
+func is_waiting() -> bool:
+	return _awaiting
+
+
+## A fresh first run: its one-shot lines can be said again.
+func begin() -> void:
+	_said_once.clear()
+
+
+func has_said(tag: String) -> bool:
+	return bool(_said_once.get(tag, false))
+
+
+## WHAT THE PLAYER SHOULD DO NOW, for the instruction card (scripts/tutorial_card.gd): {id: a TutorialCard.TASKS key, at: the world point its arrow points at (optional)}, or {}.
+## A strict beat names its own; otherwise the place the player is in works it out afresh from what is true (group "tutorial_guide": hallway.gd, room.gd), so it is never out of date.
+func current_task() -> Dictionary:
+	if _awaiting:
+		return {"id": _await_task} if _await_strict and _await_task != "" else {}
+	if not is_active() or not HUD.visible or get_tree().paused or Transition.busy or WorldState.loot_open:
+		return {}
+	var pl = get_tree().get_first_node_in_group("player")
+	if pl == null or not is_instance_valid(pl) or not pl.has_method("hold_for_scene") or pl.is_dead or pl.is_dying or pl.is_cutscene or pl.escaping or pl.pack_phase != "":
+		return {}
+	for g in get_tree().get_nodes_in_group("tutorial_guide"):
+		if is_instance_valid(g) and g.is_inside_tree() and not g.is_queued_for_deletion() and g.get("passive") != true:
+			return g.tutorial_task(pl)
+	return {}
 
 
 # The player's CURRENT key for an action, readable in a sentence ("Right-click", "Space",
@@ -168,6 +250,10 @@ func key(action: String) -> String:
 func _input(event: InputEvent) -> void:
 	if not _awaiting:
 		return
+	if Time.get_ticks_msec() - _shown_msec < min_read_ms:
+		if SettingsManager.is_any_press(event) or event.is_action_pressed(_await_action):
+			get_viewport().set_input_as_handled()
+		return
 	var advance := false
 	if _await_strict:
 		# A teaching beat (the push intro) still needs its own action.
@@ -175,7 +261,7 @@ func _input(event: InputEvent) -> void:
 			advance = true
 	else:
 		# "Press-any-key" convenience: any key OR mouse click continues.
-		if SettingsManager.is_any_press(event):
+		if SettingsManager.is_any_press(event) or event.is_action_pressed("pause"):
 			advance = true
 	if advance:
 		get_viewport().set_input_as_handled()
@@ -189,8 +275,10 @@ func _resume() -> void:
 	_interact_guard_msec = Time.get_ticks_msec()
 	var cb := _await_cb
 	_await_cb = Callable()
+	_await_task = ""
 	if cb.is_valid():
 		cb.call()
+	_pump()
 
 
 func guard_interact() -> void:
@@ -214,6 +302,8 @@ func tutorial_guard_active() -> bool:
 func cancel() -> void:
 	# Safety: drop any pending prompt (e.g. if the scene is torn down).
 	_awaiting = false
+	_queue.clear()
+	_await_task = ""
 	_await_cb = Callable()
 	if get_tree() != null:
 		get_tree().paused = false

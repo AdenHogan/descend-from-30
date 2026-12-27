@@ -89,6 +89,7 @@ button never also walks / swings in the world. They press `InputEventAction`s, s
 works (walk + hit). The stick sends analog `move_left/right` (a flick up / down is `move_up/down`).
 **Teaching beats**: a paused STRICT beat (the shove intro, `TutorialManager.strict_action()`) keeps the overlay up showing ONLY the button that
 answers it (the big one when the beat waits for the item action), pulsing — it used to vanish on every pause, which locked a phone player on "[PUSH] to shove" with nothing to press. A loose beat takes any tap.
+**The tutorial card (round 67)** draws the buttons themselves from the live bindings for the device in use (`TutorialCard.action_glyph`); "to continue" words come from `SettingsManager.continue_text()`. `docs/TUTORIAL.md` "Round 67".
 **Push is a combat move** (it does nothing in scavenge mode, as before) — pressing it while scavenging now says so ("Can't shove while searching —
 switch to combat [MODE]"), and the tutorial's shove beat first draws a still-scavenging player back to combat.
 Taps anywhere else are ordinary clicks (`emulate_mouse_from_touch`): tap the floor to walk, a node to scavenge, a zombie to hit.

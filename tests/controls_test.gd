@@ -929,6 +929,7 @@ func _test_touch_overlay() -> void:
 	await _test_touch_round37(ov)
 	# a paused strict teaching beat: ONLY the push button, pulsing, and pressing it carries on
 	var beat_done := [false]
+	TutorialManager.min_read_ms = 0          # (a beat ignores the first third of a second: tutorial_guide_test)
 	TutorialManager.prompt("test beat", "push", func(): beat_done[0] = true, "[PUSH] to shove", true)
 	await get_tree().process_frame
 	check(get_tree().paused and TutorialManager.strict_action() == "push", "the shove beat pauses the game and waits for push")

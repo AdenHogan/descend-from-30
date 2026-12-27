@@ -121,6 +121,7 @@ var wallet_icon: TextureRect = null
 var scrap_icon: TextureRect = null
 var equip_box: Control = null            # the in-hand item box right of the name row (hud_equip_box.gd)
 var touch_overlay: Control = null        # on-screen stick + buttons (touch_overlay.gd)
+var tutorial_card: Control = null        # the first run's instruction card (tutorial_card.gd)
 var pack_wheel: Control = null           # the backpack ring (pack_wheel.gd) — real time, whole bag
 var body_ring: Control = null            # a searched body's ring, beside the pack's (body_ring.gd, owner round 48i)
 var pack_button: Control = null          # the clickable backpack in the strip (hud_pack_button.gd)
@@ -143,6 +144,8 @@ func _ready() -> void:
 	_create_feedback_label()
 	_create_dialogue_panel()
 	_create_quest_banner()
+	tutorial_card = preload("res://scripts/tutorial_card.gd").new()
+	$Control.add_child(tutorial_card)
 	_create_fg_cat()
 	_create_context_menu()
 	_create_stamina_bar()
@@ -596,6 +599,9 @@ func world_prompt_panel(prompt_owner: Node) -> Panel:
 ## not be at the top of the screen… it should be one of those text bubbles like NPCs have. This is a necessary change please" - and it used to sit over the
 ## [E] Talk pill). The same dark bordered bubble, the same pixel face; `_position_dialogue` pins it above the head and steps it clear of any pill or other bubble.
 const DIALOGUE_FONT := preload("res://assets/fonts/PixelOperator8.ttf")
+const BEAT_PX := 24                     # a line that WAITS to be read (a paused beat) is set in the interface's own reading face, big: a first player could not read the pixel face quickly (round 67)
+const BEAT_HINT_PX := 18
+const BEAT_W := 430.0
 const DIALOGUE_W := 260.0               # the bubble's text column (a resident's is 250)
 const BUBBLE_HEAD_GAP := 3.0            # screen px between the top of the head and the tip of the tail
 const BUBBLE_TAIL_H := 9.0              # the tail's height (scripts/bubble_tail.gd)
@@ -768,10 +774,27 @@ func show_dialogue(text: String, hint: String = "", persist: bool = false, secon
 		dialogue_hint.visible = true
 	else:
 		dialogue_hint.visible = false
+	_dress_dialogue(persist)
 	dialogue_panel.visible = true
 	dialogue_timer = 0.0 if persist else seconds
 	_position_dialogue()
 	call_deferred("_position_dialogue")        # the label's wrapped height settles a frame later (and a paused beat has no _process to fix it)
+
+
+## The bubble's two dresses: a passing line in the pixel face every bubble has, and a line that waits for a press - larger, in the reading face, no wider than its words need.
+func _dress_dialogue(beat: bool) -> void:
+	var face: Font = Lamp.font("body") if beat else DIALOGUE_FONT
+	var px: int = BEAT_PX if beat else BUBBLE_PX
+	var col_w: float = DIALOGUE_W
+	if beat:
+		col_w = clampf(face.get_string_size(dialogue_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 4.0, 200.0, BEAT_W)
+	for l in [dialogue_label, dialogue_hint]:
+		l.add_theme_font_override("font", face)
+		l.custom_minimum_size = Vector2(col_w, 0)
+		l.size = Vector2(col_w, 0)
+	dialogue_label.add_theme_font_size_override("font_size", px)
+	dialogue_hint.add_theme_font_size_override("font_size", BEAT_HINT_PX if beat else 12)
+	dialogue_panel.custom_minimum_size = Vector2(col_w + 16.0, 0)
 
 
 ## The personal-quest banner (scripts/quest_banner.gd; docs/CHARACTER_STORIES.md): a kicker, the quest's title, the objective.
@@ -1871,7 +1894,7 @@ func show_feedback(text: String, bad: bool = false) -> void:
 	feedback_style.border_color = Lamp.RED.darkened(0.35) if bad else BUBBLE_EDGE
 	if feedback_tail != null:
 		feedback_tail.style_like(BUBBLE_BG, feedback_style.border_color)
-	feedback_timer = 2.4
+	feedback_timer = 2.4 if not TutorialManager.is_active() else 5.0       # the first floor of a first run: a slow reader gets twice as long
 	feedback_pill.visible = true
 	feedback_pill.reset_size()
 	feedback_pill.modulate = Color(1, 1, 1, 1)

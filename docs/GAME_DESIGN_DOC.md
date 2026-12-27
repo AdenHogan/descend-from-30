@@ -81,6 +81,7 @@ a stair gate (staged: key → apartments → barricade choice → open) → 3004
 zombie comes from the left stairs and holds until it falls) → *force the lock vs. kill it and snap the club* → 3005
 gives a guaranteed Hammer → descend to 29 (one-way on the first run).
 
+- **Round 67:** what to DO is on a card at the top of the screen with the buttons drawn for the device in use, an arrow to the place; every line waits for a press; the neighbour cannot kill a learner.
 - Prompts are player-speech dialogue (`HUD.show_dialogue`) and gameplay-pausing teaching beats
   (`TutorialManager`); every line lives in `TutorialManager.LINES`. Wall hints are handwritten blood-text
   (`blood_text.gd`), not popups.

@@ -1,6 +1,6 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-26, after round **66**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-27, after round **67**.
 
 ## Where things stand
 
@@ -15,6 +15,7 @@
 - **Round 64: the NPC overhaul has begun** (its scope was never written down by anybody; the order is mine). Built: residents you can talk to, help and haggle with, the living's fear of fire (`docs/RESIDENTS.md` "Talking to them", `docs/NPC_AI.md`).
 - **Round 65: quest 006 Into the Breach** (`docs/QUESTS.md`) and **voices for the neighbours**: gibberish strung from recorded noises (`docs/VOICES.md`). The four voices are stand-ins cut from public-domain readings until the owner records the noises on that page's sheet.
 - **Round 66: a playtest by the owner's partner** (the first by somebody new): floor 30 is a warm-up in EVERY run and 29-27 ease in (flats capped, a first weapon on 30: `docs/THREE_RUN_ARC.md`), listening says how close the nearest one is, barricades come off by hand for 20 stamina and the door behind opens (`docs/STAMINA.md`), more weapons behind open and shut doors. 65b: a character who died mid-search left every door dead for the next one.
+- **Round 67: the tutorial rebuilt for a first-time player** (same playtester): a card that says what to do with the buttons drawn for keyboard, pad or touch, an arrow to the place, every line waits for a press, the switch between combat and scavenge is taught, the neighbour cannot kill a learner (`docs/TUTORIAL.md` "Round 67"). Seen in captures; nobody new has played it yet. Two added lines are placeholders (`3003_grab`, `3003_combat_ready`).
 - **Next, in the order the owner approved (2026-12-26):** 004 the maintenance worker, 003 the Babysitter, then somebody who walks with you, and the barricade-keeper; 005 the Prepper is KEPT, as a joke (`docs/QUEST_LIST.md`). Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
 - **Waits for Pixel Lab credit** (0.75 of a generation left; ask before spending): biome art, boss set pieces, and everything in the order above. The merchant in the lift is the last figure in the building still drawn as the coloured
   template: a person row in `tools/art/neighbours.py` would dress them (offered, not asked for).

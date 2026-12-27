@@ -8,7 +8,7 @@ var bounce_time = 0.0
 var arrow = null
 var _herd_said = false
 var _descend_confirm_time = 0.0
-const DESCEND_CONFIRM_WINDOW = 4.0
+const DESCEND_CONFIRM_WINDOW = 8.0
 
 # Heavy-horde crossing: a blocked down-stairwell is levered open with a Crowbar
 # over a channeled PRY (loud from the first heave, so the current floor's dead
@@ -307,7 +307,7 @@ func _use_stairs() -> void:
 	# Tutorial run: no going back UP to Floor 30 (its scripted rooms are a
 	# one-way door — actions have consequences). Pause + refuse.
 	if direction == "up" and WorldState.is_first_run and WorldState.current_floor == 29:
-		TutorialManager.prompt(TutorialManager.LINES["no_return"], "interact", _on_no_return, "[continue]")
+		TutorialManager.prompt(TutorialManager.LINES["no_return"], "interact", _on_no_return)
 		return
 
 	# Gate the first-run Floor-30 descent until the 3003 key is in hand.
@@ -323,8 +323,10 @@ func _use_stairs() -> void:
 	if direction == "down" and WorldState.is_first_run and WorldState.current_floor == 30:
 		var now = Time.get_ticks_msec() / 1000.0
 		if now - _descend_confirm_time > DESCEND_CONFIRM_WINDOW:
-			TutorialManager.say(TutorialManager.LINES["stairs_choice"])
 			_descend_confirm_time = now
+			# (read first, then the window opens: a slow reader must not have it lapse under the words)
+			TutorialManager.prompt(TutorialManager.LINES["stairs_choice"], "interact", func(): _descend_confirm_time = Time.get_ticks_msec() / 1000.0,
+				"{continue} - then use the stairs again to go down")
 			return
 		# second use within the window → confirmed, fall through and descend.
 
@@ -341,7 +343,7 @@ func _use_stairs() -> void:
 		var since: float = hand_now - _hand_confirm_time
 		if since > HAND_CONFIRM_WINDOW:
 			_hand_confirm_time = hand_now
-			TutorialManager.say(HAND_PRY_LINE)
+			TutorialManager.say(HAND_PRY_LINE, func(): _hand_confirm_time = Time.get_ticks_msec() / 1000.0)
 			return
 		if since < HAND_CONFIRM_MIN:
 			return
@@ -720,7 +722,7 @@ func vault_banister() -> bool:
 	if now - _vault_confirm_time > VAULT_CONFIRM_WINDOW:
 		_vault_confirm_time = now
 		if WorldState.is_first_run and WorldState.current_floor == 30:
-			TutorialManager.say(TutorialManager.LINES["stairs_choice"])
+			TutorialManager.say(TutorialManager.LINES["stairs_choice"], func(): _vault_confirm_time = Time.get_ticks_msec() / 1000.0)
 		if WorldState.is_stair_blocked(_choke_floor()):
 			HUD.show_feedback("The stairs are choked, but the banister's clear. A long drop - press [%s] again to jump." % TutorialManager.key("move_up"))
 		else:

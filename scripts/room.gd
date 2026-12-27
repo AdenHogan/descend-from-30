@@ -19,7 +19,7 @@ var balcony_centers: Array = []
 # three nodes reveal → scavenge under a slow approach → pause → attack (2-hit
 # kill) → key drops → pause → heal prompt. Beats that pause the game are run
 # through TutorialManager (dialogue + press-a-key resume). docs/TUTORIAL.md.
-enum TutStep { INTRO, APPROACH, PUSH, WEAPON, SCAVENGE, COMBAT, PACK, HEAL, DONE, WAKE }
+enum TutStep { INTRO, APPROACH, PUSH, WEAPON, SCAVENGE, COMBAT, PACK, HEAL, DONE, WAKE, KEY }
 # Low on purpose. Budget across the tutorial: 6 → −2 (3003 zombie) → −2 (3004
 # barricade, teaching that barricades drain durability too) → 2 left for the
 # hallway choice, where forcing the 3004 lock (−1) OR fighting the corridor
@@ -181,6 +181,7 @@ const ANCHOR_RANGES = {
 }
 
 func _ready() -> void:
+	add_to_group("tutorial_guide")                 # the first run's instruction card asks this flat what to do now (tutorial_task)
 	add_to_group(InteractArbiter.GROUP)            # a maintenance room's fuse box / workbench answer [interact] (interact_ready); a flat answers nothing here
 	# PASSIVE BACKDROP MODE (BalconyPan): build another apartment's interior as
 	# scenery — modules + balcony art only, no player/door/loot/enemies — so the
@@ -2205,6 +2206,7 @@ func _spawn_tutorial_zombie(entrance_side: String) -> Node:
 	zombie.spawn_key = key
 	zombie.tutorial_scripted = true
 	zombie.tutorial_frozen = true
+	zombie.tutorial_mercy = true
 	zombie.drops_key = true
 	zombie.key_target_apartment = "3002"
 	var saved_pos: bool = WorldState.zombie_positions.has(key)
@@ -2389,6 +2391,7 @@ func _reveal_tutorial_nodes() -> void:
 		if not is_instance_valid(anchor):
 			continue
 		anchor.visible = true
+		anchor.always_glow = true               # seen from right across the flat while searching: "glowing spots" has to be true from where the player stands
 		anchor.set_process(true)
 		if not interactables.has(anchor):
 			interactables.append(anchor)
@@ -2398,10 +2401,22 @@ func _reveal_tutorial_nodes() -> void:
 # Poll-driven (runs even in combat mode); paused teaching beats hand off to
 # TutorialManager, which resumes into the _on_tut_* callbacks below.
 
-func _tutorial_process(_delta: float) -> void:
+func _tutorial_process(delta: float) -> void:
 	if tut_step < 0 or tut_step == TutStep.DONE:
 		return
 	var player = get_node_or_null("Player")
+	if tut_step == TutStep.HEAL:
+		# Patched up (or the bandages are gone): on to the key.
+		if WorldState.player_health <= 0 or WorldState.player_health < _tut_heal_from or not _tut_player_has("006"):
+			_tut_equip("012")
+			tut_step = TutStep.KEY
+		return
+	if tut_step == TutStep.KEY:
+		# The realisation waits until the key is in their hand: it points at 3002, NOT at descending (that talk comes later, in 3002 / at the stairs).
+		if _tut_has_key("3002"):
+			tut_step = TutStep.DONE
+			TutorialManager.say(TutorialManager.LINES["3003_key"])
+		return
 	if player == null or tut_zombie == null or not is_instance_valid(tut_zombie):
 		return
 	var dist = player.global_position.distance_to(tut_zombie.global_position)
@@ -2425,7 +2440,7 @@ func _tutorial_process(_delta: float) -> void:
 				tut_step = TutStep.APPROACH
 		TutStep.APPROACH:
 			if tut_zombie.is_dead:
-				tut_step = TutStep.DONE
+				_tut_after_kill()
 				return
 			# First lunge: a scripted bite, then pause and teach the push.
 			if absf(player.global_position.x - tut_zombie.global_position.x) <= tut_zombie._attack_reach() + TUT_LUNGE_SLACK:
@@ -2438,29 +2453,31 @@ func _tutorial_process(_delta: float) -> void:
 				EnemyVoice.say(tut_zombie, "strike")
 				if player.has_method("receive_hit") and player.receive_hit(1):
 					EnemyVoice.blow(player)
-				TutorialManager.prompt(
-					TutorialManager.LINES["3003_push"], "push", _on_tut_push,
-						"[%s] to shove" % TutorialManager.key("push"), true)
+				TutorialManager.prompt(TutorialManager.LINES["3003_push"], "push", _on_tut_push, "", true, "shove")
 		TutStep.SCAVENGE:
 			if tut_zombie.is_dead:
-				tut_step = TutStep.DONE
+				_tut_after_kill()
 				return
 			# Grabbing the club ends the frantic search and cues the fight.
 			if _tut_player_has("012"):
 				tut_step = TutStep.COMBAT
 				_tut_set_club_durability()
-				WorldState.is_scavenge_mode = false
-				HUD.update_mode_indicator()
 				_tut_equip("012")
-				TutorialManager.prompt(
-					TutorialManager.LINES["3003_combat"], "interact",
-					_on_tut_combat, "[continue] — then swing with [%s]" % TutorialManager.key("attack"))
+				tut_zombie.tutorial_frozen = false
+				TutorialManager.prompt(TutorialManager.LINES["3003_combat"], "interact", _on_tut_combat)
+				return
+			_tut_pressure(player, delta)
 		TutStep.COMBAT:
 			if tut_zombie.is_dead:
 				_tut_after_kill()
 
 
 var _tut_curiosity_said: bool = false
+const TUT_HOLD_TIME := 10.0        # seconds the neighbour hangs back after a shove unless a spot is searched sooner
+const TUT_MERCY_HEALTH := 2        # HealthState (2 = Injured): from here on being caught during the search costs a shove, not health
+var _tut_hold_left: float = 0.0
+var _tut_seen_searches: int = 0
+var _tut_heal_from: int = 0
 
 func _tut_can_start_wake(player: Node) -> bool:
 	# Never start the scene over something else that owns the player (a search panel, the pack, a listen, a stance swap).
@@ -2480,13 +2497,14 @@ func _tut_wake_scene(player: Node) -> void:
 	var ok: bool = await _tut_wait(1.0, z)          # a still beat: the player takes in the body on the floor (no new lines — the
 	if ok and is_instance_valid(z) and z.riser_phase == "lying":    # curiosity line already played on the way in)
 		z.tutorial_wake()
-		var t0: float = Time.get_ticks_msec() / 1000.0
+		var waited := 0.0                            # game time: a line being read stops this clock with the rest of the scene
 		var said := false
-		while ok and is_instance_valid(z) and z.riser_phase != "" and Time.get_ticks_msec() / 1000.0 - t0 < 9.0:
+		while ok and is_instance_valid(z) and z.riser_phase != "" and waited < 9.0:
 			if not said and z.riser_phase == "rise":
 				said = true                          # the one line of the scene: the name again, as she gets up
-				HUD.show_dialogue(TutorialManager.LINES["3003_name"], "", false, 2.5)
+				TutorialManager.say(TutorialManager.LINES["3003_name"])
 			ok = await _tut_wait(0.1, z)
+			waited += 0.1
 		if ok and is_instance_valid(z):
 			ok = await _tut_wait(0.5, z)
 	# hand back — whatever happened
@@ -2502,17 +2520,18 @@ func _tut_wake_scene(player: Node) -> void:
 func _tut_wait(secs: float, z: Node) -> bool:
 	if not is_inside_tree():
 		return false
-	await get_tree().create_timer(secs).timeout
+	await get_tree().create_timer(secs, false).timeout          # (false: it stops while a line is up to be read)
 	return is_inside_tree() and is_instance_valid(z) and not z.is_dead
 
 
 func _tut_after_kill() -> void:
+	TutorialManager.say(TutorialManager.LINES["3003_combat_go"])       # (what they have just done, before what to do next)
 	# The neighbour is down and her key is on the floor. With only pockets the player is now OVERLOADED:
 	# the key won't fit, and the backpack by the entrance is the way out of that (docs/BACKPACK.md).
 	if WorldState.packless_rule and not WorldState.has_backpack:
 		tut_step = TutStep.PACK
 		var line: String = "3003_overloaded" if WorldState.pockets_full() else "3003_backpack"
-		TutorialManager.prompt(TutorialManager.LINES[line], "interact", _on_tut_overloaded, "[continue]")
+		TutorialManager.prompt(TutorialManager.LINES[line], "interact", _on_tut_overloaded)
 	elif WorldState.packless_rule and not tut_pack_intro_done:
 		_tut_pack_intro()          # they grabbed the pack mid-fight: introduce it now, then patch up
 	else:
@@ -2522,7 +2541,6 @@ func _tut_after_kill() -> void:
 func _on_tut_overloaded() -> void:
 	if tut_pack != null and is_instance_valid(tut_pack):
 		tut_pack.highlight = true
-	TutorialManager.say(TutorialManager.LINES["3003_pack_go"])
 
 
 func _on_tut_pack_taken() -> void:
@@ -2535,14 +2553,17 @@ func _on_tut_pack_taken() -> void:
 func _tut_pack_intro() -> void:
 	tut_pack_intro_done = true
 	TutorialManager.prompt(TutorialManager.LINES["pack_intro"], "interact", _tut_heal_prompt,
-		"[continue] — [%s] opens your pack" % TutorialManager.key("open_pack"))
+		"[{open_pack}] opens your pack")
 
 
 func _tut_heal_prompt() -> void:
+	if WorldState.player_health <= 0 or not _tut_player_has("006"):
+		tut_step = TutStep.KEY          # nothing to patch up, or nothing to do it with
+		return
 	tut_step = TutStep.HEAL
-	TutorialManager.prompt(
-		TutorialManager.LINES["3003_heal"], "interact", _on_tut_heal,
-		"[continue] — then select the bandages and use them [%s]" % TutorialManager.key("item_use"))
+	_tut_heal_from = WorldState.player_health
+	_tut_equip("006")                   # in their hand already: one press to learn, not three
+	TutorialManager.prompt(TutorialManager.LINES["3003_heal"], "interact", Callable())
 
 
 func _spawn_tutorial_backpack(entrance_side: String) -> void:
@@ -2566,29 +2587,142 @@ func _on_tut_push() -> void:
 		player._do_push()
 	if is_instance_valid(tut_zombie):
 		tut_zombie.tutorial_stagger()
-	TutorialManager.prompt(
-		TutorialManager.LINES["3003_weapon"], "interact", _on_tut_weapon, "[continue]")
+	TutorialManager.prompt(TutorialManager.LINES["3003_weapon"], "interact", _on_tut_weapon)
 
 
 func _on_tut_weapon() -> void:
-	# Reveal the three nodes and drop into scavenge mode so searching works.
+	# THE STANCE SWITCH is the player's own press (it used to be flipped for them without a word, so they never learnt that it was there): paused, only the switch
+	# answers, and the card says what the two stances are for.
 	_reveal_tutorial_nodes()
-	WorldState.is_scavenge_mode = true
-	HUD.update_mode_indicator()
-	TutorialManager.say(TutorialManager.LINES["3003_weapon_go"])
 	tut_step = TutStep.SCAVENGE
+	_tut_hold(TUT_HOLD_TIME)
+	TutorialManager.prompt(TutorialManager.LINES["3003_weapon_go"], "mode_toggle", _tut_stance.bind(true), "", true, "to_scavenge")
+
+
+## Finish a stance beat: the ordinary switch (its spin and all), or - when something about the body refuses it - the stance itself, so the press always does what the card said.
+func _tut_stance(scavenge: bool) -> void:
+	var player = get_node_or_null("Player")
+	if WorldState.is_scavenge_mode == scavenge:
+		return
+	if player != null and player.request_mode_toggle():
+		return
+	WorldState.is_scavenge_mode = scavenge
+	HUD.update_mode_indicator()
 
 
 func _on_tut_combat() -> void:
-	# Resumed into combat with the club equipped; the neighbour is 2 hits away.
-	TutorialManager.say(TutorialManager.LINES["3003_combat_go"])
+	# The club is in their hands and she is two hits away: back to the fighting stance, by their own press again.
+	if WorldState.is_scavenge_mode:
+		TutorialManager.prompt(TutorialManager.LINES["3003_combat_ready"], "mode_toggle", _tut_stance.bind(false), "", true, "to_combat")
 
 
-func _on_tut_heal() -> void:
-	# The key realization — points at 3002, NOT at descending (descent talk
-	# comes later, in 3002 / at the stairs).
-	TutorialManager.say(TutorialManager.LINES["3003_key"])
-	tut_step = TutStep.DONE
+## THE PRESSURE while they look for a weapon: she comes on, but the lesson is not a death trap (a first player "almost died because she didn't realise she needed to
+## find a weapon"). She hangs back after every shove until a spot has been searched or TUT_HOLD_TIME has gone by, looms without striking while a search is under way, and
+## when she does reach them it is one blow (none once they are Injured) and the shove again, never a beating.
+func _tut_pressure(player: Node, delta: float) -> void:
+	var n: int = _tut_searched_count()
+	if n != _tut_seen_searches:
+		_tut_seen_searches = n
+		_tut_hold_left = 0.0
+	_tut_hold_left = maxf(0.0, _tut_hold_left - delta)
+	var gap: float = absf(player.global_position.x - tut_zombie.global_position.x)
+	var reach: float = tut_zombie._attack_reach() + TUT_LUNGE_SLACK
+	tut_zombie.tutorial_frozen = _tut_hold_left > 0.0 or (WorldState.loot_open and gap <= reach + 14.0)
+	if gap > reach or tut_zombie.tutorial_frozen or not tut_zombie.state in ["idle", "chase", "attack"]:
+		return
+	if player.is_cutscene or player.is_dead or player.is_dying or player.is_switching_mode or player.is_pushing:
+		return
+	EnemyVoice.say(tut_zombie, "strike")
+	if WorldState.player_health < TUT_MERCY_HEALTH and player.receive_hit(1):
+		EnemyVoice.blow(player)
+	TutorialManager.prompt(TutorialManager.LINES["3003_grab"], "push", _on_tut_push_again, "", true, "shove")
+
+
+func _on_tut_push_again() -> void:
+	var player = get_node_or_null("Player")
+	if player != null:
+		player._do_push()
+	if is_instance_valid(tut_zombie):
+		tut_zombie.tutorial_stagger()
+	_tut_hold(TUT_HOLD_TIME)
+
+
+func _tut_hold(secs: float) -> void:
+	_tut_hold_left = secs
+	_tut_seen_searches = _tut_searched_count()
+
+
+func _tut_searched_count() -> int:
+	var n := 0
+	for a in tut_nodes:
+		if is_instance_valid(a) and WorldState.is_anchor_searched("3003", a.name):
+			n += 1
+	return n
+
+
+## The nearest of the three spots still worth going to (not searched yet, or something was left in it).
+func _tut_next_spot(player: Node2D) -> Node:
+	var best: Node = null
+	for a in tut_nodes:
+		if not is_instance_valid(a) or not a.visible:
+			continue
+		if WorldState.is_anchor_searched("3003", a.name) and WorldState.get_anchor_item("3003", a.name) != "012":
+			continue
+		if best == null or absf(a.global_position.x - player.global_position.x) < absf(best.global_position.x - player.global_position.x):
+			best = a
+	return best
+
+
+func _tut_has_key(apt: String) -> bool:
+	for inst in WorldState.inventory:
+		if inst.get_data().get("is_key", false) and inst.target_apartment == apt:
+			return true
+	return false
+
+
+## What the first run's instruction card should say in this flat (TutorialManager.current_task; ids are TutorialCard.TASKS). Worked out from what is true now.
+func tutorial_task(player: Node2D) -> Dictionary:
+	if apartment_id == "3002":
+		# The first flat they search in their own time: the switch once more, now without the game stopping for it.
+		for a in interactables:
+			if is_instance_valid(a) and WorldState.is_anchor_searched("3002", a.name):
+				return {}
+		if not WorldState.is_scavenge_mode:
+			return {"id": "to_scavenge"}
+		var near: Node = null
+		for a in interactables:
+			if is_instance_valid(a) and a.visible and (near == null or absf(a.global_position.x - player.global_position.x) < absf(near.global_position.x - player.global_position.x)):
+				near = a
+		return {"id": "search_room", "at": near.global_position + Vector2(0, -16)} if near != null else {}
+	if apartment_id != "3003" or tut_step < 0:
+		return {}
+	match tut_step:
+		TutStep.INTRO:
+			if is_instance_valid(tut_zombie):
+				return {"id": "look", "at": tut_zombie.global_position + Vector2(0, -8)}
+		TutStep.SCAVENGE:
+			if not WorldState.is_scavenge_mode and not player.is_switching_mode:
+				return {"id": "to_scavenge"}
+			var spot: Node = _tut_next_spot(player)
+			if spot != null:
+				return {"id": "search" if spot.is_in_range else "goto_spot", "at": spot.global_position + Vector2(0, -16)}
+		TutStep.COMBAT:
+			if is_instance_valid(tut_zombie) and not tut_zombie.is_dead:
+				if WorldState.is_scavenge_mode and not player.is_switching_mode:
+					return {"id": "to_combat"}
+				return {"id": "swing", "at": tut_zombie.global_position + Vector2(0, -46)}
+		TutStep.PACK:
+			if tut_pack != null and is_instance_valid(tut_pack):
+				return {"id": "backpack", "at": tut_pack.global_position + Vector2(0, -38)}
+		TutStep.HEAL:
+			return {"id": "heal"}
+		TutStep.KEY:
+			for d in get_tree().get_nodes_in_group("world_drop"):
+				if is_ancestor_of(d) and str(d.target_apartment) == "3002":
+					return {"id": "take_key", "at": d.global_position + Vector2(0, -14)}
+		TutStep.DONE:
+			return {"id": "leave", "at": Vector2(_exit_door_x, 262.0)}
+	return {}
 
 
 func _tut_player_has(item_id: String) -> bool:
