@@ -69,11 +69,15 @@ CLIMB = 'hanging with both arms straight up above the head, one hand letting go 
 DYING = 'bending forward at the waist with the shoulders dropped, both forearms folded tight across the stomach and the knees sagging, staying bent over and swaying slightly, breathing heavily'
 STRIDE = {'how': 'skeleton', 'dir': 'south-east', 'id': 'walking', 'motion': {'stride': 1.2, 'arm_swing': 1.2, 'leg_extension': 0.5}, 'note': 'the walk on their own skeleton, stride and arms turned up'}
 
+TWO = 'both arms reaching forward at the height of the belly with the elbows bent, both closed fists pressed together well out in front of the body, to the right of the chest and clear of it'      # (under the chin, the first time: whatever they hold crossed the face)
 NEW = {
     'hold_idle': _new('south-east', 'lifting one arm bent at the elbow until the closed fist is held up beside the shoulder, then staying on guard with the fist raised, the knees slightly bent, the head held up',
                       'a blade or a bat in hand, standing'),
     'hold_walk': _new('south-east', 'walking forward with steady strides, one arm bent at the elbow with the closed fist held up beside the shoulder the whole time, the other arm swinging at the side, the head held up', 'the same, walking'),
     'hold_run': _new('south-east', 'running forward with long strides and leaning slightly forward, one closed fist held back beside the hip, the other arm pumping, the head held up', 'the same, running'),
+    'hold2_idle': _new('south-east', 'standing on guard with ' + TWO + ', the knees slightly bent, breathing slightly, the head held up', 'a bat in both hands, standing (owner, round 70b: the heavy ones are held in two)'),
+    'hold2_walk': _new('south-east', 'walking forward with steady strides with ' + TWO + ' the whole time, the head held up', 'the same, walking'),
+    'hold2_run': _new('south-east', 'running forward with long strides with ' + TWO + ' the whole time, the head held up', 'the same, running'),
     'swing_heavy': _new('south-east', 'swinging both closed fists together from over the shoulder down and across the front of the body, the torso turning into the blow and one foot stepping forward, then drawing back upright, the head held up',
                         'the bat, the crowbar, the hammer: one heavy swing'),
     'swing_slash': _new('south-east', SLASH, 'the sword: a cut'),
@@ -96,6 +100,16 @@ NEW = {
     'hide_curled': _new('south-east', 'sitting curled up small with the knees drawn up and both arms wrapped round them, the head up, holding very still', 'hidden, in the dark or low down', True),
     'hide_upright': _new('south', 'standing upright with both arms held tight against the body, holding very still, breathing shallowly', 'hidden, shut in', True),
 }
+BLOW = _new('south-east', 'both arms always together and both closed fists always pressed against each other, never parting: lifting the pressed fists up beside the ear with the elbows bent, then bringing them down hard until both arms are stretched out side by side in front of the belly, one foot stepping forward and the knees bending, the chest and face kept turned the same way', 'the heavy blow, both hands on it to the end (the first let go with one)')
+# The owner, of the straight arm and the stiff fall (2026-12-28): "too long compared to the rest of the body", "needs to be a bit more organic". Everybody's again, the elbow bent and the body loose.
+BENT = 'one arm raised in front with the elbow bent and close to the ribs and only the forearm pointing forward, the closed fist held a little in front of the chest at the height of the ribs'
+TORCHES = {
+    'torch_idle_n': _new('south-east', 'standing with %s, holding it steady, the other arm hanging at the side, breathing slightly, the head held up' % BENT, 'a light held out, standing, the elbow bent'),
+    'torch_walk_n': _new('south-east', 'walking forward with steady strides, %s the whole time, the other arm swinging gently at the side, the head held up' % BENT, 'the same, walking'),
+    'torch_run_n': _new('south-east', 'running forward with long strides, %s the whole time, the other arm pumping at the side, the head held up' % BENT, 'the same, running'),
+}
+STAB = _new('south-east', 'jabbing one closed fist forward at the height of the ribs, the elbow staying a little bent and the shoulder turning in behind it, one foot stepping forward, then pulling the fist back to the ribs, the head held up', 'the stab again: the first stretched his arm far too long')
+TUMBLE = _new('north-east', 'tumbling loosely over sideways in the air, the knees bending up towards the chest and the back curling, one arm flung out wide and the other trailing behind, the body rolling and twisting as it goes over, then dropping feet first with the knees bent and one leg lower than the other, both arms waving above the head', 'over the banister, loose, not a plank')
 # Second takes, by person: what the first one got wrong, asked for again in clearer words (the first look, 2026-12-28).
 AGAIN = {'vivianne': {
     'walk_se_b': _new('south-east', 'walking forward with long relaxed strides, the arms hanging apart at the sides and swinging back and forth past the hips in turn, the hands far from each other, the coat swaying, the head held up',
@@ -109,10 +123,9 @@ AGAIN = {'vivianne': {
                          'dying, standing, again: the first only stood there'),
     'climb_down_b': _new('north', CLIMB,
                          'hand under hand again: the first never moved a hand'),
+    'vault_over_n2': _new('north-east', 'falling over backwards in the air, the head going to the left and the feet to the right, the face to the sky, the knees bent up and the back curling, one arm flung out, then the legs swinging down and dropping feet first with the knees bent and both arms waving above the head', 'over the banister again: the first dived face down'),
     'hide_flat_b': _new('south', 'standing very straight and stiff with both arms straight down and slightly out from the sides, the open palms turned backwards, the chin lifted and the head turned to one side, holding very still',
                         'pressed flat again: the first had her hands on her hips'),
-}, 'amina': {
-    'hurt2_b': _new('south-east', 'the head and shoulders jerking backwards and to one side, one foot stepping back, both arms lifting a little, the face blank and calm, then settling back upright', 'hurt (the first had a white swipe and a red thing painted into it)'),
 }, 'alex': {
     'vault_over_b': _new('north-east', 'rolling sideways through the air, the body lying level on its side with the head to the left and both legs together to the right, then the legs swinging down until the body hangs upright with both arms up', 'over the banister (the first dived the other way, a white band at the waist)'),
     'torch_run_b': _new('south-east', 'running fast with long strides, one arm held straight out in front at chest height the whole time and never lowered, the fist closed, the other arm pumping at the side', 'running with the torch (the first let the arm drop)'),
@@ -129,6 +142,20 @@ def takes(who):
         out['walk_se'] = dict(STRIDE)
         out['dying_idle'] = dict(out['dying_idle'], text=DYING)
     out.update({k: dict(v) for k, v in AGAIN.get(who, {}).items()})
+    out.update({k: dict(v) for k, v in TORCHES.items()})
+    out['vault_over_n'] = dict(TUMBLE)
+    out['swing_heavy_n'] = dict(BLOW)
+    if who != 'joe':
+        out['swing_heavy_n2'] = _new('south-east', 'both closed fists pressed together the whole time, never apart: first both fists held up together over the shoulder on the left of the picture, beside the ear and behind the head, both elbows bent to that side; then both arms swept down together to the right of the picture until they are stretched out side by side in front of the belly, one foot stepping forward', 'the heavy blow again: the first held the hands either side of the head')
+    if who == 'amina':                                                       # drawn a second time from the ground up (her legs were too short): each thing asked for once, in the words that worked
+        for gone in ('torch_idle', 'torch_walk', 'torch_run', 'vault_over'): del out[gone]
+        out['hurt2'] = _new('south-east', 'the head and shoulders jerking backwards and to one side, one foot stepping back, both arms lifting a little, the face blank and calm, then settling back upright', 'hurt')
+        out['swing_stab'] = dict(STAB)
+        out['hold_walk'] = _new('south-east', 'walking forward with steady strides, the arm on the right of the picture bent sharply at the elbow with the closed fist held up in front of the shoulder, that arm completely still in every frame, only the other arm swinging at the side, the head held up', 'a weapon in the fist, walking (the first never raised it)')
+    if who in ('joe', 'alex'):
+        out['swing_stab_n'] = dict(STAB)
+    if who == 'joe':
+        out['torch_run_n2'] = _new('south-east', 'running forward with long strides, the arm on the right of the picture held out in front with the elbow bent and the closed fist in front of the chest, that arm completely still in every frame, only the other arm pumping behind the back, the chest turned the same way the whole time, the head held up', 'running with the torch again: the first swapped arms')
     if who == 'vivianne':
         for r in out.values():
             if r['how'] == 'custom':

@@ -6,7 +6,7 @@ extends Node
 
 var failures: int = 0
 # What the game asks for by name with something in the hand, and the other moves with an arm in them (tools/pixellab/cast_grips.py ARMS).
-const HELD_KEYS := ["hold_idle", "hold_walk", "hold_run", "swing_bat", "swing_sword", "swing_knife", "gun_idle", "gun_walk", "gun_run", "gun_shoot", "torch_idle", "torch_walk", "torch_run"]
+const HELD_KEYS := ["hold_idle", "hold_walk", "hold_run", "hold2_idle", "hold2_walk", "hold2_run", "swing_bat", "swing_sword", "swing_knife", "gun_idle", "gun_walk", "gun_run", "gun_shoot", "torch_idle", "torch_walk", "torch_run"]
 const ARM_KEYS := HELD_KEYS + ["throw", "shove", "air_spin", "roll", "listen", "knock", "hide_curled", "hide_upright", "hide_flat"]
 var _clips_n: int = 0                      # how many clips assets/players/joe_v2/clips.json has (the overlay carries them all beside the idle, the walk and the run)
 
@@ -78,6 +78,7 @@ func _ready() -> void:
 		await _test_clips(player, spr, ov)
 	await _test_cast(ov.sprite_frames if ov != null else null, tmpl_frames)
 	_test_arms()
+	_test_two_hands()
 	# off switch
 	PlayerRig.hand_drawn_joe = false
 	var p4 := _make_player()
@@ -809,6 +810,32 @@ func _test_arms() -> void:
 		o._process(0.0)
 		check(not o.visible and is_equal_approx(spr.self_modulate.a, 1.0), "%s: a drawing nobody made leaves the template's own" % key)
 		pl.free()
+
+
+## What is heavy is held in two hands and swung with two, what is light in one (owner, round 70b), through the player's own script; and each is about as long, beside them, as the thing is.
+func _test_two_hands() -> void:
+	print("[the heavy ones in both hands, and every weapon its own length]")
+	var held: Dictionary = NeighbourRig.meta()["held"]
+	var img: Image = (load(NeighbourRig.DIR + "held.png") as Texture2D).get_image()
+	var pl := _make_player()
+	var slot: int = HUD.selected_slot
+	var pack: Array = WorldState.inventory.duplicate()
+	HUD.selected_slot = 0
+	for row in [["001", "hold", "swing_knife", 0], ["002", "hold", "swing_sword", 0], ["003", "hold", "swing_sword", 100], ["012", "hold2", "swing_bat", 105], ["013", "hold2", "swing_bat", 105], ["014", "hold2", "swing_bat", 98], ["017", "hold2", "swing_bat", 98]]:
+		WorldState.inventory.clear()
+		WorldState.add_to_inventory(row[0])
+		var kind: String = pl._get_equipped_weapon_type()
+		check(pl._held_pose() == row[1] and pl._held_blow(kind) == row[2], "%s: %s, %s (got %s, %s)" % [row[0], row[1], row[2], pl._held_pose(), pl._held_blow(kind)])
+		if int(row[3]) == 0:
+			continue
+		var c := int(held["cell"])
+		var r: Rect2i = img.get_region(Rect2i(0, held["items"].find(row[0]) * c, c, c)).get_used_rect()       # pointing straight ahead
+		var cm := r.size.x * 175.0 / 46.0                                          # (Joe is 46 of these pixels tall)
+		check(absf(cm - float(row[3])) <= 8.0, "%s is %.0f cm long beside them (about %d)" % [row[0], cm, row[3]])
+	WorldState.inventory.clear()
+	WorldState.inventory.append_array(pack)
+	HUD.selected_slot = slot
+	pl.free()
 
 
 func _cell(sf: SpriteFrames, anim: String, i: int) -> Image:

@@ -594,19 +594,19 @@ func _physics_process(delta: float) -> void:
 			equipped_weapon = "torch"        # a lit torch is held out in its own pose (it used the gun's until round 50a)
 		if direction == 0:
 			match equipped_weapon:
-				"sword", "knife", "bat": PlayerRig.play_as(animated_sprite, "hold_idle", PlayerRig.hold_anim(animated_sprite, equipped_weapon, "idle"))
+				"sword", "knife", "bat": PlayerRig.play_as(animated_sprite, _held_pose() + "_idle", PlayerRig.hold_anim(animated_sprite, equipped_weapon, "idle"))
 				"gun": PlayerRig.play_as(animated_sprite, "gun_idle", "gun_idle")
 				"torch": PlayerRig.play_as(animated_sprite, "torch_idle", PlayerRig.torch_anim(animated_sprite, "idle"))
 				_: animated_sprite.play("idle")
 		elif is_sprinting and WorldState.stamina > 0:
 			match equipped_weapon:
-				"sword", "knife", "bat": PlayerRig.play_as(animated_sprite, "hold_run", PlayerRig.hold_anim(animated_sprite, equipped_weapon, "run"))
+				"sword", "knife", "bat": PlayerRig.play_as(animated_sprite, _held_pose() + "_run", PlayerRig.hold_anim(animated_sprite, equipped_weapon, "run"))
 				"gun": PlayerRig.play_as(animated_sprite, "gun_run", "gun_run")
 				"torch": PlayerRig.play_as(animated_sprite, "torch_run", PlayerRig.torch_anim(animated_sprite, "run"))
 				_: animated_sprite.play("run")
 		else:
 			match equipped_weapon:
-				"sword", "knife", "bat": PlayerRig.play_as(animated_sprite, "hold_walk", PlayerRig.hold_anim(animated_sprite, equipped_weapon, "walk"))
+				"sword", "knife", "bat": PlayerRig.play_as(animated_sprite, _held_pose() + "_walk", PlayerRig.hold_anim(animated_sprite, equipped_weapon, "walk"))
 				"gun": PlayerRig.play_as(animated_sprite, "gun_walk", "gun_walk")
 				"torch": PlayerRig.play_as(animated_sprite, "torch_walk", PlayerRig.torch_anim(animated_sprite, "walk"))
 				_: animated_sprite.play("walk")
@@ -689,8 +689,27 @@ func _carry_tick() -> void:
 		if not is_attacking:
 			_overlay.carry("")
 		return
+	_overlay.carry(_held_id(kind))
+
+
+## Which drawing stands for the weapon in the selected slot: its own, else its type's.
+func _held_id(kind: String) -> String:
 	var id: String = str(WorldState.get_item_id_at(HUD.selected_slot))
-	_overlay.carry(id if NeighbourRig.meta()["held"]["items"].has(id) else String(HELD_BY_TYPE.get(kind, "")))
+	return id if NeighbourRig.meta()["held"]["items"].has(id) else String(HELD_BY_TYPE.get(kind, ""))
+
+
+## A bat, a cricket bat or a golf club is held in both hands (owner, round 70b); a blade or a hammer in one. The list is tools/art/neighbours.py TWO_HANDED.
+func _two_handed() -> bool:
+	return NeighbourRig.meta()["held"]["two_handed"].has(_held_id(_get_equipped_weapon_type()))
+
+
+func _held_pose() -> String:
+	return "hold2" if _two_handed() else "hold"
+
+
+## The drawing of a blow: the two-handed swing is for what is held in two hands (a hammer comes down in one, as the sword's cut does).
+func _held_blow(weapon_type: String) -> String:
+	return "swing_sword" if weapon_type == "bat" and not _two_handed() else "swing_" + weapon_type
 
 
 ## How long the overlay's clip of that name takes to play through, seconds (0.0 when there is no overlay or no such clip).
@@ -1149,7 +1168,7 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 
 	is_attacking = true
 	attack_cooldown_timer = WEAPON_COOLDOWN.get(weapon_type, 0.5) * instance.perk_mult("cooldown")   # tuning: Handling
-	PlayerRig.play_as(animated_sprite, "swing_" + weapon_type, PlayerRig.swing_anim(animated_sprite, weapon_type), attack_cooldown_timer)      # the weapon in hand (knife / sword / bat), or the old single swing
+	PlayerRig.play_as(animated_sprite, _held_blow(weapon_type), PlayerRig.swing_anim(animated_sprite, weapon_type), attack_cooldown_timer)      # the weapon in hand (knife / sword / bat), or the old single swing
 	# Swing sound: slice for blades, thunk for blunt weapons.
 	melee_player.stream = (MELEE_SLICE if weapon_type in ["knife", "sword"] else MELEE_THUNK).pick_random()
 	melee_player.pitch_scale = randf_range(0.9, 1.1)

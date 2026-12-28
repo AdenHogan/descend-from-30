@@ -37,7 +37,8 @@ go through pixel lab to get clear and clean animation sprites".
 - **Drawn by** `tools/art/cast.py` (`cast_parts.py` takes Joe's frames to pieces, `cast_heads.py` the heads view by view, `cast_hair.py` the hair that moves) into `assets/players/{vivianne,amina,alex}_v2/`: 25 strips each, 197 frames, the same names, sizes and timings as
   `joe_v2` (`walk.json` and `clips.json` there serve all four). Never hand-edit the strips. `--check` (in the gate) refuses a frame in pieces, off the floor, cut by its cell or with one of Joe's colours left on it, and any two of the four who are more than 30 % alike.
 - **In the game:** `HandDrawnOverlay` and `PlayerRig.drawn(key)`; the body a later character finds is the last frame of their own death. **One switch back:** `PlayerRig.hand_drawn_cast = false` (Joe's own is `hand_drawn_joe`). Locked by `hand_drawn_joe_test`, `corpse_art_test`, `marker_place_test`.
-- **Still the grey mannequin, for all four:** anything in the hand (held, swung, aimed, thrown), the shove and the punch, the roll, listening at a door, knocking, the rope, the hiding places. No hand-made arms for those: they are in the Pixel Lab order (`docs/PIXELLAB.md` "The order for all four").
+- **What they hold is a real length beside them** (round 70b; `neighbours.py` `HELD`, checked in cm by `hand_drawn_joe_test`): sword 99 cm, bats 103, cricket bat 107. The bats and the golf club take two hands (`held.two_handed`), the knife, the sword and the hammer one. Only the rope still shows the grey mannequin.
+- **Amina's legs** are 15 of her 44 rows (Joe's 12 of 46): she is the short one because of her body, never her legs.
 - To look at them: `python3 tools/art/cast.py --sheet out.png`; in the real light the capture steps `cast:<name>` and `lineup[:<animation>[:<gap>]]` (`tools/scene_capture.gd`).
 
 **Stories (owner round 37):** each character also opens their run on their own cue and carries a personal quest — Joe is

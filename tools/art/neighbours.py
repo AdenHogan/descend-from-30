@@ -1287,20 +1287,25 @@ def _taper(x0, x1, r0, r1):
 HELD = {
     '001': [(_taper(-2.6, 2.6, 1.05, 1.05), '3a2c2a', '241a1c'), (_poly([(2.4, -1.6), (7.4, -1.6), (10.6, 1.3), (2.4, 1.3)]), '5f6a78', 'c9d2da')],                                                  # a kitchen knife
     '002': [(_taper(-3.4, 7.0, 1.0, 1.0), 'a8703c', '74482a'), (_poly([(5.6, -3.6), (8.8, -3.6), (8.8, 3.0), (5.6, 3.0)]), '8d949e', '5a606c')],                                                    # a hammer
-    '003': [(_taper(-3.8, 2.6, 1.0, 1.0), '3a2a30', '241a20'), (_poly([(2.3, -2.4), (3.6, -2.4), (3.6, 2.4), (2.3, 2.4)]), 'c8a040', '8c6a28'), (_poly([(3.5, -1.15), (18.2, -1.15), (20.4, 0.3), (18.2, 1.15), (3.5, 1.15)]), 'eef2f4', 'a2aeba')],     # a sword
+    '003': [(_taper(-5.0, 2.6, 0.9, 0.9), '3a2a30', '241a20'), (_poly([(2.3, -2.4), (3.5, -2.4), (3.5, 2.4), (2.3, 2.4)]), 'c8a040', '8c6a28'), (_poly([(3.4, -1.05), (18.6, -1.05), (21.0, 0.6), (18.6, 1.05), (3.4, 1.05)]), 'eef2f4', 'a2aeba')],     # a sword
     '004': [(_poly([(-2.2, -1.0), (1.4, -1.0), (0.6, 3.6), (-3.0, 3.6)]), '4a3228', '3a2620'), (_poly([(-2.4, -3.4), (8.6, -3.4), (8.6, -1.5), (-2.4, -1.5)]), '9aa2ae', '9aa2ae'), (_poly([(-2.0, -1.5), (6.6, -1.5), (6.6, -0.3), (-2.0, -0.3)]), '4e525e', '4e525e'),
             (_poly([(1.4, -0.4), (4.4, -0.4), (4.4, 1.6), (1.4, 1.6)]), '34363e', '34363e')],                      # a gun
-    '012': [(_taper(-4.2, 3.4, 0.95, 0.95), '2c2a30', '1c1a20'), (_taper(3.2, 19.0, 0.62, 0.62), 'd4dade', 'a2aab4'), (_poly([(17.6, -0.9), (20.6, -0.9), (21.8, 3.8), (19.0, 4.2)]), 'c2c8d0', '7c8490')],         # a golf club
-    '013': [(_taper(-3.6, 4.0, 1.0, 1.0), '2f5a78', '1f3e56'), (_poly([(3.8, -1.5), (5.4, -2.2), (18.0, -2.2), (18.6, -1.4), (18.6, 1.6), (18.0, 2.2), (5.4, 2.2), (3.8, 1.5)]), 'e4c98e', 'b9945a')],                 # a cricket bat
-    '014': [(_taper(-4.2, -3.2, 1.5, 1.5), '7a4c2a', '5a3620'), (_taper(-3.4, 5.0, 0.95, 1.05), 'b07a42', '7c5230'), (_taper(4.8, 16.6, 1.1, 2.15), 'c89458', '8e6238'), (_taper(16.4, 17.4, 1.5, 1.2), 'a87440', '7c5230')],    # a baseball bat
-    '017': [(_taper(-4.2, -3.2, 1.5, 1.5), '2c2a30', '1c1a20'), (_taper(-3.4, 4.6, 1.0, 1.05), '34323a', '201e26'), (_taper(4.4, 16.6, 1.1, 2.15), 'd8dee4', '8b95a1'), (_taper(16.4, 17.4, 1.5, 1.2), 'a4acb6', '6c7480')],    # an aluminium one
+    '012': [(_taper(-6.4, 3.2, 0.95, 0.8), '3a3842', '1f1d24'), (_taper(3.0, 18.6, 0.6, 0.6), 'dfe4e8', 'aab2bc'), (_poly([(17.4, -0.9), (19.4, -1.0), (20.8, 3.2), (20.0, 4.4), (17.6, 3.6)]), 'c2c8d0', '7c8490')],         # a golf club: a wrapped grip, a thin shaft, an iron's head
+    '013': [(_taper(-6.4, 4.4, 0.95, 0.95), '35658a', '1f3e56'), (_poly([(4.2, -0.9), (6.6, -1.75), (20.6, -1.75), (21.4, -1.1), (21.4, 1.1), (20.6, 1.75), (6.6, 1.75), (4.2, 0.9)]), 'ead2a0', 'c39f64'), (_poly([(7.0, -0.35), (20.2, -0.35), (20.2, 0.35), (7.0, 0.35)]), 'd9ba80', 'd9ba80')],                 # a cricket bat: a long bound handle, sloping shoulders, a long narrow blade with a spine
+    '014': [(_poly([(-7.2, -1.4), (-6.2, -1.4), (-6.2, 1.4), (-7.2, 1.4)]), '8a5a32', '5a3620'), (_taper(-6.4, 0.5, 0.8, 0.8), '6a4a38', '45302a'), (_taper(0.4, 8.0, 0.8, 1.15), 'c08a50', '8e6238'), (_taper(7.8, 14.0, 1.15, 1.9), 'cf9a5c', '94683c'), (_taper(13.8, 18.4, 1.9, 1.95), 'd8a566', '9a6c3e'), (_taper(18.2, 19.4, 1.75, 1.0), 'c89458', '8a5e36')],    # a baseball bat: a knob, a taped grip, one long taper, a round end
+    '017': [(_poly([(-7.2, -1.4), (-6.2, -1.4), (-6.2, 1.4), (-7.2, 1.4)]), '2c2a30', '1c1a20'), (_taper(-6.4, 0.5, 0.8, 0.8), '3a3842', '201e26'), (_taper(0.4, 8.0, 0.8, 1.15), 'c2cad2', '808a96'), (_taper(7.8, 14.0, 1.15, 1.9), 'd8dee4', '8b95a1'), (_taper(13.8, 18.4, 1.9, 1.95), 'e6eaee', '949eaa'), (_taper(18.2, 19.4, 1.75, 1.0), '3a3842', '201e26')],    # an aluminium one: the same shape, a black cap
     'torch': [(_taper(-3.6, 4.4, 1.05, 1.05), '4a4e58', '2c2e36'), (_poly([(4.2, -1.2), (6.0, -2.1), (8.2, -2.1), (8.2, 2.1), (6.0, 2.1), (4.2, 1.2)]), '8a909c', '565c68'), (_poly([(8.0, -1.7), (9.2, -1.7), (9.2, 1.7), (8.0, 1.7)]), 'fff2c8', 'f0d890')],      # the torch (the players')
 }
 
 
+TWO_HANDED = ('012', '013', '014', '017')                               # too heavy for one fist (scripts/player.gd: their own stance, walk, run and blow)
+
+
 def held(item, turn, sub=5):
     """The item pointing `turn` x 15 degrees (0 = ahead, 6 = straight down), on its cell. Past the vertical it is mirrored about its own length, so an edge that faces down still does."""
-    a = turn * 2 * math.pi / ANGLES
+    d = turn * 360.0 / ANGLES
+    d += {15: -0.964, 30: -3.435, 60: 3.435, 75: 0.964}.get(int(round(d % 90)), 0.0)      # one across to four, two, one down: an edge of even steps (at 30 and 60 degrees the steps come out uneven, and a bat looks knobbly)
+    a = math.radians(d)
     ca, sa = math.cos(a), math.sin(a)
     back = -1.0 if ca < -0.01 else 1.0
     step = (np.arange(WCELL * sub) + 0.5) / sub - WMID - 0.5
@@ -1377,7 +1382,7 @@ def build():
         '_made_by': 'tools/art/neighbours.py: never edit by hand',
         'cell': [W, H], 'hip': HIP, 'scale': SCALE,
         'anims': {n: {'row': j, 'ms': [round(m, 2) for m in a['ms']], 'loop': a['loop'], 'speed': a['speed']} for j, (n, a) in enumerate(A.items())},
-        'held': {'cell': WCELL, 'turns': ANGLES, 'items': list(HELD)},
+        'held': {'cell': WCELL, 'turns': ANGLES, 'items': list(HELD), 'two_handed': list(TWO_HANDED)},
         'people': people}
     return out
 

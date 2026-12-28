@@ -1,13 +1,13 @@
 {
  "endpoint": "/animate-character",
- "job": "3795b98c-b947-4605-b02f-c0cae5670de1",
+ "job": "c1f10610-9597-478e-aa30-0064175e66eb",
  "params": {
-  "character_id": "88c2af13-7044-4305-9bfe-6da578792019",
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
   "directions": [
    "south-east"
   ],
-  "seed": 2,
-  "action_description": "flinching sharply from a blow, the torso jerking backwards and to one side while the face stays blank and calm, then settling back upright",
+  "seed": 1,
+  "action_description": "the head and shoulders jerking backwards and to one side, one foot stepping back, both arms lifting a little, the face blank and calm, then settling back upright",
   "mode": "pixminimax",
   "frame_count": 8,
   "keep_first_frame": false
@@ -16,5 +16,5 @@
   "type": "generations",
   "generations": 1.0
  },
- "animation_group_id": "466e1cb6-06e3-419f-a45e-5177c093eaba"
+ "animation_group_id": "eb0e4733-d569-43da-8c91-aec87a09f983"
 }

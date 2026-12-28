@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "8c3a2ad0-5c6f-40c1-b23c-b38d8999a2af",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "standing on guard with both arms reaching forward at the height of the belly with the elbows bent, both closed fists pressed together well out in front of the body, to the right of the chest and clear of it, the knees slightly bent, breathing slightly, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "e605823a-8f45-4fc2-9af8-9110b02b6373"
+}

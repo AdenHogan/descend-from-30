@@ -149,16 +149,165 @@
     ]
    ]
   },
-  "swing_bat": {
-   "file": "arm_swing_bat.png",
-   "what": "the heavy blow: both hands back over the shoulder, then down through",
-   "source": "swing_heavy",
+  "hold2_idle": {
+   "file": "arm_hold2_idle.png",
+   "what": "a bat in both hands, standing ready",
+   "source": "hold2_idle",
    "source_frames": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    7,
+    6,
+    5
+   ],
+   "frames": 8,
+   "fps": 6.0,
+   "loop": true,
+   "drive": "own",
+   "grips": [
+    [
+     79.9,
+     58.1,
+     22
+    ],
+    [
+     79.9,
+     58.1,
+     22
+    ],
+    [
+     78.1,
+     58.1,
+     22
+    ],
+    [
+     78.1,
+     58.1,
+     22
+    ],
+    [
+     79.9,
+     58.1,
+     22
+    ],
+    [
+     78.1,
+     58.1,
+     22
+    ],
+    [
+     78.1,
+     58.1,
+     22
+    ],
+    [
+     79.9,
+     58.1,
+     22
+    ]
+   ]
+  },
+  "hold2_walk": {
+   "file": "arm_hold2_walk.png",
+   "what": "walking with a bat in both hands",
+   "source": "hold2_walk",
+   "source_frames": [
+    2,
     3,
     4,
     5,
     6,
     7
+   ],
+   "frames": 6,
+   "fps": 9.0,
+   "loop": true,
+   "drive": "own",
+   "design_speed": 78.8,
+   "grips": [
+    [
+     85.1,
+     56.4,
+     22
+    ],
+    [
+     85.1,
+     56.4,
+     22
+    ],
+    [
+     85.1,
+     54.6,
+     22
+    ],
+    [
+     85.1,
+     56.4,
+     22
+    ],
+    [
+     85.1,
+     56.4,
+     22
+    ],
+    [
+     85.1,
+     54.6,
+     22
+    ]
+   ]
+  },
+  "hold2_run": {
+   "file": "arm_hold2_run.png",
+   "what": "running with a bat in both hands",
+   "source": "hold2_run",
+   "source_frames": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "frames": 4,
+   "fps": 13.0,
+   "loop": true,
+   "drive": "own",
+   "design_speed": 133.7,
+   "grips": [
+    [
+     81.6,
+     63.4,
+     22
+    ],
+    [
+     86.9,
+     63.1,
+     22
+    ],
+    [
+     86.9,
+     67.1,
+     22
+    ],
+    [
+     86.9,
+     65.1,
+     22
+    ]
+   ]
+  },
+  "swing_bat": {
+   "file": "arm_swing_bat.png",
+   "what": "the heavy blow: both hands up beside the ear, then down through, both on it to the end",
+   "source": "swing_heavy_n2",
+   "source_frames": [
+    5,
+    6,
+    7,
+    8,
+    8
    ],
    "frames": 5,
    "fps": 10.0,
@@ -166,29 +315,29 @@
    "drive": "own",
    "grips": [
     [
-     27.4,
+     34.4,
+     35.4,
+     17
+    ],
+    [
+     34.4,
      40.6,
      16
     ],
     [
-     95.6,
-     80.9,
+     88.6,
+     61.6,
+     23
+    ],
+    [
+     88.6,
+     61.6,
      1
     ],
     [
      88.6,
-     75.6,
-     3
-    ],
-    [
-     81.6,
-     72.1,
-     4
-    ],
-    [
-     71.1,
-     66.9,
-     3
+     61.6,
+     2
     ]
    ]
   },
@@ -238,12 +387,12 @@
   "swing_knife": {
    "file": "arm_swing_knife.png",
    "what": "the stab: straight out and back",
-   "source": "swing_stab",
+   "source": "swing_stab_n",
    "source_frames": [
+    2,
     3,
     4,
-    5,
-    6
+    5
    ],
    "frames": 4,
    "fps": 10.0,
@@ -251,23 +400,23 @@
    "drive": "own",
    "grips": [
     [
-     92.1,
-     52.9,
+     85.1,
+     58.1,
      23
     ],
     [
-     92.1,
-     52.9,
+     79.9,
+     58.1,
      0
     ],
     [
-     92.1,
-     52.9,
+     76.4,
+     58.1,
      0
     ],
     [
-     83.4,
-     52.9,
+     74.6,
+     58.1,
      23
     ]
    ]
@@ -473,60 +622,48 @@
   "torch_idle": {
    "file": "arm_torch_idle.png",
    "what": "the torch held out, standing",
-   "source": "torch_idle",
+   "source": "torch_idle_n",
    "source_frames": [
-    3,
-    4,
+    5,
     6,
     7,
     8,
     7,
-    6,
-    4
+    6
    ],
-   "frames": 8,
+   "frames": 6,
    "fps": 6.0,
    "loop": true,
    "drive": "own",
    "grips": [
     [
      78.1,
-     54.6,
+     58.1,
      0
     ],
     [
      78.1,
-     54.6,
+     56.4,
      0
     ],
     [
      78.1,
-     54.6,
-     0
-    ],
-    [
-     79.9,
-     54.6,
-     0
-    ],
-    [
-     79.9,
-     54.6,
-     0
-    ],
-    [
-     79.9,
-     54.6,
+     56.4,
      0
     ],
     [
      78.1,
-     54.6,
+     56.4,
      0
     ],
     [
      78.1,
-     54.6,
+     56.4,
+     0
+    ],
+    [
+     78.1,
+     56.4,
      0
     ]
    ]
@@ -534,7 +671,7 @@
   "torch_walk": {
    "file": "arm_torch_walk.png",
    "what": "walking behind the torch",
-   "source": "torch_walk",
+   "source": "torch_walk_n",
    "source_frames": [
     4,
     5,
@@ -548,23 +685,23 @@
    "design_speed": 53.5,
    "grips": [
     [
-     85.1,
-     52.9,
-     0
-    ],
-    [
-     85.1,
-     52.9,
-     0
-    ],
-    [
-     85.1,
+     79.9,
      54.6,
      0
     ],
     [
-     85.1,
+     79.9,
      54.6,
+     0
+    ],
+    [
+     79.9,
+     59.9,
+     0
+    ],
+    [
+     79.9,
+     59.9,
      0
     ]
    ]
@@ -572,37 +709,37 @@
   "torch_run": {
    "file": "arm_torch_run.png",
    "what": "running behind the torch",
-   "source": "torch_run_b",
+   "source": "torch_run_n",
    "source_frames": [
-    4,
     5,
     6,
-    7
+    7,
+    8
    ],
    "frames": 4,
    "fps": 13.0,
    "loop": true,
    "drive": "own",
-   "design_speed": 110.9,
+   "design_speed": 82.5,
    "grips": [
     [
-     92.1,
-     54.6,
+     74.6,
+     63.4,
      0
     ],
     [
-     92.1,
-     52.9,
+     79.9,
+     57.6,
      0
     ],
     [
-     92.1,
-     56.1,
+     79.9,
+     54.9,
      0
     ],
     [
-     92.1,
-     52.9,
+     78.1,
+     58.1,
      0
     ]
    ]

@@ -17,7 +17,7 @@ import joe_gait as G  # noqa: E402
 from PIL import Image, ImageChops, ImageDraw, ImageStat  # noqa: E402
 
 SKIN = {'joe': ('f0d8be', 'd4b094', 'b08c72'), 'vivianne': ('f3c9a6', 'dca07c'), 'amina': ('aa6a3e', '86502e', '623522'), 'alex': ('8c5a44', '6c4232', 'a87a5c')}
-AHEAD, BEHIND = 'ahead', 'behind'                                            # the hand furthest to the right / to the left (they are drawn facing right)
+AHEAD, BEHIND, BOTH = 'ahead', 'behind', 'both'                                            # the hand furthest to the right / to the left (they are drawn facing right)
 
 # clip: the take, its frames (LOOP = the stretch that closes best on itself), pace, and for each frame [which hand, degrees]: 0 = ahead, -90 = straight up, 90 = down. One entry = the same for every frame. No `grip` = empty hands.
 LOOP = 'loop'
@@ -25,16 +25,19 @@ ARMS = {
     'hold_idle': {'src': 'hold_idle', 'frames': [4, 5, 6, 7, 8, 7, 6, 5], 'fps': 6.0, 'loop': True, 'grip': [(AHEAD, -62)], 'what': 'a weapon in the fist, standing ready'},
     'hold_walk': {'src': 'hold_walk', 'frames': LOOP, 'fps': 9.0, 'loop': True, 'gait': True, 'grip': [(AHEAD, -62)], 'what': 'walking with a weapon up'},
     'hold_run': {'src': 'hold_run', 'frames': LOOP, 'fps': 13.0, 'loop': True, 'gait': True, 'grip': [(AHEAD, -50)], 'what': 'running with a weapon'},
-    'swing_bat': {'src': 'swing_heavy', 'frames': [3, 4, 5, 6, 7], 'grip': [(BEHIND, -115), (AHEAD, 15), (AHEAD, 40), (AHEAD, 55), (AHEAD, 45)], 'what': 'the heavy blow: both hands back over the shoulder, then down through'},
+    'hold2_idle': {'src': 'hold2_idle', 'frames': [4, 5, 6, 7, 8, 7, 6, 5], 'fps': 6.0, 'loop': True, 'grip': [(BOTH, -30)], 'what': 'a bat in both hands, standing ready'},      # (owner, round 70b: the heavy ones are held in two: neighbours.py TWO_HANDED)
+    'hold2_walk': {'src': 'hold2_walk', 'frames': LOOP, 'fps': 9.0, 'loop': True, 'gait': True, 'grip': [(BOTH, -30)], 'what': 'walking with a bat in both hands'},
+    'hold2_run': {'src': 'hold2_run', 'frames': LOOP, 'fps': 13.0, 'loop': True, 'gait': True, 'grip': [(BOTH, -30)], 'what': 'running with a bat in both hands'},
+    'swing_bat': {'src': 'swing_heavy_n', 'frames': [5, 6, 7, 8, 8], 'grip': [(BEHIND, -110), (BEHIND, -120), (BOTH, -15), (BOTH, 15), (BOTH, 30)], 'what': 'the heavy blow: both hands up beside the ear, then down through, both on it to the end'},
     'swing_sword': {'src': 'swing_slash', 'frames': [3, 4, 5, 6, 7], 'grip': [(BEHIND, -110), (AHEAD, -8), (AHEAD, 8), (AHEAD, 20), (AHEAD, 35)], 'what': 'the cut: one arm up and back, then across'},
     'swing_knife': {'src': 'swing_stab', 'frames': [3, 4, 5, 6], 'grip': [(AHEAD, -20), (AHEAD, 0), (AHEAD, 0), (AHEAD, -10)], 'what': 'the stab: straight out and back'},
     'gun_idle': {'src': 'gun_idle', 'frames': [3, 4, 5, 6, 7, 8, 7, 6, 5, 4], 'fps': 6.0, 'loop': True, 'grip': [(AHEAD, 0)], 'what': 'the gun held out, standing'},
     'gun_walk': {'src': 'gun_walk', 'frames': LOOP, 'fps': 9.0, 'loop': True, 'gait': True, 'grip': [(AHEAD, 0)], 'what': 'walking behind the gun'},
     'gun_run': {'src': 'gun_run', 'frames': LOOP, 'fps': 13.0, 'loop': True, 'gait': True, 'grip': [(AHEAD, -45)], 'what': 'running, the gun held to the chest'},
     'gun_shoot': {'src': 'gun_shoot', 'frames': [2, 3, 4, 5, 6, 7], 'grip': [(AHEAD, 0), (AHEAD, -18), (AHEAD, -40), (AHEAD, -18), (AHEAD, 0), (AHEAD, 0)], 'what': 'the shot: the hands jump and settle'},
-    'torch_idle': {'src': 'torch_idle', 'frames': [3, 4, 5, 6, 7, 8, 7, 6, 5, 4], 'fps': 6.0, 'loop': True, 'grip': [(AHEAD, 0)], 'what': 'the torch held out, standing'},
-    'torch_walk': {'src': 'torch_walk', 'frames': LOOP, 'fps': 9.0, 'loop': True, 'gait': True, 'grip': [(AHEAD, 0)], 'what': 'walking behind the torch'},
-    'torch_run': {'src': 'torch_run', 'frames': LOOP, 'fps': 13.0, 'loop': True, 'gait': True, 'grip': [(AHEAD, 0)], 'what': 'running behind the torch'},
+    'torch_idle': {'src': 'torch_idle_n', 'frames': [3, 4, 5, 6, 7, 8, 7, 6, 5, 4], 'fps': 6.0, 'loop': True, 'grip': [(AHEAD, 0)], 'what': 'the torch held out, standing'},
+    'torch_walk': {'src': 'torch_walk_n', 'frames': LOOP, 'fps': 9.0, 'loop': True, 'gait': True, 'grip': [(AHEAD, 0)], 'what': 'walking behind the torch'},
+    'torch_run': {'src': 'torch_run_n', 'frames': LOOP, 'fps': 13.0, 'loop': True, 'gait': True, 'grip': [(AHEAD, 0)], 'what': 'running behind the torch'},
     'throw': {'src': 'throw', 'frames': [3, 4, 5, 6, 7], 'what': 'the overhand throw'},
     'shove': {'src': 'shove', 'frames': [2, 3, 4, 5, 6, 7], 'what': 'both hands flat, shoving'},
     'air_spin': {'src': 'lash', 'frames': [1, 2, 3, 4, 5, 6, 7, 8], 'fps': 9.0, 'drive': 'main', 'what': 'the turn on the spot (changing between searching and fighting)'},
@@ -46,8 +49,10 @@ ARMS = {
     'hide_flat': {'src': 'hide_flat', 'frames': [3, 4, 5, 6, 7, 8, 7, 6, 5, 4], 'fps': 4.0, 'loop': True, 'what': 'hidden, flat to the wall'},
 }
 FIX = {}                                                                     # (who, take, frame): (x, y) on the service's canvas
-OTHER = {'vivianne': {'hold_idle': 'hold_idle_b', 'swing_slash': 'swing_slash_b', 'hide_flat': 'hide_flat_b'}, 'alex': {'torch_run': 'torch_run_b', 'listen': 'listen_b'}}      # {who: {take: the second take that is used}}
-INSTEAD = {'joe': {'gun_shoot': [2, 3, 4, 5, 6, 6], 'throw': [4, 5, 6, 7], 'air_spin': [1, 3, 4, 5, 6, 7, 8]}, 'alex': {'torch_idle': [3, 4, 6, 7, 8, 7, 6, 4], 'throw': [4, 5, 6, 7], 'swing_sword': [4, 5, 6, 7, 8], 'gun_shoot': [4, 5, 6, 5, 7, 8]}, 'amina': {'gun_shoot': [2, 4, 5, 4, 3, 2], 'hold_run': [5, 6, 7, 8]}}      # {who: {clip: other frames of their take}}: a hand let drop, a longer wind-up, a streak painted across one frame
+OTHER = {'joe': {'torch_run_n': 'torch_run_n2', 'swing_stab': 'swing_stab_n'},      # {who: {take: the second take that is used}}
+         'vivianne': {'hold_idle': 'hold_idle_b', 'swing_slash': 'swing_slash_b', 'hide_flat': 'hide_flat_b', 'swing_heavy_n': 'swing_heavy_n2'},
+         'amina': {'swing_heavy_n': 'swing_heavy_n2'}, 'alex': {'listen': 'listen_b', 'swing_heavy_n': 'swing_heavy_n2', 'swing_stab': 'swing_stab_n'}}
+INSTEAD = {'joe': {'gun_shoot': [2, 3, 4, 5, 6, 6], 'throw': [4, 5, 6, 7], 'air_spin': [1, 3, 4, 5, 6, 7, 8]}, 'vivianne': {'torch_run': [2, 3, 4, 5], 'swing_bat': [4, 5, 6, 7, 8]}, 'alex': {'torch_run': [5, 6, 7, 8], 'torch_idle': [5, 6, 7, 8, 7, 6], 'swing_knife': [2, 3, 4, 5], 'throw': [4, 5, 6, 7], 'swing_sword': [4, 5, 6, 7, 8], 'gun_shoot': [4, 5, 6, 5, 7, 8]}, 'amina': {'swing_bat': [4, 5, 6, 7, 8], 'swing_sword': [3, 5, 6, 7, 8], 'swing_knife': [4, 5, 4, 5], 'torch_run': [5, 6, 7, 8], 'hold_run': [5, 6, 7, 8], 'gun_shoot': [2, 3, 4, 5, 6, 6], 'throw': [4, 5, 6, 7]}}      # {who: {clip: other frames of their take}}: a hand let drop, a longer wind-up, a streak painted across one frame
 TURNS = 24                                                                   # held.png's angles (tools/art/neighbours.py ANGLES)
 
 
@@ -97,6 +102,10 @@ def fist(who, take, i, f, which):
     if (who, take, i) in FIX: return FIX[(who, take, i)]
     hs = hands(who, f)
     if not hs: return None
+    if which == BOTH:                                                        # one fist behind the other on the same handle: the front one, wherever the two run together
+        h = [q for p in hs for q in p]; end = max(q[0] for q in h); h = [q for q in h if q[0] >= end - 3]
+        mx, my = sum(q[0] for q in h) / len(h), sum(q[1] for q in h) / len(h)
+        return min(h, key=lambda q: (abs(q[0] - mx) + abs(q[1] - my), q))
     h = max(hs, key=lambda p: max(q[0] for q in p)) if which == AHEAD else min(hs, key=lambda p: min(q[0] for q in p))
     mx, my = sum(q[0] for q in h) / len(h), sum(q[1] for q in h) / len(h)
     return min(h, key=lambda q: (abs(q[0] - mx) + abs(q[1] - my), q))
@@ -128,7 +137,7 @@ def clip(who, name):
 def main(who, out, *names):
     import neighbours as N
     Z, W, H = 3, 88, 66; names = names or list(ARMS)
-    held = {'swing_bat': '014', 'swing_sword': '003', 'swing_knife': '001', 'hold_idle': '014', 'hold_walk': '003', 'hold_run': '013'}
+    held = {'swing_bat': '014', 'hold2_idle': '014', 'hold2_walk': '013', 'hold2_run': '017', 'swing_sword': '003', 'swing_knife': '001', 'hold_idle': '014', 'hold_walk': '003', 'hold_run': '013'}
     pic = Image.new('RGB', (W * Z * 8, (H * Z + 14) * len(names)), (96, 96, 104)); pen = ImageDraw.Draw(pic)
     for r, n in enumerate(names):
         c = clip(who, n); top = r * (H * Z + 14)

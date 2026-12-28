@@ -64,7 +64,7 @@ CAST = {
         'legs': ('74beb4', '4f9d95', '387874', '275652'),
         'shoe': ('faf7f0', 'e2ded6', 'b8b3ac', '8c8882'), 'sole': 'a09b94', 'shaft': 0,
         'watch': ('f2f5f6', 'd8e0e4', 'a4b0b8', 'c4423c'),
-        'build': {'legs': -2, 'torso': -1, 'wide': -1}},
+        'build': {'legs': 1, 'torso': -4, 'wide': -1}},                      # (her legs are a third of her, as his are: they were 27 %, and moving they came out a quarter; owner, round 70b)
     'alex': {
         'skin': ('a87a5c', '8c5a44', '6c4232', '4c2c22'), 'cheek': '7c4c3a',
         'hair': ('a87a5c', '8c5a44', '6c4232', '4c2c22'),
@@ -986,6 +986,31 @@ def strips(names=None):
     return out, _SHOTS
 
 
+# The far sleeve was the darkest step of its cloth, and held out it read as another garment (owner, round 70b, of Alex). The stills that were sent keep the old step; whatever reaches the game is repainted, here and in cast_assemble.py.
+REPAINT = {'alex': {'48392e': '5b4939'}, 'amina': {'282f48': '323b59'}}
+
+
+def repaint(im, who):
+    a = np.array(im.convert('RGBA'))
+    for old, new in REPAINT.get(who, {}).items():
+        o, n = ([int(h[i:i + 2], 16) for i in (0, 2, 4)] for h in (old, new)); a[(a[:, :, :3] == o).all(axis=2) & (a[:, :, 3] > 0), :3] = n
+    return Image.fromarray(a)
+
+
+# Amina's shorter body squashed her far hand to one row of pixels at the hip (round 70b). The still that was sent keeps it (no answer copied it); standing in the game she has a whole hand, his size: column, row, wide, high in the cell.
+FAR_HAND = {('amina', 'idle'): (67, 4, (3, 5), (134, 80, 46))}               # the squashed row's first column and width, the hand's size, its tone; its row is found (she breathes)
+
+
+def far_hand(im, who, name):
+    if (who, name) in FAR_HAND:
+        x, n, (w, h), tone = FAR_HAND[(who, name)]
+        for c in range(0, im.width, CP.CELL):
+            rows = [y for y in range(60, 80) if all(im.getpixel((c + i, y)) == tone + (255,) for i in range(x, x + n))]
+            assert rows, 'frame %d: the squashed hand is not where FAR_HAND says: look at her and move it' % (c // CP.CELL)
+            im.paste((0, 0, 0, 0), (c + x, rows[0], c + x + n, rows[-1] + 1)); im.paste(tone + (255,), (c + x, rows[0], c + x + w, rows[0] + h))
+    return im
+
+
 def files(pics, S):
     """{path under assets/players: strip as the game cuts it}: his file names, his cells, each picture where his own frame stands."""
     out = {}
@@ -994,7 +1019,7 @@ def files(pics, S):
             im = Image.new('RGBA', (CP.CELL * len(ps), CP.CELL), (0, 0, 0, 0))
             for i, (pic, shot) in enumerate(zip(ps, S[name])):
                 im.paste(CP.back(pic, shot), (i * CP.CELL, 0))
-            out['%s/%s' % (FOLDER[who], CP.file_of(name))] = im
+            out['%s/%s' % (FOLDER[who], CP.file_of(name))] = far_hand(repaint(im, who), who, name)
     return out
 
 

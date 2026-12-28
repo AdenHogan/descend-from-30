@@ -203,6 +203,9 @@ The owner bought Tier 1, said yes to Vivianne, then to Amina, Alex and Joe's mis
 - **Words that worked:** say what the ARM does ("bent at the elbow until the closed fist is held up beside the shoulder"), not where the fist is. "slashing" and "flinching from a blow" paint a white swipe. "hunched" does nothing; "bending forward at the waist with both forearms folded tight across the stomach" does. The walk is the template on their own skeleton (`STRIDE`), 3 generations each.
 - **Made, not in the game:** `climb_down` (hand under hand; the balcony rope keeps its old look; Alex's has yellow hands and needs a retake first).
 - **Not quite right:** Vivianne and Amina stand flat to a wall with their arms at their sides, where Joe and Alex spread their hands. Only Joe has a pained face on the hard landing.
+- **Round 70b (the owner's look review): 1,721 of 2,000 left.** Every take of Amina's made again on longer legs (`cast.py` `legs: 1`: 15 of her 44 rows; Joe's are 12 of 46; the pictures sent for a take ARE the proportions of its answer, so a figure is made right before anything is ordered). The bats and the golf club in two hands
+  (`hold2_*`, `swing_heavy_n` / `_n2`; `BOTH` in `cast_grips.py` = the front fist of the pair). The fall over the banister as a loose tumble (`TUMBLE`), carried on from the height the climb left the body (`anim_assemble.CARRIES_ON`). Alex's far sleeve a lighter brown (`cast.REPAINT`).
+  Words that worked: "both closed fists pressed together the whole time, never apart"; "that arm completely still in every frame, only the other arm swinging"; "first ... then ..." for a blow. "over his head" puts one hand each side of the head.
 - Three jobs run at once on Tier 1, 16 to 45 s each. `SPENT` counts the others running beside it: read the balance.
 
 ## The order for all four (round 61; all of it made since, above)
