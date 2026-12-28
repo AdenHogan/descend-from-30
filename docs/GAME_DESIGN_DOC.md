@@ -156,7 +156,7 @@ carries a personal quest** (banner + journal). The cast/portraits/names are sing
   button bottom-right, notes + scrap top-right.
 - **Journal** (click the portrait / J): a worn journal of loose papers in each character's own handwriting — Story
   (profile, traits, the cross-run chronicle), Quests, Map (a scrollable plan of all 30 floors + lobby that fills in as you see things: each floor's doors and their state, stairs, lift, maintenance door, flames and soot, the dead and people seen, bodies; `BuildingMap`), Codex.
-- Dev F1 menu (god mode, warp, spawn item, set run / hazard / health…).
+- Dev F1 menu (god mode, warp, spawn item, set run / hazard / health, put any quest in any flat…).
 
 ## 5. Economy and progression (BUILT — `STORE_DESIGN.md`, `SCRAP_UPGRADES.md`, `PROGRESSION.md`, `PERKS.md`)
 

@@ -5,7 +5,7 @@ Rewritten 2026-12-24 (round 60). The old list was about July's build and still c
 The tests know whether a thing works. They do not know whether it is any good. **None of rounds 54 to 61 has been played by a person yet**, so this is about feel, looks and sound. A word against a number is enough ("3: too slow", "11: fine"); skip
 whatever you like. An hour covers it, in the order below.
 
-**Handy:** F1 opens the dev tools (god mode, warp to a floor, set the run, put fire or a barricade on a floor, spawn an item). F6 on `tools/sound_reel.tscn` plays every new sound with its name; SPACE is the next one, R is again.
+**Handy:** F1 opens the dev tools (god mode, warp to a floor, put any quest in any flat, set the run, put fire or a barricade on a floor, spawn an item). F6 on `tools/sound_reel.tscn` plays every new sound with its name; SPACE is the next one, R is again.
 
 - [ ] **The tutorial again, with somebody new** (round 67): do they always know what to do next without asking? Is anything still up too long, or not long enough? Try it once on a pad.
 - [ ] **The maintenance worker** (round 68): on a floor from 17 to 26, by the lift. Is three floors either way enough room to find his fuses? Is the ride worth it?

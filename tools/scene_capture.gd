@@ -590,6 +590,14 @@ func _do(step: String) -> void:
 					n.receive_damage(int(p[2]) if p.size() > 2 else 99, p[3] if p.size() > 3 else "bludgeon")
 					break
 			await _frames(1)
+		"press":
+			# press:<words> — press the F1 menu's button whose label has these words in it (no commas or colons)
+			var hit: Array = get_tree().get_first_node_in_group("dev_menu").find_children("*", "Button", true, false).filter(func(b): return p[1] in b.text and not b.disabled)
+			if hit.is_empty():
+				print("unknown step: no button \"%s\" to press" % p[1])
+			else:
+				hit[0].pressed.emit()
+			await _frames(2)
 		"call":
 			var n = get_tree().get_first_node_in_group(p[1])
 			if n != null and n.has_method(p[2]):

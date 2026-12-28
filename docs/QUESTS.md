@@ -142,12 +142,15 @@ A fifth `kind`, **`baby`**: a walk-in flat with a pram in it and nobody there. C
 - Each of the parent's faces is one of the ordinary neighbours', dealt by the building. Every line is a placeholder. `quest_banner.gd` makes way when somebody asks a question.
 - Of 150 buildings, 8 share a floor with another quest and 1 has the flat behind a broken door. Tests: `baby_quest_test`; the stairs with the baby carried: `BABY=1 tools/stair_border_check.sh`.
 
+## Testing a quest by hand: F1 → Quests (`scripts/quest_dev.gd`)
+Pick the quest, the moment (the start, half-way, or a later run after a given ending), then a floor (Up / Down) and a flat; you are taken to its door. "Go to it as it is" visits the place the building chose. The quest begins again from nothing each time it is put somewhere.
+A place that cannot hold it is greyed out with the reason (on fire, the shopkeeper's floor, a gun cabinet, another quest's flat, only two rooms or above floor 24 for a breach). It may go outside its own band of floors. What a giver asks for comes from F1 → Spawn Item. **A new quest needs its row in `QuestDev.MOMENTS`** (`dev_menu_test`).
+
 ## Not built yet
 
 - **002 / 005 / 007 / 008 / 009 / 011** per `QUEST_LIST.md`; the general
   quest log beyond the journal page, quest-room reservation and achievements are still open (GDD §11).
 - Choosing a quest option with a **gamepad or keyboard**: the options are buttons in the bubble (mouse / touch) and nothing focuses them.
-- A dev hook in the F1 menu to jump a quest's stage (tests set it directly).
 
 Numbers (bullet supply vs Johnny's ask, his survival odds — the survival half is moot since round 41): `docs/NPC_BALANCE.md`. Locked by `tests/quest_test.gd` (site rules + 160-seed coverage, Johnny's trades incl. a full pack refusing the completing instalment whole, the gun never re-issued to a later character and lootable from the dead one's body, upgrades folding into the stat sheet,
 Ethel's three outcomes across all three runs, kills remembered, the giver dying, save/load round-trip, the journal).
