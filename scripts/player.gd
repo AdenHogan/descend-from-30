@@ -12,7 +12,8 @@ const PUSH_STRIKE_SLACK := 6.0       # anything within its OWN strike reach (+ t
 const PUSH_STRIKER_FIRST := 45.0     # px: of those in front, the one whose blow is on its way is shoved before one that only stands nearer (three crowd ranks: enemy_crowd.GAP)
 const PUSH_SPENT_PENALTY := 500.0    # an enemy already reeling from a shove is picked last — another shove on it is wasted
 const PUSH_MAKE_WAY_RANGE := 90.0    # a shove also lets the player slip past the rest of the line this close on that side
-const MODE_SWITCH_TIME = 0.2
+const MODE_SWITCH_TIME = 0.3      # the weapon comes off the back or the hip in this (0.2 until round 71: too short to see)
+const TORCH_REACH_TIME := 0.3     # the torch out of a pocket and back; it does not stop the player: any move or blow cuts it short
 
 const DEV_MODE = true
 # F1 item spawning is now a typed prompt (dev_item_prompt.gd) — pick any item by
@@ -395,10 +396,12 @@ func _physics_process(delta: float) -> void:
 
 	if is_switching_mode:
 		mode_switch_timer -= delta
+		_reach_tick(delta)
 		velocity.x = 0
 		_move_locked()
 		if mode_switch_timer <= 0:
 			is_switching_mode = false
+			_reach_clip = ""
 			WorldState.is_scavenge_mode = !WorldState.is_scavenge_mode
 			animated_sprite.play("idle")
 			HUD.update_mode_indicator()
@@ -591,7 +594,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		var equipped_weapon = _get_equipped_weapon_type()
 		if torch_on:
-			equipped_weapon = "torch"        # a lit torch is held out in its own pose (it used the gun's until round 50a)
+			equipped_weapon = "torch"
+		elif WorldState.is_scavenge_mode:
+			equipped_weapon = ""             # put away: they stand and walk with their hands free
+		# a lit torch is held out in its own pose (it used the gun's until round 50a)
 		if direction == 0:
 			match equipped_weapon:
 				"sword", "knife", "bat": PlayerRig.play_as(animated_sprite, _held_pose() + "_idle", PlayerRig.hold_anim(animated_sprite, equipped_weapon, "idle"))
@@ -613,7 +619,10 @@ func _physics_process(delta: float) -> void:
 
 	if pose == "" and hide_spot != null:
 		pose = PlayerRig.hide_pose(hide_spot)       # (a character with no such drawing keeps the crouch or the stand)
-	_set_pose(pose)
+	if _reach_clip != "" and (pose != "" or direction != 0 or is_attacking or is_pushing or is_rolling or is_hit):
+		_reach_clip = ""                            # (a torch half out of the pocket: whatever they do next comes first)
+	if not _reach_tick(delta):
+		_set_pose(pose)
 	if is_rolling:
 		velocity.x = _roll_dir * ROLL_DISTANCE / ROLL_TIME      # a committed roll: no steering, no stopping
 	elif is_pushing:
@@ -681,20 +690,28 @@ func _carry_tick() -> void:
 		_overlay = get_node_or_null("HandDrawnOverlay")
 		if _overlay == null:
 			return
-	if torch_on:
-		_overlay.carry("torch")
-		return
 	var kind := _get_equipped_weapon_type()
-	if kind == "":
-		if not is_attacking:
-			_overlay.carry("")
-		return
-	_overlay.carry(_held_id(kind))
+	var selected := _held_id(kind) if kind != "" else ""
+	_wear_tick(selected)
+	if is_cutscene or is_dead or is_dying or escaping or hide_spot != null:
+		_reach_clip = ""                        # (something else has the body)
+	if _reach_clip != "":
+		_overlay.carry(_reach_item)
+	elif torch_on:
+		_overlay.carry("torch")
+	elif is_attacking:
+		if selected != "":
+			_overlay.carry(selected)             # (a blow that spends the weapon keeps it in the fist until the blow is over)
+	else:
+		_overlay.carry("" if WorldState.is_scavenge_mode else selected)      # searching, both hands are free: it is on the back or the hip
 
 
 ## Which drawing stands for the weapon in the selected slot: its own, else its type's.
 func _held_id(kind: String) -> String:
-	var id: String = str(WorldState.get_item_id_at(HUD.selected_slot))
+	return _drawn_id(str(WorldState.get_item_id_at(HUD.selected_slot)), kind)
+
+
+func _drawn_id(id: String, kind: String) -> String:
 	return id if NeighbourRig.meta()["held"]["items"].has(id) else String(HELD_BY_TYPE.get(kind, ""))
 
 
@@ -1529,8 +1546,69 @@ func request_mode_toggle() -> bool:
 	_clear_move_target()
 	is_switching_mode = true
 	mode_switch_timer = MODE_SWITCH_TIME
-	animated_sprite.play("air_spin")
+	var kind := _get_equipped_weapon_type()
+	var has_thing: bool = kind != "" or WorldState.get_item_id_at(HUD.selected_slot) != ""
+	if torch_on or (has_thing and _reach(_held_id(kind) if kind != "" else "", not WorldState.is_scavenge_mode, MODE_SWITCH_TIME)):
+		animated_sprite.play("idle")                 # the hand goes to the back, the hip or a pocket (a lit torch just stays where it is)
+	else:
+		animated_sprite.play("air_spin")             # nothing to take out: the old turn on the spot
 	return true
+
+
+# --- TAKING IT OUT AND PUTTING IT AWAY (round 71; the owner: "if long melee can be holstered on the back, guns and knives on the hip, then switch to combat pulls the weapon from the stored
+# position"; anything else comes out of a pocket). The drawn reaches (over the shoulder, the gun with the near hand, a blade across the body, a pocket) are scrubbed, forwards to take it out and backwards to put it away. What is worn where: `_carry_tick`.
+var _reach_clip := ""
+var _reach_item := ""
+var _reach_away := false
+var _reach_t := 0.0
+var _reach_secs := 0.0
+
+
+## Start a reach for `what` (an item id of held.png, "torch", or "" for a thing nobody has drawn: an empty hand in a pocket). False when this character has no such drawing.
+func _reach(what: String, away: bool, secs: float) -> bool:
+	var held: Dictionary = NeighbourRig.meta()["held"]
+	var clip := "draw_back" if held["back"].has(what) else ("draw_gun" if what == "004" else ("draw_blade" if held["hip"].has(what) else "draw_hip"))
+	if _overlay_seconds(clip) <= 0.0:
+		return false
+	_reach_clip = clip
+	_reach_item = what
+	_reach_away = away
+	_reach_t = 0.0
+	_reach_secs = secs
+	return true
+
+
+## One frame of it; false when there is none (or it has just ended).
+func _reach_tick(delta: float) -> bool:
+	if _reach_clip == "":
+		return false
+	_reach_t += delta
+	var u: float = clampf(_reach_t / _reach_secs, 0.0, 1.0)
+	if u >= 1.0 and not is_switching_mode:
+		_reach_clip = ""
+		return false
+	_set_pose(_reach_clip, 0.2, 1.0 - u if _reach_away else u)
+	return true
+
+
+## What is worn while it is not in the hand: the selected weapon in its own place, and in the other place the first one in the pack that belongs there.
+func _wear_tick(selected: String) -> void:
+	var meta: Dictionary = NeighbourRig.meta()["held"]
+	var on := {"back": "", "hip": ""}
+	for place in on:
+		if selected != "" and meta[place].has(selected):
+			on[place] = selected
+			continue
+		for inst in WorldState.inventory:
+			var data: Dictionary = inst.get_data()
+			if not data.get("is_weapon", false):
+				continue
+			var id: String = _drawn_id(str(inst.item_id), _get_weapon_type(data))
+			if meta[place].has(id):
+				on[place] = id
+				break
+	if on != _overlay.worn:
+		_overlay.wear(on["back"], on["hip"])
 
 
 func approach_door(door_global: Vector2, on_arrive: Callable = Callable()) -> void:
@@ -2916,6 +2994,7 @@ func toggle_torch() -> bool:
 		return false
 	if torch_on:
 		_torch_off()
+		_reach("torch", true, TORCH_REACH_TIME)
 		HUD.show_feedback("Torch off.")
 		_torch_click()
 		return false
@@ -2927,6 +3006,7 @@ func toggle_torch() -> bool:
 			return false
 		HUD.show_feedback(String(res["msg"]))
 	torch_on = true
+	_reach("torch", false, TORCH_REACH_TIME)
 	_torch_inst = inst
 	_torch_hud_t = 0.0
 	if _torch_light == null or not is_instance_valid(_torch_light):

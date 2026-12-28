@@ -9,6 +9,7 @@ their own walks and run, whose numbers go in their own walk.json (a walk of six 
     python3 tools/pixellab/cast_assemble.py --check    fails when what is on disk is not what the answers build, or a strip is not fit (in the gate)
     python3 tools/pixellab/cast_assemble.py --sheet out.png [who]"""
 import json
+import math
 import os
 import sys
 
@@ -20,7 +21,8 @@ import cast_grips as H  # noqa: E402
 import cast_order as O  # noqa: E402
 import joe_gait as G  # noqa: E402
 import walk_test as W  # noqa: E402
-from PIL import Image  # noqa: E402
+import numpy as np  # noqa: E402
+from PIL import Image, ImageDraw  # noqa: E402
 
 PLAYERS = os.path.join(O.REPO, 'assets', 'players')
 CELL, SCALE, HIP_COL = AA.CELL, AA.SCALE, AA.HIP_COL
@@ -146,10 +148,152 @@ def build(who):
     return files, bad
 
 
+# ---- where a weapon that is put away is worn (round 71) ------------------------------------------------------------------------------------------------
+# Every strip in which they are upright, frame by frame: [the handle's x, y and turn (of assets/neighbours/stowed.png) on the back, the same on the hip], in px of the cell. Read off the drawing: the middle of the head, and of the chest
+# under it. `back` = the strips that show their back (what is on it lies OVER them). A strip that is not here (lying, rolling, tumbling over a rail) shows neither.
+BACKS = ('clip_walk_up', 'clip_walk_up_diag', 'clip_stairs_up', 'clip_grab_up', 'clip_crouch_grab_up', 'arm_listen', 'arm_knock')
+NOT_WORN = ('clip_vault_', 'clip_death', 'arm_roll', 'arm_air_spin', 'arm_hide_curled', 'walk_test')
+
+
+def _middle(a, y0, y1):
+    xs = sorted(x for y in range(max(0, int(y0)), min(a.height, int(y1))) for x in range(a.width) if a.getpixel((x, y)) >= 128)
+    return xs[len(xs) // 2] if xs else None
+
+
+MOVING = ('clip_crouch_down', 'clip_pack_kneel', 'clip_hurt')                 # these go from one posture to another; in every other strip the thing keeps ONE angle (it twitched as they walked)
+
+
+LONG, SMALL = ('003', '012', '013', '014', '017'), ('001', '002', '004')       # (tools/art/neighbours.py ON_BACK / ON_HIP)
+OUT, OUT_BENT = 22, 13                                                                    # the furthest any of it may be from the figure, in px of a strip
+WINDOW = 48                                                                   # the side of the piece cut out round the hip, in px of a strip
+_stowed = {}
+
+
+def _stow(item, turn, hidden=False):
+    """The opaque pixels of a put-away thing round its handle, as the engine shows them: (N, 2) of x, y. `hidden`: without its handle."""
+    if (item, turn, hidden) not in _stowed:
+        import neighbours as N
+        c = N.stowed(item, turn, hidden); side = round(c.width * SCALE)
+        a = np.asarray(c.resize((side, side), Image.NEAREST).getchannel('A')) >= 128; ys, xs = np.nonzero(a)
+        _stowed[(item, turn, hidden)] = np.stack([xs - side // 2, ys - side // 2], 1)
+    return _stowed[(item, turn, hidden)]
+
+
+def _grown(m, r):
+    out = m.copy()
+    for dx in range(-r, r + 1):
+        for dy in range(-r, r + 1): out |= np.roll(np.roll(m, dx, 1), dy, 0)
+    return out
+
+
+def _reach(body):
+    """How far every pixel is from the figure (up to just past OUT)."""
+    d = np.where(body, 0, OUT + 1); m = body
+    for n in range(1, OUT + 1):
+        m = _grown(m, 1); d = np.where(m & (d > n), n, d)
+    return d
+
+
+def _fits(f, place, back):
+    """Is a long thing at (x, y, turn, handle hidden) clear of the head and off the floor in this frame, every one of them? Seen from the front it is behind them, so only what shows round them counts; a pixel of air round the head."""
+    x, y, turn, hidden = place
+    for item in LONG:
+        p = _stow(item, turn, bool(hidden)) + (x, y)
+        if p[:, 1].max() >= f['feet']: return False
+        q = p[(p[:, 0] >= 0) & (p[:, 0] < CELL) & (p[:, 1] >= 0)]
+        if len(q) < len(p): return False                                      # (off the picture is further out than anything may hang)
+        on = f['body'][q[:, 1], q[:, 0]]; gap = f['reach'][q[:, 1], q[:, 0]][~on]
+        if hidden:                                                            # where it begins must be behind them, or a cut end hangs in the air
+            along = (q[:, 0] - x) * math.cos(turn * math.tau / H.TURNS) + (q[:, 1] - y) * math.sin(turn * math.tau / H.TURNS)
+            if not on[along < along.min() + 5].all(): return False
+        elif not back and on.mean() < 0.4: return False                       # ON the back, not beside it (the owner: "the weapons aren't really attached on the back they are floating")
+        if len(gap) and gap.max() > (OUT_BENT if hidden else OUT): return False                          # nor "hanging way too far out"
+        if (f['head2'][q[:, 1], q[:, 0]] & (True if back else ~f['body'][q[:, 1], q[:, 0]])).any(): return False
+    return True
+
+
+def _back_places(f, back, upright):
+    """Every place tried for a long thing, the best first: across the back with its handle over the far shoulder. Where they bend so far forward that the handle would come out beside the face, it is out of sight behind the head (the
+    owner, of the first ones: "the handle of the weapon seemingly goes through the characters head"); folded up it lies flatter, off the floor."""
+    x, y = f['chest'], f['top'] + 19
+    if back:
+        for down in (0, 3, 6, 9, 12):
+            for turn in (4, 3, 2, 1):
+                for dx in (12, 14, 16, 18, 20): yield (x - dx, y + down, turn, 0)
+        return
+    if upright:
+        for turn, dx in ((8, 11), (8, 12), (8, 13), (9, 12), (9, 13), (9, 14), (9, 15), (9, 16), (9, 17), (9, 18)):
+            for dy in (0, 2, 4): yield (x + dx, y + dy, turn, 0)
+    for turn in (8, 9, 10, 11):
+        for on in (*range(0, 24, 2), *range(-2, -14, -2)):                    # further up the back until no more than a short end of it shows below
+            a = turn * math.tau / H.TURNS; yield (x + 11 - round(on * math.cos(a)), y - round(on * math.sin(a)), turn, 1)
+
+
+def _read(strip, i, who):
+    im = strip.crop((i * CELL, 0, (i + 1) * CELL, CELL)); body = np.asarray(im.getchannel('A')) >= 128
+    if not body.any(): return None
+    a = im.getchannel('A'); rows = np.nonzero(body.any(1))[0]; t, b = int(rows[0]), int(rows[-1]) + 1; full = min(1.0, (b - t) / 78.0)       # (crouched they are shorter: the head keeps its size, the rest folds)
+    head, chest, low = _middle(a, t + 6, t + 22), _middle(a, t + 30, t + 30 + 18 * full), _middle(a, t + 24 + 26 * full, t + 24 + 33 * full)
+    if None in (head, chest, low): return None
+    hm = body.copy(); hm[t + 20:] = False; hm[:, :max(0, head - 16)] = False; hm[:, head + 17:] = False
+    return {'im': im, 'body': body, 'top': t, 'feet': b, 'full': full, 'head': head, 'chest': chest, 'low': low, 'head2': _grown(hm, 1), 'reach': _reach(body)}
+
+
+def _arm(f, who, hip, side):
+    """The near arm where it passes the hip, cut out of the drawing: it goes OVER what hangs there (the engine lays this piece on top)."""
+    x, y = hip; out = Image.new('L', (CELL, CELL), 0)
+    hands = [p for p in H.hands(who, f['im']) if len(p) >= 12]
+    near = [p for p in hands if abs(sum(q[0] for q in p) / len(p) - x) < 24 and abs(sum(q[1] for q in p) / len(p) - y) < 24]
+    if near:
+        hand = min(near, key=lambda p: side * sum(q[0] for q in p) / len(p))
+        cx, cy = sum(q[0] for q in hand) / len(hand), sum(q[1] for q in hand) / len(hand); sx, sy = f['chest'] - side * 12, f['top'] + 24 + 12 * f['full']
+        ImageDraw.Draw(out).line([(cx, cy), (sx, sy)], fill=255, width=9)
+        for q in hand: out.putpixel(q, 255)
+    keep = Image.new('RGBA', (CELL, CELL)); keep.paste(f['im'], (0, 0), Image.composite(f['im'].getchannel('A'), Image.new('L', (CELL, CELL)), out))
+    return keep.crop((x - WINDOW // 2, y - WINDOW // 2, x + WINDOW // 2, y + WINDOW // 2))
+
+
+def worn(strip, back, steady, who, name, bad):
+    """([[x, y, turn on the back, x, y, turn on the hip] or None a frame], the arm's piece a frame)."""
+    fs = [_read(strip, i, who) for i in range(strip.width // CELL)]; seen = [f for f in fs if f]; rows, arms = [None] * len(fs), [None] * len(fs)
+    if not seen: return rows, arms
+    pick = {}
+    for group in ([seen] if steady else [[f] for f in seen]):                # one way of wearing it for the whole strip, or it twitches as they walk
+        lean = sorted(f['head'] - f['chest'] for f in group)[len(group) // 2]
+        tries = list(zip(*[list(_back_places(f, back, lean < 7)) for f in group]))
+        good = next((k for k, places in enumerate(tries) if all(_fits(f, pl, back) for f, pl in zip(group, places))), None)
+        if good is None: bad.append('%s %s: nowhere on the back is clear of the head and the floor' % (who, name)); good = len(tries) - 1
+        for f, pl in zip(group, tries[good]): pick[id(f)] = pl
+    side = -1 if back else 1                                                  # the NEAR hip: on the left as they face right, on the right once their back is turned
+    for i, f in enumerate(fs):
+        if f is None: continue
+        fold = f['full'] < 0.86
+        hip = (f['low'] - side * (8 if not fold else 6), min(f['feet'] - 15, round(f['top'] + 24 + (24 if not fold else 22) * f['full'])))
+        rows[i] = list(pick[id(f)][:3]) + [hip[0], hip[1], (9 if f['full'] < 0.74 else 7) if fold and not back else 6, pick[id(f)][3]]
+        arms[i] = _arm(f, who, hip, side)
+    return rows, arms
+
+
+def wear(who, files, bad):
+    folder, out, pieces = os.path.join(PLAYERS, who + '_v2'), {}, {}
+    names = {n for n in os.listdir(folder) if n.endswith('.png')} | {n for n in files if n.endswith('.png')}
+    for n in sorted(names):
+        if not n.startswith(('clip_', 'arm_', 'walk_', 'run_', 'idle')) or n.startswith(NOT_WORN) or 'preview' in n: continue
+        im = files.get(n) or Image.open(os.path.join(folder, n)).convert('RGBA')
+        if im.height == CELL and im.width % CELL == 0: out[n], pieces[n] = worn(im, n.startswith(BACKS), not n.startswith(MOVING), who, n, bad)
+    sheet = Image.new('RGBA', (WINDOW * max(len(p) for p in pieces.values()), WINDOW * len(pieces)))
+    for y, n in enumerate(sorted(pieces)):
+        for x, c in enumerate(pieces[n]):
+            if c: sheet.paste(c, (x * WINDOW, y * WINDOW))
+    files['wear_arm.png'] = sheet
+    files['wear.json'] = {'note': 'tools/pixellab/cast_assemble.py: [x, y, turn on the back, x, y, turn on the hip, 1 = the handle on the back is out of sight behind the head] a frame; back = strips that show their back; arm = the row of wear_arm.png with the near arm where it passes the hip', 'window': WINDOW,
+                          'back': [b + '.png' for b in BACKS], 'arm': {n: y for y, n in enumerate(sorted(pieces))}, 'strips': out}
+
+
 def main(argv):
     bad = []
     for who in DONE:
-        files, faults = build(who); bad += faults
+        files, faults = build(who); bad += faults; wear(who, files, bad)
         for name, obj in files.items():
             p = os.path.join(PLAYERS, who + '_v2', name)
             if isinstance(obj, dict):

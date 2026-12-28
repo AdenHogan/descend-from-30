@@ -110,7 +110,18 @@ TORCHES = {
 }
 STAB = _new('south-east', 'jabbing one closed fist forward at the height of the ribs, the elbow staying a little bent and the shoulder turning in behind it, one foot stepping forward, then pulling the fist back to the ribs, the head held up', 'the stab again: the first stretched his arm far too long')
 TUMBLE = _new('north-east', 'tumbling loosely over sideways in the air, the knees bending up towards the chest and the back curling, one arm flung out wide and the other trailing behind, the body rolling and twisting as it goes over, then dropping feet first with the knees bent and one leg lower than the other, both arms waving above the head', 'over the banister, loose, not a plank')
+# Taking the weapon off the back or the hip, and putting it away (the same frames backwards): the owner, round 71.
+REACHES = {
+    'draw_back': _new('south-east', 'first one hand reaching up and back over the shoulder on the left of the picture until the closed fist is behind the neck with the elbow pointing up, then that fist pulled up and forward over the shoulder and brought down until it is in front of the chest with the elbow bent, the feet staying where they are, the head held up', 'something long taken off the back'),
+    'draw_gun': _new('south-east', 'first the arm on the left of the picture bending at the elbow so the closed fist lifts to the belt on the hip on the left of the picture, then that arm swinging forward and up until it is held out straight in front at chest height pointing to the right of the picture, the other arm hanging still at the side, the feet staying where they are, the head held up', 'the gun out of its holster on the near hip'),
+    'draw_blade': _new('south-east', 'first the arm on the right of the picture reaching down across the front of the belly until the closed fist is at the belt on the hip on the left of the picture, then that forearm pulling back across and up until the closed fist is held in front of the chest on the right of the picture with the elbow bent, the other arm hanging still at the side, the feet staying where they are, the head held up', 'a knife across the body out of its sheath on the near hip'),
+    'draw_hip': _new('south-east', 'first the arm on the right of the picture reaching down until the closed fist is at the belt on the hip, then that forearm lifting forward and up until the closed fist is held out in front of the chest with the elbow bent, the other arm hanging still at the side, the feet staying where they are, the head held up', 'something small taken off the hip, or out of a pocket'),
+}
 # Second takes, by person: what the first one got wrong, asked for again in clearer words (the first look, 2026-12-28).
+GUN_ARM = {
+    '_n': 'only the near arm moving, the one in front of the body on the left of the picture: first its elbow bends out to the left and its closed fist lifts to the hip, then that whole sleeve swings across the front of the chest and points straight to the right of the picture at shoulder height, covering the chest, the far arm hanging still and hidden behind the body, the feet staying where they are, the head held up',
+    '_n2': 'first the elbow on the left of the picture pushing out backwards to the left with that closed fist at the waist, then that same arm pushed forward across the chest until it is straight out to the right of the picture at shoulder height, its sleeve in front of the chest, the other arm never lifted, the feet staying where they are, the head held up',
+}
 AGAIN = {'vivianne': {
     'walk_se_b': _new('south-east', 'walking forward with long relaxed strides, the arms hanging apart at the sides and swinging back and forth past the hips in turn, the hands far from each other, the coat swaying, the head held up',
                       'the walk again: the first clasped her hands at the belt'),
@@ -138,12 +149,15 @@ def takes(who):
     """{take: recipe} that `who` still needs, his own words with hers added."""
     out = {} if who == 'joe' else _had()
     out.update({k: dict(v) for k, v in NEW.items()})
+    out.update({k: dict(v) for k, v in REACHES.items()})
     if who in ('amina', 'alex'):
         out['walk_se'] = dict(STRIDE)
         out['dying_idle'] = dict(out['dying_idle'], text=DYING)
     out.update({k: dict(v) for k, v in AGAIN.get(who, {}).items()})
     out.update({k: dict(v) for k, v in TORCHES.items()})
     out['vault_over_n'] = dict(TUMBLE)
+    if who in ('amina', 'alex'):                                             # (the first raised the far arm)
+        for tail, text in GUN_ARM.items(): out['draw_gun' + tail] = _new('south-east', text, 'the gun out of its holster on the near hip again: the first used the far arm')
     out['swing_heavy_n'] = dict(BLOW)
     if who != 'joe':
         out['swing_heavy_n2'] = _new('south-east', 'both closed fists pressed together the whole time, never apart: first both fists held up together over the shoulder on the left of the picture, beside the ear and behind the head, both elbows bent to that side; then both arms swept down together to the right of the picture until they are stretched out side by side in front of the belly, one foot stepping forward', 'the heavy blow again: the first held the hands either side of the head')

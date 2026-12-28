@@ -1298,10 +1298,29 @@ HELD = {
 }
 
 
+# Put away, a blade is in its sheath and a gun in its holster: what shows is the handle and the leather.
+STOWED = {
+    '002': [(_poly([(-2.2, -3.2), (0.8, -3.2), (0.8, 2.8), (-2.2, 2.8)]), '8d949e', '5a606c'), (_taper(0.8, 7.2, 1.0, 1.0), 'a8703c', '74482a')],      # by its head, in a loop of the belt
+    '001': [(_taper(-3.4, 1.4, 1.05, 1.05), '3a2c2a', '241a1c'), (_poly([(1.0, -1.7), (2.2, -1.7), (2.2, 1.7), (1.0, 1.7)]), 'a08a58', '6e5c38'), (_poly([(2.0, -1.5), (4.8, -1.4), (6.6, 0.2), (4.8, 1.4), (2.0, 1.5)]), '7a5034', '4e3222')],
+    '004': [(_poly([(-3.4, -1.4), (0.6, -1.4), (0.2, 2.4), (-3.6, 3.2)]), '4a3228', '3a2620'), (_poly([(-1.0, -2.6), (1.0, -2.6), (1.0, -1.2), (-1.0, -1.2)]), '9aa2ae', '7c8490'), (_poly([(0.4, -2.6), (4.8, -2.1), (5.8, -0.2), (4.6, 1.3), (0.4, 1.9)]), '6e4a30', '472e20'), (_poly([(1.6, -2.6), (2.7, -2.5), (2.7, 1.8), (1.6, 1.9)]), '9a7048', '6a4830')],
+}
+ON_BACK, ON_HIP = ('003', '012', '013', '014', '017'), ('001', '002', '004')      # where each is worn when it is put away (the owner, round 71: long ones on the back, guns and knives on the hip; a hammer hangs from the belt)
 TWO_HANDED = ('012', '013', '014', '017')                               # too heavy for one fist (scripts/player.gd: their own stance, walk, run and blow)
 
 
-def held(item, turn, sub=5):
+STOWED_CUT = 18                                                              # how far past the fist's place a put-away thing with its handle out of sight begins
+
+
+def stowed(item, turn, hidden=False):
+    """A thing put away. `hidden`: with its handle out of sight (behind the head of somebody bent forward); the cut end is behind their back."""
+    im = held(item, turn, whole=True)
+    if hidden:
+        a = np.array(im); yy, xx = np.mgrid[0:im.height, 0:im.width]; t = math.radians(turn * 360.0 / ANGLES)
+        a[(xx - WMID) * math.cos(t) + (yy - WMID) * math.sin(t) < STOWED_CUT] = 0; im = Image.fromarray(a)
+    return im
+
+
+def held(item, turn, sub=5, whole=False):
     """The item pointing `turn` x 15 degrees (0 = ahead, 6 = straight down), on its cell. Past the vertical it is mirrored about its own length, so an edge that faces down still does."""
     d = turn * 360.0 / ANGLES
     d += {15: -0.964, 30: -3.435, 60: 3.435, 75: 0.964}.get(int(round(d % 90)), 0.0)      # one across to four, two, one down: an edge of even steps (at 30 and 60 degrees the steps come out uneven, and a bat looks knobbly)
@@ -1313,7 +1332,7 @@ def held(item, turn, sub=5):
     u, v = px * ca + py * sa, (-px * sa + py * ca) * back
     which = np.zeros(px.shape, np.int32)                                 # 0 = nothing, else 1 + the colour's number; a later shape lies over an earlier one
     cols = []
-    for shape, up, low in HELD[item]:
+    for shape, up, low in STOWED.get(item, HELD[item]) if whole else HELD[item]:
         m = shape(u, v)
         for c, side in ((up, v < 0.15), (low, v >= 0.15)):
             if c not in cols:
@@ -1325,7 +1344,7 @@ def held(item, turn, sub=5):
     if item in ('013', '014', '017'):                                               # a pixel hanging on by one side is a splinter on a clean edge (never the golf club: its shaft on the slant is all corners)
         q = np.pad(solid, 1).astype(int)
         solid &= (q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]) > 1
-    solid[WMID - 1:WMID + 2, WMID - 1:WMID + 2] = False
+    if not whole: solid[WMID - 1:WMID + 2, WMID - 1:WMID + 2] = False      # (`whole`: put away, with no fist round it)
     table = np.array([rgb(c) + (255,) for c in cols], np.uint8)
     img[solid] = table[votes.argmax(axis=0)[solid]]
     return Image.fromarray(img, 'RGBA')
@@ -1381,11 +1400,16 @@ def build():
         for t in range(ANGLES):
             im.paste(held(item, t), (t * WCELL, j * WCELL))
     out['held.png'] = im
+    im = Image.new('RGBA', (im.width, im.height * 2), (0, 0, 0, 0))       # the same, put away: whole, with no fist left out of the handle; and below them all again with the handle out of sight
+    for j, item in enumerate(HELD):
+        for t in range(ANGLES):
+            for k in (0, 1): im.paste(stowed(item, t, k == 1), (t * WCELL, (j + k * len(HELD)) * WCELL))
+    out['stowed.png'] = im
     out['neighbours.json'] = {
         '_made_by': 'tools/art/neighbours.py: never edit by hand',
         'cell': [W, H], 'hip': HIP, 'scale': SCALE,
         'anims': {n: {'row': j, 'ms': [round(m, 2) for m in a['ms']], 'loop': a['loop'], 'speed': a['speed']} for j, (n, a) in enumerate(A.items())},
-        'held': {'cell': WCELL, 'turns': ANGLES, 'items': list(HELD), 'two_handed': list(TWO_HANDED)},
+        'held': {'back': list(ON_BACK), 'hip': list(ON_HIP), 'cell': WCELL, 'turns': ANGLES, 'items': list(HELD), 'two_handed': list(TWO_HANDED)},
         'people': people}
     return out
 

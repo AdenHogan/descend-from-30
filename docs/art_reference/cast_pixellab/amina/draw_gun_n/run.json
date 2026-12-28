@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "be926f3f-02ce-4e98-8700-33c9eca2e033",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "only the near arm moving, the one in front of the body on the left of the picture: first its elbow bends out to the left and its closed fist lifts to the hip, then that whole sleeve swings across the front of the chest and points straight to the right of the picture at shoulder height, covering the chest, the far arm hanging still and hidden behind the body, the feet staying where they are, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "bb720dfc-a1db-493f-adce-ca9d2580a997"
+}

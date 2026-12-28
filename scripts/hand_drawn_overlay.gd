@@ -37,6 +37,11 @@ var _as_for: StringName = &""                  # `stand_for`: while the template
 var _as: StringName = &""                      # ... this drawing is shown
 var _as_secs: float = 0.0                      # > 0: once through in this long, then its last frame
 var _as_t: float = 0.0
+var worn: Dictionary = {"back": "", "hip": ""}   # what is put away, by place (`wear`)
+var _worn_sprites: Dictionary = {}
+var _worn_arm: Sprite2D = null
+var _wear: Dictionary = {}
+var _wear_who: String = ""
 var item: String = ""                          # what is in the hand (`carry`): an item id of assets/neighbours/held.png, "torch", or "" for nothing
 var held: Sprite2D = null
 var _was_active: bool = false
@@ -196,6 +201,85 @@ func carry(what: String) -> void:
 	_place_held()
 
 
+## What is put away from now on, on the back and on the hip (item ids of held.png, "" = nothing). It rides on the body frame by frame (`wear.json` beside their strips, tools/pixellab/cast_assemble.py);
+## a strip in which they are not upright shows neither, and what is in the fist is not on the body as well. What is on the hip hangs BEHIND the near arm: `_worn_arm` is that arm where it passes, cut out of the same drawing.
+func wear(on_back: String, on_hip: String) -> void:
+	worn = {"back": on_back, "hip": on_hip}
+	for place in worn:
+		if _worn_sprites.has(place) or worn[place] == "":
+			continue
+		var s := Sprite2D.new()
+		s.name = "Worn" + String(place).capitalize()
+		s.texture = load(NeighbourRig.DIR + "stowed.png")
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		s.region_enabled = true
+		s.scale = Vector2(HELD_SCALE, HELD_SCALE)
+		add_child(s)
+		if place == "hip":
+			_worn_arm = Sprite2D.new()
+			_worn_arm.name = "WornArm"
+			_worn_arm.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			_worn_arm.region_enabled = true
+			add_child(_worn_arm)
+		if held != null:
+			move_child(held, -1)                                               # (what is in the fist is nearest)
+		_worn_sprites[place] = s
+	_place_worn()
+
+
+func _wear_table() -> Dictionary:
+	if _wear_who != who:
+		_wear_who = who
+		var path := folder_of(who) + "wear.json"
+		var t = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		_wear = t if t is Dictionary else {}
+	return _wear
+
+
+func _place_worn() -> void:
+	if _worn_sprites.is_empty():
+		return
+	var row = null
+	var from_behind := false
+	var file := ""
+	var i := 0
+	if visible and sprite_frames != null and sprite_frames.has_animation(animation):
+		var tex := sprite_frames.get_frame_texture(animation, frame) as AtlasTexture
+		if tex != null and tex.atlas != null and _wear_table().has("strips"):
+			file = tex.atlas.resource_path.get_file()
+			var rows = _wear["strips"].get(file)
+			i = int(tex.region.position.x) / CELL
+			row = rows[i] if rows is Array and i < rows.size() else null
+			from_behind = _wear["back"].has(file)
+	var meta: Dictionary = NeighbourRig.meta()["held"]
+	var c := float(meta["cell"])
+	var side := -1.0 if flip_h else 1.0
+	for place in _worn_sprites:
+		var s: Sprite2D = _worn_sprites[place]
+		var n: int = meta["items"].find(worn[place])
+		var k := 0 if place == "back" else 3
+		s.visible = row != null and n >= 0 and not (held != null and held.visible and item == worn[place])
+		if not s.visible:
+			continue
+		s.show_behind_parent = place == "back" and not from_behind             # seen from the front, their back is behind them
+		s.use_parent_material = true
+		s.position = Vector2((float(row[k]) - float(CELL) * 0.5) * side, float(row[k + 1]) - float(CELL) * 0.5)
+		s.flip_h = flip_h
+		s.region_rect = Rect2(float(row[k + 2]) * c, float(n + (meta["items"].size() if place == "back" and row[6] == 1 else 0)) * c, c, c)
+	if _worn_arm != null:
+		var hip: Sprite2D = _worn_sprites["hip"]
+		_worn_arm.visible = hip.visible
+		if hip.visible:
+			var w := float(_wear["window"])
+			if _worn_arm.get_meta("who", "") != who:
+				_worn_arm.texture = load(folder_of(who) + "wear_arm.png")
+				_worn_arm.set_meta("who", who)
+			_worn_arm.region_rect = Rect2(float(i) * w, float(_wear["arm"][file]) * w, w, w)
+			_worn_arm.position = hip.position
+			_worn_arm.flip_h = flip_h
+			_worn_arm.use_parent_material = true
+
+
 ## The fist in the frame that is showing, as [x, y, turn], or null.
 func _grip() -> Variant:
 	if not visible or sprite_frames == null or not sprite_frames.has_meta("grips"):
@@ -212,7 +296,7 @@ func _place_held() -> void:
 	held.visible = g != null and row >= 0
 	if not held.visible:
 		return
-	held.material = material                                                   # (whatever cuts the body cuts what it holds)
+	held.use_parent_material = true                                                   # (whatever cuts the body cuts what it holds)
 	var side := -1.0 if flip_h else 1.0
 	var c := float(NeighbourRig.meta()["held"]["cell"])
 	held.position = Vector2((float(g[0]) - float(CELL) * 0.5) * side, float(g[1]) - float(CELL) * 0.5)
@@ -402,3 +486,4 @@ func _process(delta: float) -> void:
 	scale = main.scale / TEMPLATE_SCALE
 	position = Vector2(main.position.x + 1.0, main.position.y + feet_y * s)    # (the template sits at x -1; the hand-drawn hips are on the cell's centre column)
 	_place_held()
+	_place_worn()

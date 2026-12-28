@@ -12,6 +12,8 @@
 #
 # CAST=vivianne|alex|amina draws the player as that character for the run (round 61: a coat and long hair are wider than he is; they climb and fall with his own strips, so the same post has to hold them).
 #
+# WORN=014 [WORN2=004] crosses with that weapon put away on the back and the other at the hip (round 71).
+#
 # BABY=1 has the baby of quest 003 on the player's front (round 69).
 #
 # The frames of each crossing's worst leak are kept in the crossing's folder under $OUT (default /tmp/stair_border) as leak_worst.png.
@@ -25,6 +27,7 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 export XDG_DATA_HOME=$OUT/xdg_data XDG_CONFIG_HOME=$OUT/xdg_cfg XDG_CACHE_HOME=$OUT/xdg_cache
 LOAD="newgame,healthy,floor:%d,scene:res://scenes/building_floors.tscn,w:60,clear,x:%d,face:%s"
 [ -n "${CAST:-}" ] && LOAD="$LOAD,cast:$CAST"
+[ -n "${WORN:-}" ] && LOAD="$LOAD,give:$WORN,give:${WORN2:-004},sel:0,ws:is_scavenge_mode:true"
 [ -n "${BABY:-}" ] && LOAD="${LOAD/newgame,/newgame,ws:survivor_rule:1,quest:baby:carry,}"
 status=0
 cross() {   # name floor x face side edge(down|up) [presses: 1 = the stairs, 2 = the banister's jump (a deliberate second press)] [god: 1 = god mode on, the jump costs nothing]

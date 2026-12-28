@@ -774,6 +774,142 @@
     ]
    ]
   },
+  "draw_back": {
+   "file": "arm_draw_back.png",
+   "what": "a long weapon off the back (backwards: put away); while there is no fist for it, it is still where it is worn",
+   "source": "draw_back",
+   "source_frames": [
+    2,
+    4,
+    6,
+    7,
+    8
+   ],
+   "frames": 5,
+   "fps": 10.0,
+   "loop": false,
+   "drive": "own",
+   "grips": [
+    null,
+    null,
+    null,
+    [
+     71.1,
+     49.4,
+     17
+    ],
+    [
+     74.6,
+     54.6,
+     20
+    ]
+   ]
+  },
+  "draw_gun": {
+   "file": "arm_draw_gun.png",
+   "what": "the gun out of the holster on the near hip, with the near hand",
+   "source": "draw_gun_n2",
+   "source_frames": [
+    1,
+    3,
+    5,
+    6,
+    7
+   ],
+   "frames": 5,
+   "fps": 10.0,
+   "loop": false,
+   "drive": "own",
+   "grips": [
+    null,
+    null,
+    [
+     53.6,
+     65.1,
+     3
+    ],
+    [
+     76.4,
+     59.9,
+     0
+    ],
+    [
+     79.9,
+     58.1,
+     0
+    ]
+   ]
+  },
+  "draw_blade": {
+   "file": "arm_draw_blade.png",
+   "what": "a knife or a hammer across the body, off the near hip",
+   "source": "draw_blade",
+   "source_frames": [
+    2,
+    4,
+    5,
+    7,
+    8
+   ],
+   "frames": 5,
+   "fps": 10.0,
+   "loop": false,
+   "drive": "own",
+   "grips": [
+    null,
+    null,
+    [
+     57.1,
+     79.1,
+     10
+    ],
+    [
+     57.1,
+     68.6,
+     16
+    ],
+    [
+     58.9,
+     65.1,
+     20
+    ]
+   ]
+  },
+  "draw_hip": {
+   "file": "arm_draw_hip.png",
+   "what": "the torch, or anything else, out of a pocket",
+   "source": "draw_hip",
+   "source_frames": [
+    1,
+    3,
+    5,
+    6,
+    7
+   ],
+   "frames": 5,
+   "fps": 10.0,
+   "loop": false,
+   "drive": "own",
+   "grips": [
+    null,
+    null,
+    [
+     74.6,
+     63.4,
+     1
+    ],
+    [
+     74.6,
+     63.4,
+     0
+    ],
+    [
+     74.6,
+     63.4,
+     0
+    ]
+   ]
+  },
   "throw": {
    "file": "arm_throw.png",
    "what": "the overhand throw",

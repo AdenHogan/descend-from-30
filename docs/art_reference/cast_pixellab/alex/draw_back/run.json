@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "3c59bf65-318d-41c9-af43-b5dd7ba2d0fe",
+ "params": {
+  "character_id": "7efb3f4b-43d0-45c1-a454-5711e05916cf",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "first one hand reaching up and back over the shoulder on the left of the picture until the closed fist is behind the neck with the elbow pointing up, then that fist pulled up and forward over the shoulder and brought down until it is in front of the chest with the elbow bent, the feet staying where they are, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "54443019-2b01-4635-a32d-8c436ffbaa26"
+}

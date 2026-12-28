@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "9a652136-8463-49b5-8e54-dcd79c1c2cf9",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "first the arm on the right of the picture reaching down until the closed fist is at the belt on the hip, then that forearm lifting forward and up until the closed fist is held out in front of the chest with the elbow bent, the other arm hanging still at the side, the feet staying where they are, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "c4271d5b-250d-470f-b027-eabc133a91ea"
+}

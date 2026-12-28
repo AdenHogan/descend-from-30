@@ -412,3 +412,4 @@ Latest rounds (detail in the log): 49n the interact arbiter; 49o-49t hiding plac
 68 quest 004, the maintenance worker at the lift (`scripts/quest_lift.gd`). **Say less on screen**: the quest box is a title and ONE short line (`brief`, 38 letters), just above the middle, never up while somebody is talking.
 69 quest 003, the Babysitter (`scripts/quest_baby.gd`); something hung on a person's front finds the chest from the drawn frame (`scripts/baby_bundle.gd`).
 70 all four animated by Pixel Lab, with the weapon, gun or torch in the fist (`tools/pixellab/cast_grips.py`, `PlayerRig.play_as`: the one way an armed move is played).
+71 weapons put away: on the back or the hip while searching, a drawn reach to take them out (`wear.json`, `player.gd` `_reach`).

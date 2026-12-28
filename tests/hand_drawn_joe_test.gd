@@ -7,7 +7,8 @@ extends Node
 var failures: int = 0
 # What the game asks for by name with something in the hand, and the other moves with an arm in them (tools/pixellab/cast_grips.py ARMS).
 const HELD_KEYS := ["hold_idle", "hold_walk", "hold_run", "hold2_idle", "hold2_walk", "hold2_run", "swing_bat", "swing_sword", "swing_knife", "gun_idle", "gun_walk", "gun_run", "gun_shoot", "torch_idle", "torch_walk", "torch_run"]
-const ARM_KEYS := HELD_KEYS + ["throw", "shove", "air_spin", "roll", "listen", "knock", "hide_curled", "hide_upright", "hide_flat"]
+const REACH_KEYS := ["draw_back", "draw_hip", "draw_gun", "draw_blade"]            # the hand is empty until it comes back with the thing
+const ARM_KEYS := HELD_KEYS + REACH_KEYS + ["throw", "shove", "air_spin", "roll", "listen", "knock", "hide_curled", "hide_upright", "hide_flat"]
 var _clips_n: int = 0                      # how many clips assets/players/joe_v2/clips.json has (the overlay carries them all beside the idle, the walk and the run)
 
 # Joe's clips (owner 2026-12-07), by the name the overlay plays them under: a template animation's own name, or a POSE the player script asks for. The list is the contract: clips.json must have exactly these.
@@ -79,6 +80,7 @@ func _ready() -> void:
 	await _test_cast(ov.sprite_frames if ov != null else null, tmpl_frames)
 	_test_arms()
 	_test_two_hands()
+	_test_put_away()
 	# off switch
 	PlayerRig.hand_drawn_joe = false
 	var p4 := _make_player()
@@ -776,7 +778,7 @@ func _test_arms() -> void:
 				if list[i] == null or _cell(sf, k, i).get_pixel(clampi(int(list[i][0]), 0, 107), clampi(int(list[i][1]), 0, 107)).a < 0.5:
 					off.append("%s %d" % [k, i])
 		check(off.is_empty() and n >= 55, "%s: a fist in every one of the %d frames that hold something, on the figure itself %s" % [key, n, str(off)])
-		check(grips.keys().all(func(k) -> bool: return HELD_KEYS.has(k)), "%s: ...and in no others" % key)
+		check(grips.keys().all(func(k) -> bool: return HELD_KEYS.has(k) or REACH_KEYS.has(k)), "%s: ...and in no others" % key)
 		# through the real door
 		PlayerRig.play_as(spr, "hold_idle", "katana_idle")
 		o.carry("014")
@@ -833,6 +835,72 @@ func _test_two_hands() -> void:
 		var r: Rect2i = img.get_region(Rect2i(0, held["items"].find(row[0]) * c, c, c)).get_used_rect()       # pointing straight ahead
 		var cm := r.size.x * 175.0 / 46.0                                          # (Joe is 46 of these pixels tall)
 		check(absf(cm - float(row[3])) <= 8.0, "%s is %.0f cm long beside them (about %d)" % [row[0], cm, row[3]])
+	WorldState.inventory.clear()
+	WorldState.inventory.append_array(pack)
+	HUD.selected_slot = slot
+	pl.free()
+
+
+## PUT AWAY AND TAKEN OUT (round 71): searching, a long weapon is on the back and a small one on the hip and both hands are free; the switch to fighting plays the reach and ends with it in the fist, and back again.
+func _test_put_away() -> void:
+	print("[the weapon goes on the back or the hip, and comes off it]")
+	for key in ["joe", "vivianne", "amina", "alex"]:
+		var sf: SpriteFrames = HandDrawnOverlay.frames_for(key, "se2", "se", true)
+		var grips: Dictionary = sf.get_meta("grips")
+		for k in REACH_KEYS:
+			var g: Array = grips[k]
+			check(g.size() == 5 and g[0] == null and g[g.size() - 1] != null, "%s: %s starts with an empty hand and ends with the thing in the fist" % [key, k])
+		var t: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HandDrawnOverlay.folder_of(key) + "wear.json"))
+		var off: Array = []
+		for need in ["idle.png", "walk_se2.png", "run_se.png", "clip_crouch_idle.png", "clip_crouch_walk.png", "clip_grab.png", "clip_walk_up.png", "clip_stairs_up.png", "clip_stairs_down.png"]:
+			if not t["strips"].has(need):
+				off.append(need)
+		for f in t["strips"]:
+			for row in t["strips"][f]:
+				if row == null or row.size() != 7 or row[1] < 20.0 or row[1] > 92.0 or absf(row[0] - 54.0) > 40.0:
+					off.append("%s %s" % [f, str(row)])
+				elif row[4] < 45.0 or row[4] > 93.0 or absf(row[3] - 54.0) > 36.0:
+					off.append("%s %s" % [f, str(row)])
+		check(off.is_empty(), "%s: a place on the back and one on the hip in every upright strip, on the figure, the hip's never down by the knee or the floor %s" % [key, str(off.slice(0, 4))])
+	var pl := _make_player()
+	var slot: int = HUD.selected_slot
+	var pack: Array = WorldState.inventory.duplicate()
+	var stance: bool = WorldState.is_scavenge_mode
+	HUD.selected_slot = 0
+	pl._carry_tick()
+	var o: HandDrawnOverlay = pl.get_node("HandDrawnOverlay")
+	for row in [["014", "back", "draw_back"], ["003", "back", "draw_back"], ["001", "hip", "draw_blade"], ["004", "hip", "draw_gun"], ["002", "hip", "draw_blade"]]:
+		WorldState.inventory.clear()
+		WorldState.add_to_inventory(row[0])
+		WorldState.is_scavenge_mode = true
+		pl.animated_sprite.play("idle")
+		pl._carry_tick()
+		o._process(0.0)
+		var spr: Sprite2D = o._worn_sprites.get(row[1])
+		check(o.item == "" and o.worn[row[1]] == row[0] and spr != null and spr.visible and spr.show_behind_parent == (row[1] == "back"), "%s: searching, it is on the %s and not in the hand" % [row[0], row[1]])
+		pl._reach_clip = ""
+		check(pl.request_mode_toggle() and pl._reach_clip == row[2] and not pl._reach_away, "...the switch reaches for it (%s)" % pl._reach_clip)
+		pl._reach_tick(0.01)
+		pl._carry_tick()
+		o._process(0.0)
+		var first: bool = spr.visible and not (o.held != null and o.held.visible)
+		pl._reach_tick(pl.MODE_SWITCH_TIME)
+		pl._carry_tick()
+		o._process(0.0)
+		check(first and o.held.visible and not spr.visible and o.animation == StringName(row[2]), "...at first it is still where it is worn, at the end in the fist, never in both")
+		check(row[1] == "back" or (o._worn_arm.get_index() > spr.get_index() and not o._worn_arm.visible), "...and the near arm is drawn over what is on the hip, and only while something is")
+		pl._physics_process(pl.MODE_SWITCH_TIME + 0.01)
+		check(not WorldState.is_scavenge_mode and pl._reach_clip == "", "...and they are fighting")
+		pl.request_mode_toggle()
+		check(pl._reach_clip == row[2] and pl._reach_away, "...and put it away the same way, backwards")
+		pl._physics_process(pl.MODE_SWITCH_TIME + 0.01)
+	# with nothing at all in the slot there is nothing to reach for
+	WorldState.inventory.clear()
+	pl._reach_clip = ""
+	pl.request_mode_toggle()
+	check(pl._reach_clip == "", "an empty slot: no reach")
+	pl.is_switching_mode = false
+	WorldState.is_scavenge_mode = stance
 	WorldState.inventory.clear()
 	WorldState.inventory.append_array(pack)
 	HUD.selected_slot = slot
