@@ -201,5 +201,92 @@
         "lines": [], "choices": []
       }
     }
+  },
+
+  "baby": {
+    "number": "003",
+    "title": "The Babysitter",
+    "kind": "baby",
+    "floors": [
+      13,
+      26
+    ],
+    "npc": {
+      "role": "defender",
+      "weapon": "014",
+      "hp": 6,
+      "name": "the parent"
+    },
+    "listen": "A baby, crying. Nobody is going to them.",
+    "listen_gone": "Somebody walking up and down in there. No crying.",
+    "pram": {
+      "prompt": "Look in the pram",
+      "line": "A baby. There's nobody else here.",
+      "choices": [
+        "Take them with you (half your stamina)",
+        "Leave them"
+      ]
+    },
+    "start": "offer",
+    "on_giver_died": "over",
+    "states": {
+      "offer": {
+        "brief": "A baby is crying in here.",
+        "journal": "There is a baby crying in flat {flat}, and nobody with them.",
+        "lines": [],
+        "choices": []
+      },
+      "carry": {
+        "brief": "Find their parent. Half your stamina.",
+        "journal": "You have the baby from flat {flat} with you, and half your stamina. Somebody must be looking for them, further down.",
+        "lines": [],
+        "choices": []
+      },
+      "home": {
+        "brief": "The baby is with their parent.",
+        "journal": "The baby from flat {flat} is back with their parent.",
+        "lines": [
+          "That's my baby. That's my baby! Oh, thank you. Thank you.",
+          "You carried them all this way? Give them here. Let me look at you."
+        ],
+        "choices": []
+      },
+      "safe": {
+        "brief": "Floor {floor} is safe.",
+        "journal": "The parent of the baby from flat {flat} is keeping floor {floor}. Nothing gets on to it, and every door is open.",
+        "lines": [
+          "Nothing gets on this floor. Take what's by the pram.",
+          "Somebody brought them back to me. Whatever I've found, it's in {flat}. Help yourself."
+        ],
+        "choices": []
+      },
+      "left": {
+        "brief": "You left the baby.",
+        "journal": "You left the baby in flat {flat}.",
+        "lines": [],
+        "choices": []
+      },
+      "told": {
+        "brief": "The baby on floor {floor} is theirs.",
+        "journal": "The baby in flat {flat} has a parent, and they are trying to get back up to them.",
+        "lines": [
+          "Have you come from upstairs? My baby's on {floor}. I have to get back up there.",
+          "I only went for help. I have to get back to them."
+        ],
+        "choices": []
+      },
+      "gone": {
+        "brief": "Somebody is in flat {flat}.",
+        "journal": "Somebody left a baby in flat {flat}. There is no crying now.",
+        "lines": [],
+        "choices": []
+      },
+      "over": {
+        "brief": "It is quiet in flat {flat}.",
+        "journal": "The parent in flat {flat} is dead.",
+        "lines": [],
+        "choices": []
+      }
+    }
   }
 }

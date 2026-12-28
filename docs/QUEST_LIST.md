@@ -42,7 +42,7 @@ This encourages repeated playthroughs to ensure achievement success.
 
 **RUN_DETAILS (from sheet):** Run 1 = NO, Run 2 = YES.
 
-## Quest 003: The Babysitter
+## Quest 003: The Babysitter (BUILT, round 69: `QUESTS.md`)
 
 You hear a baby crying inside an apartment. Inside there are no adults, and
 a choice must be made. Take the baby with you, or leave it be.

@@ -64,6 +64,8 @@ line and cut that one again (`--src <folder> <name>`); `--check` is in the gate:
 | **a blow that lands on you** | a thud, a deeper one from two stages of health up; nothing when you roll under it |
 | **fire** | a light fire crackles and a blaze roars (two loops, by stage), in the corridors and, for the first time, in the flats; a body goes up with one whoomph and crackles as it comes; the canister jets and the flames hiss |
 
+**The baby** (quest 003, round 69; `assets/audio/baby/`): three cries, the same three as heard through a door, two small fretful noises for when they are being carried. Unheard by anyone.
+
 **Who is heard** (`EnemyVoice`): one mouth each, and a rank: idle, then *it has seen you*, then the strike, then pain, then death; a higher one cuts off a lower one and never the other way round. Three moan at once and no more; when a
 whole floor sees you together one says so; two strikes at once are heard; everyone you hurt is. 0 dB means the same loudness for every kind (they are levelled when they are cut), so `KINDS` is the mix and nothing else. Their pitch range is
 narrow on purpose: the size is in the recording. `FireSound` holds the fire's levels.

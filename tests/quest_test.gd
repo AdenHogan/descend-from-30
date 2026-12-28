@@ -68,7 +68,7 @@ func _test_data() -> void:
 		for k in ["number", "title", "kind", "floors", "start", "states", "on_giver_died"]:
 			if not d.has(k):
 				problems.append("%s: missing %s" % [qid, k])
-		if not (str(d.get("kind", "")) in ["corridor", "flat", "breach", "lift"]):
+		if not (str(d.get("kind", "")) in ["corridor", "flat", "breach", "lift", "baby"]):
 			problems.append("%s: bad kind" % qid)
 		var fl: Array = d.get("floors", [0, 0])
 		if fl.size() != 2 or int(fl[0]) < 2 or int(fl[1]) > 28 or int(fl[0]) > int(fl[1]):

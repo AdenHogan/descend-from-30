@@ -45,7 +45,7 @@ BEGIN, END = "<!-- recorded sounds: written by tools/cut_recordings.py -->", "<!
 
 # How loud each event is meant to be: the K-weighted level of its loudest 0.3 s. (The synthesised moans these replace measured -11 to -12.5 and the shuffle -22.)
 LOUD = {"idle": -14.0, "breath": -19.0, "spot": -11.5, "strike": -12.0, "hurt": -12.5, "death": -12.0, "creak": -19.0, "splat": -13.5, "blow": -12.5, "burst": -10.5, "shriek": -11.0, "slash": -11.0,
-        "lash": -14.0, "loop": -17.0, "soft": -17.0, "fire": -11.0, "whoosh": -13.0}
+        "lash": -14.0, "cry": -14.0, "fret": -20.0, "loop": -17.0, "soft": -17.0, "fire": -11.0, "whoosh": -13.0}
 
 
 def L(clip, t0, t1, rate=1.0, db=0.0, at=0.0, hp=60.0, lp=None, fin=0.006, fout=0.05, glide=None, clean=None, drive=0.0):
@@ -61,6 +61,7 @@ def R(event, *layers, room=-17.0, hi=7000.0, loop=None, loud=None):
 
 C = "creatures/"
 F = "fire/"
+B = "baby/"
 
 RECIPES = {
     # ---------------------------------------------------------------- the SERVANT: a man's throat, tired and hollow
@@ -210,6 +211,15 @@ RECIPES = {
     C + "blow_heavy_1": R("blow", L(395361, 0.02, 0.75, 0.72, hp=45), L(413292, 6.04, 6.30, 0.62, db=-9, at=0.09, hp=120), loud=-10.5),
 
     # ---------------------------------------------------------------- FIRE
+    # quest 003 (scripts/quest_baby.gd): the baby, in the room with you, heard through a shut door (the same cries, dull and with the corridor round them), and settling on your shoulder
+    B + "cry_0": R("cry", L(346663, 0.35, 4.35, 1.0, hp=160, fin=0.03, fout=0.25), room=-20.0),
+    B + "cry_1": R("cry", L(346663, 5.70, 7.95, 1.0, hp=160, fin=0.03, fout=0.25), room=-20.0),
+    B + "cry_2": R("cry", L(351770, 9.45, 11.95, 1.0, hp=160, fin=0.03, fout=0.3), room=-20.0),
+    B + "cry_door_0": R("cry", L(346663, 0.35, 4.35, 1.0, hp=160, lp=1100, fin=0.03, fout=0.25), room=-9.0, hi=1500.0, loud=-18.0),
+    B + "cry_door_1": R("cry", L(346663, 5.70, 7.95, 1.0, hp=160, lp=1100, fin=0.03, fout=0.25), room=-9.0, hi=1500.0, loud=-18.0),
+    B + "cry_door_2": R("cry", L(351770, 9.45, 11.95, 1.0, hp=160, lp=1100, fin=0.03, fout=0.3), room=-9.0, hi=1500.0, loud=-18.0),
+    B + "fret_0": R("fret", L(151081, 9.15, 10.80, 1.0, hp=160, fin=0.05, fout=0.3), room=-20.0),
+    B + "fret_1": R("fret", L(151081, 13.75, 14.95, 1.0, hp=160, fin=0.05, fout=0.3), room=-20.0),
     F + "fire_loop": R("loop", L(378639, 1.20, 14.40, 1.0, hp=140), L(234550, 1.00, 13.80, 0.95, db=-1, hp=110, lp=3000), room=None, loop=9.0, hi=5200.0),
     F + "blaze_loop": R("loop", L(387924, 1.00, 19.00, 0.92, hp=95), L(378639, 1.20, 14.40, 0.86, db=-2, hp=250), L(234550, 1.00, 13.80, 0.84, db=-2, hp=150), room=None, hi=8000.0, loop=10.0, loud=-15.0),
     F + "flame_catch_0": R("fire", L(398448, 0.0, 0.74, 0.74, hp=60, fout=0.3), L(386385, 0.0, 0.40, 0.8, db=-3, hp=45), loud=-13.0),
@@ -230,6 +240,9 @@ RECIPES = {
 
 # Every recording used: who recorded it and what they called it.  (id -> uploader, title). `--fetch` adds nothing to this: a new id must be written here by hand, after reading its page.
 CLIPS = {
+    151081: ('PickleJones', '01 baby crying winding down.wav'),
+    346663: ('Adam_N', 'Baby Cry.wav'),
+    351770: ('kennysvoice', 'Fussy Baby FX.mp3'),
     10332: ('batchku', 'caged birds need H2o & light.aif'),
     10347: ('batchku', '4th dimension banshee death.aif'),
     10356: ('batchku', 'bad dental plan.aif'),
@@ -482,7 +495,7 @@ def used():
 
 def credits():
     lines = [BEGIN, "",
-             "**Recorded sounds (round 60).** `creatures/*.wav` and `fire/*.wav` are cut, slowed, layered and levelled from the recordings below by `tools/cut_recordings.py` (its `RECIPES` say which seconds of which",
+             "**Recorded sounds (round 60).** `creatures/*.wav`, `fire/*.wav` and `baby/*.wav` are cut, slowed, layered and levelled from the recordings below by `tools/cut_recordings.py` (its `RECIPES` say which seconds of which",
              "recording make each sound). All of them are **CC0 / public domain** (https://creativecommons.org/publicdomain/zero/1.0/), taken from the FSD50K collection of Freesound clips",
              "(https://zenodo.org/records/4060432). No credit is required; these people recorded the building's voices and are thanked for it.", "",
              "| Freesound clip | Recorded by | Called | Used in |", "|---|---|---|---|"]
@@ -515,6 +528,7 @@ def check():
         if not os.path.exists(os.path.join(AUDIO, name + ".wav")):
             bad.append("%s.wav has a recipe and no file" % name)
     have = {C + f[:-4] for f in os.listdir(os.path.join(AUDIO, "creatures")) if f.endswith(".wav")} if os.path.isdir(os.path.join(AUDIO, "creatures")) else set()
+    have |= {B + f[:-4] for f in os.listdir(os.path.join(AUDIO, "baby")) if f.endswith(".wav")}
     have |= {F + f[:-4] for f in os.listdir(os.path.join(AUDIO, "fire")) if f.endswith(".wav")}
     for name in sorted(have - set(RECIPES)):
         bad.append("%s.wav is there and no recipe says where it came from" % name)

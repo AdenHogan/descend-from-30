@@ -327,9 +327,16 @@ func _bounds() -> Vector2:
 	return Vector2(lo, hi)
 
 
+## The parent of the baby nobody took (scripts/quest_baby.gd): out of their mind, the whole flat is theirs, and they never leave it.
+func _lost_child() -> bool:
+	return str(rec.get("quest", "")) != ""
+
+
 ## The stretch of the flat this resident moves in: its zone round home (wider once it has turned on you), inside the room.
 func _leash() -> Vector2:
 	var b := _bounds()
+	if _lost_child():
+		return b
 	var half := ZONE_HALF_VIOLENT if violent else ZONE_HALF
 	var lo := maxf(b.x, _home_x - half)
 	var hi := minf(b.y, _home_x + half)
@@ -426,6 +433,8 @@ func _player_reachable(p: Node) -> bool:
 
 
 func _greet() -> void:
+	if _lost_child():
+		return                         # (quest 003: they come at you without a word)
 	if ResidentWord.is_friend(rec):
 		say("friend_again")
 		return
@@ -1060,6 +1069,9 @@ func _die() -> void:
 	z_index = 0
 	animated_sprite.fall()
 	WorldState.update_resident(apartment_id, {"dead": true, "hp": 0, "x": global_position.x})
+	if _lost_child():
+		QuestBaby.on_parent_killed(self)
+		return
 	WorldState.add_run_trace("Killed someone still alive behind a locked door.")
 	WorldState.note_resident_killed(apartment_id, global_position.x)   # they'll be back (a revenant, next run)
 	# What they had: the weapon, then their pockets (what they traded you is in there too).

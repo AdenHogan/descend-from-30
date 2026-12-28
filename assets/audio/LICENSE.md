@@ -36,7 +36,7 @@
 
 <!-- recorded sounds: written by tools/cut_recordings.py -->
 
-**Recorded sounds (round 60).** `creatures/*.wav` and `fire/*.wav` are cut, slowed, layered and levelled from the recordings below by `tools/cut_recordings.py` (its `RECIPES` say which seconds of which
+**Recorded sounds (round 60).** `creatures/*.wav`, `fire/*.wav` and `baby/*.wav` are cut, slowed, layered and levelled from the recordings below by `tools/cut_recordings.py` (its `RECIPES` say which seconds of which
 recording make each sound). All of them are **CC0 / public domain** (https://creativecommons.org/publicdomain/zero/1.0/), taken from the FSD50K collection of Freesound clips
 (https://zenodo.org/records/4060432). No credit is required; these people recorded the building's voices and are thanked for it.
 
@@ -53,6 +53,7 @@ recording make each sound). All of them are **CC0 / public domain** (https://cre
 | 119145 | esperri | Shower.wav | mist_loop, sprinkler_flood |
 | 124372 | lollosound | 23 FIACCOLA PASS.aiff | molotov_whoosh |
 | 148972 | Adam_N | Squelch_4.wav | bulb_hurt, crawler_half_born, crawler_hurt, crawler_rotten_death, crawler_rotten_hurt, rotten_hurt, rotten_strike, spitter_death, spitter_hurt, spitter_strike |
+| 151081 | PickleJones | 01 baby crying winding down.wav | fret |
 | 155516 | Planet-Leader | FireExtinguisher.wav | extinguisher_jet |
 | 160350 | qubodup | Hiss.flac | crawler_half_strike, crawler_rotten_strike, crawler_strike |
 | 166124 | Adam_N | Groan_male.wav | longarm_death, longarm_idle, overgrown_death, rotten_death, standard_death |
@@ -78,6 +79,8 @@ recording make each sound). All of them are **CC0 / public domain** (https://cre
 | 320345 | syrvive | Dino Hiss Dragon Roar | big_death |
 | 323496 | Spennnyyy | Dragon Breathing Fire | molotov_ignite |
 | 345731 | noahpardo | Deep Roar Burp.wav | big_hurt |
+| 346663 | Adam_N | Baby Cry.wav | cry, cry_door |
+| 351770 | kennysvoice | Fussy Baby FX.mp3 | cry, cry_door |
 | 352391 | noahpardo | NPX Breath and Spit "puh".wav | spitter_spit |
 | 354095 | Bini_trns | Seven branches are breaking (short), close up, H6.wav | bulb_burst, bulb_hurt, overgrown_hurt, overgrown_spot, overgrown_wake, spitter_death, spitter_hurt |
 | 354097 | Bini_trns | rip of a rotten bough, close up, H6.wav | overgrown_idle, overgrown_strike, spitter_hurt, spitter_idle, spitter_strike |

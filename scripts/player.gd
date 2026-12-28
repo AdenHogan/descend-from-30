@@ -294,6 +294,7 @@ func _ready() -> void:
 	# z 0 and they'll sit behind bodies automatically.
 	z_index = 1
 	_setup_player_light()
+	BabyBundle.on_player(self)                    # (quest 003: seen only while there is a baby to carry)
 	PlayerRig.apply(self, animated_sprite, WorldState.current_character())       # the new characters' sprites (scripts/player_rig.gd); a no-op if a character has no art
 	GroundShadow.attach(self, animated_sprite)        # the contact shadow under the feet (scripts/ground_shadow.gd)
 	DarkSpot.ensure(self)                             # the dark itself is a place to hide (scripts/dark_spot.gd): one per player, always where they are

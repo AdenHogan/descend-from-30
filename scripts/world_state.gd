@@ -2699,6 +2699,8 @@ func _stat_mods_sources() -> Array:
 		out.append(Progression.perk_info(id).get("mods", {}))
 	for id in quest_upgrades:                              # earned from a quest (scripts/quests.gd)
 		out.append(Quests.UPGRADES.get(id, {}).get("mods", {}))
+	if QuestBaby.carrying():                               # (quest 003: half the bar while the baby is on you)
+		out.append(QuestBaby.MOD)
 	return out
 
 
@@ -3434,7 +3436,7 @@ func apartment_span(apartment_id: String) -> int:
 
 ## Can this flat's door be breached? Floors 24 and below (BREACH_TOP_FLOOR) and only a three-room flat — the breach pack, its far-end placement and the nest story are laid out for the long one.
 func _may_breach(apartment_id: String) -> bool:
-	return _apartment_floor(apartment_id) <= BREACH_TOP_FLOOR and apartment_span(apartment_id) >= 3
+	return _apartment_floor(apartment_id) <= BREACH_TOP_FLOOR and apartment_span(apartment_id) >= 3 and not QuestBaby.keeps_whole(_apartment_floor(apartment_id))
 
 
 func _apartment_column(apartment_id: String) -> int:
@@ -5698,13 +5700,13 @@ func haven_info(place: String) -> Dictionary:
 ## Is this corridor floor a safe haven NOW (earned in an earlier run)?
 func haven_floor(floor_num: int) -> bool:
 	var h := haven_info("f%d" % floor_num)
-	return not h.is_empty() and current_run > int(h.get("run", 99))
+	return (not h.is_empty() and current_run > int(h.get("run", 99))) or QuestBaby.safe_floor(floor_num)
 
 
 ## The same for one flat (a rescued hider's).
 func haven_flat(apartment_id: String) -> bool:
 	var h := haven_info(apartment_id)
-	return not h.is_empty() and current_run > int(h.get("run", 99))
+	return (not h.is_empty() and current_run > int(h.get("run", 99))) or QuestBaby.safe_floor(_apartment_floor(apartment_id))
 
 
 # QUESTS (owner round 39 — "let's start on quest mechanics"; scripts/quests.gd, data/quests.json, docs/QUESTS.md).

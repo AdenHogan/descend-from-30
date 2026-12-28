@@ -485,6 +485,12 @@ func _do(step: String) -> void:
 				WorldState.set(p[1], v == "1" or v == "true")
 			else:
 				WorldState.set(p[1], v)
+		"quest":
+			# quest:<id>:<stage> — put a quest at a stage (its place is picked if it has none)
+			Quests.site(p[1])
+			Quests.state_of(p[1])["stage"] = p[2]
+			Quests.state_of(p[1])["started"] = true
+			await _frames(1)
 		"prop":
 			# prop:<group>:<node path from the group's first member, "." for the member itself>:<property>:<value> — set a property on a node of the scene (bool / int / float parsed by its type, else a string): to take ONE part of a thing away and measure the rest
 			# (e.g. prop:flyer:AnimatedSprite2D:visible:0 hides a Seam's body and leaves its light)

@@ -81,6 +81,8 @@ func _process(delta: float) -> void:
 			return
 		visible = true
 		reset_size()
+	elif age < FADE + HOLD and _somebody_asks():
+		age = FADE + HOLD                    # a question has opened while it was up: it makes way
 	age += delta
 	var a: float = clampf(age / FADE, 0.0, 1.0)
 	if age > FADE + HOLD:
@@ -98,10 +100,13 @@ func _place(up: float = 0.0) -> void:
 
 ## Somebody is being asked something, or a line is up where this would go.
 func _in_the_way() -> bool:
-	for n in get_tree().get_nodes_in_group(InteractArbiter.GROUP):
-		if n.has_method("has_choices") and n.has_choices():
-			return true
+	if _somebody_asks():
+		return true
 	if waited >= PATIENCE:
 		return false
 	var mine := Rect2(position, size).grow(8.0)
 	return HUD._bubble_rects().any(func(r): return r.intersects(mine))
+
+
+func _somebody_asks() -> bool:
+	return get_tree().get_nodes_in_group(InteractArbiter.GROUP).any(func(n): return n.has_method("has_choices") and n.has_choices())

@@ -134,6 +134,8 @@ var _carry: float = 0.0                # the fraction of damage carried between 
 var _react: float = 0.0                # defender: the alert beat
 var _scan_t: float = 3.0
 var _face: float = 1.0
+var _beat: float = 1.0                 # (a patrol) which end they are walking to
+var _turned: bool = false              # ... and whether they are standing at the other
 var _quiet_t: float = 0.0              # time with no threat in sense
 var _said: Dictionary = {}             # one-shot lines this encounter (reset when the threat clears)
 var rescuing: bool = false             # a rescue is ON: shouting for help while the dead walk at them (SurvivorPlan.rescue_status)
@@ -256,6 +258,8 @@ func _build_sprite() -> void:
 	animated_sprite = NeighbourRig.make(look, weapon)
 	add_child(animated_sprite)
 	GroundShadow.attach_at_origin(self, animated_sprite, NeighbourRig.SHADOW)
+	if bool(rec.get("baby", false)):
+		take_baby()
 	animated_sprite.face(_face)
 	# how they already are when you come upon them (nobody is seen getting down into it)
 	if role == "patient":
@@ -633,6 +637,9 @@ func _idle_at_post(delta: float, hurt: bool) -> void:
 	if hurt:
 		_play("Wounded")
 		return
+	if bool(rec.get("patrol", false)):
+		_patrol(delta)
+		return
 	if absf(global_position.x - post) > 6.0:
 		_walk_to(post, WALK, delta)
 		return
@@ -647,6 +654,29 @@ func _idle_at_post(delta: float, hurt: bool) -> void:
 	if _scan_t <= 0.0:
 		_scan_t = _rng.randf_range(SCAN_MIN, SCAN_MAX)
 		_face = -_face                       # a slow look the other way: the "holding the post" pattern
+
+
+## The parent on the floor they keep (quest 003): one end to the other and back, a stop and a look at each, the gun in the hand. They stand for you.
+func _patrol(delta: float) -> void:
+	_show_weapon(true)
+	if _player_gap() < WORK_GAP or has_choices():
+		_play("Idle")
+		_face = AiMind.facing(global_position.x, _player().global_position.x, _face)
+		return
+	if _scan_t > 0.0 and _turned:
+		_scan_t -= delta
+		_play("Idle")
+		return
+	_turned = false
+	if _walk_to(QuestBaby.PATROL.y if _beat > 0.0 else QuestBaby.PATROL.x, WALK * 0.8, delta):
+		_beat = -_beat
+		_turned = true
+		_scan_t = _rng.randf_range(SCAN_MIN, SCAN_MAX)
+
+
+## The baby goes onto their front.
+func take_baby() -> void:
+	BabyBundle.on_rig(animated_sprite)
 
 
 ## Somebody with a job in the wall behind them (quest 004's maintenance worker at the lift's wiring): back to us, a hand up to it now and then.
@@ -667,13 +697,17 @@ func _work(delta: float) -> void:
 func _hold_chatter() -> void:
 	# Say hello once when the player first comes close; a thanks if they have been fighting alongside.
 	var g := _player_gap()
+	if g < 120.0 and QuestBaby.steps_up(quest_id):
+		_said["greet"] = true                      # (this IS their hello)
+		talk()
+		return
 	if g < 140.0 and not _said.has("greet"):
 		_said["greet"] = true
 		var hail: String = str(Quests.def(quest_id).get("hail", "")) if quest_id != "" and not Quests.started(quest_id) else ""
 		if hail != "":                                 # a quest's own first words, called across the corridor
 			say_text("quest", hail)
 			return
-		say("greet" if int(rec.get("met", 0)) <= 1 else "greet_again")
+		say("haven" if bool(rec.get("patrol", false)) else "greet" if int(rec.get("met", 0)) <= 1 else "greet_again")
 		_face = AiMind.facing(global_position.x, _player().global_position.x, _face)
 
 

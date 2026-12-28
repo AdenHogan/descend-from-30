@@ -1,6 +1,6 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-27, after round **68**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-28, after round **69**.
 
 ## Where things stand
 
@@ -17,10 +17,11 @@
 - **Round 66: a playtest by the owner's partner** (the first by somebody new): floor 30 is a warm-up in EVERY run and 29-27 ease in (flats capped, a first weapon on 30: `docs/THREE_RUN_ARC.md`), listening says how close the nearest one is, barricades come off by hand for 20 stamina and the door behind opens (`docs/STAMINA.md`), more weapons behind open and shut doors. 65b: a character who died mid-search left every door dead for the next one.
 - **Round 67: the tutorial rebuilt for a first-time player** (same playtester): a card that says what to do with the buttons drawn for keyboard, pad or touch, an arrow to the place, every line waits for a press, the switch between combat and scavenge is taught, the neighbour cannot kill a learner (`docs/TUTORIAL.md` "Round 67"). Seen in captures; nobody new has played it yet. Two added lines are placeholders (`3003_grab`, `3003_combat_ready`).
 - **Round 68: quest 004, the maintenance worker** (`docs/QUESTS.md`): three fuses, a ride ten floors down, a three-floor leash. His lines are placeholders. Also cured: the lift's passenger was drawn as the coloured template.
-- **Next, in the order the owner approved (2026-12-26):** 003 the Babysitter, then somebody who walks with you, and the barricade-keeper; 005 the Prepper is KEPT, as a joke (`docs/QUEST_LIST.md`). Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
+- **Round 69: quest 003, the Babysitter** (`docs/QUESTS.md`): take the baby or leave them; a safe floor or a hostile parent in later runs. Placeholder lines, sounds nobody has heard, unplayed.
+- **Next, in the order the owner approved (2026-12-26):** somebody who walks with you, and the barricade-keeper; 005 the Prepper is KEPT, as a joke (`docs/QUEST_LIST.md`). Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
 - **Waits for Pixel Lab credit** (0.75 of a generation left; ask before spending): biome art, boss set pieces, and everything in the order above. The merchant in the lift is the last figure in the building still drawn as the coloured
   template: a person row in `tools/art/neighbours.py` would dress them (offered, not asked for).
-- **None of rounds 54-64 has been played by the owner, and nobody has listened to round 60's sounds.** Everything about feel is a first guess.
+- **None of rounds 54-64, nor 68-69, has been played by the owner, and nobody has listened to round 60's sounds.** Everything about feel is a first guess.
 
 ## Checks
 
@@ -38,7 +39,7 @@
 3. **The bag** (`docs/ENEMY_TUNING.md` 4): whether bank notes should take a slot before the wallet, and whether an empty gun is worth its slot.
 4. The four old synthesised moans (`assets/audio/zombie/moan_1..4.wav`) lie unused until the owner has heard the new voices.
 5. Placeholder lines: everything under `settle`, `talk`, `need_*`, `friend_*`, `goods`, `price`, `any`, `quiet` in `data/npc_dialogue.json`; `failing`, `word_*`, `tip_*` in `data/survivor_dialogue.json`; the first barricaded flat's line in `door.gd`.
-6. **The voices:** the owner's own recordings (`docs/VOICES.md`, the sheet), and whether the playable characters should babble too (silent now). The lines of quests 004 and 006 in `data/quests.json`. Quest 004's sheet says four floors for the ride after he dies; every other ride is five, so it is five.
+6. **The voices:** the owner's own recordings (`docs/VOICES.md`, the sheet), and whether the playable characters should babble too (silent now). The lines of quests 003, 004 and 006 in `data/quests.json`. Quest 004's sheet says four floors for the ride after he dies; every other ride is five, so it is five. Quest 003 gives a legendary bat for killing the parent, as its sheet says; of Johnny's gun the owner said "rewarding someone's death with a free weapon isn't what we do": theirs to settle.
 7. The older, longer list (Joe's clips, the logo, dark zones, the pack's frame, the stairs): `docs/OWNER_QUESTIONS.md`.
 
 ## Standing decisions

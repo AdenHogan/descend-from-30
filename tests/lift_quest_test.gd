@@ -113,7 +113,7 @@ func _test_sites() -> void:
 		if Quests._fire_near(f - 10, 1):
 			by_fire += 1
 	check(bad.is_empty(), "200 buildings: always on 17-26, never the shopkeeper's floor, the ride never ends on one (%s)" % str(bad.slice(0, 5)))
-	check(shared <= 6, "he shares a floor with another quest only when there is nowhere else (%d in 200)" % shared)
+	check(shared <= 12, "he shares a floor with another quest only when there is nowhere else (%d in 200)" % shared)
 	check(floors.size() >= 7, "different buildings, different floors (%d)" % floors.size())
 	check(by_fire <= 24, "the ride rarely ends beside where a fire starts (%d in 200)" % by_fire)
 	_fresh()

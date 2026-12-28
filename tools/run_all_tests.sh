@@ -61,6 +61,12 @@ else
 	echo "FAIL   opening art — run: python3 tools/art/opening.py"; head -3 "$LOG_DIR/_opening.log"
 	bad=$((bad + 1))
 fi
+if python3 tools/art/baby.py --check >"$LOG_DIR/_baby.log" 2>&1; then
+	echo "ok     the baby and the pram (assets/quest current)"
+else
+	echo "FAIL   the baby and the pram — run: python3 tools/art/baby.py"; head -3 "$LOG_DIR/_baby.log"
+	bad=$((bad + 1))
+fi
 # Every window, stairwell, balcony and the lobby's way out looks out on the opening's own city (assets/city/, assets/lobby/exit_*, assets/rooms/balcony*.png): a sky or a building redrawn THERE makes these stale.
 if python3 tools/art/outside_check.py >"$LOG_DIR/_outside.log" 2>&1; then
 	echo "ok     views out of the building (assets/city, balconies, the lobby's way out current)"

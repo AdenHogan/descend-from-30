@@ -131,9 +131,20 @@ A fourth `kind`, **`lift`**: a corridor giver whose post is the lift. Never on a
   (`HIDDEN`, dealt at the first talk of each run and topped back up to five): walk-in flats and staff rooms then held 5-8 in six buildings of six.
 - Every line is a placeholder (`hail`, `leash_warning`, `speaker` and the states in `data/quests.json`). Tests: `lift_quest_test`.
 
+### 003 — The Babysitter (baby, floors 13–26; `scripts/quest_baby.gd`, `baby_pram.gd`, `baby_bundle.gd`, round 69)
+A fifth `kind`, **`baby`**: a walk-in flat with a pram in it and nobody there. Crying is heard at the door ([listen]) and through it as you pass. It does not draw the things.
+- **The question** is put by the pram: take them, or leave them. A baby left behind can still be fetched until the parent has been met or the run is over.
+- **Taken** (`carry`): max stamina halved (`QuestBaby.MOD`, a modifier, never a write). They hang on the player's front in every drawing that shows a front, are cut by the stairs with the body, and fret now and then.
+- **The parent** stands on a floor 3–10 below, seeded; if the player gets past them (lift, rope) they are put lower, so they cannot be missed. They take the baby, and patch the player up (5 health, a full breath): an addition to the sheet, so that a third character's help is worth something too.
+- **Died carrying:** the parent found them. It counts as helped.
+- **`safe`**, later runs: the parent patrols their own corridor with a gun and the baby. No enemies, no fire; every door on the floor is open; bandages, painkillers, four bullets and 12 scrap lie by the pram each run.
+- **Left** (`left`, `told`): the parent is met on their way back up. In later runs (`gone`) they are in the flat, hostile without a word, on a leash the length of the flat. Killed, they leave their bat: legendary, 24 swings against the ordinary 8.
+- Each of the parent's faces is one of the ordinary neighbours', dealt by the building. Every line is a placeholder. `quest_banner.gd` makes way when somebody asks a question.
+- Of 150 buildings, 8 share a floor with another quest and 1 has the flat behind a broken door. Tests: `baby_quest_test`; the stairs with the baby carried: `BABY=1 tools/stair_border_check.sh`.
+
 ## Not built yet
 
-- **002 / 003 / 005 / 007 / 008 / 009 / 011** per `QUEST_LIST.md`; the general
+- **002 / 005 / 007 / 008 / 009 / 011** per `QUEST_LIST.md`; the general
   quest log beyond the journal page, quest-room reservation and achievements are still open (GDD §11).
 - Choosing a quest option with a **gamepad or keyboard**: the options are buttons in the bubble (mouse / touch) and nothing focuses them.
 - A dev hook in the F1 menu to jump a quest's stage (tests set it directly).

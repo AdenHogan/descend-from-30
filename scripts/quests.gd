@@ -144,6 +144,9 @@ static func site(qid: String) -> Dictionary:
 	if str(d.get("kind", "")) == "lift":
 		st["site"] = QuestLift.pick_site(cands)
 		return st["site"]
+	if str(d.get("kind", "")) == "baby":
+		st["site"] = QuestBaby.pick_site(cands)
+		return st["site"]
 	for clearance in FIRE_CLEARANCE_STEPS:
 		for f in cands:
 			if f in WorldState.MERCHANT_FLOORS or _fire_near(f, int(clearance)):
@@ -192,17 +195,14 @@ static func _fire_near(f: int, clearance: int = FIRE_CLEARANCE) -> bool:
 static func is_quest_flat(apt: String) -> bool:
 	if not WorldState.survivor_rule:
 		return false                 # the quests' people live under the survivor rule (WorldState.survivor_rule)
-	for qid in ids():
-		if str(def(qid).get("kind", "")) == "flat" and str(site(qid).get("apt", "")) == apt:
-			return true
-	return false
+	return quest_for_flat(apt) != ""
 
 
 static func quest_for_flat(apt: String) -> String:
 	if not WorldState.survivor_rule:
 		return ""
 	for qid in ids():
-		if str(def(qid).get("kind", "")) == "flat" and str(site(qid).get("apt", "")) == apt:
+		if str(def(qid).get("kind", "")) in ["flat", "baby"] and str(site(qid).get("apt", "")) == apt:
 			return qid
 	return ""
 
@@ -250,6 +250,11 @@ static func corridor_records(floor_num: int) -> Array:
 	for qid in ids():
 		var d := def(qid)
 		var kind: String = str(d.get("kind", ""))
+		if kind == "baby":
+			var parent := QuestBaby.record_for(floor_num)
+			if not parent.is_empty():
+				out.append(parent)
+			continue
 		if not (kind in ["corridor", "lift"]):
 			continue
 		var s := site(qid)
@@ -275,6 +280,9 @@ static func populate_flat(room: Node, apt: String, entrance_side: String) -> Arr
 	var run := WorldState.current_run
 	var far_mod: int = (int(room.get("_span")) - 1) if entrance_side == "left" else 0
 	var base_x: float = float(room.LEFT_WALL_X) + far_mod * float(room.MODULE_WIDTH) + 120.0
+	if str(d.get("kind", "")) == "baby":
+		QuestBaby.populate(room, apt, entrance_side, base_x)
+		return spawned
 	var specs: Array = []
 	if run <= 1:
 		for npc in d.get("npcs", {}):
@@ -342,6 +350,8 @@ static func listen_state(apt: String) -> Dictionary:
 	if qid == "":
 		return out
 	var d := def(qid)
+	if str(d.get("kind", "")) == "baby":
+		return QuestBaby.listen()
 	var specs: Array = []
 	if WorldState.current_run <= 1:
 		for npc in d.get("npcs", {}):
@@ -372,6 +382,8 @@ static func settle_time_skip() -> void:
 			QuestBreach.settle(qid)
 		if str(def(qid).get("kind", "")) == "lift":
 			QuestLift.settle(qid)
+		if str(def(qid).get("kind", "")) == "baby":
+			QuestBaby.settle()
 		if str(def(qid).get("kind", "")) != "flat":
 			continue
 		for skey in WorldState.killed_zombies.keys():
@@ -489,12 +501,13 @@ static func talk(who: Node) -> String:
 		st["started"] = true
 		_banner("NEW QUEST", qid)
 	QuestLift.on_talk(qid)
+	QuestBaby.on_talk(who)
 	var lines := _lines_for(qid, stage(qid), who)
 	var line := ""
 	if not lines.is_empty():
 		line = str(lines[randi() % lines.size()])
 	if line != "":
-		who.say_text("quest", line, TALK_HOLD)
+		who.say_text("quest", _filled(qid, line), TALK_HOLD)
 	who.show_choices(choices(qid))
 	return line
 
@@ -720,6 +733,8 @@ static func protects(rec: Dictionary) -> bool:
 	if not is_giver(rec):
 		return false
 	var qid: String = str(rec.get("quest", ""))
+	if str(def(qid).get("kind", "")) == "baby":
+		return true                    # the parent is not somebody the things get to finish: there is a baby in it
 	return bool(def(qid).get("protected_until_met", true)) and not started(qid)
 
 

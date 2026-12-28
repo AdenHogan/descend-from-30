@@ -12,6 +12,8 @@
 #
 # CAST=vivianne|alex|amina draws the player as that character for the run (round 61: a coat and long hair are wider than he is; they climb and fall with his own strips, so the same post has to hold them).
 #
+# BABY=1 has the baby of quest 003 on the player's front (round 69).
+#
 # The frames of each crossing's worst leak are kept in the crossing's folder under $OUT (default /tmp/stair_border) as leak_worst.png.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -23,6 +25,7 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 export XDG_DATA_HOME=$OUT/xdg_data XDG_CONFIG_HOME=$OUT/xdg_cfg XDG_CACHE_HOME=$OUT/xdg_cache
 LOAD="newgame,healthy,floor:%d,scene:res://scenes/building_floors.tscn,w:60,clear,x:%d,face:%s"
 [ -n "${CAST:-}" ] && LOAD="$LOAD,cast:$CAST"
+[ -n "${BABY:-}" ] && LOAD="${LOAD/newgame,/newgame,ws:survivor_rule:1,quest:baby:carry,}"
 status=0
 cross() {   # name floor x face side edge(down|up) [presses: 1 = the stairs, 2 = the banister's jump (a deliberate second press)] [god: 1 = god mode on, the jump costs nothing]
 	local name=$1 floor=$2 x=$3 face=$4 side=$5 edge=$6 presses=${7:-1} god=${8:-0}
