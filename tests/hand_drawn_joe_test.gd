@@ -781,7 +781,7 @@ func _test_arms() -> void:
 		PlayerRig.play_as(spr, "hold_idle", "katana_idle")
 		o.carry("014")
 		o._process(0.0)
-		check(o.visible and o.animation == "hold_idle" and o.held.visible and is_equal_approx(o.held.region_rect.position.y, float(items.find("014")) * 53.0), "%s: the bat is in the fist, standing ready" % key)
+		check(o.visible and o.animation == "hold_idle" and o.held.visible and is_equal_approx(o.held.region_rect.position.y, float(items.find("014")) * float(NeighbourRig.meta()["held"]["cell"])), "%s: the bat is in the fist, standing ready" % key)
 		var x: float = o.held.position.x
 		spr.flip_h = true
 		o._process(0.0)
@@ -821,7 +821,8 @@ func _test_two_hands() -> void:
 	var slot: int = HUD.selected_slot
 	var pack: Array = WorldState.inventory.duplicate()
 	HUD.selected_slot = 0
-	for row in [["001", "hold", "swing_knife", 0], ["002", "hold", "swing_sword", 0], ["003", "hold", "swing_sword", 100], ["012", "hold2", "swing_bat", 105], ["013", "hold2", "swing_bat", 105], ["014", "hold2", "swing_bat", 98], ["017", "hold2", "swing_bat", 98]]:
+	# (the bats are longer than life on purpose: at 100 cm they read as clubs on these big-headed figures; the owner, twice, round 70c)
+	for row in [["001", "hold", "swing_knife", 0], ["002", "hold", "swing_sword", 0], ["003", "hold", "swing_sword", 100], ["012", "hold2", "swing_bat", 138], ["013", "hold2", "swing_bat", 141], ["014", "hold2", "swing_bat", 134], ["017", "hold2", "swing_bat", 134]]:
 		WorldState.inventory.clear()
 		WorldState.add_to_inventory(row[0])
 		var kind: String = pl._get_equipped_weapon_type()

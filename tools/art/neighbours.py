@@ -1262,7 +1262,7 @@ PEOPLE = {
 # Each drawn along +x from the fist at (0, 0), in Joe's pixels (he is 46 of them tall: one is about 4 cm), then turned to every 15 degrees by sampling the shape, never by turning a small picture: the pixels stay
 # square and on the grid. The middle 3 x 3 is left out: that is the fist, which shows in front of the handle.
 ANGLES = 24
-WCELL = 53                                                              # odd: the fist's middle pixel is the cell's (26, 26)
+WCELL = 71                                                              # odd: the fist's middle pixel is the cell's (35, 35)
 WMID = WCELL // 2
 
 
@@ -1290,10 +1290,10 @@ HELD = {
     '003': [(_taper(-5.0, 2.6, 0.9, 0.9), '3a2a30', '241a20'), (_poly([(2.3, -2.4), (3.5, -2.4), (3.5, 2.4), (2.3, 2.4)]), 'c8a040', '8c6a28'), (_poly([(3.4, -1.05), (18.6, -1.05), (21.0, 0.6), (18.6, 1.05), (3.4, 1.05)]), 'eef2f4', 'a2aeba')],     # a sword
     '004': [(_poly([(-2.2, -1.0), (1.4, -1.0), (0.6, 3.6), (-3.0, 3.6)]), '4a3228', '3a2620'), (_poly([(-2.4, -3.4), (8.6, -3.4), (8.6, -1.5), (-2.4, -1.5)]), '9aa2ae', '9aa2ae'), (_poly([(-2.0, -1.5), (6.6, -1.5), (6.6, -0.3), (-2.0, -0.3)]), '4e525e', '4e525e'),
             (_poly([(1.4, -0.4), (4.4, -0.4), (4.4, 1.6), (1.4, 1.6)]), '34363e', '34363e')],                      # a gun
-    '012': [(_taper(-6.4, 3.2, 0.95, 0.8), '3a3842', '1f1d24'), (_taper(3.0, 18.6, 0.6, 0.6), 'dfe4e8', 'aab2bc'), (_poly([(17.4, -0.9), (19.4, -1.0), (20.8, 3.2), (20.0, 4.4), (17.6, 3.6)]), 'c2c8d0', '7c8490')],         # a golf club: a wrapped grip, a thin shaft, an iron's head
-    '013': [(_taper(-6.4, 4.4, 0.95, 0.95), '35658a', '1f3e56'), (_poly([(4.2, -0.9), (6.6, -1.75), (20.6, -1.75), (21.4, -1.1), (21.4, 1.1), (20.6, 1.75), (6.6, 1.75), (4.2, 0.9)]), 'ead2a0', 'c39f64'), (_poly([(7.0, -0.35), (20.2, -0.35), (20.2, 0.35), (7.0, 0.35)]), 'd9ba80', 'd9ba80')],                 # a cricket bat: a long bound handle, sloping shoulders, a long narrow blade with a spine
-    '014': [(_poly([(-7.2, -1.4), (-6.2, -1.4), (-6.2, 1.4), (-7.2, 1.4)]), '8a5a32', '5a3620'), (_taper(-6.4, 0.5, 0.8, 0.8), '6a4a38', '45302a'), (_taper(0.4, 8.0, 0.8, 1.15), 'c08a50', '8e6238'), (_taper(7.8, 14.0, 1.15, 1.9), 'cf9a5c', '94683c'), (_taper(13.8, 18.4, 1.9, 1.95), 'd8a566', '9a6c3e'), (_taper(18.2, 19.4, 1.75, 1.0), 'c89458', '8a5e36')],    # a baseball bat: a knob, a taped grip, one long taper, a round end
-    '017': [(_poly([(-7.2, -1.4), (-6.2, -1.4), (-6.2, 1.4), (-7.2, 1.4)]), '2c2a30', '1c1a20'), (_taper(-6.4, 0.5, 0.8, 0.8), '3a3842', '201e26'), (_taper(0.4, 8.0, 0.8, 1.15), 'c2cad2', '808a96'), (_taper(7.8, 14.0, 1.15, 1.9), 'd8dee4', '8b95a1'), (_taper(13.8, 18.4, 1.9, 1.95), 'e6eaee', '949eaa'), (_taper(18.2, 19.4, 1.75, 1.0), '3a3842', '201e26')],    # an aluminium one: the same shape, a black cap
+    '012': [(_taper(-6.8, 4.2, 1.05, 0.9), '3a3842', '1f1d24'), (_taper(4.0, 27.2, 0.7, 0.7), 'dfe4e8', 'aab2bc'), (_poly([(25.6, -1.1), (28.0, -1.2), (29.6, 4.0), (28.6, 5.4), (25.8, 4.6)]), 'c2c8d0', '7c8490')],         # a golf club: a wrapped grip, a thin shaft, an iron's head
+    '013': [(_taper(-6.8, 3.0, 1.05, 1.05), '35658a', '1f3e56'), (_poly([(2.8, -1.0), (5.4, -2.4), (29.8, -2.4), (30.8, -1.5), (30.8, 1.5), (29.8, 2.4), (5.4, 2.4), (2.8, 1.0)]), 'ead2a0', 'c39f64'), (_poly([(6.0, -0.45), (29.4, -0.45), (29.4, 0.45), (6.0, 0.45)]), 'd9ba80', 'd9ba80')],                 # a cricket bat: the bound handle is just what the hands need, the rest is blade, with its ridge
+    '014': [(_poly([(-7.4, -1.6), (-6.2, -1.6), (-6.2, 1.6), (-7.4, 1.6)]), '8a5a32', '5a3620'), (_taper(-6.4, 1.5, 0.9, 0.9), '6a4a38', '45302a'), (_taper(1.4, 11.0, 0.9, 1.35), 'c08a50', '8e6238'), (_taper(10.8, 19.0, 1.35, 2.45), 'cf9a5c', '94683c'), (_taper(18.8, 26.6, 2.45, 2.55), 'd8a566', '9a6c3e'), (_taper(26.4, 27.8, 2.4, 1.5), 'c8925a', '8e6238')],    # a baseball bat: a knob, a taped grip, one long taper, a round end
+    '017': [(_poly([(-7.4, -1.6), (-6.2, -1.6), (-6.2, 1.6), (-7.4, 1.6)]), '2c2a30', '1c1a20'), (_taper(-6.4, 1.5, 0.9, 0.9), '3a3842', '201e26'), (_taper(1.4, 11.0, 0.9, 1.35), 'c2cad2', '808a96'), (_taper(10.8, 19.0, 1.35, 2.45), 'd8dee4', '8b95a1'), (_taper(18.8, 26.6, 2.45, 2.55), 'e6eaee', '949eaa'), (_taper(26.4, 27.8, 2.4, 1.5), 'c2cad2', '7c8692')],    # an aluminium one: the same shape, a black cap
     'torch': [(_taper(-3.6, 4.4, 1.05, 1.05), '4a4e58', '2c2e36'), (_poly([(4.2, -1.2), (6.0, -2.1), (8.2, -2.1), (8.2, 2.1), (6.0, 2.1), (4.2, 1.2)]), '8a909c', '565c68'), (_poly([(8.0, -1.7), (9.2, -1.7), (9.2, 1.7), (8.0, 1.7)]), 'fff2c8', 'f0d890')],      # the torch (the players')
 }
 
@@ -1322,6 +1322,9 @@ def held(item, turn, sub=5):
     votes = np.stack([(which == i + 1).reshape(WCELL, sub, WCELL, sub).sum(axis=(1, 3)) for i in range(len(cols))])
     img = np.zeros((WCELL, WCELL, 4), np.uint8)
     solid = votes.sum(axis=0) >= 0.42 * sub * sub
+    if item in ('013', '014', '017'):                                               # a pixel hanging on by one side is a splinter on a clean edge (never the golf club: its shaft on the slant is all corners)
+        q = np.pad(solid, 1).astype(int)
+        solid &= (q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]) > 1
     solid[WMID - 1:WMID + 2, WMID - 1:WMID + 2] = False
     table = np.array([rgb(c) + (255,) for c in cols], np.uint8)
     img[solid] = table[votes.argmax(axis=0)[solid]]
