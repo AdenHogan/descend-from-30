@@ -3534,3 +3534,5 @@ Painkillers in bathrooms 3 -> 2, so bandages are "a bit more common than painkil
   Found on the way: a preload of `building_floors.gd` from anything the HUD holds closes the creatures' preload ring (the import said "Failed to compile" in `player.gd`): `load` it instead. `dev_menu_test` builds every moment of every quest in its real flat or corridor and checks who is there.
 
 - **Round 69c (2026-12-28): the quests' text as a workbook** (owner: "an excel sheet or something appropriate that I can look at the current quests text... begin replacing and adding my own text and narrative design"). `tools/quest_text.py`, `docs/writing/quest_text.xlsx`; `docs/QUESTS.md` "The owner's writing". The way back in is tested with every yellow cell filled.
+
+- **Round 69d (2026-12-28): Pixel Lab Tier 1 bought; Vivianne's first five takes** (5.25 generations; run and raised fist good, walk not yet; nothing wired into the game): `docs/PIXELLAB.md`.

@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "0605ed9a-d19b-44dc-84fa-1d8380fe9788",
+ "params": {
+  "character_id": "ae597777-69a7-4829-a11b-dfa78bec0d45",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "walking forward with long relaxed strides, the arms hanging apart at the sides and swinging back and forth past the hips in turn, the hands far from each other, the coat swaying, the head held up, the long loose hair swinging with the body",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "e91bc414-2b1c-4adb-b3e3-4adacd28c6a8"
+}

@@ -193,7 +193,13 @@ the clips that came back nearly still were trimmed to the frames that move (`sou
 **Not run (kept for later, 0.75 generations left after round 53s spent 1 on the vault's backside landing, round 53r 1 on its squat landing, round 53q 2 on the vault and round 53o 2 on the stairs walks; 0.75 pays for NO clip (1.0 each), so a retry of either vault take - `vault_over` came back face up rather than dropping - waits for the owner's subscription too; the descent's landing TURN - side view, then the front three-quarter, then the S flight, the climb's inverse - needed none: it is built from the strips already here):** the hiding sprites (low priority, the owner), `full sprinting`, and every other character - Alex, Vivianne and Amina each need their own stored
 character (0.25 generations when all eight stills are supplied, as for Joe) and their own clips (about 1 generation a clip): a subscription is the right way to do those, and the recipes in `joe_anims.py` are the starting point. **Steam's AI-content disclosure** still applies to everything generated and is the owner's decision before it ships.
 
-## The order for all four (round 61: READY, nothing sent, nothing spent)
+## The first batch on the subscription (2026-12-28)
+
+The owner bought Tier 1. Vivianne is stored (0.25; character `ae597777-69a7-4829-a11b-dfa78bec0d45`) and five takes are made: **5.25 spent, 1994.75 of 2,000 left.** NOT in the game; `docs/art_reference/cast_pixellab/vivianne/first_look.gif` has them beside what is. Jobs took 16-45 s.
+- `run_se`: good at the first go. `hold_idle_b`: good (rises into the stance, then holds: loop its last frames); `hold_idle` never raised the fist. **Say what the arm does ("bent at the elbow, the fist beside the shoulder"), not where the fist is.**
+- **The walk is not there yet.** `walk_se` (the service's "walking") clasps the hands at the belt; `walk_se_b` (our words) swings the arms, but never lands a full second stride and does not loop. The long coat hides the legs. To try next: `skeleton-v3` with `arm_swing` / `stride` (2-4 generations). The second takes live in `cast_order.AGAIN`.
+
+## The order for all four (round 61: ready; begun 2026-12-28, above)
 
 Owner, 2026-12-25: "we'll have to go through pixel lab to get clear and clean animation sprites". Everything that pass needs is prepared, so it can start the day there is credit:
 

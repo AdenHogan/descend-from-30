@@ -7,7 +7,7 @@ What it holds:
     draws nothing and stores them exactly as they are (0.25 generations each, measured on Joe), and every take after that moves THEM, not something like them;
   * EVERY TAKE each of them needs: the ones Joe has (his own words and views, tools/pixellab/joe_anims.py, so the four move alike) and the ones nobody has yet, him included (a weapon held and swung, the gun, the torch,
     the throw, the shove, the lash, the roll, the listen, the knock, the rope, three ways of hiding);
-  * what it costs. `plan` prints it. NOTHING is spent by anything here without --go, and nothing may be sent before the owner has said yes and subscribed: the trial has 0.75 of a generation left.
+  * what it costs. `plan` prints it. NOTHING is spent by anything here without --go, and nothing is sent without the owner's yes (Tier 1 since 2026-12-28).
 
     python3 tools/pixellab/cast_order.py stills                      writes docs/art_reference/cast_pixellab/<who>/char/input_<direction>.png, and the turn sheet beside them
     python3 tools/pixellab/cast_order.py --check                     fails when the stills on disk are not what the drawings make, or a take is not fit to send (in the gate)
@@ -90,6 +90,13 @@ NEW = {
     'hide_curled': _new('south-east', 'sitting curled up small with the knees drawn up and both arms wrapped round them, the head up, holding very still', 'hidden, in the dark or low down', True),
     'hide_upright': _new('south', 'standing upright with both arms held tight against the body, holding very still, breathing shallowly', 'hidden, shut in', True),
 }
+# Second takes, by person: what the first one got wrong, asked for again in clearer words (the first look, 2026-12-28).
+AGAIN = {'vivianne': {
+    'walk_se_b': _new('south-east', 'walking forward with long relaxed strides, the arms hanging apart at the sides and swinging back and forth past the hips in turn, the hands far from each other, the coat swaying, the head held up',
+                      'the walk again: the first clasped her hands at the belt'),
+    'hold_idle_b': _new('south-east', 'lifting one arm bent at the elbow until the closed fist is held up beside the shoulder, then staying on guard with the fist raised, the knees slightly bent, the head held up',
+                        'the ready stance again: the first never raised the fist'),
+}}
 NAMED = r'\b(bat|crowbar|hammer|knife|sword|blade|gun|pistol|torch|light|weapon|bottle|tin|rope|door|wall|stairs?|rail|bannister|floor|ground|room|zombie|monster|game)\b'     # a thing or a place that is named is drawn
 
 
@@ -97,6 +104,7 @@ def takes(who):
     """{take: recipe} that `who` still needs, his own words with hers added."""
     out = {} if who == 'joe' else _had()
     out.update({k: dict(v) for k, v in NEW.items()})
+    out.update({k: dict(v) for k, v in AGAIN.get(who, {}).items()})
     if who == 'vivianne':
         for r in out.values():
             if r['how'] == 'custom':

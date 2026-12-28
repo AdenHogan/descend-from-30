@@ -8,8 +8,7 @@
   Servant**, floors 12-6 (59), **enemy tuning: the things take turns** (60); fire rebuilt and the sprinkler panel (55b-55d); survivors' fights that end and pay (58).
 - **Round 61: Vivianne, Amina and Alex have bodies of their own** (owner: "Maybe we can get you to try Amina Vivianne and Alex"), drawn by code on Joe's frames: every strip he has, their fallen bodies too (`docs/CHARACTERS.md` "What they look like"; `tools/art/cast.py`). The owner likes them and
   sees the joints ("great first go through ... we'll have to go through pixel lab to get clear and clean animation sprites"): **they are stand-ins, do not polish them further by hand, and make no more hand-built arm poses.** The residents' fighting and calling poses have Joe's own arms now (`docs/NEIGHBOURS.md`).
-- **The Pixel Lab pass is ready to send** (`tools/pixellab/cast_order.py plan`; `docs/PIXELLAB.md` "The order for all four"): the three as eight stills each, and every take for all four, weapons, shove, gun, torch, roll, rope and hiding included. About 159 generations, 240 with retakes; 0.75 are left. **Send nothing until the owner has
-  subscribed and said yes.** First thing then: `store` the three, then one take each to look at together before the rest.
+- **Pixel Lab: Tier 1 bought 2026-12-28, 1994.75 of 2,000 left.** Vivianne is stored; her run and raised-fist stance are good, her walk is not yet (`docs/PIXELLAB.md` "The first batch on the subscription"). Nothing is in the game. The rest of the order (`tools/pixellab/cast_order.py plan`: about 160 generations, 240 with retakes) waits for the owner's yes after seeing these.
 - **Round 60** was round 59's "still to do" list: the living have bodies of their own (`docs/NEIGHBOURS.md`), recorded sounds for every creature and the fire (`docs/AUDIO.md`), the fights measured and tuned (`docs/ENEMY_TUNING.md`), a play checklist (`docs/PLAYTEST_CHECKLIST.md`, 28 lines now).
 - **Round 63: the Rot is built** (`docs/ROT.md`): floors 20-13 go off, thinning to 10 under the plants, corridors and flats; a **Rot Servant** that comes to a hurt player by smell and a **Rot Bloated** that swells and bursts. Round 62 finished the Overgrown floors (`docs/OVERGROWTH.md`).
 - **Round 64: the NPC overhaul has begun** (its scope was never written down by anybody; the order is mine). Built: residents you can talk to, help and haggle with, the living's fear of fire (`docs/RESIDENTS.md` "Talking to them", `docs/NPC_AI.md`).
@@ -21,7 +20,7 @@
 - **F1 → Quests** (69b): any quest, at any point of its story, in the flat you choose (`docs/QUESTS.md`). A new quest needs its row in `QuestDev.MOMENTS`.
 - **The owner is writing the quests' text** in `docs/writing/quest_text.xlsx`: when it comes back, `tools/quest_text.py --apply` (`docs/QUESTS.md`). Keep their words exactly.
 - **Next, in the order the owner approved (2026-12-26):** somebody who walks with you, and the barricade-keeper; 005 the Prepper is KEPT, as a joke (`docs/QUEST_LIST.md`). Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
-- **Waits for Pixel Lab credit** (0.75 of a generation left; ask before spending): biome art, boss set pieces, and everything in the order above. The merchant in the lift is the last figure in the building still drawn as the coloured
+- **Waits for the owner's yes to spend at Pixel Lab:** biome art, boss set pieces, and everything in the order above. The merchant in the lift is the last figure in the building still drawn as the coloured
   template: a person row in `tools/art/neighbours.py` would dress them (offered, not asked for).
 - **None of rounds 54-64, nor 68-69, has been played by the owner, and nobody has listened to round 60's sounds.** Everything about feel is a first guess.
 
