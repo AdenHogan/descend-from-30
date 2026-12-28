@@ -1,0 +1,21 @@
+{
+ "endpoint": "/create-character-v3",
+ "job": "3707bc43-8e20-4ffc-afba-be273d6591fb",
+ "character_id": "88c2af13-7044-4305-9bfe-6da578792019",
+ "params": {
+  "description": "a woman with black hair in a low bun and small white earrings, a navy sweatshirt with a small watch pinned to it over teal trousers, white trainers, arms at the sides; pixel art character for a side-scroller",
+  "reference_image": "<image>",
+  "direction_images": "<images: east,north,north-east,north-west,south-east,south-west,west>",
+  "n_directions": 8,
+  "view": "side",
+  "template_id": "mannequin",
+  "no_background": true,
+  "seed": 1
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 0.25
+ },
+ "generations_before": 1945.75,
+ "generations_after": 1945.5
+}

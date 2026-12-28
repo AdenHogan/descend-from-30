@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "1cc80cbf-22e4-4bb1-867f-1ad1d64f6b0e",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "standing with the feet apart, both arms stretched straight out in front at chest height with the hands together, holding steady, breathing slightly, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "ac6bd9f4-e551-498e-8d67-9219c71655e3"
+}

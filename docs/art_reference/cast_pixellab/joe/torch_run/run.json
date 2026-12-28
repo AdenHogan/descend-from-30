@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "ed7793da-884b-41f1-bf15-643baaa3a2be",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "running forward with long strides, one arm stretched out in front and the fist closed, the other arm pumping, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "31740f93-8624-475e-89be-14ecf906ac20"
+}

@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "94a73ef9-84db-4781-b0d1-7be0c3110f5b",
+ "params": {
+  "character_id": "7efb3f4b-43d0-45c1-a454-5711e05916cf",
+  "directions": [
+   "south"
+  ],
+  "seed": 1,
+  "action_description": "standing upright with both arms held tight against the body, holding very still, breathing shallowly",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "049349a8-4a37-46df-80e5-f7e4a2bf9b43"
+}

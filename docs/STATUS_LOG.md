@@ -3538,3 +3538,5 @@ Painkillers in bathrooms 3 -> 2, so bandages are "a bit more common than painkil
 - **Round 69d (2026-12-28): Pixel Lab Tier 1 bought; Vivianne's first five takes** (5.25 generations; run and raised fist good, walk not yet; nothing wired into the game): `docs/PIXELLAB.md`.
 
 - **Round 69e (2026-12-28): Vivianne from Pixel Lab, in the game** (owner: "Brilliant, yeah keep going, looks good"). 24 strips built by `tools/pixellab/cast_assemble.py` over the hand-made ones; `HandDrawnOverlay._gaits_of` reads a person's own `walk.json`; `cast.py` keeps only her idle (`PIXELLAB`). Weapon / gun / torch / roll takes made, not wired. `docs/PIXELLAB.md` "Vivianne, made".
+
+- **Round 70 (2026-12-28): Amina, Alex and Joe's missing moves from Pixel Lab, and attacks in their own hands** (owner: "let's get Amina and Alex looking good then we can begin input of attacks"). `cast_grips.py` finds the fist in every frame; `arms.json` a person; `PlayerRig.play_as`, `HandDrawnOverlay.carry / stand_for / held_point`; `_test_arms` in `hand_drawn_joe_test`. The template sprite is now only seen under the rope job and any animation nobody drew.

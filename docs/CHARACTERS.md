@@ -21,9 +21,9 @@ upgrades stack on top and nothing is ever written directly into a stat.
 
 **Since 2026-12-26 every stamina PRICE on this page is halved by the fairness dial (`StaminaRules.COST_SCALE`, `docs/STAMINA.md`): a shove is 8, Joe's 6, Alex's 9.** The stamina column (round 54c, `docs/STAMINA.md`): the bar is 100 points and only rest and items refill it; the bottom 20 is the reserve; a shove is 16, a swing 7 / 10 / 13 by weapon, a run 3 a second and a combat-pace walk 1 a second. Every number above is one multiplier or addition in the stat fold; nothing is written into the character.
 
-## What they look like (round 61: hand-made stand-ins until the Pixel Lab pass)
+## What they look like (designed by hand in round 61, animated by Pixel Lab in round 70)
 
-**Vivianne's moves are Pixel Lab's own since round 69e** (her look is unchanged); Amina and Alex are still the stand-ins.
+**All four move in Pixel Lab's drawings since round 70** (their looks are unchanged; the idles are still the drawings below).
 
 All four are drawn in Joe's style now, on Joe's own saved frames, so they walk, climb, search, get hurt and fall exactly as he does and stand beside him as one cast. Owner, 2026-12-25: "great first go through, refine if you can but yeah we'll have to
 go through pixel lab to get clear and clean animation sprites".

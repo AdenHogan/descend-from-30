@@ -1,0 +1,807 @@
+{
+ "cell": [
+  108,
+  108
+ ],
+ "scale": 1.75,
+ "note": "tools/pixellab/cast_grips.py ARMS, built by cast_assemble.py; grips = the fist in each frame [x, y in the cell, turn of assets/neighbours/held.png]",
+ "clips": {
+  "hold_idle": {
+   "file": "arm_hold_idle.png",
+   "what": "a weapon in the fist, standing ready",
+   "source": "hold_idle",
+   "source_frames": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    7,
+    6,
+    5
+   ],
+   "frames": 8,
+   "fps": 6.0,
+   "loop": true,
+   "drive": "own",
+   "grips": [
+    [
+     74.6,
+     45.9,
+     20
+    ],
+    [
+     74.6,
+     45.9,
+     20
+    ],
+    [
+     74.6,
+     45.9,
+     20
+    ],
+    [
+     74.6,
+     45.9,
+     20
+    ],
+    [
+     74.6,
+     45.9,
+     20
+    ],
+    [
+     74.6,
+     45.9,
+     20
+    ],
+    [
+     74.6,
+     45.9,
+     20
+    ],
+    [
+     74.6,
+     45.9,
+     20
+    ]
+   ]
+  },
+  "hold_walk": {
+   "file": "arm_hold_walk.png",
+   "what": "walking with a weapon up",
+   "source": "hold_walk",
+   "source_frames": [
+    3,
+    4,
+    5,
+    6
+   ],
+   "frames": 4,
+   "fps": 9.0,
+   "loop": true,
+   "drive": "own",
+   "design_speed": 59.9,
+   "grips": [
+    [
+     74.6,
+     65.1,
+     20
+    ],
+    [
+     76.4,
+     65.1,
+     20
+    ],
+    [
+     76.4,
+     65.1,
+     20
+    ],
+    [
+     78.1,
+     66.9,
+     20
+    ]
+   ]
+  },
+  "hold_run": {
+   "file": "arm_hold_run.png",
+   "what": "running with a weapon",
+   "source": "hold_run",
+   "source_frames": [
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "frames": 5,
+   "fps": 13.0,
+   "loop": true,
+   "drive": "own",
+   "design_speed": 125.1,
+   "grips": [
+    [
+     81.6,
+     68.9,
+     21
+    ],
+    [
+     83.4,
+     62.9,
+     21
+    ],
+    [
+     83.4,
+     63.4,
+     21
+    ],
+    [
+     83.4,
+     65.1,
+     21
+    ],
+    [
+     81.6,
+     63.4,
+     21
+    ]
+   ]
+  },
+  "swing_bat": {
+   "file": "arm_swing_bat.png",
+   "what": "the heavy blow: both hands back over the shoulder, then down through",
+   "source": "swing_heavy",
+   "source_frames": [
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "frames": 5,
+   "fps": 10.0,
+   "loop": false,
+   "drive": "own",
+   "grips": [
+    [
+     30.9,
+     44.1,
+     16
+    ],
+    [
+     90.4,
+     80.9,
+     1
+    ],
+    [
+     86.9,
+     75.6,
+     3
+    ],
+    [
+     86.9,
+     73.9,
+     4
+    ],
+    [
+     79.9,
+     70.4,
+     3
+    ]
+   ]
+  },
+  "swing_sword": {
+   "file": "arm_swing_sword.png",
+   "what": "the cut: one arm up and back, then across",
+   "source": "swing_slash",
+   "source_frames": [
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "frames": 5,
+   "fps": 10.0,
+   "loop": false,
+   "drive": "own",
+   "grips": [
+    [
+     34.4,
+     59.9,
+     17
+    ],
+    [
+     88.6,
+     63.4,
+     23
+    ],
+    [
+     88.6,
+     63.4,
+     1
+    ],
+    [
+     88.6,
+     65.1,
+     1
+    ],
+    [
+     88.6,
+     65.1,
+     2
+    ]
+   ]
+  },
+  "swing_knife": {
+   "file": "arm_swing_knife.png",
+   "what": "the stab: straight out and back",
+   "source": "swing_stab",
+   "source_frames": [
+    3,
+    4,
+    5,
+    6
+   ],
+   "frames": 4,
+   "fps": 10.0,
+   "loop": false,
+   "drive": "own",
+   "grips": [
+    [
+     69.4,
+     54.6,
+     23
+    ],
+    [
+     97.4,
+     56.4,
+     0
+    ],
+    [
+     97.4,
+     56.4,
+     0
+    ],
+    [
+     97.4,
+     56.4,
+     23
+    ]
+   ]
+  },
+  "gun_idle": {
+   "file": "arm_gun_idle.png",
+   "what": "the gun held out, standing",
+   "source": "gun_idle",
+   "source_frames": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    7,
+    6,
+    5,
+    4
+   ],
+   "frames": 10,
+   "fps": 6.0,
+   "loop": true,
+   "drive": "own",
+   "grips": [
+    [
+     78.1,
+     52.9,
+     0
+    ],
+    [
+     78.1,
+     52.9,
+     0
+    ],
+    [
+     78.1,
+     52.9,
+     0
+    ],
+    [
+     78.1,
+     52.9,
+     0
+    ],
+    [
+     78.1,
+     52.9,
+     0
+    ],
+    [
+     78.1,
+     52.9,
+     0
+    ],
+    [
+     78.1,
+     52.9,
+     0
+    ],
+    [
+     78.1,
+     52.9,
+     0
+    ],
+    [
+     78.1,
+     52.9,
+     0
+    ],
+    [
+     78.1,
+     52.9,
+     0
+    ]
+   ]
+  },
+  "gun_walk": {
+   "file": "arm_gun_walk.png",
+   "what": "walking behind the gun",
+   "source": "gun_walk",
+   "source_frames": [
+    3,
+    4,
+    5,
+    6
+   ],
+   "frames": 4,
+   "fps": 9.0,
+   "loop": true,
+   "drive": "own",
+   "design_speed": 59.9,
+   "grips": [
+    [
+     86.9,
+     58.1,
+     0
+    ],
+    [
+     86.9,
+     59.9,
+     0
+    ],
+    [
+     88.6,
+     59.9,
+     0
+    ],
+    [
+     86.9,
+     59.9,
+     0
+    ]
+   ]
+  },
+  "gun_run": {
+   "file": "arm_gun_run.png",
+   "what": "running, the gun held to the chest",
+   "source": "gun_run",
+   "source_frames": [
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "frames": 5,
+   "fps": 13.0,
+   "loop": true,
+   "drive": "own",
+   "design_speed": 113.8,
+   "grips": [
+    [
+     74.6,
+     61.6,
+     21
+    ],
+    [
+     74.6,
+     61.9,
+     21
+    ],
+    [
+     74.6,
+     63.1,
+     21
+    ],
+    [
+     74.6,
+     61.1,
+     21
+    ],
+    [
+     74.6,
+     59.9,
+     21
+    ]
+   ]
+  },
+  "gun_shoot": {
+   "file": "arm_gun_shoot.png",
+   "what": "the shot: the hands jump and settle",
+   "source": "gun_shoot",
+   "source_frames": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    6
+   ],
+   "frames": 6,
+   "fps": 10.0,
+   "loop": false,
+   "drive": "own",
+   "grips": [
+    [
+     79.9,
+     54.6,
+     0
+    ],
+    [
+     74.6,
+     49.4,
+     23
+    ],
+    [
+     72.9,
+     45.9,
+     21
+    ],
+    [
+     79.9,
+     54.6,
+     23
+    ],
+    [
+     78.1,
+     56.4,
+     0
+    ],
+    [
+     78.1,
+     56.4,
+     0
+    ]
+   ]
+  },
+  "torch_idle": {
+   "file": "arm_torch_idle.png",
+   "what": "the torch held out, standing",
+   "source": "torch_idle",
+   "source_frames": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    7,
+    6,
+    5,
+    4
+   ],
+   "frames": 10,
+   "fps": 6.0,
+   "loop": true,
+   "drive": "own",
+   "grips": [
+    [
+     74.6,
+     61.6,
+     0
+    ],
+    [
+     74.6,
+     61.6,
+     0
+    ],
+    [
+     74.6,
+     61.6,
+     0
+    ],
+    [
+     74.6,
+     61.6,
+     0
+    ],
+    [
+     74.6,
+     61.6,
+     0
+    ],
+    [
+     74.6,
+     61.6,
+     0
+    ],
+    [
+     74.6,
+     61.6,
+     0
+    ],
+    [
+     74.6,
+     61.6,
+     0
+    ],
+    [
+     74.6,
+     61.6,
+     0
+    ],
+    [
+     74.6,
+     61.6,
+     0
+    ]
+   ]
+  },
+  "torch_walk": {
+   "file": "arm_torch_walk.png",
+   "what": "walking behind the torch",
+   "source": "torch_walk",
+   "source_frames": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "frames": 4,
+   "fps": 9.0,
+   "loop": true,
+   "drive": "own",
+   "design_speed": 63.0,
+   "grips": [
+    [
+     86.9,
+     56.4,
+     0
+    ],
+    [
+     86.9,
+     54.6,
+     0
+    ],
+    [
+     86.9,
+     54.6,
+     0
+    ],
+    [
+     83.4,
+     54.6,
+     0
+    ]
+   ]
+  },
+  "torch_run": {
+   "file": "arm_torch_run.png",
+   "what": "running behind the torch",
+   "source": "torch_run",
+   "source_frames": [
+    3,
+    4,
+    5,
+    6
+   ],
+   "frames": 4,
+   "fps": 13.0,
+   "loop": true,
+   "drive": "own",
+   "design_speed": 106.6,
+   "grips": [
+    [
+     88.6,
+     59.4,
+     0
+    ],
+    [
+     88.6,
+     54.9,
+     0
+    ],
+    [
+     88.6,
+     54.6,
+     0
+    ],
+    [
+     88.6,
+     58.1,
+     0
+    ]
+   ]
+  },
+  "throw": {
+   "file": "arm_throw.png",
+   "what": "the overhand throw",
+   "source": "throw",
+   "source_frames": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "frames": 4,
+   "fps": 10.0,
+   "loop": false,
+   "drive": "own"
+  },
+  "shove": {
+   "file": "arm_shove.png",
+   "what": "both hands flat, shoving",
+   "source": "shove",
+   "source_frames": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "frames": 6,
+   "fps": 10.0,
+   "loop": false,
+   "drive": "own"
+  },
+  "air_spin": {
+   "file": "arm_air_spin.png",
+   "what": "the turn on the spot (changing between searching and fighting)",
+   "source": "lash",
+   "source_frames": [
+    1,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "frames": 7,
+   "fps": 9.0,
+   "loop": false,
+   "drive": "main"
+  },
+  "roll": {
+   "file": "arm_roll.png",
+   "what": "the dive roll",
+   "source": "roll",
+   "source_frames": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "frames": 7,
+   "fps": 9.0,
+   "loop": false,
+   "drive": "main"
+  },
+  "listen": {
+   "file": "arm_listen.png",
+   "what": "a hand to the ear, leaning in",
+   "source": "listen",
+   "source_frames": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    7,
+    6,
+    5,
+    4
+   ],
+   "frames": 12,
+   "fps": 8.0,
+   "loop": true,
+   "drive": "own",
+   "loop_from": 3
+  },
+  "knock": {
+   "file": "arm_knock.png",
+   "what": "knocking at a door",
+   "source": "knock",
+   "source_frames": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "frames": 8,
+   "fps": 10.0,
+   "loop": false,
+   "drive": "own"
+  },
+  "hide_curled": {
+   "file": "arm_hide_curled.png",
+   "what": "hidden, sitting small",
+   "source": "hide_curled",
+   "source_frames": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    7,
+    6,
+    5,
+    4
+   ],
+   "frames": 10,
+   "fps": 4.0,
+   "loop": true,
+   "drive": "own"
+  },
+  "hide_upright": {
+   "file": "arm_hide_upright.png",
+   "what": "hidden, shut in",
+   "source": "hide_upright",
+   "source_frames": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    7,
+    6,
+    5,
+    4,
+    3,
+    2
+   ],
+   "frames": 14,
+   "fps": 4.0,
+   "loop": true,
+   "drive": "own"
+  },
+  "hide_flat": {
+   "file": "arm_hide_flat.png",
+   "what": "hidden, flat to the wall",
+   "source": "hide_flat",
+   "source_frames": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    7,
+    6,
+    5,
+    4
+   ],
+   "frames": 10,
+   "fps": 4.0,
+   "loop": true,
+   "drive": "own"
+  }
+ }
+}

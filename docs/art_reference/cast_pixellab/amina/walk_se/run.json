@@ -1,0 +1,23 @@
+{
+ "endpoint": "/animate-character",
+ "job": "cde5e176-7073-4e25-ba04-8718070f45fb",
+ "params": {
+  "character_id": "88c2af13-7044-4305-9bfe-6da578792019",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "template_animation_id": "walking",
+  "mode": "skeleton-v3",
+  "motion_adjustments": {
+   "stride": 1.2,
+   "arm_swing": 1.2,
+   "leg_extension": 0.5
+  }
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 3.0
+ },
+ "animation_group_id": "81d0fffa-8179-46e5-9dba-7bdec74b8045"
+}

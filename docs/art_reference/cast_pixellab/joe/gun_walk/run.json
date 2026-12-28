@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "26ed18db-32a0-41f5-a6b1-83c1d66b91f7",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "walking forward with short careful steps, both arms stretched straight out in front at chest height with the hands together, the arms steady, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "901b20b0-685a-45a2-8af2-5f1dd5b1fbe4"
+}

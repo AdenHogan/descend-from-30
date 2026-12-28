@@ -58,6 +58,7 @@ const WEAPON_COOLDOWN = {
 	"sword": 0.5,
 	"bat": 0.8
 }
+const GUN_KICK_TIME := 0.4         # how long the drawn hands jump and settle after a shot
 const GUN_RANGE_CLOSE = 120.0
 const GUN_RANGE_MID = 250.0
 
@@ -182,6 +183,7 @@ const TORCH_ENERGY_BY_RUN := [0.5, 1.0, 1.55]     # additive, like every light: 
 const TORCH_SCALE := 0.95                         # x the 256 px cookie reach = ~243 world px of beam
 const TORCH_COLOR := Color(1.0, 0.95, 0.82)
 const TORCH_LENS := Vector2(9.0, -7.0)            # the lens from our origin, facing right (the aiming pose's hands)
+const TORCH_REACH := 9.0                          # fist to lens on the drawn torch, held.png px
 const TORCH_HUD_EVERY := 1.0                      # how often the in-hand vial is redrawn as the battery runs down
 var torch_on: bool = false
 var _torch_light: PointLight2D = null
@@ -347,6 +349,7 @@ func _physics_process(delta: float) -> void:
 		if hit_flash_timer <= 0:
 			is_hit = false
 			animated_sprite.modulate = Color(1, 1, 1, 1)
+	_carry_tick()
 	_torch_tick(delta)
 	WorldState.tick_surge(delta)          # the Adrenaline Junkie clock runs in every state - hiding, collapsed, mid-switch - not only while the legs move
 	if is_dead:
@@ -406,6 +409,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if is_listening:
+		_set_pose("listen")
 		# Rooted and vulnerable — the world keeps moving while you focus.
 		# ANY break (movement, or an action) cancels the listen immediately
 		# with NO report. Only holding still to the end delivers the read.
@@ -590,23 +594,25 @@ func _physics_process(delta: float) -> void:
 			equipped_weapon = "torch"        # a lit torch is held out in its own pose (it used the gun's until round 50a)
 		if direction == 0:
 			match equipped_weapon:
-				"sword", "knife", "bat": animated_sprite.play(PlayerRig.hold_anim(animated_sprite, equipped_weapon, "idle"))
-				"gun": animated_sprite.play("gun_idle")
-				"torch": animated_sprite.play(PlayerRig.torch_anim(animated_sprite, "idle"))
+				"sword", "knife", "bat": PlayerRig.play_as(animated_sprite, "hold_idle", PlayerRig.hold_anim(animated_sprite, equipped_weapon, "idle"))
+				"gun": PlayerRig.play_as(animated_sprite, "gun_idle", "gun_idle")
+				"torch": PlayerRig.play_as(animated_sprite, "torch_idle", PlayerRig.torch_anim(animated_sprite, "idle"))
 				_: animated_sprite.play("idle")
 		elif is_sprinting and WorldState.stamina > 0:
 			match equipped_weapon:
-				"sword", "knife", "bat": animated_sprite.play(PlayerRig.hold_anim(animated_sprite, equipped_weapon, "run"))
-				"gun": animated_sprite.play("gun_run")
-				"torch": animated_sprite.play(PlayerRig.torch_anim(animated_sprite, "run"))
+				"sword", "knife", "bat": PlayerRig.play_as(animated_sprite, "hold_run", PlayerRig.hold_anim(animated_sprite, equipped_weapon, "run"))
+				"gun": PlayerRig.play_as(animated_sprite, "gun_run", "gun_run")
+				"torch": PlayerRig.play_as(animated_sprite, "torch_run", PlayerRig.torch_anim(animated_sprite, "run"))
 				_: animated_sprite.play("run")
 		else:
 			match equipped_weapon:
-				"sword", "knife", "bat": animated_sprite.play(PlayerRig.hold_anim(animated_sprite, equipped_weapon, "walk"))
-				"gun": animated_sprite.play("gun_walk")
-				"torch": animated_sprite.play(PlayerRig.torch_anim(animated_sprite, "walk"))
+				"sword", "knife", "bat": PlayerRig.play_as(animated_sprite, "hold_walk", PlayerRig.hold_anim(animated_sprite, equipped_weapon, "walk"))
+				"gun": PlayerRig.play_as(animated_sprite, "gun_walk", "gun_walk")
+				"torch": PlayerRig.play_as(animated_sprite, "torch_walk", PlayerRig.torch_anim(animated_sprite, "walk"))
 				_: animated_sprite.play("walk")
 
+	if pose == "" and hide_spot != null:
+		pose = PlayerRig.hide_pose(hide_spot)       # (a character with no such drawing keeps the crouch or the stand)
 	_set_pose(pose)
 	if is_rolling:
 		velocity.x = _roll_dir * ROLL_DISTANCE / ROLL_TIME      # a committed roll: no steering, no stopping
@@ -664,6 +670,27 @@ func _set_pose(name: String, ttl: float = 0.2, scrub: float = -1.0) -> void:
 		if _overlay == null:
 			return
 	_overlay.set_pose(StringName(name), ttl, scrub)
+
+
+## What the drawn hands hold this frame: the lit torch, else the weapon in the selected slot (a blow that breaks or spends it keeps it in the fist until the blow is over).
+const HELD_BY_TYPE := {"knife": "001", "sword": "003", "bat": "014", "gun": "004"}       # for a weapon nobody has drawn yet
+
+
+func _carry_tick() -> void:
+	if _overlay == null or not is_instance_valid(_overlay):
+		_overlay = get_node_or_null("HandDrawnOverlay")
+		if _overlay == null:
+			return
+	if torch_on:
+		_overlay.carry("torch")
+		return
+	var kind := _get_equipped_weapon_type()
+	if kind == "":
+		if not is_attacking:
+			_overlay.carry("")
+		return
+	var id: String = str(WorldState.get_item_id_at(HUD.selected_slot))
+	_overlay.carry(id if NeighbourRig.meta()["held"]["items"].has(id) else String(HELD_BY_TYPE.get(kind, "")))
 
 
 ## How long the overlay's clip of that name takes to play through, seconds (0.0 when there is no overlay or no such clip).
@@ -1122,7 +1149,7 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 
 	is_attacking = true
 	attack_cooldown_timer = WEAPON_COOLDOWN.get(weapon_type, 0.5) * instance.perk_mult("cooldown")   # tuning: Handling
-	animated_sprite.play(PlayerRig.swing_anim(animated_sprite, weapon_type))      # the weapon in hand (knife / sword / bat), or the old single swing
+	PlayerRig.play_as(animated_sprite, "swing_" + weapon_type, PlayerRig.swing_anim(animated_sprite, weapon_type), attack_cooldown_timer)      # the weapon in hand (knife / sword / bat), or the old single swing
 	# Swing sound: slice for blades, thunk for blunt weapons.
 	melee_player.stream = (MELEE_SLICE if weapon_type in ["knife", "sword"] else MELEE_THUNK).pick_random()
 	melee_player.pitch_scale = randf_range(0.9, 1.1)
@@ -1308,7 +1335,7 @@ func _do_gun_attack(instance: ItemInstance, _slot_index: int) -> void:
 		instance.mag_count -= 1
 		worn_out = instance.register_shot() and instance.is_depleted
 	HUD.refresh_inventory()
-	animated_sprite.play("gun_shoot")
+	PlayerRig.play_as(animated_sprite, "gun_shoot", "gun_shoot", minf(attack_cooldown_timer, GUN_KICK_TIME))
 	gunshot_player.pitch_scale = randf_range(0.95, 1.05)
 	gunshot_player.volume_db = -20.0 if instance.has_perk_flag("silenced") else -4.0
 	gunshot_player.play()
@@ -1402,7 +1429,7 @@ func _do_push() -> void:
 		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
 	is_pushing = true
 	push_timer = PUSH_DURATION
-	animated_sprite.play("punch_jab")
+	PlayerRig.play_as(animated_sprite, "shove", "punch_jab", PUSH_DURATION)
 	var target = push_target()
 	if target == null:
 		return
@@ -1627,7 +1654,8 @@ func knock_door(door_global: Vector2, on_done: Callable = Callable()) -> void:
 	var tw = create_tween()
 	tw.tween_property(self, "global_position", target, APPROACH_TIME)
 	await tw.finished
-	animated_sprite.play("idle")  # knock frames go here
+	animated_sprite.play("idle")
+	_set_pose("knock", 0.44 + KNOCK_PAUSE)
 	# Knock: a couple of quick raps (placeholder — wood impact).
 	for i in range(2):
 		if melee_player != null:
@@ -2374,7 +2402,7 @@ func _throw_can(slot_index: int) -> void:
 		return
 	is_attacking = true
 	attack_cooldown_timer = 0.5
-	animated_sprite.play(PlayerRig.throw_anim(animated_sprite))
+	PlayerRig.play_as(animated_sprite, "throw", PlayerRig.throw_anim(animated_sprite), attack_cooldown_timer)
 	melee_player.stream = MELEE_SLICE.pick_random()
 	melee_player.pitch_scale = 1.2
 	melee_player.play()
@@ -2927,6 +2955,10 @@ func _torch_aim(gain: float) -> void:
 		return
 	var left: bool = animated_sprite.flip_h
 	_torch_light.position = Vector2(-TORCH_LENS.x if left else TORCH_LENS.x, TORCH_LENS.y + (10.0 if is_crouching else 0.0))
+	if _overlay != null and is_instance_valid(_overlay):
+		var lens = _overlay.held_point(TORCH_REACH) if torch_on else null      # a drawn torch: the light comes out of the end of it
+		if lens != null:
+			_torch_light.position = lens
 	_torch_light.rotation = PI if left else 0.0
 	_torch_light.energy = float(TORCH_ENERGY_BY_RUN[clampi(WorldState.current_run - 1, 0, 2)]) * gain
 

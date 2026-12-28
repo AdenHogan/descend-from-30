@@ -37,7 +37,7 @@ import neighbours as NB                                                 # noqa: 
 W, H, FEET, HIP = NB.W, NB.H, NB.FEET, NB.HIP
 R, NAME = NB.R, NB.NAME
 OUT = os.path.join(ROOT, 'assets', 'players')
-PIXELLAB = {'vivianne'}                                                 # their moves are the service's now (tools/pixellab/cast_assemble.py): only the idle is still drawn here
+PIXELLAB = {'vivianne', 'amina', 'alex'}                                                 # their moves are the service's now (tools/pixellab/cast_assemble.py): only the idle is still drawn here
 FOLDER = {'vivianne': 'vivianne_v2', 'amina': 'amina_v2', 'alex': 'alex_v2'}
 
 TORSO = ('body', 'low', 'hem', 'knit', 'belt')

@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "bdb29123-66d0-4533-be67-8248aa4de5f8",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "shoving forward hard with both open hands at chest height, the arms shooting out straight and one foot stepping forward with the body leaning into it, then stepping back upright, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "e37ea358-81a4-4128-a0db-aaec8da02aff"
+}

@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "6159e94c-df17-4e1d-b0ea-a200edda9cf6",
+ "params": {
+  "character_id": "88c2af13-7044-4305-9bfe-6da578792019",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "sitting curled up small with the knees drawn up and both arms wrapped round them, the head up, holding very still",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "24df9060-b846-420b-ad2c-b4e308b7ad74"
+}

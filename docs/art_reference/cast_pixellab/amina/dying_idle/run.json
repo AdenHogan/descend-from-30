@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "90254674-ed4a-4794-8b74-ea10985fe9c1",
+ "params": {
+  "character_id": "88c2af13-7044-4305-9bfe-6da578792019",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "bending forward at the waist with the shoulders dropped, both forearms folded tight across the stomach and the knees sagging, staying bent over and swaying slightly, breathing heavily",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "61ad9772-7fca-4836-bd46-fb0365b05065"
+}

@@ -5,6 +5,9 @@ extends Node
 # Run: godot --headless res://tests/hand_drawn_joe_test.tscn
 
 var failures: int = 0
+# What the game asks for by name with something in the hand, and the other moves with an arm in them (tools/pixellab/cast_grips.py ARMS).
+const HELD_KEYS := ["hold_idle", "hold_walk", "hold_run", "swing_bat", "swing_sword", "swing_knife", "gun_idle", "gun_walk", "gun_run", "gun_shoot", "torch_idle", "torch_walk", "torch_run"]
+const ARM_KEYS := HELD_KEYS + ["throw", "shove", "air_spin", "roll", "listen", "knock", "hide_curled", "hide_upright", "hide_flat"]
 var _clips_n: int = 0                      # how many clips assets/players/joe_v2/clips.json has (the overlay carries them all beside the idle, the walk and the run)
 
 # Joe's clips (owner 2026-12-07), by the name the overlay plays them under: a template animation's own name, or a POSE the player script asks for. The list is the contract: clips.json must have exactly these.
@@ -36,6 +39,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	var cm = JSON.parse_string(FileAccess.get_file_as_string("res://assets/players/joe_v2/clips.json"))
 	_clips_n = (cm["clips"] as Dictionary).size() if cm is Dictionary and cm.get("clips") is Dictionary else 0
+	_clips_n += ARM_KEYS.size()                # ... and the ones with an arm in them (arms.json, round 70), the same names for all four
 	PlayerRig.use_character_art = false
 	PlayerRig.hand_drawn_joe = true
 	var player := _make_player()
@@ -73,6 +77,7 @@ func _ready() -> void:
 		await _test_pixellab_gaits(player, spr, ov)
 		await _test_clips(player, spr, ov)
 	await _test_cast(ov.sprite_frames if ov != null else null, tmpl_frames)
+	_test_arms()
 	# off switch
 	PlayerRig.hand_drawn_joe = false
 	var p4 := _make_player()
@@ -193,7 +198,8 @@ func _test_pixellab_gaits(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOver
 			if spr.sprite_frames.has_animation(tmpl):
 				spr.play(tmpl)
 				ov._process(0.0)
-				check(not ov.visible and is_equal_approx(spr.self_modulate.a, 1.0), "%s %s is still the template's pose" % [tag, tmpl])
+				var drawn: bool = ARM_KEYS.has(tmpl)                       # (played bare, a name of their own arms.json is theirs; the old katana ones are only ever covered through PlayerRig.play_as: _test_arms)
+				check(ov.visible == drawn and is_equal_approx(spr.self_modulate.a, 0.0 if drawn else 1.0), "%s %s is %s" % [tag, tmpl, "their own" if drawn else "the template's pose"])
 		player.velocity = Vector2.ZERO
 	# BOTH at once (the defaults), and the ways back
 	check(HandDrawnOverlay.set_gait(player, "se2", "se") and ov.sprite_frames.has_animation("walk") and ov.sprite_frames.has_animation("run") and ov.sprite_frames.get_animation_names().size() == 3 + _clips_n + TURN_POSES.size(), "set_gait(se2, se): idle, walk and run (and the clips and the stair pan's turn poses)")
@@ -292,7 +298,7 @@ func _test_clips(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOverlay) -> v
 	var sf := ov.sprite_frames
 	var stray: Array = []
 	for a in sf.get_animation_names():
-		if not (String(a) in ["idle", "walk", "run"]) and not clips.has(String(a)) and not (String(a) in TURN_POSES):
+		if not (String(a) in ["idle", "walk", "run"]) and not clips.has(String(a)) and not (String(a) in TURN_POSES) and not (String(a) in ARM_KEYS):
 			stray.append(String(a))
 	check(stray.is_empty(), "the overlay carries the idle, the walk, the run, the clips and the stair pan's turn poses - nothing else (%s)" % ", ".join(PackedStringArray(stray)))
 	# (read off a freshly built set of frames, not the live overlay: the checks before this one left it on whatever gait they last switched to)
@@ -682,6 +688,8 @@ func _test_cast(his: SpriteFrames, tmpl_frames: SpriteFrames) -> void:
 				continue
 			if own_gaits and GAIT_ANIMS.has(String(a)):             # (their own walk.json: held to it below)
 				check(sf.get_frame_count(a) >= 6 and sf.get_animation_loop(a) and float(sf.get_meta("design_speed").get(String(a), 0.0)) > 50.0, "%s: `%s` is their own: %d frames, feet right for %.0f px/s" % [key, a, sf.get_frame_count(a), float(sf.get_meta("design_speed").get(String(a), 0.0))])
+			elif ARM_KEYS.has(String(a)):                          # (no two people's takes loop alike: _test_arms holds them to what they are for)
+				pass
 			elif sf.get_frame_count(a) != his.get_frame_count(a) or not is_equal_approx(sf.get_animation_speed(a), his.get_animation_speed(a)) or sf.get_animation_loop(a) != his.get_animation_loop(a):
 				differs += 1
 				continue
@@ -694,7 +702,7 @@ func _test_cast(his: SpriteFrames, tmpl_frames: SpriteFrames) -> void:
 				if not is_equal_approx(sf.get_frame_duration(a, i), his.get_frame_duration(a, i)):
 					differs += 1
 				var mine_px := _cell(sf, a, i)
-				var his_px := _cell(his, a, i)
+				var his_px := _cell(his, a, mini(i, his.get_frame_count(a) - 1))
 				var box := mine_px.get_used_rect()
 				var his_box := his_px.get_used_rect()
 				if box.size.x < 12 or box.size.y < 12 or box.position.x <= 0 or box.end.x >= 108 or box.position.y <= 0 or (his_box.end.y == 108 and box.end.y != 108):
@@ -740,6 +748,67 @@ func _test_cast(his: SpriteFrames, tmpl_frames: SpriteFrames) -> void:
 		for b in range(a + 1, ks.size()):
 			var alike := _alike(stills[ks[a]], stills[ks[b]])
 			check(alike < 0.35, "%s and %s are two people: %d %% of the pixels alike" % [ks[a], ks[b], int(alike * 100.0)])
+
+
+## WHAT IS IN THE HAND (round 70; owner: "then we can begin input of attacks"): each of the four has every armed move, with a fist found in every frame of it - on the figure, not beside it - and the thing they hold is laid there,
+## turned with them, gone with the move; a blow plays once in the time it is given.
+func _test_arms() -> void:
+	print("[a weapon, a gun and a torch are in their own hands]")
+	var items: Array = NeighbourRig.meta()["held"]["items"]
+	for c in PlayerRig.KEYS:
+		var key: String = PlayerRig.key_for(c)
+		var pl := _make_player()
+		var spr: AnimatedSprite2D = pl.get_node("AnimatedSprite2D")
+		PlayerRig.apply(pl, spr, c)
+		var o: HandDrawnOverlay = pl.get_node("HandDrawnOverlay")
+		var sf := o.sprite_frames
+		var grips: Dictionary = sf.get_meta("grips")
+		var off: Array = []
+		var n := 0
+		for k in HELD_KEYS:
+			var list: Array = grips.get(k, [])
+			if not sf.has_animation(k) or list.size() != sf.get_frame_count(k):
+				off.append("%s: %d fists" % [k, list.size()])
+				continue
+			for i in range(list.size()):
+				n += 1
+				if list[i] == null or _cell(sf, k, i).get_pixel(clampi(int(list[i][0]), 0, 107), clampi(int(list[i][1]), 0, 107)).a < 0.5:
+					off.append("%s %d" % [k, i])
+		check(off.is_empty() and n >= 55, "%s: a fist in every one of the %d frames that hold something, on the figure itself %s" % [key, n, str(off)])
+		check(grips.keys().all(func(k) -> bool: return HELD_KEYS.has(k)), "%s: ...and in no others" % key)
+		# through the real door
+		PlayerRig.play_as(spr, "hold_idle", "katana_idle")
+		o.carry("014")
+		o._process(0.0)
+		check(o.visible and o.animation == "hold_idle" and o.held.visible and is_equal_approx(o.held.region_rect.position.y, float(items.find("014")) * 53.0), "%s: the bat is in the fist, standing ready" % key)
+		var x: float = o.held.position.x
+		spr.flip_h = true
+		o._process(0.0)
+		check(is_equal_approx(o.held.position.x, -x) and o.held.flip_h, "%s: ...and turns with them (%.1f, %.1f)" % [key, x, o.held.position.x])
+		spr.flip_h = false
+		o.carry("")
+		o._process(0.0)
+		check(not o.held.visible and o.visible, "%s: nothing carried, nothing in the fist" % key)
+		o.carry("003")
+		PlayerRig.play_as(spr, "swing_sword", "katana_attack_continuous", 0.5)
+		o._process(0.0)
+		var first: int = o.frame
+		var seen: Array = [first]
+		for t in range(10):
+			o._process(0.05)
+			if not seen.has(o.frame):
+				seen.append(o.frame)
+		check(o.animation == "swing_sword" and first == 0 and seen.size() == sf.get_frame_count("swing_sword") and o.frame == seen.size() - 1 and o.held.visible, "%s: the cut plays through once in its half second, the blade in hand (%s)" % [key, str(seen)])
+		PlayerRig.play_as(spr, "swing_sword", "katana_attack_continuous", 0.5)
+		o._process(0.0)
+		check(o.frame == 0, "%s: ...and a second cut starts from the top" % key)
+		spr.play("idle")
+		o._process(0.0)
+		check(o.animation == "idle" and not o.held.visible, "%s: back to standing: the drawing is gone, and nothing hangs in the air" % key)
+		PlayerRig.play_as(spr, "no_such_drawing", "katana_walk")
+		o._process(0.0)
+		check(not o.visible and is_equal_approx(spr.self_modulate.a, 1.0), "%s: a drawing nobody made leaves the template's own" % key)
+		pl.free()
 
 
 func _cell(sf: SpriteFrames, anim: String, i: int) -> Image:

@@ -63,6 +63,12 @@ def _new(d, text, note, low=False):
     return {'how': 'custom', 'dir': d, 'frames': 8, 'keep_first': False, 'seed': 1, 'text': text, 'note': note, 'low': low}
 
 
+# What Vivianne's takes taught (2026-12-28): the wordings of her second takes, which everybody after her gets the first time.
+SLASH = 'pulling one closed fist back beside the shoulder with the elbow bent, then sweeping that arm down and forward until it is straight out in front at waist height, one foot stepping forward, the chest and face kept turned the same way the whole time, then drawing back upright'
+CLIMB = 'hanging with both arms straight up above the head, one hand letting go and gripping lower down in front of the face, then the other hand doing the same, over and over, the knees bent and the feet together'
+DYING = 'bending forward at the waist with the shoulders dropped, both forearms folded tight across the stomach and the knees sagging, staying bent over and swaying slightly, breathing heavily'
+STRIDE = {'how': 'skeleton', 'dir': 'south-east', 'id': 'walking', 'motion': {'stride': 1.2, 'arm_swing': 1.2, 'leg_extension': 0.5}, 'note': 'the walk on their own skeleton, stride and arms turned up'}
+
 NEW = {
     'hold_idle': _new('south-east', 'lifting one arm bent at the elbow until the closed fist is held up beside the shoulder, then staying on guard with the fist raised, the knees slightly bent, the head held up',
                       'a blade or a bat in hand, standing'),
@@ -70,7 +76,7 @@ NEW = {
     'hold_run': _new('south-east', 'running forward with long strides and leaning slightly forward, one closed fist held back beside the hip, the other arm pumping, the head held up', 'the same, running'),
     'swing_heavy': _new('south-east', 'swinging both closed fists together from over the shoulder down and across the front of the body, the torso turning into the blow and one foot stepping forward, then drawing back upright, the head held up',
                         'the bat, the crowbar, the hammer: one heavy swing'),
-    'swing_slash': _new('south-east', 'slashing one closed fist fast across the front of the body from one side to the other with the arm fully stretched, the torso turning with it, then drawing back upright, the head held up', 'the sword: a cut'),
+    'swing_slash': _new('south-east', SLASH, 'the sword: a cut'),
     'swing_stab': _new('south-east', 'thrusting one closed fist straight forward at chest height with the arm fully stretched and one foot stepping forward, then pulling it back to the chest, the head held up', 'the knife: a stab'),
     'gun_idle': _new('south-east', 'standing with the feet apart, both arms stretched straight out in front at chest height with the hands together, holding steady, breathing slightly, the head held up', 'the pistol levelled'),
     'gun_walk': _new('south-east', 'walking forward with short careful steps, both arms stretched straight out in front at chest height with the hands together, the arms steady, the head held up', 'the pistol levelled, walking'),
@@ -85,8 +91,8 @@ NEW = {
     'roll': _new('south-east', 'diving forward into a tight roll over one shoulder with the body tucked into a ball, coming up onto both feet in a low crouch', 'the roll'),
     'listen': _new('north-east', 'leaning forward and to one side with one hand cupped behind the ear, holding very still, breathing slightly', 'an ear to it (turned toward it, back three-quarter view)'),
     'knock': _new('north-east', 'standing and lifting one closed fist to head height, tapping three times with small movements of the wrist, the other arm hanging', 'knocking'),
-    'climb_down': _new('north', 'climbing down hand under hand, both arms above the head and gripping, the knees bent, the body lowering steadily', 'down from one balcony to the next, hand under hand'),
-    'hide_flat': _new('south', 'standing with the back straight and both palms pressed flat behind the body, the head turned to one side, holding very still', 'hidden, pressed flat', True),
+    'climb_down': _new('north', CLIMB, 'down from one balcony to the next, hand under hand'),
+    'hide_flat': _new('south', 'standing very straight with both arms held out low and wide at the sides, the open palms turned backwards, the chin lifted and the head turned to one side, holding very still', 'hidden, pressed flat', True),
     'hide_curled': _new('south-east', 'sitting curled up small with the knees drawn up and both arms wrapped round them, the head up, holding very still', 'hidden, in the dark or low down', True),
     'hide_upright': _new('south', 'standing upright with both arms held tight against the body, holding very still, breathing shallowly', 'hidden, shut in', True),
 }
@@ -96,15 +102,21 @@ AGAIN = {'vivianne': {
                       'the walk again: the first clasped her hands at the belt'),
     'hold_idle_b': _new('south-east', 'lifting one arm bent at the elbow until the closed fist is held up beside the shoulder, then staying on guard with the fist raised, the knees slightly bent, the head held up',
                         'the ready stance again: the first never raised the fist'),
-    'walk_se_c': {'how': 'skeleton', 'dir': 'south-east', 'id': 'walking', 'motion': {'stride': 1.2, 'arm_swing': 1.2, 'leg_extension': 0.5}, 'note': 'the walk on their own skeleton, stride and arms turned up'},
-    'swing_slash_b': _new('south-east', 'pulling one closed fist back beside the shoulder with the elbow bent, then sweeping that arm down and forward until it is straight out in front at waist height, one foot stepping forward, the chest and face kept turned the same way the whole time, then drawing back upright',
+    'walk_se_c': dict(STRIDE),
+    'swing_slash_b': _new('south-east', SLASH,
                           'the cut again: the first painted a white streak and turned her round'),
-    'dying_idle_b': _new('south-east', 'bending forward at the waist with the shoulders dropped, both forearms folded tight across the stomach and the knees sagging, staying bent over and swaying slightly, breathing heavily',
+    'dying_idle_b': _new('south-east', DYING,
                          'dying, standing, again: the first only stood there'),
-    'climb_down_b': _new('north', 'hanging with both arms straight up above the head, one hand letting go and gripping lower down in front of the face, then the other hand doing the same, over and over, the knees bent and the feet together',
+    'climb_down_b': _new('north', CLIMB,
                          'hand under hand again: the first never moved a hand'),
     'hide_flat_b': _new('south', 'standing very straight and stiff with both arms straight down and slightly out from the sides, the open palms turned backwards, the chin lifted and the head turned to one side, holding very still',
                         'pressed flat again: the first had her hands on her hips'),
+}, 'amina': {
+    'hurt2_b': _new('south-east', 'the head and shoulders jerking backwards and to one side, one foot stepping back, both arms lifting a little, the face blank and calm, then settling back upright', 'hurt (the first had a white swipe and a red thing painted into it)'),
+}, 'alex': {
+    'vault_over_b': _new('north-east', 'rolling sideways through the air, the body lying level on its side with the head to the left and both legs together to the right, then the legs swinging down until the body hangs upright with both arms up', 'over the banister (the first dived the other way, a white band at the waist)'),
+    'torch_run_b': _new('south-east', 'running fast with long strides, one arm held straight out in front at chest height the whole time and never lowered, the fist closed, the other arm pumping at the side', 'running with the torch (the first let the arm drop)'),
+    'listen_b': _new('north-east', 'leaning forward a little, the near arm bent with the elbow out and the open hand cupped beside the ear, the far arm hanging straight down out of sight, holding still', 'listening (the first put the far arm under the chin, a beard)'),
 }}
 NAMED = r'\b(bat|crowbar|hammer|knife|sword|blade|gun|pistol|torch|light|weapon|bottle|tin|rope|door|wall|stairs?|rail|bannister|floor|ground|room|zombie|monster|game)\b'     # a thing or a place that is named is drawn
 
@@ -113,6 +125,9 @@ def takes(who):
     """{take: recipe} that `who` still needs, his own words with hers added."""
     out = {} if who == 'joe' else _had()
     out.update({k: dict(v) for k, v in NEW.items()})
+    if who in ('amina', 'alex'):
+        out['walk_se'] = dict(STRIDE)
+        out['dying_idle'] = dict(out['dying_idle'], text=DYING)
     out.update({k: dict(v) for k, v in AGAIN.get(who, {}).items()})
     if who == 'vivianne':
         for r in out.values():

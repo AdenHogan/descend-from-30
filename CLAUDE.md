@@ -49,7 +49,7 @@ originals — the markdown here is canonical for development):
   tone, the critical conventions (one feet-baseline, author FLAT so the engine's dynamic
   lighting works, face-right + flip), the full asset list by priority, the sectional
   decay bands, and deliverable/naming spec. Share with any artist.
-- `docs/CHARACTERS.md` — **BUILT v1**: the four characters' looks (round 61: Vivianne, Amina and Alex drawn by `tools/art/cast.py` on Joe's own strips, stand-ins until the Pixel Lab order in `docs/PIXELLAB.md` is sent), stats/traits (the owner's brief →
+- `docs/CHARACTERS.md` — **BUILT v1**: the four characters' looks (designed in `tools/art/cast.py`, animated by Pixel Lab since round 70: `docs/PIXELLAB.md`), stats/traits (the owner's brief →
   what was built), `WorldState.CHARACTER_TRAITS` as the single source, the new stats, and the
   testing note (random seeds → random character in every test).
 - `docs/PROGRESSION.md` — **BUILT v1 (a proposal for the owner to steer)**: all four
@@ -411,3 +411,4 @@ Latest rounds (detail in the log): 49n the interact arbiter; 49o-49t hiding plac
 67 **the tutorial rebuilt** for somebody who has never played: the card (`scripts/tutorial_card.gd`), lines that wait, words per device (`docs/TUTORIAL.md` "Round 67"). A tutorial instruction goes on the card, never in a spoken line.
 68 quest 004, the maintenance worker at the lift (`scripts/quest_lift.gd`). **Say less on screen**: the quest box is a title and ONE short line (`brief`, 38 letters), just above the middle, never up while somebody is talking.
 69 quest 003, the Babysitter (`scripts/quest_baby.gd`); something hung on a person's front finds the chest from the drawn frame (`scripts/baby_bundle.gd`).
+70 all four animated by Pixel Lab, with the weapon, gun or torch in the fist (`tools/pixellab/cast_grips.py`, `PlayerRig.play_as`: the one way an armed move is played).

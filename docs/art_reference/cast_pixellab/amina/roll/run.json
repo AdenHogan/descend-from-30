@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "0fe206ad-0b47-47df-93ef-b6b71895e344",
+ "params": {
+  "character_id": "88c2af13-7044-4305-9bfe-6da578792019",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "diving forward into a tight roll over one shoulder with the body tucked into a ball, coming up onto both feet in a low crouch",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "844e6b42-cb26-49dc-a1d9-3ec848e7ce2b"
+}

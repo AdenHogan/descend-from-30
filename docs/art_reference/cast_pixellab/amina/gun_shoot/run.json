@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "8cc91e0f-2368-41b0-a2f5-791e73f45e89",
+ "params": {
+  "character_id": "88c2af13-7044-4305-9bfe-6da578792019",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "both arms stretched straight out in front at chest height with the hands together, the hands jerking sharply upwards once and coming down level again, the shoulders pushed back, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "272f3c5a-3f7a-40ff-8edb-53ea9c182e8b"
+}

@@ -85,6 +85,29 @@ static func design_speed(anim: String) -> float:
 	return float(_gait_speed.get(anim, 0.0))
 
 
+## Play `template` on the player's own sprite and, when this character has a drawing called `drawn` (assets/players/<who>_v2/arms.json), show that instead for as long as the sprite stays on it. `seconds` > 0 = a blow or a
+## shot: the drawing plays once, from its start, in exactly that long. The ONE way a held weapon, a gun, a torch, a swing, a throw, a shove or the listening lean is played (round 70).
+static func play_as(spr: AnimatedSprite2D, drawn: String, template: String, seconds: float = 0.0) -> void:
+	if spr == null:
+		return
+	spr.play(template)
+	var o = overlay_of(spr)
+	if o != null:
+		o.stand_for(StringName(template), StringName(drawn), seconds)
+
+
+## The drawing for a hiding place, or "" for none (crouched behind a sofa keeps the crouch: nobody may show over the back of it).
+static func hide_pose(spot: Object) -> String:
+	match hide_anim(spot):
+		"hide_inside":
+			return "hide_upright"
+		"hide_in", "hide_dark":
+			return "hide_curled"
+		"hide_flat":
+			return "hide_flat"
+	return ""
+
+
 ## The lit torch held out, standing / walking / running: its own strip, else the pistol's pose the torch used before.
 static func torch_anim(spr: AnimatedSprite2D, state: String) -> String:
 	var n := "torch_" + state

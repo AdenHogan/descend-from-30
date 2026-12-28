@@ -1,0 +1,33 @@
+{
+ "usage": {
+  "type": "generations",
+  "generations": 0.25
+ },
+ "id": "3707bc43-8e20-4ffc-afba-be273d6591fb",
+ "status": "completed",
+ "created_at": "2026-12-28T15:50:21.552530+00:00",
+ "last_response": {
+  "status": "completed",
+  "character_id": "88c2af13-7044-4305-9bfe-6da578792019",
+  "storage_urls": {
+   "east": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/88c2af13-7044-4305-9bfe-6da578792019/rotations/east.png",
+   "west": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/88c2af13-7044-4305-9bfe-6da578792019/rotations/west.png",
+   "north": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/88c2af13-7044-4305-9bfe-6da578792019/rotations/north.png",
+   "south": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/88c2af13-7044-4305-9bfe-6da578792019/rotations/south.png",
+   "north-east": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/88c2af13-7044-4305-9bfe-6da578792019/rotations/north-east.png",
+   "north-west": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/88c2af13-7044-4305-9bfe-6da578792019/rotations/north-west.png",
+   "south-east": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/88c2af13-7044-4305-9bfe-6da578792019/rotations/south-east.png",
+   "south-west": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/88c2af13-7044-4305-9bfe-6da578792019/rotations/south-west.png"
+  },
+  "billing_usage": {
+   "usd": 0.0,
+   "type": "generations",
+   "generations": 0.25
+  },
+  "character_name": "a woman with black hair in a low bun and small whi",
+  "directions_type": "8-directions",
+  "generation_mode": "v3",
+  "directions_count": 8,
+  "character_description": "a woman with black hair in a low bun and small white earrings, a navy sweatshirt with a small watch pinned to it over teal trousers, white trainers, arms at the sides; pixel art character for a side-scroller"
+ }
+}

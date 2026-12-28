@@ -20,6 +20,8 @@ const TEMPLATE_SCALE := 2.0                    # the main sprite's rest scale (s
 const EnemyFeet := preload("res://scripts/enemy_feet.gd")
 const DIR := "res://assets/players/joe_v2/"      # his own strips, and the two tables of times all four read (walk.json, clips.json)
 const CELL := 108
+const HELD_SCALE := 1.75                       # held.png is drawn in the strips' own native px, and they are shown at this (joe_v2/clips.json `scale`)
+const BLOW_EASE := 0.6                         # a blow's drawing hurries through its wind-up and lingers on the follow-through: the hit itself lands on the press
 const GAIT_MIN := 0.3                          # the playback limits every gait has (scripts/player.gd _sync_gait_cadence)
 const GAIT_MAX := 1.8
 const POSE_STEP_MAX := 0.05                    # a frame counts for at most this much of a pose's life: a pose asked for on every frame must not lapse because ONE frame was long (a hitch, a first draw of a new strip, a slow capture) - the wall clock did
@@ -31,6 +33,12 @@ var pose: StringName = &""                     # a clip the player script asked 
 var _pose_left: float = 0.0                    # how long (seconds of ENGINE time, see POSE_STEP_MAX) the pose has left before it lapses
 var _pose_scrub: float = -1.0                  # >= 0: show the pose at exactly this fraction of the clip (0..1)
 var _last_want: StringName = &""
+var _as_for: StringName = &""                  # `stand_for`: while the template plays this animation ...
+var _as: StringName = &""                      # ... this drawing is shown
+var _as_secs: float = 0.0                      # > 0: once through in this long, then its last frame
+var _as_t: float = 0.0
+var item: String = ""                          # what is in the hand (`carry`): an item id of assets/neighbours/held.png, "torch", or "" for nothing
+var held: Sprite2D = null
 var _was_active: bool = false
 
 
@@ -92,11 +100,14 @@ static func _add_clips(sf: SpriteFrames, who_: String = "joe") -> void:
 	var meta = JSON.parse_string(FileAccess.get_file_as_string(DIR + "clips.json")) if FileAccess.file_exists(DIR + "clips.json") else null
 	if not (meta is Dictionary) or not (meta.get("clips") is Dictionary):
 		return
+	var table: Dictionary = meta["clips"].duplicate()
+	table.merge(_arms_of(who_), true)
+	var grips: Dictionary = {}
 	var speeds: Dictionary = sf.get_meta("design_speed") if sf.has_meta("design_speed") else {}
 	var drives: Dictionary = {}
 	var loop_froms: Dictionary = {}
-	for key in meta["clips"]:
-		var entry: Dictionary = meta["clips"][key]
+	for key in table:
+		var entry: Dictionary = table[key]
 		var sheet: Texture2D = _strip(who_, String(entry.get("file", "")))
 		if sheet == null or sf.has_animation(String(key)):
 			continue
@@ -111,11 +122,22 @@ static func _add_clips(sf: SpriteFrames, who_: String = "joe") -> void:
 			sf.add_frame(String(key), at)
 		speeds[String(key)] = float(entry.get("design_speed", 0.0))
 		drives[String(key)] = String(entry.get("drive", "own"))
+		if entry.get("grips") is Array:
+			grips[String(key)] = entry["grips"]
 		if intro > 0 and bool(entry.get("loop", true)):
 			loop_froms[String(key)] = intro
 	sf.set_meta("design_speed", speeds)
 	sf.set_meta("drive", drives)
+	sf.set_meta("grips", grips)
 	sf.set_meta("loop_from", loop_froms)
+
+
+## Their own clips with something in the hand, and the other moves with an arm in them (arms.json beside their strips, tools/pixellab/cast_assemble.py): a table of their own, because no two people's takes loop alike. With each
+## comes `grips`, a frame at a time: where the fist is (px of the cell) and which of held.png's turns the thing points. Nobody without the file is any different: the template's own plays.
+static func _arms_of(key: String) -> Dictionary:
+	var path := folder_of(key) + "arms.json"
+	var t = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	return t["clips"] if t is Dictionary and t.get("clips") is Dictionary else {}
 
 
 ## One strip of walk.json (`group` "walks" / "runs", `key` its name) as the animation `anim`, with the ground speed its drawn feet are right for (px/s) kept on the SpriteFrames (`design_speed`).
@@ -147,6 +169,63 @@ func set_pose(name: StringName, ttl: float = 0.2, scrub: float = -1.0) -> void:
 	pose = name
 	_pose_scrub = scrub
 	_pose_left = ttl
+
+
+## While the template plays `template`, show the clip `drawn` (PlayerRig.play_as). `seconds` > 0 starts it again from its first frame and plays it once in that long.
+func stand_for(template: StringName, drawn: StringName, seconds: float = 0.0) -> void:
+	_as_for = template
+	_as = drawn
+	_as_secs = seconds
+	if seconds > 0.0:
+		_as_t = 0.0
+
+
+## What is in the hand from now on ("" = nothing). It is seen in the frames that have a fist for it.
+func carry(what: String) -> void:
+	if what == item:
+		return
+	item = what
+	if held == null and what != "":
+		held = Sprite2D.new()
+		held.name = "Held"
+		held.texture = load(NeighbourRig.DIR + "held.png")
+		held.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		held.region_enabled = true
+		held.scale = Vector2(HELD_SCALE, HELD_SCALE)
+		add_child(held)
+	_place_held()
+
+
+## The fist in the frame that is showing, as [x, y, turn], or null.
+func _grip() -> Variant:
+	if not visible or sprite_frames == null or not sprite_frames.has_meta("grips"):
+		return null
+	var list = sprite_frames.get_meta("grips").get(String(animation))
+	return list[frame] if list is Array and frame < list.size() else null
+
+
+func _place_held() -> void:
+	if held == null:
+		return
+	var g = _grip()
+	var row: int = NeighbourRig.meta()["held"]["items"].find(item)
+	held.visible = g != null and row >= 0
+	if not held.visible:
+		return
+	held.material = material                                                   # (whatever cuts the body cuts what it holds)
+	var side := -1.0 if flip_h else 1.0
+	var c := float(NeighbourRig.meta()["held"]["cell"])
+	held.position = Vector2((float(g[0]) - float(CELL) * 0.5) * side, float(g[1]) - float(CELL) * 0.5)
+	held.flip_h = flip_h
+	held.region_rect = Rect2(float(g[2]) * c, float(row) * c, c, c)
+
+
+## Where the end of what is held is, `reach` px along it from the fist, from the player's own origin; null when nothing is seen in the hand. (The torch's lens.)
+func held_point(reach: float) -> Variant:
+	if held == null or not held.visible:
+		return null
+	var a: float = float(_grip()[2]) * TAU / float(NeighbourRig.meta()["held"]["turns"])
+	return position + (held.position + Vector2(cos(a) * (-1.0 if flip_h else 1.0), sin(a)) * reach * HELD_SCALE) * scale
 
 
 ## How long a clip plays through once, in seconds (its frame count over its pace); 0.0 for a clip the overlay does not have.
@@ -280,8 +359,13 @@ func _process(delta: float) -> void:
 		if _pose_left <= 0.0:
 			pose = &""                                                              # nobody has asked for it lately: the state it belonged to is over
 	var want: StringName = main.animation
+	_as_t += delta
+	var acting := false
 	if pose != &"" and sprite_frames != null and sprite_frames.has_animation(pose):
 		want = pose
+	elif _as != &"" and want == _as_for and sprite_frames != null and sprite_frames.has_animation(_as):
+		want = _as
+		acting = _as_secs > 0.0
 	var active: bool = sprite_frames != null and sprite_frames.has_animation(want) and main.visible
 	visible = active
 	main.self_modulate.a = 0.0 if active else 1.0
@@ -290,7 +374,9 @@ func _process(delta: float) -> void:
 		return
 	var drive: String = _drive_of(want)
 	var main_has: bool = main.sprite_frames.has_animation(want) and main.animation == want and main.sprite_frames.get_frame_count(want) > 1
-	if want == pose and _pose_scrub >= 0.0:
+	if acting:
+		_show_at(want, pow(clampf(_as_t / _as_secs, 0.0, 1.0), BLOW_EASE))
+	elif want == pose and _pose_scrub >= 0.0:
 		_show_at(want, _pose_scrub)
 	elif drive == "main" and main_has:
 		var u: float = (float(main.frame) + clampf(main.frame_progress, 0.0, 1.0)) / float(main.sprite_frames.get_frame_count(want) - 1)
@@ -315,3 +401,4 @@ func _process(delta: float) -> void:
 	var s: float = main.scale.y / TEMPLATE_SCALE                # 1 at rest; the depth scaling (back spots, the balcony plane) multiplies it
 	scale = main.scale / TEMPLATE_SCALE
 	position = Vector2(main.position.x + 1.0, main.position.y + feet_y * s)    # (the template sits at x -1; the hand-drawn hips are on the cell's centre column)
+	_place_held()

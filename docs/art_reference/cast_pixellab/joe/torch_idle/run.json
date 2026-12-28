@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "f4ce38ca-4201-4121-88a7-ec22a12ba1ac",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "standing with one arm stretched out in front at chest height and the fist closed, the other arm hanging at the side, the head turning slightly from side to side",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "71e2e63a-da9d-40cb-a492-14fef48d31eb"
+}

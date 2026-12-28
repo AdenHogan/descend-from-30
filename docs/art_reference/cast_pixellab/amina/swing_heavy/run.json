@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "306711f4-42f1-46de-b443-71489bd3a7e9",
+ "params": {
+  "character_id": "88c2af13-7044-4305-9bfe-6da578792019",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "swinging both closed fists together from over the shoulder down and across the front of the body, the torso turning into the blow and one foot stepping forward, then drawing back upright, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "6a2b40e8-73d6-4c57-8039-2e60474a8a74"
+}

@@ -1,0 +1,39 @@
+{
+ "cell": [
+  108,
+  108
+ ],
+ "scale": 1.75,
+ "note": "tools/pixellab/cast_assemble.py; design_speed as in joe_v2/walk.json",
+ "walks": {
+  "se2": {
+   "file": "walk_se2.png",
+   "what": "the walk on their own skeleton, stride and arms turned up",
+   "job": "5522c28b-f400-4cc6-86f4-cb4f96065bdd",
+   "frames": 6,
+   "fps": 9.0,
+   "step_px": 29.75,
+   "design_speed": 89.2
+  },
+  "e": {
+   "file": "walk_e.png",
+   "what": "the walk seen from the side: a landing of the stairs",
+   "job": "6423adf9-4f19-40c4-8ab5-ac5ad96fa05f",
+   "frames": 8,
+   "fps": 12.0,
+   "step_px": 29.75,
+   "design_speed": 89.2
+  }
+ },
+ "runs": {
+  "se": {
+   "file": "run_se.png",
+   "what": "the run",
+   "job": "f3dcd86d-9e7d-451f-b5b5-a7f1759eafaa",
+   "frames": 8,
+   "fps": 14.0,
+   "step_px": 37.62,
+   "design_speed": 131.7
+  }
+ }
+}
