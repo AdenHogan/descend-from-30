@@ -209,7 +209,8 @@ Owner, 2026-12-25: "we'll have to go through pixel lab to get clear and clean an
 | all four | 3 each | three ways of hiding (low priority, the owner) |
 
 **About 159 generations for one of everything, about 240 with retakes** (Joe needed about one in two again). A weapon is never drawn by the service: the take is a closed fist, and the game lays its own drawing in it, as it does for the neighbours (`assets/neighbours/held.png`).
-What a plan costs could not be read off Pixel Lab's own pages; other sites say about $12 a month for 2,000 generations on the cheapest one (December 2026, unconfirmed: the owner should look at the price page before paying).
+**What a plan costs (READ off pixellab.ai, 2026-12-28; the plans only show in a rendered page, `/#checkout`):** Tier 1 $12 a month (10, 9.5, 9 in later months), 2,000 generations, images to 320 x 320; Tier 2 $24, 5,000, to 512 x 512, up to 10 jobs at once; Tier 3 $50, 10,000, 20 at once.
+The API and commercial use are in all of them, and the user owns the output (never to train a model). A full refund, less fees, within 30 days if fewer than 50 generations are used. NOT stated: how many jobs at once on Tier 1, whether unused generations carry over. **Tier 1 was the recommendation: this order is about an eighth of its month.**
 
 **After the takes come back** the road is Joe's: `anim_assemble.py` (the agreed head pinned, the on-model gate), then into `assets/players/<who>_v2/` over the hand-made strips of the same names. The game needs no change for the strips that exist; each new pose needs the template's animation name (or a pose the
 player script asks for) and the fist's place in each frame.
