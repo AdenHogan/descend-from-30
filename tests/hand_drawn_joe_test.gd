@@ -644,6 +644,9 @@ func _probe(po: HandDrawnOverlay, at: float, out: Dictionary, key: String) -> vo
 ## THE OTHER THREE (round 61; owner 2026-12-25: "Maybe we can get you to try Amina Vivianne and Alex. See if you can make their assets"): Vivianne, Amina and Alex have every strip Joe has, cut from their own folders, with
 ## his frame counts, paces and drives; each frame is drawn (never empty, never cut by its cell, on the floor row where his is) and is nobody else's; they stand to one another as they should (Alex the tallest, Amina the
 ## shortest); the poses the player script asks for work on them; one switch puts them back on the temporary sprite and takes the overlay off a live player.
+const GAIT_ANIMS := ["walk", "run", "walk_side", "walk_down_diag"]
+
+
 func _test_cast(his: SpriteFrames, tmpl_frames: SpriteFrames) -> void:
 	print("[the other three have every strip he has, and they are their own]")
 	check(PlayerRig.hand_drawn_cast, "PlayerRig.hand_drawn_cast is on: they are in the game")
@@ -670,13 +673,16 @@ func _test_cast(his: SpriteFrames, tmpl_frames: SpriteFrames) -> void:
 		check(mine == names, "%s: the same %d animations as Joe" % [key, names.size()])
 		var foreign := 0
 		var differs := 0
+		var own_gaits := FileAccess.file_exists("res://assets/players/%s_v2/walk.json" % key)
 		var bad: Array = []
 		var same_as_his := 0
 		var frames := 0
 		for a in names:
 			if not sf.has_animation(a):
 				continue
-			if sf.get_frame_count(a) != his.get_frame_count(a) or not is_equal_approx(sf.get_animation_speed(a), his.get_animation_speed(a)) or sf.get_animation_loop(a) != his.get_animation_loop(a):
+			if own_gaits and GAIT_ANIMS.has(String(a)):             # (their own walk.json: held to it below)
+				check(sf.get_frame_count(a) >= 6 and sf.get_animation_loop(a) and float(sf.get_meta("design_speed").get(String(a), 0.0)) > 50.0, "%s: `%s` is their own: %d frames, feet right for %.0f px/s" % [key, a, sf.get_frame_count(a), float(sf.get_meta("design_speed").get(String(a), 0.0))])
+			elif sf.get_frame_count(a) != his.get_frame_count(a) or not is_equal_approx(sf.get_animation_speed(a), his.get_animation_speed(a)) or sf.get_animation_loop(a) != his.get_animation_loop(a):
 				differs += 1
 				continue
 			for i in range(sf.get_frame_count(a)):
@@ -699,7 +705,7 @@ func _test_cast(his: SpriteFrames, tmpl_frames: SpriteFrames) -> void:
 		check(differs == 0, "%s: with his frame counts, paces, loops and frame times" % key)
 		check(bad.is_empty(), "%s: no frame is empty or cut by its cell, and each stands on the floor row where his does %s" % [key, str(bad)])
 		check(same_as_his == 0, "%s: no frame is simply his (%d)" % [key, same_as_his])
-		for m in ["design_speed", "drive", "loop_from"]:
+		for m in (["drive", "loop_from"] if own_gaits else ["design_speed", "drive", "loop_from"]):
 			check(str(sf.get_meta(m)) == str(his.get_meta(m)), "%s: the same `%s` table" % [key, m])
 		tall[key] = _drawn_rows(sf, "idle", 0)
 		stills[key] = _cell(sf, "idle", 0)

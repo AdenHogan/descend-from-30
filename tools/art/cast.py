@@ -37,6 +37,7 @@ import neighbours as NB                                                 # noqa: 
 W, H, FEET, HIP = NB.W, NB.H, NB.FEET, NB.HIP
 R, NAME = NB.R, NB.NAME
 OUT = os.path.join(ROOT, 'assets', 'players')
+PIXELLAB = {'vivianne'}                                                 # their moves are the service's now (tools/pixellab/cast_assemble.py): only the idle is still drawn here
 FOLDER = {'vivianne': 'vivianne_v2', 'amina': 'amina_v2', 'alex': 'alex_v2'}
 
 TORSO = ('body', 'low', 'hem', 'knit', 'belt')
@@ -971,7 +972,7 @@ def strips(names=None):
     """{who: {strip: [picture of the 64 x 60 cell, ...]}} and the shots they stand on. Every strip is its own job, shared out over the machine's cores."""
     if not _SHOTS:
         _SHOTS.update(CP.shots())
-    jobs = [(who, name) for who in CAST for name in _SHOTS if not names or name in names]
+    jobs = [(who, name) for who in CAST for name in _SHOTS if (not names or name in names) and (name == 'idle' or who not in PIXELLAB)]
     jobs.sort(key=lambda q: -len(_SHOTS[q[1]]))
     n = min(4, os.cpu_count() or 1)
     if n > 1 and len(jobs) > 3:
@@ -1062,7 +1063,7 @@ def main(argv):
                 bad.append('STALE ' + path)
         for who, folder in FOLDER.items():
             for name in sorted(os.listdir(os.path.join(OUT, folder))) if os.path.isdir(os.path.join(OUT, folder)) else []:
-                if name.endswith('.png') and '%s/%s' % (folder, name) not in made:
+                if name.endswith('.png') and who not in PIXELLAB and '%s/%s' % (folder, name) not in made:
                     bad.append('NOBODY DRAWS %s/%s' % (folder, name))
     else:
         for path, im in made.items():
@@ -1090,7 +1091,7 @@ def _sheet(argv):
             im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
             for y, x in zip(*np.nonzero(s.g != '.')):
                 im.putpixel((int(x), int(y)), pal[s.g[y, x]])
-            for r, pic in enumerate([im] + [pics[w][name][i] for w in CAST]):
+            for r, pic in enumerate([im] + [pics[w][name][i] for w in CAST if name in pics[w]]):
                 out.alpha_composite(pic, (i * W, (j * 4 + r) * H))
     out.resize((out.width * zoom, out.height * zoom), Image.NEAREST).convert('RGB').save(path)
     print(path, out.size)

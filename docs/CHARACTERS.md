@@ -23,6 +23,8 @@ upgrades stack on top and nothing is ever written directly into a stat.
 
 ## What they look like (round 61: hand-made stand-ins until the Pixel Lab pass)
 
+**Vivianne's moves are Pixel Lab's own since round 69e** (her look is unchanged); Amina and Alex are still the stand-ins.
+
 All four are drawn in Joe's style now, on Joe's own saved frames, so they walk, climb, search, get hurt and fall exactly as he does and stand beside him as one cast. Owner, 2026-12-25: "great first go through, refine if you can but yeah we'll have to
 go through pixel lab to get clear and clean animation sprites".
 

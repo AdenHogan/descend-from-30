@@ -11,7 +11,8 @@ extends AnimatedSprite2D
 ## A POSE (`set_pose`) is how the player script asks for a drawing the template has NO animation of (moving up, the crouch-down, a crouched search, the dying walk, the pack's kneel): it names a clip of clips.json and it wins
 ## over whatever the template plays for as long as it is asked for (it lapses by itself a moment after the last ask, so a state that ends cannot leave Joe stuck in it).
 ## WHOSE DRAWINGS (round 61): each of the four has a folder of the same strips under the same file names (`folder_of`): Joe's are Pixel Lab's (tools/pixellab/), the other three are drawn on his own frames by tools/art/cast.py,
-## so one walk.json and one clips.json, his, say how long every strip is, how fast it plays and what drives it. "Joe" in the notes below means whoever is being drawn.
+## so one walk.json and one clips.json, his, say how long every strip is, how fast it plays and what drives it. Vivianne's are her own from Pixel Lab since round 69e (tools/pixellab/cast_assemble.py): the same clips, and
+## a walk.json of her own beside them (`_gaits_of`), because her walk is six frames. "Joe" in the notes below means whoever is being drawn.
 ## HOW A CLIP IS DRIVEN (clips.json `drive`): "own" = its own clock (a gait is played at |velocity| / the ground speed its feet are right for); "main" = scrubbed by how far the TEMPLATE's animation of that name has got
 ## (the hurt and the death keep the old sprite's timing, which the script's timers agree with); "scrub" = an exact fraction the player script gives (the pack's kneel, which runs forward as the bag opens and backward as they stand).
 
@@ -42,6 +43,12 @@ static func folder_of(key: String) -> String:
 static func _strip(key: String, file: String) -> Texture2D:
 	var path := folder_of(key) + file
 	return load(path) if file != "" and ResourceLoader.exists(path) else null
+
+
+## The table of a character's walks and runs: their own walk.json when they have one, else Joe's.
+static func _gaits_of(key: String) -> Variant:
+	var own := folder_of(key) + "walk.json"
+	return JSON.parse_string(FileAccess.get_file_as_string(own if FileAccess.file_exists(own) else DIR + "walk.json"))
 
 
 ## Joe's SpriteFrames (`frames_for` with his own strips).
@@ -114,7 +121,7 @@ static func _add_clips(sf: SpriteFrames, who_: String = "joe") -> void:
 ## One strip of walk.json (`group` "walks" / "runs", `key` its name) as the animation `anim`, with the ground speed its drawn feet are right for (px/s) kept on the SpriteFrames (`design_speed`).
 ## A strip the art does not have adds nothing, so the template's own plays.
 static func _add_gait(sf: SpriteFrames, who_: String, anim: String, group: String, key: String) -> void:
-	var meta = JSON.parse_string(FileAccess.get_file_as_string(DIR + "walk.json"))
+	var meta = _gaits_of(who_)
 	if not (meta is Dictionary) or not (meta.get(group) is Dictionary) or not (meta[group].get(key) is Dictionary):
 		return                                                                    # (named in walk.json first: a name it does not know is never loaded)
 	var entry: Dictionary = meta[group][key]

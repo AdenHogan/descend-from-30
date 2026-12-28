@@ -3536,3 +3536,5 @@ Painkillers in bathrooms 3 -> 2, so bandages are "a bit more common than painkil
 - **Round 69c (2026-12-28): the quests' text as a workbook** (owner: "an excel sheet or something appropriate that I can look at the current quests text... begin replacing and adding my own text and narrative design"). `tools/quest_text.py`, `docs/writing/quest_text.xlsx`; `docs/QUESTS.md` "The owner's writing". The way back in is tested with every yellow cell filled.
 
 - **Round 69d (2026-12-28): Pixel Lab Tier 1 bought; Vivianne's first five takes** (5.25 generations; run and raised fist good, walk not yet; nothing wired into the game): `docs/PIXELLAB.md`.
+
+- **Round 69e (2026-12-28): Vivianne from Pixel Lab, in the game** (owner: "Brilliant, yeah keep going, looks good"). 24 strips built by `tools/pixellab/cast_assemble.py` over the hand-made ones; `HandDrawnOverlay._gaits_of` reads a person's own `walk.json`; `cast.py` keeps only her idle (`PIXELLAB`). Weapon / gun / torch / roll takes made, not wired. `docs/PIXELLAB.md` "Vivianne, made".

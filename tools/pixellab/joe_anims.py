@@ -165,6 +165,8 @@ def body_for(name):
     elif r['how'] == 'template':
         body.update({'template_animation_id': r['id'], 'mode': 'template'})
         body.pop('seed')                                    # (template mode does not honour a seed: measured on the walking template)
+    elif r['how'] == 'skeleton':                            # a template clip on their own skeleton, with the site's motion sliders (stride, arm_swing, posture, leg_extension): 2-4 generations
+        body.update({'template_animation_id': r['id'], 'mode': 'skeleton-v3', 'motion_adjustments': r['motion']})
     else:
         body.update({'action_description': r['text'], 'mode': 'pixminimax', 'frame_count': r.get('frames', 8), 'keep_first_frame': r.get('keep_first', True)})
         if r.get('pose'):

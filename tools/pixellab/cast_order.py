@@ -64,9 +64,9 @@ def _new(d, text, note, low=False):
 
 
 NEW = {
-    'hold_idle': _new('south-east', 'standing with the feet apart and the knees slightly bent, one closed fist raised in front of the chest and the other hand held ready beside it, the weight shifting slightly from foot to foot, the head held up',
+    'hold_idle': _new('south-east', 'lifting one arm bent at the elbow until the closed fist is held up beside the shoulder, then staying on guard with the fist raised, the knees slightly bent, the head held up',
                       'a blade or a bat in hand, standing'),
-    'hold_walk': _new('south-east', 'walking forward with steady strides, one closed fist held up in front of the chest, the other arm swinging gently, the head held up', 'the same, walking'),
+    'hold_walk': _new('south-east', 'walking forward with steady strides, one arm bent at the elbow with the closed fist held up beside the shoulder the whole time, the other arm swinging at the side, the head held up', 'the same, walking'),
     'hold_run': _new('south-east', 'running forward with long strides and leaning slightly forward, one closed fist held back beside the hip, the other arm pumping, the head held up', 'the same, running'),
     'swing_heavy': _new('south-east', 'swinging both closed fists together from over the shoulder down and across the front of the body, the torso turning into the blow and one foot stepping forward, then drawing back upright, the head held up',
                         'the bat, the crowbar, the hammer: one heavy swing'),
@@ -96,6 +96,15 @@ AGAIN = {'vivianne': {
                       'the walk again: the first clasped her hands at the belt'),
     'hold_idle_b': _new('south-east', 'lifting one arm bent at the elbow until the closed fist is held up beside the shoulder, then staying on guard with the fist raised, the knees slightly bent, the head held up',
                         'the ready stance again: the first never raised the fist'),
+    'walk_se_c': {'how': 'skeleton', 'dir': 'south-east', 'id': 'walking', 'motion': {'stride': 1.2, 'arm_swing': 1.2, 'leg_extension': 0.5}, 'note': 'the walk on their own skeleton, stride and arms turned up'},
+    'swing_slash_b': _new('south-east', 'pulling one closed fist back beside the shoulder with the elbow bent, then sweeping that arm down and forward until it is straight out in front at waist height, one foot stepping forward, the chest and face kept turned the same way the whole time, then drawing back upright',
+                          'the cut again: the first painted a white streak and turned her round'),
+    'dying_idle_b': _new('south-east', 'bending forward at the waist with the shoulders dropped, both forearms folded tight across the stomach and the knees sagging, staying bent over and swaying slightly, breathing heavily',
+                         'dying, standing, again: the first only stood there'),
+    'climb_down_b': _new('north', 'hanging with both arms straight up above the head, one hand letting go and gripping lower down in front of the face, then the other hand doing the same, over and over, the knees bent and the feet together',
+                         'hand under hand again: the first never moved a hand'),
+    'hide_flat_b': _new('south', 'standing very straight and stiff with both arms straight down and slightly out from the sides, the open palms turned backwards, the chin lifted and the head turned to one side, holding very still',
+                        'pressed flat again: the first had her hands on her hips'),
 }}
 NAMED = r'\b(bat|crowbar|hammer|knife|sword|blade|gun|pistol|torch|light|weapon|bottle|tin|rope|door|wall|stairs?|rail|bannister|floor|ground|room|zombie|monster|game)\b'     # a thing or a place that is named is drawn
 
@@ -207,7 +216,7 @@ def do_plan(who, names):
             _as(w)
             for n in names or JA.RECIPES:
                 r = JA.RECIPES[n]
-                print('   %-16s %-10s %s\n   %-16s %-10s %s' % (n, r['dir'], r['note'], '', '', r.get('text') or 'the service\'s own "%s"' % r['action']))
+                print('   %-16s %-10s %s\n   %-16s %-10s %s' % (n, r['dir'], r['note'], '', '', r.get('text') or 'the service\'s own "%s"' % (r.get('action') or r.get('id'))))
     print('all of it once: about %.0f generations; with the retakes Joe needed (about one in two again): about %.0f' % (total, total * 1.5))
     print('DRY RUN: nothing sent, nothing spent.')
     return 0

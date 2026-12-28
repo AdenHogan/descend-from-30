@@ -235,10 +235,10 @@ fi
 # THE OTHER THREE (round 61): Vivianne, Amina and Alex (assets/players/{vivianne,amina,alex}_v2/) are exactly what tools/art/cast.py draws on Joe's own strips, frame for frame; every frame is ONE whole figure inside its
 # cell, on the floor where his is, with none of his colours left on it, and no two of the four are alike. The Pixel Lab order (tools/pixellab/cast_order.py: their eight stills each and the takes to make) is read off the same
 # drawings, so it goes stale with them; its check sends nothing and spends nothing.
-if python3 tools/art/cast.py --check >"$LOG_DIR/_cast.log" 2>&1 && python3 tools/pixellab/cast_order.py --check >"$LOG_DIR/_cast_order.log" 2>&1; then
+if python3 tools/art/cast.py --check >"$LOG_DIR/_cast.log" 2>&1 && python3 tools/pixellab/cast_assemble.py --check >>"$LOG_DIR/_cast.log" 2>&1 && python3 tools/pixellab/cast_order.py --check >"$LOG_DIR/_cast_order.log" 2>&1; then
 	echo "ok     the other three ($(tail -1 "$LOG_DIR/_cast.log" | sed 's/^the other three: //'); $(tail -1 "$LOG_DIR/_cast_order.log" | sed 's/^the pixel lab order: /for Pixel Lab: /'))"
 else
-	echo "FAIL   the other three — run: python3 tools/art/cast.py, then python3 tools/pixellab/cast_order.py stills (a PROBLEM line is a fault in the drawing itself)"; head -8 "$LOG_DIR/_cast.log"; head -8 "$LOG_DIR/_cast_order.log" 2>/dev/null
+	echo "FAIL   the other three — run: python3 tools/art/cast.py, python3 tools/pixellab/cast_assemble.py, then python3 tools/pixellab/cast_order.py stills (a PROBLEM line is a fault in the drawing itself)"; head -8 "$LOG_DIR/_cast.log"; head -8 "$LOG_DIR/_cast_order.log" 2>/dev/null
 	bad=$((bad + 1))
 fi
 # Every sound must stay clean (owner round 46: "a lot of what feels like static and noise in the audio"): no hiss / fizz above the budgets in

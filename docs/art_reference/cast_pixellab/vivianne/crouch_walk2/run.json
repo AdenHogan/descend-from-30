@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "89fc9678-a775-4003-8544-65e05b5ae3d1",
+ "params": {
+  "character_id": "ae597777-69a7-4829-a11b-dfa78bec0d45",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 3,
+  "action_description": "creeping forward in a deep crouch, the knees bent low and the back bent forward, taking slow exaggerated steps with the legs clearly alternating, one foot lifting and placing ahead of the other, the long loose hair swinging with the body",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "a26a0d50-5020-4ddc-a6e5-04af5e4d9fcf"
+}

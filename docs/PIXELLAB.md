@@ -193,13 +193,18 @@ the clips that came back nearly still were trimmed to the frames that move (`sou
 **Not run (kept for later, 0.75 generations left after round 53s spent 1 on the vault's backside landing, round 53r 1 on its squat landing, round 53q 2 on the vault and round 53o 2 on the stairs walks; 0.75 pays for NO clip (1.0 each), so a retry of either vault take - `vault_over` came back face up rather than dropping - waits for the owner's subscription too; the descent's landing TURN - side view, then the front three-quarter, then the S flight, the climb's inverse - needed none: it is built from the strips already here):** the hiding sprites (low priority, the owner), `full sprinting`, and every other character - Alex, Vivianne and Amina each need their own stored
 character (0.25 generations when all eight stills are supplied, as for Joe) and their own clips (about 1 generation a clip): a subscription is the right way to do those, and the recipes in `joe_anims.py` are the starting point. **Steam's AI-content disclosure** still applies to everything generated and is the owner's decision before it ships.
 
-## The first batch on the subscription (2026-12-28)
+## Vivianne, made (round 69e, 2026-12-28)
 
-The owner bought Tier 1. Vivianne is stored (0.25; character `ae597777-69a7-4829-a11b-dfa78bec0d45`) and five takes are made: **5.25 spent, 1994.75 of 2,000 left.** NOT in the game; `docs/art_reference/cast_pixellab/vivianne/first_look.gif` has them beside what is. Jobs took 16-45 s.
-- `run_se`: good at the first go. `hold_idle_b`: good (rises into the stance, then holds: loop its last frames); `hold_idle` never raised the fist. **Say what the arm does ("bent at the elbow, the fist beside the shoulder"), not where the fist is.**
-- **The walk is not there yet.** `walk_se` (the service's "walking") clasps the hands at the belt; `walk_se_b` (our words) swings the arms, but never lands a full second stride and does not loop. The long coat hides the legs. To try next: `skeleton-v3` with `arm_swing` / `stride` (2-4 generations). The second takes live in `cast_order.AGAIN`.
+The owner bought Tier 1 and said yes to all of her. Stored (0.25; character `ae597777-69a7-4829-a11b-dfa78bec0d45`), 45 takes and 6 second takes: **54.25 generations, 1,945.75 of 2,000 left.** Nothing is waiting for the service.
+- **In the game:** every strip Joe has (`tools/pixellab/cast_assemble.py`, from the saved answers; `--check` in the gate). Her idle is still `cast.py`'s, the same drawing as the still that was sent. Her walks and run have their own `vivianne_v2/walk.json` (the walk is six frames).
+- **Made, NOT in the game** (the player still shows the template for these): `hold_idle_b`, `hold_walk`, `hold_run`, `swing_heavy`, `swing_slash_b`, `swing_stab`, `gun_*`, `torch_*`, `throw`, `shove`, `lash`, `roll`, `listen`, `knock`, `climb_down_b`, `hide_*`. They need a clip each, and the weapon laid in the fist frame by frame.
+- **Three jobs run at once on Tier 1**, about 16 s each; the whole of her took about ten minutes. (`SPENT` counts the others running beside it: read the balance.)
+- **The walk:** `walk_se_c`, the template on her own skeleton (`mode: skeleton-v3`, stride and arm swing 1.2, leg extension 0.5): real alternate steps. The service's "walking" clasps her hands and our own words never loop.
+- **Words that worked:** say what the ARM does ("bent at the elbow until the closed fist is held up beside the shoulder"), not where the fist is; "slashing" paints a white streak and turns the body, "sweeping that arm down and forward" does not; "hunched" does nothing, "bending forward at the waist with both forearms folded tight across the stomach" does.
+- `hide_flat` has her hands behind her hips, and `hide_flat_b` only stands there: neither is quite right. She has no pained face on the hard landing (Joe's is drawn on by hand).
+- Every pixel of every take used is one of her own 29 colours. Look at any take, all frames: `tools/pixellab/cast_look.py who out.png take ...`.
 
-## The order for all four (round 61: ready; begun 2026-12-28, above)
+## The order for all four (round 61; Vivianne is done, above; Joe's 20 new takes, Amina and Alex are not sent)
 
 Owner, 2026-12-25: "we'll have to go through pixel lab to get clear and clean animation sprites". Everything that pass needs is prepared, so it can start the day there is credit:
 
