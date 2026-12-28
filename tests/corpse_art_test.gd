@@ -23,6 +23,7 @@ func _ready() -> void:
 	_test_picture()
 	await _test_record_and_spawn()
 	await _test_drawn()
+	await _test_still_wearing()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -125,3 +126,76 @@ func _test_drawn() -> void:
 				c.free()
 	holder.free()
 	WorldState.player_corpses.clear()
+
+
+## THE WEAPON IS STILL ON THE BODY (round 72, the owner: "they can find the body and even the weapon still on the body, then once they take it it is now on the next character").
+func _test_still_wearing() -> void:
+	print("[the body wears what they had; what is taken is gone from it, and is worn by whoever took it]")
+	WorldState.new_game()
+	WorldState.current_run = 1
+	WorldState.wallet_balance = 0
+	WorldState.scrap = 0
+	WorldState.inventory.clear()
+	for id in ["003", "014", "004", "001"]:
+		WorldState.add_to_inventory(id)
+	HUD.selected_slot = 1                                                  # the bat was in their hands
+	var scene := "res://scenes/building_floors.tscn"
+	WorldState.record_player_corpse(15, scene, "", Vector2(400.0, 419.0))
+	check(WorldState.body_worn("1") == {"back": "014", "hip": "004"}, "the one they had out is on their back (not the sword they picked up first), the gun at the hip: %s" % str(WorldState.body_worn("1")))
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(WorldState.player_corpses))
+	WorldState.player_corpses = kept
+	check(WorldState.body_worn("1") == {"back": "014", "hip": "004"}, "...and after a save and a load")
+	WorldState.current_run = 2
+	WorldState.inventory.clear()
+	HUD.selected_slot = 0
+	var holder := Node2D.new()
+	add_child(holder)
+	WorldState.spawn_player_corpse_into(holder, 15, scene)
+	var body = get_tree().get_first_node_in_group("player_corpse")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(body.drawn_worn == [["014", "back"], ["004", "hip"]], "the next character finds them with both on: %s" % str(body.drawn_worn))
+	var pl: Node = load("res://scenes/player.tscn").instantiate()
+	pl.set_physics_process(false)
+	add_child(pl)
+	pl.global_position = Vector2(4000, 386)
+	var o: HandDrawnOverlay = pl.get_node_or_null("HandDrawnOverlay")
+	WorldState.is_scavenge_mode = true
+	pl._carry_tick()
+	check(o.worn["back"] == "", "...and has nothing on their own back")
+	check(WorldState.take_body_item("1", 1)["ok"], "they take the bat")
+	pl._carry_tick()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(o.worn["back"] == "014", "...it is on THEIR back now")
+	check(body.drawn_worn == [["003", "back"], ["004", "hip"]], "...and off the body's, where the sword they also had is seen: %s" % str(body.drawn_worn))
+	WorldState.recover_player_corpse("1")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(is_instance_valid(body) and body.spent and body.drawn_worn.is_empty() and body.drawn_rect.size.x > 0.0, "everything taken: they still lie there, with nothing on them")
+	holder.free()
+	holder = Node2D.new()
+	add_child(holder)
+	WorldState.current_run = 2
+	WorldState.record_player_corpse(15, scene, "", Vector2(700.0, 419.0))
+	WorldState.spawn_player_corpse_into(holder, 15, scene)
+	WorldState.spawn_player_corpse_into(holder, 15, scene)
+	var lying: Array = get_tree().get_nodes_in_group("player_corpse")
+	check(lying.size() == 2 and lying.filter(func(b): return b.spent).size() == 1, "back on the floor later: the emptied body is still there, and so is a second character who fell on the same floor")
+	holder.free()
+	# the owner, 2026-12-28: "They should remain even for a third run character too for that progression"
+	WorldState.advance_run()
+	WorldState.save_game(scene, false)
+	WorldState.player_corpses.clear()
+	WorldState.player_remains.clear()
+	WorldState.load_game()
+	holder = Node2D.new()
+	add_child(holder)
+	WorldState.spawn_player_corpse_into(holder, 15, scene)
+	lying = get_tree().get_nodes_in_group("player_corpse")
+	check(WorldState.current_run == 3 and lying.size() == 2 and lying.any(func(b): return b.corpse_key == "1" and b.spent and b.character == WorldState.run_character(1)), "the third character finds them both, the first one emptied by the second and lying there still (run %d, %d bodies), after a save and a load" % [WorldState.current_run, lying.size()])
+	holder.free()
+	pl.free()
+	WorldState.delete_save()
+	WorldState.new_game()
+	check(WorldState.player_remains.is_empty(), "a new building has nobody in it")

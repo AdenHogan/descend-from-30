@@ -150,9 +150,32 @@ def build(who):
 
 # ---- where a weapon that is put away is worn (round 71) ------------------------------------------------------------------------------------------------
 # Every strip in which they are upright, frame by frame: [the handle's x, y and turn (of assets/neighbours/stowed.png) on the back, the same on the hip], in px of the cell. Read off the drawing: the middle of the head, and of the chest
-# under it. `back` = the strips that show their back (what is on it lies OVER them). A strip that is not here (lying, rolling, tumbling over a rail) shows neither.
-BACKS = ('clip_walk_up', 'clip_walk_up_diag', 'clip_stairs_up', 'clip_grab_up', 'clip_crouch_grab_up', 'arm_listen', 'arm_knock')
-NOT_WORN = ('clip_vault_', 'clip_death', 'arm_roll', 'arm_air_spin', 'arm_hide_curled', 'walk_test')
+# under it. Where they are NOT upright (rolling, tumbling over a rail, falling dead) a drawing cannot be measured from its top down, so the line of the back was read off it by eye (`SPINES`, round 72).
+BACKS = ('clip_vault_up', 'clip_walk_up', 'clip_walk_up_diag', 'clip_stairs_up', 'clip_grab_up', 'clip_crouch_grab_up', 'arm_listen', 'arm_knock')
+NOT_WORN = ('arm_air_spin', 'walk_test')                                      # (the turn on the spot is only ever played with nothing to take out)
+# strip -> (is it their back that is seen: then what is on it lies OVER them, per character {frame: (where the neck meets the back, the waist)}), in px of the cell. A frame that is not here is upright enough to be measured.
+SPINES = {
+    'arm_roll': (False, {
+        'joe': {0: (68, 68, 44, 76), 1: (69, 84, 52, 64), 2: (62, 94, 66, 70), 3: (46, 92, 74, 94), 4: (46, 80, 64, 94)},
+        'vivianne': {0: (66, 62, 50, 76), 1: (72, 84, 50, 74), 2: (57, 86, 60, 65), 3: (46, 80, 68, 78), 4: (42, 66, 58, 84)},
+        'amina': {0: (66, 58, 50, 78), 1: (74, 86, 52, 78), 2: (65, 88, 60, 70), 3: (53, 92, 69, 80), 4: (50, 90, 68, 94)},
+        'alex': {0: (72, 68, 46, 76), 1: (68, 88, 60, 68), 2: (62, 92, 74, 76), 3: (50, 84, 66, 92)}}),
+    'clip_vault_over': (True, {
+        'joe': {0: (48, 32, 72, 37), 1: (54, 50, 68, 34), 2: (45, 46, 71, 54), 3: (51, 46, 59, 70), 4: (50, 60, 60, 84)},
+        'vivianne': {0: (46, 23, 64, 37), 1: (45, 37, 62, 32), 2: (44, 41, 62, 49), 3: (45, 49, 62, 66), 4: (54, 50, 58, 76)},
+        'amina': {0: (48, 30, 70, 38), 1: (49, 45, 68, 36), 2: (48, 48, 70, 56), 3: (56, 56, 48, 78), 4: (52, 56, 52, 82)},
+        'alex': {0: (46, 27, 71, 36), 1: (47, 43, 67, 36), 2: (46, 46, 68, 58), 3: (51, 54, 60, 78), 4: (51, 54, 60, 78)}}),
+    'clip_vault_up': (True, {
+        'joe': {5: (54, 38, 62, 68), 6: (52, 32, 70, 58), 7: (50, 24, 73, 48), 8: (45, 25, 74, 30)},
+        'vivianne': {5: (60, 40, 64, 61), 6: (56, 36, 66, 50), 7: (54, 34, 69, 38), 8: (48, 28, 65, 27)},
+        'amina': {5: (54, 40, 60, 68), 6: (52, 36, 68, 58), 7: (50, 32, 71, 50), 8: (47, 32, 73, 36)},
+        'alex': {5: (50, 34, 62, 60), 6: (50, 28, 68, 50), 7: (46, 24, 74, 40), 8: (39, 28, 70, 28)}}),
+    'clip_death': (True, {                                                    # (they fall on their face: from there on it is the back that is seen)
+        'joe': {5: (74, 96, 46, 96), 6: (74, 98, 44, 98), 7: (74, 98, 44, 98), 8: (74, 98, 44, 98)},
+        'vivianne': {4: (72, 98, 50, 98), 5: (74, 98, 50, 98), 6: (74, 98, 52, 98), 7: (74, 98, 52, 98), 8: (74, 98, 52, 98)},
+        'amina': {5: (74, 94, 48, 94), 6: (72, 96, 46, 96), 7: (72, 96, 46, 96), 8: (72, 96, 46, 96)},
+        'alex': {5: (74, 97, 46, 97), 6: (72, 96, 44, 96), 7: (72, 96, 44, 96), 8: (72, 96, 44, 96)}}),
+}
 
 
 def _middle(a, y0, y1):
@@ -160,7 +183,7 @@ def _middle(a, y0, y1):
     return xs[len(xs) // 2] if xs else None
 
 
-MOVING = ('clip_crouch_down', 'clip_pack_kneel', 'clip_hurt')                 # these go from one posture to another; in every other strip the thing keeps ONE angle (it twitched as they walked)
+MOVING = ('clip_crouch_down', 'clip_pack_kneel', 'clip_hurt', 'clip_vault_', 'clip_death', 'arm_roll')                 # these go from one posture to another; in every other strip the thing keeps ONE angle (it twitched as they walked)
 
 
 LONG, SMALL = ('003', '012', '013', '014', '017'), ('001', '002', '004')       # (tools/art/neighbours.py ON_BACK / ON_HIP)
@@ -253,9 +276,34 @@ def _arm(f, who, hip, side):
     return keep.crop((x - WINDOW // 2, y - WINDOW // 2, x + WINDOW // 2, y + WINDOW // 2))
 
 
+def _laid(spine, name, over, feet):
+    """The row of a frame whose back was read by eye (`SPINES`). Over a rail the long thing lies as it does upright: across the back, its handle over the far shoulder, beside the head. Curled up its handle is out
+    of sight behind them and the rest runs down the back from the neck. The small one stays at the waist, along the thigh."""
+    sx, sy, hx, hy = spine; n = math.hypot(hx - sx, hy - sy); dx, dy = (hx - sx) / n, (hy - sy) / n; bx, by = -dy, dx     # d: down their back, b: out of it (upright: to the left)
+    along = math.atan2(dy, dx) * H.TURNS / math.tau; flat = name.startswith('clip_death')
+    if flat:                                                                  # the whole of it, its handle against the shoulder and the rest down the back and the legs
+        hid, turn, x, y = 0, round(along - 1) % H.TURNS, sx + dx * 8 + bx * 6, sy + dy * 8 + by * 6
+    elif name.startswith('clip_vault'):
+        hid, turn = 0, round(along - 1.6) % H.TURNS; side = 13 if name.startswith('clip_vault_up') else 10; x, y = sx + bx * side - dx * 3, sy + by * side - dy * 3
+    else:
+        hid, turn = 1, round(along) % H.TURNS; a = turn * math.tau / H.TURNS; q = _stow('014', turn, True); cut = (q[:, 0] * math.cos(a) + q[:, 1] * math.sin(a)).min()
+        x, y = sx + bx * 8 - math.cos(a) * cut, sy + by * 8 - math.sin(a) * cut
+    x, y = round(x), round(y)
+    while max(_stow(item, turn, bool(hid))[:, 1].max() for item in LONG if item != '012' or not flat) + y >= feet: y -= 1      # (nothing goes through the floor; a golf club has a seat of its own, below)
+    hip = round(along) % H.TURNS; gx, gy = round(hx - dx * 2 - bx * (5 if flat else 2)), round(hy - dy * 2 - by * (5 if flat else 2))
+    while max(_stow(item, hip)[:, 1].max() for item in SMALL) + gy >= feet: gy -= 1
+    row = [x, y, turn, gx, gy, hip, hid, int(over)]
+    if flat:                                                                  # the longest, with a head that hangs: further up the back and clear of the floor (the owner: "gangly... so it's not so far below the feet")
+        cx, cy = x - round(dx * 6), y - round(dy * 6)
+        while _stow('012', turn)[:, 1].max() + cy >= feet + 2: cy -= 1
+        row.append([cx, cy])
+    return row
+
+
 def worn(strip, back, steady, who, name, bad):
     """([[x, y, turn on the back, x, y, turn on the hip] or None a frame], the arm's piece a frame)."""
-    fs = [_read(strip, i, who) for i in range(strip.width // CELL)]; seen = [f for f in fs if f]; rows, arms = [None] * len(fs), [None] * len(fs)
+    over, eye = SPINES.get(name[:-4], (False, {})); eye = eye.get(who, {})
+    fs = [None if i in eye else _read(strip, i, who) for i in range(strip.width // CELL)]; seen = [f for f in fs if f]; rows, arms = [_laid(eye[i], name, over, CELL) if i in eye else None for i in range(len(fs))], [None] * len(fs)
     if not seen: return rows, arms
     pick = {}
     for group in ([seen] if steady else [[f] for f in seen]):                # one way of wearing it for the whole strip, or it twitches as they walk
@@ -269,7 +317,7 @@ def worn(strip, back, steady, who, name, bad):
         if f is None: continue
         fold = f['full'] < 0.86
         hip = (f['low'] - side * (8 if not fold else 6), min(f['feet'] - 15, round(f['top'] + 24 + (24 if not fold else 22) * f['full'])))
-        rows[i] = list(pick[id(f)][:3]) + [hip[0], hip[1], (9 if f['full'] < 0.74 else 7) if fold and not back else 6, pick[id(f)][3]]
+        rows[i] = list(pick[id(f)][:3]) + [hip[0], hip[1], (9 if f['full'] < 0.74 else 7) if fold and not back else 6, pick[id(f)][3], int(back)]
         arms[i] = _arm(f, who, hip, side)
     return rows, arms
 
@@ -286,8 +334,8 @@ def wear(who, files, bad):
         for x, c in enumerate(pieces[n]):
             if c: sheet.paste(c, (x * WINDOW, y * WINDOW))
     files['wear_arm.png'] = sheet
-    files['wear.json'] = {'note': 'tools/pixellab/cast_assemble.py: [x, y, turn on the back, x, y, turn on the hip, 1 = the handle on the back is out of sight behind the head] a frame; back = strips that show their back; arm = the row of wear_arm.png with the near arm where it passes the hip', 'window': WINDOW,
-                          'back': [b + '.png' for b in BACKS], 'arm': {n: y for y, n in enumerate(sorted(pieces))}, 'strips': out}
+    files['wear.json'] = {'note': 'tools/pixellab/cast_assemble.py: [x, y, turn on the back, x, y, turn on the hip, 1 = the handle on the back is out of sight behind the head, 1 = it is their back that is seen, so what is on it lies over them, and on a body flat on its face a seat for the golf club alone] a frame; arm = the row of wear_arm.png with the near arm where it passes the hip', 'window': WINDOW,
+                          'arm': {n: y for y, n in enumerate(sorted(pieces))}, 'strips': out}
 
 
 def main(argv):

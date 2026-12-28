@@ -852,16 +852,26 @@ func _test_put_away() -> void:
 			check(g.size() == 5 and g[0] == null and g[g.size() - 1] != null, "%s: %s starts with an empty hand and ends with the thing in the fist" % [key, k])
 		var t: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HandDrawnOverlay.folder_of(key) + "wear.json"))
 		var off: Array = []
-		for need in ["idle.png", "walk_se2.png", "run_se.png", "clip_crouch_idle.png", "clip_crouch_walk.png", "clip_grab.png", "clip_walk_up.png", "clip_stairs_up.png", "clip_stairs_down.png"]:
+		for need in ["idle.png", "walk_se2.png", "run_se.png", "clip_crouch_idle.png", "clip_crouch_walk.png", "clip_grab.png", "clip_walk_up.png", "clip_stairs_up.png", "clip_stairs_down.png",
+				"arm_roll.png", "clip_vault_up.png", "clip_vault_over.png", "clip_vault_land.png", "clip_vault_fall.png", "clip_death.png", "arm_hide_curled.png"]:
 			if not t["strips"].has(need):
 				off.append(need)
 		for f in t["strips"]:
+			var tumbling: bool = f in ["arm_roll.png", "clip_vault_up.png", "clip_vault_over.png", "clip_death.png"]      # (rolling, going over a rail, falling dead: up and down are not what they were; a handle that is out of sight behind them may be off the picture)
 			for row in t["strips"][f]:
-				if row == null or row.size() != 7 or row[1] < 20.0 or row[1] > 92.0 or absf(row[0] - 54.0) > 40.0:
+				if tumbling:
+					if row == null or row.size() < 8 or absf(row[0] - 54.0) > 54.0 or absf(row[3] - 54.0) > 40.0 or row[1] < 0.0 or row[1] > (108.0 if row[6] == 0 else 130.0) or row[4] < 8.0 or row[4] > 104.0:
+						off.append("%s %s" % [f, str(row)])
+				elif row == null or row.size() != 8 or row[1] < 20.0 or row[1] > 92.0 or absf(row[0] - 54.0) > 40.0:
 					off.append("%s %s" % [f, str(row)])
 				elif row[4] < 45.0 or row[4] > 93.0 or absf(row[3] - 54.0) > 36.0:
 					off.append("%s %s" % [f, str(row)])
-		check(off.is_empty(), "%s: a place on the back and one on the hip in every upright strip, on the figure, the hip's never down by the knee or the floor %s" % [key, str(off.slice(0, 4))])
+		check(t["strips"]["clip_death.png"][-1][7] == 1 and t["strips"]["clip_death.png"][0][7] == 0, "%s: standing, their back is behind them; dead on their face it is what is seen" % key)
+		var dead: Array = t["strips"]["clip_death.png"][-1]
+		var bat := HandDrawnOverlay.worn_at("014", "back", dead)
+		var club := HandDrawnOverlay.worn_at("012", "back", dead)
+		check(club.x > bat.x and club.y < bat.y, "%s: a golf club lies further up a body than a bat does, and higher (%s, %s)" % [key, str(club), str(bat)])
+		check(off.is_empty(), "%s: a place on the back and one on the hip in every strip, on the figure, the hip's never down by the knee or the floor %s" % [key, str(off.slice(0, 4))])
 	var pl := _make_player()
 	var slot: int = HUD.selected_slot
 	var pack: Array = WorldState.inventory.duplicate()

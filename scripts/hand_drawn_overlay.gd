@@ -40,8 +40,8 @@ var _as_t: float = 0.0
 var worn: Dictionary = {"back": "", "hip": ""}   # what is put away, by place (`wear`)
 var _worn_sprites: Dictionary = {}
 var _worn_arm: Sprite2D = null
-var _wear: Dictionary = {}
-var _wear_who: String = ""
+static var _wear_of: Dictionary = {}          # each character's wear.json, read once
+
 var item: String = ""                          # what is in the hand (`carry`): an item id of assets/neighbours/held.png, "torch", or "" for nothing
 var held: Sprite2D = null
 var _was_active: bool = false
@@ -201,8 +201,70 @@ func carry(what: String) -> void:
 	_place_held()
 
 
+const HELD_BY_TYPE := {"knife": "001", "sword": "003", "bat": "014", "gun": "004"}       # for a weapon nobody has drawn yet
+
+
+static func weapon_kind(item_data: Dictionary) -> String:
+	var item_name = item_data.get("name", "").to_lower()
+	if item_name.contains("knife") or item_name.contains("scalpel"):
+		return "knife"
+	elif item_name.contains("sword") or item_name.contains("katana") or item_name.contains("machete"):
+		return "sword"
+	elif item_name.contains("bat") or item_name.contains("club") or item_name.contains("wrench") or item_name.contains("hammer"):
+		return "bat"
+	elif item_name.contains("gun") or item_name.contains("pistol") or item_name.contains("rifle") or item_name.contains("shotgun"):
+		return "gun"
+	return ""
+
+
+static func drawn_id(id: String, kind: String) -> String:
+	return id if NeighbourRig.meta()["held"]["items"].has(id) else String(HELD_BY_TYPE.get(kind, ""))
+
+
+## What somebody carrying these (item ids, in the order they carry them) wears, by place: the one they have out (`first`) in its own place, and in any other the first weapon that belongs there. The living and the dead both.
+static func worn_of(ids: Array, first: String = "") -> Dictionary:
+	var held_meta: Dictionary = NeighbourRig.meta()["held"]
+	var on := {"back": "", "hip": ""}
+	for id in ([first] if ids.has(first) else []) + ids:
+		var data: Dictionary = ItemData.get_item(id)
+		if not data.get("is_weapon", false):
+			continue
+		var drawn := drawn_id(id, weapon_kind(data))
+		for place in on:
+			if on[place] == "" and held_meta[place].has(drawn):
+				on[place] = drawn
+	return on
+
+
+## Where worn things sit on one frame of a strip (`wear.json`): [x, y, turn on the back, x, y, turn on the hip, handle out of sight, over them], or null. `frame` -1 = the strip's last.
+static func worn_row(key: String, file: String, frame_: int) -> Variant:
+	if not _wear_of.has(key):
+		var path := folder_of(key) + "wear.json"
+		var t = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		_wear_of[key] = t if t is Dictionary else {}
+	var rows = _wear_of[key].get("strips", {}).get(file)
+	return rows[frame_] if rows is Array and frame_ < rows.size() else null
+
+
+## Where the handle of a worn thing is on that frame, in px of the cell. (Row 9, on a body flat on its face: a golf club is longer than the rest and its head hangs, so it has a seat of its own.)
+static func worn_at(drawn: String, place: String, row: Array) -> Vector2:
+	if place == "hip":
+		return Vector2(row[3], row[4])
+	return Vector2(row[8][0], row[8][1]) if drawn == "012" and row.size() > 8 else Vector2(row[0], row[1])
+
+
+## The piece of stowed.png that shows a worn thing (drawn at HELD_SCALE about its handle): `row` from `worn_row`, null when the thing has no drawing.
+static func worn_region(drawn: String, place: String, row: Array) -> Variant:
+	var held_meta: Dictionary = NeighbourRig.meta()["held"]
+	var n: int = held_meta["items"].find(drawn)
+	var c := float(held_meta["cell"])
+	if n < 0:
+		return null
+	return Rect2(float(row[2 if place == "back" else 5]) * c, float(n + (held_meta["items"].size() if place == "back" and row[6] == 1 else 0)) * c, c, c)
+
+
 ## What is put away from now on, on the back and on the hip (item ids of held.png, "" = nothing). It rides on the body frame by frame (`wear.json` beside their strips, tools/pixellab/cast_assemble.py);
-## a strip in which they are not upright shows neither, and what is in the fist is not on the body as well. What is on the hip hangs BEHIND the near arm: `_worn_arm` is that arm where it passes, cut out of the same drawing.
+## what is in the fist is not on the body as well. What is on the hip hangs BEHIND the near arm: `_worn_arm` is that arm where it passes, cut out of the same drawing.
 func wear(on_back: String, on_hip: String) -> void:
 	worn = {"back": on_back, "hip": on_hip}
 	for place in worn:
@@ -227,54 +289,40 @@ func wear(on_back: String, on_hip: String) -> void:
 	_place_worn()
 
 
-func _wear_table() -> Dictionary:
-	if _wear_who != who:
-		_wear_who = who
-		var path := folder_of(who) + "wear.json"
-		var t = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-		_wear = t if t is Dictionary else {}
-	return _wear
-
-
 func _place_worn() -> void:
 	if _worn_sprites.is_empty():
 		return
 	var row = null
-	var from_behind := false
 	var file := ""
 	var i := 0
 	if visible and sprite_frames != null and sprite_frames.has_animation(animation):
 		var tex := sprite_frames.get_frame_texture(animation, frame) as AtlasTexture
-		if tex != null and tex.atlas != null and _wear_table().has("strips"):
+		if tex != null and tex.atlas != null:
 			file = tex.atlas.resource_path.get_file()
-			var rows = _wear["strips"].get(file)
 			i = int(tex.region.position.x) / CELL
-			row = rows[i] if rows is Array and i < rows.size() else null
-			from_behind = _wear["back"].has(file)
-	var meta: Dictionary = NeighbourRig.meta()["held"]
-	var c := float(meta["cell"])
+			row = worn_row(who, file, i)
 	var side := -1.0 if flip_h else 1.0
 	for place in _worn_sprites:
 		var s: Sprite2D = _worn_sprites[place]
-		var n: int = meta["items"].find(worn[place])
-		var k := 0 if place == "back" else 3
-		s.visible = row != null and n >= 0 and not (held != null and held.visible and item == worn[place])
+		var region = worn_region(worn[place], place, row) if row != null else null
+		s.visible = region != null and not (held != null and held.visible and item == worn[place])
 		if not s.visible:
 			continue
-		s.show_behind_parent = place == "back" and not from_behind             # seen from the front, their back is behind them
+		s.show_behind_parent = place == "back" and row[7] == 0             # seen from the front, their back is behind them
 		s.use_parent_material = true
-		s.position = Vector2((float(row[k]) - float(CELL) * 0.5) * side, float(row[k + 1]) - float(CELL) * 0.5)
+		var at := worn_at(worn[place], place, row) - Vector2(CELL, CELL) * 0.5
+		s.position = Vector2(at.x * side, at.y)
 		s.flip_h = flip_h
-		s.region_rect = Rect2(float(row[k + 2]) * c, float(n + (meta["items"].size() if place == "back" and row[6] == 1 else 0)) * c, c, c)
+		s.region_rect = region
 	if _worn_arm != null:
 		var hip: Sprite2D = _worn_sprites["hip"]
 		_worn_arm.visible = hip.visible
 		if hip.visible:
-			var w := float(_wear["window"])
+			var w := float(_wear_of[who]["window"])
 			if _worn_arm.get_meta("who", "") != who:
 				_worn_arm.texture = load(folder_of(who) + "wear_arm.png")
 				_worn_arm.set_meta("who", who)
-			_worn_arm.region_rect = Rect2(float(i) * w, float(_wear["arm"][file]) * w, w, w)
+			_worn_arm.region_rect = Rect2(float(i) * w, float(_wear_of[who]["arm"][file]) * w, w, w)
 			_worn_arm.position = hip.position
 			_worn_arm.flip_h = flip_h
 			_worn_arm.use_parent_material = true

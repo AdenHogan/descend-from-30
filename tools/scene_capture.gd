@@ -353,9 +353,16 @@ func _do(step: String) -> void:
 				print("body: at %s character=%s face_left=%s picture=%s drawn_rect=%s visible=%s z=%d" % [str(b.global_position), str(b.get("character")), str(b.get("face_left")), str(b.get("_body_tex") != null), str(b.get("drawn_rect")), str(b.visible), b.z_index])
 			await _frames(1)
 		"corpse":
-			# corpse:<floor>:<x>[:left] — a fallen body of run 1's character (Joe's: run 1 is always him) lying on that corridor floor at x, facing left when `left` is given; set it BEFORE the scene loads (needs `run:2` or more)
+			# corpse:<floor>:<x>[:left|right[:<item>+<item>…]] — a fallen body of run 1's character (Joe's: run 1 is always him) lying on that corridor floor at x, facing left when `left` is given; set it BEFORE the scene loads (needs `run:2` or more)
 			WorldState.player_corpses["1"] = {"floor": int(p[1]), "scene": "res://scenes/building_floors.tscn", "apartment_id": "", "x": float(p[2]), "y": 419.0, "feet": true, "left": p.size() > 3 and p[3] == "left", "notes": 5, "scrap": 0, "items": []}
+			if p.size() > 4:
+				for id in p[4].split("+"):
+					WorldState.player_corpses["1"]["items"].append({"item_id": id, "current_durability": 9, "count": 1})
 			await _frames(1)
+		"bodytake":
+			# bodytake:<index> — take that thing off run 1's body, as its ring does
+			WorldState.take_body_item("1", int(p[1]))
+			await _frames(3)
 		"ajar":
 			# ajar:<flat id> — the player left that flat's door open the last time they came out of it (WorldState.doors_ajar); set it BEFORE the corridor loads and its door is drawn ajar (round 53j)
 			WorldState.doors_ajar[p[1]] = true

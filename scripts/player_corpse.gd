@@ -5,12 +5,13 @@ extends Area2D
 # WorldState.spawn_player_corpse_into at the recorded death spot; the current character walks
 # up and [E]/clicks to loot it — notes credited to the wallet, items restored to inventory
 # (see WorldState.recover_player_corpse). Items that don't fit stay on the body for a return
-# trip. Built in code (no .tscn): an Area2D with a runtime CollisionShape2D, mirroring the
+# trip; an emptied body stays where it lies, with nothing left to search. Built in code (no .tscn): an Area2D with a runtime CollisionShape2D, mirroring the
 # world_drop interact pattern (prompt on approach, E or click to take).
 
 const PICKUP_RANGE := 44.0
 const GLOW_RANGE := 90.0
 const FL := preload("res://scripts/floor_lighting.gd")
+const STOWED := preload("res://assets/neighbours/stowed.png")      # (held here: a texture loaded inside _draw and let go is drawn as a blank white panel)
 
 var corpse_key: String = ""
 var character: String = ""             # the fallen one's character id (WorldState.run_character of their run, set where the body is placed): the body is the last frame of their own death clip
@@ -18,6 +19,9 @@ var face_left: bool = false             # which way they faced when they fell (t
 var _body_tex: Texture2D = null
 var drawn_rect := Rect2()               # where the last draw put Joe's picture (empty while the placeholder is what is drawn) ...
 var drawn_mirrored := false             # ... and whether it was mirrored about x = 0 (a fall facing left): a test reads both, since a drawing itself cannot be asserted on
+
+var spent := false                      # everything has been taken: it only lies there
+var drawn_worn: Array = []             # what the last draw put on them, as [item, place] (a test reads it)
 
 var player: Node2D = null
 var player_nearby: bool = false
@@ -42,6 +46,9 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	player = get_tree().get_first_node_in_group("player")
+	if corpse_key != "" and WorldState.player_remains.has(corpse_key) and not WorldState.player_corpses.has(corpse_key):
+		_spend()
+		return
 	# A soft, mournful blue glow so the body reads as findable in the dark (distinct from the
 	# gold loot orbs — this is someone you lost, not a pickup).
 	_light = PointLight2D.new()
@@ -55,7 +62,7 @@ func _ready() -> void:
 
 
 func _on_body_entered(body: Node2D) -> void:
-	if body.is_in_group("player"):
+	if body.is_in_group("player") and not spent:
 		player = body
 		player_nearby = true
 		HUD.show_world_prompt(self, "Fallen survivor   [{interact}] Recover", global_position)
@@ -82,9 +89,10 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	queue_redraw()
+	if spent:
+		return
 	if corpse_key != "" and not WorldState.player_corpses.has(corpse_key):
-		HUD.hide_world_prompt(self)               # searched down to nothing on the rings: the body is spent
-		queue_free()
+		_spend()                                  # searched down to nothing on the rings
 		return
 	if _light != null:
 		var lvl := _glow_level()
@@ -117,7 +125,7 @@ func interact_rank() -> int:
 
 
 func _glow_level() -> float:
-	if player == null:
+	if player == null or spent or not is_instance_valid(player):
 		return 0.0
 	var dist := global_position.distance_to(player.global_position)
 	if dist > GLOW_RANGE:
@@ -167,10 +175,20 @@ func _recover() -> void:
 		HUD.show_feedback("Recovered " + " and ".join(parts) + ". Some is still on them — make room.")
 	else:
 		HUD.show_feedback("Recovered " + " and ".join(parts) + ".")
-	# The body lingers while anything is still on it (a return trip); otherwise it's spent.
 	if not left_behind:
-		HUD.hide_world_prompt(self)
-		queue_free()
+		_spend()
+
+
+## Nothing left on them: no prompt, no glow, nothing to press. They lie there still.
+func _spend() -> void:
+	spent = true
+	player_nearby = false
+	HUD.hide_world_prompt(self)
+	remove_from_group(InteractArbiter.GROUP)
+	if _light != null:
+		_light.queue_free()
+		_light = null
+	queue_redraw()
 
 
 ## Collect the fallen character's MEMORY too (STORE_DESIGN corpse recovery + cross-run memory): unlock their lore in the chronicle and leave this character's comment on finding them.
@@ -202,6 +220,23 @@ func body_rect() -> Rect2:
 	return Rect2(-c * 0.5, -c, c, c)
 
 
+## The weapons they still have, on their back and at their hip, as they wore them alive (round 72; the owner: "find the body and even the weapon still on the body, then once they take it it is now on the next character").
+func _draw_worn(tint: Color) -> void:
+	drawn_worn.clear()
+	var row = HandDrawnOverlay.worn_row(PlayerRig.key_for(character), "clip_death.png", -1)
+	var on: Dictionary = WorldState.body_worn(corpse_key)
+	if row == null:
+		return
+	for place in on:
+		var region = HandDrawnOverlay.worn_region(on[place], place, row)
+		if region == null:
+			continue
+		var size: Vector2 = region.size * HandDrawnOverlay.HELD_SCALE
+		var c := float(HandDrawnOverlay.CELL)
+		draw_texture_rect_region(STOWED, Rect2(HandDrawnOverlay.worn_at(on[place], place, row) - Vector2(c * 0.5, c) - size * 0.5, size), region, tint)
+		drawn_worn.append([on[place], place])
+
+
 func _draw() -> void:
 	if _body_tex != null:
 		var near := _glow_level()
@@ -210,9 +245,11 @@ func _draw() -> void:
 		if drawn_mirrored:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2(-1.0, 1.0))                # the clip lies head to the right: a fall facing left is the mirror image, about the hips (x = 0)
 		draw_texture_rect(_body_tex, drawn_rect, false, Color(1.0 + 0.12 * near, 1.0 + 0.12 * near, 1.0 + 0.22 * near))      # (a little brighter, a little bluer, when the player is near)
+		_draw_worn(Color(1.0 + 0.12 * near, 1.0 + 0.12 * near, 1.0 + 0.22 * near))
 		if drawn_mirrored:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
+	drawn_worn.clear()
 	drawn_rect = Rect2()
 	drawn_mirrored = false
 	# A slumped placeholder body (art pass later): a dark torso + head LYING ON the floor line

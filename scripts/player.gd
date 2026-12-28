@@ -682,7 +682,7 @@ func _set_pose(name: String, ttl: float = 0.2, scrub: float = -1.0) -> void:
 
 
 ## What the drawn hands hold this frame: the lit torch, else the weapon in the selected slot (a blow that breaks or spends it keeps it in the fist until the blow is over).
-const HELD_BY_TYPE := {"knife": "001", "sword": "003", "bat": "014", "gun": "004"}       # for a weapon nobody has drawn yet
+const HELD_BY_TYPE := HandDrawnOverlay.HELD_BY_TYPE
 
 
 func _carry_tick() -> void:
@@ -712,7 +712,7 @@ func _held_id(kind: String) -> String:
 
 
 func _drawn_id(id: String, kind: String) -> String:
-	return id if NeighbourRig.meta()["held"]["items"].has(id) else String(HELD_BY_TYPE.get(kind, ""))
+	return HandDrawnOverlay.drawn_id(id, kind)
 
 
 ## A bat, a cricket bat or a golf club is held in both hands (owner, round 70b); a blade or a hammer in one. The list is tools/art/neighbours.py TWO_HANDED.
@@ -1078,16 +1078,7 @@ func _get_equipped_weapon_type() -> String:
 
 
 func _get_weapon_type(item_data: Dictionary) -> String:
-	var item_name = item_data.get("name", "").to_lower()
-	if item_name.contains("knife") or item_name.contains("scalpel"):
-		return "knife"
-	elif item_name.contains("sword") or item_name.contains("katana") or item_name.contains("machete"):
-		return "sword"
-	elif item_name.contains("bat") or item_name.contains("club") or item_name.contains("wrench") or item_name.contains("hammer"):
-		return "bat"
-	elif item_name.contains("gun") or item_name.contains("pistol") or item_name.contains("rifle") or item_name.contains("shotgun"):
-		return "gun"
-	return ""
+	return HandDrawnOverlay.weapon_kind(item_data)
 
 
 func _get_weapon_damage_type(weapon_type: String) -> String:
@@ -1591,22 +1582,9 @@ func _reach_tick(delta: float) -> bool:
 	return true
 
 
-## What is worn while it is not in the hand: the selected weapon in its own place, and in the other place the first one in the pack that belongs there.
+## What is worn while it is not in the hand (`HandDrawnOverlay.worn_of`: a body on the floor goes by the same rule).
 func _wear_tick(selected: String) -> void:
-	var meta: Dictionary = NeighbourRig.meta()["held"]
-	var on := {"back": "", "hip": ""}
-	for place in on:
-		if selected != "" and meta[place].has(selected):
-			on[place] = selected
-			continue
-		for inst in WorldState.inventory:
-			var data: Dictionary = inst.get_data()
-			if not data.get("is_weapon", false):
-				continue
-			var id: String = _drawn_id(str(inst.item_id), _get_weapon_type(data))
-			if meta[place].has(id):
-				on[place] = id
-				break
+	var on := HandDrawnOverlay.worn_of(WorldState.inventory.map(func(inst): return str(inst.item_id)), selected)
 	if on != _overlay.worn:
 		_overlay.wear(on["back"], on["hip"])
 

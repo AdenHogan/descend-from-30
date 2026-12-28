@@ -770,6 +770,8 @@ var world_drops: Dictionary = {}  # "floor:x:y" -> {item_id, x, y, floor, target
 # run that died (str) → {floor, scene, apartment_id, x, y, notes:int, items:Array(serialized)}.
 # Survives advance_run (kept, not wiped) and save/load; cleared only by new_game.
 var player_corpses: Dictionary = {}
+# A fallen character's body once everything has been taken off it (round 72): it lies where it fell for the rest of the session, with nothing left to search. Same key and the same where-it-lies fields as its record had.
+var player_remains: Dictionary = {}
 
 # Dev tools
 var god_mode: bool = false
@@ -1262,6 +1264,7 @@ func new_game() -> void:
 	zombie_positions.clear()
 	world_drops.clear()
 	player_corpses.clear()
+	player_remains.clear()
 	run_chronicle.clear()          # a fresh playthrough starts a new chronicle (best_depth persists)
 	_ensure_chronicle()
 	_reset_run_journal_stats()     # journal tallies + map memory start blank
@@ -6748,6 +6751,7 @@ func record_player_corpse(floor_num: int, scene: String, apartment: String, pos:
 			notes += int(entry.get("count", 1))   # a loose Bank Notes stack (wallet still locked)
 		else:
 			items.append(entry)
+	player_remains.erase(str(current_run))
 	player_corpses[str(current_run)] = {
 		"floor": floor_num,
 		"scene": scene,
@@ -6759,6 +6763,7 @@ func record_player_corpse(floor_num: int, scene: String, apartment: String, pos:
 		"notes": notes,
 		"scrap": scrap,           # their scrap total — MERGES into the finder's on recovery
 		"items": items,
+		"hand": str(get_item_id_at(HUD.selected_slot)),   # what they had out: of two long weapons, this is the one on their back (`body_worn`)
 	}
 
 
@@ -6767,17 +6772,34 @@ func get_player_corpse_for(floor_num: int, scene: String, apartment: String = ""
 	# A corridor query (apartment == "") must not match an apartment corpse, and vice-versa.
 	for key in player_corpses:
 		var data = player_corpses[key]
-		if int(data.get("floor", -999)) != floor_num:
-			continue
-		if scene != "" and str(data.get("scene", "")) != "" and str(data.get("scene", "")) != scene:
-			continue
-		var corpse_apt := str(data.get("apartment_id", ""))
-		if apartment != "" and corpse_apt != apartment:
-			continue
-		if apartment == "" and corpse_apt != "":
+		if not _lies_here(data, floor_num, scene, apartment):
 			continue
 		return {"key": key, "data": data}
 	return {}
+
+
+func _lies_here(data: Dictionary, floor_num: int, scene: String, apartment: String) -> bool:
+	if int(data.get("floor", -999)) != floor_num:
+		return false
+	if scene != "" and str(data.get("scene", "")) != "" and str(data.get("scene", "")) != scene:
+		return false
+	return str(data.get("apartment_id", "")) == apartment
+
+
+## What a body on the floor still wears, by place (`HandDrawnOverlay.worn_of`): off the things that are really on it, so a weapon taken from it is gone from its back the same moment.
+func body_worn(key: String) -> Dictionary:
+	var rec: Dictionary = player_corpses.get(key, {})
+	return HandDrawnOverlay.worn_of((rec.get("items", []) as Array).map(func(e): return str(e["item_id"])), str(rec.get("hand", "")))
+
+
+## Everything has been taken off a body: its record goes, the body stays where it lies.
+func _spend_body(key: String) -> void:
+	var rec: Dictionary = player_corpses[key]
+	player_corpses.erase(key)
+	player_remains[key] = {}
+	for f in ["floor", "scene", "apartment_id", "x", "y", "feet", "left"]:
+		if rec.has(f):
+			player_remains[key][f] = rec[f]
 
 
 func loot_body_valuables(key: String) -> Dictionary:
@@ -6827,7 +6849,7 @@ func recover_player_corpse(key: String) -> Dictionary:
 	HUD.refresh_inventory()
 	var notes_left: int = int(data.get("notes", 0))
 	if leftover.is_empty() and notes_left <= 0:
-		player_corpses.erase(key)              # body emptied — clear the record
+		_spend_body(key)                       # body emptied — clear the record
 	else:
 		player_corpses[key] = data             # partial: whatever didn't fit stays for a return trip
 	return {"notes": int(vals["notes"]), "notes_left": notes_left, "scrap": int(vals["scrap"]),
@@ -6845,12 +6867,12 @@ func body_items(key: String) -> Array:
 
 
 func _settle_body(key: String) -> void:
-	# A body with nothing left on it (no items, no notes, no scrap) is gone: the record clears and its body stops being an interactable.
+	# A body with nothing left on it (no items, no notes, no scrap): the record clears and it stops being an interactable. It still lies there (`player_remains`).
 	if not player_corpses.has(key):
 		return
 	var d = player_corpses[key]
 	if (d.get("items", []) as Array).is_empty() and int(d.get("notes", 0)) <= 0 and int(d.get("scrap", 0)) <= 0:
-		player_corpses.erase(key)
+		_spend_body(key)
 
 
 func take_body_item(key: String, idx: int) -> Dictionary:
@@ -6900,19 +6922,21 @@ func put_body_item(key: String, slot: int) -> Dictionary:
 
 
 func spawn_player_corpse_into(parent: Node, floor_num: int, scene: String, apartment: String = "") -> void:
-	# Place the recoverable body if one belongs HERE. Idempotent — never two of the same corpse
+	# Place every fallen character's body that belongs HERE, searched ones too. Idempotent — never two of the same corpse
 	# (a passive stair-pan backdrop and its go_live can both call in; the group guard dedupes).
-	var rec = get_player_corpse_for(floor_num, scene, apartment)
-	if rec.is_empty():
-		return
-	var key: String = rec["key"]
+	for lot in [player_corpses, player_remains]:
+		for key in lot:
+			if _lies_here(lot[key], floor_num, scene, apartment):
+				_place_body(parent, str(key), lot[key])
+
+
+func _place_body(parent: Node, key: String, data: Dictionary) -> void:
 	for existing in get_tree().get_nodes_in_group("player_corpse"):
-		if str(existing.get("corpse_key")) == key:
+		if str(existing.get("corpse_key")) == key and not existing.is_queued_for_deletion():
 			return
-	var data = rec["data"]
 	var corpse = load("res://scripts/player_corpse.gd").new()
 	corpse.corpse_key = key
-	corpse.character = run_character(int(key)) if key.is_valid_int() else ""      # (Joe's body is drawn from his death clip, set before it enters the tree)
+	corpse.character = run_character(int(key)) if key.is_valid_int() else ""      # (their body is drawn from their own death clip, set before it enters the tree)
 	corpse.face_left = bool(data.get("left", false))
 	# Corpses saved before feet-positioning stored the player's ORIGIN (~33px above the floor);
 	# ground them rather than drop them, so no remembered body is lost or left floating.
@@ -7029,6 +7053,7 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		"door_visits": door_visits,
 		"world_drops": world_drops,
 		"player_corpses": player_corpses,
+		"player_remains": player_remains,
 		"run_chronicle": run_chronicle,
 		"run_kills": run_kills,
 		"run_scavenged": run_scavenged,
@@ -7170,6 +7195,7 @@ func load_game() -> String:
 	door_visits = data.get("door_visits", {})
 	world_drops = data.get("world_drops", {})
 	player_corpses = data.get("player_corpses", {})
+	player_remains = data.get("player_remains", {})
 	run_chronicle = data.get("run_chronicle", [])
 	_ensure_chronicle()
 	run_kills = int(data.get("run_kills", 0))
