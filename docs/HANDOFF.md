@@ -19,6 +19,7 @@
 - **Round 68: quest 004, the maintenance worker** (`docs/QUESTS.md`): three fuses, a ride ten floors down, a three-floor leash. His lines are placeholders. Also cured: the lift's passenger was drawn as the coloured template.
 - **Round 69: quest 003, the Babysitter** (`docs/QUESTS.md`): take the baby or leave them; a safe floor or a hostile parent in later runs. Placeholder lines, sounds nobody has heard, unplayed.
 - **F1 → Quests** (69b): any quest, at any point of its story, in the flat you choose (`docs/QUESTS.md`). A new quest needs its row in `QuestDev.MOMENTS`.
+- **The owner is writing the quests' text** in `docs/writing/quest_text.xlsx`: when it comes back, `tools/quest_text.py --apply` (`docs/QUESTS.md`). Keep their words exactly.
 - **Next, in the order the owner approved (2026-12-26):** somebody who walks with you, and the barricade-keeper; 005 the Prepper is KEPT, as a joke (`docs/QUEST_LIST.md`). Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
 - **Waits for Pixel Lab credit** (0.75 of a generation left; ask before spending): biome art, boss set pieces, and everything in the order above. The merchant in the lift is the last figure in the building still drawn as the coloured
   template: a person row in `tools/art/neighbours.py` would dress them (offered, not asked for).

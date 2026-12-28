@@ -142,6 +142,10 @@ A fifth `kind`, **`baby`**: a walk-in flat with a pram in it and nobody there. C
 - Each of the parent's faces is one of the ordinary neighbours', dealt by the building. Every line is a placeholder. `quest_banner.gd` makes way when somebody asks a question.
 - Of 150 buildings, 8 share a floor with another quest and 1 has the flat behind a broken door. Tests: `baby_quest_test`; the stairs with the baby carried: `BABY=1 tools/stair_border_check.sh`.
 
+## The owner's writing: `docs/writing/quest_text.xlsx` (`tools/quest_text.py`)
+Every word of the built quests and the everyday lines, a sheet a quest, with a yellow column to write in, a story map, a sheet for new writing and the quests to come. `--write` makes it (never over one with writing in it), `--apply file.xlsx --dry` shows what would go in, `--apply file.xlsx` puts it in and prints what needs a person: words kept in scripts, story notes, new scenes. It refuses an unknown {word}, a quest box line over 38 letters, and a line the game has changed since.
+A new quest, state or line needs its row in `STORY` (`--check`, in the gate). After applying, run `quest_test`, `survivor_ai_test` and the quest's own suite, then `--write` a fresh one.
+
 ## Testing a quest by hand: F1 → Quests (`scripts/quest_dev.gd`)
 Pick the quest, the moment (the start, half-way, or a later run after a given ending), then a floor (Up / Down) and a flat; you are taken to its door. "Go to it as it is" visits the place the building chose. The quest begins again from nothing each time it is put somewhere.
 A place that cannot hold it is greyed out with the reason (on fire, the shopkeeper's floor, a gun cabinet, another quest's flat, only two rooms or above floor 24 for a breach). It may go outside its own band of floors. What a giver asks for comes from F1 → Spawn Item. **A new quest needs its row in `QuestDev.MOMENTS`** (`dev_menu_test`).

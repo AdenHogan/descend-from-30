@@ -61,6 +61,12 @@ else
 	echo "FAIL   opening art — run: python3 tools/art/opening.py"; head -3 "$LOG_DIR/_opening.log"
 	bad=$((bad + 1))
 fi
+if python3 tools/quest_text.py --check >"$LOG_DIR/_questtext.log" 2>&1; then
+	echo "ok     the quests' writing workbook (every step and line has a place in it, and it goes back in)"
+else
+	echo "FAIL   the quests' writing workbook — tools/quest_text.py: a new quest, state or line needs its row"; head -5 "$LOG_DIR/_questtext.log"
+	bad=$((bad + 1))
+fi
 if python3 tools/art/baby.py --check >"$LOG_DIR/_baby.log" 2>&1; then
 	echo "ok     the baby and the pram (assets/quest current)"
 else
