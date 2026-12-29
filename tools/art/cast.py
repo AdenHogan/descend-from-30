@@ -1011,6 +1011,24 @@ def far_hand(im, who, name):
     return im
 
 
+def shoulder(pic):
+    """Alex standing: his near shoulder was a flat ledge with a square corner (owner, round 75: "too rectangular... missing some pixels to round it"). A slope off the collar, and the corners taken off."""
+    a = np.array(pic.convert('RGBA'))
+    x0 = int(np.nonzero(a[:, :, 3])[1].min()); top = int(np.nonzero(a[:, :, 3])[0].min())
+    y = next(y for y in range(top + 12, top + 22) if a[y, x0 + 1, 3])
+    m = a[:, x0:]
+    jacket = m[y, 2].copy()
+    m[y, 1] = 0
+    m[y - 1, 3:5] = jacket
+    m[y - 1, 3, :3] = (jacket[:3] * 1.12).clip(0, 255)
+    m[y - 2, 4] = jacket
+    m[y, 2, :3] = (jacket[:3] * 1.10).clip(0, 255)
+    x = int(np.nonzero(m[y - 2, :, 3])[0][-1])
+    m[y - 2, x] = 0
+    m[y - 1, x, :3] = (m[y - 1, x, :3] * .85).astype('uint8')
+    return Image.fromarray(a)
+
+
 def files(pics, S):
     """{path under assets/players: strip as the game cuts it}: his file names, his cells, each picture where his own frame stands."""
     out = {}
@@ -1018,6 +1036,8 @@ def files(pics, S):
         for name, ps in row.items():
             im = Image.new('RGBA', (CP.CELL * len(ps), CP.CELL), (0, 0, 0, 0))
             for i, (pic, shot) in enumerate(zip(ps, S[name])):
+                if (who, name) == ('alex', 'idle'):
+                    pic = shoulder(pic)
                 im.paste(CP.back(pic, shot), (i * CP.CELL, 0))
             out['%s/%s' % (FOLDER[who], CP.file_of(name))] = far_hand(repaint(im, who), who, name)
     return out

@@ -26,22 +26,6 @@ INK, EYE, WHITE, TONGUE = (18, 14, 20), (8, 6, 10), (240, 236, 226), (168, 62, 6
 SWEAT = (150, 206, 232)
 
 
-def touch(cid, m):
-    """What a close-up shows that the figure in the corridor hides."""
-    if cid == 'bald_man':                     # Alex's near shoulder is a flat ledge with a square corner (the owner): a slope off the collar, the corners taken off
-        y = next(y for y in range(12, 20) if m[y, 1, 3])
-        jacket, seam = m[y, 2].copy(), m[y, 4].copy()
-        m[y, 1] = 0
-        m[y - 1, 3:5] = jacket
-        m[y - 1, 3, :3] = (jacket[:3] * 1.12).clip(0, 255)
-        m[y - 2, 4] = jacket
-        m[y, 2, :3] = (jacket[:3] * 1.10).clip(0, 255)
-        x = int(np.nonzero(m[y - 2, :, 3])[0][-1])
-        m[y - 2, x] = 0
-        m[y - 1, x, :3] = (m[y - 1, x, :3] * .85).astype('uint8')
-    return m
-
-
 def native(name):
     """The first idle frame at its true pixel size. The sheet is a 1.75x nearest blow-up: the phase is the one that rebuilds it best."""
     b = Image.open(os.path.join(ROOT, 'assets/players', name + '_v2', 'idle.png')).convert('RGBA')
@@ -296,7 +280,7 @@ def cell(src, s, f):
 
 
 def sheet(cid):
-    src = touch(cid, native(WHO[cid]))
+    src = native(WHO[cid])
     o = np.zeros((CELL_H * STAGES, CELL_W * len(FRAMES), 4), 'uint8')
     for s in range(STAGES):
         for i, f in enumerate(FRAMES):
