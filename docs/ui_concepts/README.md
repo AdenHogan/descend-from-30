@@ -19,3 +19,7 @@ Owner, of a curved version seen half-made: "The arc curve, I like that, what abo
 - **Arc:** centre = the middle of the head, radius 34, brush 13 (art pixels, shown 2x), from the left shoulder (-217 degrees) over the top to the right one; the first 20 % is the reserve, in red. It empties back toward the left shoulder.
 - **Portraits:** `portrait-character-pro` (character to portrait, 64 px, 15 generations each) from each one's own idle frame, so clothes and hair are theirs; Joe's hair shortened by `edit-images-v2` (10). The hurt stages are one edit of all four together (10 a stage), which keeps them a set. Healthy, injured (3) and dying (6) are made; 2, 4 and 5 are not. Some come back with a white line on the bottom row: `load` in `ui_portraits_edit.py` cures it.
 - 1341.0 generations left.
+
+## 6. The portraits again (waiting for the owner's pick); the portraits of 5 are REJECTED
+Owner, of 5's portraits: "No, I don't like the front facing anime style." **A portrait is turned three quarters and is a grown-up, never front on, never anime.** (Nothing was said against the arc.)
+`edit-images-v2` on all four at once (10 a style, 1311.0 left): 1 grounded and 2 noir from the game's old portraits, dressed in the clothes the animated characters wear; 3 from each one's own sprite head, in its blocks.
