@@ -90,6 +90,8 @@ NEW = {
     'torch_walk': _new('south-east', 'walking forward with steady strides, one arm stretched out in front at chest height and the fist closed, the other arm swinging gently, the head held up', 'the same, walking'),
     'torch_run': _new('south-east', 'running forward with long strides, one arm stretched out in front and the fist closed, the other arm pumping, the head held up', 'the same, running'),
     'throw': _new('south-east', 'throwing overarm: drawing one closed fist back behind the head, stepping forward and whipping the arm over and forward with the hand opening, then coming back upright, the head held up', 'a tin, a bottle'),
+    'kick': _new('south-east', 'kicking forward hard and low: one knee lifts up in front of the belly, then that leg shoots out straight ahead with the foot at knee height and the body leans back a little, both arms bent at the sides for balance, then the foot comes back down, standing upright, the head held up',
+                 'the shove at something low on the floor (owner, round 77)'),
     'shove': _new('south-east', 'shoving forward hard with both open hands at chest height, the arms shooting out straight and one foot stepping forward with the body leaning into it, then stepping back upright, the head held up', 'the shove'),
     'lash': _new('south-east', 'lashing out in every direction, spinning once on the spot with both arms flung out wide, then settling with the knees bent, the head held up', 'the last strength: everything round them thrown off'),
     'roll': _new('south-east', 'diving forward into a tight roll over one shoulder with the body tucked into a ball, coming up onto both feet in a low crouch', 'the roll'),

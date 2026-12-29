@@ -942,6 +942,22 @@
    "loop": false,
    "drive": "own"
   },
+  "kick": {
+   "file": "arm_kick.png",
+   "what": "the shove at something low: a boot out and down",
+   "source": "kick",
+   "source_frames": [
+    2,
+    5,
+    6,
+    6,
+    7
+   ],
+   "frames": 5,
+   "fps": 10.0,
+   "loop": false,
+   "drive": "own"
+  },
   "air_spin": {
    "file": "arm_air_spin.png",
    "what": "the turn on the spot (changing between searching and fighting)",

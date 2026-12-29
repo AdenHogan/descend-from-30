@@ -95,9 +95,11 @@ recording make each sound). All of them are **CC0 / public domain** (https://cre
 | 386379 | ldezem | Torch - Ignite flame on | flame_catch |
 | 386385 | ldezem | Torch - Ignite flame on soft | flame_catch |
 | 387924 | Aegersum | Fire -massive no cracking.wav | blaze_loop, sprinkler_flood |
+| 388407 | amccoy711 | Baby Giggles.wav | giggle |
 | 389615 | _stubb | Growl 4 | big_strike |
 | 389617 | _stubb | Growl 2 | big_hurt, big_strike |
 | 389708 | suspensiondigital | Large Angry Cats.wav | longarm_spot, longarm_strike |
+| 395197 | bvaudio | Baby Laugh.mp3 | giggle |
 | 395336 | ihitokage | Woosh 10 | longarm_lash |
 | 395339 | ihitokage | Woosh 4 | longarm_lash |
 | 395361 | ihitokage | Hit 1 | blow, blow_heavy, flyer_slash |
@@ -110,6 +112,8 @@ recording make each sound). All of them are **CC0 / public domain** (https://cre
 | 411034 | anvil278 | SpitintoSinkSplat.wav | spitter_spit, spitter_splat |
 | 411070 | Hjkloom11 | Crumpling Leaves | overgrown_death, overgrown_idle, overgrown_wake, spitter_death |
 | 413292 | Timmeh515 | Fist Hitting Hand | blow, blow_heavy |
+| 416657 | FunWithSound | Baby Gibberish - Wee-Ooh.wav | whee |
+| 416667 | FunWithSound | Baby Gibberish 32 (Excited).wav | whee |
 | 426229 | derjuli | zombie breath | crawler_idle, crawler_rotten_idle, rotten_sniff, standard_idle |
 | 433735 | Voices_Of_Marz | TiffanyMarzVO_Shrieker_Screeching_Screaming_Nazgul_Demon_Voice.wav | flyer_shriek |
 

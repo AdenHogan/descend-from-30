@@ -22,6 +22,7 @@ func _ready() -> void:
 	_test_words()
 	await _test_the_pram()
 	await _test_carried()
+	await _test_dropped()
 	await _test_reunion()
 	await _test_left_and_fetched()
 	_test_never_missed()
@@ -204,9 +205,31 @@ func _test_carried() -> void:
 	var p = bf.get_node("Player")
 	var b = p.get_node_or_null("Baby")
 	await _frames(4)
-	check(b != null and b.visible, "the baby is on the player's front")
+	check(b != null and b.visible, "the baby is on the player's back")
 	var up: float = p.feet_position().y - b.global_position.y
-	check(up > 38.0 and up < 58.0 and absf(b.global_position.x - p.global_position.x) < 9.0, "at the chest: %.0f px over the feet, %.0f to the side" % [up, b.global_position.x - p.global_position.x])
+	var side: float = (b.global_position.x - p.global_position.x) * (-1.0 if p.animated_sprite.flip_h else 1.0)
+	check(up > 48.0 and up < 72.0 and side < -8.0 and side > -26.0 and b.show_behind_parent, "over the shoulder, behind them: %.0f px over the feet, %.0f to the side, under the body" % [up, side])
+	# they enjoy it: a blow is a giggle, a kill or a leap a shout of joy, a hit a fright - and it passes
+	for c in [["is_attacking", "giggle"], ["is_rolling", "whee"], ["is_hit", "fright"]]:
+		b._giggle_t = 99.0
+		b._mood(0.01)
+		p.set(c[0], true)
+		b._quiet = 0.0
+		b._mood(0.01)
+		check(b.face == c[1], "%s: %s (%s)" % [c[0], c[1], b.face])
+		p.set(c[0], false)
+		b._mood(3.0)
+		b._blink = 2.0
+		b._mood(0.01)
+		check(b.face == "content", "...and then it is over (%s)" % b.face)
+	WorldState.killed_zombies["t:k"] = {}
+	b._mood(0.01)
+	check(b.face == "whee", "a thing goes down: %s" % b.face)
+	WorldState.killed_zombies.erase("t:k")
+	b._giggle_t = 0.0
+	b._quiet = 0.0
+	b._mood(0.01)
+	check(b.face == "giggle" and b._giggle_t >= 3.0, "and they giggle for no reason at all")
 	var ov = p.get_node_or_null("HandDrawnOverlay")
 	var m := ShaderMaterial.new()
 	p.animated_sprite.material = m
@@ -217,15 +240,56 @@ func _test_carried() -> void:
 		p._set_pose("walk_up", 1.0)
 		ov._process(0.01)
 		b._process(0.01)
-		check(not b.visible, "seen from behind there is no baby drawn on the back")
+		check(b.visible and b.frame == BabyBundle.FACES["behind"] and not b.show_behind_parent, "seen from behind they are square on the back, in front of the body")
 		p._set_pose("")
 		ov._process(0.01)
 	b._process(0.01)
 	check(b.visible, "(and there they are again)")
 	Quests.state_of(Q)["stage"] = "home"
 	b._process(0.01)
-	check(not b.visible and is_equal_approx(WorldState.get_max_stamina(), full), "given back: nothing on the front, and the whole bar")
+	check(not b.visible and is_equal_approx(WorldState.get_max_stamina(), full), "given back: nobody on the back, and the whole bar")
 	await _close(bf)
+
+
+## Whoever carries them dies: they come off, land a little way away, and sit and cry (owner round 77).
+func _test_dropped() -> void:
+	print("[THE BABY, WHEN THEY DIE]")
+	for x in [600.0, 150.0]:
+		_fresh()
+		_site()
+		QuestBaby.take()
+		var bf = await _corridor(28)
+		var p = bf.get_node("Player")
+		p.global_position = Vector2(x, 386.0)
+		p.animated_sprite.flip_h = false
+		await _frames(4)
+		p._die()
+		var d = bf.get_node_or_null("BabyDropped")
+		check(d != null and d.frame == BabyBundle.FACES["ball"], "x %.0f: they come off the shoulder" % x)
+		if d == null:
+			await _close(bf)
+			continue
+		p.get_node("Baby")._process(0.01)
+		check(not p.get_node("Baby").visible, "...and are not on the body as well")
+		var low := -INF
+		for i in 200:
+			d._process(0.02)
+			low = maxf(low, d.global_position.y + BabyDropped.CELL_FOOT * d.scale.y)
+			if d.cries > 0:
+				break
+		var gap: float = absf(d.global_position.x - p.global_position.x)
+		check(d.landed() and absf(low - 419.0) < 1.0 and is_equal_approx(low, d.global_position.y + BabyDropped.CELL_FOOT * d.scale.y), "they bounce, and end sat on the floor (%.1f)" % low)
+		check(gap >= 40.0 and gap <= 90.0 and d.global_position.x > 115.0, "a little way from the body, this side of the wall (%.0f px, at %.0f)" % [gap, d.global_position.x])
+		check(d.cries == 1 and d.frame in [BabyBundle.FACES["sat_0"], BabyBundle.FACES["sat_1"]], "crying")
+		check(d.get_groups().is_empty(), "nothing in the game can touch them")
+		QuestBaby.settle()
+		check(Quests.stage(Q) == "safe", "and by the next run the parent has them")
+		await _close(bf)
+	_fresh()
+	var bare = await _corridor(28)
+	bare.get_node("Player")._die()
+	check(bare.get_node_or_null("BabyDropped") == null, "with no baby to carry, there is none to drop")
+	await _close(bare)
 
 
 func _test_reunion() -> void:
@@ -257,11 +321,19 @@ func _test_reunion() -> void:
 			who.animated_sprite.frame = i
 			on._follow_rig()
 			var img: Image = who.animated_sprite.sprite_frames.get_frame_texture(anim, i).get_image()
-			var at := Vector2i((on.position - who.animated_sprite.offset + Vector2(img.get_size()) * 0.5).round())
-			for dx in [-3, 0, 3]:
-				if img.get_pixelv(at + Vector2i(dx, 0)).a < 0.5:
-					off.append([anim, i, dx])
-	check(off.is_empty(), "in every pose they have, the baby is ON them: %s" % str(off))
+			var c := on.position - who.animated_sprite.offset + Vector2(img.get_size()) * 0.5
+			# held by them: some of the carrier is behind the body; and seen: most of the face is not
+			var held := 0
+			var seen := 0
+			for dy in range(0, 9):
+				for dx in range(-5, 6):
+					held += int(_solid(img, Vector2i((c + Vector2(dx, dy)).round())))
+			for dy in range(-6, 0):
+				for dx in range(-4, 5):
+					seen += int(not _solid(img, Vector2i((c + Vector2(dx, dy)).round())))
+			if held < 6 or seen < 27:
+				off.append([anim, i, held, seen])
+	check(off.is_empty(), "in every pose they have, the baby is held by them and their face can be seen: %s" % str(off))
 	check(is_equal_approx(WorldState.stamina, WorldState.get_max_stamina()), "you have your breath back (%.0f of %.0f)" % [WorldState.stamina, WorldState.get_max_stamina()])
 	check(who.last_line != "" and not ("{" in who.last_line), "and they say so: %s" % who.last_line)
 	who.receive_damage(99)
@@ -439,3 +511,7 @@ func _test_save() -> void:
 	check(WorldState.haven_floor(int(_site()["floor"])) and QuestBaby.keeps_whole(int(_site()["floor"])), "and the floor safe")
 	WorldState.survivor_rule = false
 	check(not QuestBaby.carrying() and not WorldState.haven_floor(int(WorldState.quests[Q]["site"]["floor"])), "a building with nobody in it has no quest")
+
+
+func _solid(img: Image, at: Vector2i) -> bool:
+	return Rect2i(Vector2i.ZERO, img.get_size()).has_point(at) and img.get_pixelv(at).a > 0.5

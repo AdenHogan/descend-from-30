@@ -44,6 +44,7 @@ ARMS = {
     'draw_hip': {'src': 'draw_hip', 'frames': [1, 3, 5, 6, 7], 'grip': [None, None, (AHEAD, 15), (AHEAD, 0), (AHEAD, 0)], 'what': 'the torch, or anything else, out of a pocket'},
     'throw': {'src': 'throw', 'frames': [3, 4, 5, 6, 7], 'what': 'the overhand throw'},
     'shove': {'src': 'shove', 'frames': [2, 3, 4, 5, 6, 7], 'what': 'both hands flat, shoving'},
+    'kick': {'src': 'kick', 'frames': [2, 6, 7, 7, 8], 'what': 'the shove at something low: a boot out and down'},
     'air_spin': {'src': 'lash', 'frames': [1, 2, 3, 4, 5, 6, 7, 8], 'fps': 9.0, 'drive': 'main', 'what': 'the turn on the spot (changing between searching and fighting)'},
     'roll': {'src': 'roll', 'frames': [2, 3, 4, 5, 6, 7, 8], 'fps': 9.0, 'drive': 'main', 'what': 'the dive roll'},
     'listen': {'src': 'listen', 'frames': [1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4], 'fps': 8.0, 'loop': True, 'loop_from': 3, 'what': 'a hand to the ear, leaning in'},
@@ -56,7 +57,7 @@ FIX = {}                                                                     # (
 OTHER = {'joe': {'torch_run_n': 'torch_run_n2', 'swing_stab': 'swing_stab_n'},      # {who: {take: the second take that is used}}
          'vivianne': {'hold_idle': 'hold_idle_b', 'swing_slash': 'swing_slash_b', 'hide_flat': 'hide_flat_b', 'swing_heavy_n': 'swing_heavy_n2'},
          'amina': {'draw_gun': 'draw_gun_n2', 'swing_heavy_n': 'swing_heavy_n2'}, 'alex': {'draw_gun': 'draw_gun_n2', 'listen': 'listen_b', 'swing_heavy_n': 'swing_heavy_n2', 'swing_stab': 'swing_stab_n'}}
-INSTEAD = {'joe': {'gun_shoot': [2, 3, 4, 5, 6, 6], 'throw': [4, 5, 6, 7], 'air_spin': [1, 3, 4, 5, 6, 7, 8]}, 'vivianne': {'draw_gun': [2, 3, 5, 6, 8], 'torch_run': [2, 3, 4, 5], 'swing_bat': [4, 5, 6, 7, 8]}, 'alex': {'draw_back': [1, 2, 6, 7, 8], 'torch_run': [5, 6, 7, 8], 'torch_idle': [5, 6, 7, 8, 7, 6], 'swing_knife': [2, 3, 4, 5], 'throw': [4, 5, 6, 7], 'swing_sword': [4, 5, 6, 7, 8], 'gun_shoot': [4, 5, 6, 5, 7, 8]}, 'amina': {'draw_gun': [1, 3, 5, 6, 7], 'swing_bat': [4, 5, 6, 7, 8], 'swing_sword': [3, 5, 6, 7, 8], 'swing_knife': [4, 5, 4, 5], 'torch_run': [5, 6, 7, 8], 'hold_run': [5, 6, 7, 8], 'gun_shoot': [2, 3, 4, 5, 6, 6], 'throw': [4, 5, 6, 7]}}      # {who: {clip: other frames of their take}}: a hand let drop, a longer wind-up, a streak painted across one frame
+INSTEAD = {'joe': {'gun_shoot': [2, 3, 4, 5, 6, 6], 'throw': [4, 5, 6, 7], 'air_spin': [1, 3, 4, 5, 6, 7, 8]}, 'vivianne': {'kick': [2, 5, 6, 6, 7], 'draw_gun': [2, 3, 5, 6, 8], 'torch_run': [2, 3, 4, 5], 'swing_bat': [4, 5, 6, 7, 8]}, 'alex': {'draw_back': [1, 2, 6, 7, 8], 'torch_run': [5, 6, 7, 8], 'torch_idle': [5, 6, 7, 8, 7, 6], 'swing_knife': [2, 3, 4, 5], 'throw': [4, 5, 6, 7], 'swing_sword': [4, 5, 6, 7, 8], 'gun_shoot': [4, 5, 6, 5, 7, 8]}, 'amina': {'kick': [2, 5, 6, 6, 7], 'draw_gun': [1, 3, 5, 6, 7], 'swing_bat': [4, 5, 6, 7, 8], 'swing_sword': [3, 5, 6, 7, 8], 'swing_knife': [4, 5, 4, 5], 'torch_run': [5, 6, 7, 8], 'hold_run': [5, 6, 7, 8], 'gun_shoot': [2, 3, 4, 5, 6, 6], 'throw': [4, 5, 6, 7]}}      # {who: {clip: other frames of their take}}: a hand let drop, a longer wind-up, a streak painted across one frame
 TURNS = 24                                                                   # held.png's angles (tools/art/neighbours.py ANGLES)
 
 

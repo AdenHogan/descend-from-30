@@ -3,7 +3,7 @@ extends RefCounted
 
 # QUEST 003 "THE BABYSITTER" (docs/QUEST_LIST.md, docs/QUESTS.md): a baby crying in a flat, and nobody else in it. Take them, or leave them.
 #
-#   TAKEN    the baby is on your front (scripts/baby_bundle.gd) and your stamina bar is half its size, until, some floors down (nobody says how many: up to ten), the parent comes to you. They take
+#   TAKEN    the baby is on your back (scripts/baby_bundle.gd) and your stamina bar is half its size, until, some floors down (nobody says how many: up to ten), the parent comes to you. They take
 #            the baby, see to your wounds and you have your breath back. From the next run on, the baby's floor is theirs: nothing walks it, no door on it is locked, and they patrol it, gun in hand
 #            and the baby on them, with what they have found set out in the flat.
 #   LEFT     the parent stops you some floors down: they must get back up to their child. (The baby can still be fetched, all that run.) From the next run on somebody is in that flat, out of their

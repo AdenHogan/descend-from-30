@@ -134,7 +134,10 @@ A fourth `kind`, **`lift`**: a corridor giver whose post is the lift. Never on a
 ### 003 — The Babysitter (baby, floors 13–26; `scripts/quest_baby.gd`, `baby_pram.gd`, `baby_bundle.gd`, round 69)
 A fifth `kind`, **`baby`**: a walk-in flat with a pram in it and nobody there. Crying is heard at the door ([listen]) and through it as you pass. It does not draw the things.
 - **The question** is put by the pram: take them, or leave them. A baby left behind can still be fetched until the parent has been met or the run is over.
-- **Taken** (`carry`): max stamina halved (`QuestBaby.MOD`, a modifier, never a write). They hang on the player's front in every drawing that shows a front, are cut by the stairs with the body, and fret now and then.
+- **Taken** (`carry`): max stamina halved (`QuestBaby.MOD`, a modifier, never a write). **They ride on the player's back, looking over the shoulder** (round 77; owner: *"on the characters back poking out from the shoulder, sort of like banjo and kazooie"*), cut by the stairs with the body, square on the back in every drawing seen from behind. They are having a lovely time:
+  a giggle at the blows, a shout of joy at a roll, a leap or a thing going down, a fright when the player is hit (`BabyBundle._mood`; `tools/art/baby.py` draws the faces).
+- **The player dies** (round 77; owner: *"Have it bounce off the character in this situation and cry on the floor alone a little distance from the character"*): `scripts/baby_dropped.gd`. They land about 74 px away on the side with room, unhurt, sit and cry until the screen changes; by the next run the parent has them (`settle`).
+
 - **The parent** stands on a floor 3–10 below, seeded; if the player gets past them (lift, rope) they are put lower, so they cannot be missed. They take the baby, and patch the player up (5 health, a full breath): an addition to the sheet, so that a third character's help is worth something too.
 - **Died carrying:** the parent found them. It counts as helped.
 - **`safe`**, later runs: the parent patrols their own corridor with a gun and the baby. No enemies, no fire; every door on the floor is open; bandages, painkillers, four bullets and 12 scrap lie by the pram each run.

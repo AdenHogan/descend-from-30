@@ -112,3 +112,9 @@ The collapse's pose is a **placeholder**: Joe's doubled-over `dying_idle` clip, 
 - Against a single slow walker (40 px/s) the reserve is a retreat-and-recover: a scavenge walk (80 px/s) outpaces it. It bites with crowds, fast creatures and dead ends: a watch item for the sweep.
 - The dive roll is priced as a shove; the owner may want it dearer.
 - Whether the dead should hear a collapse (it makes no noise today).
+
+## Round 77: the arc drawn again
+
+Owner: *"it just looks sort of limp and the arc itself is lopsided, it's not really a good arc... I still think of Viewtiful Joe, and other games that have very stylised UI bars with popping colour."* `scripts/hud_stamina.gd` is a true arc of one circle (centre 17.5, 11, radius 15 big pixels) drawn at half the
+avatar's pixel, 6 wide at the top and half a pixel at the tail, with slanted ends, saturated colours, a gloss line and a shaded edge, a white-hot leading edge, sparks where it is being spent and a pop when it fills. The figure is clipped to the same circle below its middle (shader in `hud.gd`). Dials at the top of
+the file; `stamina_bar_test`. A blow no longer reddens the player on screen: the AVATAR flashes red once (`hud_avatar.gd` `HIT_RED_TIME`), and blinks red while dying.

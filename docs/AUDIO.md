@@ -64,6 +64,8 @@ line and cut that one again (`--src <folder> <name>`); `--check` is in the gate:
 | **a blow that lands on you** | a thud, a deeper one from two stages of health up; nothing when you roll under it |
 | **fire** | a light fire crackles and a blaze roars (two loops, by stage), in the corridors and, for the first time, in the flats; a body goes up with one whoomph and crackles as it comes; the canister jets and the flames hiss |
 
+**Round 77: the baby enjoys it**: five giggles and two shouts of joy, cut from CC0 recordings (`giggle_*`, `whee_*`; unheard by anyone).
+
 **The baby** (quest 003, round 69; `assets/audio/baby/`): three cries, the same three as heard through a door, two small fretful noises for when they are being carried. Unheard by anyone.
 
 **Who is heard** (`EnemyVoice`): one mouth each, and a rank: idle, then *it has seen you*, then the strike, then pain, then death; a higher one cuts off a lower one and never the other way round. Three moan at once and no more; when a

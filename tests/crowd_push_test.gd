@@ -28,6 +28,7 @@ func _ready() -> void:
 	await _test_push_through_crowd(BIG, [650.0, 665.0], "two big zombies")
 	await _test_mixed_aggro()
 	await _test_make_way_is_temporary()
+	await _test_low_is_kicked()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -235,4 +236,42 @@ func _test_make_way_is_temporary() -> void:
 			break
 	check(not b.passable_to_player, "…and it is solid again once the player is clear (b %s at %.0f, player at %.0f, clearance %.0f)" % [
 		b.state, b.global_position.x, p.global_position.x, b._resolidify_clearance()])
+	await _finish(bf)
+
+
+## Owner round 77, of the Bloated: "Pressing push didn't seem to do anything... as that enemy is low down, the push animation should be a kick." From a crouch too, and it plainly goes somewhere.
+func _test_low_is_kicked() -> void:
+	print("[low things are kicked]")
+	var bf = await _corridor()
+	var p = bf.get_node("Player")
+	WorldState.is_scavenge_mode = false
+	WorldState.god_mode = true
+	var moved := {}
+	for kind in ["standard", "big", "crawler", "crawler_half", "crawler_rotten", "longarm", "spitter"]:
+		var path := "res://scenes/enemy_zombie_%s.tscn" % kind
+		if not ResourceLoader.exists(path):
+			check(false, "no scene for " + kind)
+			continue
+		p.is_pushing = false
+		p.push_timer = 0.0
+		p.global_position = Vector2(600.0, 386.0)
+		p.animated_sprite.flip_h = false
+		p.is_crouching = true
+		var z = _spawn(bf, path, 640.0)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var low: bool = kind.begins_with("crawler")
+		check(p.lies_low(z) == low, "%s: %s (drawn %.0f px over the floor)" % [kind, "low" if low else "upright", p.EnemyFeet.collision_bottom(z) - p.EnemyFeet.drawn_top(z.animated_sprite)])
+		var x0: float = z.global_position.x
+		p._do_push()
+		var ov = p.get_node_or_null("HandDrawnOverlay")
+		if ov != null:
+			ov._process(0.01)
+			check(String(ov.animation) == ("kick" if low else "shove") and ov.visible and p.is_kick == low, "...%s (%s), out of a crouch" % ["kicked" if low else "shoved", ov.animation])
+		check(not p.is_crouching, "...and they are on their feet for it")
+		for i in 24:
+			await get_tree().physics_frame
+		moved[kind] = z.global_position.x - x0
+		z.free()
+	check(moved["crawler"] > 30.0 and moved["crawler"] > moved["standard"] * 2.0, "a kick sends it further than a shove sends a walker (%s)" % str(moved))
 	await _finish(bf)

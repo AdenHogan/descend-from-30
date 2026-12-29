@@ -45,7 +45,7 @@ BEGIN, END = "<!-- recorded sounds: written by tools/cut_recordings.py -->", "<!
 
 # How loud each event is meant to be: the K-weighted level of its loudest 0.3 s. (The synthesised moans these replace measured -11 to -12.5 and the shuffle -22.)
 LOUD = {"idle": -14.0, "breath": -19.0, "spot": -11.5, "strike": -12.0, "hurt": -12.5, "death": -12.0, "creak": -19.0, "splat": -13.5, "blow": -12.5, "burst": -10.5, "shriek": -11.0, "slash": -11.0,
-        "lash": -14.0, "cry": -14.0, "fret": -20.0, "loop": -17.0, "soft": -17.0, "fire": -11.0, "whoosh": -13.0}
+        "lash": -14.0, "cry": -14.0, "fret": -20.0, "giggle": -17.0, "loop": -17.0, "soft": -17.0, "fire": -11.0, "whoosh": -13.0}
 
 
 def L(clip, t0, t1, rate=1.0, db=0.0, at=0.0, hp=60.0, lp=None, fin=0.006, fout=0.05, glide=None, clean=None, drive=0.0):
@@ -218,6 +218,14 @@ RECIPES = {
     B + "cry_door_0": R("cry", L(346663, 0.35, 4.35, 1.0, hp=160, lp=1100, fin=0.03, fout=0.25), room=-9.0, hi=1500.0, loud=-18.0),
     B + "cry_door_1": R("cry", L(346663, 5.70, 7.95, 1.0, hp=160, lp=1100, fin=0.03, fout=0.25), room=-9.0, hi=1500.0, loud=-18.0),
     B + "cry_door_2": R("cry", L(351770, 9.45, 11.95, 1.0, hp=160, lp=1100, fin=0.03, fout=0.3), room=-9.0, hi=1500.0, loud=-18.0),
+    # on the shoulder (round 77): giggles while they are carried, and a shout of joy at a roll, a jump, a kill
+    B + "giggle_0": R("giggle", L(388407, 7.28, 8.34, 1.0, hp=160, fin=0.02, fout=0.12), room=-20.0),
+    B + "giggle_1": R("giggle", L(388407, 0.26, 1.56, 1.0, hp=160, fin=0.02, fout=0.15), room=-20.0),
+    B + "giggle_2": R("giggle", L(395197, 4.46, 5.86, 1.0, hp=160, fin=0.02, fout=0.12), room=-20.0),
+    B + "giggle_3": R("giggle", L(395197, 9.08, 10.26, 1.0, hp=160, fin=0.02, fout=0.12), room=-20.0),
+    B + "giggle_4": R("giggle", L(388407, 2.14, 3.46, 1.0, hp=160, fin=0.02, fout=0.15), room=-20.0),
+    B + "whee_0": R("giggle", L(416667, 0.08, 1.78, 1.0, hp=160, fin=0.02, fout=0.2), room=-20.0),
+    B + "whee_1": R("giggle", L(416657, 2.38, 4.40, 1.0, hp=200, fin=0.03, fout=0.4), room=-20.0),
     B + "fret_0": R("fret", L(151081, 9.15, 10.80, 1.0, hp=160, fin=0.05, fout=0.3), room=-20.0),
     B + "fret_1": R("fret", L(151081, 13.75, 14.95, 1.0, hp=160, fin=0.05, fout=0.3), room=-20.0),
     F + "fire_loop": R("loop", L(378639, 1.20, 14.40, 1.0, hp=140), L(234550, 1.00, 13.80, 0.95, db=-1, hp=110, lp=3000), room=None, loop=9.0, hi=5200.0),
@@ -241,6 +249,10 @@ RECIPES = {
 # Every recording used: who recorded it and what they called it.  (id -> uploader, title). `--fetch` adds nothing to this: a new id must be written here by hand, after reading its page.
 CLIPS = {
     151081: ('PickleJones', '01 baby crying winding down.wav'),
+    388407: ('amccoy711', 'Baby Giggles.wav'),
+    395197: ('bvaudio', 'Baby Laugh.mp3'),
+    416667: ('FunWithSound', 'Baby Gibberish 32 (Excited).wav'),
+    416657: ('FunWithSound', 'Baby Gibberish - Wee-Ooh.wav'),
     346663: ('Adam_N', 'Baby Cry.wav'),
     351770: ('kennysvoice', 'Fussy Baby FX.mp3'),
     10332: ('batchku', 'caged birds need H2o & light.aif'),

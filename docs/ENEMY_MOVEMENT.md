@@ -294,3 +294,10 @@ Not done / owner's call: a standard's own stumble or stagger gait (it would chan
   About half the rooms with a dead resident have a Servant beside them (35 of 60).
 - A killed Bloated or Chimera lies as ITSELF when you come back to a floor (`corpse_kind`). `corpse_scale_test` fails if a body touches its cell's sides, floats, or is missing more than its share of the living figure. The Pod, the Bulb and the Seam were right and were not touched.
 - **After changing a body:** `python3 tools/art/creatures.py --regen` (about 35 s), then `tools/art/build_all.py` and `tools/art/corridor_decals.py` (both hold pictures of it), then the import.
+
+## Low things are kicked (round 77)
+
+Owner, killed by a Bloated: *"I was in crouch but I couldn't tell if I was pushing it back or not... as that enemy is low down, the push animation should be a kick."* Two faults were measured: a push while crouched played NO animation (the crouch was asked first), and the shove moved a Bloated 9 px.
+- **Which:** whatever is drawn no higher than `KICK_UNDER` 52 px over the floor (`player.lies_low`, read off the drawing, no list of kinds): the Bloated, its halves, the Rot Bloated, anything still lying. Never a person, never what flies.
+- **What:** the same button, price and rules as a shove. It stands the player up, takes 0.5 s instead of 0.8, sends the thing about 40 px (`KICK_SPEED`) with a hop and a thud.
+- A shove from a crouch now stands the player up too, for every kind. Checked in `crowd_push_test` over seven kinds. The fights were not re-measured (`tools/fight_lab.tscn`).

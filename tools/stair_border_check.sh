@@ -14,7 +14,7 @@
 #
 # WORN=014 [WORN2=004] crosses with that weapon put away on the back and the other at the hip (round 71).
 #
-# BABY=1 has the baby of quest 003 on the player's front (round 69).
+# BABY=1 has the baby of quest 003 on the player's back (round 77).
 #
 # The frames of each crossing's worst leak are kept in the crossing's folder under $OUT (default /tmp/stair_border) as leak_worst.png.
 set -u

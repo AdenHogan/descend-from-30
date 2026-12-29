@@ -8,7 +8,7 @@ var failures: int = 0
 # What the game asks for by name with something in the hand, and the other moves with an arm in them (tools/pixellab/cast_grips.py ARMS).
 const HELD_KEYS := ["hold_idle", "hold_walk", "hold_run", "hold2_idle", "hold2_walk", "hold2_run", "swing_bat", "swing_sword", "swing_knife", "gun_idle", "gun_walk", "gun_run", "gun_shoot", "torch_idle", "torch_walk", "torch_run"]
 const REACH_KEYS := ["draw_back", "draw_hip", "draw_gun", "draw_blade"]            # the hand is empty until it comes back with the thing
-const ARM_KEYS := HELD_KEYS + REACH_KEYS + ["throw", "shove", "air_spin", "roll", "listen", "knock", "hide_curled", "hide_upright", "hide_flat"]
+const ARM_KEYS := HELD_KEYS + REACH_KEYS + ["throw", "shove", "kick", "air_spin", "roll", "listen", "knock", "hide_curled", "hide_upright", "hide_flat"]
 var _clips_n: int = 0                      # how many clips assets/players/joe_v2/clips.json has (the overlay carries them all beside the idle, the walk and the run)
 
 # Joe's clips (owner 2026-12-07), by the name the overlay plays them under: a template animation's own name, or a POSE the player script asks for. The list is the contract: clips.json must have exactly these.

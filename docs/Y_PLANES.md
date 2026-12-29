@@ -539,3 +539,8 @@ file whenever a Y constant changes.
 ## Leaving a flat (round 45b)
 The exit trigger sits at the wall foot on the lane (feet 353); the drawn front door's mid-depth is 347 (`room.exit_door_floor_y`). `player.walk_out_through` goes from where the player stands to
 the door's depth and on through it as ONE walk: x moves at a steady 90 px/s and the ~6 px step up is a smoothstep over the first 60% of the path (a diagonal, never a beat of its own). Locked by `apartment_window_test`.
+
+## The dead come down onto the line (round 77)
+
+Owner: *"the enemy body is floating"*. A thing that dies off its feet (mid-lunge, mid-shove) used to stay at the height it died at. `CorpseDepth.settle` brings every body in a corridor onto 419 and in a flat onto 353 at `SETTLE_SPEED` 90 px/s; bodies on a balcony plane and those falling in the stairs' shaft are left
+alone (`NOT_OURS`). Checked in `corpse_depth_test`.

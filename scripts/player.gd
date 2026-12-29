@@ -6,6 +6,13 @@ const CROUCH_SPEED = 60.0
 const SCAVENGE_SPEED = 80.0
 const PUSH_DURATION = 0.8
 const PUSH_RANGE = 40.0
+# LOW THINGS ARE KICKED (owner round 77, killed by a Bloated: "I couldn't tell if I was pushing it back or not... as that enemy is low down, the push animation should be a kick"). The same button, price and rules;
+# it is quicker than the shove and sends them further.
+const KICK_DURATION := 0.5
+const KICK_SPEED := 430.0          # ... about 40 px along the floor, where a shove is 9 (the shove's own 9 px was the "couldn't tell")
+const KICK_UNDER := 52.0           # px over the floor: drawn no higher than this is low (a person is 85-90)
+const KICK_HOP := 9.0
+const KICK_THUD := [preload("res://assets/audio/impacts/impactPlank_medium_000.ogg"), preload("res://assets/audio/impacts/impactPlank_medium_002.ogg"), preload("res://assets/audio/impacts/impactPlank_medium_003.ogg")]
 const PUSH_BEHIND_PENALTY := 40.0   # a push prefers the enemy in front of you over one behind
 const PUSH_FORCE = 100.0
 const PUSH_STRIKE_SLACK := 6.0       # anything within its OWN strike reach (+ this) can be shoved, however far back in a crowd it stands
@@ -78,6 +85,7 @@ enum HealthState {HEALTHY, HURT, INJURED, WOUNDED, SEVERELY_WOUNDED, DYING}
 var health_state: HealthState = HealthState.HEALTHY
 
 var is_crouching = false
+var is_kick := false               # the shove under way is a kick
 var is_running = false          # actively sprint-moving this frame (a dark hiding spot and a Seam's slash read it; fire does not: BurnClock)
 var burn_points: int = 0        # fire ticks not yet worth a health stage (receive_burn: two make one)
 
@@ -1093,6 +1101,7 @@ func _get_weapon_damage_type(weapon_type: String) -> String:
 # scripts/enemy_plane.gd). A zombie on the floor under the balcony can't be hit from it, and can't
 # hit back, until one of you steps to the other line.
 const ENEMY_PLANE := preload("res://scripts/enemy_plane.gd")
+const EnemyFeet := preload("res://scripts/enemy_feet.gd")
 const GROUND_SLOW := preload("res://scripts/ground_slow.gd")          # a sticky floor slows walking (round 51e: the Bulb's gloop)
 func _same_plane(zombie: Node) -> bool:
 	return ENEMY_PLANE.same_plane(zombie, self)
@@ -1455,9 +1464,13 @@ func _do_push() -> void:
 		WorldState.stamina = StaminaRules.pay(WorldState.stamina, WorldState.push_cost())
 		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
 	is_pushing = true
-	push_timer = PUSH_DURATION
-	PlayerRig.play_as(animated_sprite, "shove", "punch_jab", PUSH_DURATION)
+	is_crouching = false           # it is done standing, whatever they were doing (a shove from a crouch showed nothing at all: owner round 77, "all felt a bit non responsive")
+	_crouch_down_t = 0.0
+	_set_pose("")
 	var target = push_target()
+	is_kick = target != null and lies_low(target)
+	push_timer = KICK_DURATION if is_kick else PUSH_DURATION
+	PlayerRig.play_as(animated_sprite, "kick" if is_kick else "shove", "punch_jab", push_timer)
 	if target == null:
 		return
 	# ONE body per push (owner round 9: "push should never mass stun, only ever one by one" — a
@@ -1466,9 +1479,32 @@ func _do_push() -> void:
 	var push_dir = signf(target.global_position.x - global_position.x)
 	if push_dir == 0.0:
 		push_dir = -1.0 if animated_sprite.flip_h else 1.0
+	animated_sprite.flip_h = push_dir < 0.0
 	if target.has_method("receive_push"):
+		var took: bool = not _push_spent(target)
 		target.receive_push(push_dir * PUSH_FORCE * WorldState.get_push_mult())
+		if is_kick and took:
+			_kick_lands(target, push_dir)
 	_make_way_through(target, push_dir)
+
+
+## Is this something down on the floor - the Bloated, its halves, anything lying there - so that a shove would go over it? Read off what is DRAWN, against the height of a standing person: no list of kinds.
+func lies_low(target: Node) -> bool:
+	var spr = target.get("animated_sprite")
+	if not (spr is AnimatedSprite2D) or not (target is Node2D) or not target.is_in_group("zombie") or target.get("_h") != null:
+		return false                                # (a person is never kicked, nor what flies)
+	return EnemyFeet.collision_bottom(target) - EnemyFeet.drawn_top(spr) < KICK_UNDER
+
+
+## The boot lands: the thing hops back off the floor, with a thump, so it plainly went somewhere.
+func _kick_lands(target: Node2D, dir: float) -> void:
+	target.velocity.x = dir * KICK_SPEED * WorldState.get_push_mult()
+	Sfx.at(self, KICK_THUD[randi() % KICK_THUD.size()], target.global_position, -5.0, randf_range(0.62, 0.72), 700.0)
+	var spr: AnimatedSprite2D = target.animated_sprite
+	var rest: Vector2 = spr.offset
+	var tw := spr.create_tween()
+	tw.tween_property(spr, "offset", rest + Vector2(0.0, -KICK_HOP / absf(spr.scale.y)), 0.09).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(spr, "offset", rest, 0.14).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 
 
 func push_target():
@@ -3418,6 +3454,9 @@ func _die() -> void:
 	if escaping:
 		return
 	leave_hide()
+	var baby = get_node_or_null("Baby")
+	if QuestBaby.carrying() and baby != null and get_node_or_null("../BabyDropped") == null:
+		BabyDropped.off(self, baby.global_position if baby.visible else global_position, baby.scale if baby.visible else Vector2.ONE * BabyBundle.GRAIN, -1.0 if animated_sprite.flip_h else 1.0)
 	is_dead = true
 	is_dying = false
 	WorldState.is_dying = false

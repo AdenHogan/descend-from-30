@@ -213,3 +213,8 @@ The owner, playing the hiding places: *"The enemy does successfully pass the pla
 - **What this does not touch:** the sight, noise, hiding and supersede rules of §4, §10 and §11 (`stealth.gd` and `stealth_spot.gd` are not edited by this round). The dead's brain gains one arm (`EnemyMind.idle_tick` "leave") and one call (`enemy_zombie_standard._physics_process`, only on a frame `idle_tick` says there is nothing to do), so a player in its sight is chased and never left behind; a flat's own residents have nowhere to go and stand where they stood; only under the real New Game's `follow_rule`.
 - **The other half of the same note** - doors left open now and then, and only then something on the floor may wander in after the player - is the same page's subject: a hider's flat is not always shut behind them.
 - **Not known:** how it feels. The pause is 1.6 s and the walk to the door is at the enemy's own pace over at most `NEAR` 260 px; whether 1.6 s of standing there reads as "it lost them" and not as "it froze" is the owner's eye to give.
+
+## One [interact] at a time (round 77)
+
+Owner, of a body lying at a door: *"two opportunities to press E, but when doing so enters the room"*. A door's distance is never counted as less than that of a ready body (`InteractArbiter`, `body_at`), so the body is searched first and the door answers when it is done. Only the arbiter's winner may show
+`[interact]` (`HUD._press_goes_elsewhere`, `answer_free`): the other prompt keeps its own keys (a door's Listen) or hides. Checked in `floor15_test`, `click_claim_test`, `hud_prompt_test`.
