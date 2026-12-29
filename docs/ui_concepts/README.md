@@ -23,3 +23,6 @@ Owner, of a curved version seen half-made: "The arc curve, I like that, what abo
 ## 6. The portraits again (waiting for the owner's pick); the portraits of 5 are REJECTED
 Owner, of 5's portraits: "No, I don't like the front facing anime style." **A portrait is turned three quarters and is a grown-up, never front on, never anime.** (Nothing was said against the arc.)
 `edit-images-v2` on all four at once (10 a style, 1311.0 left): 1 grounded and 2 noir from the game's old portraits, dressed in the clothes the animated characters wear; 3 from each one's own sprite head, in its blocks.
+
+## 7. The game's own pixels (waiting for the owner); 6 is REJECTED, all three
+Owner, of 6: "Nope don't like the weird designs of all of those. Need something more matching our style and not too overly AI designed." **No generated faces.** The portrait IS the character: the head and shoulders of their own idle frame at its true pixel size, shown at 6x; the six health stages, the arc, the fist / open hand and the key cap are drawn by code on big pixels too (`tools/pixellab/ui_mock_own.py`; no Pixel Lab generations). The money, scrap, item and pack icons are the game's existing ones.
