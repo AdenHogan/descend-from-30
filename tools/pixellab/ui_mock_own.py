@@ -53,7 +53,7 @@ def hurt(m,s):
 RAMP=[(196,44,40),(224,92,38),(240,152,44),(246,202,66),(196,208,70),(122,182,70),(70,146,74)]
 def col(u):
     u=max(0,min(.999,u))*len(RAMP);return RAMP[int(u)]
-def arc(v,R=13.2,T=4.2,a0=-212,a1=32):
+def arc(v,R=9.6,T=3.9,a0=-205,a1=25):
     n=int(2*(R+T))+1;n+=n%2;o=np.zeros((n,n,4),'uint8')
     for y in range(n):
         for x in range(n):
@@ -66,11 +66,12 @@ def arc(v,R=13.2,T=4.2,a0=-212,a1=32):
             c=np.array(col(u*1.02))
             c=c*(1.16 if k>.66 else .78 if k<.33 else 1.0)
             o[y,x]=(*np.clip(c,0,255).astype(int),255) if u+j<=v else (*(np.array(INK)*.85+c*.12).astype(int),190)
+    k=np.pad(o[...,3]>0,1).astype(int);nb=k[:-2,1:-1]+k[2:,1:-1]+k[1:-1,:-2]+k[1:-1,2:];o[nb<2]=0      # no lone pixels off the edge
     return o
 def up(a,k): i=Image.fromarray(a) if not isinstance(a,Image.Image) else a;return i.resize((i.width*k,i.height*k),0)
 def av(m,v,rows=19,px=PX):
     y0,y1,a,b,c,d=eyes(ALL[0]) if m is None else eyes_of[id(m)]
-    g=arc(v);h=g.shape[0]//2;cx=(b+c+1)//2-1;cy=y0+1;b_=m[:rows]
+    g=arc(v);h=g.shape[0]//2;hd=m[:y1+3,:,3]>0;xs=np.nonzero(hd.any(0))[0];ty=int(np.nonzero(hd.any(1))[0][0]);cx=max((b+c)//2-2,int(round((xs[0]+xs[-1]+1)/2)));cy=(ty+y1+6)//2;b_=m[:rows]
     ox=max(0,h-cx);oy=max(0,h-cy);W=max(ox+cx+h,ox+b_.shape[1]);Hh=oy+rows
     o=np.zeros((Hh+0,W,4),'uint8');gg=g[:Hh-(oy+cy-h)];o[oy+cy-h:oy+cy-h+gg.shape[0],ox+cx-h:ox+cx+h]=gg
     t=o[oy:oy+rows,ox:ox+b_.shape[1]];k=b_[...,3]>0;

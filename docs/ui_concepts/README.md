@@ -26,3 +26,4 @@ Owner, of 5's portraits: "No, I don't like the front facing anime style." **A po
 
 ## 7. The game's own pixels (waiting for the owner); 6 is REJECTED, all three
 Owner, of 6: "Nope don't like the weird designs of all of those. Need something more matching our style and not too overly AI designed." **No generated faces.** The portrait IS the character: the head and shoulders of their own idle frame at its true pixel size, shown at 6x; the six health stages, the arc, the fist / open hand and the key cap are drawn by code on big pixels too (`tools/pixellab/ui_mock_own.py`; no Pixel Lab generations). The money, scrap, item and pack icons are the game's existing ones.
+**7b:** owner: "Move the arc a bit closer to the head so there's less dead space": radius 13.2 to 9.6 big pixels, and it is centred on each head (hair and bun included) instead of on the eyes.
