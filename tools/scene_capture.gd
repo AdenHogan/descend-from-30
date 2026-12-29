@@ -41,7 +41,7 @@ extends Node
 #   shop:<offer|wares|take|buy:<i>|x>  open the merchant's page on the floor's offer / the wares (after a `notes:` step) / close it       notes:<n>  set the wallet to n notes
 #   bench:<upgrade|repair|salvage|x>  open the workbench on a tab (give a weapon first: give:001)
 #   loot:<apartment>:<anchor>:<item id>[:<search fraction>]  open the found-item panel on a node (with a fraction: mid-search at that point; without: the finished result); loot:x closes it
-#   eqstyle:<square|rounded|circle>  shape of the in-hand box;  wear:<0..1>  wear the selected item to that fraction
+#   <square|rounded|circle>  shape of the in-hand box;  wear:<0..1>  wear the selected item to that fraction
 #   kill             kill the player now (player._die → the real Game.game_over flow)
 #   hit:<group>[:<amount>[:<type>]]  damage the first live member of a group as a swing would (default 99, "bludgeon") - to look at a death (the Bloated's burst and the halves that come out of it)
 #   tell:<group>:<alert|search|fear>[:<seconds>]  hang a tell mark (! ? …) over the first live member of a group that carries one - to look at where it sits against the head it belongs to
@@ -461,9 +461,6 @@ func _do(step: String) -> void:
 					await _shot()
 			else:
 				await _frames(30)
-		"eqstyle":
-			HUD.set_equip_box_style(p[1])       # square | rounded | circle
-			await _frames(1)
 		"wear":
 			# wear the selected item to <frac> of its durability (for the in-hand box's outline)
 			var wi = WorldState.get_instance_at(HUD.selected_slot)
@@ -563,6 +560,8 @@ func _do(step: String) -> void:
 			await _frames(2)
 		"hp":
 			WorldState.player_health = int(p[1])
+			if _player() != null and _player().has_method("dev_set_health_state"):
+				_player().dev_set_health_state(int(p[1]))
 		"god":
 			# god:1 / god:0 — god mode on or off (round 53s: the banister's jump costs health, and so lands on his backside, only outside it; inside it the landing is the squat)
 			WorldState.god_mode = p.size() > 1 and p[1] == "1"

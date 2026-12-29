@@ -197,6 +197,13 @@ else
 	echo "FAIL   logo — run: python3 tools/art/logo.py"; head -6 "$LOG_DIR/_logo.log"
 	bad=$((bad + 1))
 fi
+# THE AVATARS (round 75): assets/ui/avatar_*.png are exactly what tools/art/avatars.py makes of the characters' own in-game heads, and every face at every stage is there and unlike the rest.
+if python3 tools/art/avatars.py --check >"$LOG_DIR/_avatars.log" 2>&1; then
+	echo "ok     avatars ($(tail -1 "$LOG_DIR/_avatars.log" | sed 's/^avatars: //'))"
+else
+	echo "FAIL   avatars — run: python3 tools/art/avatars.py"; head -6 "$LOG_DIR/_avatars.log"
+	bad=$((bad + 1))
+fi
 # THE TITLE MENU'S WORDS (owner round 54b: "the font of the play game settings and exit text... don't match with the font style of the games logo"): assets/title/menu_*.png + menu_words.json
 # are exactly what tools/art/title_menu.py draws - the logo's own lettering (its outlines, its cream, its wear) at the menu's size - and nothing else sits in assets/title.
 if python3 tools/art/title_menu.py --check >"$LOG_DIR/_title_menu.log" 2>&1; then

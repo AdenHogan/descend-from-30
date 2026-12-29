@@ -1,20 +1,20 @@
 extends Control
 
-# The STAMINA BAR - what the player reads their breath from. Owner round 26 ("a single dynamic bar that depletes and fills"); rebuilt round 54d for stamina as a RESOURCE
-# (docs/STAMINA.md "The bar"; the owner: no numbers, "we can certainly improve the stamina bar look").
+# THE STAMINA ARC - what the player reads their breath from. Rebuilt round 75 (the owner: "such an integral part of the game systems and it's this drab brownish thin looking line"; "an intuitive
+# arc that wraps around our UI avatar"; "a bit closer to the head"; and against every earlier look: no frames, no boxes, nothing like a pressure gauge). A swipe of colour in the game's own big
+# pixels, close round the character's head: red at the near shoulder, over the top, green at the far one. It dries up back toward the red as it is spent.
 #
-# It reads in SHOVES. The bottom block of the bar is the RESERVE (the emergency section that refills by itself): a distinct brass block, set off from the rest by a notch. Above
-# it the bar is cut into push-sized CELLS - one cell is one shove, so "five shoves from a full bar" is simply five cells (Joe's are narrower, his shove is cheaper; the Super's
-# are wider). The notch and the cell dividers are measured off the character's real numbers every frame (`set_context`), so a perk, a boon or another character re-cuts them.
+# The red end is the RESERVE (the emergency section that refills by itself), measured off the character's real numbers every frame (`set_context`): a deep
+# reserve is a longer red, whoever is playing and whatever perks they carry. (The old bar's shove-sized cells went: nicks in the arc looked like dirt on it.)
 #
-#   spending / filling .. the fill EASES toward the true value, a lighter TAIL trails behind what was just spent, and a highlight sweeps along it as it fills
-#   in the reserve ...... the lit block warms from brass to amber to red as the reserve empties
+#   spending / filling .. the fill EASES toward the true value, a lighter TAIL trails behind what was just spent, and a highlight runs along it as it fills
+#   in the reserve ...... the red deepens as the reserve empties
 #   running it down ..... (in the reserve, the points still falling) the block PULSES hot
 #   catching breath ..... (in the reserve, in the scavenge stance - or down on the floor - and refilling) the block BREATHES: a slow, calm swell
 #   a collapse .......... one FLASH across the bar, then it sits dim with a red edge until they are up
 #   ADRENALINE .......... (the Adrenaline Junkie surge: a run costs nothing in the reserve) a GLOW round the bar, FLICKERING for its last 2 seconds
 #
-# LOGIC and LOOK are apart on purpose, because the owner will re-skin this with the Pixel Lab pass: what the bar is doing is decided by the static functions below and the `fx`
+# LOGIC and LOOK are apart on purpose, so a re-skin touches one function: what the bar is doing is decided by the static functions below and the `fx`
 # flags (pinned in tests/stamina_bar_test.gd); `paint()` is the ONLY place a colour or a size is chosen - it turns that into a list of rectangles - and `_draw()` just draws the
 # list. A re-skin replaces `paint()` (and keeps `set_values` / `set_context` / `fx`). Reduce flashing (SettingsManager.reduce_flashing) calms the flash and the flicker into slow fades.
 # Pure display; never takes the mouse.
@@ -27,30 +27,34 @@ const FLASH_TIME := 0.7                   # the collapse flash fades over this l
 const BREATH_PERIOD := 3.2                # seconds one slow breath takes (refilling in the reserve)
 const HOT_PERIOD := 0.55                  # seconds one hot pulse takes (running the reserve down)
 const GLOW_PERIOD := 1.1                  # seconds one slow throb of the Adrenaline glow takes
-const MIN_CELL_PX := 3.0                  # a cell narrower than this keeps no divider (a very deep bar)
-const MAX_CELLS := 64
+const EDGE_PX := 2.0                      # screen px the dark line stands out round it
 const EPS_PTS := 0.001
 
-const TRACK := Color(0.09, 0.085, 0.10, 0.92)
-const EDGE := Color(0.29, 0.275, 0.32, 1.0)
+const CELLS := Vector2i(28, 27)           # the avatar's own cell (scripts/hud_avatar.gd, tools/art/avatars.py): the arc is drawn on the same grid, behind it
+const CENTRE := Vector2(14.0, 13.0)       # the middle of the head, in big pixels
+const RADIUS := 9.6
+const THICK := 3.9
+const FROM := -205.0                      # degrees: the near shoulder ...
+const TO := 25.0                          # ... over the top, to the far one
+
+const INK := Color(0.07, 0.055, 0.08, 1.0)          # the thin dark line round it all
+const EMPTY := Color(0.10, 0.09, 0.12, 0.80)        # where the colour has dried up
 const EDGE_DOWN := Color(0.62, 0.17, 0.15, 1.0)     # down on the floor: a red edge
-const DIV := Color(0.045, 0.043, 0.055, 1.0)        # the notch and the cell dividers
-const CALM := Color(0.86, 0.80, 0.55, 1.0)          # the cells: a warm pale gold - not another green
-const BANKED := Color(0.71, 0.52, 0.27, 1.0)        # the reserve, untouched: a deeper brass than the gold above it, so it reads as a different block
-const WARM := Color(0.93, 0.58, 0.22, 1.0)
-const HOT := Color(0.90, 0.26, 0.22, 1.0)
-const TAIL := Color(1.0, 0.95, 0.80, 0.55)
+## The colour above the reserve, from its line to the full bar.
+const RAMP := [Color(0.88, 0.36, 0.15), Color(0.94, 0.60, 0.17), Color(0.97, 0.80, 0.26), Color(0.74, 0.80, 0.25), Color(0.45, 0.72, 0.27), Color(0.25, 0.58, 0.29)]
+const BANKED := Color(0.82, 0.20, 0.16, 1.0)        # the reserve, untouched
+const HOT := Color(0.66, 0.07, 0.11, 1.0)           # ... and nearly gone
+const TAIL := Color(1.0, 0.95, 0.80, 0.62)
 const GLOW := Color(1.0, 0.88, 0.52, 1.0)           # the Adrenaline glow
 
 var target: float = 1.0                   # the true stamina fraction 0..1
 var shown: float = 1.0                    # the eased fill
 var tail: float = 1.0                     # the lagging "just spent" edge (>= shown)
 
-# what the game last told the bar (set_values / set_context): the true points, the bar's size, the reserve line, one shove, the stance, the surge clock, whether they are down
+# what the game last told the bar (set_values / set_context): the true points, the bar's size, the reserve line, the stance, the surge clock, whether they are down
 var cur_pts: float = StaminaRules.BAR
 var max_pts: float = StaminaRules.BAR
 var line_pts: float = StaminaRules.RESERVE_LINE
-var push_pts: float = StaminaRules.PUSH_COST
 var scavenging: bool = false
 var surge_left: float = 0.0
 var down: bool = false
@@ -71,29 +75,15 @@ func _ready() -> void:
 
 # ---- LOGIC: pure functions (tested) ---------------------------------------------------------------------------------------------------------------------------------------------
 
-## Where each push-sized CELL ends, as a fraction of the bar, counting up from the reserve line (the last entry is always 1.0: a part-cell that tops the bar off, from perks, ends
-## there). 100 points, a reserve of 20 and a shove of 16 give 36 / 52 / 68 / 84 / 100 - five cells; a cheaper shove (Joe's 12) cuts more, narrower ones.
-static func segment_edges(maximum: float, line: float, push: float) -> PackedFloat32Array:
-	var edges := PackedFloat32Array()
-	var m: float = maxf(maximum, 0.001)
-	var l: float = clampf(line, 0.0, m)
-	if push <= 0.0 or l >= m:
-		edges.append(1.0)
-		return edges
-	var at: float = l + push
-	while at < m - 0.0001 and edges.size() < MAX_CELLS:
-		edges.append(at / m)
-		at += push
-	edges.append(1.0)
-	return edges
-
-
-## The colour of the lit part of the reserve: brass while it is whole, warming to amber and then red as `r` (the share of the reserve left, 0..1) runs out.
+## The colour of the lit part of the reserve: a clear red while it is whole, deepening as `r` (the share of the reserve left, 0..1) runs out.
 static func reserve_colour(r: float) -> Color:
-	r = clampf(r, 0.0, 1.0)
-	if r >= 0.5:
-		return WARM.lerp(BANKED, (r - 0.5) / 0.5)
-	return HOT.lerp(WARM, r / 0.5)
+	return HOT.lerp(BANKED, clampf(r, 0.0, 1.0))
+
+
+## The colour at `u` (0..1 along the arc) above a reserve that ends at `lf`.
+static func ramp_colour(u: float, lf: float) -> Color:
+	var k: float = clampf((u - lf) / maxf(1.0 - lf, 0.001), 0.0, 0.9999) * RAMP.size()
+	return RAMP[int(k)]
 
 
 ## One slow breath, 0..1..0, over BREATH_PERIOD seconds (it starts at rest).
@@ -152,11 +142,10 @@ func set_values(current: float, maximum: float) -> void:
 	queue_redraw()
 
 
-## What the stamina's numbers MEAN right now - fed every frame by the HUD, because a free (Adrenaline) run changes no stamina and so fires no `set_values`: the reserve line, one
-## shove's cost, the stance, the surge clock, and whether the character is down. A collapse (down arriving) fires the one flash.
-func set_context(line: float, push: float, scavenge: bool, surge: float, is_down: bool) -> void:
+## What the stamina's numbers MEAN right now - fed every frame by the HUD, because a free (Adrenaline) run changes no stamina and so fires no `set_values`: the reserve
+## line, the stance, the surge clock, and whether the character is down. A collapse (down arriving) fires the one flash.
+func set_context(line: float, scavenge: bool, surge: float, is_down: bool) -> void:
 	line_pts = line
-	push_pts = push
 	scavenging = scavenge
 	surge_left = surge
 	if is_down and not down:
@@ -214,12 +203,43 @@ func _calm() -> bool:
 	return SettingsManager.reduce_flashing
 
 
-## The bar as a list of [Rect2, Color], back to front, for a bar `w` x `h` (the rectangles may reach a pixel or two OUTSIDE it: the glow). Pure of the scene tree, so a test can
-## read it - and a re-skin replaces this and nothing else.
-func paint(w: float, h: float) -> Array:
+## The big pixels of the arc, once: {at (cell), u (0..1 along it), rag (how far this bristle of the brush runs past the others), row (0 inside, 1 middle, 2 outside)}.
+static var _arc: Array = []
+static func arc_cells() -> Array:
+	if not _arc.is_empty():
+		return _arc
 	var out: Array = []
-	var iw: float = maxf(w - 2.0, 1.0)
-	var ih: float = maxf(h - 2.0, 1.0)
+	var have := {}
+	for y in CELLS.y:
+		for x in CELLS.x:
+			var d := Vector2(x + 0.5, y + 0.5) - CENTRE
+			var th: float = rad_to_deg(d.angle())
+			if th > 90.0:
+				th -= 360.0
+			var u: float = (th - FROM) / (TO - FROM)
+			if u < 0.0 or u > 1.0:
+				continue
+			var t: float = THICK * (0.7 + 0.3 * sin(PI * minf(1.0, u * 1.1 + 0.1)))      # thin where the brush lands and lifts, fat over the top
+			var k: float = (d.length() - (RADIUS - t * 0.5)) / t
+			if k < 0.0 or k >= 1.0:
+				continue
+			var row: int = int(k * 3.0)
+			have[Vector2i(x, y)] = {"at": Vector2i(x, y), "u": u, "rag": float(row * 5 % 3 - 1) * 0.022, "row": row}
+	for c in have:                                             # no lone pixel off the edge
+		var n := 0
+		for o in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			n += int(have.has(c + o))
+		if n >= 2:
+			out.append(have[c])
+	_arc = out
+	return _arc
+
+
+## The arc as a list of [Rect2, Color], back to front, for a control `w` x `h` whose grid is CELLS. Pure of the scene tree, so a test can read it - and a re-skin replaces this and nothing else.
+func paint(w: float, _h: float) -> Array:
+	var out: Array = []
+	var px: float = w / float(CELLS.x)
+	var one := Vector2(px, px)
 	var calm: bool = _calm()
 	var is_down: bool = bool(fx.get("down", false))
 	var glow: bool = bool(fx.get("glow", false))
@@ -227,81 +247,46 @@ func paint(w: float, h: float) -> Array:
 	var lf: float = clampf(line_pts / max_pts, 0.0, 0.9)           # the reserve, as a share of the bar
 	var hot_wave: float = 0.5 + 0.5 * sin(TAU * _t / HOT_PERIOD)
 	var glow_wave: float = 0.5 + 0.5 * sin(TAU * _t / GLOW_PERIOD)
-	# the Adrenaline glow: two thin rings just outside the bar, steady and throbbing slowly - or flickering in its last seconds
+	var cells: Array = arc_cells()
+	# the Adrenaline glow: a gold rim, steady and throbbing slowly - or flickering in its last seconds
 	if glow:
 		var a: float = flicker(_t, calm) if bool(fx.get("flicker", false)) else 0.7 + 0.3 * glow_wave
-		_ring(out, w, h, 0.0, 1.0, Color(GLOW.r, GLOW.g, GLOW.b, 0.60 * a))
-		_ring(out, w, h, 1.0, 1.0, Color(GLOW.r, GLOW.g, GLOW.b, 0.26 * a))
-	# the empty track, and what was just spent trailing the fill
-	out.append([Rect2(0.0, 0.0, w, h), TRACK])
-	var sx: float = 1.0 + iw * shown
-	var tx: float = 1.0 + iw * tail
-	if tx > sx + 0.5:
-		out.append([Rect2(sx, 1.0, tx - sx, ih), TAIL])
-	# the lit fill: the reserve's share (brass, warming as it empties), then the cells' (gold)
-	var rc: Color = reserve_colour(1.0 if lf <= 0.0 else shown / lf)
-	var cc: Color = CALM
-	if is_down:
-		rc = rc.darkened(0.45)
-		cc = cc.darkened(0.45)
-	elif glow:
-		rc = GLOW.lerp(Color.WHITE, 0.35 * glow_wave)
-	elif hot:
-		rc = rc.lerp(Color(1.0, 0.88, 0.82), 0.55 * hot_wave)
-	if bool(fx.get("breathing", false)):
-		rc = rc.lerp(Color.WHITE, 0.30 * breath(_t))
-	var reserve_end: float = minf(shown, lf)
-	if reserve_end > 0.0:
-		out.append([Rect2(1.0, 1.0, iw * reserve_end, ih), rc])
-	if shown > lf:
-		out.append([Rect2(1.0 + iw * lf, 1.0, iw * (shown - lf), ih), cc])
-	if shown > 0.0:
-		# a lighter top row and a darker bottom row give the lit part its volume without more colours; the leading edge catches the light
-		out.append([Rect2(1.0, 1.0, iw * shown, 1.0), Color(1, 1, 1, 0.22)])
-		out.append([Rect2(1.0, h - 2.0, iw * shown, 1.0), Color(0, 0, 0, 0.18)])
-		if is_recharging() and not bool(fx.get("breathing", false)):
-			# the refill sweep: a soft highlight travelling along the lit part (an Ice Pack, a rest)
-			var cx: float = 1.0 + iw * shown * _sweep
-			var x0: float = maxf(cx - 9.0, 1.0)
-			var x1: float = minf(cx + 9.0, 1.0 + iw * shown)
-			if x1 > x0:
-				out.append([Rect2(x0, 1.0, x1 - x0, ih), Color(1, 1, 1, 0.22)])
-		out.append([Rect2(sx - 1.0, 1.0, 1.0, ih), Color(1, 1, 1, 0.5)])
-	# the notch at the reserve line, and a divider at the end of every cell
-	if lf > 0.0:
-		out.append([Rect2(floorf(1.0 + iw * lf) - 1.0, 1.0, 2.0, ih), DIV])
-	if iw * push_pts / max_pts >= MIN_CELL_PX:
-		var edges: PackedFloat32Array = segment_edges(max_pts, line_pts, push_pts)
-		for i in range(edges.size() - 1):
-			out.append([Rect2(floorf(1.0 + iw * edges[i]), 1.0, 1.0, ih), DIV])
-	# the frame: grey, red while it is run down, gold while the surge lasts, dark red while down
-	var edge: Color = EDGE
-	if is_down:
-		edge = EDGE_DOWN
-	elif glow:
-		edge = GLOW.darkened(0.25)
-	elif hot:
-		edge = EDGE.lerp(HOT, 0.4 + 0.5 * hot_wave)
-	out.append([Rect2(0.0, 0.0, w, 1.0), edge])
-	out.append([Rect2(0.0, h - 1.0, w, 1.0), edge])
-	out.append([Rect2(0.0, 1.0, 1.0, h - 2.0), edge])
-	out.append([Rect2(w - 1.0, 1.0, 1.0, h - 2.0), edge])
+		for c in cells:
+			out.append([Rect2(Vector2(c["at"]) * px, one).grow(px), Color(GLOW.r, GLOW.g, GLOW.b, 0.10 * a)])
+	var edge: Color = EDGE_DOWN if is_down else (GLOW.darkened(0.25) if glow else (INK.lerp(BANKED, 0.6 * hot_wave) if hot else INK))
+	for c in cells:
+		out.append([Rect2(Vector2(c["at"]) * px, one).grow(EDGE_PX), edge])
+	for c in cells:
+		var u: float = c["u"]
+		var end: float = u + float(c["rag"]) * smoothstep(0.0, 0.06, shown) * (1.0 - smoothstep(0.94, 1.0, shown))      # (a full arc is full, an empty one empty: the bristles only split between)
+		var col: Color = EMPTY
+		if end <= shown and shown > 0.0:
+			var shade: float = [0.80, 1.0, 1.16][int(c["row"])]
+			if u <= lf:
+				col = reserve_colour(1.0 if lf <= 0.0 else shown / lf)
+				if glow:
+					col = GLOW.lerp(Color.WHITE, 0.35 * glow_wave)
+				elif hot:
+					col = col.lerp(Color(1.0, 0.88, 0.82), 0.55 * hot_wave)
+				if bool(fx.get("breathing", false)):
+					col = col.lerp(Color.WHITE, 0.30 * breath(_t))
+			else:
+				col = ramp_colour(u, lf)
+			if is_recharging() and not bool(fx.get("breathing", false)) and absf(u - shown * _sweep) < 0.05:
+				col = col.lerp(Color.WHITE, 0.35)              # the refill: a highlight running along it (an Ice Pack, a rest)
+			col = Color(minf(col.r * shade, 1.0), minf(col.g * shade, 1.0), minf(col.b * shade, 1.0))
+			if is_down:
+				col = col.darkened(0.45)
+		elif end <= tail:
+			col = TAIL                                           # what was just spent, a beat behind
+		out.append([Rect2(Vector2(c["at"]) * px, one), EMPTY if col == TAIL else col])
+		if col == TAIL:
+			out.append([Rect2(Vector2(c["at"]) * px, one), col])
 	# the collapse flash, over everything
 	if _flash > 0.0:
-		out.append([Rect2(0.0, 0.0, w, h), flash_wash(_flash, calm)])
+		for c in cells:
+			out.append([Rect2(Vector2(c["at"]) * px, one), flash_wash(_flash, calm)])
 	return out
-
-
-## A rectangular ring `thick` wide, `gap` pixels outside the bar, as four rectangles.
-static func _ring(out: Array, w: float, h: float, gap: float, thick: float, col: Color) -> void:
-	var x0: float = -gap - thick
-	var y0: float = -gap - thick
-	var ww: float = w + 2.0 * (gap + thick)
-	var hh: float = h + 2.0 * (gap + thick)
-	out.append([Rect2(x0, y0, ww, thick), col])
-	out.append([Rect2(x0, y0 + hh - thick, ww, thick), col])
-	out.append([Rect2(x0, y0 + thick, thick, hh - 2.0 * thick), col])
-	out.append([Rect2(x0 + ww - thick, y0 + thick, thick, hh - 2.0 * thick), col])
 
 
 func _draw() -> void:

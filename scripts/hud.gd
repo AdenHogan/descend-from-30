@@ -1,12 +1,8 @@
 extends CanvasLayer
 
-# Health portraits are per-CHARACTER now (the run's character — WorldState.current_character()).
-# Each set is 6 stage files in assets/Health_Bar/<char_id> - N - Stage.png; loaded on demand and
-# re-loaded when the run's character changes (see _ensure_portraits).
-const PORTRAIT_STAGES := [
-	"1 - Healthy", "2 - Hurt", "3 - Injured", "4 - Wounded", "5 - Severely Wounded", "6 - Dying",
-]
-var _portraits: Array = []
+# THE AVATAR (round 75): the character's own in-game head and shoulders, alive (hud_avatar.gd picks the face), with the stamina arc close round it (hud_stamina.gd). One sheet a character.
+const Avatar := preload("res://scripts/hud_avatar.gd")
+var avatar: Node = null
 var _loaded_char: String = ""
 
 # The health portrait is a CLICKABLE BUTTON: hovering gives it a mild shiny white outline
@@ -29,12 +25,9 @@ var _portrait_bounce: Tween = null
 ]
 @onready var slot_locked = $Control/HBoxContainer/SlotLocked
 
-var mode_label: Button = null   # clickable scavenge/combat toggle — on the name row, after the name
-var mode_tip: PanelContainer = null      # the hover explanation of the two modes
-var _mode_tip_blocks: Array = []         # [{head, body}] for scavenge, combat
-var _mode_tip_hint: Label = null
-var _mode_hover: bool = false
-var _mode_hover_t: float = 0.0
+var stance_word: Label = null            # SCAVENGE / COMBAT by the avatar for a moment after a switch (nothing stays: the weapon's brightness and the face say it)
+var _stance_t: float = 0.0
+const STANCE_WORD_TIME := 1.8
 var slot_icons: Array = []
 var slot_durability_bars: Array = []
 var selected_slot: int = -1
@@ -78,34 +71,31 @@ var wallet_label: Label = null
 var scrap_label: Label = null
 var slot_level_labels: Array = []
 var listen_overlay: CanvasLayer = null
-const STAMINA_BAR_W = 170.0            # the stamina bar lies under the portrait's name (bottom-left)
-const STAMINA_BAR_H = 5.0                            # thin: it is the NAME ROW'S UNDERLINE as well as the stamina gauge
-
 const SCREEN_W = 1152.0
 const SCREEN_H = 648.0
 const SLOT_SIZE = 64.0
 
 # NO BOTTOM BAR (owner round 26c: "remove the bottom bar entirely"): the world fills the whole screen
-# (StairPan.HUD_BAR_H = 0) and the HUD floats over it. Identity sits bottom-left — the character's bust
-# LARGE and uncropped (owner: the small circle "doesn't look as interesting"), with the name, condition,
-# stamina bar, and the mode toggle + in-hand line beside it. The backpack button is bottom-right with the
-# notes + scrap beside it; place + time top-right. There is NO hotbar (owner: "redundant if we have the
+# (StairPan.HUD_BAR_H = 0) and the HUD floats over it, and since round 75 NO FRAMES either ("we can still have clean and clear
+# without needing giant rectangular boxes"): the avatar in its arc bottom-left, what is in their hand beside it, the backpack
+# bottom-right, notes + scrap top-right. There is NO hotbar (owner: "redundant if we have the
 # wheel"): the six slots still exist as an OPT-IN (`set_hotbar_visible`), hidden by default — the pack
 # ring is the inventory, number keys 1-5 still equip. Because there is no band to test a click against any more,
 # "is the pointer on the HUD" is a hit-test of the real widgets (`pointer_over_widget`), never a y-range.
 const CLUSTER_MARGIN = 16.0
-const PORTRAIT_W = 132.0                             # the bust, UNCROPPED and large (owner: not a small circle)
-const PORTRAIT_H = 165.0                             # (281x351 art → 0.47 scale)
+const AVATAR_PX = 6.0                                # one of the avatar's own pixels on screen
+const PORTRAIT_W = 28.0 * AVATAR_PX                  # (hud_avatar.gd CELL)
+const PORTRAIT_H = 27.0 * AVATAR_PX
 const HOTBAR_Y = 12.0
 const HOTBAR_W = SLOT_SIZE * 6 + 8 * 5
-const IDENT_Y = SCREEN_H - PORTRAIT_H - 4.0          # the bottom-left block's top edge
-const IDENT_TEXT_X = PORTRAIT_W + 16.0               # the name row / stamina underline / in-hand column
-const IDENT_ROW_Y = SCREEN_H - 68.0                  # the NAME + MODE row; the stamina underline sits right under it
+const IDENT_X = 4.0
+const IDENT_Y = SCREEN_H - PORTRAIT_H                # they stand on the bottom edge of the screen
 # TOUCH LAYOUT (owner round 36f: "the left direction pad is over the player avatar UI… get our avatar on the top left… the avatar then may
-# need a frame"): with a touchscreen in use the identity block rides the TOP-left instead — a smaller bust in a framed card, the name +
-# stamina beside it, the in-hand box at its right. The stance pill is the touch overlay's own colour-coded button, so this one hides.
-const TOP_PORTRAIT_W = 72.0
-const TOP_PORTRAIT_H = 90.0
+# need a frame"): with a touchscreen in use the avatar rides the TOP-left instead, half the size, what is in hand at its right. (The frame went in round 75
+# with all the others.) The stance has the touch overlay's own colour-coded button.
+const TOP_AVATAR_PX = 4.0
+const TOP_PORTRAIT_W = 28.0 * TOP_AVATAR_PX
+const TOP_PORTRAIT_H = 27.0 * TOP_AVATAR_PX
 const TOP_PAD = 8.0
 const CURRENCY_X = SCREEN_W - CLUSTER_MARGIN - 124.0   # top-right: notes + scrap (icon, then the number)
 const CURRENCY_Y = 12.0
@@ -114,9 +104,7 @@ const PACK_BTN_W = 64.0
 const PACK_BTN_H = 96.0
 const INK := Color(0.075, 0.07, 0.085, 1.0)
 const AMBER := Color(0.89, 0.647, 0.247, 1.0)
-const HEALTH_HINTS := ["Steady", "Walking it off", "Hurting", "Bleeding", "Barely standing", "Dying"]
 
-var name_label: Label = null
 var wallet_icon: TextureRect = null
 var scrap_icon: TextureRect = null
 var equip_box: Control = null            # the in-hand item box right of the name row (hud_equip_box.gd)
@@ -125,9 +113,7 @@ var tutorial_card: Control = null        # the first run's instruction card (tut
 var pack_wheel: Control = null           # the backpack ring (pack_wheel.gd) — real time, whole bag
 var body_ring: Control = null            # a searched body's ring, beside the pack's (body_ring.gd, owner round 48i)
 var pack_button: Control = null          # the clickable backpack in the strip (hud_pack_button.gd)
-var _health_stage: int = 0
 var ident_top: bool = false              # touch: the identity block is top-left (apply_identity_layout)
-var ident_frame: Panel = null            # the card behind it (touch layout only)
 
 func _ready() -> void:
 	# The HUD is the LAST node to process each frame (owner round 52: "when walking and prompts are available like hide or search... the text boxes judder and flash almost very quickly").
@@ -137,10 +123,8 @@ func _ready() -> void:
 	process_priority = PROCESS_PRIORITY
 	_layout()
 	_create_cluster()
-	_create_mode_label()
 	_create_slot_icons()
 	_create_item_tip()
-	_create_mode_tip()
 	_create_feedback_label()
 	_create_dialogue_panel()
 	_create_quest_banner()
@@ -220,36 +204,25 @@ func _hud_label(text: String, size: int, col: Color, pos: Vector2, dim: Vector2,
 
 
 func _create_cluster() -> void:
-	# --- bottom-left: the character's bust, LARGE and uncropped, is THE clickable button (hover rim /
-	# bounce / profile panel). The portrait art already changes with health, so it IS the health display
-	# (no ring round it any more — owner: the circular patch was restrictive). ---
+	# --- bottom-left: the character themselves, close up, is THE clickable button (hover rim / bounce / profile panel). Their face IS the health display and shows what they
+	# are going through (hud_avatar.gd). ---
 	portrait.get_parent().remove_child(portrait)
 	$Control.add_child(portrait)
 	portrait.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	portrait.position = Vector2(CLUSTER_MARGIN - 8.0, IDENT_Y)
-	portrait.size = Vector2(PORTRAIT_W, PORTRAIT_H)
+	portrait.grow_vertical = Control.GROW_DIRECTION_END      # (the scene had it growing upward from the foot: a smaller size then hung off the bottom of the screen)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var tx: float = IDENT_TEXT_X
-	name_label = _hud_label("", 16, Color(0.93, 0.89, 0.82), Vector2(tx, IDENT_ROW_Y), Vector2(240, 22))
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	avatar = Avatar.new()
+	avatar.portrait = portrait
+	add_child(avatar)
 
-	# --- right of the name row: the item in hand, as a BOX (icon + a durability outline; owner round 27) ---
+	# --- beside it: what is in hand (hud_equip_box.gd) ---
 	equip_box = preload("res://scripts/hud_equip_box.gd").new()
 	$Control.add_child(equip_box)
 	equip_box.tapped.connect(use_equipped)
-	ident_frame = Panel.new()
-	ident_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ident_frame.visible = false
-	var fst := StyleBoxFlat.new()
-	fst.bg_color = Color(0.045, 0.045, 0.06, 0.58)
-	fst.border_color = Color(AMBER.r, AMBER.g, AMBER.b, 0.6)
-	fst.set_border_width_all(2)
-	fst.set_corner_radius_all(10)
-	ident_frame.add_theme_stylebox_override("panel", fst)
-	$Control.add_child(ident_frame)
-	$Control.move_child(ident_frame, 0)
-
+	stance_word = _hud_label("", 16, Color.WHITE, Vector2.ZERO, Vector2(140, 22))
+	stance_word.visible = false
 
 
 func _create_pack() -> void:
@@ -270,60 +243,6 @@ func _create_pack() -> void:
 	add_child(touch_overlay)
 	pack_button.key_text = action_key_name("open_pack", "B")
 
-
-func _create_mode_label() -> void:
-	# The MODE sits on the name row, right after the name ("THE NEIGHBOUR  SCAVENGE"): click it (or press the
-	# mode key) to switch, hover it for a short explanation of the two modes. A flat, padding-free Button so
-	# it reads as text.
-	mode_label = Button.new()
-	mode_label.flat = true
-	mode_label.focus_mode = Control.FOCUS_NONE
-	mode_label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	mode_label.add_theme_font_size_override("font_size", 16)
-	mode_label.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mode_label.flat = false
-	_style_mode_button(MODE_COL_SCAV)
-	mode_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	mode_label.add_theme_constant_override("outline_size", 4)
-	mode_label.position = Vector2(IDENT_TEXT_X + 140.0, IDENT_ROW_Y)        # same baseline as the name (measured: -1 sat one pixel high)
-	mode_label.pressed.connect(_on_mode_button)
-	mode_label.mouse_entered.connect(func() -> void:
-		_mode_hover = true
-		_mode_hover_t = 0.0)
-	mode_label.mouse_exited.connect(func() -> void:
-		_mode_hover = false
-		if mode_tip != null:
-			mode_tip.visible = false)
-	$Control.add_child(mode_label)
-
-
-## The mode is THE stance switch on every device, so it is drawn as a button — a bordered pill in the mode's colour — not as
-## text a player has to guess is clickable (owner round 36d: on a phone "Fight combat is already a button, which players might
-## not recognise is a button because it is text"). The touch overlay has no second mode button any more; this is the one.
-func _style_mode_button(col: Color) -> void:
-	if mode_label == null:
-		return
-	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var box := StyleBoxFlat.new()
-		var lift: float = 0.22 if st == "hover" else (0.38 if st == "pressed" else 0.0)
-		box.bg_color = Color(col.r * 0.30 + lift * 0.4, col.g * 0.30 + lift * 0.4, col.b * 0.30 + lift * 0.4, 0.62)
-		box.border_color = Color(col.r, col.g, col.b, 0.95 if st != "normal" else 0.75)
-		box.set_border_width_all(2)
-		box.set_corner_radius_all(6)
-		box.content_margin_left = 8.0
-		box.content_margin_right = 8.0
-		box.content_margin_top = 1.0
-		box.content_margin_bottom = 1.0
-		mode_label.add_theme_stylebox_override(st, box)
-	mode_label.add_theme_color_override("font_color", col)
-	mode_label.add_theme_color_override("font_hover_color", col.lightened(0.3))
-	mode_label.add_theme_color_override("font_pressed_color", Color.WHITE)
-
-
-func _on_mode_button() -> void:
-	var player = get_tree().get_first_node_in_group("player")
-	if player != null and player.has_method("request_mode_toggle"):
-		player.request_mode_toggle()
 
 func _create_slot_icons() -> void:
 	for i in range(slots.size()):
@@ -850,13 +769,12 @@ func _create_context_menu() -> void:
 	$Control.add_child(context_menu)
 
 func _create_stamina_bar() -> void:
-	# ONE bar (hud_stamina.gd) under the portrait's name - it drains and refills smoothly, reads in shoves (a reserve block, then push-sized cells) and shows what the breath is doing
-	# (docs/STAMINA.md "The bar"). The stamina itself arrives through update_stamina(); what the numbers MEAN (the reserve line, a shove, the stance, the Adrenaline clock, a collapse)
-	# is fed every frame by _feed_stamina_bar().
+	# The stamina ARC (hud_stamina.gd) lies behind the avatar, on the same grid of big pixels: it fills, dries up and shows what the breath is doing (docs/STAMINA.md "The arc").
+	# The stamina itself arrives through update_stamina(); what the numbers MEAN (the reserve line, a shove, the stance, the Adrenaline clock, a collapse) is fed every frame by
+	# _feed_stamina_bar(). apply_identity_layout() puts it in place.
 	stamina_bar = preload("res://scripts/hud_stamina.gd").new()
-	stamina_bar.position = Vector2(IDENT_TEXT_X, IDENT_ROW_Y + 26.0)
-	stamina_bar.size = Vector2(STAMINA_BAR_W, STAMINA_BAR_H)
 	$Control.add_child(stamina_bar)
+	$Control.move_child(stamina_bar, portrait.get_index())
 
 
 func _currency_icon(item_id: String, x: float) -> TextureRect:
@@ -958,7 +876,7 @@ func _feed_stamina_bar() -> void:
 	var pl = get_tree().get_first_node_in_group("player")
 	var down_v = pl.get("is_exhausted") if pl != null and is_instance_valid(pl) else null     # a stand-in in the group (a test's, a cut-scene double) has no breath of its own: read it as "not down"
 	var is_down: bool = typeof(down_v) == TYPE_BOOL and down_v
-	stamina_bar.set_context(WorldState.get_reserve_line(), WorldState.push_cost(), WorldState.is_scavenge_mode, WorldState.surge_left, is_down)
+	stamina_bar.set_context(WorldState.get_reserve_line(), WorldState.is_scavenge_mode, WorldState.surge_left, is_down)
 
 # --- smoke fog (reduced visibility while standing in a blaze's smoke) --------
 var smoke_fog_rect: TextureRect = null
@@ -1063,10 +981,10 @@ func _update_smoke_fog(delta: float) -> void:
 func _process(delta: float) -> void:
 	_fade_identity_over_player(delta)
 	_feed_stamina_bar()
-	if _mode_hover and mode_tip != null and not mode_tip.visible:
-		_mode_hover_t += delta
-		if _mode_hover_t >= MODE_TIP_DELAY:
-			show_mode_tip()
+	if _stance_t > 0.0:
+		_stance_t -= delta
+		stance_word.modulate.a = clampf(_stance_t / 0.4, 0.0, 1.0)
+		stance_word.visible = _stance_t > 0.0
 	if pack_button != null:
 		var pl = get_tree().get_first_node_in_group("player")
 		pack_button.is_pack_open = pl != null and is_instance_valid(pl) and str(pl.get("pack_phase")) in ["kneel", "open"]
@@ -1289,60 +1207,8 @@ var _tip_t: float = 0.0
 var tip_mouse_override = null          # tests only: a Vector2 stands in for the pointer (headless has none)
 
 
-# --- the MODE row (name + mode) and its tooltip ---------------------------------------------------
-
-const MODE_TIP_DELAY := 0.15
-const MODE_TIP_W := 224.0             # (was 290 for the paragraphs; round 54b: a few words fit a narrow box)
-const MODE_COL_SCAV := Color(0.55, 0.9, 0.5)
-const MODE_COL_COMBAT := Color(0.95, 0.4, 0.34)
-const MODE_PAD := 20.0                  # the pill's side padding + border, so the label has room to sit inside its box
-
-
-## Lay out the identity row: the mode sits right after the name, and the stamina bar underlines BOTH
-## (it is the row's underline as well as the gauge). Re-run whenever the name or the mode text changes.
-func _layout_identity_row() -> void:
-	if name_label == null or mode_label == null or stamina_bar == null:
-		return
-	var f: Font = name_label.get_theme_default_font()
-	var nw: float = f.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	var tx: float = ident_text_x()
-	var ry: float = ident_row_y()
-	name_label.position = Vector2(tx, ry)
-	name_label.size.x = nw + 4.0
-	mode_label.reset_size()
-	var mw: float = f.get_string_size(mode_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	mode_label.visible = not ident_top
-	mode_label.position = Vector2(tx + nw + 12.0, ry)
-	mode_label.size = Vector2(mw + MODE_PAD, 24.0)
-	var w: float = maxf(nw + 12.0 + mw + MODE_PAD, 150.0)
-	if ident_top:
-		w = maxf(nw + 8.0, 120.0)
-	stamina_bar.position = Vector2(tx, ry + 26.0)
-	stamina_bar.size = Vector2(w, STAMINA_BAR_H)
-	if equip_box != null:
-		if ident_top:
-			# right of the name block, centred on the portrait
-			equip_box.position = Vector2(tx + w + 14.0, TOP_PAD + 4.0 + (TOP_PORTRAIT_H - equip_box.size.y) * 0.5)
-		else:
-			# the in-hand box sits to the RIGHT of the whole name / mode / stamina block, level with it
-			equip_box.position = Vector2(tx + w + 18.0, SCREEN_H - equip_box.size.y - 12.0)
-	if ident_frame != null:
-		ident_frame.visible = ident_top
-		if ident_top:
-			var right: float = tx + w + 14.0
-			if equip_box != null:
-				right = equip_box.position.x + equip_box.size.x + 10.0
-			ident_frame.position = Vector2(TOP_PAD - 4.0, TOP_PAD - 4.0)
-			ident_frame.size = Vector2(right - (TOP_PAD - 4.0), TOP_PORTRAIT_H + 16.0)
-
-
-## Where the identity block's text column and name row sit: bottom-left normally, top-left under a touchscreen.
-func ident_text_x() -> float:
-	return (TOP_PAD + 4.0 + TOP_PORTRAIT_W + 10.0) if ident_top else IDENT_TEXT_X
-
-
-func ident_row_y() -> float:
-	return (TOP_PAD + 8.0) if ident_top else IDENT_ROW_Y
+const STANCE_COL_SCAV := Color(0.55, 0.9, 0.5)
+const STANCE_COL_COMBAT := Color(0.95, 0.4, 0.34)
 
 
 ## Put the identity block where the device wants it (re-run when the device / the touch setting changes).
@@ -1353,85 +1219,20 @@ func apply_identity_layout() -> void:
 	if portrait == null:
 		return
 	if ident_top:
-		portrait.position = Vector2(TOP_PAD + 4.0, TOP_PAD + 4.0)
 		portrait.size = Vector2(TOP_PORTRAIT_W, TOP_PORTRAIT_H)
+		portrait.position = Vector2(TOP_PAD, TOP_PAD)
 	else:
-		portrait.position = Vector2(CLUSTER_MARGIN - 8.0, IDENT_Y)
 		portrait.size = Vector2(PORTRAIT_W, PORTRAIT_H)
+		portrait.position = Vector2(IDENT_X, IDENT_Y)
 	portrait.pivot_offset = portrait.size * 0.5
-	_layout_identity_row()
-
-
-func _create_mode_tip() -> void:
-	mode_tip = PanelContainer.new()
-	mode_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mode_tip.visible = false
-	mode_tip.z_index = 50
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.07, 0.07, 0.09, 0.95)
-	st.border_color = Color(0.62, 0.58, 0.46, 0.95)
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(3)
-	st.set_content_margin_all(9)
-	mode_tip.add_theme_stylebox_override("panel", st)
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 4)
-	mode_tip.add_child(box)
-	for col in [MODE_COL_SCAV, MODE_COL_COMBAT]:
-		var head := _mode_tip_label(box, 14, col)
-		var body := _mode_tip_label(box, 12, Color(0.78, 0.82, 0.86))
-		_mode_tip_blocks.append({"head": head, "body": body})
-	_mode_tip_hint = _mode_tip_label(box, 11, Color(0.95, 0.82, 0.42))
-	$Control.add_child(mode_tip)
-
-
-func _mode_tip_label(box: Node, size: int, col: Color) -> Label:
-	var l := Label.new()
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", col)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(MODE_TIP_W, 0)
-	box.add_child(l)
-	return l
-
-
-## What the two modes are, for the tooltip. Public + a plain function of the current mode so a test can read it.
-## Owner round 54b: "way too much text… heavily reduced" - one short line a mode and the key, nothing else. Every claim is still a rule in player.gd / interactable.gd
-## (scavenging is slow and quiet and the only mode a node can be searched in; combat is full pace with the swing, the shot, the shove and the sprint).
-func mode_tip_content() -> Dictionary:
-	var key: String = action_key_name("mode_toggle", "F")
-	var scav: bool = WorldState.is_scavenge_mode
-	return {
-		"scavenge": {"head": "SCAVENGE" + ("   ◂ you are here" if scav else ""),
-			"body": "Slow and quiet. Search nodes here."},
-		"combat": {"head": "COMBAT" + ("" if scav else "   ◂ you are here"),
-			"body": "Full pace. Swing, shoot, shove, sprint."},
-		"hint": "Click or press [%s] to switch." % key,
-		"current": "scavenge" if scav else "combat",
-	}
-
-
-## Fill and place the mode tooltip above the mode text (public so a test / the capture tool can drive it).
-func show_mode_tip() -> void:
-	if mode_tip == null or mode_label == null:
-		return
-	var c: Dictionary = mode_tip_content()
-	for i in range(2):
-		var k: String = "scavenge" if i == 0 else "combat"
-		var blk: Dictionary = c[k]
-		_mode_tip_blocks[i]["head"].text = blk["head"]
-		_mode_tip_blocks[i]["body"].text = blk["body"]
-		# the mode you're in reads brighter; the other is dimmed
-		var on: bool = c["current"] == k
-		_mode_tip_blocks[i]["body"].add_theme_color_override("font_color", Color(0.86, 0.9, 0.94) if on else Color(0.6, 0.62, 0.66))
-	_mode_tip_hint.text = c["hint"]
-	mode_tip.reset_size()
-	var sz: Vector2 = mode_tip.get_combined_minimum_size()
-	var r: Rect2 = mode_label.get_global_rect()
-	mode_tip.position = Vector2(clampf(IDENT_TEXT_X - 8.0, 8.0, SCREEN_W - sz.x - 8.0), maxf(8.0, r.position.y - sz.y - 10.0))
-	mode_tip.visible = true
+	var pr := Rect2(portrait.position, portrait.size)
+	if stamina_bar != null:
+		stamina_bar.position = pr.position
+		stamina_bar.size = pr.size
+	if equip_box != null:
+		equip_box.position = Vector2(pr.end.x + 4.0, pr.end.y - equip_box.size.y - (0.0 if ident_top else 8.0))
+	if stance_word != null:
+		stance_word.position = Vector2(pr.end.x + 8.0, equip_box.position.y - 22.0)
 
 
 func _create_item_tip() -> void:
@@ -1584,8 +1385,11 @@ func show_item_tip(i: int) -> void:
 	_tip_stats.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if c["broken"] else Color(0.78, 0.82, 0.86))
 	_tip_desc.text = c["desc"]
 	_tip_desc.visible = c["desc"] != ""
-	_tip_hint.text = c["hint"]
-	_tip_hint.visible = c["hint"] != ""
+	var hint: String = c["hint"]
+	if _tip_on_equip_box() and inst.get_data().get("is_weapon", false):
+		hint = "[%s] %s" % [action_key_name("mode_toggle", "F"), "Take it out" if WorldState.is_scavenge_mode else "Put it away"]
+	_tip_hint.text = hint
+	_tip_hint.visible = hint != ""
 	item_tip.reset_size()
 	var sz: Vector2 = item_tip.get_combined_minimum_size()
 	if _tip_on_equip_box():
@@ -1675,7 +1479,7 @@ func _update_equipped_chip() -> void:
 		ammo = "%d/%d" % [inst.mag_count, inst.get_mag_cap()]
 	if d.get("is_torch", false):
 		frac = WorldState.torch_fraction(inst)          # the vial is the battery: it drains as the torch burns, and is empty when the torch is dead
-	equip_box.set_item(ItemData.get_texture(inst.item_id), frac, broken, ammo)
+	equip_box.set_item(ItemData.get_texture(inst.item_id), frac, broken, ammo, d.get("is_weapon", false) and WorldState.is_scavenge_mode)
 
 
 ## What the player's hand can DO right now, for the touch overlay's big contextual button and the in-hand box's tap
@@ -1714,7 +1518,7 @@ func hand_context() -> Dictionary:
 
 
 ## A tap / click on the in-hand box: use what is in hand. A usable item is used (a first aid kit heals, a can is thrown, a gun
-## reloads); a melee weapon is DRAWN when scavenging; empty hands open the backpack. Same guards as the item key (Q).
+## reloads); a melee weapon is taken out, or put away; empty hands open the backpack. Same guards as the item key (Q).
 func use_equipped() -> void:
 	var pl = get_tree().get_first_node_in_group("player")
 	if pl == null or not is_instance_valid(pl) or pl.is_dead or pl.is_dying or pl.is_cutscene or WorldState.loot_open:
@@ -1727,17 +1531,11 @@ func use_equipped() -> void:
 	var ctx: Dictionary = hand_context()
 	if ctx.get("action", "") == "item_use" or (inst.get_data().get("is_weapon", false) and _is_gun_data(inst.get_data())):
 		pl.use_item(selected_slot)
-	elif ctx.get("action", "") == "attack" and WorldState.is_scavenge_mode:
-		pl.request_mode_toggle()
+	elif ctx.get("action", "") == "attack":
+		pl.request_mode_toggle()                 # a blade or a bat: out of its strap, or back into it
 
 
-## The in-hand box's shape: "square", "rounded" (default) or "circle".
-func set_equip_box_style(style: String) -> void:
-	if equip_box != null:
-		equip_box.set_style(style)
-
-
-## The identity block (portrait, name, condition, stamina) sits over the bottom-left of the WORLD now, and the
+## The identity block (the avatar, its arc, what is in hand) sits over the bottom-left of the WORLD now, and the
 ## left staircase is right there: while the player (or anyone) stands under it, it fades back so nobody is
 ## hidden behind a HUD panel. Cosmetic; never touches input.
 const IDENT_FADE_ALPHA := 0.3
@@ -1745,20 +1543,16 @@ func _fade_identity_over_player(delta: float) -> void:
 	if portrait == null:
 		return
 	var block := Rect2()
-	if ident_top and ident_frame != null:
-		block = Rect2(ident_frame.position, ident_frame.size)
-	else:
-		var block_w: float = IDENT_TEXT_X + 250.0
-		if equip_box != null:
-			block_w = maxf(block_w, equip_box.position.x + equip_box.size.x + 8.0)
-		block = Rect2(Vector2(0.0, IDENT_Y - 8.0), Vector2(block_w, SCREEN_H - IDENT_Y + 8.0))
+	block = Rect2(portrait.position, portrait.size)
+	if equip_box != null:
+		block = block.merge(Rect2(equip_box.position, equip_box.size))
 	var under := false
 	var pl = get_tree().get_first_node_in_group("player")
 	if pl != null and is_instance_valid(pl) and pl is Node2D:
 		var sp: Vector2 = get_viewport().get_canvas_transform() * (pl as Node2D).global_position
 		under = block.grow(20.0).has_point(sp)
 	var a: float = IDENT_FADE_ALPHA if under else 1.0
-	for n in [portrait, name_label, stamina_bar, mode_label, equip_box, ident_frame]:
+	for n in [portrait, stamina_bar, equip_box]:
 		if n != null and is_instance_valid(n):
 			n.modulate.a = lerpf(n.modulate.a, a, clampf(delta * 8.0, 0.0, 1.0))
 
@@ -1818,7 +1612,7 @@ func inventory_drop_rect() -> Rect2:
 func pointer_over_widget(pos: Vector2) -> bool:
 	if hotbar_rect().has_point(pos):
 		return true
-	for w in [pack_button, mode_label, portrait, context_menu, equip_box]:
+	for w in [pack_button, portrait, context_menu, equip_box]:
 		if w != null and is_instance_valid(w) and w.visible and w.get_global_rect().has_point(pos):
 			return true
 	# An open pack ring (+ its right-click menu) is the ring's, not the world's: without this a ring slot lying over a scavenge node
@@ -1922,27 +1716,11 @@ func _make_slot_style(locked: bool) -> StyleBoxFlat:
 func update_floor_label() -> void:
 	floor_label.text = str(WorldState.current_floor)          # hidden (see _layout) — kept for the many callers
 
-func _ensure_portraits() -> void:
-	# Load the current run's character's 6 portrait stages, reloading when the run's
-	# character changes (advance_run / new_game re-roll the cast via master_seed).
-	var cid: String = WorldState.current_character()
-	if cid == _loaded_char and not _portraits.is_empty():
-		return
-	_portraits.clear()
-	for stage in PORTRAIT_STAGES:
-		_portraits.append(load("res://assets/Health_Bar/%s - %s.png" % [cid, stage]))
-	_loaded_char = cid
-
-
 func update_portrait(health_index: int) -> void:
 	if portrait == null:
 		return
-	_ensure_portraits()
-	portrait.texture = _portraits[clampi(health_index, 0, _portraits.size() - 1)]
-	_health_stage = clampi(health_index, 0, HEALTH_HINTS.size() - 1)
-	if name_label != null:
-		name_label.text = WorldState.character_display_name(_loaded_char).to_upper()
-		_layout_identity_row()
+	_loaded_char = WorldState.current_character()
+	avatar.set_health(_loaded_char, health_index)
 
 
 # --- Portrait-as-button (hover glow + bounce, click opens the character profile) ----------
@@ -1952,7 +1730,8 @@ func update_portrait(health_index: int) -> void:
 const _PORTRAIT_OUTLINE_SHADER := """
 shader_type canvas_item;
 uniform float on = 0.0;
-uniform float width = 1.6;
+uniform float width = 0.5;          // half of one of the avatar's own big pixels
+uniform float danger = 0.0;         // dying: the whole picture goes red (hud_avatar.gd)
 uniform vec4 rim : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 void fragment() {
 	vec4 col = texture(TEXTURE, UV);
@@ -1973,6 +1752,8 @@ void fragment() {
 			outc = vec4(rim.rgb, rim.a * shimmer);
 		}
 	}
+	float lum = dot(col.rgb, vec3(0.333));
+	outc.rgb = mix(outc.rgb, clamp((lum * 0.45 + 0.27) * vec3(1.35, 0.12, 0.14), 0.0, 1.0), danger * step(0.35, col.a));
 	COLOR = outc;
 }
 """
@@ -2033,18 +1814,22 @@ func open_character_panel() -> void:
 	if character_panel != null and not Game.between_places():
 		character_panel.open()
 
+## The stance changed (or a scene has just put the HUD right): the weapon in the corner lights or dims, and the word says it once.
+var _stance_shown := -1
 func update_mode_indicator() -> void:
-	if mode_label == null:
+	var now: int = 1 if WorldState.is_scavenge_mode else 0
+	_update_equipped_chip()
+	if stance_word == null or now == _stance_shown:
 		return
-	if WorldState.is_scavenge_mode:
-		mode_label.text = "SCAVENGE"
-		_style_mode_button(MODE_COL_SCAV)
-	else:
-		mode_label.text = "COMBAT"
-		_style_mode_button(MODE_COL_COMBAT)
-	_layout_identity_row()
-	if mode_tip != null and mode_tip.visible:
-		show_mode_tip()
+	var first: bool = _stance_shown < 0
+	_stance_shown = now
+	if first:
+		return
+	stance_word.text = "SCAVENGE" if now == 1 else "COMBAT"
+	stance_word.add_theme_color_override("font_color", STANCE_COL_SCAV if now == 1 else STANCE_COL_COMBAT)
+	_stance_t = STANCE_WORD_TIME
+	stance_word.visible = true
+
 
 func refresh_inventory() -> void:
 	# The two counters ride along: a New Game / load / time skip changes them without a wallet

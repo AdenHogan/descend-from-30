@@ -1,19 +1,17 @@
 extends Node
 
-# THE STAMINA BAR (owner round 54d; docs/STAMINA.md "The bar"): it reads in SHOVES - a distinct reserve block, then push-sized cells counted up from the reserve line - and shows what the breath is
-# doing: a hot pulse while the reserve is run down, a slow breath while it refills (scavenge stance, or down on the floor), one flash at a collapse, a glow round the bar while the Adrenaline
-# surge frees the run, flickering for its last 2 seconds. This suite pins, in the order the bar is built:
-#   • the cells: where each push-sized cell ends, for each character's shove and for a bigger bar, and the degenerate bars (no shove, no room above the reserve);
-#   • the reserve's colour (brass while whole, red as it empties) and the five flags `effects()` decides - every flag's every condition, and who wins when two meet;
+# THE STAMINA ARC (rebuilt round 75; docs/STAMINA.md "The arc"): a swipe of colour round the avatar's head, red (the reserve) over yellow to green, which dries up as it is spent and shows what
+# the breath is doing. This suite pins:
+#   • the arc's own shape: big pixels on the avatar's grid, none loose, none over the face;
+#   • the reserve's colour and the five flags `effects()` decides - every flag's every condition, and who wins when two meet;
 #   • the flicker and the collapse flash (and what reduce-flashing calms them to);
-#   • the bar's state: a drop makes the reserve pulse, then it stops; the one flash per collapse; the glow follows the surge clock and the bar's own level;
-#   • the bar in TIME: the fill eases and arrives exactly, the tail holds a beat then closes, the sweep runs only while it refills, the clock is real time (slow motion does not slow it), and which
-#     states keep asking for a redraw;
-#   • the painted rectangles, SAMPLED like pixels: the reserve block, the notch, the cells, the dividers, the unlit track, the dim down look, the red frame, the glow outside the bar;
-#   • the HUD's per-frame feed against the real characters (their own shove and reserve cut their own cells), the surge clock, a collapse, and the points re-synced when nothing told the bar.
+#   • its state (a drop makes the red pulse, one flash per collapse, the glow follows the surge clock) and its motion in TIME (eases, tail, highlight, real-time clock, when it asks for a redraw);
+#   • the paint, SAMPLED like pixels: how much is lit at how many points, for whose reserve, and every look;
+#   • the HUD's per-frame feed against the real characters, the surge clock, a collapse, and the points re-synced when nothing told it.
 # Run: godot --headless res://tests/stamina_bar_test.tscn
 
 const Bar = preload("res://scripts/hud_stamina.gd")
+const Avatar := preload("res://scripts/hud_avatar.gd")
 
 var failures: int = 0
 var _made: Array = []
@@ -29,7 +27,7 @@ func check(cond: bool, label: String) -> void:
 
 func _ready() -> void:
 	print("=== stamina bar test ===")
-	_test_cells()
+	_test_arc()
 	_test_reserve_colour()
 	_test_effects()
 	_test_flicker_and_flash()
@@ -46,11 +44,11 @@ func _ready() -> void:
 # ---- helpers -----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ## A bar of the real script at the HUD's size, at REST (no easing, no tail, no flash, nothing falling) with these numbers. `falling` / `flash` switch those on.
-func _bar(cur: float, maxv: float = 100.0, line: float = 20.0, push: float = 16.0, scav: bool = false, surge: float = 0.0, is_down: bool = false, falling: bool = false) -> Control:
+func _bar(cur: float, maxv: float = 100.0, line: float = 20.0, scav: bool = false, surge: float = 0.0, is_down: bool = false, falling: bool = false) -> Control:
 	var b: Control = Bar.new()
-	b.size = Vector2(170, 5)
+	b.size = SIZE
 	b.set_values(cur, maxv)
-	b.set_context(line, push, scav, surge, is_down)
+	b.set_context(line, scav, surge, is_down)
 	b.shown = b.target
 	b.tail = b.target
 	b._flash = 0.0
@@ -65,6 +63,34 @@ func _free_all() -> void:
 		if is_instance_valid(b):
 			b.free()
 	_made.clear()
+
+
+const SIZE := Vector2(168, 162)           # the avatar's cell at the HUD's six screen px a big pixel
+
+
+## The middle bristle's big pixel nearest `u` along the arc, and what the paint adds up to there (`off` big pixels outward from the head).
+func _cell(u: float) -> Vector2:
+	var best := Vector2.ZERO
+	var gap := 9.0
+	for c in Bar.arc_cells():
+		if int(c["row"]) == 1 and absf(float(c["u"]) - u) < gap:
+			gap = absf(float(c["u"]) - u)
+			best = Vector2(c["at"]) + Vector2(0.5, 0.5)
+	return best * (SIZE.x / Bar.CELLS.x)
+
+
+## Just outside the top of the arc: the dark line round it.
+func _edge() -> Vector2:
+	var out := Vector2(0.0, 999.0)
+	for c in Bar.arc_cells():
+		if c["at"].y * 6.0 < out.y:
+			out = Vector2(c["at"]) * 6.0
+	return out + Vector2(3.0, -1.0)
+
+
+func _at(b: Control, u: float) -> Color:
+	var c: Vector2 = _cell(u)
+	return _px(b.paint(SIZE.x, SIZE.y), c.x, c.y)
 
 
 ## What the painted rectangles add up to at one point: the list laid back to front with the usual alpha "over", like pixels.
@@ -87,54 +113,18 @@ func _same(a: Color, b: Color, tol: float = 0.012) -> bool:
 	return absf(a.r - b.r) <= tol and absf(a.g - b.g) <= tol and absf(a.b - b.b) <= tol
 
 
-func _edges_are(e: PackedFloat32Array, want: Array) -> bool:
-	if e.size() != want.size():
-		return false
-	for i in e.size():
-		if absf(e[i] - float(want[i])) > 0.00002:
-			return false
-	return true
-
-
 func _fx_is(fx: Dictionary, glow: bool, flicker: bool, hot: bool, breathing: bool, is_down: bool) -> bool:
 	return fx.size() == 5 and bool(fx["glow"]) == glow and bool(fx["flicker"]) == flicker and bool(fx["hot"]) == hot and bool(fx["breathing"]) == breathing and bool(fx["down"]) == is_down
 
 
-# ---- the cells ---------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-func _test_cells() -> void:
-	print("[the cells: one shove each, counted up from the reserve line]")
-	var e: PackedFloat32Array = Bar.segment_edges(100.0, 20.0, 16.0)
-	check(_edges_are(e, [0.36, 0.52, 0.68, 0.84, 1.0]), "100 points, a reserve of 20, a shove of 16: five cells ending at 36 / 52 / 68 / 84 / 100 (%s)" % str(e))
-	check(Bar.segment_edges(StaminaRules.BAR, StaminaRules.RESERVE_LINE, StaminaRules.PUSH_COST).size() == int(ceil(80.0 / StaminaRules.PUSH_COST)), "the rules table's own bar is one cell a shove (ten since the fairness dial: 10 x 8 + 20 = 100)")
-	check(_edges_are(Bar.segment_edges(100.0, 20.0, 12.0), [0.32, 0.44, 0.56, 0.68, 0.80, 0.92, 1.0]), "a cheaper shove (the Tenant's 12) cuts more, narrower cells: seven")
-	check(_edges_are(Bar.segment_edges(100.0, 20.0, 18.0), [0.38, 0.56, 0.74, 0.92, 1.0]), "a dearer one (the Super's 18) cuts five, wider, with a part-cell on top")
-	check(_edges_are(Bar.segment_edges(100.0, 36.0, 16.0), [0.52, 0.68, 0.84, 1.0]), "a deeper reserve (the Neighbour's 36) leaves four cells above it")
-	check(_edges_are(Bar.segment_edges(120.0, 20.0, 16.0), [36.0 / 120.0, 52.0 / 120.0, 68.0 / 120.0, 84.0 / 120.0, 100.0 / 120.0, 116.0 / 120.0, 1.0]), "a bigger bar (+20) adds cells, and a part-cell tops it off")
-	for bad in [Bar.segment_edges(100.0, 20.0, 0.0), Bar.segment_edges(100.0, 20.0, -4.0), Bar.segment_edges(100.0, 100.0, 16.0), Bar.segment_edges(100.0, 140.0, 16.0)]:
-		check(_edges_are(bad, [1.0]), "no shove, or no room above the reserve: one whole cell, never a crash (%s)" % str(bad))
-	check(_edges_are(Bar.segment_edges(100.0, -5.0, 16.0), [0.16, 0.32, 0.48, 0.64, 0.80, 0.96, 1.0]), "a (nonsense) negative reserve is read as none: the cells start at the bottom of the bar")
-	var many: PackedFloat32Array = Bar.segment_edges(100.0, 20.0, 0.5)
-	check(many.size() <= Bar.MAX_CELLS + 1 and many[many.size() - 1] == 1.0, "a tiny shove cannot make an endless list (%d)" % many.size())
-	var asc := true
-	var above := true
-	for shove in [8.0, 12.0, 16.0, 18.0, 25.0]:
-		var ee: PackedFloat32Array = Bar.segment_edges(110.0, 25.0, shove)
-		for i in ee.size():
-			if i > 0 and ee[i] <= ee[i - 1]:
-				asc = false
-			if ee[i] <= 25.0 / 110.0:
-				above = false
-	check(asc and above, "the edges always climb, and every one sits above the reserve")
-
+# ---- the colours -------------------------------------------------------------------------------------------------------
 
 func _test_reserve_colour() -> void:
 	print("[the reserve's colour]")
-	check(Bar.reserve_colour(1.0) == Bar.BANKED and Bar.reserve_colour(0.5) == Bar.WARM and Bar.reserve_colour(0.0) == Bar.HOT, "whole = brass, half = amber, empty = red")
-	check(Bar.reserve_colour(3.0) == Bar.BANKED and Bar.reserve_colour(-1.0) == Bar.HOT, "…and it never leaves that range")
-	check(_same(Bar.reserve_colour(0.75), Bar.WARM.lerp(Bar.BANKED, 0.5)) and _same(Bar.reserve_colour(0.55), Bar.WARM.lerp(Bar.BANKED, 0.1)) and _same(Bar.reserve_colour(0.25), Bar.HOT.lerp(Bar.WARM, 0.5)), "…a straight blend each side of amber (no jump at the half-way mark)")
-	check(absf(Bar.BANKED.r - Bar.CALM.r) + absf(Bar.BANKED.g - Bar.CALM.g) + absf(Bar.BANKED.b - Bar.CALM.b) > 0.35, "the whole reserve is a visibly different block from the gold cells above it")
-	check(Bar.reserve_colour(0.05).r > 2.0 * Bar.reserve_colour(0.05).g and Bar.reserve_colour(1.0).g > 0.4, "nearly empty it is red; whole it is not")
+	check(_same(Bar.reserve_colour(1.0), Bar.BANKED) and _same(Bar.reserve_colour(0.0), Bar.HOT), "whole = a clear red, empty = a deep one")
+	check(_same(Bar.reserve_colour(3.0), Bar.BANKED) and _same(Bar.reserve_colour(-1.0), Bar.HOT), "…and it never leaves that range")
+	check(Bar.BANKED.r > 3.0 * Bar.BANKED.g and Bar.ramp_colour(0.21, 0.2).g > Bar.BANKED.g + 0.1, "the reserve is red and what lies above it starts orange: the line can be seen")
+	check(Bar.ramp_colour(1.0, 0.2) == Bar.RAMP[-1] and Bar.ramp_colour(0.36, 0.36) == Bar.RAMP[0], "above the line it always runs orange to green, however deep the reserve")
 	var steps := true
 	var prev: Color = Bar.reserve_colour(0.0)
 	for i in range(1, 21):
@@ -224,35 +214,35 @@ func _test_bar_state() -> void:
 	# refilling
 	b = _bar(10.0)
 	check(not bool(b.fx["breathing"]), "(setup) in the reserve, combat stance: still")
-	b.set_context(20.0, 16.0, true, 0.0, false)
+	b.set_context(20.0, true, 0.0, false)
 	check(bool(b.fx["breathing"]), "switching to the scavenge stance starts the breath")
-	b.set_context(20.0, 16.0, false, 0.0, false)
+	b.set_context(20.0, false, 0.0, false)
 	check(not bool(b.fx["breathing"]), "…and switching back stops it")
 	# the surge clock paints a glow with NO change in the points (a free run spends nothing)
 	b = _bar(10.0)
-	b.set_context(20.0, 16.0, false, 5.0, false)
+	b.set_context(20.0, false, 5.0, false)
 	check(bool(b.fx["glow"]) and not bool(b.fx["flicker"]), "the surge clock alone (no stamina change) lights the glow")
-	b.set_context(20.0, 16.0, false, 1.5, false)
+	b.set_context(20.0, false, 1.5, false)
 	check(bool(b.fx["glow"]) and bool(b.fx["flicker"]), "…and flickers it for the last seconds")
 	b.set_values(60.0, 100.0)
 	check(not bool(b.fx["glow"]), "an Ice Pack that lifts the bar over the line puts it out (the clock keeps counting, the run costs again)")
 	b.set_values(10.0, 100.0)
 	check(bool(b.fx["glow"]), "…and a bar back in the reserve brings it back")
-	b.set_context(20.0, 16.0, false, 0.0, false)
+	b.set_context(20.0, false, 0.0, false)
 	check(not bool(b.fx["glow"]), "the surge wearing off puts it out")
 	# the collapse: ONE flash per collapse
 	b = _bar(10.0)
-	b.set_context(20.0, 16.0, false, 0.0, true)
+	b.set_context(20.0, false, 0.0, true)
 	check(b._flash == 1.0 and bool(b.fx["down"]), "a collapse: the flash fires and the bar is down")
 	b._process(0.35)
 	check(absf(b._flash - 0.5) < 0.01, "the flash fades over FLASH_TIME (%.2f half-way)" % b._flash)
-	b.set_context(20.0, 16.0, false, 0.0, true)
+	b.set_context(20.0, false, 0.0, true)
 	check(absf(b._flash - 0.5) < 0.01, "…and staying down does not set it off again")
 	b._process(Bar.FLASH_TIME)
 	check(b._flash == 0.0, "…it ends")
-	b.set_context(20.0, 16.0, true, 0.0, false)
+	b.set_context(20.0, true, 0.0, false)
 	check(not bool(b.fx["down"]) and b._flash == 0.0, "getting up is not a flash")
-	b.set_context(20.0, 16.0, true, 0.0, true)
+	b.set_context(20.0, true, 0.0, true)
 	check(b._flash == 1.0, "a second collapse flashes again")
 	# the points and the size
 	b = _bar(50.0)
@@ -319,10 +309,10 @@ func _test_motion() -> void:
 	check(absf(b._t - t0 - 0.2) < 0.0001, "…in REAL time: slow motion at a quarter speed does not slow it (%.3f s for a 0.05 s frame)" % (b._t - t0))
 	# which states keep asking for a redraw (a pulse, a breath, a glow, a collapse, a flash all move on their own)
 	check(not _bar(60.0)._animating(), "a bar at rest is not asked to redraw")
-	check(_bar(10.0, 100.0, 20.0, 16.0, true)._animating(), "…a breathing one is")
-	check(_bar(10.0, 100.0, 20.0, 16.0, false, 0.0, false, true)._animating(), "…a hot one is")
-	check(_bar(10.0, 100.0, 20.0, 16.0, false, 5.0)._animating(), "…a glowing one is")
-	check(_bar(0.0, 100.0, 20.0, 16.0, false, 0.0, true)._animating(), "…a down one is")
+	check(_bar(10.0, 100.0, 20.0, true)._animating(), "…a breathing one is")
+	check(_bar(10.0, 100.0, 20.0, false, 0.0, false, true)._animating(), "…a hot one is")
+	check(_bar(10.0, 100.0, 20.0, false, 5.0)._animating(), "…a glowing one is")
+	check(_bar(0.0, 100.0, 20.0, false, 0.0, true)._animating(), "…a down one is")
 	b = _bar(60.0)
 	b._flash = 0.5
 	check(b._animating(), "…and one mid-flash is")
@@ -332,158 +322,141 @@ func _test_motion() -> void:
 
 # ---- the painted rectangles ------------------------------------------------------------------------------------------------------------------------------------------------
 
+func _test_arc() -> void:
+	print("[the arc itself]")
+	var cells: Array = Bar.arc_cells()
+	check(cells.size() > 80, "it is drawn in big pixels (%d of them)" % cells.size())
+	var lone := 0
+	var in_grid := true
+	var over_face := 0
+	var at := {}
+	for c in cells:
+		at[c["at"]] = true
+	for c in cells:
+		var n := 0
+		for o in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			n += int(at.has(c["at"] + o))
+		lone += int(n < 2)
+		in_grid = in_grid and Rect2i(Vector2i.ZERO, Bar.CELLS).has_point(c["at"])
+		over_face += int((Vector2(c["at"]) + Vector2(0.5, 0.5)).distance_to(Bar.CENTRE) < 6.5)
+	check(lone == 0 and in_grid and over_face == 0, "no lone pixel off its edge (%d), none outside the avatar's own grid, none over the face (%d)" % [lone, over_face])
+	check(Bar.CELLS == Avatar.CELL, "the arc and the avatar share one grid")
+	var lo: Vector2 = _cell(0.0)
+	var hi: Vector2 = _cell(1.0)
+	var top: Vector2 = _cell(0.5)
+	check(lo.x < SIZE.x * 0.3 and hi.x > SIZE.x * 0.7 and top.y < SIZE.y * 0.25 and lo.y > SIZE.y * 0.5 and hi.y > SIZE.y * 0.5, "it runs from the near shoulder (%s) over the top (%s) to the far one (%s)" % [str(lo), str(top), str(hi)])
+	_free_all()
+
+
 func _test_paint() -> void:
 	print("[the paint: sampled like pixels]")
-	var y := 2.5                                                         # the body row of the 5 px bar (0 and 4 are the frame, 1 the highlight, 3 the shade)
+	var spent: Color = Bar.EMPTY
 	var full: Control = _bar(100.0)
-	var p: Array = full.paint(170.0, 5.0)
-	check(_same(_px(p, 17.0, y), Bar.BANKED), "a full bar: the reserve block is brass (%s)" % str(_px(p, 17.0, y)))
-	check(_same(_px(p, 48.0, y), Bar.CALM) and _same(_px(p, 100.0, y), Bar.CALM) and _same(_px(p, 150.0, y), Bar.CALM), "…and every cell above it is gold")
-	check(_same(_px(p, 33.5, y), Bar.DIV) and _same(_px(p, 34.5, y), Bar.DIV), "…a two-pixel notch marks the reserve line")
-	var divs := 0
-	for x in [61.5, 88.5, 115.5, 142.5]:
-		if _same(_px(p, x, y), Bar.DIV):
-			divs += 1
-	check(divs == 4 and not _same(_px(p, 75.0, y), Bar.DIV), "…and a divider ends each of the first four cells (5 cells, the bar's own end closes the fifth)")
-	check(_same(_px(p, 0.5, y), Bar.EDGE) and _same(_px(p, 80.0, 0.5), Bar.EDGE) and _same(_px(p, 80.0, 4.5), Bar.EDGE), "…inside a grey frame")
-	check(_px(p, 100.0, 1.5).b > _px(p, 100.0, y).b + 0.05 and _px(p, 100.0, 3.5).r < _px(p, 100.0, y).r - 0.08, "…the lit part has a lighter top row and a darker bottom row (thickness, not a flat bar)")
-	# every rectangle stays inside the bar when nothing glows
-	var inside := true
-	for item in p:
-		var r: Rect2 = item[0]
-		if r.position.x < -0.001 or r.position.y < -0.001 or r.end.x > 170.001 or r.end.y > 5.001:
-			inside = false
-	check(inside, "nothing is drawn outside the bar unless it glows")
-	# part-lit: the cells light from the reserve up; the rest is the empty track
-	var part: Control = _bar(45.0)
-	p = part.paint(170.0, 5.0)
-	check(_same(_px(p, 17.0, y), Bar.BANKED) and _same(_px(p, 48.0, y), Bar.CALM) and _same(_px(p, 68.0, y), Bar.CALM), "45 points: the reserve and the first cell are lit, and the second to its edge")
-	check(_same(_px(p, 85.0, y), Color(Bar.TRACK.r, Bar.TRACK.g, Bar.TRACK.b)) and _same(_px(p, 150.0, y), Color(Bar.TRACK.r, Bar.TRACK.g, Bar.TRACK.b)), "…the rest of the bar is the empty track")
-	check(_px(p, 76.0, y).b > _px(p, 70.0, y).b + 0.1, "…and the fill's leading edge catches the light")
-	# what was just spent trails the fill, lighter than the empty track, then stops where the tail does
+	check(_same(_at(full, 0.1), Bar.BANKED), "a full bar: the near end is the reserve, red (%s)" % str(_at(full, 0.1)))
+	var mid: Color = _at(full, 0.55)
+	var far: Color = _at(full, 0.98)
+	check(mid.r > 0.8 and mid.g > 0.6 and mid.b < 0.4, "…yellow over the top (%s)" % str(mid))
+	check(far.g > far.r * 1.8 and far.g > far.b * 1.5, "…green at the far end (%s)" % str(far))
+	var unlit := 0
+	var all: Array = full.paint(SIZE.x, SIZE.y)
+	for c in Bar.arc_cells():
+		var q: Vector2 = (Vector2(c["at"]) + Vector2(0.5, 0.5)) * 6.0
+		unlit += int(_same(_px(all, q.x, q.y), spent, 0.03))
+	check(unlit == 0, "…and every one of its pixels is lit (%d are not)" % unlit)
+	# part spent: it dries up from the green end
+	var part: Control = _bar(50.0)
+	check(_same(_at(part, 0.1), Bar.BANKED) and _at(part, 0.42).r > 0.8, "50 points: the near half is lit")
+	check(_same(_at(part, 0.6), spent, 0.06) and _same(_at(part, 0.95), spent, 0.06), "…the far half has dried up")
+	var none: Control = _bar(0.0)
+	var lit := 0
+	for i in 21:
+		lit += int(not _same(_at(none, i / 20.0), spent, 0.06))
+	check(lit == 0, "nothing left: none of it is lit (%d samples are)" % lit)
+	# the red is as long as THIS character's reserve
+	var vivi: Control = _bar(100.0, 100.0, 36.0)
+	check(_same(_at(vivi, 0.30), Bar.BANKED) and not _same(_at(full, 0.30), Bar.BANKED, 0.05), "a reserve of 36 is a longer red than one of 20")
+	# what was just spent trails the fill, lighter than the dried part, then stops where the tail does
 	var tl: Control = _bar(100.0)
 	tl.shown = 0.40
 	tl.tail = 0.60
-	p = tl.paint(170.0, 5.0)
-	var track_only := Color(Bar.TRACK.r, Bar.TRACK.g, Bar.TRACK.b)
-	var want_tail: Color = _px([[Rect2(0, 0, 1, 1), Bar.TRACK], [Rect2(0, 0, 1, 1), Bar.TAIL]], 0.5, 0.5)
-	check(_same(_px(p, 85.0, y), want_tail) and not _same(want_tail, track_only) and _same(_px(p, 119.0, y), track_only), "the tail lies between the fill and where the spent chunk was, and the track is bare beyond it")
-	# a refill's sweep brightens the lit block - but not while the block is breathing (one motion at a time)
+	check(_at(tl, 0.5).get_luminance() > spent.get_luminance() + 0.3 and _same(_at(tl, 0.75), spent, 0.06), "the pale tail lies between the fill and where the spent part was, and nowhere past it")
+	# a refill's highlight - but not while it is breathing (one motion at a time)
 	var sw: Control = _bar(18.0)
-	sw.set_values(19.5, 100.0)
-	sw._sweep = 0.9
-	p = sw.paint(170.0, 5.0)
-	check(sw.is_recharging() and not bool(sw.fx["breathing"]) and _px(p, 25.0, y).b > _px(p, 8.0, y).b + 0.1, "an Ice Pack in the combat stance: a highlight sweeps along the block")
-	var sb: Control = _bar(18.0, 100.0, 20.0, 16.0, true)
+	sw.set_values(60.0, 100.0)
+	sw._sweep = 0.5
+	var base: Color = _at(_bar(18.0), 0.09)
+	check(sw.is_recharging() and _at(sw, 0.09).b > base.b + 0.1, "a refill in the combat stance: a highlight runs along it")
+	var sb: Control = _bar(18.0, 100.0, 20.0, true)
 	sb.set_values(19.5, 100.0)
-	sb._sweep = 0.9
-	p = sb.paint(170.0, 5.0)
-	check(sb.is_recharging() and bool(sb.fx["breathing"]) and _same(_px(p, 25.0, y), _px(p, 8.0, y), 0.004), "…and refilling by the breath it breathes instead: no sweep over it")
-	# in the reserve: the lit part warms, and only the reserve block is lit
+	sb._sweep = 0.5
+	sb._t = 0.0
+	check(sb.is_recharging() and bool(sb.fx["breathing"]) and _same(_at(sb, 0.09), _at(sb, 0.04), 0.004), "…and refilling by the breath it breathes instead: no highlight over it")
+	# in the reserve
 	var low: Control = _bar(10.0)
-	p = low.paint(170.0, 5.0)
-	check(_same(_px(p, 9.4, y), Bar.reserve_colour(0.5)), "10 points in a reserve of 20: half the block, in amber (%s)" % str(_px(p, 9.4, y)))
-	check(_same(_px(p, 25.0, y), Color(Bar.TRACK.r, Bar.TRACK.g, Bar.TRACK.b)) and _same(_px(p, 48.0, y), Color(Bar.TRACK.r, Bar.TRACK.g, Bar.TRACK.b)), "…the unlit rest of the block and the cells are the track")
-	var red: Control = _bar(3.0)
-	check(_px(red.paint(170.0, 5.0), 3.0, y).r > 2.0 * _px(red.paint(170.0, 5.0), 3.0, y).g, "nearly out: red")
-	# the cells are cut for THIS character's shove and reserve
-	var joe: Control = _bar(100.0, 100.0, 20.0, 12.0)
-	p = joe.paint(170.0, 5.0)
-	var joe_divs := 0
-	for item in p:
-		var r: Rect2 = item[0]
-		if item[1] == Bar.DIV and r.size.x == 1.0 and r.size.y == 3.0:
-			joe_divs += 1
-	check(joe_divs == 6, "a shove of 12 cuts seven cells: six dividers (%d)" % joe_divs)
-	var deep: Control = _bar(100.0, 1000.0, 20.0, 16.0)
-	var deep_divs := 0
-	for item in deep.paint(170.0, 5.0):
-		var r2: Rect2 = item[0]
-		if item[1] == Bar.DIV and r2.size.x == 1.0:
-			deep_divs += 1
-	check(deep_divs == 0, "cells narrower than %d px keep no dividers (a very deep bar stays readable)" % int(Bar.MIN_CELL_PX))
-	# the notch follows the reserve line
-	var vivi: Control = _bar(100.0, 100.0, 36.0, 16.0)
-	p = vivi.paint(170.0, 5.0)
-	check(_same(_px(p, 61.5, y), Bar.DIV) and _same(_px(p, 20.0, y), Bar.BANKED) and _same(_px(p, 80.0, y), Bar.CALM), "a reserve of 36 puts the notch at 36 (x 61), brass before it and gold after")
-	# down: dim, red frame
-	var dn: Control = _bar(100.0, 100.0, 20.0, 16.0, false, 0.0, true)
-	p = dn.paint(170.0, 5.0)
-	check(_same(_px(p, 48.0, y), Bar.CALM.darkened(0.45)) and _same(_px(p, 0.5, y), Bar.EDGE_DOWN) and _same(_px(p, 80.0, 0.5), Bar.EDGE_DOWN), "down on the floor: the lit parts go dim and the frame goes red")
-	check(_same(_px(p, 17.0, y), Bar.BANKED.darkened(0.45)), "…the reserve block too (%s)" % str(_px(p, 17.0, y)))
-	# hot: the frame warms toward red
-	var hot: Control = _bar(10.0, 100.0, 20.0, 16.0, false, 0.0, false, true)
-	hot._t = Bar.HOT_PERIOD * 0.25                                      # the crest of the pulse
-	p = hot.paint(170.0, 5.0)
-	check(_px(p, 80.0, 0.5).r > Bar.EDGE.r + 0.2 and _px(p, 80.0, 0.5).g < Bar.EDGE.g, "run down: the frame heats to red")
+	check(_same(_at(low, 0.03), Bar.reserve_colour(0.5)) and _same(_at(low, 0.17), spent, 0.06), "10 points in a reserve of 20: half the red, deeper (%s)" % str(_at(low, 0.03)))
+	# down: dim, red edge
+	var edge_at: Vector2 = _edge()
+	check(_same(_px(full.paint(SIZE.x, SIZE.y), edge_at.x, edge_at.y), Bar.INK), "a thin dark line runs round it")
+	var dn: Control = _bar(100.0, 100.0, 20.0, false, 0.0, true)
+	check(_same(_at(dn, 0.1), Bar.BANKED.darkened(0.45)) and _same(_px(dn.paint(SIZE.x, SIZE.y), edge_at.x, edge_at.y), Bar.EDGE_DOWN), "down on the floor: it goes dim and its edge red")
+	# hot: running the reserve down
+	var hot: Control = _bar(10.0, 100.0, 20.0, false, 0.0, false, true)
 	hot._t = Bar.HOT_PERIOD * 0.75
-	var trough: Color = _px(hot.paint(170.0, 5.0), 9.0, y)
+	var trough: Color = _at(hot, 0.03)
 	hot._t = Bar.HOT_PERIOD * 0.25
-	var crest: Color = _px(hot.paint(170.0, 5.0), 9.0, y)
-	check(_same(trough, Bar.reserve_colour(0.5)) and crest.g > trough.g + 0.1 and crest.b > trough.b + 0.3, "…and the block itself pulses between its own colour and a hot white (%.2f -> %.2f green)" % [trough.g, crest.g])
-	# breathing: the block's brightness swells and settles
-	var br: Control = _bar(10.0, 100.0, 20.0, 16.0, true)
+	var crest: Color = _at(hot, 0.03)
+	check(_same(trough, Bar.reserve_colour(0.5)) and crest.g > trough.g + 0.1 and crest.b > trough.b + 0.2, "run down: the red pulses between its own colour and a hot white (%.2f -> %.2f green)" % [trough.g, crest.g])
+	check(_px(hot.paint(SIZE.x, SIZE.y), edge_at.x, edge_at.y).r > Bar.INK.r + 0.2, "…and its edge heats with it")
+	# breathing
+	var br: Control = _bar(10.0, 100.0, 20.0, true)
 	br._t = 0.0
-	var calm0: Color = _px(br.paint(170.0, 5.0), 9.0, y)
+	var calm0: Color = _at(br, 0.03)
 	br._t = Bar.BREATH_PERIOD * 0.5
-	var deep_breath: Color = _px(br.paint(170.0, 5.0), 9.0, y)
-	check(_same(calm0, Bar.reserve_colour(0.5)) and deep_breath.g > calm0.g + 0.08 and deep_breath.b > calm0.b + 0.15, "refilling in the scavenge stance: the block breathes (rests at its own colour, swells lighter: %.2f -> %.2f green)" % [calm0.g, deep_breath.g])
-	# the glow: rings OUTSIDE the bar, throbbing - or flickering in the last seconds
-	var glow: Control = _bar(10.0, 100.0, 20.0, 16.0, false, 5.0)
-	p = glow.paint(170.0, 5.0)
-	var outside := 0
-	for item in p:
-		var r3: Rect2 = item[0]
-		if r3.position.x < 0.0 or r3.position.y < 0.0 or r3.end.x > 170.0 or r3.end.y > 5.0:
-			outside += 1
-	check(outside >= 8, "the Adrenaline glow is rings drawn outside the bar (%d rectangles out there)" % outside)
-	check(_px(p, 80.0, -0.5).a > 0.1 and _px(p, 80.0, -1.5).a > 0.05 and _px(p, 80.0, -3.5).a == 0.0, "…two pixels deep, fading outward")
-	check(_px(p, 9.0, y).r > 0.9 and _px(p, 9.0, y).g > 0.8, "…and the lit block goes white-gold")
-	check(_same(_px(p, 0.5, y), Bar.GLOW.darkened(0.25)) and _same(_px(p, 80.0, 0.5), Bar.GLOW.darkened(0.25)), "…inside a gold frame")
-	var seen := {}
-	var steady_min := 9.0
-	var steady_max := -9.0
-	for i in 90:
-		glow._t = float(i) / 60.0
-		var a: float = _px(glow.paint(170.0, 5.0), 80.0, -0.5).a
-		steady_min = minf(steady_min, a)
-		steady_max = maxf(steady_max, a)
-	check(steady_min > 0.35 and steady_max <= 0.61 and steady_max - steady_min > 0.03, "a steady surge throbs gently (%.2f..%.2f) and never goes dark" % [steady_min, steady_max])
-	var fl: Control = _bar(10.0, 100.0, 20.0, 16.0, false, 1.0)
-	for i in 120:
-		fl._t = float(i) / 60.0
-		seen[snappedf(_px(fl.paint(170.0, 5.0), 80.0, -0.5).a, 0.01)] = true
-	check(seen.size() >= 2 and seen.keys().min() < 0.12, "in its last seconds the glow FLICKERS: it drops to almost nothing and back (%d levels, low %.2f)" % [seen.size(), float(seen.keys().min())])
-	# no glow, nothing outside; and the collapse flash lies over everything
-	var flash: Control = _bar(10.0, 100.0, 20.0, 16.0, false, 0.0, true)
+	var deep: Color = _at(br, 0.03)
+	check(_same(calm0, Bar.reserve_colour(0.5)) and deep.g > calm0.g + 0.08 and deep.b > calm0.b + 0.08, "refilling in the scavenge stance: it breathes (%.2f -> %.2f green)" % [calm0.g, deep.g])
+	# the glow
+	var halo: Vector2 = edge_at + Vector2(0, -3.0)
+	var glow: Control = _bar(10.0, 100.0, 20.0, false, 5.0)
+	check(_px(low.paint(SIZE.x, SIZE.y), halo.x, halo.y).a == 0.0 and _px(glow.paint(SIZE.x, SIZE.y), halo.x, halo.y).a > 0.08, "Adrenaline: a gold glow stands out round the arc, and only then")
+	check(_at(glow, 0.03).r > 0.9 and _at(glow, 0.03).g > 0.8, "…and the lit part goes white-gold")
+	var steady := _halo_range(glow, halo)
+	check(steady.x > 0.08 and steady.y - steady.x > 0.01, "a steady surge throbs gently (%.2f..%.2f) and never goes dark" % [steady.x, steady.y])
+	var fl := _halo_range(_bar(10.0, 100.0, 20.0, false, 1.0), halo)
+	check(fl.x < steady.x * 0.6, "in its last seconds it FLICKERS: down to %.2f and back" % fl.x)
+	# the collapse flash lies over everything
+	var flash: Control = _bar(10.0, 100.0, 20.0, false, 0.0, true)
 	flash._flash = 1.0
-	p = flash.paint(170.0, 5.0)
-	check(p[p.size() - 1][1] == Bar.flash_wash(1.0, false) and p[p.size() - 1][0] == Rect2(0, 0, 170, 5), "the collapse flash is the last thing laid, across the whole bar")
+	var p: Array = flash.paint(SIZE.x, SIZE.y)
+	check(p[p.size() - 1][1] == Bar.flash_wash(1.0, false), "the collapse flash is the last thing laid")
 	flash._flash = 0.0
-	p = flash.paint(170.0, 5.0)
+	p = flash.paint(SIZE.x, SIZE.y)
 	check(p[p.size() - 1][1] != Bar.flash_wash(1.0, false), "…and gone when it has faded")
 	_free_all()
+
+
+## The lowest and highest the glow gets at one point over two seconds.
+func _halo_range(b: Control, at: Vector2) -> Vector2:
+	var out := Vector2(9.0, -9.0)
+	for i in 60:
+		b._t = float(i) / 30.0
+		var a: float = _px(b.paint(SIZE.x, SIZE.y), at.x, at.y).a
+		out = Vector2(minf(out.x, a), maxf(out.y, a))
+	return out
 
 
 func _test_calm() -> void:
 	print("[reduce flashing]")
 	var was: bool = SettingsManager.reduce_flashing
+	var fl: Control = _bar(10.0, 100.0, 20.0, false, 1.0)
+	var top: Vector2 = _edge() + Vector2(0, -3.0)
+	SettingsManager.reduce_flashing = false
+	var wild := _halo_range(fl, top)
 	SettingsManager.reduce_flashing = true
-	var fl: Control = _bar(10.0, 100.0, 20.0, 16.0, false, 1.0)
-	var lo := 9.0
-	var smooth := true
-	var last := -1.0
-	for i in 120:
-		fl._t = float(i) / 60.0
-		var a: float = _px(fl.paint(170.0, 5.0), 80.0, -0.5).a
-		lo = minf(lo, a)
-		if last >= 0.0 and absf(a - last) > 0.07:
-			smooth = false
-		last = a
-	check(smooth and lo >= 0.11, "the last-seconds flicker is a gentle fade with the option on (never darker than %.2f)" % lo)
-	var f2: Control = _bar(10.0, 100.0, 20.0, 16.0, false, 0.0, true)
+	var calm := _halo_range(fl, top)
+	check(wild.x > 0.0 and calm.x > wild.x, "the last-seconds flicker is a gentler fade with the option on (lowest %.3f, %.3f without it)" % [calm.x, wild.x])
+	var f2: Control = _bar(10.0, 100.0, 20.0, false, 0.0, true)
 	f2._flash = 1.0
-	var p: Array = f2.paint(170.0, 5.0)
+	var p: Array = f2.paint(SIZE.x, SIZE.y)
 	check(p[p.size() - 1][1] == Bar.flash_wash(1.0, true) and p[p.size() - 1][1].a < 0.5, "…and the collapse flash is the soft red wash")
 	SettingsManager.reduce_flashing = was
 	_free_all()
@@ -511,26 +484,12 @@ func _test_hud_feed() -> void:
 	print("[the HUD feeds the bar every frame]")
 	var bar = HUD.stamina_bar
 	check(bar != null and bar.get_script().resource_path.ends_with("hud_stamina.gd"), "the HUD's bar is this script")
-	# each character's bar is cut from that character's OWN numbers
-	var cells := {}
+	# each character's arc is measured off that character's OWN numbers
 	for cid in ["blond_man", "blond_woman", "bald_man", "dark_woman"]:
 		_play_as(cid)
 		HUD._feed_stamina_bar()
-		var maxv: float = WorldState.get_max_stamina()
-		var line: float = WorldState.get_reserve_line()
-		var push: float = WorldState.push_cost()
-		check(is_equal_approx(bar.line_pts, line) and is_equal_approx(bar.push_pts, push) and is_equal_approx(bar.max_pts, maxv), "%s: the bar holds their reserve (%.0f), their shove (%.1f) and their bar (%.0f)" % [cid, line, push, maxv])
-		var n: int = Bar.segment_edges(bar.max_pts, bar.line_pts, bar.push_pts).size()
-		cells[cid] = n
-		var want: int = ceili((maxv - line) / push - 0.000001)
-		check(n == want, "%s: %d cells above the reserve (the room above it is %.0f, a shove %.1f)" % [cid, n, maxv - line, push])
-	check(cells["blond_man"] > cells["dark_woman"] and cells["dark_woman"] > cells["blond_woman"], "the Tenant's cheaper shove cuts more cells than the Nurse's, and the Neighbour's deep reserve leaves her fewest (%s)" % str(cells))
-	# a perk that changes the shove re-cuts the cells at once
+		check(is_equal_approx(bar.line_pts, WorldState.get_reserve_line()) and is_equal_approx(bar.max_pts, WorldState.get_max_stamina()), "%s: the arc holds their reserve (%.0f) and their bar (%.0f)" % [cid, bar.line_pts, bar.max_pts])
 	_play_as("dark_woman")
-	var before: int = Bar.segment_edges(WorldState.get_max_stamina(), WorldState.get_reserve_line(), WorldState.push_cost()).size()
-	WorldState.active_upgrades = ["U_brace"]
-	HUD._feed_stamina_bar()
-	check(is_equal_approx(bar.push_pts, WorldState.push_cost()) and bar.push_pts < 16.0 and Bar.segment_edges(bar.max_pts, bar.line_pts, bar.push_pts).size() > before, "Brace (a cheaper shove) cuts MORE cells")
 	WorldState.active_upgrades = ["U_reserve_s"]
 	HUD._feed_stamina_bar()
 	check(is_equal_approx(bar.line_pts, 28.0), "Steady Breath moves the notch (a reserve of 28)")

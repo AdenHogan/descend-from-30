@@ -69,8 +69,7 @@ func _ready() -> void:
 	check(not loot.has_item and not loot.panel.visible, "…with no panel ever shown for it")
 	loot.queue_free()
 
-	# Clickable mode toggle on the HUD.
-	check(HUD.mode_label is Button, "HUD mode indicator is a clickable Button")
+	# the stance switch the HUD's weapon and the touch button both ask for
 	var player = load("res://scenes/player.tscn").instantiate()
 	add_child(player)
 	await get_tree().process_frame

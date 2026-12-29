@@ -116,7 +116,7 @@ func _test_run_cast() -> void:
 	HUD.update_portrait(0)
 	check(HUD._loaded_char == WorldState.run_character(2), "HUD loads the run's character portraits (%s)" % HUD._loaded_char)
 	if HUD.portrait != null and HUD.portrait.texture != null:
-		check(String(HUD.portrait.texture.resource_path).find(WorldState.run_character(2)) != -1,
+		check(String(HUD.portrait.texture.atlas.resource_path).find(WorldState.run_character(2)) != -1,
 			"the shown portrait texture is that character's file")
 
 

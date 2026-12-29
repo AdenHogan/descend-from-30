@@ -75,30 +75,21 @@ func _test_identity_and_stamina() -> void:
 	var pr: Rect2 = HUD.portrait.get_global_rect()
 	check(pr.position.x < 40.0 and pr.end.y <= HUD.SCREEN_H and pr.position.y > HUD.SCREEN_H * 0.6,
 		"the portrait sits in the bottom-left corner (%s)" % str(pr))
-	check(pr.size.x >= 120.0 and pr.size.y >= 150.0, "…LARGE and uncropped, not a small circle (%.0f x %.0f)" % [pr.size.x, pr.size.y])
-	check(HUD.portrait.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED and HUD.portrait.get_parent() == HUD.get_node("Control"),
-		"…the whole bust (no circular clip window, no ring round it)")
-	check(not ("health_ring" in HUD) and not ("_portrait_clip" in HUD), "…and the health ring / clip window are gone")
-	check(HUD.name_label.global_position.x > pr.end.x - 20.0 and HUD.name_label.global_position.y >= pr.position.y,
-		"…with the name beside it")
+	check(pr.size.x >= 120.0 and pr.size.y >= 150.0 and pr.end.y >= HUD.SCREEN_H - 1.0, "…LARGE, standing on the screen's edge (%.0f x %.0f)" % [pr.size.x, pr.size.y])
+	check(HUD.portrait.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and HUD.portrait.get_parent() == HUD.get_node("Control"), "…in clean big pixels, with no window or frame round it")
+	check(not ("health_ring" in HUD) and not ("_portrait_clip" in HUD) and not ("name_label" in HUD) and not ("mode_label" in HUD) and not ("ident_frame" in HUD), "…no ring, no card, no name and no stance pill")
 	# no bloat text (owner round 26e): the portrait shows health, the wall sign shows the floor
 	check(not ("condition_label" in HUD) and not ("floor_caption" in HUD) and not ("floor_total_label" in HUD) and not ("time_label" in HUD) and not ("run_pips" in HUD),
 		"no condition word, no FLOOR / 30 / time-of-day text, no run pips")
 	check(not HUD.floor_label.visible, "the floor numeral never shows")
 	var wi: Rect2 = Rect2(HUD.wallet_icon.global_position, HUD.wallet_icon.size)
 	check(wi.position.x > HUD.SCREEN_W * 0.8 and wi.position.y < 60.0, "the wallet + notes count sit top-right, where the floor text was (%s)" % str(wi))
-	# the name row: NAME, then the MODE; the stamina bar is the row's UNDERLINE (and the gauge)
-	var nr: Rect2 = Rect2(HUD.name_label.global_position, HUD.name_label.size)
-	var mode_r: Rect2 = HUD.mode_label.get_global_rect()
+	# the stamina arc lies round the head, on the avatar's own grid; what is in hand is beside it
 	var sb: Rect2 = Rect2(HUD.stamina_bar.global_position, HUD.stamina_bar.size)
-	check(mode_r.position.x >= nr.end.x - 6.0 and absf((mode_r.position.y + mode_r.size.y * 0.5) - (nr.position.y + nr.size.y * 0.5)) < 8.0,
-		"the mode sits on the name's row, right after the name (%s → %s)" % [str(nr), str(mode_r)])
-	check(HUD.mode_label.text in ["SCAVENGE", "COMBAT"], "…as plain words (%s), no brackets" % HUD.mode_label.text)
-	check(sb.position.y >= nr.end.y - 2.0 and sb.position.y - nr.end.y < 12.0 and sb.size.y <= 6.0, "the stamina bar is a thin horizontal line right UNDER the name row")
-	check(sb.position.x <= nr.position.x + 1.0 and sb.end.x >= mode_r.end.x - 4.0, "…spanning the name AND the mode, so it is their underline (%s)" % str(sb))
+	check(sb == pr and HUD.stamina_bar.get_index() < HUD.portrait.get_index(), "the stamina arc shares the avatar's square and lies BEHIND the head (%s)" % str(sb))
 	var eb: Rect2 = Rect2(HUD.equip_box.global_position, HUD.equip_box.size)
-	check(eb.position.x >= sb.end.x and eb.end.y <= HUD.SCREEN_H and eb.size.x > 56.0,
-		"the in-hand BOX sits to the right of the name / mode / stamina block, bigger than a hotbar slot (%s)" % str(eb))
+	check(eb.position.x >= pr.end.x and eb.position.x < pr.end.x + 20.0 and eb.end.y <= HUD.SCREEN_H and eb.size.x > 56.0,
+		"what is in hand is right beside them (%s)" % str(eb))
 	check(not HUD.color_rect.visible, "the opaque bottom bar is GONE")
 	check(not HUD.hotbar_visible and not HUD.hbox.visible and HUD.hotbar_rect().size == Vector2.ZERO,
 		"and so is the hotbar (redundant with the wheels) — hidden by default")
@@ -109,8 +100,8 @@ func _test_identity_and_stamina() -> void:
 	# with no bar there is no "HUD band": only real widgets are HUD, the rest of the screen is the world
 	check(not HUD.pointer_over_widget(Vector2(576, 620)) and not HUD.pointer_over_widget(Vector2(576, 330)) and not HUD.pointer_over_widget(Vector2(576, 40)),
 		"the bottom (and top) of the screen is the WORLD, not HUD (a click there is a world click)")
-	check(HUD.pointer_over_widget(pb.get_center()) and HUD.pointer_over_widget(mode_r.get_center()) and HUD.pointer_over_widget(pr.get_center()),
-		"…while the pack, the mode toggle and the portrait still are")
+	check(HUD.pointer_over_widget(pb.get_center()) and HUD.pointer_over_widget(pr.get_center()),
+		"…while the pack and the portrait still are")
 	# the optional hotbar still works when turned on
 	HUD.set_hotbar_visible(true)
 	await get_tree().process_frame
@@ -119,34 +110,27 @@ func _test_identity_and_stamina() -> void:
 	check(HUD.hbox.visible and HUD.pointer_over_widget(r0.get_center()) and absf(r0.position.x - (HUD.SCREEN_W - r5.end.x)) < 3.0 and r5.end.y <= 100.0,
 		"(opt-in) the hotbar returns centred at the top, and is then a HUD widget")
 	HUD.set_hotbar_visible(false)
-	# hovering the mode explains the two modes
-	check(not HUD.mode_tip.visible, "the mode tooltip is hidden until you hover")
+	# the stance: the word, for a moment, when it changes - and never otherwise
 	WorldState.is_scavenge_mode = true
 	HUD.update_mode_indicator()
-	var mc: Dictionary = HUD.mode_tip_content()
-	check(mc["current"] == "scavenge" and "you are here" in mc["scavenge"]["head"] and not ("you are here" in mc["combat"]["head"]),
-		"the tip marks the mode you are in (scavenge)")
+	HUD._process(3.0)
+	check(not HUD.stance_word.visible, "nothing about the stance stays on screen")
 	WorldState.is_scavenge_mode = false
 	HUD.update_mode_indicator()
-	mc = HUD.mode_tip_content()
-	check(mc["current"] == "combat" and "you are here" in mc["combat"]["head"], "…and follows a switch to combat")
-	var scav_body: String = mc["scavenge"]["body"].to_lower()
-	var combat_body: String = mc["combat"]["body"].to_lower()
-	check("search" in scav_body and "quiet" in scav_body and "slow" in scav_body and "swing" in combat_body and "sprint" in combat_body,
-		"it says what each mode is for (scavenge: slow, quiet, search; combat: swing, sprint)")
-	var tip_chars: int = mc["hint"].length()
-	for k in ["scavenge", "combat"]:
-		tip_chars += mc[k]["head"].length() + mc[k]["body"].length()
-	check(tip_chars <= 160, "…in a few words, not a paragraph (owner round 54b): %d characters in all" % tip_chars)
-	check(mc["hint"].contains(HUD.action_key_name("mode_toggle", "F")), "…and names the CURRENT switch key (%s)" % mc["hint"])
-	HUD.mode_label.mouse_entered.emit()
-	HUD._process(0.3)
-	check(HUD.mode_tip.visible, "hovering the mode text shows the tooltip after a beat")
-	var tr: Rect2 = HUD.mode_tip.get_global_rect()
-	check(tr.end.y <= HUD.mode_label.get_global_rect().position.y + 1.0 and tr.position.x >= 0.0 and tr.end.x <= HUD.SCREEN_W and tr.position.y >= 0.0,
-		"…above the text, on screen (%s)" % str(tr))
-	HUD.mode_label.mouse_exited.emit()
-	check(not HUD.mode_tip.visible, "…and it goes when the pointer leaves")
+	var wr: Rect2 = Rect2(HUD.stance_word.global_position, HUD.stance_word.size)
+	check(HUD.stance_word.visible and HUD.stance_word.text == "COMBAT" and wr.position.x >= pr.end.x and wr.end.y <= eb.position.y + 2.0, "a switch says the word once, over what is in hand (%s)" % str(wr))
+	HUD.update_mode_indicator()
+	for i in range(20):
+		HUD._process(0.1)
+	check(not HUD.stance_word.visible, "…and it goes by itself")
+	HUD.update_mode_indicator()
+	check(not HUD.stance_word.visible, "…and being told the same stance again says nothing")
+	WorldState.is_scavenge_mode = true
+	HUD.update_mode_indicator()
+	check(HUD.stance_word.visible and HUD.stance_word.text == "SCAVENGE", "…back to scavenge: that word")
+	HUD._process(3.0)
+	WorldState.is_scavenge_mode = false
+	HUD.update_mode_indicator()
 	# the stamina bar: one continuous bar off the same numbers
 	var bar = HUD.stamina_bar
 	check(bar.get_script().resource_path.ends_with("hud_stamina.gd"), "the stamina gauge is one continuous bar")
@@ -168,8 +152,7 @@ func _test_identity_and_stamina() -> void:
 		bar._process(1.0 / 60.0)
 	check(absf(bar.shown - 0.9) < 0.01 and not bar.is_recharging(), "…and it fills smoothly back up (%.3f)" % bar.shown)
 	var Bar = preload("res://scripts/hud_stamina.gd")
-	check(Bar.reserve_colour(1.0) == Bar.BANKED and Bar.BANKED != Bar.CALM, "plenty of breath reads calm: the cells are gold and a whole reserve is a different, quieter brass (round 54d: tests/stamina_bar_test.gd has the rest)")
-	check(Bar.reserve_colour(0.3) != Bar.reserve_colour(1.0) and Bar.reserve_colour(0.02).r > Bar.reserve_colour(0.02).g, "…warming to red only as the reserve runs out")
+	check(Bar.reserve_colour(0.3) != Bar.reserve_colour(1.0) and Bar.reserve_colour(0.02).r > Bar.reserve_colour(0.02).g, "the reserve is red, deepening as it runs out (tests/stamina_bar_test.gd has the rest)")
 	HUD.update_stamina(3.0, 100.0)
 	check(bar.in_reserve(), "a spent player is flagged: the bar is down to its reserve")
 	# real time: a slowed game must not freeze it
@@ -188,18 +171,16 @@ func _test_cluster() -> void:
 	await get_tree().process_frame
 	HUD.update_portrait(0)
 	HUD.update_floor_label()
-	check(HUD.name_label != null and HUD.name_label.text == WorldState.character_display_name(WorldState.current_character()).to_upper(),
-		"the character's name is shown (%s)" % HUD.name_label.text)
-	var tex: Array = []
+	var rows := {}
 	for st in range(6):
 		HUD.update_portrait(st)
-		tex.append(HUD.portrait.texture)
-	check(tex[0] != tex[5] and tex[0] != tex[3] and tex[3] != tex[5], "health reads from the portrait art alone — a different bust at every worse stage")
+		rows[HUD.portrait.texture.region.position.y] = true
+	check(rows.size() == 5, "health reads from the face alone: a different one at every worse stage, dying the same as severe but blinking red (tests/avatar_test.gd)")
 	HUD.update_portrait(0)
 	check(HUD.portrait.mouse_filter == Control.MOUSE_FILTER_STOP, "the portrait is still the button")
 	# nothing new may swallow a world click (click-to-move)
 	var stoppers: Array = []
-	for n in [HUD.name_label, HUD.floor_label, HUD.wallet_label, HUD.scrap_label,
+	for n in [HUD.stance_word, HUD.floor_label, HUD.wallet_label, HUD.scrap_label,
 			HUD.stamina_bar, HUD.wallet_icon, HUD.scrap_icon]:
 		if n.mouse_filter == Control.MOUSE_FILTER_STOP:
 			stoppers.append(n.name)
@@ -237,7 +218,7 @@ func _test_cluster() -> void:
 	HUD.selected_slot = -1
 	HUD._update_equipped_chip()
 	var eq = HUD.equip_box
-	check(not eq.has_item and eq.ammo_text == "" and eq.fraction < 0.0, "nothing selected = the bare box")
+	check(not eq.has_item and eq.ammo_text == "" and eq.fraction < 0.0, "nothing in hand = nothing drawn")
 	HUD.select_slot(0)
 	check(eq.has_item and eq.icon != null, "the selected item's ICON is in the box")
 	check(eq.fraction > 0.99 and not eq.broken and eq.ammo_text == "", "a fresh hammer: full condition and NO numbers")
@@ -248,16 +229,27 @@ func _test_cluster() -> void:
 	var half: Color = eq.current_tint()
 	check(absf(eq.fraction - 0.5) < 0.15, "half worn: fraction about half (%.2f)" % eq.fraction)
 	check(eq.ammo_text == "", "…and still no numbers")
+	check(eq.pips() == 3, "…three of its five pips lit (%d)" % eq.pips())
 	check(fresh.g > fresh.r and half.r > half.b and half != fresh, "the body colour moved from green toward yellow/orange as it wore (%s → %s)" % [str(fresh), str(half)])
 	WorldState.inventory[0].current_durability = 1
 	HUD._update_equipped_chip()
 	eq._drawn_frac = eq.fraction
 	var low: Color = eq.current_tint()
 	check(low.r > low.g * 2.0 and low.r < half.r, "nearly gone: a dark red (%s)" % str(low))
+	check(eq.pips() == 1, "…and one pip")
+	var was_mode: bool = WorldState.is_scavenge_mode
+	WorldState.is_scavenge_mode = true
+	HUD.update_mode_indicator()
+	check(eq.put_away, "scavenging: the weapon is put away, so it is dim")
+	WorldState.is_scavenge_mode = false
+	HUD.update_mode_indicator()
+	check(not eq.put_away, "…in the combat stance it is out, and bright")
+	WorldState.is_scavenge_mode = was_mode
+	HUD.update_mode_indicator()
 	WorldState.inventory[0].current_durability = 0
 	WorldState.inventory[0].is_depleted = true
 	HUD._update_equipped_chip()
-	check(eq.broken and eq.fraction == 0.0 and eq.current_tint() == eq.BROKEN, "worn out = broken: the dull cracked look")
+	check(eq.broken and eq.fraction == 0.0 and eq.current_tint() == eq.BROKEN and eq.pips() == 0, "worn out = broken: the dull cracked look, no pips left")
 	# the colour is one continuous mapping: monotone toward red as condition falls, never jumping
 	var prev: Color = eq.tint_for(1.0)
 	var worst_jump := 0.0
@@ -288,12 +280,6 @@ func _test_cluster() -> void:
 		if placed.distance_to(Vector2(img.get_size()) * 0.5) > 0.75:
 			off_centre.append(str(id))
 	check(off_centre.is_empty(), "every icon's visible art is centred in the box %s" % str(off_centre))
-	check(absf(HUD.mode_label.position.y - HUD.name_label.position.y) < 0.5, "the mode text sits on the name's baseline (same row y, %.0f vs %.0f)" % [HUD.mode_label.position.y, HUD.name_label.position.y])
-	# the three shapes drive the shader's shape uniform
-	for st in eq.STYLES:
-		eq.set_style(st)
-		check(int(eq._mat.get_shader_parameter("shape")) == eq.STYLES.find(st), "%s shape set on the shader" % st)
-	eq.set_style("rounded")
 	HUD.equip_box.clear_item()
 	# a GUN carries its rounds — the only number the box ever shows
 	WorldState.inventory.clear()

@@ -206,9 +206,9 @@ func _draw() -> void:
 		return
 	if str(task.get("id", "")) != shown_id:
 		return
-	if TASKS[shown_id]["keys"] == ["mode_toggle"] and HUD.mode_label != null and HUD.mode_label.is_visible_in_tree():
-		# ...and a ring round the word it changes, by the player's name
-		var m: Rect2 = HUD.mode_label.get_global_rect().grow(5.0 + 2.5 * sin(_t * 5.0))
+	if TASKS[shown_id]["keys"] == ["mode_toggle"] and HUD.equip_box != null and HUD.equip_box.has_item and not HUD.ident_top:
+		# ...and a ring round what it changes: the weapon beside the avatar, bright when it is out
+		var m: Rect2 = HUD.equip_box.get_global_rect().grow(5.0 + 2.5 * sin(_t * 5.0))
 		draw_rect(m, Lamp.fade(Lamp.BRASS_HI, a), false, 3.0)
 	if task.has("at"):
 		_draw_arrow(task["at"], a)

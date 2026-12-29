@@ -278,6 +278,7 @@ func _build() -> void:
 	portrait_rect = TextureRect.new()
 	portrait_rect.position = Vector2(12, 12)
 	portrait_rect.size = Vector2(172, 190)
+	portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -475,9 +476,8 @@ func _refresh() -> void:
 	subtitle_label.text = str(info.get("subtitle", ""))
 	traits_text.text = traits_bbcode(cid) + progression_bbcode()
 	lore_text.text = str(info.get("lore", "No lore recorded yet for %s." % char_name))
-	var tex = load("res://assets/Health_Bar/%s - 1 - Healthy.png" % cid)
-	if tex != null:
-		portrait_rect.texture = tex
+	if HUD.avatar != null:
+		portrait_rect.texture = HUD.avatar.cell(cid, 0, "calm")          # the same drawing as the corner's: one picture of a person
 	# Status header.
 	var where := "the Lobby" if WorldState.current_floor == 0 else "Floor %d" % WorldState.current_floor
 	status_text.text = "[b]Run %d — %s[/b]\nCondition: [b]%s[/b]\n%s\nFelled %d  ·  Scavenged %d\nLooted %d flat%s" % [

@@ -748,23 +748,23 @@ func _test_touch_layout(ov) -> void:
 	check(not p.is_crouching, "a sideways push with a little downward drift doesn't duck")
 	_touch(0, ov.STICK_CENTRE, false)
 	await _flush()
-	# the avatar rides the top-left on a touchscreen, clear of every touch widget, framed; back at the bottom for keyboard + mouse
+	# the avatar rides the top-left on a touchscreen, clear of every touch widget; back at the bottom for keyboard + mouse
 	var pr: Rect2 = HUD.portrait.get_global_rect()
-	check(HUD.ident_top and pr.position.y < 40.0 and pr.end.x < 260.0 and pr.end.y < 140.0 and HUD.ident_frame.visible,
-		"touch: the avatar is top-left in a frame (%s)" % str(pr))
+	check(HUD.ident_top and pr.position.y < 40.0 and pr.end.x < 260.0 and pr.end.y < 140.0,
+		"touch: the avatar is top-left (%s)" % str(pr))
 	var hit: Array = []
 	for w in ov.widgets:
-		if w.visible and Rect2(w.centre - Vector2(maxf(w.half_w, w.radius), w.radius), Vector2(maxf(w.half_w, w.radius), w.radius) * 2.0).intersects(HUD.ident_frame.get_global_rect()):
+		if w.visible and Rect2(w.centre - Vector2(maxf(w.half_w, w.radius), w.radius), Vector2(maxf(w.half_w, w.radius), w.radius) * 2.0).intersects(pr.merge(HUD.equip_box.get_global_rect())):
 			hit.append(w.name)
 	check(hit.is_empty(), "…and under no touch widget %s" % str(hit))
-	check(not HUD.mode_label.visible and HUD.pointer_over_widget(pr.get_center()), "…the text stance pill hides (the overlay has its own) and the avatar is still the journal button")
+	check(HUD.pointer_over_widget(pr.get_center()) and HUD.stamina_bar.get_global_rect() == pr, "…its stamina arc went with it and the avatar is still the journal button")
 	var eq: Rect2 = HUD.equip_box.get_global_rect()
 	check(eq.position.y < 140.0 and eq.end.x < 520.0 and not eq.intersects(pr), "…the in-hand box beside it, not over it (%s)" % str(eq))
 	SettingsManager.set_touch_mode("off")
 	SettingsManager.note_device("kbm")
 	HUD.apply_identity_layout()
-	check(not HUD.ident_top and HUD.portrait.get_global_rect().position.y > 400.0 and not HUD.ident_frame.visible and HUD.mode_label.visible,
-		"keyboard + mouse: the avatar is back bottom-left, no frame, the text pill is shown")
+	check(not HUD.ident_top and HUD.portrait.get_global_rect().position.y > 400.0 and HUD.stamina_bar.get_global_rect() == HUD.portrait.get_global_rect(),
+		"keyboard + mouse: the avatar is back bottom-left, its arc with it")
 	SettingsManager.set_touch_mode("on")
 	HUD.apply_identity_layout()
 	ov.refresh()
