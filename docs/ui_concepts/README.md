@@ -13,3 +13,9 @@ All three: the stance is an open hand / a fist, the bar is about 330-390 px by 6
 Owner: "I don't like how blocky and woody these borders are looking. We can still have clean and clear without needing giant rectangular boxes to indicate what is what. I definitely like the more colourful looking stamina bar but these look a bit too much like a pressure valve system."
 **4. Paint:** no frame, plate or slot anywhere: things stand free with a dark outline, words are outlined pixel type, stamina is a swipe of paint from behind the character's shoulder that dries up toward them. A = red to green along its length; B = one colour that turns with the level.
 Never use the stroke's round red left end (CLAUDE.md, consistency rule 10): it is cut off. Tried and dropped: shoe prints (did not read at this size), a curve round the portrait (a rainbow, a dial). 1456.0 generations left.
+
+## 5. The paint wrapped round the portrait, and new portraits (the owner's own turn of 4)
+Owner, of a curved version seen half-made: "The arc curve, I like that, what about an intuitive arc that wraps around our UI avatar, which fyi we can also use pixellab to actually change and update finally."
+- **Arc:** centre = the middle of the head, radius 34, brush 13 (art pixels, shown 2x), from the left shoulder (-217 degrees) over the top to the right one; the first 20 % is the reserve, in red. It empties back toward the left shoulder.
+- **Portraits:** `portrait-character-pro` (character to portrait, 64 px, 15 generations each) from each one's own idle frame, so clothes and hair are theirs; Joe's hair shortened by `edit-images-v2` (10). The hurt stages are one edit of all four together (10 a stage), which keeps them a set. Healthy, injured (3) and dying (6) are made; 2, 4 and 5 are not. Some come back with a white line on the bottom row: `load` in `ui_portraits_edit.py` cures it.
+- 1341.0 generations left.
