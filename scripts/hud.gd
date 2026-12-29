@@ -340,13 +340,14 @@ func _create_feedback_label() -> void:
 # is clamped inside the viewport, so it's sharp, small, and never out of bounds.
 # --- Crisp, world-anchored interaction prompts (screen-space) --------------
 # Doors, stairwells, balcony zones and dropped loot all post their prompt here.
-# Each renders as a small dark pill (matching the dialogue box) with the crisp
-# pixel font at ONE consistent size, projected from the owner's world anchor each
+# Each is a line of outlined words with the key drawn as a key (prompt_line.gd; a dark pill until round 75), at ONE
+# consistent size, projected from the owner's world anchor each
 # frame and clamped fully on-screen and above the HUD bar. Several can show at
 # once (e.g. a door prompt AND a loot prompt) — one per owner, so one leaving
 # range never wipes another's.
-const WORLD_PROMPT_FONT_SIZE := 17
-const WORLD_PROMPT_PAD := Vector2(13, 6)   # padding around the text inside the pill
+const PromptLine := preload("res://scripts/prompt_line.gd")
+const WORLD_PROMPT_FONT_SIZE := PromptLine.SIZE
+const WORLD_PROMPT_PAD := Vector2(6, 5)    # the room kept clear round the words
 const WORLD_PROMPT_GAP := 12.0             # screen px the pill floats above its anchor
 const WORLD_PROMPT_STACK_GAP := 3.0        # screen px kept between two pills that would overlap (they stack)
 const PROMPT_MAX_RISE := 12.0              # world px: the highest a pill's anchor may stand above the top of the player's head (owner round 49q: "we really need to stop having text so high")
@@ -357,23 +358,16 @@ var _world_prompts: Dictionary = {}        # owner instance_id -> {panel, label,
 func _make_world_prompt() -> Dictionary:
 	var panel := Panel.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE   # never eat world clicks
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.06, 0.08, 0.86)
-	style.border_color = Color(0.0, 0.0, 0.0, 0.5)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(5)
-	panel.add_theme_stylebox_override("panel", style)
-	var label := Label.new()
+	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())      # (the rectangle is only the room it takes: prompt_line.gd draws the words and the key)
+	var label := Label.new()                             # what it says, for the code that asks (never seen itself)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", WORLD_PROMPT_FONT_SIZE)
-	label.add_theme_color_override("font_color", Color(0.96, 0.96, 1.0, 1.0))
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)   # fills + centres in the pill
+	label.visible = false
+	var line := PromptLine.new()
+	panel.add_child(line)
 	panel.add_child(label)
 	panel.visible = false
 	$Control.add_child(panel)
-	return {"panel": panel, "label": label, "pos": Vector2.ZERO}
+	return {"panel": panel, "label": label, "line": line, "pos": Vector2.ZERO}
 
 
 func show_world_prompt(prompt_owner: Node, text: String, world_pos: Vector2) -> void:
@@ -384,6 +378,7 @@ func show_world_prompt(prompt_owner: Node, text: String, world_pos: Vector2) -> 
 		_world_prompts[id] = _make_world_prompt()
 	var e = _world_prompts[id]
 	e["label"].text = SettingsManager.localize(text)
+	e["line"].text = e["label"].text
 	e["pos"] = world_pos
 	if not e["panel"].visible:
 		# Shown now, but its position and size are whatever it last had (nothing at all, the top-left corner, the first time): it is unseen until `_update_world_prompt` has placed it
@@ -433,8 +428,7 @@ func _update_world_prompt() -> void:
 			continue
 		panel.modulate.a = 0.0 if hush else 1.0
 		var label: Label = e["label"]
-		var font := label.get_theme_font("font")
-		var tw: float = font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, WORLD_PROMPT_FONT_SIZE).x
+		var tw: float = PromptLine.width(label.text, e["line"].get_theme_default_font())
 		var pw: float = tw + WORLD_PROMPT_PAD.x * 2.0
 		var ph: float = float(WORLD_PROMPT_FONT_SIZE) + WORLD_PROMPT_PAD.y * 2.0
 		panel.size = Vector2(pw, ph)
@@ -981,6 +975,8 @@ func _update_smoke_fog(delta: float) -> void:
 func _process(delta: float) -> void:
 	_fade_identity_over_player(delta)
 	_feed_stamina_bar()
+	if equip_box != null and equip_box.has_item and equip_box.put_away != (equip_box.is_weapon and WorldState.is_scavenge_mode):
+		_update_equipped_chip()             # (a scene can change the stance without saying so)
 	if _stance_t > 0.0:
 		_stance_t -= delta
 		stance_word.modulate.a = clampf(_stance_t / 0.4, 0.0, 1.0)
@@ -1479,7 +1475,7 @@ func _update_equipped_chip() -> void:
 		ammo = "%d/%d" % [inst.mag_count, inst.get_mag_cap()]
 	if d.get("is_torch", false):
 		frac = WorldState.torch_fraction(inst)          # the vial is the battery: it drains as the torch burns, and is empty when the torch is dead
-	equip_box.set_item(ItemData.get_texture(inst.item_id), frac, broken, ammo, d.get("is_weapon", false) and WorldState.is_scavenge_mode)
+	equip_box.set_item(ItemData.get_texture(inst.item_id), frac, broken, ammo, d.get("is_weapon", false))
 
 
 ## What the player's hand can DO right now, for the touch overlay's big contextual button and the in-hand box's tap

@@ -79,3 +79,22 @@ by searching seeds for `run_character(1) == id` (see `character_stats_test._play
 
 1. ~~Upgrade benches~~ — BUILT (docs/SCRAP_UPGRADES.md).
 2. ~~In-run temporary + permanent upgrades~~ — BUILT v1 as a proposal (docs/PROGRESSION.md).
+
+## The face in the corner (round 75)
+
+The owner on every painted or generated portrait: no front-facing, no anime, "need something more matching our style and not too overly AI designed". So the avatar is **the character's own in-game head and shoulders**, taken off
+their standing sprite at its true pixel size and shown at six screen pixels each. `tools/art/avatars.py` makes a sheet a character (`assets/ui/avatar_*.png`, 14 faces across, 6 stages down; `--check` is in the gate, `--sheet F` draws them all);
+`scripts/hud_avatar.gd` chooses. To give a new character a face: their row in `WHO` there and in `SHEETS` here.
+
+| Stage | What shows |
+|---|---|
+| Healthy | clean |
+| Hurt | a black eye |
+| Injured | the black eye, a split brow bleeding |
+| Wounded | blood down half the face |
+| Severe | a white bandage over the brow and one eye, blood through it and down the cheek |
+| Dying | the same, blinking red once a second |
+| Dead | grey, the eye shut, from the moment they fall until the fade |
+
+**What they are doing about it**, the first that applies: a blow (**wince**), a swing or a shove (**teeth**), scavenging with a thing within 85 px (**screaming**) or 190 px (**frightened**, and for 0.7 s after), out of breath (**heaving**, sweat), the weapon
+out (**set jaw**), otherwise calm: they breathe and blink. One still lying on the floor like a body frightens nobody, so the face never gives it away. `tests/avatar_test.gd`.

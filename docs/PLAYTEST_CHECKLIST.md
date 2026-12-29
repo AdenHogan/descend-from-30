@@ -7,6 +7,7 @@ whatever you like. An hour covers it, in the order below.
 
 **Handy:** F1 opens the dev tools (god mode, warp to a floor, put any quest in any flat, set the run, put fire or a barricade on a floor, spawn an item). F6 on `tools/sound_reel.tscn` plays every new sound with its name; SPACE is the next one, R is again.
 
+- [ ] **The corner** (round 75): can you read your health and breath without looking for them? Is the fright too jumpy, the arc too close or too big? Do you miss your name or the SCAVENGE / COMBAT word?
 - [ ] **The tutorial again, with somebody new** (round 67): do they always know what to do next without asking? Is anything still up too long, or not long enough? Try it once on a pad.
 - [ ] **The maintenance worker** (round 68): on a floor from 17 to 26, by the lift. Is three floors either way enough room to find his fuses? Is the ride worth it?
 - [ ] **Into the Breach** (round 65): somewhere on floors 7-23 you hear screaming. Is it clear where from, and does the race feel fair?

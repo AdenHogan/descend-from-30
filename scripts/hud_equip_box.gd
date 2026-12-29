@@ -65,7 +65,8 @@ var has_item: bool = false
 ## "10/10" for a gun's magazine; "" for everything else (no other numbers, ever).
 var ammo_text: String = ""
 var overlay: Control = null
-var put_away: bool = false
+var is_weapon: bool = false
+var put_away: bool = false                    # a weapon in the scavenge stance: on their back, so dim here
 var _t: float = 0.0
 var _drawn_frac: float = -1.0
 
@@ -95,13 +96,14 @@ func _gui_input(event: InputEvent) -> void:
 		tapped.emit()
 
 
-func set_item(tex: Texture2D, frac: float, is_broken: bool, ammo: String, away: bool = false) -> void:
+func set_item(tex: Texture2D, frac: float, is_broken: bool, ammo: String, weapon: bool = false) -> void:
 	has_item = tex != null
 	icon = tex
 	fraction = frac
 	broken = is_broken
 	ammo_text = ammo
-	put_away = away
+	is_weapon = weapon
+	put_away = weapon and WorldState.is_scavenge_mode
 	if _drawn_frac < 0.0 or not has_item:
 		_drawn_frac = maxf(frac, 0.0)          # snap when the item changes; ease as it wears
 	_apply()

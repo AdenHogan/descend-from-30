@@ -83,7 +83,7 @@ and so is the journal button (the framed avatar top-left IS the journal button).
 - **Context buttons appear only when they would do something**: **USE** (combat), **LISTEN**, **FORCE** only while a world prompt next to you offers them
   (`HUD.world_prompt_mentions("[FORCE]")`). The bag is the HUD's own backpack button (no copy here).
 - **The avatar rides the TOP-left** under a touchscreen (`HUD.apply_identity_layout`, re-run on `device_changed`): a smaller bust in a framed card, the name +
-  stamina beside it, the in-hand box at its right — so the stick no longer sits over it and the journal (the portrait) is easy to hit.
+  stamina round it (the card went in round 75), the in-hand item at its right — so the stick no longer sits over it and the journal (the portrait) is easy to hit.
 Each is a real Control in `hud_widget_extra`, so `HUD.pointer_over_widget` is true over it (a hidden one is not) and a tap on a
 button never also walks / swings in the world. They press `InputEventAction`s, so `_input` handlers and polling both see them; multi-touch
 works (walk + hit). The stick sends analog `move_left/right` (a flick up / down is `move_up/down`).

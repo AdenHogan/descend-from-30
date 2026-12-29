@@ -1,6 +1,6 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-28, after round **73**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-29, after round **75**.
 
 ## Where things stand
 
@@ -16,12 +16,13 @@
 - **Round 68: quest 004, the maintenance worker** (`docs/QUESTS.md`): three fuses, a ride ten floors down, a three-floor leash. His lines are placeholders. Also cured: the lift's passenger was drawn as the coloured template.
 - **Round 69: quest 003, the Babysitter** (`docs/QUESTS.md`): take the baby or leave them; a safe floor or a hostile parent in later runs. Placeholder lines, sounds nobody has heard, unplayed.
 - **Round 73: quest 007, somebody who walks with you** (`docs/QUESTS.md`): the design is a proposal (the sheet had a title only), the lines placeholders, unplayed.
+- **Rounds 74-75: the screen without frames** (concepts: `docs/ui_concepts/README.md`): the living avatar (`docs/CHARACTERS.md` "The face in the corner"), the stamina arc round it (`docs/STAMINA.md` "The arc"), the item in hand, the prompts. **Next in the same look: the pack ring, the found-item panel, speech bubbles, the quest box, the merchant, the workbench** - then the quests below. The owner dislikes: frames, boxes, wood, gauges, front-facing or generated faces, a fist icon.
 - **F1 → Quests** (69b): any quest, at any point of its story, in the flat you choose (`docs/QUESTS.md`). A new quest needs its row in `QuestDev.MOMENTS`.
 - **The owner is writing the quests' text** in `docs/writing/quest_text.xlsx`: when it comes back, `tools/quest_text.py --apply` (`docs/QUESTS.md`). Keep their words exactly.
 - **Next, in the order the owner approved (2026-12-26):** the barricade-keeper (`docs/STAIR_BARRICADES.md` has its groundwork); 005 the Prepper is KEPT, as a joke (`docs/QUEST_LIST.md`). Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
 - **Waits for the owner's yes to spend at Pixel Lab:** biome art, boss set pieces, and everything in the order above. The merchant in the lift is the last figure in the building still drawn as the coloured
   template: a person row in `tools/art/neighbours.py` would dress them (offered, not asked for).
-- **None of rounds 54-64, nor 68-73, has been played by the owner, and nobody has listened to round 60's sounds.** Everything about feel is a first guess.
+- **None of rounds 54-64, nor 68-75, has been played by the owner, and nobody has listened to round 60's sounds.** Everything about feel is a first guess.
 
 ## Checks
 

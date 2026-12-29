@@ -136,18 +136,11 @@ the `animated_sprite.play("crouch_idle")` calls in `Player._pack_tick` / `begin_
 - Stealth: opening the pack is silent. (A rummage noise is a possible cost.)
 - A sound for the flap / the slam.
 
-## The in-hand box (owner round 27)
-The bottom-left "HAMMER 10 / 10 uses" text is gone, and so are two earlier looks (an outline ring, then a solid glossy
-marble — "way too intrusive"). `hud_equip_box.gd` is a 76px little VIAL to the right of the name / mode / stamina
-block: the equipped item's ICON inside dark glass holding a THIN, SMOKY, SEMI-TRANSPARENT liquid (never a solid fill —
-it must not overwhelm the scene) whose COLOUR is the item's condition — ONE calm colour that drifts gradually with every
-use: green (fresh) → yellow → orange → dark red → a faint grey smoke when BROKEN, with a crack over the icon
-(`hud_equip_box.tint_for`, the single mapping; continuous, eased in real time). Things that don't wear (a bandage, a key)
-sit in neutral slate; empty-handed = empty glass. The look is one canvas_item shader on the `Body` child (SDF shape, dark
-glass, liquid that settles denser toward the walls and bottom, a bright lip catching light from the top-left, a soft gloss;
-`density` is how much colour shows). **The icon is centred by its VISIBLE art** (`icon_offset`: the item icons aren't drawn centred in their 56x56 cells — a hammer sat low and left — so the box shifts each by its alpha bounds, whole pixels; locked for every item by `hud_wheel_test`). **The only number it ever shows is a gun's rounds** ("10/10" badge). Three shapes
-(`HUD.set_equip_box_style`: `square` / `rounded` default / `circle`); `scene_capture` steps `eqstyle:` and `wear:` render
-them. Locked by `hud_wheel_test`.
+## What is in hand (owner round 27; without its box since round 75)
+Beside the avatar, `hud_equip_box.gd`: the equipped item's ICON with a dark line round it, and under it a short row of five big pixels, its CONDITION: fewer as it wears, one colour drifting green → yellow → orange → dark
+red (`tint_for`, the single mapping; the last one throbs), none and a crack over the icon when BROKEN. Things that don't wear (a bandage, a key) have no row; empty hands show nothing. The glass vial and its shader went with every other
+frame (the owner: no "giant rectangular boxes to indicate what is what"). **A weapon is bright when it is out and dim when it is put away**: that, and the avatar's face, is how the stance is shown now. Clicking or tapping it uses what is in hand; a
+blade or a bat is taken out, or put away. **The icon is centred by its VISIBLE art** (`icon_offset`). **The only number it ever shows is a gun's rounds** ("8/8"). `scene_capture` step `wear:`. Locked by `hud_wheel_test`.
 
 ## The Codex (journal tab, owner round 27)
 "An item codex that gives the details of durability per item so players can actually know by reading." The journal

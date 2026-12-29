@@ -123,7 +123,7 @@ guarantee the player can never be walled in.
 
 ### 4.3 Health and healing (BUILT)
 Bandages, ice packs, first-aid kits, painkillers and food heal by amounts that upgrades modify. Health shows as a
-portrait (four character sets × six stages) in the bottom-left.
+living portrait in the bottom-left: the character's own head, six stages (round 75, `docs/CHARACTERS.md` "The face in the corner").
 
 ### 4.4 Inventory, the backpack and crafting (BUILT — `BACKPACK.md`)
 - **The backpack is an in-world item.** A new game's characters begin with **pockets only** (2 slots, one carried
@@ -140,8 +140,8 @@ portrait (four character sets × six stages) in the bottom-left.
 
 ### 4.5 Durability, repair and breakage (BUILT)
 Weapons and tools wear and **stay as BROKEN items** (not deleted); a Toolbox repairs the first repairable item; forcing
-doors and tearing barricades cost durability; a gun loses a mark per 6 rounds. In-hand box: a little vial whose smoky
-colour is the held item's condition (green → red → grey).
+doors and tearing barricades cost durability; a gun loses a mark per 6 rounds. What is in hand shows beside the
+avatar: five pips are its condition (green → red), dim when put away.
 
 ### 4.6 The four characters (BUILT — `CHARACTERS.md`, `CHARACTER_STORIES.md`)
 Joe (steady all-rounder; cheaper push + melee), Vivianne (endurance, quieter, slower sprint), Alex (exact hearing,
@@ -152,7 +152,7 @@ carries a personal quest** (banner + journal). The cast/portraits/names are sing
 ### 4.7 Controls, HUD and journal (BUILT — `CONTROLS.md`)
 - One table (`scripts/input_scheme.gd`) builds the InputMap: keyboard + mouse, gamepad, Android touch, four bind
   slots per action, rebindable in Settings, **device-aware prompts** (`[{interact}]` tokens).
-- No bottom bar: the HUD floats — portrait bottom-left with name / mode / stamina bar and the in-hand vial, pack
+- No bottom bar: the HUD floats — the living avatar bottom-left in its stamina arc with what is in hand beside it, no frames (round 75), pack
   button bottom-right, notes + scrap top-right.
 - **Journal** (click the portrait / J): a worn journal of loose papers in each character's own handwriting — Story
   (profile, traits, the cross-run chronicle), Quests, Map (a scrollable plan of all 30 floors + lobby that fills in as you see things: each floor's doors and their state, stairs, lift, maintenance door, flames and soot, the dead and people seen, bodies; `BuildingMap`), Codex.
