@@ -87,7 +87,15 @@ static func _better_than(me: Node) -> Node:
 	if p == null or not is_instance_valid(p):
 		return null
 	var px: float = p.global_position.x
-	var mine := _key(me, px)
+	# A BODY COMES BEFORE A DOOR (owner round 77: standing at a body beside flat 2905, [E] went into the flat). It is searched once and is then out of the way; the door is still there after. So while a body
+	# would answer, no door counts as nearer than it. (One floor under every door's distance, not a rule between pairs: three things in reach can then never each lose to another.)
+	var body_at := -1.0
+	for n in tree.get_nodes_in_group(GROUP):
+		if is_instance_valid(n) and not n.is_queued_for_deletion() and n.is_inside_tree() and _rank(n) == RANK_BODY and _world(n) == world and _ready(n):
+			var kb := _key(n, px, -1.0)
+			if int(kb[0]) == 0 and (body_at < 0.0 or float(kb[1]) < body_at):
+				body_at = float(kb[1])
+	var mine := _key(me, px, body_at)
 	for n in tree.get_nodes_in_group(GROUP):
 		if n == me or not is_instance_valid(n) or n.is_queued_for_deletion() or not n.is_inside_tree():
 			continue
@@ -95,7 +103,7 @@ static func _better_than(me: Node) -> Node:
 			continue
 		if not _ready(n):
 			continue
-		if _less(_key(n, px), mine):
+		if _less(_key(n, px, body_at), mine):
 			return n
 	return null
 
@@ -150,12 +158,19 @@ static func _ready(n: Node) -> bool:
 	return n.has_method("interact_ready") and bool(n.call("interact_ready"))
 
 
-## [stands aside, distance, rank, instance id]
-static func _key(n: Node, px: float) -> Array:
+## [stands aside, distance (a door's is never under `body_at`), rank, instance id]
+static func _key(n: Node, px: float, body_at: float) -> Array:
 	var x: float = float(n.call("interact_x")) if n.has_method("interact_x") else n.global_position.x
-	var rank: int = int(n.call("interact_rank")) if n.has_method("interact_rank") else RANK_THING
+	var rank: int = _rank(n)
 	var aside: int = 1 if n.has_method("interact_aside") and bool(n.call("interact_aside")) else 0
-	return [aside, absf(px - x), rank, n.get_instance_id()]
+	var far: float = absf(px - x)
+	if rank == RANK_DOOR:
+		far = maxf(far, body_at)
+	return [aside, far, rank, n.get_instance_id()]
+
+
+static func _rank(n: Node) -> int:
+	return int(n.call("interact_rank")) if n.has_method("interact_rank") else RANK_THING
 
 
 static func _less(a: Array, b: Array) -> bool:

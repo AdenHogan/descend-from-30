@@ -341,7 +341,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	# The hit flash (pure red modulate) must wear off whatever state we're in — it used to tick
+	# (Round 77, owner: "I don't mean the player character should turn red": the figure is never tinted; the avatar's face flashes, scripts/hud_avatar.gd.) The hurt beat must wear off whatever state we're in — it used to tick
 	# only on the normal-movement path below, so a hit taken while dying, listening, switching
 	# stance or mid-cutscene (door approach, stair/balcony step) left the player SOLID RED until
 	# that state ended (the whole dying countdown). Ticked first, before any early return.
@@ -2806,7 +2806,6 @@ func receive_burn(through_roll: bool = false) -> bool:
 		if is_dead or is_dying or escaping or WorldState.god_mode:
 			return false
 		hit_flash_timer = HIT_FLASH_DURATION
-		animated_sprite.modulate = Color(1, 0, 0, 1)
 	elif not _begin_hit():
 		return false
 	burn_points += 1
@@ -2816,7 +2815,7 @@ func receive_burn(through_roll: bool = false) -> bool:
 	return true
 
 
-## The start every hit shares: false when nothing can land (dead / dying / out the door / god mode), else the reaction.
+## The start every hit shares: false when nothing can land (dead / dying / out the door / god mode), else the reaction (the figure's hurt pose; the red is the avatar's).
 func _begin_hit() -> bool:
 	if is_dead or is_dying or escaping or untouchable:
 		return false
@@ -2834,13 +2833,12 @@ func _begin_hit() -> bool:
 		_lash_cancel = true   # a hit knocks you off the rope job
 	is_hit = true
 	hit_flash_timer = HIT_FLASH_DURATION
-	animated_sprite.modulate = Color(1, 0, 0, 1)
 	animated_sprite.play("hurt")
 	return true
 
 
 func flash_hurt() -> void:
-	# The VISUAL of a hit (red flash + hurt pose) with NO damage — used on a hard
+	# The VISUAL of a hit (the hurt pose, the avatar's red flash) with NO damage — used on a hard
 	# balcony landing to show the drop hurt, when the HP was already spent during
 	# the descent. is_hit holds the hurt frame for HIT_FLASH_DURATION (see the
 	# `elif is_hit: pass` in _physics_process), then it reverts on its own.
@@ -2848,7 +2846,6 @@ func flash_hurt() -> void:
 		return
 	is_hit = true
 	hit_flash_timer = HIT_FLASH_DURATION
-	animated_sprite.modulate = Color(1, 0, 0, 1)
 	animated_sprite.play("hurt")
 
 

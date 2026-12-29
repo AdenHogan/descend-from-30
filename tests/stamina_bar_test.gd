@@ -65,6 +65,7 @@ func _free_all() -> void:
 	_made.clear()
 
 
+const FINE_PX := 3.0
 const SIZE := Vector2(180, 162)           # its grid at the HUD's six screen px a big pixel
 
 
@@ -73,19 +74,20 @@ func _cell(u: float) -> Vector2:
 	var best := Vector2.ZERO
 	var gap := 9.0
 	for c in Bar.arc_cells():
-		if int(c["row"]) == 1 and absf(float(c["u"]) - u) < gap:
-			gap = absf(float(c["u"]) - u)
+		var body: bool = (float(c["k"]) > 0.4 and float(c["k"]) < 0.66) if float(c["thick"]) >= 4.5 else true
+		if body and absf(Bar.along(c) - u) < gap:
+			gap = absf(Bar.along(c) - u)
 			best = Vector2(c["at"]) + Vector2(0.5, 0.5)
-	return best * (SIZE.x / Bar.CELLS.x)
+	return best * FINE_PX
 
 
 ## Just outside the top of the arc: the dark line round it.
 func _edge() -> Vector2:
 	var out := Vector2(0.0, 999.0)
 	for c in Bar.arc_cells():
-		if c["at"].y * 6.0 < out.y:
-			out = Vector2(c["at"]) * 6.0
-	return out + Vector2(3.0, -1.0)
+		if c["at"].y * FINE_PX < out.y:
+			out = Vector2(c["at"]) * FINE_PX
+	return out + Vector2(1.5, -1.0)
 
 
 func _at(b: Control, u: float) -> Color:
@@ -340,17 +342,23 @@ func _test_arc() -> void:
 			for dx in [-1, 0, 1]:
 				n += int(at.has(c["at"] + Vector2i(dx, dy)))
 		lone += int(n < 2)
-		in_grid = in_grid and Rect2i(Vector2i.ZERO, Bar.CELLS).has_point(c["at"])
-		over_face += int((Vector2(c["at"]) + Vector2(0.5, 0.5)).distance_to(Vector2(Bar.PAD) + Vector2(14.0, 12.0)) < 7.0)
+		in_grid = in_grid and Rect2i(Vector2i.ZERO, Bar.CELLS * Bar.FINE).has_point(c["at"])
+		over_face += int(((Vector2(c["at"]) + Vector2(0.5, 0.5)) / Bar.FINE).distance_to(Vector2(Bar.PAD) + Vector2(14.0, 12.0)) < 7.0)
 	check(lone == 0 and in_grid and over_face == 0, "no loose pixel (%d), none outside its own grid, none over the face (%d)" % [lone, over_face])
 	check(Bar.CELLS == Avatar.CELL + Bar.PAD, "it and the avatar share one grid")
 	var lo: Vector2 = _cell(0.0)
 	var hi: Vector2 = _cell(1.0)
 	var side: Vector2 = _cell(0.6)
-	check(absf(lo.x - (Bar.PAD.x + Bar.CELLS.x) * 3.0) < 18.0 and lo.y > SIZE.y * 0.9, "its red tip is under the middle of the figure (%s)" % str(lo))
-	check(side.x < SIZE.x * 0.2 and hi.x < SIZE.x * 0.3 and hi.y < SIZE.y * 0.3, "…it goes round by the left (%s) to beside the top of the head (%s): nothing over the head, nothing on the right" % [str(side), str(hi)])
-	check(bands[4] > bands[3] and bands[3] > bands[2] and bands[2] > bands[1] and bands[1] >= bands[0], "…and thins all the way down to the red (%s)" % str(bands))
-	check(at.keys().filter(func(q): return q.x == int(lo.x / 6.0)).size() == 1, "…to one pixel")
+	check(absf(lo.x - (Bar.PAD.x + Bar.CELLS.x) * 3.0) < 36.0 and lo.y > SIZE.y * 0.85 and lo.y < SIZE.y - FINE_PX * 2.0, "its red tip is under the figure, clear of the edge of the screen (%s)" % str(lo))
+	check(side.x < SIZE.x * 0.2 and hi.x < SIZE.x * 0.36 and hi.y < SIZE.y * 0.3, "…it goes round by the left (%s) to beside the top of the head (%s): nothing over the head, nothing on the right" % [str(side), str(hi)])
+	check(bands[3] > bands[2] and bands[2] > bands[1] and bands[1] >= bands[0], "…and thins all the way down from the slanted end to the red (%s)" % str(bands))
+	check(at.keys().filter(func(q): return q.x == int(lo.x / FINE_PX)).size() <= 2, "…to a point")
+	# "lopsided, it's not really a good arc" (round 77): every pixel of its outer edge lies on ONE circle
+	var off := 0.0
+	for c in cells:
+		if float(c["k"]) * float(c["thick"]) < 0.5:
+			off = maxf(off, absf((Vector2(c["at"]) + Vector2(0.5, 0.5)).distance_to(Bar.CENTRE * Bar.FINE) - Bar.RADIUS * Bar.FINE))
+	check(off <= 1.0, "its outer edge is one true circle, end to end (never %.2f of its pixels off)" % off)
 	_free_all()
 
 
@@ -366,7 +374,7 @@ func _test_paint() -> void:
 	var unlit := 0
 	var all: Array = full.paint(SIZE.x, SIZE.y)
 	for c in Bar.arc_cells():
-		var q: Vector2 = (Vector2(c["at"]) + Vector2(0.5, 0.5)) * 6.0
+		var q: Vector2 = (Vector2(c["at"]) + Vector2(0.5, 0.5)) * FINE_PX
 		unlit += int(_same(_px(all, q.x, q.y), spent, 0.03))
 	check(unlit == 0, "…and every one of its pixels is lit (%d are not)" % unlit)
 	# part spent: it dries up from the green end

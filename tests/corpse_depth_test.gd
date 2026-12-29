@@ -117,6 +117,10 @@ func _test_live_corpse() -> void:
 	check(z.is_dead and spr.animation == "Death" and spr.frame == spr.sprite_frames.get_frame_count("Death") - 1, "it has died and finished falling")
 	check(absf(spr.position.y - (alive_y + CD.DROP)) < 0.01, "the body is drawn exactly DROP (%.0f px) lower than it stood (sprite y %.1f -> %.1f)" % [CD.DROP, alive_y, spr.position.y])
 	check(z.z_index == CD.Z, "the player on the lane, level with it: the body draws OVER them (z %d)" % z.z_index)
+	var lies_at: float = z.global_position.y
+	z.global_position.y -= 15.0                          # killed off the line (stepping off the stairs, still settling): nothing dead floats (owner round 77)
+	await _frames(30)
+	check(absf(z.global_position.y - lies_at) <= CD.OFF_LINE, "a body left 15 px in the air comes down on to the floor (%.1f of %.1f)" % [z.global_position.y, lies_at])
 	_plane(p, true)
 	await _frames(4)
 	check(absf(p.feet_position().y - 339.0) < 0.6, "the player up on the back plane (feet %.0f)" % p.feet_position().y)
@@ -145,7 +149,7 @@ func _test_static_corpses() -> void:
 	var apt := "1001"
 	var scene_path := "res://scenes/room.tscn"
 	WorldState.killed_zombies["t:std"] = {"x": 500.0, "y": 304.0, "floor": 10, "scene": scene_path, "apartment_id": apt, "type": "standard"}
-	WorldState.killed_zombies["t:big"] = {"x": 760.0, "y": 308.0, "floor": 10, "scene": scene_path, "apartment_id": apt, "type": "big"}
+	WorldState.killed_zombies["t:big"] = {"x": 760.0, "y": 297.0, "floor": 10, "scene": scene_path, "apartment_id": apt, "type": "big"}
 	var room = await _room_keep_kills(apt)
 	var p = room.get_node("Player")
 	var bodies := []
@@ -357,10 +361,11 @@ func _test_other_kinds() -> void:
 		n.is_dead = true
 		await _frames(4)
 		check(n.z_index == CD.Z, "a dead member of group %s level with the player is over them (z %d)" % [g, n.z_index])
-		n.global_position.y = feet - 30.0
-		await _frames(4)
-		check(n.z_index == 0, "…one lying 30 px behind them stays under (z %d)" % n.z_index)
+		n.global_position.y = feet - 20.0
+		await _frames(30)
+		check(absf(n.global_position.y - feet) <= CD.OFF_LINE and n.z_index == CD.Z, "…one that fell 20 px above the floor comes down on to it (%.1f of %.1f)" % [n.global_position.y, feet])
 		n.is_dead = false
+		n.z_index = 1
 		n.global_position.y = feet
 		await _frames(4)
 		check(n.z_index == 0 or n.z_index == 1, "…a living one is never lifted by the sorter (z %d)" % n.z_index)

@@ -11,6 +11,7 @@ extends Node
 const CELL := Vector2i(28, 27)
 ## The columns of a sheet, in tools/art/avatars.py's own order (the test compares the two lists).
 const FRAMES := ["calm", "calm_left", "calm_right", "blink", "tired_in", "tired_out", "wince", "scared", "scream", "grit", "grit_left", "grit_right", "grit_blink", "attack"]
+const HIT_RED_TIME := 0.45
 const ROW_SEVERE := 4                     # dying is this row, blinking red
 const ROW_DEAD := 5
 const SHEETS := {
@@ -34,6 +35,8 @@ var character := ""
 var stage := 0                            # 0..5: the player's HealthState
 var shown_mood := "calm"
 var shown_frame := "calm"
+var _hit_red := 0.0                       # a blow just landed: one red flash of the picture, fading (the figure in the world is never tinted)
+var _was_hit := false
 var danger := 0.0                         # how red the picture is right now (the portrait's shader)
 
 var _t := 0.0
@@ -119,6 +122,7 @@ func _state(delta: float) -> Dictionary:
 		"dead": pl.is_dead,
 		"dying": pl.is_dying,
 		"hurt": pl.is_hit or _wince > 0.0,
+		"hit": pl.is_hit,
 		"attacking": pl.is_attacking or pl.is_pushing,
 		"near": _near,
 		"weapon_away": WorldState.is_scavenge_mode,
@@ -130,6 +134,7 @@ func _process(delta: float) -> void:
 	var dt: float = delta / maxf(Engine.time_scale, 0.05)      # (real time, like the arc: the quick look at the bag does not slow their breath)
 	_t += dt
 	_wince = maxf(_wince - dt, 0.0)
+	_hit_red = maxf(_hit_red - dt / HIT_RED_TIME, 0.0)
 	_fear = maxf(_fear - dt, 0.0)
 	_blink_in -= dt
 	if _blink_in <= -BLINK_TIME:
@@ -157,7 +162,13 @@ func refresh(s: Dictionary) -> void:
 	shown_frame = frame_of(m, _t, _blink_in <= 0.0, look)
 	var row: int = ROW_DEAD if m == "dead" else mini(stage, ROW_SEVERE)
 	portrait.texture = cell(character, row, shown_frame)
-	danger = dying_red(_t) if s.get("dying", false) or (m != "dead" and stage == 5) else 0.0
+	var hit: bool = bool(s.get("hit", false))
+	if hit and not _was_hit:
+		_hit_red = 1.0
+	_was_hit = hit
+	if m == "dead":
+		_hit_red = 0.0
+	danger = maxf(DYING_RED * minf(_hit_red * 1.6, 1.0), dying_red(_t) if s.get("dying", false) or (m != "dead" and stage == 5) else 0.0)
 	if portrait.material is ShaderMaterial:
 		portrait.material.set_shader_parameter("danger", danger)
 

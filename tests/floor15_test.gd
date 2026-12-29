@@ -385,7 +385,7 @@ func _test_body_beside_a_door() -> void:
 	for i in range(8):
 		await get_tree().physics_frame
 	check(door.player_nearby and corpse.player_nearby, "x 690: the door's reach and the body's both hold the player")
-	check(not door._other_is_nearer() and corpse._other_is_nearer(), "x 690 (door 6 px, body 10 px): the door answers, the body yields")
+	check(door._other_is_nearer() and not corpse._other_is_nearer(), "x 690 (door 6 px, body 10 px): the body answers though the door is nearer - it is there once, the door is there after (owner round 77)")
 	# the body is nearer than the door: a real press
 	p.global_position = Vector2(703.0, p.global_position.y)
 	for i in range(8):

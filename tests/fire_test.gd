@@ -1025,12 +1025,12 @@ func _test_hit_flash_clears() -> void:
 	await get_tree().physics_frame
 	p.flash_hurt()
 	p.is_cutscene = true
-	check(p.animated_sprite.modulate == Color(1, 0, 0, 1), "hit flash turns the player red")
+	check(p.is_hit and p.animated_sprite.modulate == Color(1, 1, 1, 1), "a hit is a hurt beat, and never paints the character (the avatar's face goes red: avatar_test)")
 	var t := 0.0
 	while t < p.HIT_FLASH_DURATION + 0.3:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
-	check(p.animated_sprite.modulate == Color(1, 1, 1, 1), "the flash wears off during a cutscene")
+	check(p.animated_sprite.modulate == Color(1, 1, 1, 1), "…nor after it")
 	check(not p.is_hit, "is_hit clears during a cutscene")
 	p.free()
 

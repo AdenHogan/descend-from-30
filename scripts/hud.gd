@@ -413,8 +413,14 @@ func _update_world_prompt() -> void:
 		if not panel.visible:
 			continue
 		panel.modulate.a = 0.0 if hush else 1.0
-		var label: Label = e["label"]
-		var tw: float = PromptLine.width(label.text, e["line"].get_theme_default_font())
+		# ONE KEY, ONE MEANING (owner round 77, a door and a body each saying [E]: "two opportunities to press E, but when doing so enters the room. It's confusing"): only the thing the press would
+		# really go to (InteractArbiter) shows it. The other keeps what else it offers (a door's Listen), or steps aside.
+		var says: String = answer_free(e["label"].text) if _press_goes_elsewhere(instance_from_id(id)) else e["label"].text
+		e["line"].text = says
+		if says == "":
+			panel.modulate.a = 0.0
+			continue
+		var tw: float = PromptLine.width(says, e["line"].get_theme_default_font())
 		var pw: float = tw + WORLD_PROMPT_PAD.x * 2.0
 		var ph: float = float(WORLD_PROMPT_FONT_SIZE) + WORLD_PROMPT_PAD.y * 2.0
 		panel.size = Vector2(pw, ph)
@@ -429,6 +435,21 @@ func _update_world_prompt() -> void:
 		panel.position = Vector2(x, y)      # (`_separate_world_prompts`, next, has the last word: it puts it on whole pixels)
 		shown.append({"id": id, "panel": panel, "sx": screen.x})
 	_separate_world_prompts(shown)
+
+
+## Would an [interact] press go to something other than `who` right now?
+func _press_goes_elsewhere(who: Object) -> bool:
+	return who is Node and who.is_inside_tree() and who.is_in_group(InteractArbiter.GROUP) and InteractArbiter.beaten(who)
+
+
+## A prompt without its [interact] key and what that key would do; "" when no other key is left in it.
+static func answer_free(text: String) -> String:
+	var key := "[%s]" % SettingsManager.action_text("interact")
+	var a: int = text.find(key)
+	if a < 0:
+		return text
+	var next: int = text.find("[", a + key.length())
+	return text.substr(next).strip_edges() if next >= 0 else (text.substr(0, a).strip_edges() if text.substr(0, a).contains("[") else "")
 
 
 ## The world y above which no pill's anchor may stand: `PROMPT_MAX_RISE` over the top of the player's head (-INF when there is no player, so nothing is clamped between scenes).
@@ -1192,7 +1213,7 @@ func apply_identity_layout() -> void:
 		var big: float = pr.size.x / 28.0
 		stamina_bar.position = pr.position - Vector2(stamina_bar.PAD) * big
 		stamina_bar.size = Vector2(stamina_bar.CELLS) * big
-		if _portrait_outline_mat != null:             # nothing of the figure shows outside the crescent's own circle, on its side
+		if _portrait_outline_mat != null:             # nothing of the figure shows outside the crescent's own circle, below its middle
 			_portrait_outline_mat.set_shader_parameter("ring", Vector3((stamina_bar.CENTRE.x - stamina_bar.PAD.x) * big, stamina_bar.CENTRE.y * big, (stamina_bar.RADIUS - 0.5) * big))
 	if equip_box != null:
 		equip_box.position = Vector2(pr.end.x + 4.0, pr.end.y - equip_box.size.y - (0.0 if ident_top else 8.0))
@@ -1694,7 +1715,7 @@ uniform float width = 0.5;          // half of one of the avatar's own big pixel
 uniform float danger = 0.0;         // dying: the whole picture goes red (hud_avatar.gd)
 uniform vec4 stance : source_color = vec4(0.07, 0.055, 0.08, 1.0);   // the line round the figure: green = scavenge, red = combat
 uniform vec4 rim : source_color = vec4(1.0, 1.0, 1.0, 1.0);
-uniform vec3 ring = vec3(0.0);      // the stamina crescent's circle (middle, radius; px of this control): the figure is cut to it on the near side, below its middle
+uniform vec3 ring = vec3(0.0);      // the stamina crescent's circle (middle, radius; px of this control): the figure stands in it: cut to it all the way round, below its middle
 varying vec2 at;
 void vertex() { at = VERTEX; }
 void fragment() {
@@ -1718,7 +1739,7 @@ void fragment() {
 	}
 	float lum = dot(col.rgb, vec3(0.333));
 	outc.rgb = mix(outc.rgb, clamp((lum * 0.45 + 0.27) * vec3(1.35, 0.12, 0.14), 0.0, 1.0), danger * step(0.35, col.a));
-	if (ring.z > 0.0 && at.x < ring.x && at.y > ring.y && distance(at, ring.xy) > ring.z)
+	if (ring.z > 0.0 && at.y > ring.y && distance(at, ring.xy) > ring.z)
 		outc.a = 0.0;
 	COLOR = outc;
 }

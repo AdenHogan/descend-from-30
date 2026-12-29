@@ -179,6 +179,18 @@ func _test_live() -> void:
 	HUD.update_portrait(0)
 	av._process(0.01)
 	check(av.shown_mood == "grit", "getting BETTER does not hurt")
+	# a blow: the avatar flashes red once and the figure in the world does not (the owner: "I don't mean the player character should turn red")
+	p.is_dead = false
+	WorldState.god_mode = false
+	av._process(1.0)
+	var calm_red: float = av.danger
+	p.flash_hurt()
+	av._process(0.02)
+	var hit_red: float = av.danger
+	check(p.is_hit and p.animated_sprite.modulate == Color.WHITE and p.modulate == Color.WHITE, "a blow does not tint the character (%s)" % str(p.animated_sprite.modulate))
+	p.is_hit = false
+	av._process(1.0)
+	check(calm_red == 0.0 and hit_red > 0.4 and av.danger == 0.0, "…the avatar flashes red, once (%.2f, %.2f, %.2f)" % [calm_red, hit_red, av.danger])
 	p.is_dying = true
 	HUD.update_portrait(5)
 	var reds := {}
