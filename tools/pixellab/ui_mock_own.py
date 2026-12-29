@@ -91,41 +91,55 @@ def key(o,x,y,ch,text):
     import mock2
     d=ImageDraw.Draw(o);d.fontmode='1';d.text((x+21,y+18),ch,font=mock2.font(16,True) if hasattr(mock2,'font') else None,fill=(40,32,34,255),anchor='mm')
     otext(o,(x+52,y+20),text,16,(255,246,222,255),True,'lm')
-from ui_stages import stage
+from ui_stages2 import stage,tint
 raw=[native(n) for n in WHO];eyes_of={};CEN={};ALL=[]
 for m in raw:
     L=[]
-    for s in range(6):
+    for s in range(7):
         q,e=stage(m,s,eyes);eyes_of[id(q)]=e;L.append(q)
         if s==0:
             y0,y1,a,b,c,d=e;hd=q[:y1+3,:,3]>0;xs=np.nonzero(hd.any(0))[0];ty=int(np.nonzero(hd.any(1))[0][0]);cen=(max((b+c)//2-2,int(round((xs[0]+xs[-1]+1)/2))),(ty+y1+6)//2)
         CEN[id(q)]=cen                                  # the arc does not move with the head
     ALL.append(L)
-def scene(who,s,v,grab=False):
-    o=BG.copy();m=ALL[who][s];a=av(m,v);o.alpha_composite(a,(8,648-a.height));x=8+a.width+10
-    bat=outline(icon('013').resize((56,56),0),t=2);put(o,bat,x,648-68);f=hand(HAND if grab else FIST,ALL[who][0],5);put(o,f,x+70,648-f.height-10)
+def scene(who,s,v,grab=False,m=None):
+    """no fist: the weapon says it - bright in hand, dim when it is put away"""
+    o=BG.copy();m=ALL[who][s] if m is None else m;a=av(m,v);o.alpha_composite(a,(8,648-a.height));x=8+a.width+8
+    w=icon('013').resize((56,56),0)
+    if grab: q=np.array(w).astype(float);q[...,:3]*=.38;w=Image.fromarray(q.astype('uint8'))
+    put(o,outline(w,t=2),x,648-68)
     A=np.array(Image.open('../cap/uiP/f000.png').convert('RGB')).astype(int);b0=np.array(BG.convert('RGB')).astype(int)
     mm=np.abs(A-b0).max(-1)>14;mm[:,:1060]=False;mm[:520]=False;mm[622:]=False;q=np.array(o);q[mm,:3]=A[mm];o=Image.fromarray(q);otext(o,(1104,634),'B',16,(255,246,222,255),True,'mm')
     for y,i,t in((12,'033','14'),(56,'037 - Scrap Bag','37')):
         c=outline(icon(i,.7),t=2);put(o,c,1056,y+(40-c.height)//2);otext(o,(1140,y+20),t,16,(255,246,222,255),True,'rm')
     key(o,590,190,'E','Enter 2401');return o
+N=('Healthy','Hurt','Injured','Wounded','Severe','Dying','Dead')
+def tinted(r,t): q=tint(ALL[r][4],t);eyes_of[id(q)]=eyes_of[id(ALL[r][4])];CEN[id(q)]=CEN[id(ALL[r][4])];KEEP.append(q);return q
+KEEP=[]
 if __name__=='__main__':
-    o=Image.new('RGBA',(1152,850),(30,27,34,255));o.paste(scene(0,0,.74),(0,0))
-    for i,(v,t) in enumerate([(1,'Full'),(.6,'Tiring'),(.2,'Reserve only'),(.07,'Nearly out')]):
-        a=av(ALL[0][0],v);put(o,a,60+i*285,828-a.height);otext(o,(60+i*285+a.width//2,839),t,16,(255,246,222,255),False,'mm')
-    o.convert('RGB').save('own1.png')
-    o=Image.new('RGBA',(1440,900),(30,27,34,255))
-    for c,t in enumerate(('1 Healthy','2 Hurt','3 Injured','4 Wounded','5 Severe','6 Dying')): otext(o,(240+c*216,14),t,16,(246,200,60,255),True,'mm')
+    o=Image.new('RGBA',(1560,900),(30,27,34,255));X=lambda c:220+c*205
+    for c,t in enumerate(N): otext(o,(X(c),14),t,16,(246,200,60,255),True,'mm')
+    otext(o,(X(5),34),'blinks red',16,(255,246,222,255),False,'mm')
     for r in range(4):
         otext(o,(8,130+r*214),WHO[r].title(),16,(255,246,222,255),True,'lm')
-        for c in range(6): a=av(ALL[r][c],(1,.84,.68,.5,.3,.1)[c]);put(o,a,240+c*216-a.width//2,238+r*214-a.height)
-    o.convert('RGB').save('own2.png')
-    o=Image.new('RGB',(1152,6*170))
-    for i in range(6): o.paste(scene(0,i,.74).convert('RGB').crop((0,478,1152,648)),(0,i*170))
-    o=o.crop((0,0,560,1020)).convert('RGBA')
-    for i,t in enumerate(('1 Healthy','2 Hurt','3 Injured','4 Wounded','5 Severe','6 Dying')): otext(o,(340,i*170+120),t,16,(246,200,60,255),True,'lm')
-    o.convert('RGB').save('own4.png')
-    # how different is each pair? share of the head's pixels that change colour clearly (> 60 of 765)
-    for r in range(4):
-        L=[q[3:19,3:-3].astype(int) for q in ALL[r]];f=lambda i,j:100*(np.abs(L[i][...,:3]*(L[i][...,3:]>0)-L[j][...,:3]*(L[j][...,3:]>0)).sum(-1)>60).sum()//((L[0][...,3]>0).sum())
-        print(WHO[r],'next stage:',[int(f(i,i+1)) for i in range(5)],'closest of any two:',min(int(f(i,j)) for i in range(6) for j in range(i)))
+        for c in range(7):
+            m=tinted(r,.62) if c==5 else ALL[r][c];a=av(m,(1,.84,.68,.5,.3,.12,0)[c]);put(o,a,X(c)-a.width//2,238+r*214-a.height)
+    o.convert('RGB').save('it1.png')
+    o=Image.new('RGBA',(1152,648+0));o.paste(scene(0,2,.74),(0,0));o.convert('RGB').save('it2.png')
+    # the last seconds: blink, blink faster, the fall, then the dead picture and the fade
+    F=[];D=[]
+    def add(im,ms,f=0):
+        im=im.convert('RGB').crop((0,428,460,648)).resize((920,440),0)
+        if f: im=Image.blend(im,Image.new('RGB',im.size,(0,0,0)),f)
+        F.append(im);D.append(ms)
+    st=[scene(0,4,.12,m=tinted(0,t)) if t else scene(0,4,.12) for t in(0,.35,.72)]
+    for k in range(5):
+        add(st[0],520);add(st[1],70);add(st[2],260);add(st[1],70)
+    dd=scene(0,6,0);add(dd,1500)
+    for f in(.25,.5,.75,1): add(dd,140,f)
+    D[-1]=900
+    P=[f.quantize(128) for f in F];P[0].save('it3.gif',save_all=True,append_images=P[1:],duration=D,loop=0,optimize=False)
+    o=Image.new('RGB',(1152,340))
+    for i,g in enumerate((False,True)): o.paste(scene(0,0,.74,g).convert('RGB').crop((0,478,1152,648)),(0,i*170))
+    o=o.crop((0,0,640,340)).convert('RGBA')
+    for i,t in enumerate(('Fighting: weapon bright','Searching: put away')): otext(o,(270,i*170+126),t,16,(255,246,222,255),True,'lm')
+    o.convert('RGB').save('it4.png')
