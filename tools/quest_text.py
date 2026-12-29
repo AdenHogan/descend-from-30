@@ -44,6 +44,13 @@ STORY = {
         ("saved", "2. You got to them", "They are alive, and can teach you something. The biggest of the things drops the flat's key.", "Every one of the things in there is dead.", "Ask how they could tell: 3. Let them rest: stays here.", "The neighbour", True),
         ("taught", "3. They teach you to listen", "You get the upgrade. This line is said once, straight after your choice; from then on they talk as an ordinary neighbour you saved.", "You asked.", "Nowhere: this ending holds.", "The neighbour", True),
         ("lost", "4. You were too late", "They are dead at the far end of the flat.", "The things reached them, or a run passed.", "Nowhere.", "", True)]},
+    "walk": {"who": "The neighbour", "what": "A neighbour is caught on the wrong floor. Walk them down to their own flat, four to six floors below.", "steps": [
+        ("offer", "1. They ask to come with you", "They are standing in a corridor and call to you. They have nothing to fight with.", "Reach their floor and talk to them.", "Come with me: 2. Not now: stays here.", "The neighbour", True),
+        ("walking", "2. Walking with you", "They keep a step behind, come through doors, stairs and the lift after you, and get behind you when a thing is near.", "You said yes, or told them to come on.", "Wait here: 3. Their flat: 4. A thing on them for too long: 6.", "The neighbour", False),
+        ("waiting", "3. Waiting for you", "They keep low where you left them. They also end up here if you leave a floor while a thing is on them, or if you die.", "You told them to wait, left them behind, or a run ended.", "Come on: 2.", "The neighbour", False),
+        ("home", "4. Home", "On their own floor they walk to their door. They see to your wounds and offer to teach you one of two things.", "You got them to their floor.", "Either lesson: 5.", "The neighbour", True),
+        ("settled", "5. Safe in their flat", "LATER RUNS: their flat is safe, they patch you up once a run and have put a little by for you.", "You chose a lesson.", "Nowhere: this ending holds.", "The neighbour", True),
+        ("lost", "6. They didn't make it", "They lie where they fell, in this run and the later ones.", "A thing was on them for too long.", "Nowhere.", "", True)]},
     "johnny": {"who": "Johnny", "what": "Johnny trades: ten bullets for a very good gun, then twenty more for a lesson.", "steps": [
         ("offer", "1. Ten bullets for a gun", "Johnny holds his floor and keeps count of what you hand over, across all three characters.", "Reach his floor and talk to him.", "Tenth bullet: 2. Not now: stays here.", "Johnny", True),
         ("paid", "2. Twenty more", "He has given you the gun and offers to teach you something for twenty more.", "You have paid ten.", "Twentieth bullet: 3.", "Johnny", True),
@@ -65,13 +72,23 @@ CODE = [
     ("johnny", "scripts/quests.gd", "Message", "... and what it does", "+10% chance to land a headshot."),
     ("breach", "scripts/quests.gd", "Upgrade", "What the neighbour teaches you: its name", "Improved Hearing"),
     ("breach", "scripts/quests.gd", "Message", "... and what it does", "Listen 40% faster, and hear exactly how many are in there."),
+    ("walk", "scripts/quests.gd", "Upgrade", "The first thing they can teach you: its name", "Soft Tread"),
+    ("walk", "scripts/quests.gd", "Message", "... and what it does", "Your movement makes 25% less noise."),
+    ("walk", "scripts/quests.gd", "Upgrade", "The second thing: its name", "Even Pace"),
+    ("walk", "scripts/quests.gd", "Message", "... and what it does", "Sprinting uses 20% less stamina."),
+    ("walk", "scripts/quest_walk.gd", "Message", "You leave a floor while a thing is on them", "One of the things was on them. You've left them behind."),
+    ("walk", "scripts/quest_walk.gd", "Message", "The same, by going into a flat", "One of the things was on them. They're still out there."),
+    ("walk", "scripts/quest_walk.gd", "Message", "You jump past a barricade they cannot get by", "They can't get past the barricade. You've left them behind."),
+    ("walk", "scripts/quest_walk.gd", "Message", "You try to take them up to floor 29", "They won't go any further that way."),
+    ("walk", "scripts/quest_walk.gd", "Message", "The lift goes past their floor (their flat's number follows)", "They got home. Flat %s."),
+    ("walk", "scripts/quest_walk.gd", "Message", "A thing was on them for too long", "They didn't make it."),
+    ("walk", "scripts/quest_walk.gd", "End of run summary", "If you got them home", "Walked a neighbour home."),
     ("baby", "scripts/quest_baby.gd", "Message", "When you hand the baby over", "They patch you up."),
     ("baby", "scripts/quest_baby.gd", "End of run summary", "If you killed the parent", "Killed somebody who was looking for their child."),
 ]
 TO_COME = [
     ("002", "The Shopkeeper", "The things are attacking the lift doors on floor 25. Save the shopkeeper, and the shop is there for every run; sneak past, and later runs find him dead with a few things to take, and no shop or upgrades at all."),
     ("005", "The Prepper", "A strangely locked door and somebody moving behind it. She was ready for the end of the world, the wrong one, and she does not rule out that the government did this too. Bring her what she needs and you can heal and resupply; leave her, and later runs find her harder to please. A joke at her own expense."),
-    ("007", "Escort to Safety", "Not designed yet."),
     ("008", "Key to the Lost Heirloom", "Not designed yet."),
     ("009", "The Looter", "Not designed yet."),
     ("011", "The Stolen Sword", "Not designed yet."),
@@ -84,6 +101,7 @@ MOMENTS = {
     "defender": ("Somebody who fights (Johnny, the worker and the parent use these too)", {"greet": "You come near for the first time", "greet_again": "You come near again", "spot": "They see one coming", "engage": "They fight", "help": "They help you fight", "wounded": "Badly hurt", "recovered": "Able to fight again",
         "out_of_ammo": "Gun is empty", "clear": "The fight is over", "thanks": "You helped them", "helped": "You stood by them: their floor will be quiet later", "helped_last": "The same, in the last run", "haven": "Holding a quiet floor (also the parent on the safe floor)"}),
     "hider": ("Somebody hiding (the neighbour in Into the Breach too)", {"peek": "They hear you", "trust": "They see you are a person", "freeze": "Keeping still", "panic": "Found", "relieved": "The danger has gone", "gift": "They give you something", "thanks": "Talking afterwards", "cornered": "Nowhere to run"}),
+    "walker": ("The neighbour who walks with you", {"greet": "You come near for the first time", "greet_again": "You come near again", "nearly": "On their own floor, making for their door"}),
     "waiter": ("Somebody waiting at the lift", {"mutter": "Talking to themselves", "bang": "Banging on the doors", "startle": "You surprise them", "calm": "You calm them down", "thanks": "Talking afterwards", "flee": "They run"}),
 }
 
@@ -278,7 +296,7 @@ def write(path):
     how = [("Write in the yellow cells", "The white column beside each one is what the game says now. Leave yellow empty to keep it."),
            ("To remove a line", "Type DELETE in the yellow cell. Works for spoken lines that have others beside them."),
            ("To add a line", "Use the empty rows under a set of lines. The game picks one of the set at random each time."),
-           ("Words in { }", "The game fills these in: {flat} 2304, {floor} 23, {goal} how many are asked for, {paid} how many you have given, {left} how many are still owed. In Everyday lines, {item}, {where} and {player} too. Keep the brackets exactly as they are. A line can only use the ones its own row uses, plus {flat} and {floor} on the quest sheets."),
+           ("Words in { }", "The game fills these in: {flat} 2304, {floor} 23, {goal} how many are asked for, {paid} how many you have given, {left} how many are still owed, {to} the floor somebody lives on, {at} the floor they are waiting on. In Everyday lines, {item}, {where} and {player} too. Keep the brackets exactly as they are. A line can only use the ones its own row uses, plus {flat} and {floor} on the quest sheets."),
            ("Aim for", "A comfortable length on screen. Going a little over is fine, except the Quest box line, which cannot be longer than %d." % MAX_BRIEF),
            ("House rules", "British English. Nobody names what is happening or what caused it, nobody was prepared, and the enemies are only ever \"the things\"."),
            ("When you are ready", "Save the file and send it to Claude. It is put into the game from the yellow cells, so the last column has to stay as it is.")]
@@ -347,7 +365,7 @@ def merge(texts, edits):
             if new == "DELETE" and not in_pool:
                 bad.append("%s: this one cannot be removed" % id_); continue
             siblings = " ".join(at(data, path[:-1])) if in_pool else str(old)
-            allowed = set(re.findall(r"\{\w+\}", siblings)) | ({"{flat}", "{floor}"} if name == "quests" else {"{player}"})
+            allowed = set(re.findall(r"\{\w+\}", siblings)) | ({"{flat}", "{floor}"} | ({"{to}", "{at}"} if path[0] == "walk" else set()) if name == "quests" else {"{player}"})
             odd = set(re.findall(r"\{[^}]*\}?|\}", new)) - allowed
             if odd: bad.append("%s: the game cannot fill in %s here" % (id_, " ".join(sorted(odd)))); continue
             if path[-1] == "brief" and len(new) > MAX_BRIEF: bad.append("%s: %d letters, %d at most" % (id_, len(new), MAX_BRIEF)); continue

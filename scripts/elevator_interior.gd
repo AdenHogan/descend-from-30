@@ -58,6 +58,13 @@ func _spawn_rider() -> void:
 		# (without the player's script nobody dresses him: the bare sprite is the rig's colour-coded template, which is what rode the lift until round 68)
 		PlayerRig.apply(p, spr, WorldState.current_character())
 		spr.play("idle")
+	if QuestWalk.with_you() and not bool(QuestWalk.st().get("held", false)):
+		var beside := NeighbourRig.make(QuestWalk.look())            # (quest 007)
+		beside.position = Vector2(14, 80)
+		beside.scale *= 1.4
+		beside.z_index = 5
+		beside.face(-1.0)
+		add_child(beside)
 
 
 func _setup_camera() -> void:

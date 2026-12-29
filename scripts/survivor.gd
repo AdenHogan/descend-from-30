@@ -149,6 +149,10 @@ var _failing_t: float = 0.0
 var _choices_list: Array = []          # what the answers under the line are (SurvivorWord.menu)
 var _pick: int:                        # the answer lit for a controller
 	get: return _answers.pick
+var at_door: float = 0.0               # (quest 007) how long they have stood at their own door
+var _coming: float = -1.0              # ... not out of the stairwell / the door yet: this long still
+var _leaving: float = NAN              # ... on their way out of sight at this x
+var _barred_t: float = 0.0             # ... stood at flames with you on the other side
 var _aid_kills: int = 0                # the dead put down near this defender while it was fighting (AID_KILLS makes it helped)
 var _hurt_t: float = 0.0
 var _hurt_say_cd: float = 0.0
@@ -226,9 +230,9 @@ func _ready() -> void:
 	if bool(rec.get("dead", false)):
 		_lie_dead()
 		return
-	if role != "patient" and not _is_safe():
+	if role != "patient" and not _is_safe() and not (role == "walker" and QuestWalk.is_home()):
 		add_to_group("survivor_prey")                 # (a bitten man on his back is not a meal the dead go for)
-	_set_behaviour({"hider": "hide", "waiter": "wait", "host": "plead", "patient": "lie"}.get(role, "hold"))
+	_set_behaviour({"hider": "hide", "waiter": "wait", "host": "plead", "patient": "lie", "walker": "beside"}.get(role, "hold"))
 	match SurvivorPlan.rescue_status(rec):
 		"open":
 			rescuing = true                                # the event is on (a frozen backdrop copy starts when it wakes)
@@ -453,6 +457,8 @@ func _physics_process(delta: float) -> void:
 	_cd = maxf(0.0, _cd - delta)
 	_scream_cd = maxf(0.0, _scream_cd - delta)
 	_hurt_say_cd = maxf(0.0, _hurt_say_cd - delta)
+	if _between(delta):
+		return
 	if rescuing:
 		_tick_peril(delta)                                 # (before the flinch below: bites must not buy them time)
 	else:
@@ -473,7 +479,7 @@ func _physics_process(delta: float) -> void:
 		if _hurt_t <= 0.0:
 			_play("Idle", true)
 		return
-	var flames: float = _fire.tick(self, delta, _bounds()) if FIGHT_HOLD.has(role) else 0.0      # (Ethel will not leave him, and he cannot get up)
+	var flames: float = _dare(_fire.tick(self, delta, _bounds()), delta) if FIGHT_HOLD.has(role) or role == "walker" else 0.0      # (Ethel will not leave him, and he cannot get up)
 	if FIGHT_HOLD.has(role) and _fire.burns(self):
 		_flinch()
 	if flames != 0.0:
@@ -493,6 +499,7 @@ func _physics_process(delta: float) -> void:
 			"waiter": _tick_waiter(delta)
 			"host": _tick_host(delta)
 			"patient": _tick_patient()
+			"walker": QuestWalk.tick(self, delta)
 			_: _set_behaviour("hold")
 	_tick_choices()
 	animated_sprite.face(_face)
@@ -1352,10 +1359,10 @@ func _tick_choices() -> void:
 # --- talking -------------------------------------------------------------------------------------
 
 func can_talk() -> bool:
-	if is_dead or scenery:
+	if is_dead or scenery or _coming >= 0.0 or not is_nan(_leaving):
 		return false
 	if quest_id != "":
-		return behaviour in ["hold", "return", "plead", "mourn", "calm", "trust", "wait", "peek", "hide"]      # not mid-fight
+		return behaviour in ["hold", "return", "plead", "mourn", "calm", "trust", "wait", "peek", "hide", "beside", "stay"]      # not mid-fight
 	match role:
 		"hider": return behaviour == "trust"
 		"waiter": return bool(rec.get("calm", false)) and behaviour == "calm"
@@ -1379,7 +1386,16 @@ func _door_answers_instead() -> bool:
 
 ## An [interact] member (InteractArbiter): [Talk], offered while the player is in range and no nearer door would take the press.
 func interact_ready() -> bool:
-	return can_talk() and _player_gap() <= TALK_RANGE and not WorldState.loot_open and not _door_answers_instead()
+	return can_talk() and _player_gap() <= (QuestWalk.TALK if _walks_with_you() else TALK_RANGE) and not WorldState.loot_open and not _door_answers_instead()
+
+
+## Somebody walking with you is always near: whatever else is in reach answers first.
+func interact_aside() -> bool:
+	return _walks_with_you()
+
+
+func _walks_with_you() -> bool:
+	return role == "walker" and QuestWalk.with_you()
 
 
 func interact_x() -> float:
@@ -1599,6 +1615,88 @@ func _exit_tree() -> void:
 		WorldState.update_survivor(key, {"x": global_position.x, "hp": current_hp, "ammo": ammo})
 
 
+# =============================== SOMEBODY WHO WALKS WITH YOU (quest 007, scripts/quest_walk.gd) ================
+
+## They come after you through a door or up out of a stairwell, `wait` seconds from now.
+func come_in(wait: float) -> void:
+	if wait <= 0.0:
+		return
+	_coming = wait
+	_set_behaviour("follow")                   # (they step off to their own place beside you first)
+	modulate.a = 0.0
+	set_prey(false)
+
+
+## They walk to `x` and are gone into the dark of it.
+func leave_by(x: float) -> void:
+	_leaving = x
+	set_prey(false)
+	hide_choices()
+
+
+## On their way in or out: nothing else happens to them. True = that was this frame.
+func _between(delta: float) -> bool:
+	if _coming >= 0.0:
+		_coming -= delta
+		if _coming < 0.0:
+			create_tween().tween_property(self, "modulate:a", 1.0, QuestWalk.FADE)
+			set_prey(true)
+		return true
+	if is_nan(_leaving):
+		return false
+	if absf(_leaving - global_position.x) > 3.0:
+		var d := _leaving - global_position.x
+		_face = signf(d)
+		var step := signf(d) * minf(absf(d), RUN * delta)
+		global_position.x += step                          # (a stairwell is outside the lane they keep to)
+		animated_sprite.stride(step / maxf(delta, 0.001))
+		animated_sprite.face(_face)
+	else:
+		_play("Idle")
+	if absf(_leaving - global_position.x) < 40.0:
+		modulate.a = move_toward(modulate.a, 0.0, delta / QuestWalk.FADE)
+		if modulate.a <= 0.0:
+			queue_free()
+	return true
+
+
+func set_prey(on: bool) -> void:
+	if on and not is_dead:
+		add_to_group("survivor_prey")
+	elif is_in_group("survivor_prey"):
+		remove_from_group("survivor_prey")
+
+
+## Standing about: a word for you when you come near, and a look at you.
+func _idle_and_greet(b: String, greet: bool = true) -> void:
+	_set_behaviour(b)
+	_play("Idle")
+	if greet:
+		_hold_chatter()
+	if _player_gap() < 200.0:
+		_face = AiMind.facing(global_position.x, _player().global_position.x, _face)
+
+
+func call_out_failing(delta: float, badly: bool) -> void:
+	_failing_t -= delta
+	if badly and _failing_t <= 0.0:
+		_failing_t = FAILING_GAP
+		say("failing", 2.4)
+		tell.show_mark("fear", 1.6)
+
+
+## Flames between them and you: they hold back a while, then run through after you. Returns which way to flee (0 = not).
+func _dare(flames: float, delta: float) -> float:
+	if role != "walker" or not QuestWalk.with_you():
+		return flames
+	var near_fire: bool = not is_nan(_fire.fire_x) and absf(_fire.fire_x - global_position.x) < 120.0
+	if near_fire and _player_gap() > QuestWalk.GAP + QuestWalk.SLACK:
+		_barred_t = minf(_barred_t + delta, QuestWalk.DARE + 2.0)
+	else:
+		_barred_t = maxf(_barred_t - delta, 0.0)
+	return 0.0 if _barred_t >= QuestWalk.DARE else flames
+
+
 # --- helpers -------------------------------------------------------------------------------------
 
 func _play(anim: String, restart: bool = false) -> void:
@@ -1619,7 +1717,7 @@ func _walk_to(x: float, speed: float, delta: float, ready_to_hit: bool = false, 
 	if absf(d) < 2.0:
 		_stand(ready_to_hit)
 		return true
-	if _fire.bars(self, signf(d)):
+	if _barred_t < QuestWalk.DARE and _fire.bars(self, signf(d)):
 		_stand(ready_to_hit)                       # flames in the way: they wait
 		return false
 	if not backwards and absf(d) > 3.0:

@@ -1585,6 +1585,7 @@ func on_floor_arrived(floor_num: int) -> void:
 			rest_available = true
 	seed_floor_door_states(floor_num)
 	QuestLift.on_floor(floor_num)
+	QuestWalk.on_floor(floor_num)
 
 
 # ITEM CODEX discovery (owner: a "???" entry until you've found the thing). PROFILE state — it
@@ -3439,7 +3440,7 @@ func apartment_span(apartment_id: String) -> int:
 
 ## Can this flat's door be breached? Floors 24 and below (BREACH_TOP_FLOOR) and only a three-room flat — the breach pack, its far-end placement and the nest story are laid out for the long one.
 func _may_breach(apartment_id: String) -> bool:
-	return _apartment_floor(apartment_id) <= BREACH_TOP_FLOOR and apartment_span(apartment_id) >= 3 and not QuestBaby.keeps_whole(_apartment_floor(apartment_id))
+	return _apartment_floor(apartment_id) <= BREACH_TOP_FLOOR and apartment_span(apartment_id) >= 3 and not QuestBaby.keeps_whole(_apartment_floor(apartment_id)) and not QuestWalk.keeps_whole(_apartment_floor(apartment_id))
 
 
 func _apartment_column(apartment_id: String) -> int:
@@ -5709,7 +5710,7 @@ func haven_floor(floor_num: int) -> bool:
 ## The same for one flat (a rescued hider's).
 func haven_flat(apartment_id: String) -> bool:
 	var h := haven_info(apartment_id)
-	return (not h.is_empty() and current_run > int(h.get("run", 99))) or QuestBaby.safe_floor(_apartment_floor(apartment_id))
+	return (not h.is_empty() and current_run > int(h.get("run", 99))) or QuestBaby.safe_floor(_apartment_floor(apartment_id)) or QuestWalk.safe_flat(apartment_id)
 
 
 # QUESTS (owner round 39 — "let's start on quest mechanics"; scripts/quests.gd, data/quests.json, docs/QUESTS.md).

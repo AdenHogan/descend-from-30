@@ -68,6 +68,8 @@ whatever you like. An hour covers it, in the order below.
 32. **A barricade with empty hands.** 10 stamina (20 before the halving), and the way is open. Fair, or too cheap?
 33. **Stamina, costs halved (round 66b).** Did you think about it now and then, or all the time? How often did you hit the reserve, and did you ever use an Ice Pack?
 
+34. **The neighbour who walks with you (round 73).** F1 → Quests → 007. Do they keep up without getting in your way? When a thing comes, is it clear they are behind you, and that you can lose them? Take them down the stairs, through a flat and in the lift.
+
 ## If something breaks
 
 Say which floor and flat, which run, and what you did just before. A picture is worth ten lines. Nothing is too small: "the umbrella is not in the stand" was worth a round.

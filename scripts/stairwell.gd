@@ -472,6 +472,7 @@ func _perform_transition(shift: bool = false) -> void:
 	# NOT on a pried crossing (`shift`): that's a heavy time-skip that re-rolls the world.
 	if not shift:
 		_capture_follower(target_floor)
+	QuestWalk.see_off(self, global_position.x)
 
 	# Seamless pan between two mid-building floors when enabled; it commits the
 	# floor + scene change itself. Otherwise (and always, while disabled) the

@@ -173,6 +173,8 @@ func _expected(q: String, m: Dictionary) -> String:
 			return "giver dead, 3 things" if m.get("lost", false) else "giver"
 		"ethel":
 			return {"offer": "ethel, husband", "mercy": "ethel, husband dead" if "2" in l else "ethel dead, husband dead", "supplied": "2 things"}[m["stage"]] if not "nobody" in l else "2 things"
+		"walk":
+			return "giver"
 		"breach":
 			return "neighbour" if "saved" in l else ("neighbour dead" if "late" in l else "neighbour, 3 things")
 	return "parent on the floor, pram" if "safe" in l else ("hostile parent, pram" if "hostile" in l else ("pram" if m["stage"] == "carry" else "baby in the pram"))
@@ -182,19 +184,20 @@ func _expected(q: String, m: Dictionary) -> String:
 func _who_is_there(q: String) -> String:
 	var s: Dictionary = Quests.site(q)
 	var out: Array = []
-	WorldState.current_floor = int(s["floor"])
+	var in_flat: bool = QuestDev.in_a_flat(q) or (q == "walk" and QuestWalk.is_home())
+	WorldState.current_floor = int(s["to"]) if q == "walk" and in_flat else int(s["floor"])
 	WorldState.spawn_source = ""
 	if q == "baby" and QuestBaby.safe_floor(int(s["floor"])):
 		out.append_array(Quests.corridor_records(int(s["floor"])).map(func(_r): return "parent on the floor"))
 	var scene: Node
-	if s.has("apt"):
+	if in_flat:
 		WorldState.current_apartment_id = str(s["apt"])
 		WorldState.saved_player_x = 200.0
 		WorldState.saved_player_y = 319.0
 		scene = load("res://scenes/room.tscn").instantiate()
 	else:
 		scene = load("res://scenes/building_floors.tscn").instantiate()
-		scene.setup_floor = int(s["floor"])
+		scene.setup_floor = WorldState.current_floor
 	add_child(scene)
 	for i in 4:
 		await get_tree().process_frame
@@ -202,7 +205,7 @@ func _who_is_there(q: String) -> String:
 		if scene.is_ancestor_of(who) and str(who.rec.get("quest", "")) == q:
 			out.append(str(who.rec["npc"]) + (" dead" if who.is_dead else ""))
 	var things: int = get_tree().get_nodes_in_group("zombie").filter(func(z): return scene.is_ancestor_of(z) and q in str(z.get("spawn_key"))).size()
-	if s.has("apt") and scene.resident != null:
+	if in_flat and scene.resident != null:
 		out.append("hostile parent")
 	if q == "baby":
 		out.append("baby in the pram" if QuestBaby.in_pram() else "pram")

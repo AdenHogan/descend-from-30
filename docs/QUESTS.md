@@ -142,6 +142,15 @@ A fifth `kind`, **`baby`**: a walk-in flat with a pram in it and nobody there. C
 - Each of the parent's faces is one of the ordinary neighbours', dealt by the building. Every line is a placeholder. `quest_banner.gd` makes way when somebody asks a question.
 - Of 150 buildings, 8 share a floor with another quest and 1 has the flat behind a broken door. Tests: `baby_quest_test`; the stairs with the baby carried: `BABY=1 tools/stair_border_check.sh`.
 
+### 007 — Escort to Safety (walk, floors 10–26; `scripts/quest_walk.gd`, round 73)
+A sixth `kind`, **`walk`**. The sheet had a title only: the design is ours, for the owner to change. A neighbour caught on the wrong floor asks to be walked to their own flat, an open one 4–6 floors down. Its floors are picked last, after every other quest's.
+- **Walking with you.** They keep a step behind and come after you by stairs, doors, balcony and lift (`arrive`, `see_off`). A thing near: they get behind you, never past it, and never fight. [Talk]: wait here / come on.
+- **Their breath** (`BREATH`, 16 s): spent only while a thing is ON them with you not standing between, and it comes back at half the pace. Out of it, they are lost for good and lie there in later runs.
+- **Left behind:** leave a floor while one is on them and they wait there. The same past a barricade they cannot get by, or when you die: the next character can take them on.
+- **Home.** On their floor they walk to their door by themselves. They patch you up and teach one of two things for the whole playthrough: **Soft Tread** (`Q_soft`, 25% less noise) or **Even Pace** (`Q_pace`, sprinting costs 20% less).
+- **Later runs:** their flat is a safe one with them in it, a first aid's worth of patching up once a run, painkillers and three bullets put by.
+- They open nothing and remove nothing. Every line is a placeholder. Tests: `walk_quest_test`; to look at it: the `walker:<stage>:<dx>` capture step.
+
 ## The owner's writing: `docs/writing/quest_text.xlsx` (`tools/quest_text.py`)
 Every word of the built quests and the everyday lines, a sheet a quest, with a yellow column to write in, a story map, a sheet for new writing and the quests to come. `--write` makes it (never over one with writing in it), `--apply file.xlsx --dry` shows what would go in, `--apply file.xlsx` puts it in and prints what needs a person: words kept in scripts, story notes, new scenes. It refuses an unknown {word}, a quest box line over 38 letters, and a line the game has changed since.
 A new quest, state or line needs its row in `STORY` (`--check`, in the gate). After applying, run `quest_test`, `survivor_ai_test` and the quest's own suite, then `--write` a fresh one.
@@ -152,7 +161,7 @@ A place that cannot hold it is greyed out with the reason (on fire, the shopkeep
 
 ## Not built yet
 
-- **002 / 005 / 007 / 008 / 009 / 011** per `QUEST_LIST.md`; the general
+- **002 / 005 / 008 / 009 / 011** per `QUEST_LIST.md`; the general
   quest log beyond the journal page, quest-room reservation and achievements are still open (GDD §11).
 - Choosing a quest option with a **gamepad or keyboard**: the options are buttons in the bubble (mouse / touch) and nothing focuses them.
 

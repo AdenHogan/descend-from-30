@@ -27,6 +27,9 @@ const UPGRADES := {
 	"Q_refund": {"name": "Waste Not", "desc": "A shot has a 20% chance not to use up a round.", "mods": {"gun_refund": {"add": 0.20}}},
 	# (quest 006) what someone learned lying still while the things walked past: the exact number, sooner. `flags` = WorldState.has_trait_flag.
 	"Q_ears":   {"name": "Improved Hearing", "desc": "Listen 40% faster, and hear exactly how many are in there.", "mods": {"listen_speed": {"mult": 0.6}}, "flags": ["exact_hearing"]},
+	# (quest 007) what somebody who had to keep up with you, unseen, shows you: one of the two.
+	"Q_soft":   {"name": "Soft Tread", "desc": "Your movement makes 25% less noise.", "mods": {"noise_mult": {"mult": 0.75}}},
+	"Q_pace":   {"name": "Even Pace", "desc": "Sprinting uses 20% less stamina.", "mods": {"sprint_drain": {"mult": 0.8}}},
 	"Q_crit":   {"name": "Johnny's Eye", "desc": "+10% chance to land a headshot.", "mods": {"headshot_bonus": {"add": 0.10}}},
 }
 const GUN_PRESETS := {
@@ -147,6 +150,9 @@ static func site(qid: String) -> Dictionary:
 	if str(d.get("kind", "")) == "baby":
 		st["site"] = QuestBaby.pick_site(cands)
 		return st["site"]
+	if str(d.get("kind", "")) == "walk":
+		st["site"] = QuestWalk.pick_site(cands)
+		return st["site"]
 	for clearance in FIRE_CLEARANCE_STEPS:
 		for f in cands:
 			if f in WorldState.MERCHANT_FLOORS or _fire_near(f, int(clearance)):
@@ -202,7 +208,7 @@ static func quest_for_flat(apt: String) -> String:
 	if not WorldState.survivor_rule:
 		return ""
 	for qid in ids():
-		if str(def(qid).get("kind", "")) in ["flat", "baby"] and str(site(qid).get("apt", "")) == apt:
+		if str(def(qid).get("kind", "")) in ["flat", "baby", "walk"] and str(site(qid).get("apt", "")) == apt:
 			return qid
 	return ""
 
@@ -255,6 +261,11 @@ static func corridor_records(floor_num: int) -> Array:
 			if not parent.is_empty():
 				out.append(parent)
 			continue
+		if kind == "walk":
+			var walker := QuestWalk.record_for(floor_num)
+			if not walker.is_empty():
+				out.append(walker)
+			continue
 		if not (kind in ["corridor", "lift"]):
 			continue
 		var s := site(qid)
@@ -283,6 +294,8 @@ static func populate_flat(room: Node, apt: String, entrance_side: String) -> Arr
 	if str(d.get("kind", "")) == "baby":
 		QuestBaby.populate(room, apt, entrance_side, base_x)
 		return spawned
+	if str(d.get("kind", "")) == "walk":
+		return spawned                       # (QuestWalk.enter_flat, which every flat asks)
 	var specs: Array = []
 	if run <= 1:
 		for npc in d.get("npcs", {}):
@@ -352,6 +365,8 @@ static func listen_state(apt: String) -> Dictionary:
 	var d := def(qid)
 	if str(d.get("kind", "")) == "baby":
 		return QuestBaby.listen()
+	if str(d.get("kind", "")) == "walk":
+		return QuestWalk.listen()
 	var specs: Array = []
 	if WorldState.current_run <= 1:
 		for npc in d.get("npcs", {}):
@@ -384,6 +399,8 @@ static func settle_time_skip() -> void:
 			QuestLift.settle(qid)
 		if str(def(qid).get("kind", "")) == "baby":
 			QuestBaby.settle()
+		if str(def(qid).get("kind", "")) == "walk":
+			QuestWalk.settle()
 		if str(def(qid).get("kind", "")) != "flat":
 			continue
 		for skey in WorldState.killed_zombies.keys():
@@ -502,6 +519,7 @@ static func talk(who: Node) -> String:
 		_banner("NEW QUEST", qid)
 	QuestLift.on_talk(qid)
 	QuestBaby.on_talk(who)
+	QuestWalk.on_talk(who)
 	var lines := _lines_for(qid, stage(qid), who)
 	var line := ""
 	if not lines.is_empty():
@@ -545,12 +563,12 @@ static func choose(who: Node, idx: int) -> bool:
 	WorldState.sync_overload()
 	HUD.refresh_inventory()
 	who.hide_choices()
-	if stage(qid) != before and not completed(qid):
-		_banner("OBJECTIVE UPDATED", qid)
+	if stage(qid) != before and not completed(qid) and not (before in ["walking", "waiting"]):
+		_banner("OBJECTIVE UPDATED", qid)             # ("wait here" and "come on" are not news)
 	# the new state speaks at once (and offers whatever it offers)
 	var ls := _lines_for(qid, stage(qid), who)
 	if not ls.is_empty():
-		who.say_text("quest", str(ls[randi() % ls.size()]), TALK_HOLD)
+		who.say_text("quest", _filled(qid, str(ls[randi() % ls.size()])), TALK_HOLD)
 	var more := choices(qid)
 	if not more.is_empty():
 		who.show_choices(more)
@@ -604,7 +622,7 @@ static func _pay(qid: String, c: Dictionary, who: Node) -> bool:
 	if stage(qid) != before:
 		var ls := _lines_for(qid, stage(qid), who)       # the new state speaks at once
 		if not ls.is_empty():
-			who.say_text("quest", str(ls[randi() % ls.size()]), TALK_HOLD)
+			who.say_text("quest", _filled(qid, str(ls[randi() % ls.size()])), TALK_HOLD)
 	elif not completes:
 		var more := str(pay.get("more", ""))             # still short: how many are owed
 		if more != "":
@@ -695,6 +713,8 @@ static func _apply(qid: String, effect: String, who: Node) -> void:
 			HUD.show_feedback(arg)
 		"flag":
 			set_flag(qid, arg)
+		"walk":
+			QuestWalk.bid(arg)
 		"ride":
 			set_flag(qid, QuestLift.RIDE)
 		"goto":
@@ -744,6 +764,8 @@ static func on_survivor_died(rec: Dictionary) -> void:
 	if qid == "" or def(qid).is_empty():
 		return
 	var d := def(qid)
+	if str(d.get("kind", "")) == "walk":
+		QuestWalk.on_died(rec)
 	var npc: String = str(rec.get("npc", ""))
 	var giver: String = str(d.get("giver", "giver"))
 	if npc != giver:
@@ -762,7 +784,7 @@ static func _journal_line(qid: String, st: String) -> String:
 
 
 static func _filled(qid: String, text: String) -> String:
-	return text.replace("{flat}", str(state_of(qid)["site"].get("apt", ""))).replace("{floor}", str(state_of(qid)["site"].get("floor", "")))
+	return text.replace("{flat}", str(state_of(qid)["site"].get("apt", ""))).replace("{floor}", str(state_of(qid)["site"].get("floor", ""))).replace("{to}", str(state_of(qid)["site"].get("to", ""))).replace("{at}", str(state_of(qid).get("at", {}).get("floor", "")))
 
 
 # --- the journal ---------------------------------------------------------------------------------

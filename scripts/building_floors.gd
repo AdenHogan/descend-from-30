@@ -322,6 +322,7 @@ func _ready() -> void:
 	_note_floor_arrival(floor_num)
 	QuestBreach.call_out(self, floor_num)
 	QuestBaby.call_out(self, floor_num)
+	QuestWalk.arrive(self, floor_num, get_node_or_null("Player"))
 	_spawn_corpses(floor_num)
 	_place_elevator_kit(floor_num)
 	PlantSites.lay_parts(floor_num, scene_file_path)           # a floor held by a Bulb has the parts of a molotov on its floor (once; scripts/plant_sites.gd)
@@ -1480,6 +1481,7 @@ func _spawn_survivors(floor_num: int, as_scenery: bool) -> void:
 				at = float(rec.get("post", 600.0))
 			SurvivorPlan.spawn_rescue_dead(self, rec, at, ZOMBIE_SETTLED_Y, 265.0, 1105.0, 1.0 if at < 685.0 else -1.0, floor_num, as_scenery)
 	QuestLift.spawn_crowd(self, floor_num, ZOMBIE_SETTLED_Y, as_scenery)
+	QuestWalk.lay(self, floor_num, as_scenery)
 
 
 func _spawn_corridor_boss(floor_num: int, as_scenery: bool) -> void:
@@ -1635,6 +1637,7 @@ func go_live() -> void:
 	_wake_scenery_zombies()
 	QuestBreach.call_out(self, floor_num)
 	QuestBaby.call_out(self, floor_num)
+	QuestWalk.arrive(self, floor_num, get_node_or_null("Player"))
 	_spawn_survivors(floor_num, false)      # guarded — the backdrop already placed (and just woke) them
 	# The PASSIVE backdrop build skipped every live hazard (they sit after the
 	# `if passive: return` in _ready), so arriving via the seamless stair PAN left a

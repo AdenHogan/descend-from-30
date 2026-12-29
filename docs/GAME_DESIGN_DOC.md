@@ -329,7 +329,8 @@ reshuffle, achievements, and the other quests.
 | 004 | Power the Elevator | **BUILT v1 (round 68)** — the maintenance worker at the lift on a floor 17-26: three fuses in instalments, one ride ten floors down, lost if you go more than three floors from him unpaid (`QUESTS.md`); placeholder lines |
 | 005 | The Prepper | NOT BUILT. **KEPT (owner, 2026-12-26):** played as a joke: they were prepping for an entirely different disaster, started by the government, and do not rule out that the government unleashed a horde of monsters too (`QUEST_LIST.md`) |
 | 006 | Into the Breach | **BUILT v1 (round 65)** — a breached flat on floors 7-23, a neighbour cornered at the far end, two or three Servants and a Deep making their way there, a clock, the key, the upgrade Improved Hearing (`QUESTS.md`) |
-| 007–009, 011 | Stubs | Not designed |
+| 007 | Escort to Safety | **BUILT v1 (round 73, the design is a proposal)** — a neighbour on floors 10-26 walks with you to their own flat 4-6 floors down; one of two upgrades, a safe flat in later runs (`QUESTS.md`) |
+| 008, 009, 011 | Stubs | Not designed |
 | 010 | Johnny the Gun Guy | BUILT v1 — corridor quest on the framework, floors 10–20; 10 bullets → a Durable Hand Cannon, 20 more → Waste Not or Johnny's Eye, paid in **instalments on a ledger that lasts all three runs** (round 41); the gun is handed over once and never re-issued — a dead player's is lootable from the body (round 42; `QUESTS.md`) |
 | — | The Gun Cabinet (unannounced) | BUILT |
 | — | Personal quests (Joe/Vivianne/Alex/Amina) | BUILT v1 — one hook each; later stages open |

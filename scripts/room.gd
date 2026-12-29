@@ -367,6 +367,7 @@ func _ready() -> void:
 				rslot = 0
 			player.restore_balcony_plane(LEFT_WALL_X + rslot * MODULE_WIDTH + BalconyGeo.CENTER_DX)
 		WorldState.saved_on_balcony_plane = false
+	QuestWalk.enter_flat(self, apartment_id, player)          # (quest 007: somebody who walks with you)
 
 	_after_modules_ready()
 	_frame_camera(player)

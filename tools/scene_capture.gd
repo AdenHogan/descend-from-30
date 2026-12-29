@@ -686,6 +686,20 @@ func _do(step: String) -> void:
 						who_t._open_menu("")
 					who_t._on_choice(who_t._menu.map(func(c): return c["id"]).find(id_t))
 			await _frames(1)
+		"walker":
+			# walker:<stage>[:<dx>[:talk]] — quest 007's neighbour at that stage, <dx> px from the player in this corridor or flat; `talk` = and speaking to you
+			var beside := _player()
+			Quests.site("walk")
+			Quests.state_of("walk")["started"] = p[1] != "offer"
+			QuestWalk._go(p[1])
+			var there: Node = get_tree().current_scene
+			var in_flat: bool = there.has_method("exit_walk_points")
+			QuestWalk._put(WorldState.current_floor, str(there.get("apartment_id")) if in_flat else "", beside.global_position.x + float(p[2] if p.size() > 2 else "-44"))
+			var neighbour := Survivor.spawn(there, QuestWalk._record(), there.ROOM_FEET_Y if in_flat else Survivor.FEET_CORRIDOR, float(QuestWalk.at()["x"]))
+			await _frames(3)
+			if p.size() > 3:
+				neighbour.talk()
+			await _frames(2)
 		"playanim":
 			# playanim:<name> — the player's own processing off, its sprite playing ONE animation (to look at the art in the real scene)
 			var pl_a = _player()

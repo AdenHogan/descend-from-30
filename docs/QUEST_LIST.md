@@ -120,9 +120,18 @@ apartment where a neighbour is desperately trying to survive.
   apartment and kill the NPC, resulting in a loss of reward.
   - *Reward:* None.
 
-## Quest 007: Escort to Safety
+## Quest 007: Escort to Safety (BUILT, round 73)
 
-*(Stub — not yet designed.)*
+*(The sheet had a title only; this is a proposal, for the owner to change.)* A
+neighbour is caught on the wrong floor, with nothing to fight with, and asks you
+to walk them home, four to six floors down.
+
+- **Outcome A (Get them home):** They keep behind you all the way.
+  - *Reward:* Healed, and one of two upgrades: Soft Tread (quieter) or Even Pace
+    (cheaper sprinting). In later runs their flat is safe, with supplies.
+- **Outcome B (Lose them):** The things reach them and you do not step in.
+  - *Reward:* None. They lie where they fell.
+- **Left behind, or you die:** they wait, and the next character can take them on.
 
 ## Quest 008: Key to the Lost Heirloom
 

@@ -39,6 +39,12 @@ const MOMENTS := {
 		{"label": "Run 2: you took them (safe floor)", "stage": "home", "outcome": "returned", "done": true, "run": 2, "next": true},
 		{"label": "Run 2: you left them (hostile parent)", "stage": "told", "outcome": "left", "run": 2, "next": true},
 	],
+	"walk": [
+		{"label": "From the start", "stage": "offer"},
+		{"label": "Walking with you", "stage": "walking"},
+		{"label": "Run 2: still waiting where you left them", "stage": "waiting", "run": 2, "next": true},
+		{"label": "Run 2: you got them home (their flat)", "stage": "settled", "outcome": "home", "done": true, "run": 2, "next": true},
+	],
 }
 const STAIRS := 0                               # a corridor quest's "flat" when it is posted by the stairs
 const BABY_LOWEST := 5                          # the parent needs a floor below it to be on
@@ -61,7 +67,7 @@ static func where(qid: String) -> String:
 	var s: Dictionary = WorldState.quests.get(qid, {}).get("site", {})
 	if s.is_empty():
 		return ""
-	return ("flat %s" % s["apt"]) if s.has("apt") else ("floor %d" % int(s["floor"]))
+	return ("flat %s" % s["apt"]) if s.has("apt") and in_a_flat(qid) else ("floor %d" % int(s["floor"]))
 
 
 ## The places on a floor this quest may be asked for: [[col, label]].
@@ -91,6 +97,8 @@ static func why_not(qid: String, floor_num: int, col: int, m: Dictionary) -> Str
 		return "no ten floors below it"
 	if kind(qid) == "baby" and floor_num < BABY_LOWEST:
 		return "no floor below for the parent"
+	if kind(qid) == "walk" and _site(qid, floor_num, col).get("apt", "") == "":
+		return "no flat for them 4 to 6 floors below"
 	if not in_a_flat(qid):
 		return ""
 	var apt := "%d%02d" % [floor_num, col]
@@ -141,6 +149,9 @@ static func _site(qid: String, floor_num: int, col: int) -> Dictionary:
 		return {"floor": floor_num, "post": QuestLift.POST_X, "post_kind": "lift"}
 	if in_a_flat(qid):
 		return {"floor": floor_num, "apt": "%d%02d" % [floor_num, col]}
+	if kind(qid) == "walk":
+		var post: float = float(Quests.POSTS[WorldState.stair_down_side(floor_num)]) if col == STAIRS else float(WorldState.APARTMENT_X[col]) + SurvivorPlan.DOOR_POST_OFFSET
+		return QuestWalk.home_for(floor_num, 1, post, "stairs" if col == STAIRS else "door")
 	if col == STAIRS:
 		return {"floor": floor_num, "post": float(Quests.POSTS[WorldState.stair_down_side(floor_num)]), "post_kind": "stairs"}
 	return {"floor": floor_num, "post": float(WorldState.APARTMENT_X[col]) + SurvivorPlan.DOOR_POST_OFFSET, "post_kind": "door"}
@@ -157,6 +168,9 @@ static func _hours_pass(qid: String) -> void:
 			QuestBreach.settle(qid)
 		"lift":
 			QuestLift.settle(qid)
+		"walk":
+			QuestWalk.st()["home_run"] = WorldState.current_run
+			QuestWalk.settle()
 		"baby":
 			QuestBaby.settle()
 
@@ -195,7 +209,7 @@ static func _ready_flat(apt: String, door: int) -> void:
 ## Where to stand in the corridor: at the flat's door, or a few steps short of whoever is posted there.
 static func stand_x(qid: String) -> float:
 	var s: Dictionary = Quests.site(qid)
-	if s.has("apt"):
+	if in_a_flat(qid) or (kind(qid) == "walk" and QuestWalk.is_home()):
 		return float(WorldState.APARTMENT_X[int(str(s["apt"]).right(2))])
 	var post := float(s["post"])
 	return post + (-130.0 if post > 640.0 else 130.0)
@@ -211,7 +225,7 @@ static func note(qid: String) -> String:
 
 ## Go to it, by the warp's own way of arriving.
 static func go(qid: String, tree: SceneTree) -> void:
-	var f := int(Quests.site(qid).get("floor", 0))
+	var f := int(Quests.site(qid).get("floor", 0)) if not (kind(qid) == "walk" and QuestWalk.is_home()) else QuestWalk.home_floor()
 	if f <= 0:
 		return
 	WorldState.current_floor = f

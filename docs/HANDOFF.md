@@ -1,12 +1,12 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-28, after round **72**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-28, after round **73**.
 
 ## Where things stand
 
 - **The owner's order: enemies, then hazards, then the NPC overhaul.** Built: per-kind numbers and cadence (55), fear of fire for every kind that walks (55a, 59), flanking (58), the first biome enemy, the **Overgrown
   Servant**, floors 12-6 (59), **enemy tuning: the things take turns** (60); fire rebuilt and the sprinkler panel (55b-55d); survivors' fights that end and pay (58).
-- **Pixel Lab: Tier 1, 1,701 of 2,000 left. All four are drawn by it and in the game, weapons, gun and torch in their hands** (rounds 70 and 70b, the owner's look review: Amina's legs, two-handed bats at a real length, the tumble; `docs/PIXELLAB.md` "All four, made"): unplayed by the owner. **Round 71:** weapons are put away on the back or the hip while searching and drawn on the switch (`docs/PIXELLAB.md` "Round 71"). **Round 72:** they show in the roll, the vault and on the body of a dead character, which now stays for good; what is taken from it goes onto the next one. Next in the approved order: someone who walks with you, then the barricade-keeper.
+- **Pixel Lab: Tier 1, 1,701 of 2,000 left. All four are drawn by it and in the game, weapons, gun and torch in their hands** (rounds 70 and 70b, the owner's look review: Amina's legs, two-handed bats at a real length, the tumble; `docs/PIXELLAB.md` "All four, made"): unplayed by the owner. **Round 71:** weapons are put away on the back or the hip while searching and drawn on the switch (`docs/PIXELLAB.md` "Round 71"). **Round 72:** they show in the roll, the vault and on the body of a dead character, which now stays for good; what is taken from it goes onto the next one.
 - **Round 60** was round 59's "still to do" list: the living have bodies of their own (`docs/NEIGHBOURS.md`), recorded sounds for every creature and the fire (`docs/AUDIO.md`), the fights measured and tuned (`docs/ENEMY_TUNING.md`), a play checklist (`docs/PLAYTEST_CHECKLIST.md`, 28 lines now).
 - **Round 63: the Rot is built** (`docs/ROT.md`): floors 20-13 go off, thinning to 10 under the plants, corridors and flats; a **Rot Servant** that comes to a hurt player by smell and a **Rot Bloated** that swells and bursts. Round 62 finished the Overgrown floors (`docs/OVERGROWTH.md`).
 - **Round 64: the NPC overhaul has begun** (its scope was never written down by anybody; the order is mine). Built: residents you can talk to, help and haggle with, the living's fear of fire (`docs/RESIDENTS.md` "Talking to them", `docs/NPC_AI.md`).
@@ -15,12 +15,13 @@
 - **Round 67: the tutorial rebuilt for a first-time player** (same playtester): a card that says what to do with the buttons drawn for keyboard, pad or touch, an arrow to the place, every line waits for a press, the switch between combat and scavenge is taught, the neighbour cannot kill a learner (`docs/TUTORIAL.md` "Round 67"). Seen in captures; nobody new has played it yet. Two added lines are placeholders (`3003_grab`, `3003_combat_ready`).
 - **Round 68: quest 004, the maintenance worker** (`docs/QUESTS.md`): three fuses, a ride ten floors down, a three-floor leash. His lines are placeholders. Also cured: the lift's passenger was drawn as the coloured template.
 - **Round 69: quest 003, the Babysitter** (`docs/QUESTS.md`): take the baby or leave them; a safe floor or a hostile parent in later runs. Placeholder lines, sounds nobody has heard, unplayed.
+- **Round 73: quest 007, somebody who walks with you** (`docs/QUESTS.md`): the design is a proposal (the sheet had a title only), the lines placeholders, unplayed.
 - **F1 → Quests** (69b): any quest, at any point of its story, in the flat you choose (`docs/QUESTS.md`). A new quest needs its row in `QuestDev.MOMENTS`.
 - **The owner is writing the quests' text** in `docs/writing/quest_text.xlsx`: when it comes back, `tools/quest_text.py --apply` (`docs/QUESTS.md`). Keep their words exactly.
-- **Next, in the order the owner approved (2026-12-26):** somebody who walks with you, and the barricade-keeper; 005 the Prepper is KEPT, as a joke (`docs/QUEST_LIST.md`). Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
+- **Next, in the order the owner approved (2026-12-26):** the barricade-keeper (`docs/STAIR_BARRICADES.md` has its groundwork); 005 the Prepper is KEPT, as a joke (`docs/QUEST_LIST.md`). Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
 - **Waits for the owner's yes to spend at Pixel Lab:** biome art, boss set pieces, and everything in the order above. The merchant in the lift is the last figure in the building still drawn as the coloured
   template: a person row in `tools/art/neighbours.py` would dress them (offered, not asked for).
-- **None of rounds 54-64, nor 68-69, has been played by the owner, and nobody has listened to round 60's sounds.** Everything about feel is a first guess.
+- **None of rounds 54-64, nor 68-73, has been played by the owner, and nobody has listened to round 60's sounds.** Everything about feel is a first guess.
 
 ## Checks
 
@@ -38,7 +39,7 @@
 3. **The bag** (`docs/ENEMY_TUNING.md` 4): whether bank notes should take a slot before the wallet, and whether an empty gun is worth its slot.
 4. The four old synthesised moans (`assets/audio/zombie/moan_1..4.wav`) lie unused until the owner has heard the new voices.
 5. Placeholder lines: everything under `settle`, `talk`, `need_*`, `friend_*`, `goods`, `price`, `any`, `quiet` in `data/npc_dialogue.json`; `failing`, `word_*`, `tip_*` in `data/survivor_dialogue.json`; the first barricaded flat's line in `door.gd`.
-6. **The voices:** the owner's own recordings (`docs/VOICES.md`, the sheet), and whether the playable characters should babble too (silent now). The lines of quests 003, 004 and 006 in `data/quests.json`. Quest 004's sheet says four floors for the ride after he dies; every other ride is five, so it is five. Quest 003 gives a legendary bat for killing the parent, as its sheet says; of Johnny's gun the owner said "rewarding someone's death with a free weapon isn't what we do": theirs to settle.
+6. **The voices:** the owner's own recordings (`docs/VOICES.md`, the sheet), and whether the playable characters should babble too (silent now). The lines of quests 003, 004, 006 and 007 in `data/quests.json`. Quest 004's sheet says four floors for the ride after he dies; every other ride is five, so it is five. Quest 003 gives a legendary bat for killing the parent, as its sheet says; of Johnny's gun the owner said "rewarding someone's death with a free weapon isn't what we do": theirs to settle.
 7. The older, longer list (Joe's clips, the logo, dark zones, the pack's frame, the stairs): `docs/OWNER_QUESTIONS.md`.
 
 ## Standing decisions

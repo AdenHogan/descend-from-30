@@ -48,7 +48,7 @@ static func is_lost() -> bool:
 static func pick_site(cands: Array) -> Dictionary:
 	var used: Array = []
 	for q in Quests.ids():
-		if str(Quests.def(q).get("kind", "")) != "lift":
+		if not (str(Quests.def(q).get("kind", "")) in ["lift", "walk"]):
 			used.append(int(Quests.site(q).get("floor", -1)))
 	for rule in [[true, true], [true, false], [false, false]]:            # [no other quest on it, the ride's end clear of a fire]: about one building in a hundred has no floor to itself
 		for clearance in Quests.FIRE_CLEARANCE_STEPS:

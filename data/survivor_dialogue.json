@@ -60,5 +60,10 @@
     "calm": ["...Sorry. I know. It's the noise.", "It won't come, will it.", "I'll stop. I'll stop."],
     "thanks": ["Thank you for staying with me.", "I'll keep quiet now."],
     "flee": ["They're coming!", "Run!"]
+  },
+  "walker": {
+    "greet": ["You're not one of them. Thank God."],
+    "greet_again": ["You came back.", "There you are."],
+    "nearly": ["This is my floor.", "Nearly there. That's my door."]
   }
 }

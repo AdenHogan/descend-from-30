@@ -1,5 +1,5 @@
 {
-  "_note": "QUEST DATA (docs/QUESTS.md). The MECHANICS are real; every `lines`, `label` and `journal` string is a PLACEHOLDER the owner rewrites — keep the keys and structure. A quest is a set of STATES; each state has what the giver says (`lines`, optionally per run: {\"1\": [...], \"2\": [...]}), what the journal says (`journal`), the ONE short line on the quest box (`brief`, 38 letters at most), and the `choices` the player can make. A choice may `need` something (\"ammo\": N bullets, or \"item\": id), or be a `pay`ment in instalments ({ammo: goal, ledger: name, collect: label, more: line} — whatever the player hands over is added to a ledger that survives all three runs, and `do` runs once the goal is met), and `do` a list of effects: take_ammo:N  take_item:ID  give_item:ID  give_gun:PRESET  upgrade:ID  kill:NPC  outcome:NAME  complete  goto:STATE  banner:TEXT  flag:NAME  ride (quest 004). A `pay` can ask for an item instead of bullets: {item, count, noun: [one, many]}. `hail` is what a giver calls across the corridor before you have met. `world` says what the quest's place looks like in LATER runs, by outcome (\"\" = never resolved): a list of specs per run — {npc,mood} {body} {zombies} {drop,half,key} {gun,key}.",
+  "_note": "QUEST DATA (docs/QUESTS.md). The MECHANICS are real; every `lines`, `label` and `journal` string is a PLACEHOLDER the owner rewrites — keep the keys and structure. A quest is a set of STATES; each state has what the giver says (`lines`, optionally per run: {\"1\": [...], \"2\": [...]}), what the journal says (`journal`), the ONE short line on the quest box (`brief`, 38 letters at most), and the `choices` the player can make. A choice may `need` something (\"ammo\": N bullets, or \"item\": id), or be a `pay`ment in instalments ({ammo: goal, ledger: name, collect: label, more: line} — whatever the player hands over is added to a ledger that survives all three runs, and `do` runs once the goal is met), and `do` a list of effects: take_ammo:N  take_item:ID  give_item:ID  give_gun:PRESET  upgrade:ID  kill:NPC  outcome:NAME  complete  goto:STATE  banner:TEXT  flag:NAME  ride (quest 004)  walk:come | walk:stay (quest 007). A `pay` can ask for an item instead of bullets: {item, count, noun: [one, many]}. `hail` is what a giver calls across the corridor before you have met. `world` says what the quest's place looks like in LATER runs, by outcome (\"\" = never resolved): a list of specs per run — {npc,mood} {body} {zombies} {drop,half,key} {gun,key}.",
 
   "johnny": {
     "number": "010",
@@ -284,6 +284,56 @@
       "over": {
         "brief": "It is quiet in flat {flat}.",
         "journal": "The parent in flat {flat} is dead.",
+        "lines": [],
+        "choices": []
+      }
+    }
+  },
+
+  "walk": {
+    "number": "007",
+    "title": "Escort to Safety",
+    "kind": "walk",
+    "floors": [10, 26],
+    "npc": {"role": "walker", "weapon": "", "hp": 4, "name": "the neighbour"},
+    "hail": "Are you going down? Please, wait.",
+    "listen": "Somebody is moving about in there, quietly. It sounds like home.",
+    "start": "offer",
+    "on_giver_died": "lost",
+    "states": {
+      "offer": {
+        "brief": "Walk them home, to flat {flat}.",
+        "journal": "A neighbour on floor {floor} was away from home when it started. They live in flat {flat}, on floor {to}, and won't try the stairs alone.",
+        "lines": ["I live on {to}. I can't do those stairs on my own.", "I only came up to see a friend. I'm in {flat}. Take me with you?"],
+        "choices": [{"label": "Come with me", "do": ["walk:come"]}, {"label": "Not now"}]
+      },
+      "walking": {
+        "brief": "Walk them home, to flat {flat}.",
+        "journal": "The neighbour is walking with you to flat {flat}, on floor {to}. They have nothing to fight with: stay between them and anything that moves.",
+        "lines": ["Right behind you.", "I'm with you. Not too fast."],
+        "choices": [{"label": "Wait here", "do": ["walk:stay"]}, {"label": "Keep going"}]
+      },
+      "waiting": {
+        "brief": "They are waiting on floor {at}.",
+        "journal": "The neighbour is waiting for you on floor {at}. They still need to get home, to flat {flat} on floor {to}.",
+        "lines": ["I'll keep my head down. Don't be long.", "Is it safe to go on?"],
+        "choices": [{"label": "Come on", "do": ["walk:come"]}, {"label": "Stay there"}]
+      },
+      "home": {
+        "brief": "They are home, in flat {flat}.",
+        "journal": "You walked the neighbour home, to flat {flat}. They have something to show you.",
+        "lines": ["This is me. I'd never have made it. Let me show you something.", "Home. Thank you. I was watching how you do it, you know."],
+        "choices": [{"label": "How to tread softly", "do": ["upgrade:Q_soft", "goto:settled"]}, {"label": "How to pace yourself", "do": ["upgrade:Q_pace", "goto:settled"]}]
+      },
+      "settled": {
+        "brief": "They are home, in flat {flat}.",
+        "journal": "The neighbour is safe at home in flat {flat}. The door is open to you.",
+        "lines": ["Go careful down there. My door's open.", "Come in, come in. It's quiet here."],
+        "choices": []
+      },
+      "lost": {
+        "brief": "They didn't make it home.",
+        "journal": "The neighbour who was walking with you never reached flat {flat}.",
         "lines": [],
         "choices": []
       }

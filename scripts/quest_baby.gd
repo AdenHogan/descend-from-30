@@ -73,7 +73,7 @@ static func pick_site(cands: Array) -> Dictionary:
 static func _other_floors(picking: bool) -> Array:
 	var out: Array = []
 	for q in Quests.ids():
-		if q != qid() and not (picking and str(Quests.def(q).get("kind", "")) == "lift"):
+		if q != qid() and not (picking and str(Quests.def(q).get("kind", "")) in ["lift", "walk"]):
 			out.append(int(Quests.site(q).get("floor", -1)))
 	return out
 
