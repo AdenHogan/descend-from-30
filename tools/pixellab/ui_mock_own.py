@@ -69,9 +69,9 @@ def arc(v,R=9.6,T=3.9,a0=-205,a1=25):
     k=np.pad(o[...,3]>0,1).astype(int);nb=k[:-2,1:-1]+k[2:,1:-1]+k[1:-1,:-2]+k[1:-1,2:];o[nb<2]=0      # no lone pixels off the edge
     return o
 def up(a,k): i=Image.fromarray(a) if not isinstance(a,Image.Image) else a;return i.resize((i.width*k,i.height*k),0)
-def av(m,v,rows=19,px=PX):
+def av(m,v,rows=22,px=PX):
     y0,y1,a,b,c,d=eyes(ALL[0]) if m is None else eyes_of[id(m)]
-    g=arc(v);h=g.shape[0]//2;hd=m[:y1+3,:,3]>0;xs=np.nonzero(hd.any(0))[0];ty=int(np.nonzero(hd.any(1))[0][0]);cx=max((b+c)//2-2,int(round((xs[0]+xs[-1]+1)/2)));cy=(ty+y1+6)//2;b_=m[:rows]
+    g=arc(v);h=g.shape[0]//2;cx,cy=CEN[id(m)];b_=m[:rows]
     ox=max(0,h-cx);oy=max(0,h-cy);W=max(ox+cx+h,ox+b_.shape[1]);Hh=oy+rows
     o=np.zeros((Hh+0,W,4),'uint8');gg=g[:Hh-(oy+cy-h)];o[oy+cy-h:oy+cy-h+gg.shape[0],ox+cx-h:ox+cx+h]=gg
     t=o[oy:oy+rows,ox:ox+b_.shape[1]];k=b_[...,3]>0;
@@ -91,14 +91,19 @@ def key(o,x,y,ch,text):
     import mock2
     d=ImageDraw.Draw(o);d.fontmode='1';d.text((x+21,y+18),ch,font=mock2.font(16,True) if hasattr(mock2,'font') else None,fill=(40,32,34,255),anchor='mm')
     otext(o,(x+52,y+20),text,16,(255,246,222,255),True,'lm')
-raw=[native(n) for n in WHO];eyes_of={};ALL=[]
+from ui_stages import stage
+raw=[native(n) for n in WHO];eyes_of={};CEN={};ALL=[]
 for m in raw:
-    L=[hurt(m,s) for s in range(6)]
-    for q in L: eyes_of[id(q)]=eyes(m)
+    L=[]
+    for s in range(6):
+        q,e=stage(m,s,eyes);eyes_of[id(q)]=e;L.append(q)
+        if s==0:
+            y0,y1,a,b,c,d=e;hd=q[:y1+3,:,3]>0;xs=np.nonzero(hd.any(0))[0];ty=int(np.nonzero(hd.any(1))[0][0]);cen=(max((b+c)//2-2,int(round((xs[0]+xs[-1]+1)/2))),(ty+y1+6)//2)
+        CEN[id(q)]=cen                                  # the arc does not move with the head
     ALL.append(L)
 def scene(who,s,v,grab=False):
     o=BG.copy();m=ALL[who][s];a=av(m,v);o.alpha_composite(a,(8,648-a.height));x=8+a.width+10
-    bat=outline(icon('013').resize((56,56),0),t=2);put(o,bat,x,648-68);f=hand(HAND if grab else FIST,m,5);put(o,f,x+70,648-f.height-10)
+    bat=outline(icon('013').resize((56,56),0),t=2);put(o,bat,x,648-68);f=hand(HAND if grab else FIST,ALL[who][0],5);put(o,f,x+70,648-f.height-10)
     A=np.array(Image.open('../cap/uiP/f000.png').convert('RGB')).astype(int);b0=np.array(BG.convert('RGB')).astype(int)
     mm=np.abs(A-b0).max(-1)>14;mm[:,:1060]=False;mm[:520]=False;mm[622:]=False;q=np.array(o);q[mm,:3]=A[mm];o=Image.fromarray(q);otext(o,(1104,634),'B',16,(255,246,222,255),True,'mm')
     for y,i,t in((12,'033','14'),(56,'037 - Scrap Bag','37')):
@@ -109,11 +114,18 @@ if __name__=='__main__':
     for i,(v,t) in enumerate([(1,'Full'),(.6,'Tiring'),(.2,'Reserve only'),(.07,'Nearly out')]):
         a=av(ALL[0][0],v);put(o,a,60+i*285,828-a.height);otext(o,(60+i*285+a.width//2,839),t,16,(255,246,222,255),False,'mm')
     o.convert('RGB').save('own1.png')
-    o=Image.new('RGBA',(1440,850),(30,27,34,255))
-    for c,t in enumerate(('Healthy','Hurt','Injured','Wounded','Severe','Dying')): otext(o,(240+c*216,14),t,16,(246,200,60,255),True,'mm')
+    o=Image.new('RGBA',(1440,900),(30,27,34,255))
+    for c,t in enumerate(('1 Healthy','2 Hurt','3 Injured','4 Wounded','5 Severe','6 Dying')): otext(o,(240+c*216,14),t,16,(246,200,60,255),True,'mm')
     for r in range(4):
-        otext(o,(8,130+r*204),WHO[r].title(),16,(255,246,222,255),True,'lm')
-        for c in range(6): a=av(ALL[r][c],(1,.84,.68,.5,.3,.1)[c]);put(o,a,240+c*216-a.width//2,228+r*204-a.height)
+        otext(o,(8,130+r*214),WHO[r].title(),16,(255,246,222,255),True,'lm')
+        for c in range(6): a=av(ALL[r][c],(1,.84,.68,.5,.3,.1)[c]);put(o,a,240+c*216-a.width//2,238+r*214-a.height)
     o.convert('RGB').save('own2.png')
-    o=Image.new('RGB',(1152,600))
-    o.paste(scene(3,2,.45,True).convert('RGB').crop((0,348,1152,648)),(0,0));o.paste(scene(1,5,.15).convert('RGB').crop((0,348,1152,648)),(0,300));o.save('own3.png')
+    o=Image.new('RGB',(1152,6*170))
+    for i in range(6): o.paste(scene(0,i,.74).convert('RGB').crop((0,478,1152,648)),(0,i*170))
+    o=o.crop((0,0,560,1020)).convert('RGBA')
+    for i,t in enumerate(('1 Healthy','2 Hurt','3 Injured','4 Wounded','5 Severe','6 Dying')): otext(o,(340,i*170+120),t,16,(246,200,60,255),True,'lm')
+    o.convert('RGB').save('own4.png')
+    # how different is each pair? share of the head's pixels that change colour clearly (> 60 of 765)
+    for r in range(4):
+        L=[q[3:19,3:-3].astype(int) for q in ALL[r]];f=lambda i,j:100*(np.abs(L[i][...,:3]*(L[i][...,3:]>0)-L[j][...,:3]*(L[j][...,3:]>0)).sum(-1)>60).sum()//((L[0][...,3]>0).sum())
+        print(WHO[r],'next stage:',[int(f(i,i+1)) for i in range(5)],'closest of any two:',min(int(f(i,j)) for i in range(6) for j in range(i)))
