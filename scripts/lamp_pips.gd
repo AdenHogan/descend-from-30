@@ -1,7 +1,7 @@
 class_name LampPips
 extends Control
 
-## A stat's ranks as boxes (the workbench's Tune tab): brass-filled = set, outlined brass over a dim fill = staged (not yet applied), an empty outline = still to earn.
+## A stat's ranks as big pixels (the workbench's Tune tab): gold = set, half-lit = staged (not yet applied), dark = still to earn.
 
 var have: int = 0
 var staged: int = 0
@@ -18,15 +18,8 @@ func setup(have_: int, staged_: int, cap_: int) -> void:
 
 
 func _draw() -> void:
-	var y := (size.y - box) * 0.5
+	var y := roundf((size.y - box) * 0.5)
 	for i in range(cap):
-		var r := Rect2(Vector2(float(i) * (box + gap), y), Vector2(box, box))
-		if i < have:
-			draw_rect(r, Lamp.BRASS)
-			Lamp.outline(self, r, Lamp.BRASS_HI, 1.0)
-		elif i < have + staged:
-			draw_rect(r, Lamp.fade(Lamp.BRASS_DIM, 0.55))
-			Lamp.outline(self, r, Lamp.BRASS, 2.0)
-		else:
-			draw_rect(r, Lamp.WELL)
-			Lamp.outline(self, r, Lamp.EDGE, 1.0)
+		var r := Rect2(Vector2(float(i) * (box + gap) + 2.0, y), Vector2(box, box))
+		draw_rect(r.grow(2.0), Words.INK)
+		draw_rect(r, Lamp.BRASS if i < have else (Lamp.BRASS_DIM if i < have + staged else Color(0.17, 0.15, 0.19)))

@@ -1,12 +1,8 @@
 class_name LampGlass
 extends Control
 
-## The dark glass behind a panel (scripts/lamp.gd): first child of a container, it only DRAWS — so a panel that changes height is still one pane whatever it holds (the found-item panel).
-## `corners` picks the brass brackets (the board's found-item panel has two: top-left and bottom-right).
-
-var corners: int = Lamp.TL | Lamp.BR
-var accent: Color = Lamp.BRASS
-var chip: bool = false              # a small soft rounded plate (Lamp.chip) instead of the board's brass-cornered glass: the found-item tag beside a node
+## The soft shade behind a small readout that stands in the room (the found-item tag): first child of a container, it only DRAWS, so whatever the readout holds the shade is its size.
+## No edge, no plate (round 76: it was dark glass with brass corners, then a rounded chip).
 
 
 func _ready() -> void:
@@ -16,7 +12,4 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	if chip:
-		Lamp.chip(self, Rect2(Vector2.ZERO, size))
-		return
-	Lamp.panel(self, Rect2(Vector2.ZERO, size), 1.0, corners, 16.0, accent, Lamp.BRASS_DIM)
+	Words.shade(self, Rect2(Vector2.ZERO, size), 0.34, 34)      # light and wide: the words have their own dark line, this only quietens the room behind them

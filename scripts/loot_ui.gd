@@ -4,7 +4,7 @@ extends CanvasLayer
 # world. Let's put the box in the game world too, smaller, beside the node, when a player walks back up to a node they have searched but did not take" / "this hammer box is too much").
 # While a search runs there is no panel at all: a small SEARCHING hangs above the node and its letters light S to G (scripts/search_word.gd), so the player and the room stay in view;
 # when the last letter is lit it resolves where it hangs — and either the result tag appears BESIDE THE NODE (something found) or a one-line "Nothing." is said (nothing).
-# The tag — a small soft rounded chip (Lamp.chip: dark glass, a thin brass edge, no corner brackets), standing in the world beside the node it came from, on the side AWAY from the player —
+# The tag — the thing, its name and the key, with no box round them (round 76), standing in the world beside the node it came from, on the side AWAY from the player —
 # says only what the player needs: the icon, the name, the key, a line of fact where there is one (where a key opens; how many rounds) and, for a weapon, ONLY the numbers that differ from
 # the one in hand (at most two). (Round 54b, the owner: "ugly and clunky and rectangular, and large"; "when you find something and try to move slightly to search another node, that
 # original box doesn't go away and it's hard to select another node".) It is taken by:
@@ -52,7 +52,7 @@ var has_item = false               # a takeable item is currently shown
 # UI
 var panel: PanelContainer = null       # the RESULT tag (hidden while a search runs)
 var glass: LampGlass = null
-var icon: TextureRect = null
+var icon: LampThing = null
 var _land_tween: Tween = null
 var name_label: Label = null
 var kind_label: Label = null           # one word: what sort of thing it is
@@ -141,7 +141,7 @@ func _build_ui() -> void:
 
 
 ## One tag's parts, built under `host`: {panel, glass, icon, icon_row, kind, name, fact, compare, hint}. Hidden until something fills and shows it.
-## A CHIP (round 54b): the icon on a round dark well, and beside it the name over the key (and a line of fact when there is one); a weapon's two numbers sit under them. The one-word kind is
+## The icon with a dark line round it, and beside it the name over the key (and a line of fact when there is one); a weapon's two numbers sit under them. The one-word kind is
 ## still filled (tests and the codex read it) but not shown - the icon and the name already say what it is.
 func _make_tag(host: Control) -> Dictionary:
 	var tag := PanelContainer.new()
@@ -150,8 +150,7 @@ func _make_tag(host: Control) -> Dictionary:
 	tag.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	tag.visible = false
 	host.add_child(tag)
-	var gl := LampGlass.new()
-	gl.chip = true
+	var gl := LampGlass.new()                           # a soft shade behind the words (scripts/lamp_glass.gd)
 	tag.add_child(gl)
 	var pad := MarginContainer.new()
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -170,22 +169,10 @@ func _make_tag(host: Control) -> Dictionary:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 10)
 	vbox.add_child(row)
-	var well := PanelContainer.new()                    # the thing sits on a round dark well
-	well.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	well.custom_minimum_size = Vector2(ICON_BOX, ICON_BOX)
-	well.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var well_style := StyleBoxFlat.new()
-	well_style.bg_color = Lamp.fade(Lamp.WELL, 0.85)
-	well_style.set_corner_radius_all(int(ICON_BOX * 0.5))
-	well_style.anti_aliasing = true
-	well.add_theme_stylebox_override("panel", well_style)
-	row.add_child(well)
-	var pic := TextureRect.new()
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pic.custom_minimum_size = Vector2(56, 56)           # the 56 px icon at exactly 1x
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	well.add_child(pic)
+	var pic := LampThing.new()                          # the thing itself, a dark line round it
+	pic.custom_minimum_size = Vector2(ICON_BOX, ICON_BOX)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(pic)
 
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -201,7 +188,7 @@ func _make_tag(host: Control) -> Dictionary:
 	var fact := _lamp_label("", "body", Lamp.PX_LABEL - 2, Lamp.BODY)
 	fact.visible = false
 	col.add_child(fact)
-	var hint := _lamp_label("", "label", Lamp.PX_LABEL - 2, Lamp.BRASS)             # the keys, in brass: "[E]  TAKE"
+	var hint := KeyLabel.new()                          # the keys, drawn: "[E]  TAKE"
 	col.add_child(hint)
 
 	var cmp := LampRows.new()
@@ -231,6 +218,7 @@ func _lamp_label(text: String, kind: String, px: int, col: Color) -> Label:
 	l.add_theme_font_override("font", Lamp.font(kind))
 	l.add_theme_font_size_override("font_size", px)
 	l.add_theme_color_override("font_color", col)
+	Words.ink(l, px)
 	return l
 
 

@@ -28,6 +28,17 @@ The glance-and-go layer over the live game (**the pack ring, the body ring, the 
 6. **The flourish sits on top of the logic.** Every animation is a beat *before* the call the click always made (`shop_ui._on_card_chosen` stamps, waits `STAMP_BEAT`, then calls the
    unchanged `_on_take_upgrade`); bots and tests call the logic directly and never wait for a tween.
 
+## Round 76 - the Lamplight has no glass any more (OVERRIDES what is said of panels, rims and cards below)
+
+The owner of the frames: "I don't like how blocky and woody these borders are looking. We can still have clean and clear without needing giant rectangular boxes to indicate what is what"; of the frameless screen: "love it, let's keep going then". So:
+
+- **Nothing in play stands on a plate or in a frame.** Every word has a dark line round it (`Words.ink`), so it reads on any wall. Where many words lie on a busy wall there is a soft dark patch with no edge (`Words.shade`); behind a full page the whole room goes dark (`Lamp.backdrop`).
+- **What you point at** is lit: its line goes gold round the thing's own shape (`Lamp.shape_of`), a small pointer stands beside a row or a word button. A chosen tab is underlined.
+- **Keys are drawn as keys** (`KeyLabel`, `PromptLine.paint`), wear as five pips, a thing for sale or found as its own picture (`LampThing`).
+- **Who is speaking** is told by the words' colour (`Words.ANGRY`, `TRADE`, `FRIEND`, `CREAM`) and a small tail at their head; no tail when they are off the screen.
+- **The stance** has one green and one red everywhere: `Words.SCAVENGE`, `Words.COMBAT`.
+- One file says all this: `scripts/words.gd`. `lamp_test` fails when a plate comes back. The paper journal is still paper.
+
 ## The kit (`scripts/ledger*.gd`)
 
 | file | what it is |

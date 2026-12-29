@@ -8,8 +8,8 @@ const SIZE := 17
 const GAP := 7.0                          # between a word and a key
 const CAP_PAD := 7.0
 const CAP_H := 23.0
-const INK := Color(0.07, 0.055, 0.08)
-const WORDS := Color(0.97, 0.95, 0.90)
+const INK := Words.INK
+const WORDS := Words.CREAM
 const CAP := Color(0.94, 0.91, 0.83)
 const CAP_SIDE := Color(0.55, 0.51, 0.44)
 const CAP_WORD := Color(0.13, 0.10, 0.09)
@@ -62,20 +62,23 @@ static func width(t: String, font: Font) -> float:
 
 func _draw() -> void:
 	var font: Font = get_theme_default_font()
-	var x: float = floorf((size.x - width(text, font)) * 0.5)
-	var base: float = floorf((size.y + font.get_ascent(SIZE) - font.get_descent(SIZE)) * 0.5)
-	for r in runs(text):
+	paint(self, font, text, floorf((size.x - width(text, font)) * 0.5), size.y * 0.5)
+
+
+## The words and keys of `t`, from `x`, centred on the line `mid`. (KeyLabel paints with it too.)
+static func paint(ci: CanvasItem, font: Font, t: String, x: float, mid: float) -> void:
+	var base: float = floorf(mid + (font.get_ascent(SIZE) - font.get_descent(SIZE)) * 0.5)
+	for r in runs(t):
 		var w: float = _run_w(r, font)
 		if r["key"]:
-			var cap := Rect2(x, floorf((size.y - CAP_H) * 0.5), w, CAP_H)
+			var cap := Rect2(x, floorf(mid - CAP_H * 0.5), w, CAP_H)
 			# a key: a dark line round it with its corners off, its side, its top
-			draw_rect(cap.grow_individual(2, 0, 2, 0), INK)
-			draw_rect(cap.grow_individual(0, 2, 0, 2), INK)
-			draw_rect(cap, CAP_SIDE)
-			draw_rect(cap.grow_individual(0, 0, 0, -4), CAP)
+			ci.draw_rect(cap.grow_individual(2, 0, 2, 0), INK)
+			ci.draw_rect(cap.grow_individual(0, 2, 0, 2), INK)
+			ci.draw_rect(cap, CAP_SIDE)
+			ci.draw_rect(cap.grow_individual(0, 0, 0, -4), CAP)
 			var tw: float = font.get_string_size(r["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
-			draw_string(font, Vector2(floorf(x + (w - tw) * 0.5), base - 2.0), r["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, CAP_WORD)
+			ci.draw_string(font, Vector2(floorf(x + (w - tw) * 0.5), base - 2.0), r["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, CAP_WORD)
 		else:
-			draw_string_outline(font, Vector2(x, base), r["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, 7, INK)
-			draw_string(font, Vector2(x, base), r["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, WORDS)
+			Words.write(ci, font, Vector2(x, base), r["text"], SIZE, WORDS)
 		x += w + GAP

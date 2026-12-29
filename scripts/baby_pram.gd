@@ -4,7 +4,7 @@ extends Node2D
 
 const EMPTY := preload("res://assets/quest/pram.png")
 const WITH_BABY := preload("res://assets/quest/pram_baby.png")
-const UI_FONT := preload("res://assets/fonts/PixelOperator8.ttf")
+const Tail := preload("res://scripts/bubble_tail.gd")
 const REACH := 46.0
 const CONTACT := 40.0                             # the art's row the wheels stand on (dressing.json `contact`)
 const FIRST_CRY := 0.7
@@ -12,6 +12,7 @@ const CRY_GAP := Vector2(2.2, 5.0)
 
 var _sprite: Sprite2D = null
 var _bubble: PanelContainer = null
+var _tail_x: float = 0.0           # where the head is under the words
 var _answers: SpeechAnswers = null
 var _cry_t := FIRST_CRY
 var cries := 0
@@ -48,26 +49,14 @@ func _build_bubble() -> void:
 	add_child(layer)
 	_bubble = PanelContainer.new()
 	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.05, 0.06, 0.86)
-	sb.border_color = Color(0.88, 0.8, 0.6)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(5)
-	sb.set_content_margin_all(7)
-	_bubble.add_theme_stylebox_override("panel", sb)
+	_bubble.add_theme_stylebox_override("panel", Words.bare(HUD.BUBBLE_PAD))
+	_bubble.draw.connect(func(): if _tail_x > 4.0 and _tail_x < _bubble.size.x - 4.0: Tail.paint(_bubble, Vector2(_tail_x, _bubble.size.y + 5.0), Words.CREAM))
 	var vb := VBoxContainer.new()
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_theme_constant_override("separation", 6)
 	_bubble.add_child(vb)
-	var label := Label.new()
+	var label := Words.spoken(Words.CREAM, 260.0)
 	label.name = "Line"
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_override("font", UI_FONT)
-	label.add_theme_font_size_override("font_size", 14)
-	label.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(230, 0)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.text = QuestBaby.pram_line()
 	vb.add_child(label)
 	_answers = SpeechAnswers.new()
@@ -94,6 +83,8 @@ func _process(delta: float) -> void:
 		var vp := get_viewport().get_visible_rect().size
 		var sz := _bubble.size
 		_bubble.position = Vector2(clampf(head.x - sz.x * 0.5, 8.0, vp.x - sz.x - 8.0), clampf(head.y - sz.y, 8.0, vp.y - sz.y - 8.0))
+		_tail_x = head.x - _bubble.position.x
+		_bubble.queue_redraw()
 
 
 func _update_prompt() -> void:

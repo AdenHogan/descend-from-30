@@ -96,5 +96,8 @@ their standing sprite at its true pixel size and shown at six screen pixels each
 | Dying | the same, blinking red once a second |
 | Dead | grey, the eye shut, from the moment they fall until the fade |
 
+**Round 76, how it behaves** (owner: "just a bit too bouncy and moves a bit too often... My inspiration here is the Doom guy"): the shoulders never move and nothing breathes or shakes. It blinks, glances to one side now and then, keeps its eyes on what is coming when a weapon is out, pants with the face alone when winded, and only a blow moves the head.
+**The line round it is the stance**: green searching, red in combat, dark when dead (`HUD._update_stance_line`). This overrides anything below about breathing or heaving.
+
 **What they are doing about it**, the first that applies: a blow (**wince**), a swing or a shove (**teeth**), scavenging with a thing within 85 px (**screaming**) or 190 px (**frightened**, and for 0.7 s after), out of breath (**heaving**, sweat), the weapon
 out (**set jaw**), otherwise calm: they breathe and blink. One still lying on the floor like a body frightens nobody, so the face never gives it away. `tests/avatar_test.gd`.

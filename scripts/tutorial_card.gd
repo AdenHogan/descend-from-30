@@ -186,7 +186,7 @@ func _draw() -> void:
 	var done: bool = _tick > 0.0
 	var r := card_rect()
 	r.position.y -= (1.0 - a) * 14.0
-	Lamp.panel(self, r, a, Lamp.ALL, 14.0, Lamp.GREEN if done else Lamp.BRASS)
+	Lamp.panel(self, r, a)
 	var x: float = r.position.x + PAD
 	var cy: float = r.position.y + r.size.y * 0.5
 	var press: float = 0.0 if done else maxf(0.0, sin(_t * 4.2)) * 3.0           # the button dips, as if somebody were pressing it
@@ -330,6 +330,6 @@ static func draw_glyph(ci: CanvasItem, g: Dictionary, r: Rect2, press: float, a:
 		"pill":
 			var col2: Color = Color(0.95, 0.75, 0.3, a)
 			if bool(g.get("stance", false)):
-				col2 = Color(0.55, 0.9, 0.5, a) if WorldState.is_scavenge_mode else Color(0.95, 0.4, 0.34, a)
+				col2 = Lamp.fade(Words.SCAVENGE if WorldState.is_scavenge_mode else Words.COMBAT, a)
 			_plate(ci, r, Color(col2.r * 0.28, col2.g * 0.28, col2.b * 0.28, a), col2, int(r.size.y * 0.5))
 			_word(ci, str(g["label"]), c + Vector2(0, press * 0.5), Color(1, 1, 1, a), 21)

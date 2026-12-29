@@ -86,7 +86,7 @@ func _test_identity_and_stamina() -> void:
 	check(wi.position.x > HUD.SCREEN_W * 0.8 and wi.position.y < 60.0, "the wallet + notes count sit top-right, where the floor text was (%s)" % str(wi))
 	# the stamina arc lies round the head, on the avatar's own grid; what is in hand is beside it
 	var sb: Rect2 = Rect2(HUD.stamina_bar.global_position, HUD.stamina_bar.size)
-	check(sb == pr and HUD.stamina_bar.get_index() < HUD.portrait.get_index(), "the stamina arc shares the avatar's square and lies BEHIND the head (%s)" % str(sb))
+	check(sb.is_equal_approx(pr.grow_side(SIDE_LEFT, 2.0 * HUD.AVATAR_PX)) and HUD.stamina_bar.get_index() > HUD.portrait.get_index(), "the stamina crescent shares the avatar's grid, two of its pixels out to the left, and lies IN FRONT of the shoulder (%s)" % str(sb))
 	var eb: Rect2 = Rect2(HUD.equip_box.global_position, HUD.equip_box.size)
 	check(eb.position.x >= pr.end.x and eb.position.x < pr.end.x + 20.0 and eb.end.y <= HUD.SCREEN_H and eb.size.x > 56.0,
 		"what is in hand is right beside them (%s)" % str(eb))

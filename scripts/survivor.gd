@@ -31,7 +31,7 @@ extends Area2D
 # it as one; zombies find it through the "survivor_prey" group instead.
 
 const ENEMY_PLANE := preload("res://scripts/enemy_plane.gd")
-const UI_FONT := preload("res://assets/fonts/PixelOperator8.ttf")
+const Tail := preload("res://scripts/bubble_tail.gd")
 const GUNSHOT := preload("res://assets/audio/gunshot.wav")
 const WALK := 42.0
 const RUN := 150.0                 # flat out (round 60: people of Joe's own height - the 100 of the old, child-sized figures was a stroll on these legs)
@@ -117,6 +117,7 @@ var last_line: String = ""
 var animated_sprite: NeighbourRig = null           # the body (scripts/neighbour_rig.gd): poses, legs, what is in the hand
 var tell: AiTell = null
 var _bubble_layer: CanvasLayer = null
+var _tail_x: float = 0.0           # where the head is under the words
 var _bubble: PanelContainer = null
 var _bubble_label: Label = null
 var _bubble_t: float = 0.0
@@ -298,26 +299,13 @@ func _build_bubble() -> void:
 	_bubble = PanelContainer.new()
 	_bubble.name = "Bubble"
 	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.05, 0.06, 0.86)
-	sb.border_color = {"defender": Color(0.45, 0.72, 0.5), "hider": Color(0.75, 0.78, 0.85),
-		"waiter": Color(0.88, 0.72, 0.36)}.get(role, Color(0.8, 0.8, 0.8))
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(5)
-	sb.set_content_margin_all(7)
-	_bubble.add_theme_stylebox_override("panel", sb)
+	_bubble.add_theme_stylebox_override("panel", Words.bare(HUD.BUBBLE_PAD))
+	_bubble.draw.connect(func(): if _tail_x > 4.0 and _tail_x < _bubble.size.x - 4.0: Tail.paint(_bubble, Vector2(_tail_x, _bubble.size.y + 5.0), _bubble_label.get_theme_color("font_color")))
 	var vb := VBoxContainer.new()
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_theme_constant_override("separation", 6)
 	_bubble.add_child(vb)
-	_bubble_label = Label.new()
-	_bubble_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bubble_label.add_theme_font_override("font", UI_FONT)
-	_bubble_label.add_theme_font_size_override("font_size", 14)
-	_bubble_label.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
-	_bubble_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_bubble_label.custom_minimum_size = Vector2(230, 0)
-	_bubble_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bubble_label = Words.spoken({"defender": Words.FRIEND, "hider": Words.PALE, "waiter": Words.TRADE}.get(role, Words.CREAM), 260.0)
 	vb.add_child(_bubble_label)
 	_answers = SpeechAnswers.new()
 	_answers.chosen.connect(_on_choice)
@@ -393,6 +381,8 @@ func _update_bubble(delta: float) -> void:
 	var sz := _bubble.size
 	var vp := get_viewport().get_visible_rect().size
 	_bubble.position = Vector2(clampf(head.x - sz.x * 0.5, 8.0, vp.x - sz.x - 8.0), clampf(head.y - sz.y, 8.0, vp.y - sz.y - 8.0))
+	_tail_x = head.x - _bubble.position.x
+	_bubble.queue_redraw()
 
 
 # --- perception ----------------------------------------------------------------------------------

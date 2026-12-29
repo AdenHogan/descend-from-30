@@ -46,20 +46,28 @@ func _test_frames() -> void:
 		var seen := {}
 		var known := true
 		for i in 600:
-			var f: String = Avatar.frame_of(m, i / 100.0, i % 200 < 10)
+			var f: String = Avatar.frame_of(m, i / 100.0, i % 200 < 10, i / 200 - 1)
 			seen[f] = true
 			known = known and f in Avatar.FRAMES
-		var want: int = {"calm": 3, "grit": 3, "scared": 2, "scream": 2, "tired": 2}.get(m, 1)
+		var want: int = {"calm": 4, "grit": 4, "tired": 2}.get(m, 1)
 		check(known and seen.size() == want, "%s: %s" % [m, ", ".join(seen.keys())])
 	check(Avatar.frame_of("scared", 0.0, true) == "scared", "nobody blinks at something that close")
-	var turns := {"calm": 0, "tired": 0}
-	for m in turns:
-		var last := ""
+	for m in ["calm", "grit", "scared", "scream"]:
+		var still := {}
 		for i in 1000:
-			var f: String = Avatar.frame_of(m, i / 100.0, false)
-			turns[m] += int(f != last)
-			last = f
-	check(turns["tired"] > turns["calm"] * 2.5, "out of breath they heave far faster than at rest (%d changes in ten seconds to %d)" % [turns["tired"], turns["calm"]])
+			still[Avatar.frame_of(m, i / 100.0, false)] = true
+		check(still.size() == 1, "%s: left alone it does not move by itself (the owner: \"a bit too bouncy and moves a bit too often\")" % m)
+	# ...and whatever the face does, the shoulders stay where they are: only a blow moves the figure
+	for cid in Avatar.SHEETS:
+		var img: Image = Avatar.SHEETS[cid].get_image()
+		var moved: Array = []
+		for f in Avatar.FRAMES:
+			for y in range(Avatar.CELL.y):
+				for x in range(Avatar.CELL.x):
+					var solid: bool = img.get_pixel(Avatar.FRAMES.find(f) * Avatar.CELL.x + x, y).a > 0.5
+					if solid != (img.get_pixel(x, y).a > 0.5) and not f in moved:
+						moved.append(f)
+		check(moved == ["wince"], "%s: the outline is the same in every face but the wince (moved: %s)" % [cid, str(moved)])
 	# the dying blink: really red, really gone between, and slower than anything that could harm
 	var rises := 0
 	var top := 0.0
@@ -142,6 +150,17 @@ func _test_live() -> void:
 	for i in 8:
 		av._process(0.2)
 	check(av.shown_mood == "grit", "the weapon out: they face it (%s)" % av.shown_mood)
+	av._blink_in = 3.0
+	av._process(0.2)
+	check(av.shown_frame == ("grit_right" if z.global_position.x > p.global_position.x else "grit_left"), "…and keep their eyes on it (%s)" % av.shown_frame)
+	HUD._process(0.01)
+	var red: Color = HUD.portrait.material.get_shader_parameter("stance")
+	WorldState.is_scavenge_mode = true
+	HUD._process(0.01)
+	var green: Color = HUD.portrait.material.get_shader_parameter("stance")
+	check(red == HUD.STANCE_COL_COMBAT and green == HUD.STANCE_COL_SCAV and red.r > red.g * 2.0 and green.g > green.r * 1.6, "the line round the figure is red in combat and green when scavenging, and follows a switch")
+	WorldState.is_scavenge_mode = false
+	av._process(0.01)
 	p.is_attacking = true
 	av._process(0.01)
 	check(av.shown_frame == "attack", "a swing shows on the face")

@@ -1,14 +1,11 @@
 class_name SpeechAnswers
 extends GridContainer
 
-# THE ANSWERS UNDER A LINE OF SPEECH: a grid of buttons inside somebody's speech bubble (a survivor's, a resident's). One drawing and one way of choosing for both:
+# THE ANSWERS UNDER A LINE OF SPEECH: a grid of answers (word_button.gd: words, no plates) inside somebody's speech bubble (a survivor's, a resident's). One drawing and one way of choosing for both:
 # a click, or without a pointer the wheel / a controller's shoulder buttons step them (`item_next` / `item_prev`) and [interact] gives the lit one (whoever owns the bubble
 # asks `pick` when their press is answered). On a controller the first is lit at once (`light_for_pad`).
 
 signal chosen(i: int)
-
-const UI_FONT := preload("res://assets/fonts/PixelOperator8.ttf")
-const LIT := Color(1.35, 1.15, 0.7)
 
 var open: bool = false
 var pick: int = -1                     # the answer lit without a pointer (-1 = none)
@@ -16,8 +13,8 @@ var pick: int = -1                     # the answer lit without a pointer (-1 = 
 
 func _init() -> void:
 	name = "Choices"
-	add_theme_constant_override("h_separation", 4)
-	add_theme_constant_override("v_separation", 4)
+	add_theme_constant_override("h_separation", 8)
+	add_theme_constant_override("v_separation", 0)
 	visible = false
 
 
@@ -30,13 +27,10 @@ func offer(list: Array, cols: int = 1) -> void:
 	columns = cols
 	for i in list.size():
 		var c: Dictionary = list[i]
-		var b := Button.new()
+		var b := WordButton.new()
 		b.name = "Choice%d" % i
 		b.text = str(c["label"]) + ("" if bool(c["enabled"]) or str(c.get("hint", "")) == "" else "  (%s)" % str(c["hint"]))
 		b.disabled = not bool(c["enabled"])
-		b.add_theme_font_override("font", UI_FONT)
-		b.add_theme_font_size_override("font_size", 14)
-		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func(): chosen.emit(i))
 		add_child(b)
@@ -64,7 +58,7 @@ func light(step: int) -> void:
 	var at: int = able.find(pick)
 	pick = able[0 if at == -1 else posmod(at + step, able.size())]
 	for i in get_child_count():
-		get_child(i).modulate = LIT if i == pick else Color.WHITE
+		get_child(i).lit = i == pick
 
 
 ## The wheel / the shoulder buttons. True = the event was used.

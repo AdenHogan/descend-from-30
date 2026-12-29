@@ -25,7 +25,7 @@ extends Area2D
 
 const ENEMY_PLANE := preload("res://scripts/enemy_plane.gd")
 const ModuleGeo := preload("res://scripts/module_geo.gd")
-const UI_FONT := preload("res://assets/fonts/PixelOperator8.ttf")
+const Tail := preload("res://scripts/bubble_tail.gd")
 const FEET_Y := 353.0              # room.ROOM_FEET_Y — the flat's walking line
 const WALK := 40.0
 const RUN := 142.0                 # bolting (round 60: people of Joe's own height; the old, child-sized figures ran at 95) …
@@ -79,7 +79,6 @@ var _settle_t: float = 0.0
 var _fire := FireFear.new()
 var _answers: SpeechAnswers = null
 var _menu: Array = []
-var _bubble_box: StyleBoxFlat = null
 var _prompt: String = ""
 var _good: Dictionary = {}          # the one of theirs being haggled over …
 var _payable: Array = []           # … and what of yours they would take for it
@@ -88,6 +87,7 @@ var animated_sprite: NeighbourRig = null           # the body (scripts/neighbour
 var _shake_t: float = 0.0
 var _set_alight_t: float = 0.0     # (they shout about a fire once, not every time it shifts)
 var _bubble_layer: CanvasLayer = null
+var _tail_x: float = 0.0           # where the head is under the words
 var _bubble: PanelContainer = null
 var _bubble_label: Label = null
 var _offer_row: HBoxContainer = null
@@ -194,27 +194,13 @@ func _build_bubble() -> void:
 	_bubble = PanelContainer.new()
 	_bubble.name = "Bubble"
 	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.05, 0.06, 0.86)
-	sb.border_color = {"scared": Color(0.75, 0.78, 0.85), "hostile": Color(0.85, 0.32, 0.26),
-		"trader": Color(0.88, 0.72, 0.36)}.get(temper, Color(0.8, 0.8, 0.8))
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(5)
-	sb.set_content_margin_all(7)
-	_bubble.add_theme_stylebox_override("panel", sb)
-	_bubble_box = sb
+	_bubble.add_theme_stylebox_override("panel", Words.bare(HUD.BUBBLE_PAD))
+	_bubble.draw.connect(func(): if _tail_x > 4.0 and _tail_x < _bubble.size.x - 4.0: Tail.paint(_bubble, Vector2(_tail_x, _bubble.size.y + 5.0), _bubble_label.get_theme_color("font_color")))
 	var vb := VBoxContainer.new()
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_theme_constant_override("separation", 6)
 	_bubble.add_child(vb)
-	_bubble_label = Label.new()
-	_bubble_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bubble_label.add_theme_font_override("font", UI_FONT)
-	_bubble_label.add_theme_font_size_override("font_size", 14)
-	_bubble_label.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
-	_bubble_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_bubble_label.custom_minimum_size = Vector2(250, 0)
-	_bubble_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bubble_label = Words.spoken({"scared": Words.PALE, "hostile": Words.ANGRY, "trader": Words.TRADE}.get(temper, Words.CREAM), 280.0)
 	vb.add_child(_bubble_label)
 	_offer_row = HBoxContainer.new()
 	_offer_row.name = "Offer"
@@ -226,12 +212,9 @@ func _build_bubble() -> void:
 	_answers.chosen.connect(_on_choice)
 	vb.add_child(_answers)
 	for spec in [["Trade", accept_trade], ["No", decline_trade]]:
-		var b := Button.new()
+		var b := WordButton.new()
 		b.name = spec[0]
 		b.text = spec[0]
-		b.add_theme_font_override("font", UI_FONT)
-		b.add_theme_font_size_override("font_size", 14)
-		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(spec[1])
 		_offer_row.add_child(b)
 	_bubble.visible = false
@@ -271,7 +254,7 @@ func _show(moment: String, line: String, hold: float) -> String:
 	last_moment = moment
 	last_line = line
 	if ResidentWord.is_friend(rec):
-		_bubble_box.border_color = Color(0.45, 0.72, 0.5)            # a friend's bubble has the green of the survivors who stand with you
+		_bubble_label.add_theme_color_override("font_color", Words.FRIEND)            # a friend's words have the green of the survivors who stand with you
 	_bubble_label.text = line
 	_bubble.visible = true
 	_bubble.reset_size()
@@ -304,6 +287,8 @@ func _update_bubble(delta: float) -> void:
 	var sz := _bubble.size
 	var vp := get_viewport().get_visible_rect().size
 	_bubble.position = Vector2(clampf(head.x - sz.x * 0.5, 8.0, vp.x - sz.x - 8.0), clampf(head.y - sz.y, 8.0, vp.y - sz.y - 8.0))
+	_tail_x = head.x - _bubble.position.x
+	_bubble.queue_redraw()
 
 
 # --- the frame ---------------------------------------------------------------------------------

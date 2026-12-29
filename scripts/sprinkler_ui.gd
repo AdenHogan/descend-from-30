@@ -41,9 +41,6 @@ func _ready() -> void:
 	_card.position = Vector2((1152.0 - W) * 0.5, maxf(8.0, (648.0 - h) * 0.5))
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_card)
-	var glass := LampGlass.new()
-	glass.corners = Lamp.ALL
-	_card.add_child(glass)
 	var title := Lamp.label("SPRINKLERS", "head", Lamp.PX_TITLE, Lamp.TEXT)
 	title.position = Vector2(PAD, 16)
 	_card.add_child(title)
@@ -209,12 +206,11 @@ class FloorRow extends Button:
 
 	func _draw() -> void:
 		var lit := is_hovered() or has_focus()
-		var r := Rect2(Vector2.ZERO, size)
-		Lamp.card(self, r, Lamp.CARD if (chosen or lit) else Lamp.WELL, Lamp.BRASS if chosen else (Lamp.EDGE if lit else Lamp.EDGE_DIM), 1.0)
+		Lamp.lit_row(self, Rect2(Vector2.ZERO, size), 1.3 if chosen else (0.7 if lit else 0.0))
 		if chosen:
-			Lamp.brackets(self, r, Lamp.BRASS_HI, 8.0, 2.0, Lamp.ALL, 0.0)
+			Words.pointer(self, Vector2(8, size.y * 0.5), Lamp.BRASS_HI, 2.0)
 		var by := size.y * 0.5 + float(Lamp.PX_LABEL) * 0.33
-		Lamp.text(self, "head", Vector2(12, by + 1), str(floor_num), Lamp.PX_BODY, Lamp.BRASS_HI if here else Lamp.TEXT, NUM_W - 14.0)
+		Lamp.text(self, "head", Vector2(16, by + 1), str(floor_num), Lamp.PX_BODY, Lamp.BRASS_HI if here else Lamp.TEXT, NUM_W - 16.0)
 		# the corridor: a lit strip between two walls, its floor line, five doors, the stairs at either end
 		var bx := NUM_W + 4.0
 		var bw := size.x - NUM_W - WORD_W - 8.0

@@ -441,25 +441,26 @@ static func boards_wear(d: Dictionary) -> int:
 	return BARRICADE_DURABILITY_COST if d.get("is_weapon", false) else SCREWDRIVER_BOARDS_COST
 
 
+## What the prompt over the door says. Never which flat it is: the plate beside the door does that (owner, round 76).
 func _get_prompt_text() -> String:
 	if is_maintenance:
 		return "Maintenance  [{interact}] Enter"
 	if _is_sealed():
-		return apartment_id + " - Sealed"
+		return "Sealed"
 	return _base_prompt_text() + "  [{listen}] Listen"
 
 
 func _base_prompt_text() -> String:
 	match current_state:
 		WorldState.DoorState.OPEN:
-			return apartment_id + " - [{interact}] Enter"
+			return "[{interact}] Enter"
 		WorldState.DoorState.SHUT_FORCEABLE:
 			if is_forcing:
-				return apartment_id + " - Forcing door... %.1fs" % max(force_timer, 0.0)
-			return apartment_id + " - [{item_context}] Force door"
+				return "Forcing door... %.1fs" % max(force_timer, 0.0)
+			return "[{item_context}] Force door"
 		WorldState.DoorState.SHUT_LOCKED:
 			if is_forcing:
-				return apartment_id + " - Forcing lock... %.1fs" % max(force_timer, 0.0)
+				return "Forcing lock... %.1fs" % max(force_timer, 0.0)
 			var has_key = _find_key_for_apartment() >= 0
 			var has_force = false
 			var slot = HUD.selected_slot
@@ -467,32 +468,32 @@ func _base_prompt_text() -> String:
 				var item_data = ItemData.get_item(WorldState.get_item_id_at(slot))
 				has_force = item_data.get("can_force_lock", false)
 			if has_key:
-				return apartment_id + " - [{item_context}] Use key"
+				return "[{item_context}] Use key"
 			elif has_force:
-				return apartment_id + " - Locked  [{item_context}] Force lock"
+				return "Locked  [{item_context}] Force lock"
 			else:
-				return apartment_id + " - Locked  Needs key"
+				return "Locked  Needs key"
 		WorldState.DoorState.BARRICADED_FORCEABLE:
 			if is_removing_barricade:
-				return apartment_id + " - Tearing the boards off"
+				return "Tearing the boards off"
 			var saved = WorldState.barricade_progress.get(apartment_id, 0.0)
 			if not can_afford_removal():
-				return apartment_id + " - " + _winded_text(saved, false)
+				return _winded_text(saved, false)
 			if saved > 0.0:
-				return apartment_id + " - Barricade damaged  [{item_context}] Continue removal"
-			return apartment_id + " - Barricaded  [{item_context}] Remove barricade"
+				return "Barricade damaged  [{item_context}] Continue removal"
+			return "Barricaded  [{item_context}] Remove barricade"
 		WorldState.DoorState.BARRICADED_LOCKED:
 			if is_removing_barricade:
-				return apartment_id + " - Tearing the boards off"
+				return "Tearing the boards off"
 			var saved = WorldState.barricade_progress.get(apartment_id, 0.0)
 			if not can_afford_removal():
-				return apartment_id + " - " + _winded_text(saved, true)
+				return _winded_text(saved, true)
 			if saved > 0.0:
-				return apartment_id + " - Barricade damaged  [{item_context}] Continue removal"
-			return apartment_id + " - Barricaded + Locked  [{item_context}] Remove barricade"
+				return "Barricade damaged  [{item_context}] Continue removal"
+			return "Barricaded + Locked  [{item_context}] Remove barricade"
 		WorldState.DoorState.BREACHED:
-			return apartment_id + " - BREACHED  [{interact}] Enter"
-	return apartment_id
+			return "Broken in  [{interact}] Enter"
+	return ""
 
 
 func _prompt_should_show() -> bool:

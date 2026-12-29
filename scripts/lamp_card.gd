@@ -1,7 +1,7 @@
 class_name LampCard
 extends Control
 
-## A card you can choose (an upgrade on offer): dark glass, a brass edge under the pointer, and when it is the chosen one brass brackets and a CHOSEN tab. Put what it says into `content`
+## A card you can choose (an upgrade on offer): words on the dark, a warm light behind it and the pointer beside it when you are on it, and CHOSEN over it once it is. Put what it says into `content`
 ## (a VBoxContainer inset by `margin`); a click, or Enter / the pad's accept while it has focus, emits `chosen`. `clickable = false` makes it a plain information card (nothing to pick).
 ## Drawing only — what choosing MEANS is the screen's (workbench_ui.choose_perk / shop_ui._on_card_chosen).
 
@@ -63,22 +63,10 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	var r := Rect2(Vector2.ZERO, size)
 	var lit: bool = clickable and (_hover or has_focus())
-	var fill: Color = Lamp.CARD
-	var edge: Color = Lamp.EDGE
+	if held or lit:
+		Lamp.lit_row(self, Rect2(Vector2.ZERO, size), 1.6 if held else 1.0)
+		draw_rect(Rect2(0, 0, 3, size.y), Lamp.BRASS_HI)
 	if held:
-		fill = Color(0.145, 0.105, 0.058)
-		edge = Lamp.BRASS_HI
-	elif lit:
-		fill = Color(0.135, 0.100, 0.062)
-		edge = Lamp.BRASS
-	Lamp.card(self, r, fill, edge, 1.0)
-	if held:
-		Lamp.outline(self, r.grow(-1.0), Lamp.BRASS_DIM, 1.0)
-		Lamp.brackets(self, r, Lamp.BRASS_HI, 12.0, 3.0, Lamp.ALL, 1.0)
-		var f := Lamp.font("label")
-		var w := f.get_string_size(tag_word, HORIZONTAL_ALIGNMENT_LEFT, -1, Lamp.PX_LABEL - 2).x + 16.0
-		var tab := Rect2(Vector2(size.x - w - 10.0, -1.0), Vector2(w, 22.0))
-		draw_rect(tab, Lamp.BRASS_HI)
-		Lamp.text(self, "label", Vector2(tab.position.x, tab.end.y - 5.0), tag_word, Lamp.PX_LABEL - 2, Lamp.ON_BRASS, w, HORIZONTAL_ALIGNMENT_CENTER)
+		var w := Lamp.font("label").get_string_size(tag_word, HORIZONTAL_ALIGNMENT_LEFT, -1, Lamp.PX_LABEL).x + 4.0
+		Lamp.text(self, "label", Vector2(size.x - w - 10.0, 22.0), tag_word, Lamp.PX_LABEL, Color.WHITE, w)

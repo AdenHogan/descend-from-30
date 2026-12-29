@@ -1,8 +1,10 @@
 extends Control
 
 # THE STAMINA ARC - what the player reads their breath from. Rebuilt round 75 (the owner: "such an integral part of the game systems and it's this drab brownish thin looking line"; "an intuitive
-# arc that wraps around our UI avatar"; "a bit closer to the head"; and against every earlier look: no frames, no boxes, nothing like a pressure gauge). A swipe of colour in the game's own big
-# pixels, close round the character's head: red at the near shoulder, over the top, green at the far one. It dries up back toward the red as it is spent.
+# arc that wraps around our UI avatar"; "a bit closer to the head"; and against every earlier look: no frames, no boxes, nothing like a pressure gauge). Round 76 (of the arc over the head: "looks like
+# clown hair"; "going down from the left side of the avatar and arc under past the shoulder... wider at the top and gradually as it becomes red have it become more slender until it eventually just
+# peters out to one pixel about halfway across the avatar body"): a crescent in the game's own big pixels, thick and green beside the head, down round the shoulder and in front of it, to one red
+# pixel under the middle of the chest. It dries up from the green end down toward the red as it is spent.
 #
 # The red end is the RESERVE (the emergency section that refills by itself), measured off the character's real numbers every frame (`set_context`): a deep
 # reserve is a longer red, whoever is playing and whatever perks they carry. (The old bar's shove-sized cells went: nicks in the arc looked like dirt on it.)
@@ -30,19 +32,21 @@ const GLOW_PERIOD := 1.1                  # seconds one slow throb of the Adrena
 const EDGE_PX := 2.0                      # screen px the dark line stands out round it
 const EPS_PTS := 0.001
 
-const CELLS := Vector2i(28, 27)           # the avatar's own cell (scripts/hud_avatar.gd, tools/art/avatars.py): the arc is drawn on the same grid, behind it
-const CENTRE := Vector2(14.0, 13.0)       # the middle of the head, in big pixels
-const RADIUS := 9.6
-const THICK := 3.9
-const FROM := -205.0                      # degrees: the near shoulder ...
-const TO := 25.0                          # ... over the top, to the far one
+const PAD := Vector2i(2, 0)               # how far the crescent stands out past the avatar's own cell, to the left
+const CELLS := Vector2i(30, 27)           # the avatar's cell (scripts/hud_avatar.gd) and PAD: one grid, so their pixels line up. It is drawn IN FRONT of the figure
+const CENTRE := Vector2(16.5, 11.5)       # the middle of the circle, in big pixels of this grid
+const RADIUS := 15.5                      # its outer edge: one true circle, from end to end; the thickness goes inward
+const THIN := 1.0
+const THICK := 4.8
+const FROM := 90.0                        # degrees: straight down, under the middle of the chest ...
+const TO := 212.0                         # ... round by the left to beside the top of the head
 
 const INK := Color(0.07, 0.055, 0.08, 1.0)          # the thin dark line round it all
 const EMPTY := Color(0.10, 0.09, 0.12, 0.80)        # where the colour has dried up
 const EDGE_DOWN := Color(0.62, 0.17, 0.15, 1.0)     # down on the floor: a red edge
 ## The colour above the reserve, from its line to the full bar.
-const RAMP := [Color(0.88, 0.36, 0.15), Color(0.94, 0.60, 0.17), Color(0.97, 0.80, 0.26), Color(0.74, 0.80, 0.25), Color(0.45, 0.72, 0.27), Color(0.25, 0.58, 0.29)]
-const BANKED := Color(0.82, 0.20, 0.16, 1.0)        # the reserve, untouched
+const RAMP := [Color(0.78, 0.42, 0.22), Color(0.80, 0.55, 0.26), Color(0.78, 0.67, 0.32), Color(0.63, 0.68, 0.34), Color(0.49, 0.65, 0.36), Color(0.38, 0.59, 0.36)]      # (muted, round 76: "the sheer amount of colour going on there")
+const BANKED := Color(0.75, 0.24, 0.20, 1.0)        # the reserve, untouched
 const HOT := Color(0.66, 0.07, 0.11, 1.0)           # ... and nearly gone
 const TAIL := Color(1.0, 0.95, 0.80, 0.62)
 const GLOW := Color(1.0, 0.88, 0.52, 1.0)           # the Adrenaline glow
@@ -83,7 +87,8 @@ static func reserve_colour(r: float) -> Color:
 ## The colour at `u` (0..1 along the arc) above a reserve that ends at `lf`.
 static func ramp_colour(u: float, lf: float) -> Color:
 	var k: float = clampf((u - lf) / maxf(1.0 - lf, 0.001), 0.0, 0.9999) * RAMP.size()
-	return RAMP[int(k)]
+	var i: int = int(k)
+	return RAMP[i].lerp(RAMP[mini(i + 1, RAMP.size() - 1)], k - i)
 
 
 ## One slow breath, 0..1..0, over BREATH_PERIOD seconds (it starts at rest).
@@ -203,7 +208,7 @@ func _calm() -> bool:
 	return SettingsManager.reduce_flashing
 
 
-## The big pixels of the arc, once: {at (cell), u (0..1 along it), rag (how far this bristle of the brush runs past the others), row (0 inside, 1 middle, 2 outside)}.
+## The big pixels of the arc, once: {at (cell), u (0..1 along it), rag (how far this bristle of the brush runs past the others), row (0 inside, 1 middle - or all of it, where it is thin - 2 outside)}.
 static var _arc: Array = []
 static func arc_cells() -> Array:
 	if not _arc.is_empty():
@@ -213,22 +218,20 @@ static func arc_cells() -> Array:
 	for y in CELLS.y:
 		for x in CELLS.x:
 			var d := Vector2(x + 0.5, y + 0.5) - CENTRE
-			var th: float = rad_to_deg(d.angle())
-			if th > 90.0:
-				th -= 360.0
-			var u: float = (th - FROM) / (TO - FROM)
+			var u: float = (fposmod(rad_to_deg(d.angle()), 360.0) - FROM) / (TO - FROM)
 			if u < 0.0 or u > 1.0:
 				continue
-			var t: float = THICK * (0.7 + 0.3 * sin(PI * minf(1.0, u * 1.1 + 0.1)))      # thin where the brush lands and lifts, fat over the top
-			var k: float = (d.length() - (RADIUS - t * 0.5)) / t
+			var t: float = lerpf(THIN, THICK, pow(u, 0.8))
+			var k: float = (RADIUS - d.length()) / t               # 0 at the outer edge, 1 at the inner
 			if k < 0.0 or k >= 1.0:
 				continue
-			var row: int = int(k * 3.0)
-			have[Vector2i(x, y)] = {"at": Vector2i(x, y), "u": u, "rag": float(row * 5 % 3 - 1) * 0.022, "row": row}
-	for c in have:                                             # no lone pixel off the edge
+			var row: int = 2 - int(k * 3.0) if t >= 2.2 else 1
+			have[Vector2i(x, y)] = {"at": Vector2i(x, y), "u": u, "rag": float(row * 5 % 3 - 1) * 0.022 if t >= 2.2 else 0.0, "row": row}
+	for c in have:                                             # no lone pixel off the edge (the thin end goes corner to corner)
 		var n := 0
-		for o in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-			n += int(have.has(c + o))
+		for dy in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				n += int(have.has(c + Vector2i(dx, dy)))
 		if n >= 2:
 			out.append(have[c])
 	_arc = out
@@ -261,7 +264,7 @@ func paint(w: float, _h: float) -> Array:
 		var end: float = u + float(c["rag"]) * smoothstep(0.0, 0.06, shown) * (1.0 - smoothstep(0.94, 1.0, shown))      # (a full arc is full, an empty one empty: the bristles only split between)
 		var col: Color = EMPTY
 		if end <= shown and shown > 0.0:
-			var shade: float = [0.80, 1.0, 1.16][int(c["row"])]
+			var shade: float = [0.88, 1.0, 1.07][int(c["row"])]
 			if u <= lf:
 				col = reserve_colour(1.0 if lf <= 0.0 else shown / lf)
 				if glow:

@@ -77,11 +77,8 @@ void fragment() {
 	report_panel.visible = false
 	report_panel.position = Vector2(140, 470)
 	report_panel.custom_minimum_size = Vector2(420, 0)
-	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.05, 0.05, 0.92)
-	style.border_width_left = 3
-	style.border_color = Color(0.7, 0.65, 0.5, 1.0)
-	report_panel.add_theme_stylebox_override("panel", style)
+	report_panel.add_theme_stylebox_override("panel", Words.bare(0))
+	report_panel.draw.connect(func(): Words.shade(report_panel, Rect2(Vector2.ZERO, report_panel.size), 0.6))
 	var margin = MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 12)
 	margin.add_theme_constant_override("margin_right", 12)
@@ -89,8 +86,9 @@ void fragment() {
 	margin.add_theme_constant_override("margin_bottom", 8)
 	report_panel.add_child(margin)
 	report_label = Label.new()
-	report_label.add_theme_font_size_override("font_size", 14)
-	report_label.add_theme_color_override("font_color", Color(0.9, 0.88, 0.8, 1.0))
+	report_label.add_theme_font_size_override("font_size", 17)
+	report_label.add_theme_color_override("font_color", Words.CREAM)
+	Words.ink(report_label, 17)
 	report_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	margin.add_child(report_label)
 	add_child(report_panel)

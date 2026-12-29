@@ -65,7 +65,7 @@ func _free_all() -> void:
 	_made.clear()
 
 
-const SIZE := Vector2(168, 162)           # the avatar's cell at the HUD's six screen px a big pixel
+const SIZE := Vector2(180, 162)           # its grid at the HUD's six screen px a big pixel
 
 
 ## The middle bristle's big pixel nearest `u` along the arc, and what the paint adds up to there (`off` big pixels outward from the head).
@@ -330,21 +330,27 @@ func _test_arc() -> void:
 	var in_grid := true
 	var over_face := 0
 	var at := {}
+	var bands := [0, 0, 0, 0, 0]
 	for c in cells:
 		at[c["at"]] = true
+		bands[mini(int(float(c["u"]) * 5.0), 4)] += 1
 	for c in cells:
 		var n := 0
-		for o in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-			n += int(at.has(c["at"] + o))
+		for dy in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				n += int(at.has(c["at"] + Vector2i(dx, dy)))
 		lone += int(n < 2)
 		in_grid = in_grid and Rect2i(Vector2i.ZERO, Bar.CELLS).has_point(c["at"])
-		over_face += int((Vector2(c["at"]) + Vector2(0.5, 0.5)).distance_to(Bar.CENTRE) < 6.5)
-	check(lone == 0 and in_grid and over_face == 0, "no lone pixel off its edge (%d), none outside the avatar's own grid, none over the face (%d)" % [lone, over_face])
-	check(Bar.CELLS == Avatar.CELL, "the arc and the avatar share one grid")
+		over_face += int((Vector2(c["at"]) + Vector2(0.5, 0.5)).distance_to(Vector2(Bar.PAD) + Vector2(14.0, 12.0)) < 7.0)
+	check(lone == 0 and in_grid and over_face == 0, "no loose pixel (%d), none outside its own grid, none over the face (%d)" % [lone, over_face])
+	check(Bar.CELLS == Avatar.CELL + Bar.PAD, "it and the avatar share one grid")
 	var lo: Vector2 = _cell(0.0)
 	var hi: Vector2 = _cell(1.0)
-	var top: Vector2 = _cell(0.5)
-	check(lo.x < SIZE.x * 0.3 and hi.x > SIZE.x * 0.7 and top.y < SIZE.y * 0.25 and lo.y > SIZE.y * 0.5 and hi.y > SIZE.y * 0.5, "it runs from the near shoulder (%s) over the top (%s) to the far one (%s)" % [str(lo), str(top), str(hi)])
+	var side: Vector2 = _cell(0.6)
+	check(absf(lo.x - (Bar.PAD.x + Bar.CELLS.x) * 3.0) < 18.0 and lo.y > SIZE.y * 0.9, "its red tip is under the middle of the figure (%s)" % str(lo))
+	check(side.x < SIZE.x * 0.2 and hi.x < SIZE.x * 0.3 and hi.y < SIZE.y * 0.3, "…it goes round by the left (%s) to beside the top of the head (%s): nothing over the head, nothing on the right" % [str(side), str(hi)])
+	check(bands[4] > bands[3] and bands[3] > bands[2] and bands[2] > bands[1] and bands[1] >= bands[0], "…and thins all the way down to the red (%s)" % str(bands))
+	check(at.keys().filter(func(q): return q.x == int(lo.x / 6.0)).size() == 1, "…to one pixel")
 	_free_all()
 
 
@@ -355,8 +361,8 @@ func _test_paint() -> void:
 	check(_same(_at(full, 0.1), Bar.BANKED), "a full bar: the near end is the reserve, red (%s)" % str(_at(full, 0.1)))
 	var mid: Color = _at(full, 0.55)
 	var far: Color = _at(full, 0.98)
-	check(mid.r > 0.8 and mid.g > 0.6 and mid.b < 0.4, "…yellow over the top (%s)" % str(mid))
-	check(far.g > far.r * 1.8 and far.g > far.b * 1.5, "…green at the far end (%s)" % str(far))
+	check(mid.r > 0.6 and mid.g > 0.6 and mid.b < mid.g * 0.6, "…yellow down the side (%s)" % str(mid))
+	check(far.g > far.r * 1.4 and far.g > far.b * 1.5, "…green at the far end (%s)" % str(far))
 	var unlit := 0
 	var all: Array = full.paint(SIZE.x, SIZE.y)
 	for c in Bar.arc_cells():
@@ -365,7 +371,7 @@ func _test_paint() -> void:
 	check(unlit == 0, "…and every one of its pixels is lit (%d are not)" % unlit)
 	# part spent: it dries up from the green end
 	var part: Control = _bar(50.0)
-	check(_same(_at(part, 0.1), Bar.BANKED) and _at(part, 0.42).r > 0.8, "50 points: the near half is lit")
+	check(_same(_at(part, 0.1), Bar.BANKED) and _at(part, 0.42).r > 0.7 and not _same(_at(part, 0.42), spent, 0.3), "50 points: the near half is lit")
 	check(_same(_at(part, 0.6), spent, 0.06) and _same(_at(part, 0.95), spent, 0.06), "…the far half has dried up")
 	var none: Control = _bar(0.0)
 	var lit := 0
@@ -420,7 +426,7 @@ func _test_paint() -> void:
 	check(_px(low.paint(SIZE.x, SIZE.y), halo.x, halo.y).a == 0.0 and _px(glow.paint(SIZE.x, SIZE.y), halo.x, halo.y).a > 0.08, "Adrenaline: a gold glow stands out round the arc, and only then")
 	check(_at(glow, 0.03).r > 0.9 and _at(glow, 0.03).g > 0.8, "…and the lit part goes white-gold")
 	var steady := _halo_range(glow, halo)
-	check(steady.x > 0.08 and steady.y - steady.x > 0.01, "a steady surge throbs gently (%.2f..%.2f) and never goes dark" % [steady.x, steady.y])
+	check(steady.x > 0.05 and steady.y - steady.x > 0.01, "a steady surge throbs gently (%.2f..%.2f) and never goes dark" % [steady.x, steady.y])
 	var fl := _halo_range(_bar(10.0, 100.0, 20.0, false, 1.0), halo)
 	check(fl.x < steady.x * 0.6, "in its last seconds it FLICKERS: down to %.2f and back" % fl.x)
 	# the collapse flash lies over everything

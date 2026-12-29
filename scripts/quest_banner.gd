@@ -1,8 +1,8 @@
 extends PanelContainer
 
-# The QUEST BANNER (owner round 37): when a run's personal quest begins, and each time its objective turns over, a small
-# plate settles just above the middle of the screen — a gold kicker ("NEW QUEST" / "OBJECTIVE UPDATED"), the quest's title, ONE short
-# line (the journal has the rest) — holds a few seconds and fades. It waits its turn: never up while a line is being said over the same spot (owner round 68).
+# The QUEST BANNER (owner round 37): when a run's personal quest begins, and each time its objective turns over, three
+# lines settle just above the middle of the screen — a gold kicker ("NEW QUEST" / "OBJECTIVE UPDATED"), the quest's title, ONE short
+# line (the journal has the rest) — hold a few seconds and fade; no plate, only a soft shade behind them (round 76). It waits its turn: never up while a line is being said over the same spot (owner round 68).
 # Pure display (never swallows a click), runs while the game is paused so a
 # line that pauses can't strand it. `show_banner` is the one entry (HUD.show_quest_banner → here).
 
@@ -26,21 +26,16 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name = "QuestBanner"
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.05, 0.07, 0.86)
-	style.border_color = Color(0.89, 0.647, 0.247, 0.95)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(3)
-	style.set_content_margin_all(9)
-	add_theme_stylebox_override("panel", style)
+	add_theme_stylebox_override("panel", Words.bare(9))
+	draw.connect(func(): Words.shade(self, Rect2(Vector2.ZERO, size).grow_individual(-20, 4, -20, 4), 0.34, 40))
 	custom_minimum_size = Vector2(WIDTH, 0)
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 3)
+	box.add_theme_constant_override("separation", 7)
 	add_child(box)
-	kicker_label = _label(FONT, 12, Color(0.89, 0.647, 0.247))
-	title_label = _label(FONT_BOLD, 20, Color(0.96, 0.95, 0.9))
-	objective_label = _label(FONT, 14, Color(0.8, 0.82, 0.88))
+	kicker_label = _label(FONT, 16, Words.GOLD)
+	title_label = _label(FONT_BOLD, 24, Words.CREAM)
+	objective_label = _label(FONT, 16, Words.PALE)
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	objective_label.custom_minimum_size = Vector2(WIDTH - 18.0, 0)
 	for l in [kicker_label, title_label, objective_label]:
@@ -55,6 +50,7 @@ func _label(font: Font, size: int, col: Color) -> Label:
 	l.add_theme_font_override("font", font)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
+	Words.ink(l, size)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return l
 

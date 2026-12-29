@@ -10,6 +10,7 @@ var _loaded_char: String = ""
 # (lore, with tabs for NPC stories).
 var character_panel: Control = null
 var _portrait_outline_mat: ShaderMaterial = null
+var _stance_line := Color.TRANSPARENT     # the colour of the line round the avatar
 var _portrait_bounce: Tween = null
 
 @onready var portrait = $Control/Portrait
@@ -25,7 +26,7 @@ var _portrait_bounce: Tween = null
 ]
 @onready var slot_locked = $Control/HBoxContainer/SlotLocked
 
-var stance_word: Label = null            # SCAVENGE / COMBAT by the avatar for a moment after a switch (nothing stays: the weapon's brightness and the face say it)
+var stance_word: Label = null            # SCAVENGE / COMBAT by the avatar for a moment after a switch (what stays: the line round the avatar, green / red)
 var _stance_t: float = 0.0
 const STANCE_WORD_TIME := 1.8
 var slot_icons: Array = []
@@ -33,13 +34,10 @@ var slot_durability_bars: Array = []
 var selected_slot: int = -1
 var feedback_label: Label = null
 var feedback_pill: PanelContainer = null     # the Lamplight pill round the feedback line (what fades)
-var feedback_style: StyleBoxFlat = null
-const FEEDBACK_MAX_W := 260.0                # a longer line wraps at this width (a dialogue bubble's own column)
+const FEEDBACK_MAX_W := 290.0                # a longer line wraps at this width (a dialogue bubble's own column)
 # the speech bubble's look, shared by the player's lines (`dialogue_panel`) and what the game says in passing (`feedback_pill`)
-const BUBBLE_BG := Color(0.05, 0.05, 0.06, 0.88)
-const BUBBLE_EDGE := Color(0.78, 0.82, 0.92)        # the player's: pale steel-blue (a resident's border is its temper's colour)
-const BUBBLE_TEXT := Color(0.96, 0.94, 0.88)
-const BUBBLE_PX := 14
+const BUBBLE_TEXT := Words.CREAM                 # the player's words (a resident's are their temper's colour)
+const BUBBLE_PX := Words.SPEECH_PX
 var feedback_timer: float = 0.0
 # Player-speech dialogue (tutorial prompts): a centred first-person line, its
 # own panel above the action bar. Transient lines auto-hide; prompt lines
@@ -88,7 +86,7 @@ const PORTRAIT_W = 28.0 * AVATAR_PX                  # (hud_avatar.gd CELL)
 const PORTRAIT_H = 27.0 * AVATAR_PX
 const HOTBAR_Y = 12.0
 const HOTBAR_W = SLOT_SIZE * 6 + 8 * 5
-const IDENT_X = 4.0
+const IDENT_X = 18.0                                # (the stamina crescent stands out two of its pixels to the left)
 const IDENT_Y = SCREEN_H - PORTRAIT_H                # they stand on the bottom edge of the screen
 # TOUCH LAYOUT (owner round 36f: "the left direction pad is over the player avatar UI… get our avatar on the top left… the avatar then may
 # need a frame"): with a touchscreen in use the avatar rides the TOP-left instead, half the size, what is in hand at its right. (The frame went in round 75
@@ -311,20 +309,8 @@ func _create_feedback_label() -> void:
 	feedback_pill.name = "FeedbackPill"
 	feedback_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE  # never eat world clicks
 	feedback_pill.z_index = 29
-	feedback_style = StyleBoxFlat.new()
-	feedback_style.bg_color = BUBBLE_BG
-	feedback_style.border_color = BUBBLE_EDGE
-	feedback_style.set_border_width_all(2)
-	feedback_style.set_corner_radius_all(5)
-	feedback_style.set_content_margin_all(8)
-	feedback_pill.add_theme_stylebox_override("panel", feedback_style)
-	feedback_label = Label.new()
-	feedback_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	feedback_label.add_theme_font_override("font", DIALOGUE_FONT)
-	feedback_label.add_theme_font_size_override("font_size", BUBBLE_PX)
-	feedback_label.add_theme_color_override("font_color", BUBBLE_TEXT)
-	feedback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	feedback_pill.add_theme_stylebox_override("panel", Words.bare(BUBBLE_PAD))
+	feedback_label = Words.spoken(BUBBLE_TEXT, 0.0)
 	feedback_pill.add_child(feedback_label)
 	feedback_pill.position = Vector2(SCREEN_W / 2 - 100, 96.0)
 	feedback_pill.visible = false
@@ -513,11 +499,12 @@ func world_prompt_panel(prompt_owner: Node) -> Panel:
 ## The player's lines are a SPEECH BUBBLE over their own head, like the residents' and survivors' (owner round 49f: "when player says things, the text should
 ## not be at the top of the screen… it should be one of those text bubbles like NPCs have. This is a necessary change please" - and it used to sit over the
 ## [E] Talk pill). The same dark bordered bubble, the same pixel face; `_position_dialogue` pins it above the head and steps it clear of any pill or other bubble.
-const DIALOGUE_FONT := preload("res://assets/fonts/PixelOperator8.ttf")
+const DIALOGUE_FONT := Words.SPEECH_FONT
 const BEAT_PX := 24                     # a line that WAITS to be read (a paused beat) is set in the interface's own reading face, big: a first player could not read the pixel face quickly (round 67)
 const BEAT_HINT_PX := 18
 const BEAT_W := 430.0
-const DIALOGUE_W := 260.0               # the bubble's text column (a resident's is 250)
+const DIALOGUE_W := 290.0               # the words' column
+const BUBBLE_PAD := 6.0                 # room round them
 const BUBBLE_HEAD_GAP := 3.0            # screen px between the top of the head and the tip of the tail
 const BUBBLE_TAIL_H := 9.0              # the tail's height (scripts/bubble_tail.gd)
 const BUBBLE_TAILED_SLACK := 6.0        # a bubble stacked more than this above its own head spot has been pushed up out of reach of it: no tail
@@ -536,15 +523,9 @@ func _create_dialogue_panel() -> void:
 	dialogue_panel.process_mode = Node.PROCESS_MODE_ALWAYS
 	# Pure display — must NEVER swallow world clicks (click-to-move).
 	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style = StyleBoxFlat.new()
-	style.bg_color = BUBBLE_BG
-	style.border_color = BUBBLE_EDGE
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(5)
-	style.set_content_margin_all(8)
-	dialogue_panel.add_theme_stylebox_override("panel", style)
+	dialogue_panel.add_theme_stylebox_override("panel", Words.bare(BUBBLE_PAD))
 	dialogue_panel.position = Vector2((SCREEN_W - DIALOGUE_W) / 2, 96)
-	dialogue_panel.custom_minimum_size = Vector2(DIALOGUE_W + 16.0, 0)
+	dialogue_panel.custom_minimum_size = Vector2(DIALOGUE_W + BUBBLE_PAD * 2.0, 0)
 	dialogue_panel.visible = false
 
 	var vbox = VBoxContainer.new()
@@ -553,21 +534,15 @@ func _create_dialogue_panel() -> void:
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialogue_panel.add_child(vbox)
 
-	dialogue_label = Label.new()
-	dialogue_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dialogue_label.add_theme_font_override("font", DIALOGUE_FONT)
-	dialogue_label.add_theme_font_size_override("font_size", BUBBLE_PX)
-	dialogue_label.add_theme_color_override("font_color", BUBBLE_TEXT)
-	dialogue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue_label.custom_minimum_size = Vector2(DIALOGUE_W, 0)
+	dialogue_label = Words.spoken(BUBBLE_TEXT, DIALOGUE_W)
 	vbox.add_child(dialogue_label)
 
 	dialogue_hint = Label.new()
 	dialogue_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialogue_hint.add_theme_font_override("font", DIALOGUE_FONT)
-	dialogue_hint.add_theme_font_size_override("font_size", 12)
-	dialogue_hint.add_theme_color_override("font_color", Color(1.0, 0.9, 0.35, 1.0))
+	dialogue_hint.add_theme_font_size_override("font_size", BUBBLE_PX)
+	dialogue_hint.add_theme_color_override("font_color", Words.GOLD)
+	Words.ink(dialogue_hint, BUBBLE_PX)
 	dialogue_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dialogue_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialogue_hint.custom_minimum_size = Vector2(DIALOGUE_W, 0)
@@ -580,7 +555,6 @@ func _create_dialogue_panel() -> void:
 
 func _make_bubble_tail() -> Control:
 	var t: Control = preload("res://scripts/bubble_tail.gd").new()
-	t.style_like(BUBBLE_BG, BUBBLE_EDGE)
 	t.visible = false
 	$Control.add_child(t)
 	return t
@@ -708,7 +682,7 @@ func _dress_dialogue(beat: bool) -> void:
 		l.custom_minimum_size = Vector2(col_w, 0)
 		l.size = Vector2(col_w, 0)
 	dialogue_label.add_theme_font_size_override("font_size", px)
-	dialogue_hint.add_theme_font_size_override("font_size", BEAT_HINT_PX if beat else 12)
+	dialogue_hint.add_theme_font_size_override("font_size", BEAT_HINT_PX if beat else BUBBLE_PX)
 	dialogue_panel.custom_minimum_size = Vector2(col_w + 16.0, 0)
 
 
@@ -768,7 +742,7 @@ func _create_stamina_bar() -> void:
 	# _feed_stamina_bar(). apply_identity_layout() puts it in place.
 	stamina_bar = preload("res://scripts/hud_stamina.gd").new()
 	$Control.add_child(stamina_bar)
-	$Control.move_child(stamina_bar, portrait.get_index())
+	$Control.move_child(stamina_bar, portrait.get_index() + 1)      # in front of the shoulder it goes round
 
 
 func _currency_icon(item_id: String, x: float) -> TextureRect:
@@ -917,18 +891,9 @@ var speech_timer: float = 0.0
 func _create_speech_bubble() -> void:
 	speech_panel = PanelContainer.new()
 	speech_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.08, 0.09, 0.9)
-	sb.set_corner_radius_all(9)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
-	speech_panel.add_theme_stylebox_override("panel", sb)
-	speech_label = Label.new()
-	speech_label.add_theme_font_size_override("font_size", 15)
-	speech_label.add_theme_color_override("font_color", Color(1, 1, 1))
-	speech_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	speech_panel.add_theme_stylebox_override("panel", Words.bare(BUBBLE_PAD))
+	speech_label = Words.spoken(BUBBLE_TEXT, 0.0)
+	speech_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	speech_panel.add_child(speech_label)
 	speech_panel.visible = false
 	speech_panel.z_index = 30
@@ -975,6 +940,7 @@ func _update_smoke_fog(delta: float) -> void:
 func _process(delta: float) -> void:
 	_fade_identity_over_player(delta)
 	_feed_stamina_bar()
+	_update_stance_line()
 	if equip_box != null and equip_box.has_item and equip_box.put_away != (equip_box.is_weapon and WorldState.is_scavenge_mode):
 		_update_equipped_chip()             # (a scene can change the stance without saying so)
 	if _stance_t > 0.0:
@@ -1203,8 +1169,8 @@ var _tip_t: float = 0.0
 var tip_mouse_override = null          # tests only: a Vector2 stands in for the pointer (headless has none)
 
 
-const STANCE_COL_SCAV := Color(0.55, 0.9, 0.5)
-const STANCE_COL_COMBAT := Color(0.95, 0.4, 0.34)
+const STANCE_COL_SCAV := Words.SCAVENGE
+const STANCE_COL_COMBAT := Words.COMBAT
 
 
 ## Put the identity block where the device wants it (re-run when the device / the touch setting changes).
@@ -1216,15 +1182,18 @@ func apply_identity_layout() -> void:
 		return
 	if ident_top:
 		portrait.size = Vector2(TOP_PORTRAIT_W, TOP_PORTRAIT_H)
-		portrait.position = Vector2(TOP_PAD, TOP_PAD)
+		portrait.position = Vector2(TOP_PAD + 2.0 * TOP_AVATAR_PX, TOP_PAD)
 	else:
 		portrait.size = Vector2(PORTRAIT_W, PORTRAIT_H)
 		portrait.position = Vector2(IDENT_X, IDENT_Y)
 	portrait.pivot_offset = portrait.size * 0.5
 	var pr := Rect2(portrait.position, portrait.size)
 	if stamina_bar != null:
-		stamina_bar.position = pr.position
-		stamina_bar.size = pr.size
+		var big: float = pr.size.x / 28.0
+		stamina_bar.position = pr.position - Vector2(stamina_bar.PAD) * big
+		stamina_bar.size = Vector2(stamina_bar.CELLS) * big
+		if _portrait_outline_mat != null:             # nothing of the figure shows outside the crescent's own circle, on its side
+			_portrait_outline_mat.set_shader_parameter("ring", Vector3((stamina_bar.CENTRE.x - stamina_bar.PAD.x) * big, stamina_bar.CENTRE.y * big, (stamina_bar.RADIUS - 0.5) * big))
 	if equip_box != null:
 		equip_box.position = Vector2(pr.end.x + 4.0, pr.end.y - equip_box.size.y - (0.0 if ident_top else 8.0))
 	if stance_word != null:
@@ -1236,21 +1205,16 @@ func _create_item_tip() -> void:
 	item_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	item_tip.visible = false
 	item_tip.z_index = 50
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.07, 0.07, 0.09, 0.94)
-	st.border_color = Color(0.62, 0.58, 0.46, 0.95)
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(3)
-	st.set_content_margin_all(8)
-	item_tip.add_theme_stylebox_override("panel", st)
+	item_tip.add_theme_stylebox_override("panel", Words.bare(8))
+	item_tip.draw.connect(func(): Words.shade(item_tip, Rect2(Vector2.ZERO, item_tip.size), 0.78))
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 3)
 	item_tip.add_child(box)
-	_tip_title = _tip_label(box, 15, Color(0.97, 0.94, 0.84))
-	_tip_stats = _tip_label(box, 12, Color(0.78, 0.82, 0.86))
-	_tip_desc = _tip_label(box, 12, Color(0.66, 0.64, 0.6))
-	_tip_hint = _tip_label(box, 11, Color(0.95, 0.82, 0.42))
+	_tip_title = _tip_label(box, 17, Words.CREAM)
+	_tip_stats = _tip_label(box, 14, Color(0.80, 0.86, 0.92))
+	_tip_desc = _tip_label(box, 14, Color(0.80, 0.77, 0.72))
+	_tip_hint = _tip_label(box, 14, Words.GOLD)
 	$Control.add_child(item_tip)
 
 
@@ -1259,6 +1223,7 @@ func _tip_label(box: Node, size: int, col: Color) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
+	Words.ink(l, size)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(TIP_W, 0)
 	box.add_child(l)
@@ -1683,9 +1648,8 @@ func show_feedback(text: String, bad: bool = false) -> void:
 	feedback_label.custom_minimum_size = Vector2(w, 0)
 	feedback_label.size = Vector2(w, 0)                        # an autowrapping label measures its height at its CURRENT width: give it the new one first, or the bubble keeps the last (taller) line's height
 	feedback_label.add_theme_color_override("font_color", Lamp.RED if bad else BUBBLE_TEXT)
-	feedback_style.border_color = Lamp.RED.darkened(0.35) if bad else BUBBLE_EDGE
 	if feedback_tail != null:
-		feedback_tail.style_like(BUBBLE_BG, feedback_style.border_color)
+		feedback_tail.colour(Lamp.RED if bad else BUBBLE_TEXT)
 	feedback_timer = 2.4 if not TutorialManager.is_active() else 5.0       # the first floor of a first run: a slow reader gets twice as long
 	feedback_pill.visible = true
 	feedback_pill.reset_size()
@@ -1728,31 +1692,47 @@ shader_type canvas_item;
 uniform float on = 0.0;
 uniform float width = 0.5;          // half of one of the avatar's own big pixels
 uniform float danger = 0.0;         // dying: the whole picture goes red (hud_avatar.gd)
+uniform vec4 stance : source_color = vec4(0.07, 0.055, 0.08, 1.0);   // the line round the figure: green = scavenge, red = combat
 uniform vec4 rim : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec3 ring = vec3(0.0);      // the stamina crescent's circle (middle, radius; px of this control): the figure is cut to it on the near side, below its middle
+varying vec2 at;
+void vertex() { at = VERTEX; }
 void fragment() {
 	vec4 col = texture(TEXTURE, UV);
 	vec4 outc = col;
-	if (on > 0.5 && col.a < 0.35) {
+	if (col.a < 0.35) {
+		// the line: half a big pixel wide, outside the drawing's own dark edge, and only where it is open beyond (never in a gap between hair and neck)
 		vec2 px = TEXTURE_PIXEL_SIZE * width;
 		float a = 0.0;
-		a = max(a, texture(TEXTURE, UV + vec2(px.x, 0.0)).a);
-		a = max(a, texture(TEXTURE, UV + vec2(-px.x, 0.0)).a);
-		a = max(a, texture(TEXTURE, UV + vec2(0.0, px.y)).a);
-		a = max(a, texture(TEXTURE, UV + vec2(0.0, -px.y)).a);
-		a = max(a, texture(TEXTURE, UV + vec2(px.x, px.y)).a);
-		a = max(a, texture(TEXTURE, UV + vec2(-px.x, px.y)).a);
-		a = max(a, texture(TEXTURE, UV + vec2(px.x, -px.y)).a);
-		a = max(a, texture(TEXTURE, UV + vec2(-px.x, -px.y)).a);
+		for (int y = -1; y <= 1; y++) {
+			for (int x = -1; x <= 1; x++) {
+				vec2 d = vec2(float(x), float(y)) * px;
+				if (texture(TEXTURE, UV + d).a > 0.35 && texture(TEXTURE, UV - d * 6.0).a < 0.35 && texture(TEXTURE, UV - d * 3.0).a < 0.35)
+					a = 1.0;
+			}
+		}
 		if (a > 0.35) {
 			float shimmer = 0.72 + 0.28 * sin(TIME * 4.0 + UV.y * 12.0);
-			outc = vec4(rim.rgb, rim.a * shimmer);
+			outc = on > 0.5 ? vec4(rim.rgb, rim.a * shimmer) : stance;
 		}
 	}
 	float lum = dot(col.rgb, vec3(0.333));
 	outc.rgb = mix(outc.rgb, clamp((lum * 0.45 + 0.27) * vec3(1.35, 0.12, 0.14), 0.0, 1.0), danger * step(0.35, col.a));
+	if (ring.z > 0.0 && at.x < ring.x && at.y > ring.y && distance(at, ring.xy) > ring.z)
+		outc.a = 0.0;
 	COLOR = outc;
 }
 """
+
+
+## Which stance they are in, all the time, by the line round the avatar (owner, round 76: "a green outline around the avatar when scavenge mode, and red outline when in combat"). The dead have neither.
+func _update_stance_line() -> void:
+	if _portrait_outline_mat == null:
+		return
+	var col: Color = Words.INK if avatar != null and avatar.shown_mood == "dead" else (STANCE_COL_SCAV if WorldState.is_scavenge_mode else STANCE_COL_COMBAT)
+	if col != _stance_line:
+		_stance_line = col
+		_portrait_outline_mat.set_shader_parameter("stance", col)
 
 
 func _setup_portrait_button() -> void:

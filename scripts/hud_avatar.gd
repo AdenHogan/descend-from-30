@@ -2,13 +2,15 @@ extends Node
 
 # THE AVATAR'S FACE (round 75). Owner: "have them blink… breathe heavily when the player character is out of breath… wince when hurt… look scared or screaming when scavenging but an enemy is close…
 # look determined when carrying a weapon or attacking". The portrait in the corner is the character's own in-game head (tools/art/avatars.py makes the sheets: a row a health stage, a column a face);
+# ROUND 76, the owner: "I don't mind the face blinking and stuff, but when the body itself is sort of bouncing up and down too frequently, it's a little distracting. My inspiration here is the Doom guy…
+# responding and reacting to events in the game". So the figure HOLDS STILL: the eyes blink and glance, and the face changes when something happens. Only a blow moves the head.
 # this node looks at the player and the things round them every frame and shows the right cell. The arc of stamina round the head is hud_stamina.gd.
 #
 # LOGIC is static and pure (`mood`, `frame_of`), so tests/avatar_test.gd reads it without a scene; `watch()` is the only part that touches the game.
 
 const CELL := Vector2i(28, 27)
 ## The columns of a sheet, in tools/art/avatars.py's own order (the test compares the two lists).
-const FRAMES := ["calm", "calm_low", "blink", "tired_in", "tired_out", "wince", "scared", "scared_shake", "scream", "scream_shake", "grit", "grit_low", "grit_blink", "attack"]
+const FRAMES := ["calm", "calm_left", "calm_right", "blink", "tired_in", "tired_out", "wince", "scared", "scream", "grit", "grit_left", "grit_right", "grit_blink", "attack"]
 const ROW_SEVERE := 4                     # dying is this row, blinking red
 const ROW_DEAD := 5
 const SHEETS := {
@@ -22,9 +24,8 @@ const LINGER := 0.7                       # seconds fear stays on the face after
 const WINCE := 0.45                       # seconds a blow stays on it
 const LOOK_EVERY := 0.15                  # how often it looks round for things
 const BLINK_TIME := 0.13
-const BREATH := 2.6                       # seconds one easy breath takes
-const PANT := 0.7                         # ...and one when they are out of breath
-const SHAKE := 0.14
+const PANT := 1.3                         # seconds one breath takes when they are out of it (the mouth and the eyes; the body is still)
+const GLANCE := 0.8                       # seconds a look to one side lasts
 const DYING_BLINK := 0.92                 # seconds one red blink takes: about once a second, well under the three a second that can harm
 const DYING_RED := 0.62
 
@@ -37,6 +38,9 @@ var danger := 0.0                         # how red the picture is right now (th
 
 var _t := 0.0
 var _blink_in := 3.0
+var _glance_in := 5.0                     # until the next look to one side; below 0 they are looking
+var _glance := 1
+var _side := 0                            # which side the nearest thing is on
 var _wince := 0.0
 var _fear := 0.0                          # > 0 while fear lingers
 var _fear_mood := "scared"
@@ -71,16 +75,15 @@ static func mood(s: Dictionary) -> String:
 	return "calm" if s.get("weapon_away", true) else "grit"
 
 
-## Which picture a mood is at time `t`; `blink` while the eyes are shut.
-static func frame_of(m: String, t: float, blink: bool) -> String:
+## Which picture a mood is at time `t`; `blink` while the eyes are shut, `look` -1 / 1 while they are turned left / right.
+static func frame_of(m: String, t: float, blink: bool, look: int = 0) -> String:
 	match m:
 		"dead": return "calm"
-		"wince", "attack": return m
-		"scared", "scream": return m if fposmod(t, SHAKE * 2.0) < SHAKE else m + "_shake"
+		"wince", "attack", "scared", "scream": return m
 		"tired": return "tired_in" if fposmod(t, PANT) < PANT * 0.45 else "tired_out"
 	if blink:
 		return "blink" if m == "calm" else "grit_blink"
-	return m + "_low" if fposmod(t, BREATH) > BREATH * 0.6 else m
+	return m if look == 0 else m + ("_left" if look < 0 else "_right")
 
 
 ## How red the picture is while they are dying: up fast, held a beat, away.
@@ -97,7 +100,9 @@ func _nearest(pl: Node2D) -> float:
 			continue
 		var d: Vector2 = (z.global_position - pl.global_position).abs()
 		if d.y < 90.0:
-			best = minf(best, d.x)
+			if d.x < best:
+				best = d.x
+				_side = 1 if z.global_position.x > pl.global_position.x else -1
 	return best
 
 
@@ -129,6 +134,10 @@ func _process(delta: float) -> void:
 	_blink_in -= dt
 	if _blink_in <= -BLINK_TIME:
 		_blink_in = randf_range(2.2, 5.0)
+	_glance_in -= dt
+	if _glance_in <= -GLANCE:
+		_glance_in = randf_range(4.0, 9.0)
+		_glance = 1 if randf() < 0.5 else -1
 	refresh(_state(dt))
 
 
@@ -142,7 +151,10 @@ func refresh(s: Dictionary) -> void:
 	elif _fear > 0.0 and m in ["calm", "tired"]:
 		m = _fear_mood if _fear_mood == "scared" else "scared"      # it takes them a moment to believe it
 	shown_mood = m
-	shown_frame = frame_of(m, _t, _blink_in <= 0.0)
+	var look: int = _glance if _glance_in <= 0.0 else 0
+	if m == "grit" and s.get("near", INF) <= SCARED_AT:
+		look = _side                          # with the weapon out they keep their eyes on it
+	shown_frame = frame_of(m, _t, _blink_in <= 0.0, look)
 	var row: int = ROW_DEAD if m == "dead" else mini(stage, ROW_SEVERE)
 	portrait.texture = cell(character, row, shown_frame)
 	danger = dying_red(_t) if s.get("dying", false) or (m != "dead" and stage == 5) else 0.0

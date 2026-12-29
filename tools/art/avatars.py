@@ -16,7 +16,7 @@ OUT = os.path.join(ROOT, 'assets', 'ui', 'avatar_%s.png')
 WHO = {'blond_man': 'joe', 'dark_woman': 'amina', 'bald_man': 'alex', 'blond_woman': 'vivianne'}
 SCALE = 1.75                                  # how far the in-game sheets are blown up from their true pixels
 CELL_W, CELL_H, HEAD_X, HEAD_Y = 28, 27, 14, 13
-FRAMES = ['calm', 'calm_low', 'blink', 'tired_in', 'tired_out', 'wince', 'scared', 'scared_shake', 'scream', 'scream_shake', 'grit', 'grit_low', 'grit_blink', 'attack']
+FRAMES = ['calm', 'calm_left', 'calm_right', 'blink', 'tired_in', 'tired_out', 'wince', 'scared', 'scream', 'grit', 'grit_left', 'grit_right', 'grit_blink', 'attack']
 STAGES = 6                                    # healthy, hurt, injured, wounded, severe (dying is this one, blinking red), dead
 PAD = 3
 RED, DARK = (178, 30, 34), (112, 16, 24)
@@ -149,6 +149,13 @@ class Face:
         y0, y1, p, box = self.y0, self.y1, self.p, self.box
         if how == 'open':
             box(x0, y0, x1, y1, EYE)
+        elif how[0] in '<>':                  # looking to one side: the eye goes over by a pixel, the skin shows where it was
+            top = y0 + (how == '<half' or how == '>half')
+            if top > y0:
+                box(x0, y0, x1, y0, lid)
+            d = -1 if how[0] == '<' else 1
+            box(x0, top, x1, y1, self.skin)
+            box(x0 + d, top, x1 + d, y1, EYE)
         elif how == 'half':
             box(x0, y0, x1, y0, lid)
             box(x0, y0 + 1, x1, y1, EYE)
@@ -203,20 +210,20 @@ class Face:
 
     def express(self, f, s):
         lid = self.skin * .82
-        eyes, mouth, brows = {'calm': ('open', '', ''), 'calm_low': ('open', '', ''), 'blink': ('shut', '', ''), 'tired_in': ('half', 'gasp', 'afraid'), 'tired_out': ('shut', 'pant', 'afraid'),
-                              'wince': ('tight', 'teeth', 'angry'), 'scared': ('wide', 'gasp', 'afraid'), 'scared_shake': ('wide', 'gasp', 'afraid'), 'scream': ('wide', 'scream', 'afraid'),
-                              'scream_shake': ('wide', 'scream', 'afraid'), 'grit': ('open', 'set', 'angry'), 'grit_low': ('open', 'set', 'angry'), 'grit_blink': ('shut', 'set', 'angry'),
+        eyes, mouth, brows = {'calm': ('open', '', ''), 'calm_left': ('<', '', ''), 'calm_right': ('>', '', ''), 'blink': ('shut', '', ''), 'tired_in': ('half', 'gasp', 'afraid'), 'tired_out': ('shut', 'pant', 'afraid'),
+                              'wince': ('tight', 'teeth', 'angry'), 'scared': ('wide', 'gasp', 'afraid'), 'scream': ('wide', 'scream', 'afraid'),
+                              'grit': ('open', 'set', 'angry'), 'grit_left': ('<', 'set', 'angry'), 'grit_right': ('>', 'set', 'angry'), 'grit_blink': ('shut', 'set', 'angry'),
                               'attack': ('open', 'shout', 'angry')}[f]
         if s == 5:
             self.eye(self.c, self.d, 'shut', self.skin * .3 + np.array((150, 158, 150)) * .42)
             return
-        if s >= 4 and eyes == 'open' and brows != 'angry':      # weary; on guard the eye that is left opens again
-            eyes = 'half'
+        if s >= 4 and eyes in ('open', '<', '>') and brows != 'angry':      # weary; on guard the eye that is left opens again
+            eyes = {'open': 'half'}.get(eyes, eyes + 'half')
         if mouth == '' and s >= 3:
             mouth = 'sore'
         self.brows(brows, s)
         self.eye(self.c, self.d, eyes, lid)
-        if s == 4 and brows == 'angry' and eyes == 'open':      # no brow to lower: the lid does it
+        if s == 4 and brows == 'angry' and eyes in ('open', '<', '>'):      # no brow to lower: the lid does it
             self.p(self.c - 1, self.y0, self.brow)
         if s in (0, 3):
             self.eye(self.a, self.b, eyes, lid)
@@ -252,8 +259,7 @@ class Face:
         self.m = o
 
 
-POSE = {'calm_low': (0, 1, 0), 'grit_low': (0, 1, 0), 'tired_in': (0, 0, 1), 'tired_out': (0, 1, 0), 'wince': (-1, 1, 1), 'scared': (0, 0, 1), 'scared_shake': (1, 0, 1), 'scream': (0, 0, 1),
-        'scream_shake': (-1, 0, 1), 'attack': (1, 1, 0)}
+POSE = {'wince': (-1, 1, 0)}      # only a blow moves the head. Everything else is the face alone (the owner: "when the body itself is sort of bouncing up and down too frequently, it's a little distracting"; their model is Doom's)
 
 
 def cell(src, s, f):
@@ -309,9 +315,9 @@ def main():
                 if n < 8:
                     bad.append('%s: stages %d and %d differ by only %d pixels (%s)' % (cid, s, s + 1, n, f))
         for s in range(STAGES - 1):                                # ... nor two faces
-            for f, g in (('calm', 'blink'), ('calm', 'grit'), ('calm', 'scared'), ('scared', 'scream'), ('grit', 'attack'), ('calm', 'wince'), ('tired_in', 'tired_out')):
+            for f, g in (('calm', 'blink'), ('calm', 'grit'), ('calm', 'scared'), ('scared', 'scream'), ('grit', 'attack'), ('calm', 'wince'), ('tired_in', 'tired_out'), ('calm', 'calm_left'), ('calm', 'calm_right'), ('grit', 'grit_left'), ('grit', 'grit_right')):
                 n = apart(at(o, s, f), at(o, s, g))
-                if n < (2 if g == 'blink' else 4):
+                if n < (2 if g == 'blink' or 'left' in g or 'right' in g else 4):
                     bad.append('%s stage %d: %s and %s differ by only %d pixels' % (cid, s, f, g, n))
         path = OUT % cid
         if A.check:

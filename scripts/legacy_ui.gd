@@ -24,7 +24,7 @@ var _confirm_trade := ""        # collection perk whose Trade out was pressed on
 
 
 func _ready() -> void:
-	build_card("LEGACY", W, H, Color(0.45, 0.55, 0.85))
+	build_card("LEGACY", W, H)
 	_valour = label("", 14, GOLD, FONT_BOLD)
 	_valour.position = Vector2(W - 330, 22)
 	_valour.size = Vector2(270, 20)
@@ -50,8 +50,7 @@ func _tab_button(text: String, pos: Vector2) -> Button:
 	b.position = pos
 	b.size = Vector2(180, 32)
 	b.toggle_mode = true
-	b.add_theme_font_override("font", FONT)
-	b.add_theme_font_size_override("font_size", 13)
+	dress(b)
 	card.add_child(b)
 	return b
 
@@ -120,6 +119,7 @@ func _build_offer() -> void:
 		_build_trade_picker()
 		return
 	var save := Button.new()
+	dress(save)
 	save.text = "Keep my Valour (take nothing)"
 	save.position = Vector2(0, 232)
 	save.size = Vector2(300, 34)
@@ -143,8 +143,7 @@ func _build_trade_picker() -> void:
 		var b := Button.new()
 		b.text = "%s (+%d)" % [Progression.perk_info(id).get("name", id), Progression.trade_refund(id)]
 		b.custom_minimum_size = Vector2(238, 26)
-		b.add_theme_font_override("font", FONT)
-		b.add_theme_font_size_override("font_size", 10)
+		dress(b)
 		b.pressed.connect(buy.bind(_pending_buy, id))
 		grid.add_child(b)
 
@@ -195,8 +194,7 @@ func _build_collection() -> void:
 		grid.add_child(desc)
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(170, 24)
-		b.add_theme_font_override("font", FONT)
-		b.add_theme_font_size_override("font_size", 10)
+		dress(b)
 		b.text = ("Confirm? +%d" if _confirm_trade == id else "Trade out  (+%d)") % Progression.trade_refund(id)
 		b.pressed.connect(trade_out.bind(id))
 		grid.add_child(b)

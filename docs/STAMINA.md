@@ -73,6 +73,8 @@ Every perk below is an ordinary entry in `WorldState.UPGRADE_POOL` or `Progressi
 
 The owner: *"the stamina bar is such an integral part of the game systems and it's this drab brownish thin looking line now"*; *"what about an intuitive arc that wraps around our UI avatar"*; *"a bit closer to the head"*. Every framed gauge was refused ("a bit too much like a pressure valve system"), so it is only colour: a swipe of the game's own big pixels round the character's head, red at the near shoulder, over the top through yellow, green at the far one, which **dries up back toward the red** as it is spent. The road there is `docs/ui_concepts/README.md`.
 
+**Round 76, where it lies** (the owner of the arc over the head: *"looks like clown hair"*; *"going down from the left side of the avatar and arc under past the shoulder... a bit wider at the top and gradually as it becomes red have it become more slender until it eventually just peters out to one pixel about halfway across the avatar body"*; then *"the sheer amount of colour going on there"*): a crescent, one true circle on its outer edge, thick and green beside the top of the head, round by the left, in front of the shoulder, to one red pixel under the middle of the chest. Its colours are muted and run into each other. The figure is cut to the circle on that side (`ring` in the portrait's shader). It replaces the arc over the head wherever this page still says so.
+
 **The red end is the reserve**, as long as that character's own reserve (Vivianne's is nearly twice Joe's). The old bar's shove-sized cells went: marked on the arc they looked like dirt on it.
 
 | what is happening | what the arc does |
