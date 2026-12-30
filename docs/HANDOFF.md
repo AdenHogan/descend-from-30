@@ -1,6 +1,6 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-29, after round **77**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2026-12-30, after round **78**.
 
 ## Where things stand
 
@@ -18,6 +18,7 @@
 - **Round 73: quest 007, somebody who walks with you** (`docs/QUESTS.md`): the design is a proposal (the sheet had a title only), the lines placeholders, unplayed.
 - **Rounds 74-75: the screen without frames** (concepts: `docs/ui_concepts/README.md`): the living avatar (`docs/CHARACTERS.md` "The face in the corner"), the stamina arc round it (`docs/STAMINA.md` "The arc"), the item in hand, the prompts. **Round 76: everything else in the same look** (`docs/LEDGER_UI.md` "Round 76"), a calmer face, and the stance as a green or red line round it. The owner dislikes: frames, boxes, wood, gauges, front-facing or generated faces, a fist icon.
 - **Round 77: a playtest list from the owner** (the baby quest, played): dark zones that do not pop in, one prompt at a time, bodies on the floor, a new stamina arc, a KICK for low things (`docs/ENEMY_MOVEMENT.md`), the baby on the back, giggling, and crying on the floor if the player dies (`docs/QUESTS.md` 003).
+- **Round 78: sound** (`docs/AUDIO.md` "What a fight sounds like"): swings, blows by weapon and by what is hit, falls, the player's grunts and cries, feet, hands, the building round you. Nobody has heard it: loudness is the first thing to ask about.
 - **F1 → Quests** (69b): any quest, at any point of its story, in the flat you choose (`docs/QUESTS.md`). A new quest needs its row in `QuestDev.MOMENTS`.
 - **The owner is writing the quests' text** in `docs/writing/quest_text.xlsx`: when it comes back, `tools/quest_text.py --apply` (`docs/QUESTS.md`). Keep their words exactly.
 - **Next, in the order the owner approved (2026-12-26):** the barricade-keeper (`docs/STAIR_BARRICADES.md` has its groundwork); 005 the Prepper is KEPT, as a joke (`docs/QUEST_LIST.md`). Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.

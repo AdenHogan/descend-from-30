@@ -430,6 +430,7 @@ func _try_pickup() -> bool:
 			return false
 	if drop_key != "":
 		WorldState.remove_world_drop(drop_key)
+	Foley.at(get_parent(), "grab", global_position, -6.0)
 	HUD.hide_world_prompt(self)
 	queue_free()
 	return true

@@ -695,6 +695,13 @@ func _test_spawning() -> void:
 	WorldState.dev_survivors = 1
 	WorldState.current_run = 1
 	WorldState.current_floor = 12
+	while not QuestWalk.record_for(12).is_empty():       # (the neighbour who walks with you stands where the defender would: another building)
+		WorldState.new_game()
+		WorldState.survivor_rule = true
+		WorldState.is_first_run = false
+		WorldState.dev_survivors = 1
+		WorldState.current_run = 1
+		WorldState.current_floor = 12
 	WorldState.seed_floor_door_states(12)
 	var bf = load("res://scenes/building_floors.tscn").instantiate()
 	add_child(bf)

@@ -77,6 +77,20 @@ hiding places and the opening's hum went round the first fifth of themselves. Th
 
 `enemy_voice_test` checks that the right recording is PLAYED at the right moment for every kind, live. **It cannot hear, and neither could I:** the sounds were chosen and cut by measurement and by looking at spectrograms.
 
+## What a fight sounds like (round 78): `scripts/foley.gd`, `scripts/building_sounds.gd`
+
+Unheard by anyone who can hear. 122 more recordings (`body/`, `fight/`, `foley/`), all CC0, all with a recipe in `tools/cut_recordings.py`; `Foley.SETS` lists them, `fight_sound_test` refuses one nobody plays.
+
+- **A swing** is the air (`swing_knife` / `_sword` / `_bat`), hit or miss. **A blow that lands** is its own sound by weapon and by what is hit: flesh (`stab`, `blade`, `blunt`), the crawling and rotten kinds
+  (`wet`), the plants (`plant`), a `bullet`; the one that kills adds a `crack`, and the body then hits the floor (`fall`, the Deep `fall_big`). Survivors' and residents' blows use the same.
+- **Their strikes** rake the air (`claw`) whether or not they land; `EnemyVoice.blow` is still the landing. The Deep treads (`heavy_step`) and what crawls slithers, as quiet as the shuffles (`EnemySteps`).
+- **People** (`Foley.say`, `MOMENTS`: rank, dB, gap): effort (about half the swings), heave (shove / kick), hurt, death, pant (out of breath), weak (badly hurt, every 9-16 s, never from a hiding place).
+  One man's and one woman's recordings, pitched per character in `THROAT`. A cry is never cut short by a grunt.
+- **Feet:** boards in a flat, hard floor in the corridors, soft when creeping, a foot on every stair. **Hands:** bandage, tablets, first aid kit, ice pack, reload, empty gun, shell case, toolbox, pack, picking up, weapon drawn.
+- **The building** (`BuildingSounds`, a child of the player): every 16-42 s something muffled floors away (a fall, a door, running, a shout) or a creak nearer by. Never while listening at a door.
+- None of it is heard by the things: the noise model (`WorldState.emit_noise`) is untouched.
+- **Dials:** a dB beside each call in `player.gd`; `Foley.MOMENTS`, `EFFORT_CHANCE`; `BuildingSounds.GAP`.
+
 ## The music — `tools/gen_music.py` (sines + band-limited saws, no noise bursts; stereo 44.1 kHz; both loops seamless)
 
 **`dread_loop.ogg` — the exploration bed (replaces the first placeholder).** 32 s, E minor, 60 BPM. A sub drone (sines snapped to whole cycles per loop so it is periodic by

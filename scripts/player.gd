@@ -12,7 +12,6 @@ const KICK_DURATION := 0.5
 const KICK_SPEED := 430.0          # ... about 40 px along the floor, where a shove is 9 (the shove's own 9 px was the "couldn't tell")
 const KICK_UNDER := 52.0           # px over the floor: drawn no higher than this is low (a person is 85-90)
 const KICK_HOP := 9.0
-const KICK_THUD := [preload("res://assets/audio/impacts/impactPlank_medium_000.ogg"), preload("res://assets/audio/impacts/impactPlank_medium_002.ogg"), preload("res://assets/audio/impacts/impactPlank_medium_003.ogg")]
 const PUSH_BEHIND_PENALTY := 40.0   # a push prefers the enemy in front of you over one behind
 const PUSH_FORCE = 100.0
 const PUSH_STRIKE_SLACK := 6.0       # anything within its OWN strike reach (+ this) can be shoved, however far back in a crowd it stands
@@ -227,20 +226,6 @@ var _plane_base_pos: Vector2 = Vector2.ZERO
 
 # Audio (docs/SOUND_STEALTH.md audio pass). Carpet steps for the quiet
 # gaits, concrete for the loud ones — the sound mirrors the noise model.
-const FOOTSTEPS_SOFT = [
-	preload("res://assets/audio/footsteps/footstep_carpet_000.ogg"),
-	preload("res://assets/audio/footsteps/footstep_carpet_001.ogg"),
-	preload("res://assets/audio/footsteps/footstep_carpet_002.ogg"),
-	preload("res://assets/audio/footsteps/footstep_carpet_003.ogg"),
-	preload("res://assets/audio/footsteps/footstep_carpet_004.ogg"),
-]
-const FOOTSTEPS_HARD = [
-	preload("res://assets/audio/footsteps/footstep_concrete_000.ogg"),
-	preload("res://assets/audio/footsteps/footstep_concrete_001.ogg"),
-	preload("res://assets/audio/footsteps/footstep_concrete_002.ogg"),
-	preload("res://assets/audio/footsteps/footstep_concrete_003.ogg"),
-	preload("res://assets/audio/footsteps/footstep_concrete_004.ogg"),
-]
 const GUNSHOT_STREAM = preload("res://assets/audio/gunshot.wav")
 const MELEE_THUNK = [
 	preload("res://assets/audio/impacts/impactWood_medium_000.ogg"),
@@ -258,6 +243,8 @@ var footstep_player: AudioStreamPlayer2D = null
 var gunshot_player: AudioStreamPlayer2D = null
 var melee_player: AudioStreamPlayer2D = null
 var footstep_timer: float = 0.0
+const ACHE_GAP := Vector2(9.0, 16.0)
+var _ache_t: float = 4.0
 
 # Click-to-move (playtest feedback): LMB sets a walk target. Keyboard input
 # always overrides. In scavenge mode a far anchor click walks + auto-loots;
@@ -310,6 +297,7 @@ func _ready() -> void:
 	GroundShadow.attach(self, animated_sprite)        # the contact shadow under the feet (scripts/ground_shadow.gd)
 	DarkSpot.ensure(self)                             # the dark itself is a place to hide (scripts/dark_spot.gd): one per player, always where they are
 	_setup_gun_animations()
+	add_child(BuildingSounds.new())
 	footstep_player = AudioStreamPlayer2D.new()
 	footstep_player.name = "FootstepPlayer"
 	footstep_player.max_distance = 500.0
@@ -664,13 +652,13 @@ func _physics_process(delta: float) -> void:
 		footstep_timer -= delta
 		if footstep_timer <= 0.0:
 			footstep_timer = FOOTSTEP_INTERVAL[noise_key]
-			var pool = FOOTSTEPS_SOFT if noise_key in ["crouch", "scavenge"] else FOOTSTEPS_HARD
-			footstep_player.stream = pool.pick_random()
+			footstep_player.stream = Foley.one(Foley.step_set(noise_key, _in_flat()))
 			footstep_player.volume_db = FOOTSTEP_VOLUME[noise_key]
 			footstep_player.pitch_scale = randf_range(0.92, 1.08)
 			footstep_player.play()
 	else:
 		footstep_timer = 0.0
+	_ache(delta)
 	_sync_gait_cadence()
 
 
@@ -808,6 +796,7 @@ func _begin_collapse() -> void:
 	_attack_buffered_until = -1.0
 	_clear_move_target()
 	velocity.x = 0
+	Foley.say(self, "pant")
 	HUD.show_feedback("Out of breath!", true)
 
 
@@ -820,11 +809,15 @@ func _last_gasp() -> void:
 	if not WorldState.is_scavenge_mode:
 		WorldState.is_scavenge_mode = true
 		HUD.update_mode_indicator()
+	Foley.say(self, "pant")
 	HUD.show_feedback("Last gasp - still on your feet.", true)
 
 
 func _exhausted_tick(delta: float) -> void:
 	exhaust_timer -= delta
+	var throat = get_node_or_null("Throat")
+	if throat == null or not throat.playing:
+		Foley.say(self, "pant")
 	var before: float = WorldState.stamina
 	WorldState.stamina = StaminaRules.refill(WorldState.stamina, WorldState.get_reserve_line(), WorldState.get_refill_rate(), delta)
 	if WorldState.stamina != before:
@@ -867,6 +860,9 @@ func can_start_roll() -> bool:
 
 
 func _start_roll() -> void:
+	Foley.say(self, "effort")
+	Foley.at(get_parent(), "cloth", global_position, -8.0, 0.8)
+	Foley.later(get_parent(), 0.16, "fall", global_position, -19.0, 1.15)
 	_roll_dir = signf(Input.get_axis("move_left", "move_right"))
 	if _roll_dir == 0.0:
 		_roll_dir = -1.0 if animated_sprite.flip_h else 1.0
@@ -1186,10 +1182,8 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 	is_attacking = true
 	attack_cooldown_timer = WEAPON_COOLDOWN.get(weapon_type, 0.5) * instance.perk_mult("cooldown")   # tuning: Handling
 	PlayerRig.play_as(animated_sprite, _held_blow(weapon_type), PlayerRig.swing_anim(animated_sprite, weapon_type), attack_cooldown_timer)      # the weapon in hand (knife / sword / bat), or the old single swing
-	# Swing sound: slice for blades, thunk for blunt weapons.
-	melee_player.stream = (MELEE_SLICE if weapon_type in ["knife", "sword"] else MELEE_THUNK).pick_random()
-	melee_player.pitch_scale = randf_range(0.9, 1.1)
-	melee_player.play()
+	Foley.swing(self, weapon_type)            # the air, hit or miss: what it lands on speaks for itself below
+	Foley.effort(self)
 
 	var attack_range = WEAPON_RANGES.get(weapon_type, 40.0) + instance.perk_add("reach")      # tuning: Reach
 	var damage = WEAPON_DAMAGE.get(weapon_type, 1) + WorldState.get_melee_damage_bonus() \
@@ -1245,11 +1239,13 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 		second = null
 	if target != null:
 		target.receive_damage(_perk_blow(instance, target, damage), damage_type)
+		Foley.hit(target, weapon_type)
 		hit_something = true
 		_weapon_mods_on_hit(instance, target)
 		# Sweeping Blow: the same swing also catches the next enemy in reach.
 		if second != null and instance.has_perk_flag("sweep") and not second.is_dead:
 			second.receive_damage(_perk_blow(instance, second, damage), damage_type)
+			Foley.hit(second, weapon_type, -10.0)
 			_weapon_mods_on_hit(instance, second)
 
 	# Mended: a killing blow doesn't wear the weapon.
@@ -1265,6 +1261,7 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 			if HUD.selected_slot == slot_index:
 				HUD.selected_slot = -1
 			HUD.refresh_inventory()
+			Foley.at(get_parent(), "break", global_position, -7.0)
 			HUD.show_feedback(weapon_name + " broke — repair it with a toolbox or at a workbench.")
 		else:
 			HUD.refresh_inventory()
@@ -1337,6 +1334,7 @@ func _do_gun_attack(instance: ItemInstance, _slot_index: int) -> void:
 			HUD.show_feedback("Magazine empty — use the gun to reload.")
 		else:
 			HUD.show_feedback("No ammo.")
+		Foley.at(get_parent(), "dry", global_position, -8.0)
 		return
 	if is_attacking:
 		return
@@ -1375,6 +1373,7 @@ func _do_gun_attack(instance: ItemInstance, _slot_index: int) -> void:
 	gunshot_player.pitch_scale = randf_range(0.95, 1.05)
 	gunshot_player.volume_db = -20.0 if instance.has_perk_flag("silenced") else -4.0
 	gunshot_player.play()
+	Foley.later(get_parent(), 0.35, "casing", feet_position(), -4.0)
 	var outcome = _calculate_gun_outcome(nearest_dist, instance.is_damaged, instance)
 	if outcome != "miss" and _hurt_miss(nearest):
 		outcome = "miss"
@@ -1387,6 +1386,7 @@ func _do_gun_attack(instance: ItemInstance, _slot_index: int) -> void:
 	if nearest.has_method("receive_hit_from_gun"):
 		nearest.receive_hit_from_gun(outcome)
 	if outcome != "miss":
+		Foley.hit(nearest, "bullet")
 		_gun_perk_followthrough(instance, nearest)
 		_weapon_mods_on_hit(instance, nearest)
 	# Gunfire is LOUD (GDD: noise draws enemies) — whole-floor noise event. (A Silencer isn't.)
@@ -1471,6 +1471,8 @@ func _do_push() -> void:
 	is_kick = target != null and lies_low(target)
 	push_timer = KICK_DURATION if is_kick else PUSH_DURATION
 	PlayerRig.play_as(animated_sprite, "kick" if is_kick else "shove", "punch_jab", push_timer)
+	Foley.say(self, "heave")
+	Foley.at(get_parent(), "claw", global_position, -16.0, 0.8)
 	if target == null:
 		return
 	# ONE body per push (owner round 9: "push should never mass stun, only ever one by one" — a
@@ -1485,6 +1487,8 @@ func _do_push() -> void:
 		target.receive_push(push_dir * PUSH_FORCE * WorldState.get_push_mult())
 		if is_kick and took:
 			_kick_lands(target, push_dir)
+		else:
+			Foley.at(get_parent(), "boot", target.global_position, -13.0, 0.9)      # two hands in the chest
 	_make_way_through(target, push_dir)
 
 
@@ -1499,7 +1503,7 @@ func lies_low(target: Node) -> bool:
 ## The boot lands: the thing hops back off the floor, with a thump, so it plainly went somewhere.
 func _kick_lands(target: Node2D, dir: float) -> void:
 	target.velocity.x = dir * KICK_SPEED * WorldState.get_push_mult()
-	Sfx.at(self, KICK_THUD[randi() % KICK_THUD.size()], target.global_position, -5.0, randf_range(0.62, 0.72), 700.0)
+	Foley.at(get_parent(), "boot", target.global_position, -5.0)
 	var spr: AnimatedSprite2D = target.animated_sprite
 	var rest: Vector2 = spr.offset
 	var tw := spr.create_tween()
@@ -1602,6 +1606,7 @@ func _reach(what: String, away: bool, secs: float) -> bool:
 	_reach_away = away
 	_reach_t = 0.0
 	_reach_secs = secs
+	Foley.at(get_parent(), "cloth", global_position, -15.0)
 	return true
 
 
@@ -2032,6 +2037,7 @@ func begin_pack() -> bool:
 	_pack_prop.depth = depth
 	_pack_prop.position = Vector2(_pack_prop.direction * 24.0 * depth, WorldState.PLAYER_FEET_OFFSET)
 	add_child(_pack_prop)
+	Foley.at(get_parent(), "zip", global_position, -9.0)
 	return true
 
 
@@ -2044,6 +2050,7 @@ func end_pack(slam: bool = false) -> void:
 		_pack_finish()
 		HUD.show_feedback("The pack slams shut.")
 	elif pack_phase != "stand":
+		Foley.at(get_parent(), "cloth", global_position, -11.0)
 		pack_phase = "stand"
 		_pack_k_at_stand = _pack_k
 		_pack_stand_total = PACK_STAND_TIME * maxf(_pack_k, 0.05)      # stand up from wherever the lean had got to
@@ -2513,10 +2520,9 @@ func _throw_can(slot_index: int) -> void:
 		return
 	is_attacking = true
 	attack_cooldown_timer = 0.5
+	Foley.effort(self)
+	Foley.swing(self, "bat", -15.0)
 	PlayerRig.play_as(animated_sprite, "throw", PlayerRig.throw_anim(animated_sprite), attack_cooldown_timer)
-	melee_player.stream = MELEE_SLICE.pick_random()
-	melee_player.pitch_scale = 1.2
-	melee_player.play()
 	var dir = -1.0 if animated_sprite.flip_h else 1.0
 	var inst_thrown = WorldState.inventory[slot_index]
 	var is_bottle: bool = inst_thrown.get_data().get("is_bottle", false)
@@ -2670,6 +2676,7 @@ func use_item(slot_index: int) -> void:
 		# Don't burn a use of the item if we're already at full health.
 		var breath: float = instance.heal_breath()      # (read before the dose is spent: a stack hands its next unit forward)
 		if heal(heals):
+			Foley.at(get_parent(), Foley.use_set(str(item_data.get("name", ""))), global_position, -7.0)
 			if breath > 0.0:
 				restore_stamina(breath)
 			if instance.spend_dose():          # a stack hands its next unit forward; true = nothing left
@@ -2681,6 +2688,7 @@ func use_item(slot_index: int) -> void:
 			HUD.show_feedback("I'm not winded.")       # a use must not be burned on a full bar (the same rule as a bandage at full health)
 			return
 		restore_stamina(WorldState.get_ice_points())
+		Foley.at(get_parent(), "ice", global_position, -7.0)
 		HUD.show_feedback("Stamina restored.")
 		if instance.spend_dose():
 			WorldState.remove_from_inventory(slot_index)
@@ -2695,6 +2703,7 @@ func use_item(slot_index: int) -> void:
 		if HUD.selected_slot == slot_index:
 			var loaded = WorldState.reload_gun(instance)
 			if loaded > 0:
+				Foley.at(get_parent(), "reload", global_position, -7.0)
 				HUD.show_feedback("Loaded %d — mag %d/%d." % [loaded, instance.mag_count, instance.get_mag_cap()])
 			elif instance.mag_count >= instance.get_mag_cap():
 				HUD.show_feedback("Magazine full.")
@@ -2780,6 +2789,7 @@ func use_item(slot_index: int) -> void:
 		if target != null:
 			var was_broken = target.is_depleted
 			target.repair_full()
+			Foley.at(get_parent(), "ratchet", global_position, -9.0)
 			instance.use()
 			var noun = target.get_data().get("name", "Item")
 			if instance.is_depleted:
@@ -2851,6 +2861,21 @@ func receive_burn(through_roll: bool = false) -> bool:
 	return true
 
 
+## In a flat (boards underfoot), rather than a corridor, a landing or the lobby.
+func _in_flat() -> bool:
+	return WorldState.world_scene_of(self).ends_with("/room.tscn")
+
+
+## Badly hurt, they are heard to be: a groan or a wince now and then, never from a hiding place.
+func _ache(delta: float) -> void:
+	if health_state < HealthState.SEVERELY_WOUNDED or is_dead or hide_spot != null or is_listening:
+		return
+	_ache_t -= delta
+	if _ache_t <= 0.0:
+		_ache_t = randf_range(ACHE_GAP.x, ACHE_GAP.y)
+		Foley.say(self, "weak")
+
+
 ## The start every hit shares: false when nothing can land (dead / dying / out the door / god mode), else the reaction (the figure's hurt pose; the red is the avatar's).
 func _begin_hit() -> bool:
 	if is_dead or is_dying or escaping or untouchable:
@@ -2869,6 +2894,7 @@ func _begin_hit() -> bool:
 		_lash_cancel = true   # a hit knocks you off the rope job
 	is_hit = true
 	hit_flash_timer = HIT_FLASH_DURATION
+	Foley.say(self, "hurt")
 	animated_sprite.play("hurt")
 	return true
 
@@ -2882,6 +2908,7 @@ func flash_hurt() -> void:
 		return
 	is_hit = true
 	hit_flash_timer = HIT_FLASH_DURATION
+	Foley.say(self, "hurt")
 	animated_sprite.play("hurt")
 
 
@@ -3459,6 +3486,8 @@ func _die() -> void:
 		BabyDropped.off(self, baby.global_position if baby.visible else global_position, baby.scale if baby.visible else Vector2.ONE * BabyBundle.GRAIN, -1.0 if animated_sprite.flip_h else 1.0)
 	is_dead = true
 	is_dying = false
+	Foley.say(self, "death")
+	Foley.later(get_parent(), 0.6, "fall", global_position, -7.0, 0.95)
 	WorldState.is_dying = false
 	WorldState.dying_timer = 0.0
 	_set_pose("")

@@ -862,6 +862,9 @@ func _say_full(_hint: String) -> void:
 
 ## The found thing is in the pack now: the node is spent, the journal counts it, the panel closes.
 func _finish_taken(cabinet: bool) -> void:
+	var hero := get_tree().get_first_node_in_group("player")
+	if hero is Node2D:
+		Foley.at(hero.get_parent(), "grab", hero.global_position, -6.0)
 	if cabinet:
 		WorldState.note_gun_cabinet_taken(current_apartment_id)
 		get_tree().call_group("gun_cabinet_art", "refresh")

@@ -1111,6 +1111,7 @@ func _reach_bonus() -> float:
 # (and crawler / long-arm) strike in melee; the spitter overrides this to launch a
 # projectile instead. Base = a melee hit if the player is still within reach.
 func _deliver_attack(distance: float) -> void:
+	Foley.at(get_parent(), "claw", global_position, -12.0)          # its arm through the air, whether or not it finds anybody
 	if distance <= _attack_reach() + _crowd_bonus:
 		if player and player.has_method("receive_hit"):
 			var hit: int = ATTACK_DAMAGE * (2 if on_fire else 1)
@@ -1223,6 +1224,7 @@ func _die() -> void:
 		_riser_up()
 	is_dead = true
 	EnemyVoice.say(self, "death")
+	Foley.fall(self)
 	_fall_off_the_stairs()
 	ENEMY_PLANE.lay_down(self)
 	WorldState.note_kill()          # journal stat: enemies felled this run
@@ -1415,7 +1417,7 @@ func _physics_process(delta: float) -> void:
 	_spread_cd = maxf(0.0, _spread_cd - delta)
 
 	EnemyVoice.tick(self, delta)
-	EnemySteps.tick(self, delta, voice_pitch * 0.9)
+	EnemySteps.tick(self, delta, voice_pitch * 0.9, EnemySteps.DEFAULT_DB, "slither" if EnemyVoice.kind_of(self) in Foley.WET.slice(0, 3) else "")
 
 	# Stairwell horde: while idle up in the shaft, run the shuffle/slice; it returns
 	# false the frame it commits to coming down, so normal AI takes over seamlessly.

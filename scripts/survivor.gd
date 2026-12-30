@@ -826,6 +826,7 @@ func _strike(z: Node2D) -> void:
 		return
 	if amount > 0 and z.has_method("receive_damage"):
 		z.receive_damage(amount, AllyCombat.damage_type(kind))
+		Foley.hit(z, kind, -10.0)
 
 
 func _shoot(z: Node2D) -> void:
@@ -847,6 +848,7 @@ func _shoot(z: Node2D) -> void:
 			_carry = float(s["carry"])
 			if int(s["amount"]) > 0 and z.has_method("receive_damage"):
 				z.receive_damage(int(s["amount"]), "bullet")
+				Foley.hit(z, "bullet", -10.0)
 	if ammo <= 0 and not pretend:
 		kind = "fists"
 		say("out_of_ammo")
@@ -1576,6 +1578,7 @@ func _die() -> void:
 	is_dead = true
 	current_hp = 0
 	say("death", 2.5)
+	Foley.fall(self)
 	remove_from_group("survivor_prey")
 	if _talk_near:
 		HUD.hide_world_prompt(self)
@@ -1725,7 +1728,4 @@ func _show_weapon(on: bool) -> void:
 
 
 func _play_melee_sound() -> void:
-	var set: Array = AllyCombat.melee_sounds(kind)
-	_melee_player.stream = set[_rng.randi() % set.size()]
-	_melee_player.pitch_scale = _rng.randf_range(0.9, 1.1)
-	_melee_player.play()
+	Foley.swing(self, kind, -13.0)

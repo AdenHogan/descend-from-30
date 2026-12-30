@@ -1202,6 +1202,9 @@ func _restore_flip(sprite, flip: bool) -> void:
 		sprite.flip_h = flip
 
 
+var _step_heard := -1
+
+
 func _scrub_stairs_pose(_t: float, sprite, body, pose: String, from_y: float, to_y: float, steps: int) -> bool:
 	# Called on every frame of a step's move by the flight's own tween, once the body has moved: read where it IS and scrub Joe's drawing to match. Nothing asks for the pose in the beat between steps or
 	# after the flight: it holds for STAIRS_POSE_TTL (longer than the beat), and the walk / idle that follows sets or clears it. True when it asked the overlay, false when the body or the sprite is gone.
@@ -1214,6 +1217,10 @@ func _scrub_stairs_pose(_t: float, sprite, body, pose: String, from_y: float, to
 	if pose == STAIRS_FRONT_POSE and STAIRS_FRONT_MIRROR and sprite is AnimatedSprite2D:
 		sprite.flip_h = stairs_mirrored(pose, y, from_y, to_y, steps)
 	PlayerRig.set_pose(sprite, pose, STAIRS_POSE_TTL, stairs_cycle(y, from_y, to_y, steps, stairs_cycle_steps(pose)))
+	var step := int(stairs_steps_done(y, from_y, to_y, steps))
+	if step != _step_heard:                              # a foot on each step, as it is taken
+		_step_heard = step
+		Foley.at(body.get_parent(), "step_stair", body.global_position, -9.0)
 	return true
 
 

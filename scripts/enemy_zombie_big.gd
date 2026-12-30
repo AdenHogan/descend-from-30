@@ -322,6 +322,7 @@ func _die() -> void:
 		return
 	is_dead = true
 	EnemyVoice.say(self, "death")
+	Foley.fall(self)
 	ENEMY_PLANE.lay_down(self)
 	if ai_tell != null and is_instance_valid(ai_tell):
 		ai_tell.clear()
@@ -506,7 +507,7 @@ func _physics_process(delta: float) -> void:
 	_plane_collision()
 
 	EnemyVoice.tick(self, delta)
-	EnemySteps.tick(self, delta, 0.62, EnemySteps.DEFAULT_DB + 4.0)        # heavy: lower + a touch louder than the standards
+	EnemySteps.tick(self, delta, 0.9, EnemySteps.DEFAULT_DB + 4.0, "heavy_step")        # heavy: lower + a touch louder than the standards
 	FireSense.before(self, delta)
 
 	match state:
@@ -520,6 +521,7 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0
 			state_timer -= delta
 			if state_timer <= 0:
+				Foley.at(get_parent(), "claw", global_position, -9.0, 0.7)
 				var at_player := not EnemyMind.prey_is_ally(self)
 				if not at_player:
 					EnemyMind.deliver_ally_attack(self, ATTACK_DAMAGE * (2 if on_fire else 1))      # the swing was for a survivor

@@ -613,7 +613,7 @@ func _blow_lands(p: Node2D) -> void:
 	if with == "fists":
 		EnemyVoice.blow(p)
 	else:
-		Sfx.at(get_parent(), Sfx.pick(AllyCombat.melee_sounds(with)), p.global_position, -6.0, randf_range(0.92, 1.08), 600.0)
+		Foley.hit(p, with)
 
 
 ## Turns on the player (says `moment`, persisted).
@@ -1044,6 +1044,7 @@ func _die() -> void:
 	if is_dead:
 		return
 	is_dead = true
+	Foley.fall(self)
 	current_hp = 0
 	_close_offer()
 	say("death", 2.5)
