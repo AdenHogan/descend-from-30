@@ -138,6 +138,25 @@ position, so the wiring and the pure `step_position` are what is checked), one h
 to the bed after the hold**, never stuck after the room is freed mid-fight, an ordinary flat stays on the bed); **mutation-checked** (no claim in the room, a claim check that ignores freed nodes, no limiter, no win hit,
 no in-step start, a slow hand-over, and the old release-when-clear rule each fail it).
 
+## Which music, where (round 79): `tools/gen_music_places.py`, `Game.place_mood`
+
+Unheard by anyone who can hear. Eleven more tracks and four stings, composed in code like the first ones. **One tune runs through them all: a stair, E D B, C B G** - whole on the title, in scraps in the afternoon, bent flat in
+the rot, plucked among the plants, in the cellos on the last floors, in a major key where it is safe, slow after a death, turned round and climbing on the way out.
+
+| Where / when | Track |
+|---|---|
+| title, profiles, the opening shot | `title_loop` |
+| floors 30-21, first run / second / third | `dread_loop` (as before) / `afternoon_loop` / `night_loop` |
+| floors 20-13, 12-6, 5-1 | `rot_loop`, `overgrown_loop`, `last_floors_loop` |
+| merchant, maintenance room, lift | `refuge_loop` |
+| lobby; the end card if the last one got out | `way_out_loop` |
+| a death (after `fallen_hit`); the end card if they did not | `after_loop` |
+| two or more after you, or the Deep (`HUNT_*`): 0.7 s to start, 5 s to let go | `hunted_loop` |
+| a breach room | `breach_loop` / `breach_clear_loop`, as before, over everything |
+
+Stings (`Game.music_sting`): quest begun / changed / done, and `met` the first time each kind of thing comes for you in a sitting. A bed gives way to a bed in `BED_DRAIN` 3 s; under a pulse or the hunt it plays on unheard and keeps
+its place. A scene under `tests/` or `tools/` is no place (calm) unless `Game.music_in_tests`. Locked by `music_test`.
+
 ## The sounds of hiding — `tools/gen_hide_audio.py` (owner round 49q)
 
 *"I just mean the sounds of a heartbeat. It's the player's heart beating, like taking a deep breath and waiting… deep, tense."* Three procedural CC0 sounds (mono 22.05 kHz, deterministic; `tools/audiolib.py` pink noise / zero-phase filters / `polish`) in `assets/audio/stealth/`, played by `StealthFx` (docs/STEALTH_SPACES.md §5) and nothing else:

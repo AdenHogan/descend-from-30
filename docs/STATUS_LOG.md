@@ -3582,3 +3582,5 @@ Painkillers in bathrooms 3 -> 2, so bandages are "a bit more common than painkil
 
 - **Round 78 (2026-12-30): the sound of a fight, of people, of the building** (`docs/AUDIO.md` "What a fight sounds like"). Until now a swing played its thump whether or not it hit, and the player had no voice at all.
   New `scripts/foley.gd`, `scripts/building_sounds.gd`, 122 CC0 recordings (`tools/cut_recordings.py`), `fight_sound_test`. `survivor_ai_test` pinned off the walking neighbour's floor (an old dice roll). Unheard, unplayed.
+
+- **Round 79 (2026-12-30): music for places and moments** (`docs/AUDIO.md` "Which music, where"). The title and the game shared one track; now ten beds chosen by `Game.place_mood`, a hunt track, a death, four stings (`tools/gen_music_places.py`, one tune through all of it). Bare hands on boards are heard to strain. Unheard, unplayed.

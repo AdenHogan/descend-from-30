@@ -30,6 +30,7 @@ func _ready() -> void:
 	await _test_breach_room()
 	Game.music_fade_scale = 1.0
 	WorldState.dev_seed = 0
+	await _test_places()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -297,3 +298,116 @@ func _test_breach_room() -> void:
 	room3.queue_free()
 	WorldState.god_mode = false
 	await get_tree().physics_frame
+
+
+# --- round 79: a bed for every place, the hunt, a death ------------------------------------------------------------------------------------------
+func _test_places() -> void:
+	print("[places and moments]")
+	var lengths := {}
+	for mood in Game.MUSIC_MOODS:
+		var st = load(String(Game.MUSIC_MOODS[mood]["stream"]))
+		check(st is AudioStreamOggVorbis and st.loop and Game._player_for(mood) != null and Game._player_for(mood).bus == Game.MUSIC_BUS, "%s: loads, loops, on the Music bus" % mood)
+		lengths[st.resource_path] = true
+	check(lengths.size() == Game.MUSIC_MOODS.size(), "no two moods share a track")
+	for f in DirAccess.get_files_at("res://assets/audio/music"):
+		if f.ends_with(".ogg"):
+			var path := "res://assets/audio/music/" + f
+			check(lengths.has(path) or path in [Game.CLEAR_HIT_STREAM, Game.FELL_STREAM] or Game.STINGS.values().any(func(v): return v[0] == path), "%s is played by something" % f)
+	var S := "res://scenes/%s.tscn"
+	check(Game.place_mood(S % "title_screen", 30, 1) != Game.place_mood(S % "hallway", 30, 1), "the title and the game do not share a tune")
+	for row in [["title_screen", 30, 1, "title"], ["profile_select", 30, 1, "title"], ["hallway", 30, 1, "calm"], ["hallway", 30, 2, "afternoon"], ["room", 25, 3, "night"], ["building_floors", 21, 1, "calm"],
+			["building_floors", 20, 1, "rot"], ["room", 13, 3, "rot"], ["building_floors", 12, 2, "overgrown"], ["building_floors", 6, 1, "overgrown"], ["building_floors", 5, 1, "last_floors"], ["room", 1, 3, "last_floors"],
+			["merchant", 15, 1, "refuge"], ["maintenance", 9, 2, "refuge"], ["elevator_interior", 9, 2, "refuge"], ["lobby", 0, 1, "way_out"]]:
+		check(Game.place_mood(S % row[0], row[1], row[2]) == row[3], "%s on floor %d, run %d: %s" % row)
+		check(ResourceLoader.exists(S % row[0]), "...and that place exists")
+	WorldState.run_outcomes = ["dead", "survived", "dead"]
+	check(Game.place_mood(S % "game_over", 4, 3) == "after", "the last of them fell: the sad one")
+	WorldState.run_outcomes = ["dead", "dead", "survived"]
+	check(Game.place_mood(S % "game_over", 0, 3) == "way_out", "...got out: the climbing one")
+	Game.bed_mood = "rot"
+	check(Game.place_mood("", 15, 1) == "rot", "between two scenes the last bed stays")
+	# a bed gives way to a bed, slowly, and what is under a pulse keeps its place
+	Game.music_in_tests = true
+	Game.bed_mood = "refuge"
+	Game.music_fade_scale = 1.0
+	await get_tree().create_timer(0.5).timeout
+	var a: float = Game._mood_gain["calm"]
+	check(Game.music_mood == "refuge" and a > 0.3 and Game._mood_gain["refuge"] > 0.05, "one bed drains as the next comes in (%.2f / %.2f)" % [a, Game._mood_gain["refuge"]])
+	Game.music_fade_scale = 60.0
+	await get_tree().create_timer(0.3).timeout
+	check(Game._player_for("refuge").playing and Game._player_for("refuge").volume_db > -20.0, "the new bed is up")
+	Game.music_claim(self, "breach")
+	await get_tree().create_timer(0.3).timeout
+	check(Game._player_for("refuge").playing and Game._player_for("refuge").volume_db <= -60.0, "under the pulse it plays on, unheard")
+	Game.music_release(self)
+	# the hunt
+	WorldState.new_game()
+	WorldState.is_first_run = false
+	WorldState.current_floor = 25
+	WorldState.current_run = 1
+	WorldState.seed_floor_door_states(25)
+	var bf = load(S % "building_floors").instantiate()
+	add_child(bf)
+	await get_tree().physics_frame
+	for z in get_tree().get_nodes_in_group("zombie"):
+		z.free()
+	var p = get_tree().get_first_node_in_group("player")
+	p.set_physics_process(false)
+	WorldState.god_mode = true
+	var after: Array = []
+	for i in 2:
+		var z = load("res://scenes/enemy_zombie_standard.tscn").instantiate()
+		z.global_position = Vector2(p.global_position.x + 200.0 + 40.0 * i, 370.0)
+		bf.add_child(z)
+		after.append(z)
+	for z in after:
+		z.state = "chase"
+	Game._met = {}
+	Game.last_sting = ""
+	check(Game.hunters() == 2, "two after you (%d)" % Game.hunters())
+	check(Game.last_sting == "met", "the first of a kind to come for you is marked")
+	Game.last_sting = ""
+	Game.hunters()
+	check(Game.last_sting == "", "...the first only")
+	for row in [["NEW QUEST", "quest_new"], ["OBJECTIVE UPDATED", "quest_step"], ["QUEST COMPLETE", "quest_done"]]:
+		HUD.show_quest_banner(row[0], "A title", "A line")
+		check(Game.last_sting == row[1] and Game.sting_player.playing, "%s has its phrase" % row[0])
+	after[1].state = "idle"
+	check(Game.hunters() == 1, "one that has not noticed is not counted")
+	Game._hunt_hold = 0.0
+	Game._hunt_t = 0.0
+	for i in 12:
+		Game._hunt_look = 0.0
+		Game._hunt_tick(Game.HUNT_LOOK)
+	check(Game._hunt_hold == 0.0, "one alone does not start the music")
+	after[1].state = "attack"
+	Game._hunt_tick(Game.HUNT_LOOK)
+	check(Game._hunt_hold == 0.0, "nor does a glance from two")
+	for i in 4:
+		after[0].state = "chase"
+		after[1].state = "chase"
+		Game._hunt_tick(Game.HUNT_LOOK)
+	check(Game._hunt_hold > 0.0 and Game.wanted_music_mood() == "hunted", "two on your heels do")
+	Game.music_claim(self, "breach")
+	check(Game.wanted_music_mood() == "breach", "...but a breach room is louder")
+	Game.music_release(self)
+	for z in after:
+		z.is_dead = true
+	for i in int(Game.HUNT_HOLD / Game.HUNT_LOOK) + 2:
+		Game._hunt_tick(Game.HUNT_LOOK)
+	check(Game.wanted_music_mood() == Game.bed_mood, "they are gone: it lets go")
+	# a death
+	WorldState.god_mode = false
+	p.is_dead = true
+	Game.music_fell()
+	check(Game.fell_player.playing and Game.wanted_music_mood() == "after", "a death has its own music")
+	await get_tree().process_frame
+	check(Game.fell, "...for as long as they lie there")
+	bf.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(not Game.fell and Game.wanted_music_mood() == Game.bed_mood, "...and no longer")
+	Game.music_in_tests = false
+	Game.music_fade_scale = 1.0
+	Game.fell_player.stop()

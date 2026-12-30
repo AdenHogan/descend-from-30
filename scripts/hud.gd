@@ -714,6 +714,7 @@ func _create_quest_banner() -> void:
 
 
 func show_quest_banner(kicker: String, title_text: String, objective: String) -> void:
+	Game.music_sting({"NEW QUEST": "quest_new", "QUEST COMPLETE": "quest_done"}.get(kicker, "quest_step"))
 	if quest_banner != null:
 		quest_banner.show_banner(kicker, title_text, objective)
 

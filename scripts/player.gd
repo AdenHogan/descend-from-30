@@ -3487,6 +3487,7 @@ func _die() -> void:
 	is_dead = true
 	is_dying = false
 	Foley.say(self, "death")
+	Game.music_fell()
 	Foley.later(get_parent(), 0.6, "fall", global_position, -7.0, 0.95)
 	WorldState.is_dying = false
 	WorldState.dying_timer = 0.0

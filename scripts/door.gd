@@ -920,6 +920,9 @@ func _tick_barricade_removal(delta: float) -> void:
 	if rip_sfx_timer <= 0.0:
 		rip_sfx_timer = randf_range(0.55, 0.85)
 		_play_sfx(PLANK_STREAMS.pick_random(), -4.0)
+		var hands := get_tree().get_first_node_in_group("player")
+		if not removal_uses_tool and hands is Node2D and randf() < Foley.EFFORT_CHANCE:
+			Foley.say(hands, "heave")            # bare hands: it is heard to be work
 		# Every rip: the board you're on jolts and sheds splinters, and a sound wave goes out — the
 		# "you're being LOUD" cue (listen_overlay.noise_ping).
 		if _boards != null:
