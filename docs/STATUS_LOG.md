@@ -3584,3 +3584,4 @@ Painkillers in bathrooms 3 -> 2, so bandages are "a bit more common than painkil
   New `scripts/foley.gd`, `scripts/building_sounds.gd`, 122 CC0 recordings (`tools/cut_recordings.py`), `fight_sound_test`. `survivor_ai_test` pinned off the walking neighbour's floor (an old dice roll). Unheard, unplayed.
 
 - **Round 79 (2026-12-30): music for places and moments** (`docs/AUDIO.md` "Which music, where"). The title and the game shared one track; now ten beds chosen by `Game.place_mood`, a hunt track, a death, four stings (`tools/gen_music_places.py`, one tune through all of it). Bare hands on boards are heard to strain. Unheard, unplayed.
+- **Round 79b: the scream is a person** (owner: "it needs to be more of a real scream"). Mr Hale's (Alex's opening) and quest 006's (a man or a woman, by the look) are CC0 recordings (`story/scream_*`, `tools/cut_recordings.py`; `hall=True` puts one in the stairwell). Unheard.

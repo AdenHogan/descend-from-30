@@ -2,7 +2,6 @@
 owner may replace with recorded ones (keep the file names):
 
     assets/audio/cat/meow_1..3.wav     Vivianne's cat: a "mee-ow" — a pitch glide through a vowel glide (ee -> ow), three voices
-    assets/audio/story/scream_far.wav  Alex hears a scream from the stairwell: a raw rising cry, low-passed + echoed so it comes from far off
     assets/audio/story/growl.wav       Amina's empty stomach: a low gurgling rumble
 
 A small source-filter voice: a glottal-ish pulse source at a gliding pitch run through three time-varying resonators (the formants),
@@ -95,26 +94,6 @@ def meow(seed, pitch_mul, dur):
     return out
 
 
-def scream_far(seed=7):
-    rng = np.random.default_rng(seed)
-    dur = 1.7
-
-    def f0(u):
-        return 430 + 560 * np.clip(u / 0.28, 0, 1) ** 0.8 - 220 * np.clip((u - 0.6) / 0.4, 0, 1) ** 1.5 + 22 * np.sin(2 * np.pi * 7.5 * u * dur)
-    formants = [([(0, 700), (0.3, 900), (1, 760)], 1.0),
-                ([(0, 1200), (0.3, 1400), (1, 1100)], 0.9),
-                ([(0, 2700), (1, 2500)], 0.5)]
-    out, u = voice(dur, f0, formants, (110, 150, 250), noise=0.35, rng=rng, jitter=0.01)
-    out *= env(u, 0.05, 1.2, 0.5)
-    out = lowpass(lowpass(out, 0.16), 0.2)                                # far off: the top is gone
-    pad = np.concatenate([out, np.zeros(SR)])
-    echo = np.zeros_like(pad)
-    for delay, amp in ((0.21, 0.42), (0.43, 0.22), (0.7, 0.1)):         # the stairwell's echo
-        d = int(delay * SR)
-        echo[d:] += pad[:-d] * amp
-    return lowpass(pad + echo, 0.3)
-
-
 def growl(seed=3):
     rng = np.random.default_rng(seed)
     dur = 1.9
@@ -143,7 +122,6 @@ def main():
     for i, (mul, dur) in enumerate(((1.0, 0.62), (1.25, 0.46), (0.82, 0.78))):
         write(os.path.join(cat, 'meow_%d.wav' % (i + 1)), meow(40 + i, mul, dur), 0.55)
     story = os.path.join(ROOT, 'assets', 'audio', 'story')
-    write(os.path.join(story, 'scream_far.wav'), scream_far(), 0.5)
     write(os.path.join(story, 'growl.wav'), growl(), 0.55)
 
 

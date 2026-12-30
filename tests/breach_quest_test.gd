@@ -277,6 +277,7 @@ func _test_backdrop() -> void:
 	var pack: Array = _pack(room)
 	var xs: Array = pack.map(func(z): return z.position.x)
 	check(pack.size() == 3, "the pack is there (%d)" % pack.size())
+	check(QuestBreach.scream_of({"look": 1}) == QuestBreach.SCREAM_WOMAN and QuestBreach.scream_of({"look": 2}) == QuestBreach.SCREAM_MAN, "a woman screams as a woman, a man as a man")
 	await _frames(30)
 	check(xs == pack.map(func(z): return z.position.x), "frozen")
 	await _close(room)

@@ -13,7 +13,8 @@ extends RefCounted
 const FOES := {1: 3, 2: 4, 3: 4}                       # by run; the last is the Deep that leads them
 const STEPS := [200.0, 265.0, 330.0, 395.0]            # how far from the neighbour each starts (the leader has the last: it is the one nearest the door, and you)
 const HOLD := 34.0                                     # seconds of one of them being ON the neighbour (SurvivorPlan.RESCUE_HOLD for an ordinary rescue: three of them and no leader)
-const SCREAM := preload("res://assets/audio/story/scream_far.wav")
+const SCREAM_MAN := preload("res://assets/audio/story/scream_man.wav")
+const SCREAM_WOMAN := preload("res://assets/audio/story/scream_woman.wav")
 const FIRST_SCREAM := 1.4
 const SCREAM_GAP := Vector2(5.0, 9.0)
 
@@ -135,9 +136,14 @@ static func populate(room: Node, apt: String, entrance_side: String, frozen: boo
 	if status(qid) == "open":
 		_lay_pack(room, apt, rec, x, -1.0 if from_left else 1.0, frozen)
 		if frozen and first:                                # (from the balcony above: it comes up through the open window)
-			Sfx.at(room, SCREAM, Vector2(x, 0.0), -8.0, 1.0, 1600.0)
+			Sfx.at(room, scream_of(rec), Vector2(x, 0.0), -8.0, 1.0, 1600.0)
 		heard(qid)
 	return [Survivor.spawn(room, rec, room.ROOM_FEET_Y, x, frozen)]
+
+
+## Their own scream: a woman's or a man's, by the voice they speak with.
+static func scream_of(rec: Dictionary) -> AudioStream:
+	return SCREAM_WOMAN if str(Babble.who(int(rec.get("look", 1)))[0]).begins_with("w") else SCREAM_MAN
 
 
 static func _lay_pack(room: Node, apt: String, rec: Dictionary, x: float, toward: float, frozen: bool) -> void:
@@ -223,7 +229,7 @@ class Screams extends Node:
 		_t = randf_range(SCREAM_GAP.x, SCREAM_GAP.y)
 		count += 1
 		if count % 2 == 1:                          # a scream, then words you cannot make out, then a scream
-			Sfx.at(get_parent(), SCREAM, Vector2(door_x, 380.0), -4.0, randf_range(0.95, 1.05), 1600.0)
+			Sfx.at(get_parent(), QuestBreach.scream_of(QuestBreach.record(qid)), Vector2(door_x, 380.0), -4.0, randf_range(0.95, 1.05), 1600.0)
 		else:
 			if at == null:
 				at = Node2D.new()

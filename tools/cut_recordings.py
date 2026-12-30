@@ -54,9 +54,9 @@ def L(clip, t0, t1, rate=1.0, db=0.0, at=0.0, hp=60.0, lp=None, fin=0.006, fout=
     return dict(clip=clip, t0=t0, t1=t1, rate=rate, db=db, at=at, hp=hp, lp=lp, fin=fin, fout=fout, glide=glide, clean=clean, drive=drive)
 
 
-def R(event, *layers, room=-17.0, hi=7000.0, loop=None, loud=None):
-    """One sound. room = how far under the dry sound the room sits (None: none). loop = seconds of a seamless loop."""
-    return dict(event=event, layers=layers, room=room, hi=hi, loop=loop, loud=LOUD[event] if loud is None else loud)
+def R(event, *layers, room=-17.0, hi=7000.0, loop=None, loud=None, hall=False):
+    """One sound. room = how far under the dry sound the room sits (None: none). loop = seconds of a seamless loop. hall: the room is the stairwell."""
+    return dict(hall=hall, event=event, layers=layers, room=room, hi=hi, loop=loop, loud=LOUD[event] if loud is None else loud)
 
 
 C = "creatures/"
@@ -65,8 +65,13 @@ B = "baby/"
 P = "body/"           # people's own noises (round 78)
 X = "fight/"          # what a blow does
 H = "foley/"          # feet, hands, and the building itself
+S = "story/"          # what somebody hears once
 
 RECIPES = {
+    # ---------------------------------------------------------------- people SCREAMING (owner: "it needs to be more of a real scream"): Mr Hale, down the stairwell; the neighbour in quest 006, a man or a woman
+    S + "scream_far": R("pain", L(222589, 0.0, 1.66, 0.94, hp=140, fin=0.03, fout=0.14), room=-5.0, hi=4600.0, loud=-13.0, hall=True),
+    S + "scream_man": R("pain", L(104035, 0.06, 3.30, 1.0, hp=120, fin=0.02, fout=0.4), room=-10.0, hi=5000.0, loud=-13.0),
+    S + "scream_woman": R("pain", L(222537, 0.02, 2.66, 1.0, hp=160, fin=0.03, fout=0.3), room=-10.0, hi=5000.0, loud=-13.0),
     # ---------------------------------------------------------------- the SERVANT: a man's throat, tired and hollow
     C + "standard_idle_1": R("idle", L(196721, 0.20, 3.62, 0.92)),
     C + "standard_idle_2": R("idle", L(196718, 0.18, 2.30, 0.95)),
@@ -386,6 +391,9 @@ RECIPES = {
 
 # Every recording used: who recorded it and what they called it.  (id -> uploader, title). `--fetch` adds nothing to this: a new id must be written here by hand, after reading its page.
 CLIPS = {
+    222589: ('queen_westeros', 'MAN SCREAM'),
+    104035: ('RutgerMuller', 'Scream_aaa_shorter-1.aif'),
+    222537: ('queen_westeros', 'WOMAN SCREAM'),
     32646: ('carrigsound', 'Step 9.wav'),
     59990: ('qubodup', 'swosh-03.flac'),
     60007: ('qubodup', 'Swipe Whoosh'),
@@ -626,6 +634,11 @@ def room_ir():
     return _ir
 
 
+def hall_ir():
+    """The stairwell: thirty floors of bare concrete, heard from a flat (two and a half seconds)."""
+    return al.schroeder_ir(SR, np.random.default_rng(6031), secs=2.6, pre_ms=38.0, bands=((110, 500, 2.4), (500, 2200, 2.0), (2200, 5200, 0.9)))
+
+
 def limit(x, ceiling=CEILING, knee=0.62):
     """Leaves everything under `knee` x the ceiling alone and rounds the rest off under it."""
     k = ceiling * knee
@@ -679,9 +692,9 @@ def make(src, name):
         for at, p in parts:
             x[at:at + len(p)] += p
     if r["room"] is not None:
-        tail = np.zeros(int(0.55 * SR))
+        tail = np.zeros(int((2.4 if r["hall"] else 0.55) * SR))
         dry = np.concatenate([x, tail])
-        wet = al.reverb(dry, SR, room_ir())
+        wet = al.reverb(dry, SR, hall_ir() if r["hall"] else room_ir())
         x = dry + wet * (al.rms(dry) / (al.rms(wet) + 1e-12)) * 10 ** (r["room"] / 20.0)
     if r["loop"]:
         x = loop_of(x, r["loop"])
@@ -710,7 +723,7 @@ def used():
 
 def credits():
     lines = [BEGIN, "",
-             "**Recorded sounds (round 60).** `creatures/*.wav`, `fire/*.wav`, `baby/*.wav`, `body/*.wav`, `fight/*.wav` and `foley/*.wav` are cut, slowed, layered and levelled from the recordings below by `tools/cut_recordings.py` (its `RECIPES` say which seconds of which",
+             "**Recorded sounds (round 60).** `creatures/*.wav`, `fire/*.wav`, `baby/*.wav`, `body/*.wav`, `fight/*.wav`, `foley/*.wav` and `story/scream_*.wav` are cut, slowed, layered and levelled from the recordings below by `tools/cut_recordings.py` (its `RECIPES` say which seconds of which",
              "recording make each sound). All of them are **CC0 / public domain** (https://creativecommons.org/publicdomain/zero/1.0/), taken from the FSD50K collection of Freesound clips",
              "(https://zenodo.org/records/4060432). No credit is required; these people recorded the building's voices and are thanked for it.", "",
              "| Freesound clip | Recorded by | Called | Used in |", "|---|---|---|---|"]
@@ -747,6 +760,7 @@ def check():
     have |= {F + f[:-4] for f in os.listdir(os.path.join(AUDIO, "fire")) if f.endswith(".wav")}
     for d in (P, X, H):
         have |= {d + f[:-4] for f in os.listdir(os.path.join(AUDIO, d)) if f.endswith(".wav")}
+    have |= {S + f[:-4] for f in os.listdir(os.path.join(AUDIO, S)) if f.startswith("scream") and f.endswith(".wav")}
     for name in sorted(have - set(RECIPES)):
         bad.append("%s.wav is there and no recipe says where it came from" % name)
     if not bad and credits() not in open(LICENCE, encoding="utf-8").read():

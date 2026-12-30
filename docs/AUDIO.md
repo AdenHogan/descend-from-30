@@ -177,6 +177,6 @@ The gate's `audio_audit.py --check` covers them (121 files, 0 violations when ad
 * **The won song and its hit have not been LISTENED to** — judged by numbers and spectra only (RMS -16.5 / peak -4.4 dB, the gate's seam / sub checks pass): whether it reads as *victory* and still the same song, the 82 s hold, the hit's weight. Dials: `BREACH_WON_HOLD` (room.gd), `PULSE_HANDOVER` / `CLEAR_HIT_DB` / `MUSIC_MOODS` (game.gd), the progression + melody at the top of `victory_loop()`.
 * The levels: `MUSIC_MOODS` (bed -10 dB, pulse -9 dB), the rain (`apartment_storm.gd`, -10 dB on a loop that is now 6 dB quieter), the creatures (`EnemyVoice.KINDS`).
 * The cleaned sounds (paper, taps, the radio, the douse, glass): still crisp enough, or now dull? Each ceiling is one number in `CEILING` / `audio_clean.JOBS`.
-* **Not changed:** the Kenney footsteps / impacts / door slams (their baked flat tops are not undoable — the Master limiter handles the sum), the thunder, the heartbeat, the meows / scream / growl, the siren, the TV hum, the record.
+* **Not changed:** the Kenney footsteps / impacts / door slams (their baked flat tops are not undoable — the Master limiter handles the sum), the thunder, the heartbeat, the meows / growl, the siren, the TV hum, the record.
   Their audit numbers are clean; if one still grates it is a taste call, not a measurement.
 * A true-peak / loudness (LUFS) pass and per-bus volume sliders in Settings are not built.

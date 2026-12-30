@@ -23,8 +23,8 @@
 - `zombie/shuffle_*.wav` — procedurally generated zombie footfalls (a low thump, a band-passed noise drag,
   a wet creak on some; `tools/gen_zombie_steps.py`), played by `scripts/enemy_steps.gd`. **CC0.** Replace with
   recorded shuffles later.
-- `cat/meow_*.wav`, `story/scream_far.wav`, `story/growl.wav` — procedurally generated placeholder cues for the four run openings
-  and Vivianne's cat (three meows, a far scream muffled by distance, a stomach growl; source-filter synthesis,
+- `cat/meow_*.wav`, `story/growl.wav` — procedurally generated placeholder cues for the four run openings
+  and Vivianne's cat (three meows, a stomach growl; source-filter synthesis,
   `tools/gen_story_audio.py`). **CC0.** Replace with recorded sounds later (docs/CHARACTER_STORIES.md).
 - `room/*.wav` — procedurally generated sounds for searching a node (cloth rustle, paper crinkle, a ceramic / glass clink, a tin rattle, a drawer scraping out, a screen switching off, something tipping over and rolling; `tools/gen_node_audio.py`), played by `scripts/node_reaction.gd`. **CC0.** Replace with recorded foley later.
 
@@ -36,7 +36,7 @@
 
 <!-- recorded sounds: written by tools/cut_recordings.py -->
 
-**Recorded sounds (round 60).** `creatures/*.wav`, `fire/*.wav`, `baby/*.wav`, `body/*.wav`, `fight/*.wav` and `foley/*.wav` are cut, slowed, layered and levelled from the recordings below by `tools/cut_recordings.py` (its `RECIPES` say which seconds of which
+**Recorded sounds (round 60).** `creatures/*.wav`, `fire/*.wav`, `baby/*.wav`, `body/*.wav`, `fight/*.wav`, `foley/*.wav` and `story/scream_*.wav` are cut, slowed, layered and levelled from the recordings below by `tools/cut_recordings.py` (its `RECIPES` say which seconds of which
 recording make each sound). All of them are **CC0 / public domain** (https://creativecommons.org/publicdomain/zero/1.0/), taken from the FSD50K collection of Freesound clips
 (https://zenodo.org/records/4060432). No credit is required; these people recorded the building's voices and are thanked for it.
 
@@ -55,6 +55,7 @@ recording make each sound). All of them are **CC0 / public domain** (https://cre
 | 60007 | qubodup | Swipe Whoosh | claw, swing_knife |
 | 60013 | qubodup | Clean Whoosh Sound | swing_sword |
 | 94122 | BMacZero | SingleBullet1.wav | dry, reload |
+| 104035 | RutgerMuller | Scream_aaa_shorter-1.aif | scream_man |
 | 119145 | esperri | Shower.wav | mist_loop, sprinkler_flood |
 | 124372 | lollosound | 23 FIACCOLA PASS.aiff | molotov_whoosh |
 | 133282 | animationIsaac | thump (on carpet) | fall |
@@ -81,6 +82,8 @@ recording make each sound). All of them are **CC0 / public domain** (https://cre
 | 218895 | Halgrimm | human grunts 3 | big_hurt, longarm_hurt, longarm_strike, m_effort, m_heave, overgrown_strike, rotten_strike, standard_strike |
 | 220058 | Hjaarlmarch | kargyraa Throat Singing | longarm_death, longarm_idle, longarm_spot |
 | 221650 | abbahoot | Footstep Drag Indoors .wav | drag |
+| 222537 | queen_westeros | WOMAN SCREAM | scream_woman |
+| 222589 | queen_westeros | MAN SCREAM | scream_far |
 | 232472 | Reitanna | surprised gasps.wav | f_hurt |
 | 233170 | JarredGibb | Pig - Grunt 2 - 96kHz.wav | crawler_half_strike, crawler_idle, crawler_rotten_strike, crawler_strike |
 | 233171 | JarredGibb | Pig - Grunt 3 - 96kHz.wav | crawler_half_born, crawler_rotten_death, crawler_rotten_spot, crawler_spot |
