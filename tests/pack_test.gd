@@ -504,6 +504,26 @@ func _test_button_and_key() -> void:
 	check(HUD.pack_button.position.x > HUD.portrait.get_global_rect().end.x and HUD.pack_button.position.x < HUD.SCREEN_W * 0.4 and HUD.pack_button.position.y > HUD.SCREEN_H * 0.7, "it stands beside the avatar, bottom left (%s)" % HUD.pack_button.position)
 	btn.pressed.emit()
 	check(p.pack_phase == "kneel", "clicking the pack starts the kneel")
+	var first: Image = btn.SHEET.get_image().get_region(Rect2i(0, 6, 16, 20))
+	var shut: Image = PackArt.texture().get_image()
+	var same := true
+	for y in 20:
+		for x in 16:
+			var c1 := first.get_pixel(x, y)
+			var c2 := shut.get_pixel(x, y)
+			same = same and is_equal_approx(c1.a, c2.a) and (c1.a == 0.0 or c1.is_equal_approx(c2))
+	check(same, "the bag that opens is the bag that lies on the floor")
+	btn.opened = 0.0
+	btn.is_pack_open = true
+	var seen_frames := {}
+	for i in 30:
+		btn._process(1.0 / 60.0)
+		seen_frames[btn.frame()] = true
+	check(btn.frame() == btn.FRAMES - 1 and seen_frames.size() >= btn.FRAMES - 1, "it opens picture by picture (%s)" % [seen_frames.keys()])
+	btn.is_pack_open = false
+	for i in 30:
+		btn._process(1.0 / 60.0)
+	check(btn.frame() == 0, "...and shuts")
 	await _frames(4)
 	check(btn.is_pack_open, "…the button shows it as open")
 	var ev := InputEventAction.new()

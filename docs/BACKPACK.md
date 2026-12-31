@@ -5,7 +5,7 @@
 > underneath so you can still be attacked."
 
 **BUILT v1.** (Round 33: the separate hold-Tab QUICK WHEEL is GONE — the owner: "B and tab do the same job… remove tab
-entirely"; its geometry lives on in `scripts/ring_geo.gd`.) The HUD has a small pixel backpack beside the avatar, bottom left (since 2026-12-31)
+entirely"; its geometry lives on in `scripts/ring_geo.gd`.) The HUD has a small pixel backpack beside the avatar, bottom left (since 2026-12-31; it opens and shuts with the pack: `tools/art/backpack_open.py`)
 (`scripts/hud_pack_button.gd`, key **B**, rebindable in Settings → "Backpack"). Click it (or press B):
 
 1. **Kneel** (`Player.PACK_KNEEL_TIME` 0.45 s): rooted, `crouch_idle` pose — just a crouch (round 33: the lean is gone,

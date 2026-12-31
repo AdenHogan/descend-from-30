@@ -2,18 +2,25 @@ extends Control
 
 # The BACKPACK button (docs/BACKPACK.md): the pixel RUCKSACK from PackArt (shared with the floor prop). Click it (or press
 # the pack key, default B) and the character kneels to open it. Hover lifts + lights it; while the pack
-# is open it glows amber. Drawn from the shared PackArt texture in
+# is open the bag itself stands open, its lid thrown back (SHEET: tools/art/backpack_open.py, drawn on from PackArt). In
 # whole "art pixels" of PX screen px so it stays crisp. The only clickable thing here is this button —
 # everything else in the strip keeps ignoring the mouse (click-to-move).
 
 signal pressed
 
 const PX := 4.0
+## The bag opening: columns = the opening, rows = nothing in it / something in it.
+const SHEET := preload("res://assets/ui/backpack_open.png")
+const CELL := Vector2i(16, 26)
+const FRAMES := 7
+const OPEN_TIME := 0.42                 # as long as the character takes to kneel to it (player.gd PACK_KNEEL_TIME)
+const SHUT_TIME := 0.24
 const AMBER := Color(0.89, 0.647, 0.247, 1.0)
 
 var hovered: bool = false
 var is_pack_open: bool = false          # set by the HUD each frame from the player's pack phase
 var key_text: String = "B"
+var opened: float = 0.0                 # 0 shut .. 1 open
 var _t: float = 0.0
 ## Extra hit area added to the LEFT and TOP under a touchscreen (owner round 37: "some feel too small especially for larger fingers") — the
 ## art stays where it is in the corner, the Control just grows round it.
@@ -50,7 +57,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	if hovered or is_pack_open:
+	var was: float = opened
+	opened = move_toward(opened, 1.0 if is_pack_open else 0.0, delta / (OPEN_TIME if is_pack_open else SHUT_TIME))
+	if hovered or is_pack_open or opened != was:
 		queue_redraw()
 
 
@@ -60,20 +69,26 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+## Which picture of the opening shows now.
+func frame() -> int:
+	return clampi(floori(opened * (FRAMES - 1) + 0.001), 0, FRAMES - 1)
+
+
+func _has_things() -> bool:
+	return WorldState.inventory.any(func(i): return i != null)
+
+
 func _draw() -> void:
 	var lift: float = (sin(_t * 5.0) * 0.5 + 0.5) * 2.0 if hovered else 0.0      # a small bob on hover
 	var w: float = PackArt.W * PX
 	var h: float = PackArt.H * PX
 	var oy: float = -lift + pad.y
 	var ox: float = pad.x
-	# a soft amber glow behind it when it's open or under the pointer
-	if is_pack_open or hovered:
-		var a: float = 0.16 if is_pack_open else 0.09
-		draw_rect(Rect2(Vector2(ox - 4, pad.y - 4), Vector2(w + 8, h + 8)), Color(AMBER.r, AMBER.g, AMBER.b, a))
 	# a floor shadow so it sits rather than floats
 	draw_rect(Rect2(Vector2(ox + 6, pad.y + h - 2), Vector2(w - 12, 5)), Color(0, 0, 0, 0.35))
 	var tint: Color = Color(1.12, 1.06, 0.94) if (hovered or is_pack_open) else Color(1, 1, 1)
-	draw_texture_rect(PackArt.texture(), Rect2(Vector2(ox, oy), Vector2(w, h)), false, tint)
+	var up: float = (CELL.y - PackArt.H) * PX           # (the lid swings up past the top of the shut bag)
+	draw_texture_rect_region(SHEET, Rect2(Vector2(ox, oy - up), Vector2(CELL) * PX), Rect2(Vector2(frame() * CELL.x, CELL.y if _has_things() else 0), CELL), tint)
 	# the key hint under it
 	var font: Font = get_theme_default_font()
 	var col: Color = AMBER if (hovered or is_pack_open) else Color(0.64, 0.61, 0.53)

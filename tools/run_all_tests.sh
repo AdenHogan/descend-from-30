@@ -204,6 +204,12 @@ else
 	echo "FAIL   avatars — run: python3 tools/art/avatars.py"; head -6 "$LOG_DIR/_avatars.log"
 	bad=$((bad + 1))
 fi
+if python3 tools/art/backpack_open.py --check >"$LOG_DIR/_backpack.log" 2>&1; then
+	echo "ok     the opening backpack ($(tail -1 "$LOG_DIR/_backpack.log" | sed 's/^the opening backpack: //'))"
+else
+	echo "FAIL   the opening backpack — run: python3 tools/art/backpack_open.py"; head -6 "$LOG_DIR/_backpack.log"
+	bad=$((bad + 1))
+fi
 # THE TITLE MENU'S WORDS (owner round 54b: "the font of the play game settings and exit text... don't match with the font style of the games logo"): assets/title/menu_*.png + menu_words.json
 # are exactly what tools/art/title_menu.py draws - the logo's own lettering (its outlines, its cream, its wear) at the menu's size - and nothing else sits in assets/title.
 if python3 tools/art/title_menu.py --check >"$LOG_DIR/_title_menu.log" 2>&1; then
