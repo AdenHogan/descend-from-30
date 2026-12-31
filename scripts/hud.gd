@@ -1716,6 +1716,7 @@ uniform float width = 0.5;          // half of one of the avatar's own big pixel
 uniform float danger = 0.0;         // dying: the whole picture goes red (hud_avatar.gd)
 uniform vec4 stance : source_color = vec4(0.07, 0.055, 0.08, 1.0);   // the line round the figure: green = scavenge, red = combat
 uniform vec4 rim : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec2 cell = vec2(0.0);      // one face on the sheet, px: the line looks no further (the face above lent its bottom row to it)
 uniform vec3 ring = vec3(0.0);      // the stamina crescent's circle (middle, radius; px of this control): the figure stands in it: cut to it all the way round, below its middle
 varying vec2 at;
 void vertex() { at = VERTEX; }
@@ -1725,11 +1726,13 @@ void fragment() {
 	if (col.a < 0.35) {
 		// the line: half a big pixel wide, outside the drawing's own dark edge, and only where it is open beyond (never in a gap between hair and neck)
 		vec2 px = TEXTURE_PIXEL_SIZE * width;
+		vec2 one = TEXTURE_PIXEL_SIZE * cell;
+		vec2 mine = floor(UV / one);
 		float a = 0.0;
 		for (int y = -1; y <= 1; y++) {
 			for (int x = -1; x <= 1; x++) {
 				vec2 d = vec2(float(x), float(y)) * px;
-				if (texture(TEXTURE, UV + d).a > 0.35 && texture(TEXTURE, UV - d * 6.0).a < 0.35 && texture(TEXTURE, UV - d * 3.0).a < 0.35)
+				if (floor((UV + d) / one) == mine && texture(TEXTURE, UV + d).a > 0.35 && (floor((UV - d * 6.0) / one) != mine || texture(TEXTURE, UV - d * 6.0).a < 0.35) && (floor((UV - d * 3.0) / one) != mine || texture(TEXTURE, UV - d * 3.0).a < 0.35))
 					a = 1.0;
 			}
 		}
@@ -1769,6 +1772,7 @@ func _setup_portrait_button() -> void:
 	sh.code = _PORTRAIT_OUTLINE_SHADER
 	_portrait_outline_mat = ShaderMaterial.new()
 	_portrait_outline_mat.shader = sh
+	_portrait_outline_mat.set_shader_parameter("cell", Vector2(Avatar.CELL))
 	_portrait_outline_mat.set_shader_parameter("on", 0.0)
 	portrait.material = _portrait_outline_mat
 	portrait.mouse_entered.connect(func(): _set_portrait_hover(true))

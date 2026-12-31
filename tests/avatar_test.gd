@@ -202,6 +202,7 @@ func _test_live() -> void:
 	p.is_dead = true
 	av._process(0.01)
 	check(HUD.portrait.texture.region.position.y == Avatar.ROW_DEAD * Avatar.CELL.y and av.danger == 0.0, "dead: the dead face, and the blinking stops")
+	check(HUD.portrait.material.get_shader_parameter("cell") == Vector2(Avatar.CELL), "the line round the head is told how big one face is (or it draws the feet of the face above it)")
 	# slow motion does not slow them
 	p.is_dead = false
 	var t0: float = av._t
