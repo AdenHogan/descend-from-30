@@ -936,7 +936,7 @@ def crowbar():
 
 
 def scrap_bag():
-    """A canvas sack standing open, its rim rolled down, heaped with metal: a toothed gear, a bent length of pipe with its collar, a coil spring, a big nut. Drawn by hand to match the set (owner
+    """A canvas sack standing open, its rim rolled down, heaped with metal: two cog wheels (steel and rusted), a coil spring, a big brass nut. Drawn by hand to match the set (owner
     2026-12-31). Wide, slumped and olive: a round brown sack with a thin pipe in it once read as a coconut cocktail."""
     ic = Icon()
     X, Y = pix()
@@ -945,30 +945,22 @@ def scrap_bag():
     rust = [rgb('3d1c12'), rgb('6b3219'), rgb('994d25'), rgb('c2703a'), rgb('e09a5c')]
     ic.paint(ic.ellipse((12, 17, 44, 29)), rgb('1c1b15'))                                 # the dark of the mouth
 
-    # the pipe: up out of the sack, round a bend, its open end towards us
-    iron = [rgb('20262c'), rgb('38434c'), rgb('566570'), rgb('7d8e99'), rgb('b3c1c9')]
-    ramp_paint(ic, ic.rect((35, 11, 40, 27)), 0.92 - 0.14 * (X - 35), iron)
-    bend = (np.hypot(X - 41, Y - 12) <= 6.6) & (X < 42) & (Y < 13)
-    ramp_paint(ic, bend, 0.98 - 0.12 * (6.6 - np.hypot(X - 41, Y - 12)) - 0.02 * (X - 34), iron)
-    ramp_paint(ic, ic.rect((41, 6, 45, 11)), 0.95 - 0.14 * (Y - 6), iron)
-    ramp_paint(ic, ic.rect((34, 16, 41, 19)), 0.98 - 0.12 * (X - 34), iron)                # the collar on its upright
-    ic.paint(ic.line([(34, 19), (41, 19)], 1), iron[0])
-    ramp_paint(ic, ic.ellipse((43, 3, 50, 14)), 0.98 - 0.075 * (Y - 3), iron)              # the flange, and the dark down its bore
-    ic.paint(ic.ellipse((45, 6, 49, 12)), rgb('0f1215'))
-    for (x, y) in ((36, 13), (37, 13), (37, 14), (39, 21), (38, 22), (39, 22), (42, 8), (43, 8), (44, 5), (37, 9)):
-        ic.px(x, y, rust[2])
+    def cog(gx, gy, r, teeth, turn, hole, ramp):
+        """A toothed wheel standing on its edge: a rim, a groove inside it, a bored hub."""
+        d, ang = np.hypot(X - gx, Y - gy), np.arctan2(Y - gy, X - gx)
+        m = ((d <= r) | ((d <= r + 2.6) & (np.cos(ang * teeth + turn) > 0.05))) & (d >= hole)
+        ramp_paint(ic, m, 0.62 - 0.035 * (X - gx) - 0.045 * (Y - gy), ramp)
+        ic.paint(m & (d > r * 0.58) & (d < r * 0.71), ramp[1])
+        ic.paint(d < hole, rgb('16181c'))
+
+    cog(38.5, 14.5, 8.2, 9, 1.0, 2.4, rust)                                               # a rusted one behind
     # the spring, leaning between them
     for k in range(6):
         y = 10 + k * 2.6
         ic.paint(ic.line([(27, y + 1.6), (32, y)], 1), steel[4] if k % 2 == 0 else steel[3])
         ic.paint(ic.line([(27, y + 2.6), (32, y + 1)], 1), steel[1])
-    # the gear
-    gx, gy = 18.0, 15.5
-    d, ang = np.hypot(X - gx, Y - gy), np.arctan2(Y - gy, X - gx)
-    gear = ((d <= 7.6) | ((d <= 10.2) & (np.cos(ang * 8 + 0.4) > 0.05))) & (d >= 2.7)
-    ramp_paint(ic, gear, 0.62 - 0.035 * (X - gx) - 0.045 * (Y - gy), steel)
-    ic.paint(gear & (d > 4.4) & (d < 5.4), steel[1])
-    ic.paint(d < 2.7, rgb('16181c'))
+    # the steel one in front
+    cog(18.0, 15.5, 7.6, 8, 0.4, 2.7, steel)
     for (x, y) in ((13, 18), (14, 19), (22, 10), (23, 11), (12, 14)):
         ic.px(x, y, rust[2])
     # a nut lying on top at the front
