@@ -38,7 +38,7 @@ const BUTTONS := [
 	["interact", "USE", Vector2(822, 340), 44.0, false, "prompt"],
 	["item_context", "FORCE", Vector2(822, 340), 44.0, false, "prompt"],
 	["listen", "LISTEN", Vector2(822, 340), 44.0, false, "prompt"],
-	["pause", "PAUSE", Vector2(1104, 112), 38.0, false, "always"],
+	["pause", "PAUSE", Vector2(1104, 50), 38.0, false, "always"],
 ]
 const MODE_PILL_HALF_W := 84.0
 ## Where the context buttons sit as they appear, nearest the thumb first (the first visible one takes slot 0, and so on).

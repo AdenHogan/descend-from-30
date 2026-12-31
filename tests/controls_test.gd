@@ -750,16 +750,19 @@ func _test_touch_layout(ov) -> void:
 	await _flush()
 	# the avatar rides the top-left on a touchscreen, clear of every touch widget; back at the bottom for keyboard + mouse
 	var pr: Rect2 = HUD.portrait.get_global_rect()
-	check(HUD.ident_top and pr.position.y < 40.0 and pr.end.x < 260.0 and pr.end.y < 140.0,
+	check(HUD.ident_top and pr.position.y < 40.0 and pr.end.x < 260.0 and pr.end.y < 150.0,
 		"touch: the avatar is top-left (%s)" % str(pr))
 	var hit: Array = []
 	for w in ov.widgets:
-		if w.visible and Rect2(w.centre - Vector2(maxf(w.half_w, w.radius), w.radius), Vector2(maxf(w.half_w, w.radius), w.radius) * 2.0).intersects(pr.merge(HUD.equip_box.get_global_rect())):
+		if w.visible and Rect2(w.centre - Vector2(maxf(w.half_w, w.radius), w.radius), Vector2(maxf(w.half_w, w.radius), w.radius) * 2.0).intersects(pr.merge(HUD.equip_box.get_global_rect()).merge(HUD.pack_button.get_global_rect())):
 			hit.append(w.name)
 	check(hit.is_empty(), "…and under no touch widget %s" % str(hit))
 	check(HUD.pointer_over_widget(pr.get_center()) and HUD.stamina_bar.get_global_rect().is_equal_approx(pr.grow_side(SIDE_LEFT, 2.0 * HUD.TOP_AVATAR_PX)), "…its stamina arc went with it and the avatar is still the journal button")
 	var eq: Rect2 = HUD.equip_box.get_global_rect()
 	check(eq.position.y < 140.0 and eq.end.x < 520.0 and not eq.intersects(pr), "…the in-hand box beside it, not over it (%s)" % str(eq))
+	var pk: Rect2 = HUD.pack_button.get_global_rect()
+	check(pk.position.y >= 24.0 and pk.end.y < 180.0 and pk.position.x >= eq.end.x and pk.position.x < eq.end.x + 30.0, "…the bag beside that, with room over it for its lid (%s)" % str(pk))
+	check(HUD.scrap_icon.position.y >= pr.end.y and HUD.scrap_icon.position.x < 300.0, "…and the counts under them (%s)" % str(HUD.scrap_icon.position))
 	SettingsManager.set_touch_mode("off")
 	SettingsManager.note_device("kbm")
 	HUD.apply_identity_layout()

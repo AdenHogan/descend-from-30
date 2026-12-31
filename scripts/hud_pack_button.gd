@@ -22,8 +22,8 @@ var is_pack_open: bool = false          # set by the HUD each frame from the pla
 var key_text: String = "B"
 var opened: float = 0.0                 # 0 shut .. 1 open
 var _t: float = 0.0
-## Extra hit area added to the LEFT and TOP under a touchscreen (owner round 37: "some feel too small especially for larger fingers") — the
-## art stays where it is in the corner, the Control just grows round it.
+## Extra hit area added to the RIGHT and BELOW (the avatar and what is in hand are on its other side) under a touchscreen (owner round 37: "some feel too small especially for larger fingers") — the
+## art stays where it is, the Control just grows.
 const TOUCH_PAD := Vector2(28.0, 20.0)
 var pad: Vector2 = Vector2.ZERO
 
@@ -33,9 +33,7 @@ func set_touch_pad(on: bool) -> void:
 	var want: Vector2 = TOUCH_PAD if on else Vector2.ZERO
 	if want == pad:
 		return
-	var base_pos: Vector2 = position + pad
 	pad = want
-	position = base_pos - pad
 	custom_minimum_size = Vector2(64, 96) + pad
 	size = Vector2(64, 96) + pad
 	queue_redraw()
@@ -82,16 +80,18 @@ func _draw() -> void:
 	var lift: float = (sin(_t * 5.0) * 0.5 + 0.5) * 2.0 if hovered else 0.0      # a small bob on hover
 	var w: float = PackArt.W * PX
 	var h: float = PackArt.H * PX
-	var oy: float = -lift + pad.y
-	var ox: float = pad.x
+	var oy: float = -lift
+	var ox: float = 0.0
 	# a floor shadow so it sits rather than floats
-	draw_rect(Rect2(Vector2(ox + 6, pad.y + h - 2), Vector2(w - 12, 5)), Color(0, 0, 0, 0.35))
+	draw_rect(Rect2(Vector2(ox + 6, h - 2), Vector2(w - 12, 5)), Color(0, 0, 0, 0.35))
 	var tint: Color = Color(1.12, 1.06, 0.94) if (hovered or is_pack_open) else Color(1, 1, 1)
 	var up: float = (CELL.y - PackArt.H) * PX           # (the lid swings up past the top of the shut bag)
 	draw_texture_rect_region(SHEET, Rect2(Vector2(ox, oy - up), Vector2(CELL) * PX), Rect2(Vector2(frame() * CELL.x, CELL.y if _has_things() else 0), CELL), tint)
+	if pad != Vector2.ZERO:
+		return                                     # a touchscreen: there is no key to name
 	# the key hint under it
 	var font: Font = get_theme_default_font()
 	var col: Color = AMBER if (hovered or is_pack_open) else Color(0.64, 0.61, 0.53)
-	var y: float = pad.y + h + 14.0
+	var y: float = h + 14.0
 	draw_string_outline(font, Vector2(ox, y), "[%s]" % key_text, HORIZONTAL_ALIGNMENT_CENTER, w, 13, 4, Color(0, 0, 0, 0.9))
 	draw_string(font, Vector2(ox, y), "[%s]" % key_text, HORIZONTAL_ALIGNMENT_CENTER, w, 13, col)

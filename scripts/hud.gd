@@ -91,12 +91,13 @@ const IDENT_Y = SCREEN_H - PORTRAIT_H                # they stand on the bottom 
 # TOUCH LAYOUT (owner round 36f: "the left direction pad is over the player avatar UI… get our avatar on the top left… the avatar then may
 # need a frame"): with a touchscreen in use the avatar rides the TOP-left instead, half the size, what is in hand at its right. (The frame went in round 75
 # with all the others.) The stance has the touch overlay's own colour-coded button.
-const TOP_AVATAR_PX = 4.0
+const TOP_AVATAR_PX = 5.0
 const TOP_PORTRAIT_W = 28.0 * TOP_AVATAR_PX
 const TOP_PORTRAIT_H = 27.0 * TOP_AVATAR_PX
 const TOP_PAD = 8.0
 const CURRENCY_X = CLUSTER_MARGIN                      # top-LEFT (owner 2026-12-31: not stranded in the far corner): notes + scrap (icon, then the number)
-const CURRENCY_X_TOUCH = SCREEN_W - CLUSTER_MARGIN - 124.0   # a touch layout has its identity block up in the top-left, so the counts stay top-right there
+const CURRENCY_TOUCH := Vector2(18.0, 154.0)             # under a touchscreen the avatar, what is in hand and the bag have the top-left (owner 2026-12-31), so the counts are one line under them: notes ...
+const CURRENCY_TOUCH_STEP := 84.0                        # ... and the scrap this far along
 var _currency_x: float = CURRENCY_X
 const CURRENCY_Y = 12.0
 const CURRENCY_ROW = 34.0
@@ -836,11 +837,13 @@ func _layout_currency() -> void:
 	if scrap_label == null or scrap_icon == null:
 		return
 	var row: float = 1.0 if WorldState.wallet_unlocked else 0.0
+	var at := CURRENCY_TOUCH if ident_top else Vector2(_currency_x, CURRENCY_Y)
+	var step := Vector2(CURRENCY_TOUCH_STEP, 0.0) if ident_top else Vector2(0.0, CURRENCY_ROW)
 	if wallet_icon != null and wallet_label != null:
-		wallet_icon.position = Vector2(_currency_x, CURRENCY_Y)
-		wallet_label.position = Vector2(_currency_x + 34.0, CURRENCY_Y + 2.0)
-	scrap_icon.position = Vector2(_currency_x, CURRENCY_Y + CURRENCY_ROW * row)
-	scrap_label.position = Vector2(_currency_x + 34.0, CURRENCY_Y + CURRENCY_ROW * row + 2.0)
+		wallet_icon.position = at
+		wallet_label.position = at + Vector2(34.0, 2.0)
+	scrap_icon.position = at + step * row
+	scrap_label.position = scrap_icon.position + Vector2(34.0, 2.0)
 
 
 func update_wallet() -> void:
@@ -1203,7 +1206,7 @@ const STANCE_COL_COMBAT := Words.COMBAT
 ## Put the identity block where the device wants it (re-run when the device / the touch setting changes).
 func apply_identity_layout() -> void:
 	ident_top = SettingsManager.touch_ui_wanted()
-	_currency_x = CURRENCY_X_TOUCH if ident_top else CURRENCY_X
+	_currency_x = CURRENCY_TOUCH.x if ident_top else CURRENCY_X
 	_layout_currency()
 	if pack_button != null and is_instance_valid(pack_button) and pack_button.has_method("set_touch_pad"):
 		pack_button.set_touch_pad(ident_top)        # a bigger hit area for a thumb (the art stays put)
@@ -1224,14 +1227,14 @@ func apply_identity_layout() -> void:
 		if _portrait_outline_mat != null:             # nothing of the figure shows outside the crescent's own circle, below its middle
 			_portrait_outline_mat.set_shader_parameter("ring", Vector3((stamina_bar.CENTRE.x - stamina_bar.PAD.x) * big, stamina_bar.CENTRE.y * big, (stamina_bar.RADIUS - 0.5) * big))
 	if equip_box != null:
-		equip_box.position = Vector2(pr.end.x + (4.0 if ident_top else -8.0), pr.end.y - equip_box.size.y - (0.0 if ident_top else 8.0))
+		equip_box.position = Vector2(pr.end.x + (0.0 if ident_top else -8.0), pr.end.y - equip_box.size.y - (0.0 if ident_top else 8.0))
 	if stance_word != null:
 		stance_word.position = Vector2(equip_box.position.x + 4.0, equip_box.position.y - 22.0)
 	if pack_button != null and is_instance_valid(pack_button) and not ident_top:
 		# the backpack stands NEXT to the avatar (owner 2026-12-31: "so empty having it all the way to the right"): just right of the in-hand box
 		pack_button.position = Vector2((equip_box.position.x + equip_box.size.x if equip_box != null else pr.end.x + 64.0) + 12.0, SCREEN_H - PACK_BTN_H - 8.0)
-	elif pack_button != null and is_instance_valid(pack_button):          # under a thumb: the bottom-right corner, clear of the stick
-		pack_button.position = Vector2(SCREEN_W - CLUSTER_MARGIN - PACK_BTN_W, SCREEN_H - PACK_BTN_H - 8.0) - pack_button.pad
+	elif pack_button != null and is_instance_valid(pack_button) and equip_box != null:          # a touchscreen: the same three in the same order, along the top; the bag's body on the item's line
+		pack_button.position = Vector2(equip_box.position.x + equip_box.size.x + 4.0, equip_box.position.y + equip_box.FOOT - 76.0)
 
 
 func _create_item_tip() -> void:

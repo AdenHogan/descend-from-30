@@ -82,6 +82,7 @@ and so is the journal button (the framed avatar top-left IS the journal button).
   (`stick_raw`, not clamped). A dashed ring OUTSIDE the stick marks it and lights while you run; the knob is drawn at the finger. A vertical flick never sprints.
 - **Context buttons appear only when they would do something**: **USE** (combat), **LISTEN**, **FORCE** only while a world prompt next to you offers them
   (`HUD.world_prompt_mentions("[FORCE]")`). The bag is the HUD's own backpack button (no copy here).
+- **Since 2026-12-31 the whole block is top-left on a touchscreen** (owner): avatar with its stamina arc (5 px a pixel), what is in hand, the bag, and the notes / scrap in one line under them; PAUSE has the top-right corner.
 - **The avatar rides the TOP-left** under a touchscreen (`HUD.apply_identity_layout`, re-run on `device_changed`): a smaller bust in a framed card, the name +
   stamina round it (the card went in round 75), the in-hand item at its right — so the stick no longer sits over it and the journal (the portrait) is easy to hit.
 Each is a real Control in `hud_widget_extra`, so `HUD.pointer_over_widget` is true over it (a hidden one is not) and a tap on a
