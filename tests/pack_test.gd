@@ -501,8 +501,7 @@ func _test_button_and_key() -> void:
 	var btn = HUD.pack_button
 	check(btn.mouse_filter == Control.MOUSE_FILTER_STOP, "the pack button takes clicks")
 	check(HUD.get_node("Control").mouse_filter == Control.MOUSE_FILTER_IGNORE, "…while the HUD root still ignores the mouse (click-to-move)")
-	var r: Rect2 = btn.get_global_rect()
-	check(r.end.x <= HUD.SCREEN_W and r.end.y <= HUD.SCREEN_H and r.position.x > HUD.SCREEN_W * 0.85 and r.position.y > HUD.SCREEN_H * 0.7, "it is the bottom-right corner")
+	check(HUD.pack_button.position.x > HUD.portrait.get_global_rect().end.x and HUD.pack_button.position.x < HUD.SCREEN_W * 0.4 and HUD.pack_button.position.y > HUD.SCREEN_H * 0.7, "it stands beside the avatar, bottom left (%s)" % HUD.pack_button.position)
 	btn.pressed.emit()
 	check(p.pack_phase == "kneel", "clicking the pack starts the kneel")
 	await _frames(4)

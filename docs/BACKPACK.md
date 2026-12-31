@@ -5,7 +5,7 @@
 > underneath so you can still be attacked."
 
 **BUILT v1.** (Round 33: the separate hold-Tab QUICK WHEEL is GONE — the owner: "B and tab do the same job… remove tab
-entirely"; its geometry lives on in `scripts/ring_geo.gd`.) The HUD has a small pixel backpack in the bottom-right corner
+entirely"; its geometry lives on in `scripts/ring_geo.gd`.) The HUD has a small pixel backpack beside the avatar, bottom left (since 2026-12-31)
 (`scripts/hud_pack_button.gd`, key **B**, rebindable in Settings → "Backpack"). Click it (or press B):
 
 1. **Kneel** (`Player.PACK_KNEEL_TIME` 0.45 s): rooted, `crouch_idle` pose — just a crouch (round 33: the lean is gone,
@@ -132,7 +132,7 @@ the `animated_sprite.play("crouch_idle")` calls in `Player._pack_tick` / `begin_
 - A "quick-use" subset (the vision-board concept where favourites sit on the ring): the ring is the whole bag.
 - ~~Removing the bottom strip~~ — DONE (owner round 26c): no bottom bar; the world fills the screen
   (`StairPan.HUD_BAR_H` 0). The hotbar itself is now hidden by default too (owner: "redundant if we have the wheel") — the pack IS the inventory,
-  and the pack button is bottom-right; a loot item can be dragged onto it to take it.
+  and the pack button is beside the avatar; a loot item can be dragged onto it to take it.
 - Stealth: opening the pack is silent. (A rummage noise is a possible cost.)
 - A sound for the flap / the slam.
 
