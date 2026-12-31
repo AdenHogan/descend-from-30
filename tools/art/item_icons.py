@@ -325,17 +325,16 @@ def bandages():
     X, Y = pix()
     ramp = [rgb('8d8598'), rgb('b6aeb6'), rgb('d8cfc2'), rgb('efe6d3'), rgb('fffaf0')]
     cx, rx, ry, ty, by = 22.0, 15.0, 6.0, 17.0, 38.0
-    # the loose tail (drawn first; the roll overlaps its root)
-    tail = ic.poly([(32, 40), (44, 41), (53, 43), (55, 49), (46, 50), (33, 46)])
-    tv = 0.66 + 0.10 * np.sin(X * 0.85) - 0.22 * np.clip((Y - 45) / 5, 0, 1) + 0.18 * np.clip((43 - Y) / 4, 0, 1)
+    # the loose end: the roll stands on its end, so what comes off it is a strip as TALL as the roll, peeling away to the side in one soft wave (drawn first; the roll overlaps its root)
+    top_at = np.interp(X, [34, 39, 44, 49, 54], [20, 23.5, 24.5, 22.5, 18.5])
+    foot_at = np.interp(X, [34, 39, 44, 49, 54], [41, 45, 46, 44, 40.5])
+    ragged = 53.5 - np.array([0, 1.4, 0.2, 2.0, 0.8, 1.6, 0])[(Y.astype(int) // 2) % 7]
+    tail = (X >= 34) & (X <= ragged) & (Y >= top_at) & (Y <= foot_at)
+    tv = np.interp(X, [36, 40, 44, 48, 51, 54], [0.15, 0.42, 0.72, 0.92, 0.78, 0.50])                 # out of the roll's shade, over the crest, away again
+    tv = tv - np.where((Y - top_at).astype(int) % 4 == 3, 0.13, 0.0) + np.where((X.astype(int) + Y.astype(int)) % 2 == 0, 0.03, -0.03)
     ramp_paint(ic, tail, tv, ramp)
-    ic.paint(ic.line([(34, 42), (52, 45)], 1), rgb('b6aeb6'), a=0.7)
-    ic.paint(ic.line([(34, 44.5), (52, 48)], 1), rgb('b6aeb6'), a=0.5)
-    for (x, y) in ((55, 44), (56, 46), (55, 48), (54, 50)):
-        ic.px(x, y, rgb('efe6d3'))                                                         # the raw frayed end
-    clip = ic.rect((47, 41, 50, 50))
-    ic.part(clip, rgb('aab3bd'), 'h', strength=0.5, light=1.3)
-    ic.paint(ic.line([(48, 42), (48, 49)], 1), rgb('f4f8fb'))
+    ic.paint(tail & (Y - top_at < 1.0), rgb('fffaf0'))
+    ic.paint(tail & (foot_at - Y < 1.0), rgb('8d8598'))
     # the wound side
     nx = np.clip((X - cx) / rx, -1, 1)
     curve = np.sqrt(1 - nx ** 2)
@@ -366,27 +365,43 @@ def bandages():
     ramp_paint(ic, top, tval, ramp)
     core = r <= 0.34
     ramp_paint(ic, core, np.where(dx < 0, 0.0, 0.10) + 0 * r, [rgb('2c2530'), rgb('6f6474')])
-    return ic.finish(shadow=(30, 49, 25, 3), outline=0.30)
+    return ic.finish(shadow=(29, 46, 25, 3), outline=0.30)
 
 
 def clothes():
+    """A checked shirt folded square on a pair of folded jeans, seen a little from above: the shirt's face with its collar and buttons, then the folded edges stacked under it."""
     ic = Icon()
-    # folded jeans under a folded shirt
-    ic.part(ic.rect((8, 33, 48, 46), r=2), rgb('3d5f8f'), 'v', strength=0.3)
-    ic.paint(ic.line([(9, 39), (47, 39)], 1), rgb('2e4a70'))
-    ic.paint(ic.line([(9, 43), (47, 43)], 1), rgb('e0a84b'))                              # stitching
-    ic.part(ic.rect((10, 14, 46, 35), r=2), rgb('c8453c'), 'v', strength=0.3)             # shirt
-    for x in range(13, 46, 5):
-        ic.paint(ic.line([(x, 15), (x, 34)], 1), rgb('a43530'))                           # plaid
-    for y in (19, 25, 31):
-        ic.paint(ic.line([(11, y), (45, y)], 1), rgb('a43530'))
-    ic.part(ic.poly([(21, 14), (28, 22), (35, 14)]), rgb('f0e7d6'), 'flat')               # collar
-    ic.part(ic.poly([(21, 14), (26, 21), (21, 21)]), rgb('d45248'), 'flat')
-    ic.part(ic.poly([(35, 14), (30, 21), (35, 21)]), rgb('d45248'), 'flat')
-    ic.paint(ic.line([(28, 22), (28, 34)], 1), rgb('8f2d28'))                             # placket
-    for y in (25, 30):
-        ic.paint(ic.rect((27, y, 29, y + 1)), rgb('f2eee4'))
-    return ic.finish(shadow=(28, 48, 22, 3))
+    X, Y = pix()
+    denim = [rgb('1f3352'), rgb('2f4c76'), rgb('436999'), rgb('5d87b8'), rgb('83a8d0')]
+    cloth = [rgb('5a1a1d'), rgb('86282a'), rgb('b03a36'), rgb('cd5145'), rgb('e2705c')]
+
+    def fold(x0, x1, y0, y1, ramp, k=0.0):
+        """One folded edge: a long soft roll, lit along its top, round at the ends."""
+        m = ic.rect((x0, y0, x1, y1), r=(y1 - y0) // 2)
+        t = (Y - y0) / (y1 - y0 + 1)
+        ramp_paint(ic, m, np.clip(0.95 - 0.85 * t + k - 0.12 * np.clip((X - 38) / 14, 0, 1), 0.02, 0.98), ramp)
+        return m
+
+    fold(5, 50, 42, 48, denim, -0.12)                                                     # the jeans, folded twice
+    fold(6, 51, 36, 42, denim)
+    for x in range(9, 49, 3):                                                             # their orange stitching
+        ic.px(x, 40, rgb('d99a45'))
+    fold(6, 49, 31, 36, cloth, -0.18)                                                     # the shirt's own folds
+    fold(7, 50, 26, 31, cloth, -0.02)
+    face = ic.poly([(10, 10), (46, 10), (49, 28), (7, 28)])
+    v = 0.74 - 0.012 * (Y - 10) - 0.010 * (X - 28)
+    u = (X - 28) / (18 + 3 * (Y - 10) / 18.0)                                             # the checks run away with the cloth
+    v = v - np.where(np.abs((u * 3.5) % 1.0 - 0.5) < 0.17, 0.20, 0.0) - np.where(((Y - 10) / 5.6) % 1.0 > 0.68, 0.20, 0.0)
+    ramp_paint(ic, face, v, cloth)
+    ic.paint(ic.line([(8, 27), (48, 27)], 1), rgb('e2705c'), a=0.6)                       # the near edge catches the light
+    ic.paint(ic.line([(28, 15), (28, 27)], 1), rgb('5a1a1d'))                             # the placket and its buttons
+    ic.paint(ic.line([(29, 15), (29, 27)], 1), rgb('e2705c'))
+    for y in (18, 23):
+        ic.paint(ic.rect((28, y, 29, y + 1)), rgb('f4ecdc'))
+    ic.paint(ic.poly([(23, 9), (33, 9), (28, 15)]), rgb('3c1115'))                        # inside the neck
+    ic.part(ic.poly([(21, 8), (24, 8), (28, 15), (24, 18), (18, 11)]), rgb('d85a4b'), 'flat')      # the collar's two points
+    ic.part(ic.poly([(35, 8), (32, 8), (28, 15), (32, 18), (38, 11)]), rgb('c44b40'), 'flat')
+    return ic.finish(shadow=(28, 50, 24, 2.5))
 
 
 def torn_clothes():
@@ -556,61 +571,77 @@ def alu_bat():
 
 
 def rope():
-    """A coil of rope: each loop is a real twisted tube (lit by its own surface normal, with slanted strands), stacked
-    in perspective, the free end lying out in front with a whipping."""
+    """A hank of rope: three loops lying together, bound at the top with a few turns, the cut end trailing. Every length is one round twisted tube, its strands slanting across it."""
     ic = Icon()
     X, Y = pix()
-    ramp = [rgb('4a331c'), rgb('76542c'), rgb('a97d43'), rgb('d1a45f'), rgb('f0d08f')]
-    loops = [(28, 40, 22.0, 10.5, 7.5, 4.6), (28, 33.5, 20.6, 9.8, 7.2, 4.4), (28, 27, 19.2, 9.2, 6.8, 4.2)]
-    L = np.array([-0.5, -0.62, 0.6], np.float32)
-    L = L / np.linalg.norm(L)
+    ramp = [rgb('3f2a16'), rgb('6d4a25'), rgb('9c7139'), rgb('c79a55'), rgb('e9c884')]
 
-    # the free end first (it lies in front, under the first loop's edge)
-    end = ic.line([(41, 46), (47, 49), (53, 48)], 5)
-    ic.part(end, rgb('b98c4c'), 'v', strength=0.4, light=1.3)
-    for x in (44, 46.5, 49):
-        ic.paint(ic.line([(x, 46), (x + 1, 50)], 1), rgb('76542c'))                        # its twist
-    ic.paint(ic.line([(50.5, 46), (51.5, 50.5)], 1), rgb('3b2a19'))                          # the whipping
-    for (x, y) in ((54, 47), (55, 49), (54, 50), (55, 46)):
-        ic.px(x, y, rgb('f0d08f'))                                                          # frayed strands
+    def tube(pts, w, k=0.0):
+        """`pts` = the rope's middle, close together; `w` = half its thickness."""
+        p = np.array(pts, np.float32)
+        step = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+        d = np.hypot(X[..., None] - p[:, 0], Y[..., None] - p[:, 1])
+        i = d.argmin(-1)
+        near = d.min(-1)
+        t = np.gradient(p, axis=0)
+        t = t / np.maximum(np.hypot(t[:, 0], t[:, 1]), 1e-3)[:, None]
+        off = ((X - p[i, 0]) * -t[i, 1] + (Y - p[i, 1]) * t[i, 0]) / w                      # -1..1 across it
+        m = near <= w
+        shade = np.roll(np.roll(m, 1, axis=0), 1, axis=1) & ~m & (ic.a > 0.5)
+        ic.darken(shade, 0.45)
+        away = ((X - p[i, 0]) * -0.5 + (Y - p[i, 1]) * -0.62) / w                           # toward the light, top left
+        strand = (step[i] / 5.0 + off * 0.42) % 1.0
+        v = 0.56 + 0.40 * away + k + np.where(strand < 0.24, -0.34, np.where(strand > 0.72, 0.10, 0.0))
+        ramp_paint(ic, m, np.clip(v, 0.02, 0.98), ramp)
 
-    for (cx, cy, rx, ry, tx, ty) in loops:
-        ux, uy = (X - cx), (Y - cy)
-        f_o = np.sqrt((ux / rx) ** 2 + (uy / ry) ** 2)
-        f_i = np.sqrt((ux / (rx - tx)) ** 2 + (uy / (ry - ty)) ** 2)
-        ring = (f_o <= 1.0) & (f_i >= 1.0)
-        # a soft shadow under the loop, onto whatever is below it
-        shadow = np.roll(ring, 2, axis=0) & ~ring & (ic.a > 0.5)
-        ic.darken(shadow, 0.55)
-        p = (f_i - 1.0) / np.maximum((f_i - 1.0) + (1.0 - f_o), 1e-3)          # 0 inner edge .. 1 outer edge
-        s_ = 2 * p - 1
-        ang = np.arctan2(uy / ry, ux / rx)
-        rad = np.stack([np.cos(ang), np.sin(ang)], -1)
-        nxy = rad * (s_[..., None] * 0.9)
-        nz = np.sqrt(np.clip(1 - (s_ * 0.9) ** 2, 0, 1))
-        lit = np.clip(nxy[..., 0] * L[0] + nxy[..., 1] * L[1] + nz * L[2], 0, 1)
-        twist = np.sin(ang * 15 + s_ * 2.6)
-        val = 0.12 + 0.68 * lit + np.where(twist > 0.2, 0.14, np.where(twist < -0.35, -0.12, 0.0))
-        ramp_paint(ic, ring, val, ramp)
-    return ic.finish(shadow=(28, 51, 22, 2.5), outline=0.30)
+    def loop(cx, cy, rx, ry):
+        a = np.linspace(-np.pi / 2, 1.5 * np.pi, 260)
+        return np.stack([cx + rx * np.cos(a), cy + ry * np.sin(a)], -1)
+
+    tube([(38 + 13.5 * q, 47 + 3.2 * np.sin(q * 3.0)) for q in np.linspace(0, 1, 40)], 2.6)       # the trailing end
+    ic.paint(ic.line([(49, 45), (50, 50)], 1), rgb('3f2a16'))                                     # ... whipped with twine
+    for (x, y) in ((53, 45), (55, 46), (54, 48), (55, 49)):
+        ic.px(x, y, rgb('e9c884'))
+    tube(loop(26.5, 30, 20.5, 16.5), 2.7, -0.10)                                                  # three loops, none quite on the last
+    tube(loop(30.5, 28.5, 20.5, 16), 2.7, -0.02)
+    tube(loop(28, 28, 16.5, 11.5), 2.7, 0.05)
+    for x in (24.5, 29.5):                                                                        # the two turns that bind it
+        tube([(x + 1.5 * q + 1.2 * np.sin(q * 3.1), 9.0 + 12.5 * q) for q in np.linspace(0, 1, 40)], 2.6, 0.10)
+    return ic.finish(shadow=(28, 50, 23, 2.5), outline=0.30)
 
 
 def toolbox():
+    """A dented red metal toolbox, a little from its right: the front, the end, a hipped lid with a carrying handle, two sprung catches, paint knocked off its edges."""
     ic = Icon()
-    ic.part(ic.rect((16, 8, 40, 13), r=2), rgb('3a3a40'), 'v')                            # handle
-    ic.cut(ic.rect((20, 10, 36, 14)))
-    ic.part(ic.rect((18, 11, 20, 18)), STEEL_DK, 'flat')
-    ic.part(ic.rect((36, 11, 38, 18)), STEEL_DK, 'flat')
-    ic.part(ic.poly([(8, 22), (12, 16), (44, 16), (48, 22)]), rgb('d0463a'), 'flat', light=1.15)  # lid
-    ic.part(ic.rect((6, 22, 50, 46), r=2), RED, 'v', strength=0.3)
-    ic.paint(ic.line([(7, 28), (49, 28)], 1), RED_DK)
-    for x in (13, 43):
-        ic.part(ic.rect((x - 2, 25, x + 2, 31)), STEEL, 'v')
-    # a spanner poking out of the lid
-    ic.part(ic.poly([(38, 17), (46, 5), (49, 7), (41, 19)]), STEEL, 'cyl', (1, -1.5), hl=0.3)
-    ic.part(ic.ellipse((44, 1, 52, 9)), STEEL, 'dome')
-    ic.cut(ic.poly([(47, 1), (51, 1), (49, 5)]))
-    return ic.finish(shadow=(28, 49, 23, 3))
+    X, Y = pix()
+    red = [rgb('5c1619'), rgb('8c2424'), rgb('b8342e'), rgb('d64a3c'), rgb('ee7a60')]
+    # the handle: two steel lugs and a black grip
+    for x in (15, 34):
+        ic.part(ic.poly([(x, 17), (x + 1, 9), (x + 4, 9), (x + 4, 17)]), STEEL, 'h', strength=0.4)
+    ic.part(ic.rect((14, 6, 39, 11), r=2), rgb('37373f'), 'v', strength=0.5, light=1.5)
+    for x in range(19, 36, 3):
+        ic.paint(ic.line([(x, 7), (x, 10)], 1), rgb('1d1d23'))
+    # the lid: its long slope, then the slope at the end
+    ramp_paint(ic, ic.poly([(4, 24), (10, 15), (40, 15), (43, 24)]), 0.95 - 0.045 * (Y - 14), red)
+    ramp_paint(ic, ic.poly([(43, 24), (40, 15), (46, 14), (52, 21)]), 0 * X + 0.45, red)
+    ic.paint(ic.line([(10, 15), (40, 15)], 1), rgb('f7a48a'))
+    # the box
+    ramp_paint(ic, ic.rect((4, 24, 43, 47)), 0.66 - 0.016 * (Y - 24) - 0.004 * X, red)
+    ramp_paint(ic, ic.poly([(43, 24), (52, 21), (52, 43), (43, 47)]), 0.30 - 0.008 * (Y - 24), red)
+    ic.paint(ic.line([(43, 25), (43, 47)], 1), rgb('ee7a60'))                             # the corner
+    ic.paint(ic.line([(4, 24), (43, 24), (52, 21)], 1), rgb('3d0f12'))                    # where the lid meets it
+    ic.paint(ic.line([(4, 25), (42, 25)], 1), rgb('ee7a60'))
+    ic.paint(ic.rect((8, 35, 39, 43)), rgb('8c2424'))                                     # a pressed panel: dark above, lit below
+    ic.paint(ic.rect((9, 36, 39, 43)), rgb('b8342e'))
+    ic.paint(ic.line([(9, 43), (39, 43)], 1), rgb('d64a3c'))
+    for x in (12, 32):                                                                    # the catches, across the join
+        ic.part(ic.rect((x, 21, x + 4, 31), r=1), STEEL, 'v', strength=0.5, light=1.35)
+        ic.paint(ic.line([(x + 1, 26), (x + 3, 26)], 1), rgb('4a525b'))
+        ic.px(x + 2, 29, rgb('4a525b'))
+    for (x, y) in ((5, 46), (6, 46), (5, 45), (41, 46), (42, 45), (20, 25), (21, 25), (51, 22), (27, 39), (28, 40), (29, 40)):
+        ic.px(x, y, rgb('a9adb3'))                                                         # bare metal where the paint has gone
+    ic.paint(ic.line([(15, 40), (18, 38)], 1), rgb('8c2424'))
+    return ic.finish(shadow=(29, 48, 26, 3))
 
 
 def fuse():
@@ -795,12 +826,11 @@ def old_shoes():
     td = inner_dist(toe, 5)
     ramp_paint(ic, toe, 0.25 + 0.75 * lit_from_height(np.sqrt(td / 5.0) * 0.9), white)
     ic.paint(ic.line([(44, 39), (54, 40)], 1), rgb('8d3c3e'), a=0.9)                        # the cap's stitch line
-    ic.paint(ic.line([(9, 41), (55, 41)], 1), rgb('bdb9bf'))                                # foxing stripe
-    sole = ic.poly([(6, 49), (5, 44), (55, 44), (57, 47), (55, 50), (8, 50)])
+    sole = ic.poly([(6, 47), (5, 44), (55, 44), (56, 46), (55, 47)])
     sd = inner_dist(sole, 3)
     ramp_paint(ic, sole, 0.35 + 0.6 * lit_from_height(np.sqrt(sd / 3.0) * 0.8), white)
-    ic.paint(ic.line([(7, 47), (54, 47)], 1), rgb('3b3940'))                                # the sole's dark stripe
-    ic.paint(ic.line([(8, 49), (54, 49)], 1), rgb('a9a5ae'))
+    ic.paint(ic.line([(6, 45), (54, 45)], 1), rgb('a8383c'))                                # the thin red line round the rubber
+    ic.paint(ic.line([(7, 47), (54, 47)], 1), rgb('8d8994'))
     # the ankle patch: a white disc with a dark star dot
     patch = ic.ellipse((8, 21, 17, 30))
     pv = 0.3 + 0.7 * lit_from_height(np.sqrt(inner_dist(patch, 5) / 5.0) * 0.8)
@@ -813,35 +843,42 @@ def old_shoes():
     ic.paint(ic.poly([(32, 30), (39, 33), (41, 38), (34, 37)]), rgb('3a1519'), a=0.3)
     ic.cut(ic.ellipse((35, 31, 37.4, 33.4)))
     ic.px(36, 32, rgb('2a1a1c'))
-    drag = ic.line([(33, 33), (34, 36), (33, 44), (37, 49), (42, 50)], 1)
+    drag = ic.line([(33, 33), (34, 36), (33, 44), (36, 47), (40, 47)], 1)
     ic.paint(drag & ~upper, rgb('efe6d6'))
-    return ic.finish(shadow=(31, 52, 25, 2), outline=0.28)
+    return ic.finish(shadow=(31, 49, 25, 2), outline=0.28)
 
 
 def empty_wallet():
-    """A worn leather billfold standing a little open: the taller back, the empty note slot gaping between the two, the front with its two bare card slots. Nothing in it."""
+    """A billfold lying open towards us (the owner picked this pose, 2026-12-31): three bare card slots on the left, the pocket on the right with only an old loyalty card and a receipt left in it."""
     ic = Icon()
-    ic.part(ic.poly([(6, 14), (8, 11), (48, 11), (50, 14), (50, 40), (6, 40)]), rgb('5f3822'), 'v', strength=0.25)      # the back
-    ic.paint(ic.line([(9, 13), (47, 13)], 1), rgb('a06a42'))                                 # its worn top edge
-    ic.paint(ic.poly([(8, 16), (48, 16), (48, 22), (28, 25), (8, 22)]), rgb('1c0f09'))       # the note slot, sagging open
-    ic.paint(ic.line([(10, 17), (46, 17)], 1), rgb('3a2216'))                                # its lining
-    front = ic.poly([(5, 21), (16, 23), (28, 25), (40, 23), (51, 21), (52, 42), (49, 46), (7, 46), (4, 42)])
-    ic.part(front, rgb('7f4e2f'), 'v', strength=0.35)
-    ic.paint(ic.line([(6, 22), (16, 24), (28, 26), (40, 24), (50, 22)], 1), rgb('c08a58'))   # the lip, rubbed pale
-    for y in (30, 35):                                                                       # two card slots with nothing in them
-        ic.paint(ic.line([(29, y), (46, y)], 1), rgb('3b2215'))
-        ic.paint(ic.line([(29, y + 1), (46, y + 1)], 1), rgb('a87247'))
-    ic.paint(ic.line([(25, 27), (25, 45)], 1), rgb('55321e'))                                # the crease it folds on
-    ic.paint(ic.line([(26, 27), (26, 45)], 1), rgb('99653e'))
-    for x in range(8, 49, 3):                                                                # stitching
-        ic.px(x, 43, rgb('c9a06e'))
-    for y in range(27, 42, 3):
-        ic.px(7, y, rgb('c9a06e'))
-        ic.px(49, y, rgb('c9a06e'))
-    ic.paint(ic.line([(11, 31), (17, 30)], 1), rgb('9a663f'))                                # scuffs
-    ic.paint(ic.line([(13, 37), (20, 38)], 1), rgb('66402a'))
-    ic.paint(ic.line([(12, 38), (15, 38)], 1), rgb('66402a'))
-    return ic.finish(shadow=(28, 48, 23, 2.5))
+    X, Y = pix()
+    hide = [rgb('2e170e'), rgb('4d2a19'), rgb('704026'), rgb('925a35'), rgb('b87c4c')]
+    bow = np.abs(X - 28) * 0.13                                                           # each half leans away from the fold
+    top, foot = 13 + bow, 41 + bow
+    skin = (X > 3) & (X < 53) & (Y > top) & (Y < foot)
+    skin &= ~((np.minimum(X - 3, 53 - X) + np.minimum(Y - top, foot - Y)) < 2.2)           # round corners
+    ramp_paint(ic, skin, 0.66 - 0.010 * (Y - 13) - np.clip(5 - np.abs(X - 28), 0, 5) * 0.05, hide)
+    ic.paint(skin & (Y < top + 1.0), rgb('b87c4c'))
+    ic.paint(skin & (np.abs(Y - top - 3.0) < 0.5), rgb('2e170e'))                          # the note slot along the back: nothing showing
+    ic.paint(skin & (X > 27) & (X < 29), rgb('2e170e'))                                    # the fold
+    ic.paint(skin & ((X > 26) & (X < 27) | (X > 29) & (X < 30)), rgb('925a35'))
+    left, right = (X > 7) & (X < 24), (X > 32) & (X < 49)
+    for y in (18, 23, 28):                                                                 # a slot: its dark mouth, the pale lip under it
+        ic.paint(skin & left & (np.abs(Y - bow - y) < 0.5), rgb('2e170e'))
+        ic.paint(skin & left & (np.abs(Y - bow - y - 1) < 0.5), rgb('b87c4c'))
+        ic.paint(skin & left & (np.abs(Y - bow - y - 2) < 0.5), rgb('925a35'))
+    # the pocket on the right, and what was not worth taking
+    ic.paint(skin & (X > 36) & (X < 47) & (Y - bow > 18) & (Y - bow < 24), rgb('e8dcc0'))
+    ic.paint(skin & (X > 38) & (X < 45) & (np.abs(Y - bow - 20.5) < 0.5), rgb('a99c84'))
+    ic.paint(skin & (X > 34) & (X < 41) & (Y - bow > 20) & (Y - bow < 24), rgb('8a6aa8'))
+    ic.paint(skin & (X > 34) & (X < 41) & (np.abs(Y - bow - 20.5) < 0.5), rgb('b394cc'))
+    ic.paint(skin & right & (np.abs(Y - bow - 24.5) < 0.6), rgb('b87c4c'))
+    ic.paint(skin & right & (np.abs(Y - bow - 23.5) < 0.5) & ((X < 34) | (X > 47)), rgb('2e170e'))
+    edge = skin & ((np.abs(Y - foot + 2.5) < 0.5) & (np.abs(X - 28) > 4) | ((np.abs(X - 5.5) < 0.6) | (np.abs(X - 50.5) < 0.6)) & (Y > top + 5) & (Y < foot - 2))
+    ic.paint(edge & ((X + Y).astype(int) % 3 == 0), rgb('d9b07a'))                         # the stitching
+    for (x, y) in ((11, 36), (12, 36), (13, 37), (38, 33), (39, 34), (40, 34), (45, 37)):
+        ic.px(x, y, rgb('b87c4c'))                                                         # rubbed places
+    return ic.finish(shadow=(28, 46, 23, 2.5))
 
 
 def broken_umbrella():
