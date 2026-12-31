@@ -47,6 +47,8 @@ const MODE_PILL_HALF_W := 76.0
 ## Where the context buttons sit as they appear, nearest the thumb first (the first visible one takes slot 0, and so on).
 const PROMPT_SLOTS := [Vector2(914, 440), Vector2(1052, 304), Vector2(928, 330), Vector2(800, 500)]
 const PROMPT_ORDER := ["stairs", "interact", "item_context", "listen", "rest"]
+const STAIRS_NEAR := 120.0              # STAIRS is up in front of the stairs only (owner 2026-12-31: "stairs appear when in front of the stairs"), and while it is walking you to them
+const FADE := 7.0                       # a button comes and goes over about a seventh of a second
 const REST_BELOW := 0.5                 # REST is offered when the breath left is under this share of the bar
 const COL_SCAV := Words.SCAVENGE
 const COL_COMBAT := Words.COMBAT
@@ -138,10 +140,13 @@ func refresh() -> void:
 		var show: bool = _widget_wanted(w, beat, ctx, stair)
 		if w.visible and not show and _touch_widget.values().has(w):
 			_release_widget(w)
+		if show and not w.visible:
+			w.shown = 0.0
 		w.visible = show
 		if w.context == "primary":
 			w.label = String(ctx["label"])        # the big button names what it will do right now
 			w.tint = stance
+			w.quiet = scav and beat == "" and not w.pressed_now and not _anything_to_use()
 			w.sign_name = {"USE": "use", "HIT": "hit", "DRAW": "blade"}.get(w.label, "use")
 			w.item = HUD.equip_box.icon if not scav and HUD.equip_box != null and HUD.equip_box.has_item else null
 		elif w.action == "push":
@@ -188,7 +193,7 @@ func _widget_wanted(w: Control, beat: String, ctx: Dictionary, stair: Node = nul
 		"primary":
 			return true
 		"stairs":
-			return stair != null
+			return stair != null and (stair.get("player_nearby") == true or stair.get("touch_auto") == true or _near(stair, STAIRS_NEAR))
 		"rest":
 			return _can_rest()
 		"combat":
@@ -211,6 +216,21 @@ func _assign_prompt_slots() -> void:
 			if not w.centre.is_equal_approx(at):
 				w.set_centre(at)
 			slot += 1
+
+
+func _near(what: Node2D, reach: float) -> bool:
+	var pl = get_tree().get_first_node_in_group("player")
+	return pl != null and is_instance_valid(pl) and absf(pl.global_position.x - what.global_position.x) <= reach
+
+
+## Is there anything the USE button would answer to just now? While searching with nothing in reach the big button is only a faint ring (it still works: a thumb must not miss for want of it).
+func _anything_to_use() -> bool:
+	if HUD.world_prompt_mentions("[%s]" % SettingsManager.action_text("interact")):
+		return true
+	for n in get_tree().get_nodes_in_group(InteractArbiter.GROUP):
+		if InteractArbiter.answers(n):
+			return true
+	return false
 
 
 ## REST is offered on the glass when it would do some good: one is owed, the breath is low, and nothing is after the player.
@@ -275,6 +295,9 @@ func _process(delta: float) -> void:
 			_emit(String(a2), false, 0.0)
 	for w in widgets:
 		if w.visible:
+			w.shown = minf(w.shown + delta * FADE, 1.0)
+			w.loud = move_toward(w.loud, 0.0 if w.quiet else 1.0, delta * FADE)
+			w.modulate.a = w.shown
 			w.queue_redraw()
 
 

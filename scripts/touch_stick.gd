@@ -9,6 +9,9 @@ var action: String = ""
 var label: String = ""
 var sign_name: String = ""              # which of SIGNS it shows
 var item: Texture2D = null              # what is in hand, shown instead of the sign (the big button in combat)
+var shown: float = 1.0                  # 0..1 as it comes up
+var quiet: bool = false                 # nothing for it to do just now: a faint ring, no sign
+var loud: float = 1.0                   # ... eased
 var searching: bool = false             # the stance switch: which half is lit
 var centre: Vector2 = Vector2.ZERO
 var radius: float = 30.0
@@ -139,13 +142,15 @@ func _draw() -> void:
 			_disc(c, radius, Color(1.0, 0.8, 0.34, 0.35 + 0.65 * k), true, half_w)
 		return
 	var big: bool = context == "primary"
-	_disc(c, radius, Color(GLASS.lerp(tint, 0.45), 0.72) if down else Color(GLASS, 0.46))
-	var edge: Color = Color(tint, 0.95) if big else Color(CREAM, 0.9 if down else 0.42)
+	_disc(c, radius, Color(GLASS.lerp(tint, 0.45), 0.72) if down else Color(GLASS, lerpf(0.14, 0.46, loud)))
+	var edge: Color = Color(tint, lerpf(0.28, 0.95, loud)) if big else Color(CREAM, 0.9 if down else 0.42)
 	if pulse:
 		edge = Color(1.0, 0.8, 0.34, 0.35 + 0.65 * k)
 	_disc(c, radius, edge, true)
 	if big:
-		_disc(c, radius - P * 2.0, Color(tint, 0.30), true)
+		_disc(c, radius - P * 2.0, Color(tint, 0.30 * loud), true)
+	if loud <= 0.02:
+		return
 	var worded: bool = label != ""
 	var at: Vector2 = c + Vector2(0.0, (-8.0 if worded else 0.0) + (2.0 if down else 0.0))
 	if item != null:
@@ -155,10 +160,10 @@ func _draw() -> void:
 			draw_texture_rect(t, Rect2((at - s * 0.5).round() + e, s), false, Color(0, 0, 0, 0.85))
 		draw_texture_rect(t, Rect2((at - s * 0.5).round(), s), false)
 	else:
-		_sign(sign_name, at, 3.0 if big else 2.0)
+		_sign(sign_name, at, 3.0 if big else 2.0, Color(1, 1, 1, loud))
 	if worded:
 		var fs: int = 17 if big else 14
-		Words.write(self, Lamp.font("head"), Vector2(c.x - radius, c.y + radius * (0.70 if big else 0.72)), label, fs, CREAM, radius * 2.0, HORIZONTAL_ALIGNMENT_CENTER)
+		Words.write(self, Lamp.font("head"), Vector2(c.x - radius, c.y + radius * (0.70 if big else 0.72)), label, fs, Color(CREAM, loud), radius * 2.0, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_stick(down: bool) -> void:

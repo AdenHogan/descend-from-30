@@ -1277,11 +1277,16 @@ func _test_touch_round37(ov) -> void:
 	pc.queue_free()
 	# --- STAIRS: a button that walks to the down stairwell and takes it
 	var st = ov._live_down_stair()
-	check(st != null and stairs.visible and stairs.label == "STAIRS", "a corridor with a down stairwell shows the STAIRS button (%s)" % str(st))
+	check(st != null, "the corridor has a down stairwell")
 	if st == null:
 		return
-	check(stairs.centre.is_equal_approx(ov.PROMPT_SLOTS[0]), "…in the first slot beside the stance pill, in the thumb's arc (%s)" % str(stairs.centre))
 	p.global_position.x = 640.0
+	ov.refresh()
+	check(not stairs.visible, "in the middle of the corridor there is no STAIRS button")
+	p.global_position.x = st.global_position.x + signf(640.0 - st.global_position.x) * (ov.STAIRS_NEAR - 10.0)
+	ov.refresh()
+	check(stairs.visible and stairs.label == "STAIRS", "in front of the stairs there is")
+	check(stairs.centre.is_equal_approx(ov.PROMPT_SLOTS[0]), "…in the first slot beside the stance pill, in the thumb's arc (%s)" % str(stairs.centre))
 	_touch(23, stairs.centre, true)
 	await _flush()
 	_touch(23, stairs.centre, false)
@@ -1316,6 +1321,7 @@ func _test_touch_round37(ov) -> void:
 	ov.refresh()
 	check(not stairs.visible, "mid-cutscene there is no STAIRS button")
 	p.is_cutscene = false
+	p.global_position.x = st.global_position.x + signf(640.0 - st.global_position.x) * (ov.STAIRS_NEAR - 10.0)
 	# slots: STAIRS first, then the door verbs, nearest the thumb first and never on top of each other
 	HUD.show_world_prompt(self, "2805 - Locked  [%s] Force lock  [%s] Listen" % [SettingsManager.action_text("item_context"), SettingsManager.action_text("listen")], Vector2(600, 300))
 	ov.refresh()
@@ -1370,6 +1376,22 @@ func _test_like_war_of_mine() -> void:
 		check(not p.is_running and p.has_move_target, "…and short of breath it walks the rest, it never runs them into the ground (running %s, going %s, breath %.0f, x %.0f)" % [p.is_running, p.has_move_target, WorldState.stamina, p.global_position.x - was_x])
 		p._clear_move_target()
 		p.global_position.x = was_x
+	# REST and USE are only there when they have something to give
+	var ov = HUD.touch_overlay
+	SettingsManager.set_touch_mode("on")
+	WorldState.is_scavenge_mode = true
+	for st in [[true, 0.3, true], [false, 0.3, false], [true, 1.0, false]]:
+		WorldState.rest_available = st[0]
+		WorldState.stamina = WorldState.get_max_stamina() * float(st[1])
+		check(ov._can_rest() == (st[2] and Stealth.threats(p).is_empty()), "REST (owed %s, breath %.1f)" % [st[0], st[1]])
+	WorldState.rest_available = true
+	var big = ov.get_node("Btn_attack")
+	HUD.show_world_prompt(self, "[%s] Search" % SettingsManager.action_text("interact"), Vector2(600, 300))
+	ov.refresh()
+	check(big.visible and not big.quiet, "something to search: USE is lit")
+	HUD.hide_world_prompt(self)
+	ov.refresh()
+	check(big.quiet == not ov._anything_to_use(), "…and with nothing in reach it is only a faint ring")
 	WorldState.stamina = WorldState.get_max_stamina()
 	WorldState.is_scavenge_mode = true
 	var hp: int = WorldState.player_health

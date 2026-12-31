@@ -60,6 +60,7 @@ The owner: the touch buttons were "ugly and low quality"; make them "match the c
   thumb's corner and shows **the picture of what is in hand**; the rest stand round it in an arc. PAUSE is two bars, top right.
 - **The stance switch** is one switch with two halves, a hand and a blade; the lit half is the stance you are in.
 - **The stick comes to the thumb** (`stick_base`), within `STICK_SLOP` of its place, and goes home when let go.
+- **Buttons come when they are wanted and go again** (owner, the same day: "so that they don't overwhelm or dominate the screen"): STAIRS in front of the stairs only (`STAIRS_NEAR`), REST as below, USE lit only with something in reach (a faint ring otherwise, still pressable), LISTEN / FORCE with their prompt, PUSH in combat.
 - **REST** has a button at last: up when a rest is owed, the breath is under half and nothing is after the player.
 - **Double click / double tap on the floor runs there**; searching, a right click does too (`Player.run_to`). It stops running at `RUN_TO_KEEPS` of the breath, so a click never ends in a collapse.
 - **Running works in both stances** (it was combat only). The dive roll is still combat only.
