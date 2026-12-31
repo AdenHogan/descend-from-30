@@ -83,7 +83,7 @@ func _test_identity_and_stamina() -> void:
 		"no condition word, no FLOOR / 30 / time-of-day text, no run pips")
 	check(not HUD.floor_label.visible, "the floor numeral never shows")
 	var wi: Rect2 = Rect2(HUD.wallet_icon.global_position, HUD.wallet_icon.size)
-	check(wi.position.x > HUD.SCREEN_W * 0.8 and wi.position.y < 60.0, "the wallet + notes count sit top-right, where the floor text was (%s)" % str(wi))
+	check(wi.position.x < HUD.SCREEN_W * 0.2 and wi.position.y < 60.0, "the wallet + notes count sit top-LEFT, away from the far corner (owner 2026-12-31) (%s)" % str(wi))
 	# the stamina arc lies round the head, on the avatar's own grid; what is in hand is beside it
 	var sb: Rect2 = Rect2(HUD.stamina_bar.global_position, HUD.stamina_bar.size)
 	check(sb.is_equal_approx(pr.grow_side(SIDE_LEFT, 2.0 * HUD.AVATAR_PX)) and HUD.stamina_bar.get_index() > HUD.portrait.get_index(), "the stamina crescent shares the avatar's grid, two of its pixels out to the left, and lies IN FRONT of the shoulder (%s)" % str(sb))
@@ -94,8 +94,9 @@ func _test_identity_and_stamina() -> void:
 	check(not HUD.hotbar_visible and not HUD.hbox.visible and HUD.hotbar_rect().size == Vector2.ZERO,
 		"and so is the hotbar (redundant with the wheels) — hidden by default")
 	var pb: Rect2 = HUD.pack_button.get_global_rect()
-	check(pb.position.x > HUD.SCREEN_W * 0.85 and pb.end.y <= HUD.SCREEN_H and pb.position.y > HUD.SCREEN_H * 0.7,
-		"the backpack button is the bottom-right corner (%s)" % str(pb))
+	var pr_end: float = HUD.portrait.position.x + HUD.portrait.size.x
+	check(pb.position.x >= pr_end and pb.position.x < pr_end + 200.0 and pb.end.y <= HUD.SCREEN_H and pb.position.y > HUD.SCREEN_H * 0.7,
+		"the backpack button stands beside the avatar, not in the far corner (owner 2026-12-31) (%s)" % str(pb))
 	check(HUD.inventory_drop_rect().has_point(pb.get_center()), "…and dropping a loot item on it takes it into the pack")
 	# with no bar there is no "HUD band": only real widgets are HUD, the rest of the screen is the world
 	check(not HUD.pointer_over_widget(Vector2(576, 620)) and not HUD.pointer_over_widget(Vector2(576, 330)) and not HUD.pointer_over_widget(Vector2(576, 40)),
