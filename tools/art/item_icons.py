@@ -936,30 +936,66 @@ def crowbar():
 
 
 def scrap_bag():
-    """Drawn by Pixel Lab (owner 2026-12-31: the hand-drawn sack "looks like a coconut cocktail"): tools/pixellab/scrap_bag.py, seed 2.
-    The source PNG is kept, so regenerating the icons gives the same bag. The old hand-drawn version is `scrap_bag_handdrawn`."""
-    return Image.open(os.path.join(ROOT, 'tools', 'art', 'item_src', 'scrap_bag_pixellab.png')).convert('RGBA')
-
-
-def scrap_bag_handdrawn():
+    """A canvas sack standing open, its rim rolled down, heaped with metal: a toothed gear, a bent length of pipe with its collar, a coil spring, a big nut. Drawn by hand to match the set (owner
+    2026-12-31). Wide, slumped and olive: a round brown sack with a thin pipe in it once read as a coconut cocktail."""
     ic = Icon()
-    ic.part(ic.line([(34, 16), (42, 5)], 3), STEEL, 'cyl', (8, -11), hl=0.3)              # a pipe
-    ic.part(ic.ellipse((12, 6, 24, 18)), STEEL_DK, 'flat')                                # a cog
-    ic.cut(ic.ellipse((16, 10, 20, 14)))
-    for a in range(0, 360, 45):
-        x, y = 18 + 7 * math.cos(math.radians(a)), 12 + 7 * math.sin(math.radians(a))
-        ic.part(ic.rect((x - 1.5, y - 1.5, x + 1.5, y + 1.5)), STEEL_DK, 'flat', contact=False)
-    for k in range(4):                                                                   # a spring
-        ic.part(ic.arc((26, 8 + k * 2, 32, 12 + k * 2), 180, 360, w=1), STEEL_LT, 'flat', rim=False)
-    sack = [(12, 22), (20, 18), (36, 18), (44, 22), (49, 34), (46, 46), (34, 50), (20, 50), (9, 45), (7, 34)]
-    ic.part(ic.poly(sack), rgb('b89565'), 'dome', hl=0.1)
-    ys, xs = ic.poly(sack).nonzero()
-    for y, x in zip(ys, xs):
-        if (x * 3 + y * 5) % 7 == 0:
-            ic.px(x, y, rgb('9c7b4f'))                                                    # hessian weave
-    ic.part(ic.poly([(20, 18), (36, 18), (33, 23), (23, 23)]), rgb('8d6f45'), 'flat')     # gathered neck
-    ic.part(ic.rect((21, 20, 35, 22)), rgb('5d4a30'), 'flat', rim=False)                  # twine
-    return ic.finish(shadow=(28, 51, 21, 2.5))
+    X, Y = pix()
+    canvas = [rgb('2f2f22'), rgb('4b4a34'), rgb('6b6848'), rgb('8b875f'), rgb('aca67c')]
+    steel = [rgb('2b3038'), rgb('4c5560'), rgb('77828e'), rgb('a7b2bc'), rgb('dbe3e8')]
+    rust = [rgb('3d1c12'), rgb('6b3219'), rgb('994d25'), rgb('c2703a'), rgb('e09a5c')]
+    ic.paint(ic.ellipse((12, 17, 44, 29)), rgb('1c1b15'))                                 # the dark of the mouth
+
+    # the pipe: up out of the sack, round a bend, its open end towards us
+    iron = [rgb('20262c'), rgb('38434c'), rgb('566570'), rgb('7d8e99'), rgb('b3c1c9')]
+    ramp_paint(ic, ic.rect((35, 11, 40, 27)), 0.92 - 0.14 * (X - 35), iron)
+    bend = (np.hypot(X - 41, Y - 12) <= 6.6) & (X < 42) & (Y < 13)
+    ramp_paint(ic, bend, 0.98 - 0.12 * (6.6 - np.hypot(X - 41, Y - 12)) - 0.02 * (X - 34), iron)
+    ramp_paint(ic, ic.rect((41, 6, 45, 11)), 0.95 - 0.14 * (Y - 6), iron)
+    ramp_paint(ic, ic.rect((34, 16, 41, 19)), 0.98 - 0.12 * (X - 34), iron)                # the collar on its upright
+    ic.paint(ic.line([(34, 19), (41, 19)], 1), iron[0])
+    ramp_paint(ic, ic.ellipse((43, 3, 50, 14)), 0.98 - 0.075 * (Y - 3), iron)              # the flange, and the dark down its bore
+    ic.paint(ic.ellipse((45, 6, 49, 12)), rgb('0f1215'))
+    for (x, y) in ((36, 13), (37, 13), (37, 14), (39, 21), (38, 22), (39, 22), (42, 8), (43, 8), (44, 5), (37, 9)):
+        ic.px(x, y, rust[2])
+    # the spring, leaning between them
+    for k in range(6):
+        y = 10 + k * 2.6
+        ic.paint(ic.line([(27, y + 1.6), (32, y)], 1), steel[4] if k % 2 == 0 else steel[3])
+        ic.paint(ic.line([(27, y + 2.6), (32, y + 1)], 1), steel[1])
+    # the gear
+    gx, gy = 18.0, 15.5
+    d, ang = np.hypot(X - gx, Y - gy), np.arctan2(Y - gy, X - gx)
+    gear = ((d <= 7.6) | ((d <= 10.2) & (np.cos(ang * 8 + 0.4) > 0.05))) & (d >= 2.7)
+    ramp_paint(ic, gear, 0.62 - 0.035 * (X - gx) - 0.045 * (Y - gy), steel)
+    ic.paint(gear & (d > 4.4) & (d < 5.4), steel[1])
+    ic.paint(d < 2.7, rgb('16181c'))
+    for (x, y) in ((13, 18), (14, 19), (22, 10), (23, 11), (12, 14)):
+        ic.px(x, y, rust[2])
+    # a nut lying on top at the front
+    ramp_paint(ic, ic.poly([(23, 21), (26, 18), (31, 18), (33, 21), (31, 25), (25, 25)]), 0.95 - 0.09 * (Y - 18), [rgb('4a3212'), rgb('7a5620'), rgb('ac8034'), rgb('d3a94f'), rgb('f0d486')])
+    ic.paint(ic.ellipse((26, 20, 30, 23)), rgb('16181c'))
+
+    # the sack: slumped, wide at its foot, folds falling from the rim
+    body = ic.poly([(11, 25), (45, 25), (45, 30), (48, 36), (51, 42), (51, 47), (47, 50), (32, 50), (30, 49), (27, 50), (9, 50), (5, 48), (4, 43), (7, 36), (11, 30)])
+    u = (X - 28) / 23.0
+    v = 0.72 - 0.26 * u - 0.10 * u * u - 0.24 * np.clip((Y - 40) / 10, 0, 1)
+    for (x0, x1, y1, deep) in ((16, 11, 44, 0.30), (22, 22, 36, 0.24), (39, 45, 45, 0.30), (33, 34, 33, 0.24)):          # a crease: dark, with a lit ridge beside it
+        cx = x0 + (x1 - x0) * (Y - 27) / (y1 - 27)
+        on = (Y > 27) & (Y < y1)
+        v = v - np.where(on & (np.abs(X - cx) < 1.0), deep, 0) + np.where(on & (np.abs(X - cx + 2) < 1.0), 0.12, 0)
+    v = v - np.where((np.abs(Y - 45 - 2.2 * np.sin(X * 0.32)) < 0.7) & (np.abs(X - 28) < 19), 0.18, 0)          # it sags on its own weight
+    v = v - np.where((X.astype(int) * 3 + Y.astype(int) * 5) % 17 == 0, 0.10, 0)                          # the coarse weave
+    ramp_paint(ic, body, v, canvas)
+    patch = ic.poly([(27, 36), (37, 35), (38, 44), (28, 45)])                             # a darned patch
+    ramp_paint(ic, patch, 0.52 - 0.02 * (X - 28), [rgb('4a3524'), rgb('6e5136'), rgb('8f6d4a')])
+    for (x, y) in ((27, 38), (27, 41), (28, 44), (38, 37), (38, 40), (38, 43), (30, 35), (33, 35), (36, 34), (31, 46), (34, 45), (37, 45)):
+        ic.px(x, y, rgb('d8cfa8'))
+    # the rolled rim: its near side, over everything in the mouth
+    dip = 24.5 + 3.0 * np.sqrt(np.clip(1 - ((X - 28) / 20.0) ** 2, 0, 1))
+    rim = (X > 8) & (X < 48) & (np.abs(Y - dip) <= 2.6 - 1.2 * np.clip(np.abs(X - 28) - 17, 0, 3) / 3)
+    ic.darken(body & (Y > dip + 2.6) & (Y < dip + 4.2), 0.6)
+    ramp_paint(ic, rim, 0.72 - 0.17 * (Y - dip) - 0.008 * (X - 28) - np.where(np.isin(X.astype(int), (14, 23, 33, 42)), 0.16, 0), canvas)
+    return ic.finish(shadow=(28, 51, 25, 2.5))
 
 
 def cabinet_key():

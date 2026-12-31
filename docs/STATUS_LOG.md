@@ -3595,3 +3595,5 @@ Painkillers in bathrooms 3 -> 2, so bandages are "a bit more common than painkil
 - **Round 80c: touch buttons only when wanted** (owner): STAIRS in front of the stairs, USE a faint ring with nothing in reach. `docs/CONTROLS.md`.
 
 **80d (2026-12-31): six icons redrawn by hand** (`tools/art/item_icons.py`, owner's notes). Shoe: the rubber sole cut from about seven rows to four ("moon boots"). Wallet (031): an open billfold, the pose of the last of the wallets shown to the owner, drawn in our kit. Rope: three loops bound with two turns and a trailing end. Clothes: a checked shirt on folded jeans, folds showing. Toolbox: seen a little from its right, no spanner. Bandages: the loose end is a strip as tall as the roll, peeling off its side; the metal clip is gone. The other icons are unchanged.
+
+**80e (2026-12-31): the Scrap Bag (037) drawn by hand** (owner's yes): an open olive canvas sack with a rolled rim and a darned patch, holding a gear, a spring, a brass nut and a rusty pipe bend. No item icon comes from Pixel Lab any more (`tools/art/item_src/scrap_bag_pixellab.png` is kept but unused).
