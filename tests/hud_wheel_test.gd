@@ -26,6 +26,7 @@ func _ready() -> void:
 	_test_geometry()
 	await _test_cluster()
 	await _test_identity_and_stamina()
+	_test_item_size()
 	_test_no_quick_wheel()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
@@ -88,7 +89,7 @@ func _test_identity_and_stamina() -> void:
 	var sb: Rect2 = Rect2(HUD.stamina_bar.global_position, HUD.stamina_bar.size)
 	check(sb.is_equal_approx(pr.grow_side(SIDE_LEFT, 2.0 * HUD.AVATAR_PX)) and HUD.stamina_bar.get_index() > HUD.portrait.get_index(), "the stamina crescent shares the avatar's grid, two of its pixels out to the left, and lies IN FRONT of the shoulder (%s)" % str(sb))
 	var eb: Rect2 = Rect2(HUD.equip_box.global_position, HUD.equip_box.size)
-	check(eb.position.x >= pr.end.x and eb.position.x < pr.end.x + 20.0 and eb.end.y <= HUD.SCREEN_H and eb.size.x > 56.0,
+	check(eb.get_center().x - 35.0 >= pr.end.x - 6.0 and eb.position.x < pr.end.x + 20.0 and eb.end.y <= HUD.SCREEN_H and eb.size.x > 56.0,
 		"what is in hand is right beside them (%s)" % str(eb))
 	check(not HUD.color_rect.visible, "the opaque bottom bar is GONE")
 	check(not HUD.hotbar_visible and not HUD.hbox.visible and HUD.hotbar_rect().size == Vector2.ZERO,
@@ -119,7 +120,7 @@ func _test_identity_and_stamina() -> void:
 	WorldState.is_scavenge_mode = false
 	HUD.update_mode_indicator()
 	var wr: Rect2 = Rect2(HUD.stance_word.global_position, HUD.stance_word.size)
-	check(HUD.stance_word.visible and HUD.stance_word.text == "COMBAT" and wr.position.x >= pr.end.x and wr.end.y <= eb.position.y + 2.0, "a switch says the word once, over what is in hand (%s)" % str(wr))
+	check(HUD.stance_word.visible and HUD.stance_word.text == "COMBAT" and wr.position.x >= eb.position.x and wr.end.y <= eb.position.y + 2.0, "a switch says the word once, over what is in hand (%s)" % str(wr))
 	HUD.update_mode_indicator()
 	for i in range(20):
 		HUD._process(0.1)
@@ -260,27 +261,6 @@ func _test_cluster() -> void:
 		prev = c
 	check(worst_jump < 0.09, "the gradient is smooth (largest 1%% step %.3f)" % worst_jump)
 	check(eq.tint_for(-1.0) == eq.NEUTRAL and eq.tint_for(0.5, false, false) == eq.GLASS, "no-wear = slate, nothing = dark glass")
-	# every item icon is centred in the box by its VISIBLE bounds (a hammer's art sits low and left in its cell)
-	var off_centre: Array = []
-	for id in ItemData.items:
-		var itex: Texture2D = ItemData.get_texture(str(id))
-		if itex == null:
-			continue
-		var img: Image = itex.get_image()
-		var used := Rect2i()
-		var first := true
-		for y in range(img.get_height()):
-			for x in range(img.get_width()):
-				if img.get_pixel(x, y).a > 0.08:
-					used = Rect2i(x, y, 1, 1) if first else used.expand(Vector2i(x, y))
-					first = false
-		if first:
-			continue
-		var c: Vector2 = Vector2(used.position) + Vector2(used.size + Vector2i.ONE) * 0.5
-		var placed: Vector2 = c + eq.icon_offset(itex)
-		if placed.distance_to(Vector2(img.get_size()) * 0.5) > 0.75:
-			off_centre.append(str(id))
-	check(off_centre.is_empty(), "every icon's visible art is centred in the box %s" % str(off_centre))
 	HUD.equip_box.clear_item()
 	# a GUN carries its rounds — the only number the box ever shows
 	WorldState.inventory.clear()
@@ -309,3 +289,26 @@ func _test_no_quick_wheel() -> void:
 	check(not listed, "…not in Settings either")
 	check(not ("quick_wheel" in HUD) and not ("wheel_hint" in HUD), "no quick wheel and no 'Hold [Tab]' hint on the HUD")
 	check(not ResourceLoader.exists("res://scripts/quick_wheel.gd"), "the quick wheel script is gone")
+
+
+func _test_item_size() -> void:
+	print("[what is in hand is the backpack's size]")
+	HUD.apply_identity_layout()
+	var eb = HUD.equip_box
+	var bag: Rect2 = Rect2(HUD.pack_button.position + PackArt.texture().get_image().get_used_rect().position * 4.0, PackArt.texture().get_image().get_used_rect().size * 4.0)
+	var body := Rect2(bag.position.x, bag.end.y - 60.0, bag.size.x, 60.0)        # (the bag without its carrying loop)
+	var bad: Array = []
+	var seen := 0
+	for id in ItemData.items:
+		var tex = ItemData.get_texture(id)
+		if tex == null:
+			continue
+		seen += 1
+		eb.set_item(tex, 1.0, false, "")
+		var r: Rect2 = Rect2(eb.position + eb.item_rect().position, eb.item_rect().size)
+		if r.size.x > 70.0 or r.size.y > body.size.y or (r.size.x < 68.0 and r.size.y < body.size.y - 2.0) or absf(r.get_center().y - body.get_center().y) > 1.6 \
+				or absf(eb.item_rect().get_center().x - eb.size.x * 0.5) > 0.6 or r.end.x > bag.position.x - 12.0:
+			bad.append("%s %s" % [id, r])
+	eb.clear_item()
+	check(seen > 30 and bad.is_empty(), "every item (%d) is as big as the bag's body %s, level with it and clear of it: %s" % [seen, body, bad])
+	check(bag.size.y < HUD.portrait.size.y * 0.5 and bag.size.x < HUD.portrait.size.x * 0.5, "...and both are well under the avatar")

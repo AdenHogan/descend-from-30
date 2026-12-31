@@ -5,7 +5,7 @@
     python3 tools/art/avatars.py --check    the sheets on disk are what this draws, and every stage and every face can be told apart (in the gate)
     python3 tools/art/avatars.py --sheet F  a big contact sheet to look at
 
-A cell is CELL_W x CELL_H of the game's own big pixels; the middle of the head is always at (HEAD_X, HEAD_Y), so the stamina arc (scripts/hud_stamina.gd) never moves. Columns = FRAMES (what the
+A cell is CELL_W x CELL_H of the game's own big pixels; the middle of the head is always at HEAD_X and its top at TOP_Y, so the stamina arc (scripts/hud_stamina.gd) never moves. Columns = FRAMES (what the
 face is doing), rows = the health stages 0-4 and, last, the dead. scripts/hud_avatar.gd holds the same names in the same order (tests/avatar_test.gd compares them)."""
 import argparse, os, sys
 import numpy as np
@@ -15,7 +15,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUT = os.path.join(ROOT, 'assets', 'ui', 'avatar_%s.png')
 WHO = {'blond_man': 'joe', 'dark_woman': 'amina', 'bald_man': 'alex', 'blond_woman': 'vivianne'}
 SCALE = 1.75                                  # how far the in-game sheets are blown up from their true pixels
-CELL_W, CELL_H, HEAD_X, HEAD_Y = 28, 27, 14, 13
+CELL_W, CELL_H, HEAD_X, TOP_Y = 28, 27, 15, 2
+# The three short-haired ones are given a head as big as Vivianne's with all her hair, by doubling rows and columns of their own picture (owner, 2026-12-31: "give them a bit more presence. Especially for
+# Joe, look at him compared to viviannes avatar"): which rows, which columns, counted in the true-size frame. Everybody's eyes are three rows tall, as hers are.
+GROW = {'joe': ((1, 5, 9), (6, 14)), 'amina': ((1, 6, 8), (14,)), 'alex': ((1, 5, 8), (6, 15))}
 FRAMES = ['calm', 'calm_left', 'calm_right', 'blink', 'tired_in', 'tired_out', 'wince', 'scared', 'scream', 'grit', 'grit_left', 'grit_right', 'grit_blink', 'attack']
 STAGES = 6                                    # healthy, hurt, injured, wounded, severe (dying is this one, blinking red), dead
 PAD = 3
@@ -43,7 +46,10 @@ def native(name):
                 best = (e, m)
     m = best[1]
     ys, xs = np.nonzero(m[..., 3])
-    return m[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy()
+    m = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    rows, cols = GROW.get(name, ((), ()))
+    m = np.repeat(m, [2 if y in rows else 1 for y in range(m.shape[0])], 0)
+    return np.repeat(m, [2 if x in cols else 1 for x in range(m.shape[1])], 1).copy()
 
 
 class Face:
@@ -66,7 +72,6 @@ class Face:
         hd = self.m[:self.y1 + 3, :, 3] > 0
         xs = np.nonzero(hd.any(0))[0]
         self.cx = max((self.b + self.c) // 2 - 2, int(round((xs[0] + xs[-1] + 1) / 2)))
-        self.cy = (self.top + self.y1 + 6) // 2
         hair = self.m[self.top + 1, (self.b + self.c) // 2, :3].astype(float)
         self.brow = np.array((84, 50, 26.)) if hair.sum() > 260 else np.array((24, 16, 22.))
 
@@ -264,6 +269,7 @@ POSE = {'wince': (-1, 1, 0)}      # only a blow moves the head. Everything else 
 
 def cell(src, s, f):
     g = Face(src)
+    cx, top = g.cx, g.top
     g.wounds(s)
     g.express(f, s)
     dx, dy, heave = POSE.get(f, (0, 0, 0)) if s < 5 else (0, 3, 0)
@@ -273,7 +279,7 @@ def cell(src, s, f):
         g.drain()
     g.pose(dx, dy, tilt=s == 5, heave=heave)
     o = np.zeros((CELL_H, CELL_W, 4), 'uint8')
-    ox, oy = HEAD_X - g.cx, HEAD_Y - g.cy
+    ox, oy = HEAD_X - cx, TOP_Y - top
     for y in range(CELL_H):
         for x in range(CELL_W):
             if 0 <= y - oy < g.m.shape[0] and 0 <= x - ox < g.m.shape[1] and g.m[y - oy, x - ox, 3]:

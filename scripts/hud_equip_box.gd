@@ -5,8 +5,14 @@ extends Control
 # gun's rounds). An item that doesn't wear has no row; empty hands show nothing. A weapon that is PUT AWAY (the scavenge stance) is dim, one that is out is bright: that is the stance display.
 # The exact wear per item is written down in the journal's Codex tab (`item_codex.gd`). A pure VIEW: the HUD feeds it through `set_item`; the drawing is all in `_Overlay`.
 
-const SIZE := 76.0
-const ICON_PX := 56.0
+const SIZE := 80.0
+## The item is made the BACKPACK's size, whatever its icon's own (owner, 2026-12-31: "weapons/items in the UI match the size of the bag too. That way nothing feels or looks mismatched"):
+## its drawing is as tall as the bag's body (60), a wide one (a gun) a little wider than the bag so it weighs as much, centred on the bag's height (the body ends at FOOT, from this box's top),
+## in bigger pixels, nearer the bag's own.
+const FIT := Vector2(70.0, 60.0)
+const FOOT := 61.0
+const GRAIN := 2                              # one of the item's pixels on screen (the bag's are 4)
+const EDGE := 2.0                             # the dark line round it, inside FIT
 const INK := Color(0.93, 0.89, 0.82)
 
 ## Condition stops, worst → best (fraction left, colour). Muted on purpose: a colour to glance at, not a siren.
@@ -26,35 +32,68 @@ const PIPS := 5
 const PIP := 6.0                              # (the avatar's own big pixel)
 const LINE := Color(0.07, 0.055, 0.08)
 
-## Icon art isn't drawn centred in its 56x56 cell (a hammer sits low and left, a bat high): the box centres the
-## icon's VISIBLE bounds instead, by a per-texture offset measured once from its alpha.
-static var _icon_offsets: Dictionary = {}
+static var _fitted: Dictionary = {}            # icon path -> the item cut to its drawing and laid on the coarser grid
 
 
-static func icon_offset(tex: Texture2D) -> Vector2:
+## The icon's drawing alone, resampled so that at GRAIN screen px a pixel it fills FIT (less the line) one way and stays inside it the other. Made once an icon.
+static func fitted(tex: Texture2D) -> Texture2D:
 	if tex == null:
-		return Vector2.ZERO
-	var key: int = tex.get_rid().get_id()
-	if _icon_offsets.has(key):
-		return _icon_offsets[key]
-	var off := Vector2.ZERO
+		return null
+	var key = tex.resource_path if tex.resource_path != "" else tex.get_rid().get_id()
+	if _fitted.has(key):
+		return _fitted[key]
 	var img: Image = tex.get_image()
-	if img != null and not img.is_empty():
-		var used := Rect2i()
-		var first := true
-		for y in range(img.get_height()):
-			for x in range(img.get_width()):
-				if img.get_pixel(x, y).a > 0.08:
-					if first:
-						used = Rect2i(x, y, 1, 1)
-						first = false
-					else:
-						used = used.expand(Vector2i(x, y))
-		if not first:
-			var c := Vector2(used.position) + Vector2(used.size + Vector2i.ONE) * 0.5
-			off = (Vector2(img.get_size()) * 0.5 - c).round()      # whole pixels: the art stays crisp
-	_icon_offsets[key] = off
-	return off
+	if img == null or img.is_empty():
+		return tex
+	img = img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var lo := Vector2i(img.get_width(), img.get_height())
+	var hi := Vector2i.ZERO
+	for y in img.get_height():
+		for x in img.get_width():
+			if img.get_pixel(x, y).a > 0.6:             # (solid only: an icon's faint floor shadow is not the item)
+				lo = Vector2i(mini(lo.x, x), mini(lo.y, y))
+				hi = Vector2i(maxi(hi.x, x + 1), maxi(hi.y, y + 1))
+	if hi.x <= lo.x or hi.y <= lo.y:
+		return tex
+	var src := Vector2(hi - lo)
+	var room := (FIT - Vector2(EDGE, EDGE) * 2.0) / float(GRAIN)
+	var k: float = minf(room.x / src.x, room.y / src.y)
+	var n := Vector2i(maxi(1, roundi(src.x * k)), maxi(1, roundi(src.y * k)))
+	var out := Image.create(n.x, n.y, false, Image.FORMAT_RGBA8)
+	for y in n.y:
+		for x in n.x:
+			out.set_pixel(x, y, _mean(img, Vector2(lo) + Vector2(x, y) * src / Vector2(n), src / Vector2(n)))
+	_fitted[key] = ImageTexture.create_from_image(out)
+	return _fitted[key]
+
+
+## What a rectangle of the picture averages to: solid or nothing, so the edge stays a pixel edge.
+static func _mean(img: Image, at: Vector2, size_px: Vector2) -> Color:
+	var sum := Vector4.ZERO
+	var area := 0.0
+	for y in range(floori(at.y), mini(ceili(at.y + size_px.y - 0.001), img.get_height())):
+		var h: float = minf(y + 1.0, at.y + size_px.y) - maxf(y, at.y)
+		for x in range(floori(at.x), mini(ceili(at.x + size_px.x - 0.001), img.get_width())):
+			var w: float = h * (minf(x + 1.0, at.x + size_px.x) - maxf(x, at.x))
+			var c := img.get_pixel(x, y)
+			if c.a < 0.6:
+				c.a = 0.0
+			sum += Vector4(c.r * c.a, c.g * c.a, c.b * c.a, c.a) * w
+			area += w
+	if area <= 0.0 or sum.w / area < 0.43:
+		return Color(0, 0, 0, 0)
+	return Color(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w, 1.0)
+
+
+## Where the item is drawn in this box, its dark line included.
+func item_rect() -> Rect2:
+	if icon == null:
+		return Rect2()
+	var s: Vector2 = fitted(icon).get_size() * GRAIN + Vector2(EDGE, EDGE) * 2.0
+	return Rect2(Vector2(roundf((SIZE - s.x) * 0.5), FOOT - FIT.y + floorf((FIT.y - s.y) * 0.5)), s)
 
 
 var icon: Texture2D = null
@@ -174,11 +213,11 @@ class _Overlay extends Control:
 		var sz: float = box.SIZE
 		if box.icon != null:
 			var tint: Color = Color(0.62, 0.50, 0.50, 0.85) if box.broken else (box.AWAY if box.put_away else Color(1, 1, 1))
-			var o: Vector2 = Vector2((sz - box.ICON_PX) * 0.5, 2.0) + box.icon_offset(box.icon)
-			var at := Rect2(o, Vector2(box.ICON_PX, box.ICON_PX))
+			var art: Texture2D = box.fitted(box.icon)
+			var at: Rect2 = box.item_rect().grow(-box.EDGE)
 			for d in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
-				draw_texture_rect(box.icon, Rect2(at.position + d, at.size), false, Color(0, 0, 0, 0.85))      # its own shape in black behind it: the dark line
-			draw_texture_rect(box.icon, at, false, tint)
+				draw_texture_rect(art, Rect2(at.position + d, at.size), false, Color(0, 0, 0, 0.85))      # its own shape in black behind it: the dark line
+			draw_texture_rect(art, at, false, tint)
 		if box.broken and box.has_item:
 			var c := Vector2(sz * 0.5, 30.0)
 			var crack := PackedVector2Array([c + Vector2(-4, -26), c + Vector2(2, -12), c + Vector2(-5, -2), c + Vector2(6, 10), c + Vector2(1, 26)])
@@ -197,8 +236,8 @@ class _Overlay extends Control:
 				draw_rect(pr, col if i < lit else Color(0.17, 0.15, 0.19))
 		if box.ammo_text != "":
 			var font: Font = get_theme_default_font()
-			var fs := 16
+			var fs := 14
 			var tw: float = font.get_string_size(box.ammo_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			var p := Vector2((sz - tw) * 0.5, sz - 4.0)
+			var p := Vector2((sz - tw) * 0.5, sz - 2.0)
 			draw_string_outline(font, p, box.ammo_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, 0.9))
 			draw_string(font, p, box.ammo_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, box.INK if not box.put_away else box.INK.darkened(0.35))

@@ -1224,12 +1224,14 @@ func apply_identity_layout() -> void:
 		if _portrait_outline_mat != null:             # nothing of the figure shows outside the crescent's own circle, below its middle
 			_portrait_outline_mat.set_shader_parameter("ring", Vector3((stamina_bar.CENTRE.x - stamina_bar.PAD.x) * big, stamina_bar.CENTRE.y * big, (stamina_bar.RADIUS - 0.5) * big))
 	if equip_box != null:
-		equip_box.position = Vector2(pr.end.x + 4.0, pr.end.y - equip_box.size.y - (0.0 if ident_top else 8.0))
+		equip_box.position = Vector2(pr.end.x + (4.0 if ident_top else -8.0), pr.end.y - equip_box.size.y - (0.0 if ident_top else 8.0))
 	if stance_word != null:
-		stance_word.position = Vector2(pr.end.x + 8.0, equip_box.position.y - 22.0)
+		stance_word.position = Vector2(equip_box.position.x + 4.0, equip_box.position.y - 22.0)
 	if pack_button != null and is_instance_valid(pack_button) and not ident_top:
 		# the backpack stands NEXT to the avatar (owner 2026-12-31: "so empty having it all the way to the right"): just right of the in-hand box
-		pack_button.position = Vector2(pr.end.x + 4.0 + (equip_box.size.x if equip_box != null else 64.0) + 12.0, SCREEN_H - PACK_BTN_H - 8.0)
+		pack_button.position = Vector2((equip_box.position.x + equip_box.size.x if equip_box != null else pr.end.x + 64.0) + 12.0, SCREEN_H - PACK_BTN_H - 8.0)
+	elif pack_button != null and is_instance_valid(pack_button):          # under a thumb: the bottom-right corner, clear of the stick
+		pack_button.position = Vector2(SCREEN_W - CLUSTER_MARGIN - PACK_BTN_W, SCREEN_H - PACK_BTN_H - 8.0) - pack_button.pad
 
 
 func _create_item_tip() -> void:
