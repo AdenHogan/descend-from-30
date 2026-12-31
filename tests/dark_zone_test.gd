@@ -338,6 +338,7 @@ func _test_shape() -> void:
 	dz.name = DarkZones.NODE_NAME
 	dz.zones = [{"c0": 400.0, "c1": 500.0}]
 	add_child(dz)
+	dz.set_process(false)      # (the shape alone: there is no floor here, so nothing is dark and the light would clear it)
 	await get_tree().process_frame
 	var c0 := 400.0
 	var c1 := 500.0
@@ -399,13 +400,13 @@ func _test_shape() -> void:
 		for i in range(0, pic.get_width(), 5):
 			var px: float = float(dz._tex_x[0]) + (float(i) + 0.5) * DarkZones.TEXEL
 			var py: float = dz.y_top + (float(j) + 0.5) * DarkZones.TEXEL
-			var d: float = absf(dz.picture_alpha(0, px, py) - DarkZones.CORE_ALPHA * dz.share_at(px, py))
+			var d: float = absf(dz.picture_alpha(0, px, py) - dz.shade_at(c0, c1, px, py))
 			worst_d = maxf(worst_d, d)
 			agree = agree and d <= 1.0 / 255.0 + 0.0001
 	check(agree, "the picture is drawn from the shape: every texel is within one level of it (worst %.4f)" % worst_d)
 	var mid_a: float = dz.picture_alpha(0, cx, lane)
 	check(mid_a >= DarkZones.CORE_ALPHA - 1.0 / 255.0 - 0.0001 and mid_a >= 0.8, "...full black where the player stands (%.3f)" % mid_a)
-	check(dz.picture_alpha(0, c0 - DarkZones.EDGE - 3.0, dz.y_bottom - 2.0) == 0.0 and dz.picture_alpha(0, cx, dz.y_top + 1.0) < 0.02, "...nothing past its reach, and next to nothing at the top")
+	check(dz.picture_alpha(0, c0 - DarkZones.GATHER - 3.0, dz.y_bottom - 2.0) == 0.0 and dz.picture_alpha(0, cx, dz.y_top + 1.0) < 0.02, "...nothing past its reach, and next to nothing at the top")
 	check(dz._img.size() == 1 and dz._tex.size() == 1 and dz._tex[0] is ImageTexture, "one picture to a zone, as a texture")
 	# set by hand again: the picture is built again
 	dz.set_zones([{"c0": 300.0, "c1": 340.0}, {"c0": 700.0, "c1": 780.0}])
@@ -688,55 +689,57 @@ func _test_gate() -> void:
 	check(aura != null and aura.enabled and aura.is_visible_in_tree() and not DarkZones.is_true_light(aura), "(setup) the player's own aura is on, and in view, all along - and is not a true light")
 	check(not dz.light_in_view() and dz.avail == 1.0 and DarkZones.zone_under(p) == 0 and ds.interact_ready(), "no true light in view: the zone is there and the cue is offered")
 
-	# a lit lamp comes into view: the zone fades away
+	# a lit lamp comes into view: the dark place stays exactly as dark (owner round 77: "I don't like how the darkness appears out of nowhere when you get close"), only the cue goes
 	var lamp := _lamp(bf, Vector2(view.x + 40.0, 298.0), 1.9)
-	lamp.texture_scale = 0.35                     # a pool 45 px across: it does not reach the zone, so it is only the SECOND rule that acts
+	lamp.texture_scale = 0.35                     # a pool 45 px across: it does not reach the zone
 	LightSense.forget(bf)
 	check(DarkZones.is_true_light(lamp) and LightSense.cookie_at(lamp, Vector2(cx, 386.0)) == 0.0 and LightSense.level_at(Vector2(cx, 386.0), bf, p) < 0.1, "(setup) a lit lamp 40 px inside the left edge of the screen, its pool nowhere near the zone")
-	var st := {"mids": 0, "rising": false, "prev": dz.avail}
-	await _watch(1.3, func():
-		var a: float = dz.avail
-		if a > 0.05 and a < 0.95:
-			st["mids"] = int(st["mids"]) + 1
-		if a > float(st["prev"]) + 0.0005:
-			st["rising"] = true
-		st["prev"] = a)
-	check(dz.light_in_view(), "the screen has a true light on it")
-	check(int(st["mids"]) >= 2 and not st["rising"], "...and the zone FADES away (%d frames at an in-between level), never back up" % int(st["mids"]))
-	check(dz.avail == 0.0 and dz._drawn_avail == 0.0 and dz.drawn_strength(0) == 0.0, "...to nothing: the picture is gone (avail %.2f, drawn %.2f, on screen %.2f)" % [dz.avail, dz._drawn_avail, dz.drawn_strength(0)])
+	var st := {"low": 1.0}
+	await _watch(1.3, func(): st["low"] = minf(float(st["low"]), dz.drawn_strength(0)))
+	check(dz.light_in_view() and float(st["low"]) == 1.0, "a true light on the screen and none of it on the zone: the black does not move (never under %.2f)" % float(st["low"]))
 	Stealth.forget_light(p)
-	check(DarkZones.zone_under(p) == -1 and DarkZones.darkening_at(bf, Vector2(cx, 386.0)) == 0.0, "...the dead's sight reads none of its darkness, and there is no zone to stand in")
-	check(not ds.interact_ready() and ds.prompt_text() == "", "...so the cue is not offered")
+	check(DarkZones.zone_under(p) == 0 and DarkZones.darkening_at(bf, Vector2(cx, 386.0)) > 0.0 and not ds.interact_ready() and ds.prompt_text() == "", "...the dead's sight still reads its darkness; the cue is not offered")
 	lamp.free()
 	LightSense.forget(bf)
-	await _seconds(1.3)
+	await _seconds(0.5)
 	Stealth.forget_light(p)
-	check(not dz.light_in_view() and dz.avail == 1.0 and DarkZones.zone_under(p) == 0 and ds.interact_ready() and dz.drawn_strength(0) == 1.0, "the lamp gone from view: the zone is back (on screen %.2f), and the cue" % dz.drawn_strength(0))
+	check(not dz.light_in_view() and ds.interact_ready() and dz.drawn_strength(0) == 1.0, "the lamp gone from view: the cue is back")
+	# walking the whole floor past it: wherever they stand, what is drawn is the same
+	var strengths := {}
+	for wx in [cx - 260.0, cx - 160.0, cx - 80.0, cx, cx + 80.0, cx + 160.0, cx + 260.0]:
+		p.global_position = Vector2(clampf(wx, 150.0, 1200.0), 386.0)
+		await _seconds(0.25)
+		strengths[snappedf(dz.drawn_strength(0), 0.01)] = true
+	check(strengths.keys() == [1.0], "walked up to from both sides it never fades in or out (%s)" % str(strengths.keys()))
+	check(dz.picture_alpha(0, float(dz.zones[0]["c0"]) - DarkZones.EDGE - 10.0, 400.0) > 0.03 and dz.shape_at(float(dz.zones[0]["c0"]), float(dz.zones[0]["c1"]), float(dz.zones[0]["c0"]) - DarkZones.EDGE - 10.0, 400.0) == 0.0, "...and the night thickens toward it before it begins")
+	p.global_position = Vector2(cx, 386.0)
+	await _seconds(0.6)
+	Stealth.forget_light(p)
 
 	# at the screen's edge: a fixture half on it is in view, one well past it is not (in px, so the dial itself is held to a sensible value)
 	var edge := _lamp(bf, Vector2(view.y + 40.0, 298.0), 1.9)
 	edge.texture_scale = 0.35
 	LightSense.forget(bf)
 	await _seconds(1.0)
-	check(not dz.light_in_view() and dz.avail == 1.0, "a lamp 40 px past the right edge of the screen is not in view: the zone stays")
+	check(not dz.light_in_view() and ds.interact_ready(), "a lamp 40 px past the right edge of the screen is not in view: the cue stays")
 	edge.global_position = Vector2(view.y + 10.0, 298.0)
 	LightSense.forget(bf)
 	await _seconds(1.0)
-	check(dz.light_in_view() and dz.avail == 0.0, "...10 px past it, it is half on the screen: the zone goes")
+	check(dz.light_in_view() and not ds.interact_ready(), "...10 px past it, it is half on the screen: the cue goes")
 	edge.set_meta(DarkZones.WINDOW_META, true)
 	LightSense.forget(bf)
 	await _seconds(1.0)
-	check(not dz.light_in_view() and dz.avail == 1.0, "...the same light as a WINDOW's (moonlight) is not a true light: the zone is there")
+	check(not dz.light_in_view() and ds.interact_ready(), "...the same light as a WINDOW's (moonlight) is not a true light: the cue is there")
 	edge.remove_meta(DarkZones.WINDOW_META)
 	edge.energy = 0.05
 	edge.set_meta(DarkZones.DESIGN_META, 1.9)
 	LightSense.forget(bf)
 	await _seconds(1.0)
-	check(dz.light_in_view() and dz.avail == 0.0, "a lamp blinking off (0.05) but made at 1.9 is still a lamp: it keeps the zone away, so the zone does not flash in and out with the tube")
+	check(dz.light_in_view() and not ds.interact_ready(), "a lamp blinking off (0.05) but made at 1.9 is still a lamp: the cue is kept away, so it does not flash in and out with the tube")
 	edge.remove_meta(DarkZones.DESIGN_META)
 	LightSense.forget(bf)
 	await _seconds(1.0)
-	check(not dz.light_in_view() and dz.avail == 1.0, "...with no design energy, 0.05 is too weak to be one")
+	check(not dz.light_in_view() and ds.interact_ready(), "...with no design energy, 0.05 is too weak to be one")
 	edge.free()
 	LightSense.forget(bf)
 	# and the left edge likewise
@@ -744,11 +747,11 @@ func _test_gate() -> void:
 	west.texture_scale = 0.35
 	LightSense.forget(bf)
 	await _seconds(1.0)
-	check(not dz.light_in_view() and dz.avail == 1.0, "a lamp 40 px past the left edge of the screen is not in view: the zone stays")
+	check(not dz.light_in_view() and ds.interact_ready(), "a lamp 40 px past the left edge of the screen is not in view: the cue stays")
 	west.global_position = Vector2(view.x - 10.0, 298.0)
 	LightSense.forget(bf)
 	await _seconds(1.0)
-	check(dz.light_in_view() and dz.avail == 0.0, "...10 px past it, it is half on the screen: the zone goes")
+	check(dz.light_in_view() and not ds.interact_ready(), "...10 px past it, it is half on the screen: the cue goes")
 	west.free()
 	LightSense.forget(bf)
 	await _seconds(1.0)
@@ -761,12 +764,12 @@ func _test_gate() -> void:
 	HUD.selected_slot = 0
 	p.use_item(0)
 	await _seconds(1.3)
-	check(p.torch_lit() and dz.light_in_view() and dz.avail == 0.0, "the player's own torch is a true light in view: lit, it takes the zone away")
+	check(p.torch_lit() and dz.light_in_view() and not ds.interact_ready(), "the player's own torch is a true light in view: lit, it takes the cue away")
 	p.use_item(0)
 	await _seconds(1.3)
-	check(not p.torch_lit() and not dz.light_in_view() and dz.avail == 1.0, "...put out, the zone is back")
+	check(not p.torch_lit() and not dz.light_in_view() and ds.interact_ready(), "...put out, the cue is back")
 
-	# arriving where a light is in view: the zone is not there to begin with, and does not fade out - it was never shown
+	# arriving where a light is in view: the dark is as it stands from the first frame
 	var arrival := _lamp(bf, Vector2(view.x + 60.0, 298.0), 1.9)
 	arrival.texture_scale = 0.35
 	LightSense.forget(bf)
@@ -777,7 +780,7 @@ func _test_gate() -> void:
 	bf.add_child(fresh)
 	fresh.set_zones([{"c0": cx - 40.0, "c1": cx + 40.0}])
 	await _pframes(2)
-	check(fresh.avail == 0.0 and fresh._drawn_avail == 0.0, "a floor arrived on with a lamp in view starts with its zone gone (avail %.2f), not fading out" % fresh.avail)
+	check(fresh.drawn_strength(0) == 1.0, "a floor arrived on with a lamp in view shows its dark at once, whole (%.2f)" % fresh.drawn_strength(0))
 	arrival.free()
 	await _finish(bf)
 
@@ -1050,13 +1053,13 @@ func _test_cue() -> void:
 	await _frames(20)
 	# a light on the zone clears it, and the cue with it
 	var lamp := _lamp(bf, Vector2(cx, 330.0), 1.8)
-	await _seconds(0.7)
+	await _seconds(1.3)
 	check(dz.dispel[0] > 0.9 and dz.core_at(Vector2(cx, 386.0)) == -1, "a lamp on a zone clears it (dispel %.2f)" % float(dz.dispel[0]))
 	check(float(dz._drawn[0]) > 0.9 and dz.drawn_strength(0) < 0.1, "...and the picture lightens with it (drawn %.2f cleared, %.2f of it on screen): the rules and the picture say the same" % [float(dz._drawn[0]), dz.drawn_strength(0)])
 	check(not ds.interact_ready() and ds.prompt_text() == "", "…and there is nothing to hide in")
 	lamp.free()
 	LightSense.forget(bf)
-	await _seconds(0.7)
+	await _seconds(1.3)
 	Stealth.forget_light(p)
 	check(dz.dispel[0] < 0.1 and ds.interact_ready(), "the lamp gone, the black comes back (dispel %.2f) and so does the cue" % float(dz.dispel[0]))
 	check(float(dz._drawn[0]) < 0.1 and dz.drawn_strength(0) > 0.9, "...and the picture goes black again (drawn %.2f cleared, %.2f of it on screen)" % [float(dz._drawn[0]), dz.drawn_strength(0)])
@@ -1067,13 +1070,13 @@ func _test_cue() -> void:
 	var far_unit: float = LightSense.cookie_at(far_lamp, Vector2(cx, 386.0))
 	far_lamp.energy = 2.0 / maxf(far_unit, 0.0001)
 	LightSense.forget(bf)
-	await _seconds(0.7)
+	await _seconds(1.3)
 	check(DarkZones.is_true_light(far_lamp) and not dz.light_in_view() and dz.avail == 1.0, "(setup) a true light standing 60 px past the right edge of the screen (%.0f): not in view, so the screen rule leaves the zone alone (avail %.2f)" % [far_view.y, dz.avail])
 	check(far_unit > 0.0 and dz.dispel[0] > 0.9 and dz.core_at(Vector2(cx, 386.0)) == -1, "...but its pool reaches the zone and clears it (dispel %.2f, the lamp's own cookie %.2f there)" % [float(dz.dispel[0]), far_unit])
 	check(float(dz._drawn[0]) > 0.9 and dz.drawn_strength(0) < 0.1, "...and the picture lightens with it, with the screen rule never acting (drawn %.2f cleared, %.2f of it on screen)" % [float(dz._drawn[0]), dz.drawn_strength(0)])
 	far_lamp.free()
 	LightSense.forget(bf)
-	await _seconds(0.7)
+	await _seconds(1.3)
 	Stealth.forget_light(p)
 	check(dz.dispel[0] < 0.1 and dz.drawn_strength(0) > 0.9 and ds.interact_ready(), "...and with that lamp gone the black is back on the screen (dispel %.2f, %.2f of it on screen) and so is the cue" % [float(dz.dispel[0]), dz.drawn_strength(0)])
 	# a light that comes on while they hide puts them out of it

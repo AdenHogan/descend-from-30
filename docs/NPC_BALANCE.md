@@ -66,8 +66,8 @@ Before the fix: Johnny present in 89.8%, Ethel in 87.8% (the ±3-floor fire clea
 4. **A survivor's gunshot as a pull on the whole floor is thematically right but costs the survivor.** If Johnny stays a gun guy, give him the protection (done) *and* more rounds, or have him fire only at the nearest dead.
 5. **Stealth.** The dead now go to a noise's *source* and only chase what they see (100 px). Walking away from the source is much safer than before. Worth a playtest; if it feels too forgiving, give the *searching* state a wider sight (~160 px) rather than restoring the omniscient chase.
 6. **Quest buttons are mouse/touch only** (no gamepad/keyboard focus) and small on a phone: give them a 44 px minimum height and focus order.
-7. **Survivors don't feel fire or molotovs** (they aren't in the fire/blast groups) — safe for quests, odd for the fantasy.
-8. **An unarmed defender cornered swings for 0 damage** and makes noise (120 px) each time; it should cower instead.
+7. (**DONE, round 64**) **Survivors don't feel fire or molotovs** (they aren't in the fire/blast groups) — safe for quests, odd for the fantasy.
+8. (**DONE, round 64**) **An unarmed defender cornered swings for 0 damage** and makes noise (120 px) each time; it should cower instead.
 9. **Ethel is a run-1-only quest**: if she isn't met in run 1 the couple have turned by run 2. Fine as a design, but say so in the journal (a "she won't be here for long" line) so the player isn't surprised.
 10. **Idle dead outside a defender's 250 px leash are never engaged** (it only watches) — good, but it means a defender never clears a floor on its own, which supports the player-takes-initiative rule; keep.
 

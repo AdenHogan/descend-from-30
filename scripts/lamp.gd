@@ -1,46 +1,33 @@
 class_name Lamp
 extends RefCounted
 
-## THE LAMPLIGHT — the look the pack ring, the body ring and the found-item panel share (owner round 48j, after the taped-paper rings: "give me a version of the wheel that also looked
-## like that other mockup you made, the one that was dark and goldish in the corners. It looked pretty smart and clean… there's just way too much text going on… it needs to be clean
-## information a player can glance at and recognise. If we even need text, it needs to be one word (equip, drop, compare, etc)").
-##
-## The palette is the "Descent Menu Mockups" Lamplight board's, hex for hex: dark glass, a brass edge with brass corner brackets, warm text. The rules (a gate on any later UI in this look):
+## THE LAMPLIGHT — the look everything the player operates shares: the pack ring, the body ring, the found-item tag, the merchant, the workbench, the sprinkler map.
+## ROUND 76 took its frames away (the owner, of the game screen: "clean and clear without needing giant rectangular boxes to indicate what is what"): there is no panel, no edge, no bracket, no
+## plate anywhere in it now. The rules (a gate on any later UI in this look):
+##   * the THING itself and its WORDS lie straight on the picture, each with a dark line round it (scripts/words.gd); where many words lie over a room, the room behind goes dark, softly;
 ##   * information first — a word is ONE word (EQUIP, DROP, HELD, LOCKED); a number carries a coloured ▲ / ▼, never a sentence; no help strips;
-##   * brass is what is YOURS or chosen (the item in hand, the corner brackets, the thing you are about to do); green / red are better / worse, and only that; a cool steel blue marks a body's
-##     things, so two rings side by side are never mistaken;
-##   * the journal stays paper (scripts/ledger.gd — it is the character's own diary); EVERYTHING ELSE the player operates is this look, the merchant and the workbench included (owner round 48l:
-##     "there's a big UI disconnect. So many different font styles, colours, and types of text… didn't we change this back to the black and gold version?");
-##   * ONE type scale (the PX_* constants below): a screen's name, an item's name, a sentence, a letter-spaced label — four sizes, nothing under 16 px, two faces, no handwriting;
+##   * gold is what is YOURS, chosen, or can be pressed; green / red are better / worse, and only that; a cool steel blue marks a body's things, so two rings side by side are never mistaken;
+##   * a key to press is drawn as a key; the ONE action of a screen is drawn like a key too, in gold (LampButton.solid);
+##   * the journal stays paper (scripts/ledger.gd — it is the character's own diary); EVERYTHING ELSE the player operates is this look (owner round 48l: "there's a big UI disconnect");
+##   * ONE type scale (the PX_* constants below): four sizes, nothing under 16 px, two faces, no handwriting;
 ##   * words are short and say what to DO or what it MEANS: a cost is shown against what you have, a refusal says exactly what is missing;
 ##   * drawing only: every function paints on the CanvasItem it is handed and returns; nothing here owns state or decides anything the rings did before.
 ## The type is the logo's Barlow Condensed (heads and letter-spaced labels) over Barlow (plain), from scripts/ledger.gd — one set of faces for the whole game.
 
-const GLASS_TOP := Color(0.094, 0.071, 0.047, 0.97)       # rgba(24,18,12,.97)
-const GLASS_BOT := Color(0.047, 0.035, 0.024, 0.98)       # rgba(12,9,6,.98)
-const CARD := Color(0.106, 0.078, 0.051)                  # #1b140d
-const WELL := Color(0.071, 0.047, 0.027)                  # #120c07
-const EDGE := Color(0.290, 0.224, 0.125)                  # #4a3920
-const EDGE_DIM := Color(0.180, 0.137, 0.078)              # #2e2314
-const RIM := Color(0.165, 0.114, 0.055)                   # #2a1d0e
-const BRASS := Color(0.851, 0.643, 0.255)                 # #d9a441
-const BRASS_HI := Color(0.941, 0.725, 0.353)              # #f0b95a
+const WELL := Color(0.17, 0.15, 0.19)                    # an unlit big pixel, the empty part of a bar
+const EDGE := Color(0.46, 0.42, 0.44)                    # a thin drawn line (the sprinkler map's corridors)
+const BRASS := Color(0.98, 0.74, 0.27)
+const BRASS_HI := Color(1.0, 0.85, 0.45)
 const BRASS_DIM := Color(0.541, 0.416, 0.204)             # #8a6a34
-const LABEL := Color(0.710, 0.541, 0.271)                 # #b58a45
-const TEXT := Color(0.941, 0.886, 0.741)                  # #f0e2bd
-const BODY := Color(0.796, 0.749, 0.624)                  # #cbbf9f
-const SOFT := Color(0.663, 0.616, 0.510)                  # #a99d82
-const DIM := Color(0.561, 0.514, 0.408)                   # #8f8368
-const GREEN := Color(0.624, 0.820, 0.541)                 # #9fd18a
-const RED := Color(0.878, 0.478, 0.400)                   # #e07a66
-const STEEL := Color(0.435, 0.659, 0.839)                 # #6fa8d6 — the body's accent
+const LABEL := Color(0.86, 0.66, 0.36)
+const TEXT := Words.CREAM
+const BODY := Color(0.88, 0.85, 0.79)
+const SOFT := Color(0.76, 0.73, 0.69)
+const DIM := Color(0.58, 0.55, 0.54)
+const GREEN := Color(0.56, 0.90, 0.46)
+const RED := Color(1.0, 0.45, 0.38)
+const STEEL := Color(0.47, 0.74, 0.98)                 # a body's things
 const ON_BRASS := Color(0.102, 0.071, 0.031)              # #1a1208 — text on a brass fill
-
-const TL := 1
-const TR := 2
-const BL := 4
-const BR := 8
-const ALL := 15
 
 ## THE TYPE SCALE (px at the 1152 x 648 screen). Every Lamplight screen uses these four and nothing else — the owner's "too many font styles… small and tough to read".
 const PX_TITLE := 32        # a screen's name (WORKBENCH), a big number (scrap)
@@ -79,7 +66,7 @@ static func fit(f: Font, s: String, px: int, width: float) -> int:
 ## Text on a baseline, shrunk to fit `width`. `align` is a HORIZONTAL_ALIGNMENT_*; the string is placed in [baseline.x, baseline.x + width].
 static func text(ci: CanvasItem, kind: String, baseline: Vector2, s: String, px: int, col: Color, width: float, align: int = HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	var f: Font = font(kind)
-	ci.draw_string(f, baseline, s, align, width, fit(f, s, px, width), col)
+	Words.write(ci, f, baseline, s, fit(f, s, px, width), col, width, align)
 
 
 ## A Label in the kit's faces and colours (never a different font or size by accident). `kind`: "head" / "label" / "body".
@@ -89,6 +76,7 @@ static func label(text: String, kind: String, px: int, col: Color, wrap: bool = 
 	l.add_theme_font_override("font", font(kind))
 	l.add_theme_font_size_override("font_size", px)
 	l.add_theme_color_override("font_color", col)
+	Words.ink(l, px)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if wrap:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -108,6 +96,7 @@ static func rich(px: int = PX_BODY, col: Color = BODY) -> RichTextLabel:
 	r.add_theme_font_size_override("normal_font_size", px)
 	r.add_theme_font_size_override("bold_font_size", px + 2)
 	r.add_theme_color_override("default_color", col)
+	Words.ink(r, px)
 	return r
 
 
@@ -115,13 +104,13 @@ static func hex(c: Color) -> String:
 	return c.to_html(false)
 
 
-## The room dims round a screen: a vignette that keeps the middle of the view the world (and stops clicks, because the game is paused behind it).
+## The room goes dark behind a screen, darkest where the words are (round 76: this IS the page - no panel lies on it), and it stops clicks, because the game is paused behind it.
 static func backdrop() -> TextureRect:
 	var t := TextureRect.new()
 	t.name = "Backdrop"
 	var grad := Gradient.new()
 	grad.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
-	grad.colors = PackedColorArray([Color(0, 0, 0, 0.30), Color(0, 0, 0, 0.52), Color(0.02, 0.012, 0.008, 0.82)])
+	grad.colors = PackedColorArray([Color(0.035, 0.025, 0.045, 0.94), Color(0.035, 0.025, 0.045, 0.92), Color(0.02, 0.012, 0.025, 0.84)])
 	var gt := GradientTexture2D.new()
 	gt.gradient = grad
 	gt.fill = GradientTexture2D.FILL_RADIAL
@@ -142,108 +131,92 @@ static func fade(c: Color, a: float) -> Color:
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------- frames
-## An L of `col` at each chosen corner of `rect`, hugging the outside edge (the board's brass ticks). `corners` is a mask of TL / TR / BL / BR.
-static func brackets(ci: CanvasItem, rect: Rect2, col: Color, arm: float = 14.0, thick: float = 3.0, corners: int = ALL, out: float = 1.0) -> void:
-	var r := rect.grow(out)
-	if corners & TL:
-		ci.draw_rect(Rect2(r.position, Vector2(arm, thick)), col)
-		ci.draw_rect(Rect2(r.position, Vector2(thick, arm)), col)
-	if corners & TR:
-		ci.draw_rect(Rect2(Vector2(r.end.x - arm, r.position.y), Vector2(arm, thick)), col)
-		ci.draw_rect(Rect2(Vector2(r.end.x - thick, r.position.y), Vector2(thick, arm)), col)
-	if corners & BL:
-		ci.draw_rect(Rect2(Vector2(r.position.x, r.end.y - thick), Vector2(arm, thick)), col)
-		ci.draw_rect(Rect2(Vector2(r.position.x, r.end.y - arm), Vector2(thick, arm)), col)
-	if corners & BR:
-		ci.draw_rect(Rect2(Vector2(r.end.x - arm, r.end.y - thick), Vector2(arm, thick)), col)
-		ci.draw_rect(Rect2(Vector2(r.end.x - thick, r.end.y - arm), Vector2(thick, arm)), col)
+## What a small readout lies on: a soft shade with no edge.
+static func panel(ci: CanvasItem, rect: Rect2, alpha: float = 1.0) -> void:
+	Words.shade(ci, rect.grow(6.0), 0.72 * alpha)
 
 
-## A 1-px outline drawn as four filled strips (a pixel-exact edge whatever the stretch).
-static func outline(ci: CanvasItem, rect: Rect2, col: Color, w: float = 1.0) -> void:
-	ci.draw_rect(Rect2(rect.position, Vector2(rect.size.x, w)), col)
-	ci.draw_rect(Rect2(Vector2(rect.position.x, rect.end.y - w), Vector2(rect.size.x, w)), col)
-	ci.draw_rect(Rect2(rect.position + Vector2(0, w), Vector2(w, rect.size.y - 2.0 * w)), col)
-	ci.draw_rect(Rect2(Vector2(rect.end.x - w, rect.position.y + w), Vector2(w, rect.size.y - 2.0 * w)), col)
+## The one under the pointer, or the chosen one: a faint warm light behind it, no edge.
+static func lit_row(ci: CanvasItem, rect: Rect2, k: float) -> void:
+	if k <= 0.0:
+		return
+	var a := Color(BRASS.r, BRASS.g, BRASS.b, 0.20 * k)
+	var b := Color(BRASS.r, BRASS.g, BRASS.b, 0.0)
+	ci.draw_polygon(PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]), PackedColorArray([a, b, b, a]))
 
 
-## A soft warm halo round a rect (a few widening rings of falling alpha) — what a lit edge throws on the dark.
-static func glow(ci: CanvasItem, rect: Rect2, col: Color, strength: float) -> void:
-	for i in range(4):
-		var g := float(i + 1) * 2.5
-		ci.draw_rect(rect.grow(g), Color(col.r, col.g, col.b, strength * (0.20 - 0.045 * float(i))))
+# ---------------------------------------------------------------------------------------------------------------------------------- a thing, with a line round it
+static var _shapes: Dictionary = {}
+
+## A picture's own shape in white, so a line of any colour can be drawn round it. Made once per picture.
+static func shape_of(tex: Texture2D) -> Texture2D:
+	if _shapes.has(tex):
+		return _shapes[tex]
+	var img: Image = tex.get_image()
+	if img == null or img.is_empty():
+		return tex
+	img = img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	for y in img.get_height():
+		for x in img.get_width():
+			img.set_pixel(x, y, Color(1, 1, 1, 1.0 if img.get_pixel(x, y).a > 0.3 else 0.0))
+	_shapes[tex] = ImageTexture.create_from_image(img)
+	return _shapes[tex]
 
 
-## The dark glass of the board: a drop shadow, the vertical gradient, a faint warm inner light, a 2-px brass edge with a thin darker rim outside it, and brass corner brackets.
-## `corners` chooses which brackets (the found-item panel uses TL + BR, like the board). `accent` is the bracket colour (steel for a body).
-static func panel(ci: CanvasItem, rect: Rect2, alpha: float = 1.0, corners: int = ALL, arm: float = 18.0, accent: Color = BRASS, edge: Color = BRASS_DIM) -> void:
-	for i in range(4):
-		var sh := rect.grow(float(i) * 3.0 + 1.0)
-		ci.draw_rect(Rect2(sh.position + Vector2(0, 7.0 + float(i) * 2.0), sh.size), Color(0, 0, 0, 0.13 * alpha))
-	var top := fade(GLASS_TOP, alpha)
-	var bot := fade(GLASS_BOT, alpha)
-	ci.draw_polygon(PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]), PackedColorArray([top, top, bot, bot]))
-	for i in range(3):                                                                                       # the lamp's light inside the glass
-		ci.draw_rect(rect.grow(-2.0 - float(i) * 5.0), Color(0.78, 0.55, 0.20, 0.022 * alpha), false, 5.0)
-	outline(ci, rect.grow(1.0), fade(RIM, alpha), 1.0)
-	outline(ci, rect, fade(edge, alpha), 2.0)
-	if corners != 0:
-		brackets(ci, rect, fade(accent, alpha), arm, 4.0, corners, 2.0)
+## An item's icon with a dark line round it, and outside that a second line in `ring` when it has one (in the hand, under the pointer, will craft).
+static func thing(ci: CanvasItem, tex: Texture2D, centre: Vector2, side: float, tint: Color, ring: Color = Color(0, 0, 0, 0)) -> void:
+	var at := Rect2((centre - Vector2(side, side) * 0.5).round(), Vector2(side, side))
+	var sh := shape_of(tex)
+	if ring.a > 0.0:
+		for d in [Vector2(-4, 0), Vector2(4, 0), Vector2(0, -4), Vector2(0, 4), Vector2(-3, -3), Vector2(3, -3), Vector2(-3, 3), Vector2(3, 3)]:
+			ci.draw_texture_rect(sh, Rect2(at.position + d, at.size), false, Color(ring.r, ring.g, ring.b, ring.a * tint.a))
+	for d in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
+		ci.draw_texture_rect(sh, Rect2(at.position + d, at.size), false, Color(Words.INK, tint.a))
+	ci.draw_texture_rect(tex, at, false, tint)
 
 
-## A CHIP: the small, soft plate for a glance (the found-item tag and the SEARCHING word beside a node; owner round 54b: "the boxes that appear are pretty ugly and clunky and rectangular, and large").
-## Fully rounded ends (the radius is capped at half the shorter side), dark glass a little see-through, a thin brass edge, a soft drop shadow, NO brackets - it reads as a label hung in the room,
-## not a window laid over it. Drawn with one shared StyleBoxFlat (anti-aliased by the engine), so the corners are smooth at any size.
-const CHIP_RADIUS := 15.0
-const CHIP_FILL := Color(0.060, 0.042, 0.026, 0.90)
-static var _chip_box: StyleBoxFlat = null
+const PIPS := 5
+const PIP := 5.0
+const EQUIP := preload("res://scripts/hud_equip_box.gd")
+
+## What is left of a thing, as the five big pixels the hand's own icon has under it (hud_equip_box.gd), centred on `at`.
+static func wear(ci: CanvasItem, at: Vector2, frac: float, a: float = 1.0) -> void:
+	var n: int = clampi(ceili(frac * PIPS - 0.001), 1, PIPS)
+	var col: Color = EQUIP.tint_for(frac).lightened(0.18)
+	var x := roundf(at.x - (PIPS * (PIP + 2.0) - 2.0) * 0.5)
+	for i in PIPS:
+		var r := Rect2(x + i * (PIP + 2.0), roundf(at.y), PIP, PIP)
+		ci.draw_rect(r.grow(2.0), Color(Words.INK, a))
+		ci.draw_rect(r, fade(col if i < n else Color(0.17, 0.15, 0.19), a))
 
 
-static func chip(ci: CanvasItem, rect: Rect2, alpha: float = 1.0, edge: Color = BRASS_DIM) -> void:
-	if _chip_box == null:
-		_chip_box = StyleBoxFlat.new()
-		_chip_box.set_border_width_all(2)
-		_chip_box.shadow_size = 6
-		_chip_box.shadow_offset = Vector2(0.0, 3.0)
-		_chip_box.anti_aliasing = true
-		_chip_box.anti_aliasing_size = 1.0
-	var r: int = int(minf(CHIP_RADIUS, minf(rect.size.x, rect.size.y) * 0.5))
-	_chip_box.set_corner_radius_all(r)
-	_chip_box.bg_color = fade(CHIP_FILL, alpha)
-	_chip_box.border_color = fade(edge, alpha * 0.9)
-	_chip_box.shadow_color = Color(0.0, 0.0, 0.0, 0.38 * alpha)
-	ci.draw_style_box(_chip_box, rect)
+## Where a lifted thing was: its own shape, dark.
+static func gap_left(ci: CanvasItem, inst, centre: Vector2, a: float) -> void:
+	var tex: Texture2D = ItemData.get_texture(inst.item_id) if inst != null else null
+	if tex != null:
+		ci.draw_texture_rect(shape_of(tex), Rect2((centre - Vector2(SLOT_ICON, SLOT_ICON) * 0.5).round(), Vector2(SLOT_ICON, SLOT_ICON)), false, Color(Words.INK, 0.55 * a))
 
 
-## A card: fill, 1-px edge. `lit` brightens the edge to brass (hover / chosen).
-static func card(ci: CanvasItem, rect: Rect2, fill: Color = CARD, edge: Color = EDGE, alpha: float = 1.0) -> void:
-	ci.draw_rect(rect, fade(fill, alpha))
-	outline(ci, rect, fade(edge, alpha), 1.0)
+static var _pool: GradientTexture2D = null
 
-
-## A dashed outline of where something was (a slot whose item is being dragged).
-static func dashed_rect(ci: CanvasItem, rect: Rect2, col: Color, dash: float = 5.0, gap: float = 4.0) -> void:
-	var x := rect.position.x
-	while x < rect.end.x:
-		var x2 := minf(x + dash, rect.end.x)
-		ci.draw_line(Vector2(x, rect.position.y + 0.5), Vector2(x2, rect.position.y + 0.5), col, 1.0)
-		ci.draw_line(Vector2(x, rect.end.y - 0.5), Vector2(x2, rect.end.y - 0.5), col, 1.0)
-		x += dash + gap
-	var y := rect.position.y
-	while y < rect.end.y:
-		var y2 := minf(y + dash, rect.end.y)
-		ci.draw_line(Vector2(rect.position.x + 0.5, y), Vector2(rect.position.x + 0.5, y2), col, 1.0)
-		ci.draw_line(Vector2(rect.end.x - 0.5, y), Vector2(rect.end.x - 0.5, y2), col, 1.0)
-		y += dash + gap
-
-
-## The dark the ring lies on, and the dashed track the slots sit on (the board's quiet dashed ring).
-static func ring_base(ci: CanvasItem, centre: Vector2, radius: float, track_r: float, t: float, accent: Color = BRASS_DIM) -> void:
-	ci.draw_circle(centre, radius, Color(0.03, 0.022, 0.014, 0.56 * t))
-	ci.draw_arc(centre, radius, 0.0, TAU, 96, Color(accent.r, accent.g, accent.b, 0.30 * t), 1.0, true)
-	for k in range(24):
-		var a0 := TAU * float(k) / 24.0
-		ci.draw_arc(centre, track_r, a0, a0 + TAU / 24.0 * 0.5, 4, Color(EDGE.r, EDGE.g, EDGE.b, 0.9 * t), 1.0, true)
+## The dark the ring lies in: a pool that fades out, with no rim and no track.
+static func ring_base(ci: CanvasItem, centre: Vector2, radius: float, t: float) -> void:
+	if _pool == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.80, 1.0])
+		g.colors = PackedColorArray([Color(0.03, 0.02, 0.035, 0.80), Color(0.03, 0.02, 0.035, 0.70), Color(0.03, 0.02, 0.035, 0.0)])
+		_pool = GradientTexture2D.new()
+		_pool.gradient = g
+		_pool.fill = GradientTexture2D.FILL_RADIAL
+		_pool.fill_from = Vector2(0.5, 0.5)
+		_pool.fill_to = Vector2(1.0, 0.5)
+		_pool.width = 256
+		_pool.height = 256
+	var r := radius * 1.06
+	ci.draw_texture_rect(_pool, Rect2(centre - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, t))
 
 
 ## A triangle that says higher / lower (▲ / ▼), drawn — not a font glyph — so it is the same on every machine.
@@ -255,76 +228,64 @@ static func arrow(ci: CanvasItem, centre: Vector2, up: bool, col: Color, size: f
 		ci.draw_colored_polygon(PackedVector2Array([centre + Vector2(0, s), centre + Vector2(s, -s * 0.8), centre + Vector2(-s, -s * 0.8)]), col)
 
 
-## A padlock in brass (the locked slot).
+## A padlock, in big pixels (the locked slot).
 static func padlock(ci: CanvasItem, pos: Vector2, col: Color) -> void:
-	ci.draw_arc(pos + Vector2(0, -3), 6.0, PI, TAU, 16, col, 2.5, true)
-	ci.draw_rect(Rect2(pos + Vector2(-8, -3), Vector2(16, 12)), col)
-	ci.draw_rect(Rect2(pos + Vector2(-1, 1), Vector2(2, 4)), Color(0.05, 0.035, 0.02, 0.9))
+	var p := 3.0
+	for grown in [2.0, 0.0]:
+		for b in [Rect2(-4, -1, 8, 6), Rect2(-3, -5, 6, 1), Rect2(-3, -4, 1, 3), Rect2(2, -4, 1, 3)]:
+			var r := Rect2(pos.round() + b.position * p, b.size * p)
+			ci.draw_rect(r.grow(grown), Color(Words.INK, col.a) if grown > 0.0 else col)
+	ci.draw_rect(Rect2(pos.round() + Vector2(-1, 1) * p, Vector2(2, 2) * p), Color(Words.INK, col.a))
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------- a slot
 const SLOT_ICON := 56.0
 
-## One slot of a ring: a dark card with the thing on it, its key number, a count, and a bar for what is left of it.
-## `o`: on (the pointer is on it), held (in hand), plan (-1 none / 0 will not work / 1 will — a craft being dragged over it), accent (bracket colour), lit (the hovered edge's colour),
+## One place in a ring: the thing itself with a dark line round it, its key number, a count, and what is left of it. An empty place is only its number.
+## `o`: on (the pointer is on it), held (in hand), plan (-1 none / 0 will not work / 1 will — a craft being dragged over it), accent (the line round what is in hand), lit (round what is pointed at),
 ## t (open 0..1), num (key number or 0), pulse (0..1).
 static func slot(ci: CanvasItem, rect: Rect2, inst, o: Dictionary) -> void:
 	var t: float = o.get("t", 1.0)
-	var accent: Color = o.get("accent", BRASS)
 	var on: bool = o.get("on", false)
 	var held: bool = o.get("held", false)
 	var plan: int = o.get("plan", -1)
-	var pulse: float = o.get("pulse", 0.0)
-	var edge: Color = EDGE if inst != null else EDGE_DIM
-	if on and inst != null:
-		edge = o.get("lit", BRASS_HI)
-	if held:
-		edge = accent
-	var mark := Color(0, 0, 0, 0)
-	if plan >= 0:
-		mark = GREEN if plan > 0 else RED
-		edge = mark
-	if inst != null and (on or held or plan >= 0):
-		glow(ci, rect, mark if plan >= 0 else edge, t * (0.7 + 0.3 * pulse))
-	card(ci, rect, CARD if inst != null else WELL, edge, t)
 	var num: int = o.get("num", 0)
+	var c := rect.get_center().round()
 	if inst == null:
 		if num > 0:
-			text(ci, "label", rect.position + Vector2(0, rect.size.y * 0.5 + 6.0), str(num), 18, fade(DIM, 0.5 * t), rect.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+			text(ci, "label", Vector2(rect.position.x, c.y + 7.0), str(num), 20, fade(TEXT if on else DIM, (1.0 if on else 0.75) * t), rect.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			ci.draw_rect(Rect2(c - Vector2(3, 3), Vector2(6, 6)), fade(DIM, 0.6 * t))
 		return
-	var c := (rect.position + rect.size * 0.5).round()
+	var ring := Color(0, 0, 0, 0)
+	if plan >= 0:
+		ring = GREEN if plan > 0 else RED
+		ring = ring.lerp(Color.WHITE, 0.25 * float(o.get("pulse", 0.0)))
+	elif held:
+		ring = o.get("accent", BRASS)
+	elif on:
+		ring = o.get("lit", TEXT)
 	var tex: Texture2D = ItemData.get_texture(inst.item_id)
+	var up := Vector2(0, -5) if on else Vector2.ZERO                       # lifted a little toward you
 	if tex != null:
 		var broken: bool = inst.is_depleted and inst.get_max_durability() > 0
-		ci.draw_texture_rect(tex, Rect2(c - Vector2(SLOT_ICON, SLOT_ICON) * 0.5, Vector2(SLOT_ICON, SLOT_ICON)), false, Color(0.55, 0.42, 0.42, t) if broken else Color(1, 1, 1, t))
+		thing(ci, tex, c + up, SLOT_ICON, Color(0.62, 0.45, 0.45, t) if broken else Color(1, 1, 1, t), ring)
 	if num > 0:
-		text(ci, "label", rect.position + Vector2(5.0, 15.0), str(num), 15, fade(DIM, t), 18.0)
+		text(ci, "label", Vector2(rect.position.x - 6.0, rect.position.y + 14.0), str(num), 18, fade(ring if held else TEXT, 0.9 * t), 24.0)
 	var max_d: int = inst.get_max_durability()
 	if max_d > 1 and not inst.is_depleted:
-		var ratio := clampf(float(inst.current_durability) / float(max_d), 0.0, 1.0)
-		var bar := Rect2(rect.position.x + 8.0, rect.end.y - 5.0, rect.size.x - 16.0, 3.0)
-		ci.draw_rect(bar, fade(EDGE_DIM, t))
-		ci.draw_rect(Rect2(bar.position, Vector2(maxf(bar.size.x * ratio, 2.0), bar.size.y)), fade(GREEN if ratio > 0.5 else (BRASS if ratio > 0.25 else RED), t))
+		wear(ci, Vector2(c.x, rect.end.y + 1.0), clampf(float(inst.current_durability) / float(max_d), 0.0, 1.0), t)
 	if inst.count > 1:
-		var s := "x%d" % inst.count
-		var w := font("head").get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 8.0
-		var pill := Rect2(rect.end.x - w - 3.0, rect.end.y - 25.0, w, 19.0)
-		ci.draw_rect(pill, Color(WELL.r, WELL.g, WELL.b, 0.86 * t))
-		text(ci, "head", Vector2(pill.position.x + 4.0, pill.end.y - 3.0), s, 18, fade(TEXT, t), w)
+		text(ci, "head", Vector2(rect.end.x - 40.0, rect.end.y), "x%d" % inst.count, 21, fade(TEXT, t), 44.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	if held:
-		brackets(ci, rect, fade(accent, t), 9.0, 3.0, ALL, 1.0)
-		tab(ci, Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y - 1.0), "HELD", accent, t)
-	elif plan >= 0:
-		brackets(ci, rect, fade(mark, t), 9.0, 3.0, ALL, 1.0)
+		tab(ci, Vector2(c.x, rect.position.y - 9.0), "HELD", ring, t)
 
 
-## A small solid tab with one word on it, centred on `at` (the in-hand mark on a slot; the board's IN HAND).
-static func tab(ci: CanvasItem, at: Vector2, word: String, fill: Color, t: float = 1.0) -> Rect2:
-	var f := font("label")
-	var w := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 14.0
+## One word standing over a thing (HELD; whose body this is), centred on `at`.
+static func tab(ci: CanvasItem, at: Vector2, word: String, col: Color, t: float = 1.0) -> Rect2:
+	var w := font("label").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0
 	var r := Rect2(at - Vector2(w * 0.5, 9.0), Vector2(w, 18.0))
-	ci.draw_rect(r, fade(fill, t))
-	text(ci, "label", Vector2(r.position.x + 1.0, r.end.y - 4.0), word, 14, fade(ON_BRASS, t), w, HORIZONTAL_ALIGNMENT_CENTER)
+	text(ci, "label", Vector2(r.position.x + 1.0, r.end.y - 3.0), word, 17, fade(col, t), w, HORIZONTAL_ALIGNMENT_CENTER)
 	return r
 
 
@@ -379,7 +340,7 @@ static func row(ci: CanvasItem, x: float, y: float, w: float, r: Dictionary, t: 
 	var f := font("head")
 	var num: String = d.substr(1).strip_edges()                    # "▲ +18" -> "+18"
 	var nw := f.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, big - 2).x
-	ci.draw_string(f, Vector2(x + w - nw, base), num, HORIZONTAL_ALIGNMENT_LEFT, nw + 2.0, big - 2, fade(col, t))
+	Words.write(ci, f, Vector2(x + w - nw, base), num, big - 2, fade(col, t))
 	arrow(ci, Vector2(x + w - nw - 3.0 - 3.5 * k, base - 4.0 * k - 1.0), d.begins_with("▲"), fade(col, t), 3.5 * k)
 
 
@@ -451,10 +412,9 @@ static func info_size(lines: Array) -> Vector2:
 	return Vector2(INFO_W_ROWS if inner > INFO_W - 2.0 * INFO_PAD else INFO_W, maxf(h, 44.0))
 
 
-static func info(ci: CanvasItem, centre: Vector2, lines: Array, t: float = 1.0, accent: Color = BRASS) -> Rect2:
+static func info(ci: CanvasItem, centre: Vector2, lines: Array, t: float = 1.0) -> Rect2:
 	var sz := info_size(lines)
 	var rect := Rect2((centre - sz * 0.5).round(), sz)
-	panel(ci, rect, t, TL | BR, 11.0, accent, EDGE)
 	var inner := sz.x - 2.0 * INFO_PAD
 	var x := rect.position.x + INFO_PAD
 	var y := rect.position.y + INFO_PAD - 1.0
@@ -478,18 +438,16 @@ static func info(ci: CanvasItem, centre: Vector2, lines: Array, t: float = 1.0, 
 	return rect
 
 
-## The right-click menu: a dark panel, one word a row, the row under the pointer lit in brass (a drop in red). `rows`: [[label, action]]. `hot` = the highlighted row or -1.
-static func menu(ci: CanvasItem, pos: Vector2, w: float, row_h: float, rows: Array, hot: int, accent: Color = BRASS) -> void:
-	var h := row_h * float(rows.size()) + 8.0
-	var rect := Rect2(pos, Vector2(w, h))
-	panel(ci, rect, 1.0, TL | BR, 8.0, accent, EDGE)
+## The right-click menu: one word a row on a soft shade, the one under the pointer bright with the small pointer beside it (a drop in red). `rows`: [[label, action]]. `hot` = that row or -1.
+static func menu(ci: CanvasItem, pos: Vector2, w: float, row_h: float, rows: Array, hot: int) -> void:
+	panel(ci, Rect2(pos, Vector2(w, row_h * float(rows.size()) + 8.0)), 1.25)
 	for i in range(rows.size()):
 		var y := pos.y + 4.0 + row_h * float(i)
-		var drop: bool = String(rows[i][1]) == "drop"
+		var col: Color = RED if String(rows[i][1]) == "drop" else BRASS_HI
 		if i == hot:
-			ci.draw_rect(Rect2(pos.x + 4.0, y, w - 8.0, row_h), RED if drop else BRASS)
-		var col: Color = (ON_BRASS if i == hot else (RED if drop else BODY))
-		text(ci, "label", Vector2(pos.x + 12.0, y + row_h - 6.0), String(rows[i][0]).to_upper(), 17, col, w - 24.0)
+			col = col.lerp(Color.WHITE, 0.6)
+			Words.pointer(ci, Vector2(pos.x + 15.0, y + row_h * 0.5), col, 2.0)
+		text(ci, "label", Vector2(pos.x + 22.0, y + row_h - 6.0), String(rows[i][0]).to_upper(), 18, col, w - 28.0)
 
 
 ## What the middle of a ring says about an item under the pointer: its name, then the few numbers that matter — a weapon's (set against the one in hand when it is another weapon:

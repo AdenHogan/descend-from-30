@@ -65,7 +65,7 @@ CLIPS = {
     # the body horizontal with the arms up, and carries it down behind the rail. 'raw' anchoring: the service's own placement under ONE offset (the body rises and tips inside its frames).
     'vault_up':     {'src': 'vault_up', 'frames': list(range(9)), 'loop': False, 'fps': 16.0, 'drive': 'scrub', 'pin': False, 'anchor': 'raw',
                      'what': 'the banister vault, part 1, back view: reach, spring, the body tipping over sideways to horizontal (legs to the right; flipped for the left stairwell)'},
-    'vault_over':   {'src': 'vault_over', 'frames': [4, 5, 6, 7, 8], 'loop': False, 'fps': 16.0, 'drive': 'scrub', 'pin': False, 'anchor': 'raw',
+    'vault_over':   {'src': 'vault_over', 'frames': [2, 4, 6, 7, 7], 'loop': False, 'fps': 16.0, 'drive': 'scrub', 'pin': False, 'anchor': 'raw',
                      'what': 'the banister vault, part 2, back three-quarter view: over the top, the body horizontal with the arms up, then dropping (flipped for the left stairwell)'},
     # round 53r (owner 2026-12-10: "Might as well try to tie up the stairs entirely while we're at it eh, and that's the leap"): the vault's LANDING, the one 53q left alone. The view the idle and the crouch
     # are drawn in (south-east): frame 0 standing, 1-2 the knees taking the impact, 2-5 a low squat with a hand touching down and the head up, 6-8 rising to standing. Scrubbed by the pan's touchdown
@@ -154,8 +154,12 @@ STRAY_ABOVE = 14
 GREY = (122, 122, 122, 255)
 
 
+# (round 70b, the owner of the stiff one: "needs to be a bit more organic": his drop over the rail is his take in the cast's own order)
+ELSEWHERE = {'vault_over': os.path.join(REPO, 'docs', 'art_reference', 'cast_pixellab', 'joe', 'vault_over_n')}
+
+
 def load_response(src):
-    path = os.path.join(SRC, src, 'response.json')
+    path = os.path.join(ELSEWHERE.get(src, os.path.join(SRC, src)), 'response.json')
     if not os.path.exists(path):
         return None
     return json.load(open(path, encoding='utf-8'))
@@ -253,6 +257,25 @@ def cells_raw(frames, ref, ground='clip'):
         assert before == after, 'frame %d: the figure is cut by the cell (%d of %d pixels kept)' % (i, after, before)
         out.append(cell)
     return out, ox, oy
+
+
+CARRIES_ON = {'vault_over': 'vault_up'}                                      # {a clip: the one it takes over from in mid-air}: two takes, each drawn at a height of its own
+
+
+def middle_row(cell):
+    box = cell.getchannel('A').point(lambda v: 255 if v >= 128 else 0)
+    rows = [sum(1 for v in box.crop((0, y, box.width, y + 1)).tobytes() if v) for y in range(box.height)]
+    return sum(y * n for y, n in enumerate(rows)) / float(max(1, sum(rows)))
+
+
+def carried_on(cells, last):
+    """The clip's first frame raised to where the last one of the clip before it left the body, the next two eased back to where they were drawn (the fall gathers from there): no drop between two takes."""
+    gap, out = middle_row(cells[0]) - middle_row(last), []
+    for i, c in enumerate(cells):
+        up = max(0, min(int(round(gap * (1.0 - i / 3.0))) if i < 3 else 0, c.getbbox()[1] - 1))
+        if i == len(cells) - 1: up = c.getbbox()[3] - c.height             # the last as low as its cell lets it be: wholly behind the rail before the strip ends (stair_transition_test)
+        moved = Image.new('RGBA', c.size, (0, 0, 0, 0)); moved.paste(c, (0, -up)); out.append(moved)
+    return out
 
 
 def step_pct(a, b):
@@ -398,6 +421,8 @@ def build():
             raise SystemExit('REFUSED (the on-model gate): ' + problem)
         cells, ox, oy, pinned, kept, frames = build_cells(spec, resp)
         cells = fix_strays(name, cells)
+        if name in CARRIES_ON:
+            cells = carried_on(cells, built[CARRIES_ON[name]][-1])
         built[name] = cells
         fname = 'clip_%s.png' % name
         files[fname] = WA.strip(cells)

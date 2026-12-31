@@ -54,13 +54,6 @@ func _set_progress(v: float) -> void:
 	queue_redraw()
 
 
-## Set it down already pressed (a slip that was taken earlier is shown stamped on re-entry).
-func set_down() -> void:
-	pressed = true
-	visible = true
-	_set_progress(1.0)
-
-
 func _draw() -> void:
 	var f := Ledger.font("head")
 	var sz := px

@@ -19,7 +19,7 @@
 > clear patterns and actions"* and *"our enemies will also need to start having better intelligence too."*
 >
 > Every line a survivor speaks (`data/survivor_dialogue.json`) is a PLACEHOLDER the owner rewrites. The mechanics are real;
-> the art is the homeless pack at 1.6× (placeholder); the LOOK of the tells and speech bubbles needs the owner's eye
+> the people are drawn in-house since round 60 (`docs/NEIGHBOURS.md`); the LOOK of the tells and speech bubbles needs the owner's eye
 > (checked headless only).
 
 ## The shape of it — perceive → decide → act, with a visible tell
@@ -118,13 +118,42 @@ Survivors fight for show, and the same goes for the dead's bites on them. ONE st
 - With the switch **off** everything below ("Half damage") is live again — real hits, real bites, finite rounds. Every pre-round-41
   test in `survivor_ai_test.gd` runs that way, which is what keeps the maths and the patterns honest.
 
+### …and a fight ENDS (owner round 58: "right now those survivor fights don't really serve a purpose… let's make them not forever")
+
+The theatre above is unchanged blow by blow, but it runs on a clock (`Survivor._tick_fight_clock`), the same idea as a rescue's:
+
+- One of the dead **ON** an ordinary survivor (within `SWARM_GAP` 64 px) counts down `FIGHT_HOLD`: a defender 40 s, a hider or a waiter 26 s. Only that time
+  counts, it is kept on the record (`peril`), so leaving the floor neither saves nor resets them. At half they call out (`failing`) every 7 s. At nothing they
+  are **overrun, for real** ("They didn't make it.").
+- **End it in time and they are SAVED** (`on_dead_down` → `_helped`): two of the dead put down near them, or the last one that had reached them. That is now true of
+  a hider and a waiter as well as a defender. Nothing hunts a saved survivor again (they leave `survivor_prey`), nor a haven's keeper.
+- Never on the clock: a quest's people, a rescue (it has its own), anyone already safe.
+
+### What saving them gets you (`scripts/survivor_word.gd`, saved as `WorldState.told`)
+
+Everyone saved (a rescue too, besides their gift) owes **one favour**; [Talk] opens it as answers under their line:
+
+| answer | what it does |
+|---|---|
+| **Where should I look?** | names a flat and GUARANTEES two different good pieces (first aid, fuse, crowbar, toolbox, bat, extinguisher, bullets…) and 25 scrap in it |
+| **Have you seen…** | a list of twelve things; the one picked is guaranteed in the flat they name ("Flat 1305, one floor down. I'm sure I saw a torch in there.") |
+| **What's below us?** | costs no favour, twice each (once from a waiter you only calmed): one TRUE thing about the five floors below that you have not seen: fire, blocked stairs, a Bulb, a boss, the workshop, the trader |
+
+- The flat: 1-5 floors below them (then their own floor, then up to three above), a door that opens or can be forced, nobody's home, no fire on that floor, never been in. None left = 40 scrap instead.
+- It is a **promise, not a seed**: a rest that re-deals the building, a searched or burnt-out flat, or the locks changing between runs cannot break it. It is found once.
+- It shows as a **star on the map** (seen floor or not) and in the journal ("What people told me"), struck through when found. Notes about floors drop off the map when no longer true.
+- A favour not asked for is still owed by the same person in the next run (a haven's keeper). No guns or blades on the list, on purpose.
+- Answers can be given without a mouse: the wheel / shoulder buttons step them and [interact] gives the lit one (quests' conversations as well: a controller could not answer those at all before).
+
+Every number is a first guess. Lines are placeholders in `data/survivor_dialogue.json` (`failing`, `word_*`, `tip_*`). `tests/survivor_word_test` (fight / saved / favour / lay / tips / keep).
+
 ### Half damage (`AllyCombat`, FRACTION 0.5) — the maths behind `performative = false`
 
 All numbers are **derived from the player's own tables**, read off `player.gd` (`WEAPON_DAMAGE/RANGES/COOLDOWN` — a retune of
 the player's hammer retunes every survivor's at half), never copied:
 
 - **Melee**: damage = ½ × the player's for that weapon type, at the player's reach and rhythm. The fraction is **carried**
-  between swings (`take_swing`): a knife lands 1 every other swing, a bat 1,2,1,2 … exactly half over time, no luck.
+  between swings (`take_swing`): a knife lands 1 a swing (every other swing before round 60), a sword or a bat 1,2,1,2 … exactly half over time, no luck.
 - **Gun**: a hit does ½ the player's body shot (2 → 1); **never headshots** (an instant kill would be MORE than the player's
   average); hit odds are the player's own body odds; rounds are finite (4–7).
 - **Fists**: the player can't hurt anything bare-handed, so neither can a survivor — an unarmed survivor hides.
@@ -253,7 +282,11 @@ and `quest_test` do); an old save has no key = off.
   behind a wall — used to leave a zombie pushing at the wall for ever.
 - **A quest giver cannot be killed before the first conversation** (`Quests.protects`, data opt-out `protected_until_met`): the dead can wound
   them, never finish them. Johnny was dead before he could be met on ~37% of real floors.
-- **Known, deliberate:** survivors are not in `resident_target` (the player's swing/shot/push can never hurt them) and are not in any fire/blast group.
+- **Known, deliberate:** survivors are not in `resident_target` (the player's swing/shot/push can never hurt them) and are not in any blast group.
+- **Fire (round 64, `scripts/fire_fear.gd`):** the living run from flames by the shortest way out, before anything else they were doing, and will not walk into them (the things' own distances, `fire_sense.gd`): a Molotov is a wall to them too. Caught in it, a survivor
+  flinches (nothing they meet but the clock kills them), a resident loses 1 a second and takes it as your doing. Ethel and her husband do not run.
+- **Bare hands and one of them on top (round 64):** a defender with nothing to fight with covers their head; it used to swing at the air.
+- **The answers in a bubble** are one thing for survivors and residents (`scripts/speech_answers.gd`): click, or wheel / shoulder buttons and [interact].
 
 ## Persistence and the pan
 
@@ -270,9 +303,9 @@ and `quest_test` do); an old save has no key = off.
 ## Not built / owner's call
 
 - A gamepad/keyboard way to pick a quest choice (buttons in the speech bubble are mouse/touch only).
-- Survivors following the player, trading, or fighting each other; survivor art (placeholder); survivor sounds beyond the screams/bangs/gunshots.
-- Elevator survivors (the waiter stands *beside* the lift; nobody rides it).
-- The dead's intelligence is v1: no group flanking, no door-opening, no fear of fire.
+- Survivors following the player, trading, or fighting each other; survivor sounds beyond the screams/bangs/gunshots.
+- Elevator survivors (the waiter stands in front of the lift, their back to us; nobody rides it).
+- The dead's intelligence is v1. Fear of fire (round 55a) and flanking (round 58) are built: `docs/ENEMY_AI_TABLE.md`. No door-opening, ever (the owner's rule).
 
 Locked by `tests/survivor_ai_test.gd` (every behaviour edge, half damage maths — switch off — and the theatre — switch on, placement
 census over 300 seeds × 3 runs, persistence, pan scenery, and the rescues: status by run, the overrun clock, saved + gift + next run, a flat's) and `tests/enemy_mind_test.gd` (investigate / search / give up / lose / spot / prey, the noise change, spitters). The older
@@ -293,7 +326,7 @@ A seamless stair pan hangs the floor being panned TO under the live one, its dea
 * **Where it applies:** the REAL New Game only (`WorldState.follow_rule`, set by `Game.new_game()`, saved; a save with no such key inherits `survivor_rule`, so the owner's existing games get it); not the tutorial run, not floor 30, not a breach flat (it has its own entrants), not a maintenance room, and not a flat that lays its own people instead of the ordinary dead (`flat_lays_ordinary_dead`: quest, resident, rescue, haven, burning / burnt).
 * **What happens:** capture is a pure read (a `flat_pending` list of plain data); the room that loads takes it. After the gap it had to close at its own pace (1.5-4.5 s, +0.9 s for the second) the follower walks in through the front door — the door's creak, a 0.45 s fade-in, passable until clear of the player (`make_way`), locked on for 12 s, as hurt as it was — and the HUD says "Something followed you in." Only THEN is its corridor slot marked `followed_away` and its corridor memory erased (never in two places). Leave before it arrives and it is still out in the corridor, nothing lost. Killed = stays dead (kill record under `<floor>:flat_in:<flat>:<origin>:<kind>`); left alive = standing inside on the next visit; nothing is planned again.
 * **The stealth tie:** the gate is "has it actually noticed you". When stealth gets its time mechanic (a chase that is lost with distance and time), it plugs in at `WorldState.capture_flat_followers` - lose them and nothing follows. Nothing of that mechanic is built.
-* **Not built / owner's call:** a follower does NOT chase you back OUT of the flat (the stair followers are the same node and do; the flat ones are fresh bodies); the 50 / 60 / 70 % and the 170 px are first guesses; no sound beyond the door's creak; the AI itself (perceive / decide / act, `EnemyMind`) is unchanged - "more threatening" here means reach, and a chase that does not end at a door. Flanking, cutting off the other stair, waiting outside a door are ideas, not done.
+* **Not built / owner's call:** a follower does NOT chase you back OUT of the flat (the stair followers are the same node and do; the flat ones are fresh bodies); the 50 / 60 / 70 % and the 170 px are first guesses; no sound beyond the door's creak; the AI itself (perceive / decide / act, `EnemyMind`) is unchanged - "more threatening" here means reach, and a chase that does not end at a door. Waiting outside a door is an idea, not done (flanking and coming round by the other stair: round 58).
 
 **The way out, and doors left ajar (round 53j - owner 2026-12-07, a playtest of the hiding places: *"The enemy does successfully pass the player who is hidden but as it is close to the door to the apartment, the enemy just stops after slightly clearing the sofa. In situations like these, really, the enemy should leave the apartment through the door and go out into the hallway. When the player leaves the apartment, the enemy will be near but not right outside, it's not fair otherwise. A little clearance is required."* And: *"we always see the door close. There should be random occasions where the player doesn't close the door. When that happens, there should be a chance for an enemy on that floor to be able to enter the apartment, similar with our breach rooms ... a door left open doesn't automatically mean an enemy will waltz in, but there should be a potential of it happening so when a door is ajar, the player should always wonder and worry if something will appear behind them."*; `scripts/follower_exit.gd`, `WorldState` "THE WAY OUT" / "DOORS LEFT AJAR", `door.gd`, `room.gd _ajar_tick / _door_latch_cue`, `tests/follower_exit_test.gd`, `tests/door_ajar_test.gd`):**
 * **The way out.** Something that CAME IN by the front door (a follower, a breach's entrant, a wanderer through an ajar door - `FollowerExit.came_in_by_the_door`; a flat's own residents never) and has nothing left to chase or look for (no `mind`, on no one; it is only asked on a frame the enemy is idle, so a player in its sight is chased and never left behind), within `NEAR` 260 px of the door, after standing `PAUSE` 1.6 s, turns for the door (mind `leave`, a new arm of `EnemyMind.idle_tick`), fades into the doorway over 0.5 s with the door's creak (`FADE_AT` 80 px from the door) and is gone from the flat. A noise or a sighting on the way turns it round: it stays, solid again. Only under `WorldState.follow_rule` (the real New Game), so every older suite's flats behave as before.

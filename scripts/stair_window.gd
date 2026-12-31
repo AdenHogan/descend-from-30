@@ -54,18 +54,35 @@ static func glass_rect_size(kind_: String) -> Vector2:
 
 
 ## Puts the run's city behind `sprite`'s glass. `kind` "up" / "down". Safe to call again (keeps an existing matching one).
-static func attach(sprite: Sprite2D, kind_: String, mirrored: bool, variant: int, live: bool = true) -> Node2D:
+static func attach(sprite: Sprite2D, kind_: String, mirrored: bool, variant: int, live: bool = true, floor_n: int = -1) -> Node2D:
 	if sprite == null or not is_instance_valid(sprite):
 		return null
-	var old = sprite.get_node_or_null("StairWindow")
-	if old != null:
-		if old.get("kind") == kind_:
-			return old
-		old.name = "StairWindowOld"
-		old.queue_free()
 	var at := glass_centre(kind_, mirrored)
 	if at == Vector2.INF:
 		return null                                   # no meta: the hole shows the dark recess behind — never a crash
+	return _hang(sprite, kind_, at, glass_rect_size(kind_), variant, live, floor_n)
+
+
+## The same view behind any other painted wall with a hole for its glass (the maintenance room): `glass` in the sprite's own px from its top left corner. No wider than
+## the rain sheet (72) and no taller than the view (78).
+static func attach_glass(sprite: Sprite2D, kind_: String, glass: Rect2, variant: int, live: bool = true, floor_n: int = -1) -> Node2D:
+	if sprite == null or not is_instance_valid(sprite) or sprite.texture == null:
+		return null
+	var at := glass.get_center()
+	if sprite.centered:
+		at -= sprite.texture.get_size() * 0.5
+	return _hang(sprite, kind_, at, glass.size, variant, live, floor_n)
+
+
+static func _hang(sprite: Sprite2D, kind_: String, at: Vector2, size: Vector2, variant: int, live: bool, floor_n: int) -> Node2D:
+	var old = sprite.get_node_or_null("StairWindow")
+	if old != null:
+		if old.get("kind") == kind_:
+			if floor_n >= 0:
+				old.set_floor(floor_n)
+			return old
+		old.name = "StairWindowOld"
+		old.queue_free()
 	var node = new()
 	node.name = "StairWindow"
 	node.kind = kind_
@@ -73,15 +90,15 @@ static func attach(sprite: Sprite2D, kind_: String, mirrored: bool, variant: int
 	node.position = at
 	# The city (72x78) is bigger than either hole and the sprite only masks what it covers — it poked out over the lintel and
 	# past the UP sprite's edge. So the node draws the glass rectangle as a MASK and clips its children to it.
-	node.glass_size = glass_rect_size(kind_)
+	node.glass_size = size
 	sprite.add_child(node)
 	node.setup_view(float(CITY_FX.meta().get("_sizes", {}).get("pan", 0)))
 	node.set_mask_rect(Rect2(-node.glass_size * 0.5, node.glass_size))
-	node._build(clampi(variant, 0, VARIANTS - 1), live)
+	node._build(clampi(variant, 0, VARIANTS - 1), live, floor_n if floor_n >= 0 else WorldState.current_floor)
 	return node
 
 
-func _build(variant: int, live: bool) -> void:
+func _build(variant: int, live: bool, floor_n: int) -> void:
 	var run: int = clampi(WorldState.current_run, 1, 3)
 	var key := "stair_view_%d_%d" % [run, variant]
 	var path := "res://assets/city/%s.png" % key
@@ -94,6 +111,12 @@ func _build(variant: int, live: bool) -> void:
 	view.material = CITY_FX.unshaded()
 	view.modulate = CITY_FX.exposure(1.0)
 	far.add_child(view)
+	# One picture serves both stairs, and either glass is shorter than it: it hangs so that its FOOT meets the foot of the glass (the town is down there) and
+	# the glass's top cuts the sky. Everything standing on the city rides FAR, so it comes along. (Never rounded: the glass is an odd number of rows high, so
+	# its centre lies on a half pixel, and foot to foot is what puts the picture on the art's own grid.)
+	var hung := (glass_size.y - view.texture.get_height()) * 0.5
+	far.position.y = hung
+	add_near("res://assets/city/stair_view_near_%d_%d.png" % [run, variant], -view.texture.get_size() * 0.5 + Vector2(0.0, hung), CITY_FX.meta().get("_sizes", {}), floor_n)
 	fx = CITY_FX.new()
 	fx.name = "CityFx"
 	add_child(fx)

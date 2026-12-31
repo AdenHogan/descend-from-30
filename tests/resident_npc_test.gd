@@ -65,7 +65,7 @@ func _test_seeding() -> void:
 				ok_doors = false
 			if r["temper"] == "hostile" and str(r["weapon"]) == "":
 				ok_arms = false
-			if (int(r["look"]) == WorldState.RESIDENT_STICK_LOOK) != (str(r["weapon"]) in WorldState.RESIDENT_STICK_WEAPONS):
+			if not (int(r["look"]) in NeighbourRig.pool()):
 				ok_look = false
 		per_run.append(n)
 	# (Counted over the FIXED buildings below, not this game's random one: a building may legitimately roll no resident at all in run 3 -
@@ -96,7 +96,7 @@ func _test_seeding() -> void:
 	check(ok_doors, "only ever behind a LOCKED door, never on Floor 30")
 	check(tempers.size() == 3, "all three tempers turn up (%s)" % str(tempers.keys()))
 	check(ok_arms, "a hostile resident is always armed")
-	check(ok_look, "the look with a stick in its art carries a bat / club — and only then")
+	check(ok_look, "everybody looks like one of the neighbours who may be anybody (never a quest's own person)")
 	# Stable once settled, and KEPT when the lock gives (the player walks in after the door opens).
 	WorldState.current_run = 1
 	WorldState.residents.clear()
@@ -335,7 +335,7 @@ func _test_scared() -> void:
 	p.global_position.x = wall - away * 30.0
 	await _frames(20)
 	check(npc.state == "cower" and npc.last_moment == "cornered", "backed into a corner it cowers ('%s')" % npc.last_line)
-	check(npc.animated_sprite.animation != "Hurt", "…and the cower is the standing frame, shaking - NOT the red Hurt flash held for as long as it is cornered (%s)" % npc.animated_sprite.animation)
+	check(String(npc.animated_sprite.animation) in ["Down", "Cower"], "…down on the floor with the arms over the head - not the Hurt pose held for as long as it is cornered (%s)" % npc.animated_sprite.animation)
 	# chase it up and down the flat: it never leaves its zone
 	var lo := 1.0e9
 	var hi := -1.0e9

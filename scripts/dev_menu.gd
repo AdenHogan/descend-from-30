@@ -14,11 +14,18 @@ const SCREEN_H = 648.0
 var _title: Label = null
 var _list: VBoxContainer = null
 var _in_sub: bool = false
+var _back: Callable = _show_main      # the page a sub-panel came from
 
 
 func _ready() -> void:
+	add_to_group("dev_menu")
 	process_mode = Node.PROCESS_MODE_ALWAYS   # must work while the tree is paused
 	visible = false
+	z_index = 200                             # over the speech bubbles and prompts, and solid: they used to cover its buttons
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.09, 0.09, 0.11, 0.97)
+	back.set_content_margin_all(6)
+	add_theme_stylebox_override("panel", back)
 	custom_minimum_size = Vector2(300, 0)
 	position = Vector2(SCREEN_W / 2 - 150, 90)
 	var root := VBoxContainer.new()
@@ -47,7 +54,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif visible and event.keycode == KEY_ESCAPE:
 		if _in_sub:
-			_show_main()               # a sub-panel: Esc goes back to the main list
+			_back.call()               # a sub-panel: Esc goes back a page
 		else:
 			_close()
 		get_viewport().set_input_as_handled()
@@ -99,6 +106,7 @@ func _show_main() -> void:
 	_btn("Set Health ▸", _sub_health)
 	_btn("Set Run (time of day) ▸", _sub_run)
 	_btn("Floor Hazard ▸", _sub_hazard)
+	_btn("Quests ▸", _sub_quests)
 	_btn("Wallet + 500 Bank Notes", _wallet)
 	# Which profile the game thinks you are + whether the tutorial runs — this used to be
 	# announced in the HUD on every Floor 30 load, which players saw as stray dev text.
@@ -109,13 +117,14 @@ func _show_main() -> void:
 	_btn("Close (F1)", _close)
 
 
-func _show_sub(title: String, options: Array) -> void:
+func _show_sub(title: String, options: Array, back: Callable = _show_main) -> void:
 	_in_sub = true
+	_back = back
 	_title.text = title
 	_clear()
 	for opt in options:                # opt = [label, Callable]
 		_btn(String(opt[0]), opt[1])
-	_btn("◂ Back", _show_main)
+	_btn("◂ Back", back)
 
 
 # --- toggles (stay in the menu, refresh the label) ---------------------------
@@ -211,6 +220,72 @@ func _set_hazard(mode: int) -> void:
 	var p = _player()
 	if p != null and p.has_method("dev_apply_hazard"):
 		p.dev_apply_hazard(mode)
+
+
+# --- quests: which one, which moment of it, where (scripts/quest_dev.gd does the work) ---------
+var _quest_floor: int = 0
+
+
+func _sub_quests() -> void:
+	var opts := []
+	for qid in Quests.ids():
+		var at := QuestDev.where(qid)
+		opts.append(["%s  %s%s ▸" % [Quests.def(qid).get("number", ""), Quests.def(qid).get("title", qid), "" if at == "" else "  (%s)" % at], _sub_quest.bind(qid)])
+	_show_sub("QUESTS", opts)
+
+
+func _sub_quest(qid: String) -> void:
+	var opts := []
+	if WorldState.survivor_rule and not Quests.site(qid).is_empty():
+		opts.append(["Go to it as it is (%s)" % QuestDev.where(qid), _go_quest.bind(qid)])
+	for m in QuestDev.MOMENTS.get(qid, []):
+		opts.append([str(m["label"]) + " ▸", _pick_place.bind(qid, m)])
+	_show_sub(str(Quests.def(qid).get("title", qid)).to_upper(), opts, _sub_quests)
+
+
+func _pick_place(qid: String, m: Dictionary) -> void:
+	_quest_floor = clampi(WorldState.current_floor, SurvivorPlan.FIRST_FLOOR, SurvivorPlan.LAST_FLOOR)
+	_sub_place(qid, m)
+
+
+func _sub_place(qid: String, m: Dictionary) -> void:
+	_show_sub("FLOOR %d" % _quest_floor, [], _sub_quest.bind(qid))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	for step in [5, 1, -1, -5]:
+		var b := Button.new()
+		b.text = "%s %d" % ["Up" if step > 0 else "Down", absi(step)]
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(_step_floor.bind(step, qid, m))
+		row.add_child(b)
+	_list.add_child(row)
+	_list.move_child(row, 0)
+	var i := 1
+	for place in QuestDev.places(qid, _quest_floor):
+		var no := QuestDev.why_not(qid, _quest_floor, int(place[0]), m)
+		var b := Button.new()
+		b.text = str(place[1]) + ("" if no == "" else ": " + no)
+		b.disabled = no != ""
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(_put_quest.bind(qid, int(place[0]), m))
+		_list.add_child(b)
+		_list.move_child(b, i)
+		i += 1
+
+
+func _step_floor(step: int, qid: String, m: Dictionary) -> void:
+	_quest_floor = clampi(_quest_floor + step, SurvivorPlan.FIRST_FLOOR, SurvivorPlan.LAST_FLOOR)
+	_sub_place(qid, m)
+
+
+func _put_quest(qid: String, col: int, m: Dictionary) -> void:
+	if QuestDev.place(qid, _quest_floor, col, m):
+		_go_quest(qid)
+
+
+func _go_quest(qid: String) -> void:
+	_close()                           # unpause so the floor builds
+	QuestDev.go(qid, get_tree())
 
 
 func _tutorial() -> void:

@@ -29,7 +29,7 @@ def _house_post(c, ox, oy, p, shift):
     DH.draw(c, ox + (5 if side == 'r' else 12), top_y, p['house'], side, top_col=PINE)
 
 
-@piece('dollhouse_table', TW, 74, 'wall', rooms={'bedroom': 4, 'living_room': 2}, styles={'kid': 8}, tags=('toy',), depth=4, surface_h=19,
+@piece('dollhouse_table', TW, 74, 'wall', rooms={'bedroom': 4, 'living_room': 2}, styles={'kid': 8}, tags=('toy',), depth=4, surface_h=21,
        variants={k: {'house': k} for k in HOUSES}, anchors=({'name': 'dollhouse', 'dx': TW // 2, 'dy': -29},), feet=(105, 108), post=_house_post,
        note="a dolls' house on a low pine table: a real little building - a gabled shingled roof with a brick chimney, a side wall with its own windows, two storeys open at the front (kitchen, bedroom, bath and one dark room with a small pale doll in it)")
 def dollhouse_table(c, ox, oy, p):

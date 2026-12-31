@@ -46,9 +46,11 @@ func _ready() -> void:
 	DETECTION_RANGE = 190.0          # it sees as far as its white lash reaches, and a little further
 	ATTACK_RANGE = RED_REACH         # it starts the combo when the red lash can land; the standard's `_attack_reach` adds the descent ramp's +8 from floor 25 down
 	ATTACK_WIND = WHITE_BLOW_AT      # the whole combo: the attack timer runs to the white blow
+	BLOW_REST = 0.6                  # (counted from the white blow; its retract frames are the first part of it)
 	max_hp += 2                      # a heap of cords: sturdier than a Servant (the Stretched it replaces was +1)
 	current_hp = max_hp
 	add_to_group("longarm")
+	corpse_kind = "longarm"      # its own slack heap lies there when you come back (round 59)
 
 
 func _physics_process(delta: float) -> void:
@@ -71,22 +73,39 @@ func _physics_process(delta: float) -> void:
 		_red_landed = false                                      # a hit, a push or the end of the combo: the next combo starts afresh
 
 
+## Its attack is two blows: the first lands long before the timer runs out (enemy_crowd.gd "TAKING TURNS").
+func swing_blows() -> Array:
+	return [RED_BLOW_AT, WHITE_BLOW_AT]
+
+
+func blows_due() -> Array:
+	if state != "attack":
+		return []
+	return [state_timer] if _red_landed else [state_timer - (WHITE_BLOW_AT - RED_BLOW_AT), state_timer]
+
+
 ## The RED lash (low, straight, quick). A survivor in its jaws takes the one blow at the end (the base's `deliver_ally_attack`), not two.
 func _deliver_red(distance: float) -> void:
+	EnemyVoice.at(get_parent(), "longarm", "lash_red", global_position)
 	if EnemyMind.prey_is_ally(self):
 		return
 	if distance <= RED_REACH + _reach_bonus() + _crowd_bonus:
 		if player and player.has_method("receive_hit"):
-			player.receive_hit(ATTACK_DAMAGE * (2 if on_fire else 1))
+			var hit: int = ATTACK_DAMAGE * (2 if on_fire else 1)
+			if player.receive_hit(hit):
+				EnemyVoice.blow(player, hit)
 
 
 ## The WHITE lash (over the top in an arc), as the attack timer runs out: reaches further than the red one.
 func _deliver_attack(distance: float) -> void:
 	_red_landed = false
 	_combo_done = true
+	EnemyVoice.at(get_parent(), "longarm", "lash_white", global_position)
 	if distance <= WHITE_REACH + _reach_bonus() + _crowd_bonus:
 		if player and player.has_method("receive_hit"):
-			player.receive_hit(ATTACK_DAMAGE * (2 if on_fire else 1))
+			var hit: int = ATTACK_DAMAGE * (2 if on_fire else 1)
+			if player.receive_hit(hit):
+				EnemyVoice.blow(player, hit)
 
 
 ## What the player's SHOVE may reach (player.gd `_can_strike_me`: "anything that can strike you can be shoved"). NOT the lashes' length - a shove is a hand's length - so a Chimera is shoved as any

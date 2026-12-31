@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "c1f10610-9597-478e-aa30-0064175e66eb",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "the head and shoulders jerking backwards and to one side, one foot stepping back, both arms lifting a little, the face blank and calm, then settling back upright",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "eb0e4733-d569-43da-8c91-aec87a09f983"
+}

@@ -16,6 +16,8 @@ const PLANNED := {"bedroom": BEDROOM_STYLES, "kitchen": KITCHEN_STYLES, "living_
 const UNPLANNED := []                                                                      # every room type is planned now
 const SEEDS_PER_STYLE := 70       # (was 100: the suite sat at 278 s of the gate's 300 s limit once the designer's-eye rules made planning pickier)
 
+const SECTIONS := ["library", "plans_a", "plans_b", "rooms_a", "rooms_b"]
+
 var failures: int = 0
 
 
@@ -32,32 +34,49 @@ func _ready() -> void:
 	await get_tree().process_frame
 	WorldState.new_game()
 	WorldState.is_first_run = false
-	_test_library()
-	_test_logic_table()
-	_test_home_logic()
-	_test_designers_eye()
-	_test_study_bin()
-	_test_live_pieces()
-	_test_globe_stands_at_an_end()
-	_test_plans_obey_the_rules()
-	_test_rules_can_fail()
-	_test_variety_and_determinism()
-	_test_needs()
-	_test_reach()
-	_test_room_choice()
-	await _test_real_rooms("bedroom")
-	await _test_real_rooms("kitchen")
-	await _test_real_rooms("living_room")
-	_test_living()
-	await _test_real_rooms("dining_room")
-	await _test_real_rooms("study")
-	await _test_real_rooms("bathroom")
-	_test_palette()
-	_test_paired_pictures()
-	_test_balcony()
-	await _test_balcony_flats()
-	_test_bathroom()
-	await _test_story_flats_stay_baked()
+	# `-- --only=plans_a,rooms_b` runs just those sections (the whole suite takes 6 to 10 minutes on one core): five copies side by side are the whole of it. No argument runs everything
+	var only: Array = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = Array(a.substr(7).split(","))
+	for part in only:
+		check(part in SECTIONS, "--only names a section of this suite (%s)" % part)
+	for part in SECTIONS:
+		if not only.is_empty() and not (part in only):
+			continue
+		match part:
+			"library":
+				_test_library()
+				_test_logic_table()
+				_test_home_logic()
+				_test_designers_eye()
+				_test_study_bin()
+				_test_live_pieces()
+				_test_globe_stands_at_an_end()
+			"plans_a":
+				_test_plans_obey_the_rules(["bedroom", "kitchen", "living_room"])
+			"plans_b":
+				_test_plans_obey_the_rules(["dining_room", "study", "bathroom"])
+			"rooms_a":
+				_test_rules_can_fail()
+				_test_variety_and_determinism()
+				_test_needs()
+				_test_reach()
+				_test_room_choice()
+				await _test_real_rooms("bedroom")
+				await _test_real_rooms("kitchen")
+				await _test_real_rooms("living_room")
+				_test_living()
+			"rooms_b":
+				await _test_real_rooms("dining_room")
+				await _test_real_rooms("study")
+				await _test_real_rooms("bathroom")
+				_test_palette()
+				_test_paired_pictures()
+				_test_balcony()
+				await _test_balcony_flats()
+				_test_bathroom()
+				await _test_story_flats_stay_baked()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -89,6 +108,8 @@ func _test_library() -> void:
 	var missing: Array = []
 	var no_buckets: Array = []
 	var opens_missing: Array = []
+	var bad_strips: Array = []
+	var strips := 0
 	for id in d["items"]:
 		var rec: Dictionary = d["items"][id]
 		for vid in rec["variants"]:
@@ -100,11 +121,21 @@ func _test_library() -> void:
 					missing.append(String(s["file"]))
 				if rec["bucketed"] and not s.has("bx"):
 					no_buckets.append(String(s["file"]))
-				if rec.get("opens", null) != null and not ResourceLoader.exists(FurniturePlanner.SPRITE_DIR + "open/" + String(s.get("open_file", "none")) + ".png"):
+				var strip := FurniturePlanner.SPRITE_DIR + "open/" + String(s.get("open_file", "none")) + ".png"
+				if _opens(rec, String(vid)) != ResourceLoader.exists(strip):
 					opens_missing.append(String(s["file"]))
+				elif _opens(rec, String(vid)):
+					strips += 1
+					var pad: Array = s["open_pad"]
+					var cells := 1 + int(rec["opens"]["frames"])
+					var shut: Vector2 = (load(FurniturePlanner.SPRITE_DIR + String(s["file"]) + ".png") as Texture2D).get_size()
+					var open: Vector2 = (load(strip) as Texture2D).get_size()
+					if open != Vector2((shut.x + float(pad[0]) + float(pad[2])) * cells, shut.y + float(pad[1]) + float(pad[3])):
+						bad_strips.append("%s: %s against %s x %d, pad %s" % [s["file"], open, shut, cells, pad])
 	check(missing.is_empty(), "every sprite a piece names exists %s" % str(missing.slice(0, 4)))
 	check(no_buckets.is_empty(), "every leaning sprite knows its bucket x")
-	check(opens_missing.is_empty(), "every opening piece has its open strip %s" % str(opens_missing.slice(0, 4)))
+	check(opens_missing.is_empty(), "every look that opens has its open strip, and no other does %s" % str(opens_missing.slice(0, 4)))
+	check(strips > 200 and bad_strips.is_empty(), "every open strip is the closed cell and its frames, each the closed sprite plus its `open_pad` (%d strips) %s" % [strips, str(bad_strips.slice(0, 4))])
 	for room in PLANNED:
 		for style in PLANNED[room]:
 			var r := FurniturePlanner.recipe(room, style)
@@ -118,6 +149,17 @@ func _test_library() -> void:
 	for room in UNPLANNED:
 		only_planned = only_planned and not FurniturePlanner.handles(room)
 	check(only_planned, "the planner lays exactly the room types in PLANNED (%s) and nothing else" % str(PLANNED.keys()))
+
+
+## Does this look of a piece open when it is searched? (`opens.if`: only the looks with these parameters do - a hamper with a lid, not an open basket.)
+func _opens(rec: Dictionary, vid: String) -> bool:
+	if rec.get("opens", null) == null:
+		return false
+	var want: Dictionary = rec["opens"].get("if", {})
+	for k in want:
+		if rec["variants"][vid]["params"].get(k, null) != want[k]:
+			return false
+	return true
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------ THE LOGIC
@@ -155,17 +197,40 @@ func _test_logic_table() -> void:
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------ plans obey every rule
-func _test_plans_obey_the_rules() -> void:
-	print("[plans obey every rule — %d seeds per style, both window sides]" % SEEDS_PER_STYLE)
+## WHAT A ROOM CANNOT DO WITHOUT, by tag ("a|b" = either): round 59 found four wet rooms in five with no washbasin, and two hoarders' kitchens in three with no fridge. The country kitchen's range
+## and chimney breast leave no wall for a fridge.
+const ESSENTIALS := {
+	"bathroom": ["toilet", "basin", "bath|shower"], "kitchen": ["cooking", "wet", "dining", "cold"], "bedroom": ["sleeping"], "living_room": ["sofa"], "study": ["desk"], "dining_room": ["table"]}
+const DOES_WITHOUT := {"kitchen/country": ["cold"]}
+
+
+func _lacks(pl: Dictionary) -> Array:
+	var out: Array = []
+	for need in ESSENTIALS[String(pl["room"])]:
+		if need in DOES_WITHOUT.get("%s/%s" % [pl["room"], pl["style"]], []):
+			continue
+		var has := false
+		for it in pl["items"]:
+			for t in String(need).split("|"):
+				has = has or t in FurniturePlanner.piece(String(it["id"]))["tags"]
+		if not has:
+			out.append(need)
+	return out
+
+
+func _test_plans_obey_the_rules(rooms: Array) -> void:
+	print("[plans obey every rule — %s, %d seeds per style, both window sides]" % [", ".join(rooms), SEEDS_PER_STYLE])
 	var t0 := Time.get_ticks_msec()
 	var total := 0
-	for room in PLANNED:
+	var lids := {"free": 0, "laden": 0, "wrong": []}
+	for room in rooms:
 		for style in PLANNED[room]:
 			var broke: Array = []
 			var fb := 0
 			var few_front := 0
 			var empty := 0
 			var wrong := 0
+			var without: Array = []
 			var seen_ids := {}
 			var vanity_wrong := 0
 			var vanity_seen := 0
@@ -174,11 +239,14 @@ func _test_plans_obey_the_rules() -> void:
 				for side in ["left", "right"]:
 					var pl := FurniturePlanner.plan(room, style, 7000 + k, {"window": side})
 					n += 1
+					_count_lids(pl, lids)
 					if pl.is_empty():
 						empty += 1
 						continue
 					if bool(pl["fallback"]):
 						fb += 1
+					for need in _lacks(pl):
+						without.append("seed %d %s: no %s" % [7000 + k, side, need])
 					var v := FurniturePlanner.validate(pl, {"window": side})
 					if not v.is_empty():
 						broke.append("seed %d %s: %s" % [7000 + k, side, str(v.slice(0, 2))])
@@ -213,14 +281,17 @@ func _test_plans_obey_the_rules() -> void:
 			check(empty == 0, "%s/%s: every seed yields a plan" % [room, style])
 			check(broke.is_empty(), "%s/%s: %d plans break no rule %s" % [room, style, n, str(broke.slice(0, 2))])
 			check(wrong == 0, "%s/%s: every placed piece belongs in a %s %s (%d strays)" % [room, style, style, room, wrong])
+			check(without.is_empty(), "%s/%s: never without %s (%d lack one) %s" % [room, style, ", ".join(ESSENTIALS[room]), without.size(), str(without.slice(0, 3))])
 			check(few_front == 0, "%s/%s: always at least 2 nodes reachable from the walking lane" % [room, style])
 			check(float(fb) / float(n) < 0.05, "%s/%s: the hand-set fallback is the rare exception (%d of %d)" % [room, style, fb, n])
 			var min_range := 10 if room == "bathroom" else 12                      # a 240 px bathroom is full once its bath, toilet and basin stand (212 px of ~230): less room for variety than any other
 			check(seen_ids.size() >= min_range, "%s/%s: draws on a real range of pieces (%d different, at least %d)" % [room, style, seen_ids.size(), min_range])
 			total += n
 	print("  (%d plans in %.1f s)" % [total, (Time.get_ticks_msec() - t0) / 1000.0])
+	check(int(lids["free"]) > 10 and int(lids["laden"]) > 10 and (lids["wrong"] as Array).is_empty(), "a lid goes up when it is searched, but not under the thing that stands on it (%d free, %d with something on them) %s" \
+			% [int(lids["free"]), int(lids["laden"]), str((lids["wrong"] as Array).slice(0, 4))])
 	# every fallback layout is itself valid (it must be safe for either window side)
-	for room in PLANNED:
+	for room in rooms:
 		for style in PLANNED[room]:
 			for side in ["left", "right"]:
 				var rcp := FurniturePlanner.recipe(room, style)
@@ -229,10 +300,28 @@ func _test_plans_obey_the_rules() -> void:
 					var rec := FurniturePlanner.piece(String(e["id"]))
 					items.append({"id": e["id"], "variant": e["variant"], "x": e["x"], "y": e["y"], "plane": rec["plane"], "host_plane": rec["plane"], "w": rec["w"]})
 				var v := FurniturePlanner.validate({"room": room, "style": style, "items": items, "fallback": true}, {"window": side})      # (a fallback is one fixed picture: the under-the-window preference is skipped for it)
-				check(v.is_empty(), "%s/%s: the fallback layout is valid with the window on the %s %s" % [room, style, side, str(v)])
+				v.append_array(_lacks({"room": room, "style": style, "items": items}).map(func(t): return "no %s" % t))
+				check(v.is_empty(), "%s/%s: the fallback layout is valid with the window on the %s, with all such a room needs %s" % [room, style, side, str(v)])
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------ HOME LOGIC (owner round 48k)
+## Every piece of a plan whose LID opens: does something stand on it (its feet inside the lid's own slot)? Then it must not open; else it must.
+func _count_lids(pl: Dictionary, count: Dictionary) -> void:
+	for it in pl.get("items", []):
+		var rec := FurniturePlanner.piece(String(it["id"]))
+		if rec.get("opens", null) == null or String(rec["opens"]["kind"]) != "lid" or String(it.get("open_file", "")) == "":
+			continue
+		var laden := false
+		for sl in rec["variants"][it["variant"]].get("slots", []):
+			for t in pl["items"]:
+				if String(t["plane"]) == "top" and int(t["x"]) >= int(it["x"]) + int(sl["dx0"]) and int(t["x"]) + int(t["w"]) - 1 <= int(it["x"]) + int(sl["dx1"]) \
+						and int(t["y"]) >= int(it["y"]) + int(sl["dy"]) and int(t["y"]) <= int(it["y"]) + int(sl.get("bottom_max", sl["dy"])) + 1:
+					laden = true
+		count["laden" if laden else "free"] += 1
+		if laden == it.has("opens"):
+			count["wrong"].append("%s %s x%d %s" % [pl["style"], it["id"], int(it["x"]), "opens under its load" if laden else "stays shut"])
+
+
 func _v(id: String) -> String:
 	var ks: Array = FurniturePlanner.piece(id)["variants"].keys()
 	ks.sort()
@@ -381,6 +470,27 @@ func _test_home_logic() -> void:
 ## UNDER the window, a piano and a dressing table have their stool beside them, a floor lamp stands by a seat.
 func _test_designers_eye() -> void:
 	print("[designer's eye: radiator / sink under the window, a stool for the piano and the dressing table, a lamp by a seat]")
+	for run in [1, 2, 3]:
+		# the box the planner keeps clear is the window as it is DRAWN: columns and rows of the frame's solid pixels round the middle of its glass (27, 31), whose module row is 38
+		var fr: Image = load("res://assets/city/window_frame_%d.png" % run).get_image()
+		var solid := Rect2i()
+		var sill_end := 0
+		for y in range(fr.get_height()):
+			for x in range(fr.get_width()):
+				if fr.get_pixel(x, y).a > 0.0:
+					sill_end = maxi(sill_end, y)
+				if fr.get_pixel(x, y).a > 0.99 and y < 59:
+					solid = Rect2i(x, y, 1, 1) if solid.size == Vector2i.ZERO else solid.merge(Rect2i(x, y, 1, 1))
+		var box := FurniturePlanner.window_box("left")
+		check(Rect2(Vector2(solid.position) + Vector2(54 - 27, 38 - 31), Vector2(solid.size.x, box.size.y)) == box and solid.end.y + 38 - 31 == FurniturePlanner.WINDOW_Y1,
+			"run %d: the box kept clear is the frame as drawn (%s, frame %s)" % [run, box, solid])
+		check(sill_end + 38 - 31 == FurniturePlanner.WINDOW_Y1 + FurniturePlanner.WINDOW_SILL, "run %d: …and WINDOW_SILL reaches the last row of the sill's shadow" % run)
+	var at_sill := {"window": "left", "window_box": FurniturePlanner.window_box("left"), "blocked": [FurniturePlanner.window_box("left")]}
+	var top_on_sill := Rect2(46, 69, 16, 12)                          # (its top edge on the sill's last row, in the middle of the window)
+	check(FurniturePlanner._blocked(top_on_sill, at_sill, FurniturePlanner._sill_allow(FurniturePlanner.piece("clock_wall")))
+		and not FurniturePlanner._blocked(Rect2(46, 73, 16, 12), at_sill, FurniturePlanner._sill_allow(FurniturePlanner.piece("clock_wall"))),
+		"a clock is not hung over the window's sill, and may hang right under it")
+	check(not FurniturePlanner._blocked(top_on_sill, at_sill, FurniturePlanner._sill_allow(FurniturePlanner.piece("sideboard"))), "…a sideboard, which stands before the wall, may reach up to it")
 	var rad := FurniturePlanner.piece("radiator")
 	check(bool(rad.get("under_window", false)) and bool(FurniturePlanner.piece("unit_sink").get("under_window", false)) and bool(FurniturePlanner.piece("sink_butler").get("under_window", false)),
 		"the radiator and both sinks are declared as belonging under a window")
@@ -1272,6 +1382,7 @@ func _test_bathroom() -> void:
 	var no_basin := 0
 	var no_bath := 0
 	var no_washer := 0
+	var curtains := 0
 	var rooms := 0
 	for style in BATH_STYLES:
 		for k in range(50):
@@ -1296,16 +1407,19 @@ func _test_bathroom() -> void:
 					shower = true
 			if not toilet:
 				no_toilet += 1
-			if not basin and style != "wetroom":                        # the squalid wetroom may have lost its basin (it has its washing machine instead)
+			if not basin:
 				no_basin += 1
-			if style == "wetroom" and not washer:
+			if style == "wetroom" and shower and not washer:             # (round the shower-bath there is no room for the machine)
 				no_washer += 1
+			if style == "wetroom" and bath:
+				curtains += 1
 			if not bath and not shower:
 				no_bath += 1
 	check(no_toilet <= rooms / 25, "a bathroom has its toilet (%d of %d without)" % [no_toilet, rooms])
-	check(no_basin <= rooms / 25, "…and its basin (%d without)" % no_basin)
+	check(no_basin == 0, "…and its basin, the wet room too (%d without)" % no_basin)
 	check(no_bath == 0, "…and always the bath (or walk-in shower) it is built round (%d without)" % no_bath)
-	check(no_washer == 0, "…and the wetroom always has its washing machine (%d without)" % no_washer)
+	check(no_washer == 0, "…and the wetroom with a walk-in shower always has its washing machine (%d without)" % no_washer)
+	check(curtains >= 2 and curtains <= 20, "…while a few wetrooms have the shower-bath behind its curtain, a place to hide (%d of 50)" % curtains)
 	var rules: Dictionary = FurniturePlanner.data().get("rules", {}).get("tag_rooms", {})
 	check(rules.get("toilet", []) == ["bathroom"], "a toilet is a bathroom thing, only")
 
@@ -1334,6 +1448,10 @@ func _test_real_rooms(rtype: String) -> void:
 	var lights_ok := true
 	var no_bed_elsewhere := true
 	var checked := 0
+	var sliced: Array = []
+	var windows := 0
+	var raised := 0
+	var opened_before := 0
 	for f in [25, 20, 14, 9, 6, 22, 17, 11, 4, 27, 19]:
 		for col in range(1, 6):
 			if found >= 6 and opened_seen:
@@ -1374,6 +1492,10 @@ func _test_real_rooms(rtype: String) -> void:
 						n_anchors += 1
 						if c.has_meta("back_plane"):
 							n_bp += 1
+				if is_shell and c_window(m) != null:
+					windows += 1
+					raised += _window_slices(m, apt + "/" + rt, sliced)
+					opened_before += _opens_before_the_window(m, apt + "/" + rt, sliced)
 				if rt == rtype and is_shell:
 					found += 1
 					sprites_ok = sprites_ok and n_sprites == plan["items"].size()
@@ -1399,6 +1521,101 @@ func _test_real_rooms(rtype: String) -> void:
 	check(lights_ok, "each room has a light for every fixture of its plan")
 	check(no_bed_elsewhere, "furniture sprites are only ever laid in rooms the planner handles (no planned piece in any other room)")
 	check(opened_seen, "at least one planned %s has a piece that opens when searched" % rtype)
+	check(windows >= 3 and sliced.is_empty(), "the window's frame slices nothing in the %d laid-out rooms with one (%d pieces stand in front of it, %d open in front of it) %s" % [windows, raised, opened_before, str(sliced.slice(0, 4))])
+	if rtype == "kitchen":
+		check(raised >= 1, "…and a kitchen's tap is one of those in front (%d)" % raised)
+
+
+## The window node of a module, or null (a room on a balcony slot has none).
+func c_window(module: Node) -> Node2D:
+	for w in get_tree().get_nodes_in_group("apt_window_light"):
+		if w.get_parent().get_parent() == module:
+			return w.get_parent()
+	return null
+
+
+## THE WINDOW'S FRAME (round 59: a clock, a tap, a hanging lamp cut off by it). Of every piece laid in `module`: what hangs on the wall has no solid pixel under the frame as it is DRAWN; what stands or hangs in front of the
+## wall and has some is drawn again, pixel for pixel, above the window and below the scavenge nodes. Adds what is wrong to `bad`; returns how many pieces are in front.
+func _window_slices(module: Node, label: String, bad: Array) -> int:
+	var win := c_window(module)
+	var frame: Image = win.frame.texture.get_image()
+	var at := Vector2i((win.position + win.frame.position).round())
+	var n := 0
+	for s in module.get_children():
+		if not (s is Sprite2D) or not s.has_meta("furniture"):
+			continue
+		var img: Image = s.texture.get_image()
+		var under: Array = []
+		var o := Vector2i(s.position) - at                                     # the piece's top-left in the frame's own pixels
+		for y in range(maxi(0, o.y), mini(frame.get_height(), o.y + img.get_height())):
+			for x in range(maxi(0, o.x), mini(frame.get_width(), o.x + img.get_width())):
+				if img.get_pixel(x - o.x, y - o.y).a > 0.5 and (frame.get_pixel(x, y).a > 0.8 or (x > 4 and x < 49 and y > 4 and y < 57)):
+					under.append(Vector2i(x, y))
+		if under.is_empty():
+			continue
+		var over = module.get_node_or_null("Over_" + String(s.name))
+		if String(s.get_meta("plane")) in ["decor", "rug"]:
+			bad.append("%s: %s hangs %d px under the frame" % [label, s.name, under.size()])
+		elif over == null:
+			bad.append("%s: %s is cut off by the window (%d px)" % [label, s.name, under.size()])
+		else:
+			n += 1
+			var first := module.get_child_count()
+			for k in range(module.get_child_count()):
+				if module.get_child(k) is Marker2D:
+					first = k
+					break
+			if not (over.get_index() > win.get_index() and over.get_index() < first):
+				bad.append("%s: %s is not between the window and the nodes" % [label, over.name])
+			if over.texture != s.texture or over.position - over.region_rect.position != s.position:
+				bad.append("%s: %s is not the piece where it stands" % [label, over.name])
+			for p in under:
+				if not Rect2(over.position, over.region_rect.size).has_point(Vector2(p + at)):
+					bad.append("%s: %s leaves some of it behind the window" % [label, over.name])
+					break
+	return n
+
+
+## …and what opens before the window opens IN FRONT of it: every frame of its strip with a solid pixel under the frame as drawn is shown above the window, and the shut piece's own raised part goes when it does (a box is
+## shut or open, never both). Returns how many were asked.
+func _opens_before_the_window(module: Node, label: String, bad: Array) -> int:
+	var win := c_window(module)
+	var frame: Image = win.frame.texture.get_image()
+	var at := Vector2i((win.position + win.frame.position).round())
+	var n := 0
+	for o in module.get_children():
+		if not (o is Sprite2D) or not o.is_in_group("open_furniture"):
+			continue
+		var img: Image = o.texture.get_image()
+		var w: int = img.get_width() / o.hframes
+		var off := Vector2i(o.position) - at
+		var over = module.get_node_or_null("Over_" + String(o.name))
+		var shut = module.get_node_or_null("Over_" + String(o.closed.name)) if o.closed != null else null
+		var was_open: bool = o.is_open()
+		o._show(true)
+		if shut != null and shut.visible:
+			bad.append("%s: %s is open and shut at once" % [label, o.name])
+		var reaches := false
+		for f in range(o.hframes):
+			o.frame = f
+			for y in range(maxi(0, off.y), mini(frame.get_height(), off.y + img.get_height())):
+				for x in range(maxi(0, off.x), mini(frame.get_width(), off.x + w)):
+					if img.get_pixel(f * w + x - off.x, y - off.y).a < 0.5 or frame.get_pixel(x, y).a < 0.8:
+						continue
+					reaches = true
+					var p := Vector2(x, y) + Vector2(at)
+					if over == null or not over.visible or not Rect2(over.position, over.region_rect.size).has_point(p) \
+							or Vector2i(over.region_rect.position + p - over.position) != Vector2i(f * w + x - off.x, y - off.y):
+						bad.append("%s: frame %d of %s opens behind the window" % [label, f, o.name])
+						break
+				if not bad.is_empty():
+					break
+		if reaches:
+			n += 1
+		o.refresh()
+		if o.is_open() != was_open or (over != null and over.visible != o.visible) or (shut != null and shut.visible == o.visible):
+			bad.append("%s: %s does not go back as it was" % [label, o.name])
+	return n
 
 
 func _test_story_flats_stay_baked() -> void:

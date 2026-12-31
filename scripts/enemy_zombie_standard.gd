@@ -26,6 +26,10 @@ var ATTACK_DAMAGE := 1
 # The wind-up of a bite, in seconds: the blow lands when it runs out (the Attack art's strike frame ends on the same beat: tools/art/creatures.py `ATTACK_STRIKE`, checked by
 # anim_consistency.py). A kind that bites quicker than the standard's 0.8 s sets its own (the Bloated's half: 0.5) and its strip is timed to match.
 var ATTACK_WIND := 0.8
+var BLOW_REST := 0.7                # after its own blow, before it may begin another: it has struck, it is open (enemy_crowd.gd "TAKING TURNS"; `attack_rest` in data/enemy_kinds.json)
+var blow_ago := 99.0                # seconds since its last blow came down (landed or not)
+const FOLLOW_THROUGH := 0.35        # the end of every Attack strip: the arms coming back (tools/art/creatures.py: a strip is the kind's wind-up + this). It takes no step while they do
+var waited_frame := -999             # the last physics frame on which it was in reach with its swing ready and held for its turn (enemy_crowd.is_waiting)
 
 # On fire: a zombie standing in flame catches, gets a flame overlay, and its
 # attacks hit for DOUBLE (a burning corpse lunging at you is far worse). Toggled
@@ -62,6 +66,9 @@ func _set_on_fire(v: bool) -> void:
 		_fire_fx = ENEMY_FIRE.new()
 		_fire_fx.position = Vector2(0, -6)
 		add_child(_fire_fx)
+		FireSound.caught(self)
+		if not is_dead and riser_phase == "":
+			EnemyVoice.say(self, "hurt")          # (it feels it)
 	elif not v and _fire_fx != null:
 		_fire_fx.queue_free()
 		_fire_fx = null
@@ -120,6 +127,8 @@ var tutorial_frozen: bool = false    # idle until the script releases it
 var tutorial_shamble: bool = false   # after the scripted push: slow pursuit
 var tutorial_long_recover: bool = false
 var tutorial_hits: int = 0
+var tutorial_mercy: bool = false     # the neighbour of the first lesson: her blows stop costing health once the player is Wounded
+const TUTORIAL_MERCY_HEALTH := 3
 # While frozen, a hold point >= 0 makes the zombie WALK there first, then wait
 # facing the player — the barricade beat's "arrive on scene but keep distance
 # until the barricade is down" behaviour (docs/TUTORIAL.md).
@@ -193,6 +202,14 @@ var _seen_valid: bool = false
 var _look_t: float = 0.0
 var _spread_cd: float = 0.0
 var ai_tell: AiTell = null            # the "!" / "?" over my head
+# FIRE SENSE (scripts/fire_sense.gd; only a kind whose row in data/enemy_kinds.json lists the trait): "" | "hold" | "retreat" | "panic"
+var fire_mode: String = ""
+var _fire_t: float = 0.0
+var _fire_x: float = NAN              # the nearest flame it last felt
+var _fire_dir: float = 0.0            # the way a panicking body runs
+var _panic_t: float = 0.0
+var _fire_swing: bool = false         # it was already swinging when this frame began
+var flank := Flank.new()              # swing round / the long way (scripts/flank.gd); does nothing for a kind without the traits
 var TELL_LIFT := 92.0
 # Thrown-can distraction: overrides chase; the zombie walks to the sound and
 # stays fixated on it for distraction_timer seconds (the can's whole life). While
@@ -307,6 +324,20 @@ func end_follow_run() -> void:
 			animated_sprite.modulate.a = 1.0
 
 
+## The long way round (Flank): out of the corridor by one stairwell, to come out of the other later (building_floors.take_long_way). The node stays on this floor, frozen, hidden and in no group,
+## already standing at the stairwell it will come from - so leaving the floor meanwhile remembers it THERE, not lost.
+func begin_long_way(to: Vector2) -> void:
+	_in_transit = true
+	velocity = Vector2.ZERO
+	set_physics_process(false)
+	set_collision_layer_value(1, false)
+	set_collision_mask_value(1, false)
+	visible = false
+	global_position = to
+	WorldState.record_zombie(self)         # (out of the "zombie" group, a save would not find it)
+	remove_from_group("zombie")
+
+
 func end_follow_transit() -> void:
 	# Back onto a live floor: un-freeze, re-join the groups, refresh the player ref (a fade
 	# built a brand-new player instance). The caller has already reparented us into the
@@ -352,6 +383,16 @@ const STAIR_SETTLE_SPEED := 160.0
 var _stair_settling := false
 const STAIR_STEP_CLEARANCE := 16.0     # how far above the plane it climbs before stepping down (the "over the top")
 const STAIR_DEPTH_SPAN := 44.0         # how far off the plane counts as "fully in the shaft"
+const STAIR_ALIGHT_HASTE := 2.2        # it comes off the stairs this much faster when it is burning
+# A BODY DOES NOT HANG WHERE IT WAS KILLED (round 59: a Servant killed up the flight lay across the stairwell in mid-air, and one killed in the shaft was laid under the floor when the corridor was
+# built again). Killed on the flight you can see, or within STAIR_BODY_LANDS of the top of a shaft, it comes down on the landing. Killed deeper, it goes back down the stairs, out of sight, and lies
+# at the foot of them on the floor BELOW. What it was carrying always lands on the landing in front of the player.
+const STAIR_BODY_LANDS := 16.0
+const STAIR_BODY_GRAVITY := 900.0
+const STAIR_BODY_GONE := 110.0         # this far down the shaft nothing of it can be seen again
+var stair_foot_x := -1.0               # the x of the foot of these stairs on the floor below (building_floors sets it for one waiting down a shaft); -1 = it always lands here
+var _stair_drop := ""                  # a dead body on the stairs: "land" / "down" while it falls
+var _stair_drop_v := 0.0
 
 
 func enter_stairwell_mode(rest_y: float, plane_y: float, bob_amp: float, cut_y: float,
@@ -457,6 +498,47 @@ func _stair_settle_tick(delta: float) -> bool:
 	return true
 
 
+## Dead on the stairs: which way the body goes (see STAIR_BODY_LANDS). Called once, as it dies; nothing happens to one that was standing on the floor.
+func _fall_off_the_stairs() -> void:
+	if stair_mode:
+		_exit_stairwell_mode()              # burnt or bled to death on the steps: off them the way a blow takes it off them
+	if not _stair_settling:
+		return
+	_stair_drop = "down" if not _stair_up and stair_foot_x >= 0.0 and global_position.y - _stair_plane_y > STAIR_BODY_LANDS else "land"
+	_stair_drop_v = 0.0
+
+
+func _stair_drop_tick(delta: float) -> void:
+	# (`position`, not `global_position`: the player may take the stairs before it has landed, and it goes with its own floor through the pan.)
+	if _stair_drop == "":
+		return
+	_stair_drop_v += STAIR_BODY_GRAVITY * delta
+	if _stair_drop == "down":
+		position.y += _stair_drop_v * delta               # the lip's cut hides it as it goes
+		if position.y - _stair_plane_y >= STAIR_BODY_GONE:
+			_stair_drop = ""
+			visible = false
+		return
+	position.y = move_toward(position.y, _stair_plane_y, maxf(_stair_drop_v, STAIR_SETTLE_SPEED) * delta)
+	if absf(position.y - _stair_plane_y) <= 0.5:
+		position.y = _stair_plane_y
+		_stair_drop = ""
+		_stair_settling = false
+		if animated_sprite != null and animated_sprite.material == _stair_mat:
+			animated_sprite.material = null
+
+
+## Where a body comes to rest, for the record: {x, y, floor}. Off the stairs that is simply where it died.
+func _resting_place() -> Dictionary:
+	var at := {"x": global_position.x, "y": global_position.y, "floor": WorldState.current_floor}
+	if _stair_drop != "":
+		at["y"] = _stair_plane_y
+	if _stair_drop == "down":
+		at["x"] = stair_foot_x
+		at["floor"] = WorldState.current_floor - 1
+	return at
+
+
 func _process(_delta: float) -> void:
 	# Keep the WORLD-SPACE stair slice aligned to this floor's world offset. During a
 	# seamless pan the floor (our parent) is shifted by a whole floor-height, so a fixed
@@ -496,6 +578,9 @@ func _stair_tick(delta: float) -> bool:
 			var rouse_range: float = STAIR_ACTIVATE_RANGE if stair_eager else STAIR_ACTIVATE_RANGE_PASSIVE
 			var near: bool = player != null \
 				and absf(player.global_position.x - global_position.x) <= rouse_range
+			if on_fire:
+				_stair_phase = "rise"                   # alight: out of there, at once (nothing stands still in a fire)
+				return true
 			if _stair_react_timer < 0.0 and (near or alert_timer > 0.0):
 				_stair_react_timer = randf_range(0.0, STAIR_REACT_MAX)
 			if _stair_react_timer >= 0.0:
@@ -509,7 +594,7 @@ func _stair_tick(delta: float) -> bool:
 			# Climb the steps and CLEAR the top — up to just ABOVE the plane (over_y), the
 			# same "fully move up, over the step" the player does before stepping down. The
 			# DOWN-shaft mouth cut reveals it head-first as it rises; it grows to full size.
-			global_position.y = move_toward(global_position.y, _stair_over_y, STAIR_RISE_SPEED * delta)
+			global_position.y = move_toward(global_position.y, _stair_over_y, STAIR_RISE_SPEED * (STAIR_ALIGHT_HASTE if on_fire else 1.0) * delta)
 			if animated_sprite != null:
 				animated_sprite.play("Walk")
 				if player != null:
@@ -526,7 +611,7 @@ func _stair_tick(delta: float) -> bool:
 			# "once over the step, move down slightly" beat). On the DOWN shaft the mouth
 			# cut sweeps off the feet AS it steps down, so the last of the slice fades in
 			# with the motion rather than popping. It stops AT the plane — never below.
-			global_position.y = move_toward(global_position.y, _stair_plane_y, STAIR_STEPDOWN_SPEED * delta)
+			global_position.y = move_toward(global_position.y, _stair_plane_y, STAIR_STEPDOWN_SPEED * (STAIR_ALIGHT_HASTE if on_fire else 1.0) * delta)
 			if _stair_mat != null and not _stair_up:
 				var prog: float = 1.0
 				if not is_equal_approx(_stair_plane_y, _stair_over_y):
@@ -614,18 +699,14 @@ func break_distraction() -> void:
 	state = "chase"
 	animated_sprite.play("Walk")
 
-# Off-screen presence: positional moans/shuffles the player can HEAR before
-# seeing (docs/SOUND_STEALTH.md — this is why roaming listen isn't needed).
-const MOAN_STREAMS = [
-	preload("res://assets/audio/zombie/moan_1.wav"),
-	preload("res://assets/audio/zombie/moan_2.wav"),
-	preload("res://assets/audio/zombie/moan_3.wav"),
-	preload("res://assets/audio/zombie/moan_4.wav"),
-]
-var moan_player: AudioStreamPlayer2D = null
+# ITS VOICE (scripts/enemy_voice.gd: what each kind sounds like, and who may cut whom off). Off-screen presence: the player HEARS it before seeing it (docs/SOUND_STEALTH.md: this is why a
+# roaming listen isn't needed).
+var moan_player: AudioStreamPlayer2D = null       # its mouth
 var moan_timer: float = 0.0
-# Each zombie gets its own voice (pitch offset) so a crowd never choruses.
-var voice_pitch: float = 1.0
+var voice_pitch: float = 1.0                      # each body its own, so a crowd never choruses
+var voice_kind: String = ""
+var voice_moment: String = ""                     # what it said last, and when
+var voice_ms: int = -100000
 
 
 # A breach room's LEADER (owner round 21) that isn't a big zombie — a crawler, a long-arm, a spitter:
@@ -671,14 +752,17 @@ func allows_survivor_prey() -> bool:
 # be enemies too? Like our neighbour in the tutorial… get up and reanimate as player gets closer").
 # room.gd lays one where a flat's story left its body (WorldState.apartment_riser): on its back,
 # stiff, no body collision, no AI, no moans. When the player comes near — or it's hit, shoved,
-# distracted, or a loud noise goes off — it twitches, then rises STIFF from the heels (the old
-# horror-film sit-up) and comes for you. Never stuck: each of those wakes it, a hit or a shove brings
+# distracted, or a loud noise goes off — it twitches, then sits up all of a piece (the old horror-film
+# sit-up), draws its feet in, stands, and comes for you. DRAWN since round 59 (the art's "Rise" strip,
+# tools/art/creatures.py husk_rise: lying, two twitches, then the getting up); before that the standing
+# picture was turned on its side and squashed, and the pixels with it. Never stuck: each of those wakes it, a hit or a shove brings
 # it up at once, and it's never remembered lying down (a dormant riser isn't recorded, so it lies
 # there again on return; a risen one is remembered standing, like any other).
 # ---------------------------------------------------------------------------------------------
-const RISER_HALF := 21.0          # half its side-on thickness (7 frame px × 3): the pivot above the heels
+const RISER_HEELS := 38.0         # lying, its toes are this far from where it will stand (its head end 74-78 the other way: up to 116 px of it, nest.py RISER_W); measured off the strip, breach_test
 const RISER_FEET := 49.0          # origin → feet (collision-bottom), measured (docs/Y_PLANES.md)
-const RISER_FLAT := 0.5           # lying, it's squashed this much across its body (it lies flat)
+const RISE_ANIM := "Rise"
+const RISE_FIRST := 3             # the strip's first frame of getting up: 0 is lying there, 1 and 2 a twitch
 const RISER_RANGE := 105.0        # |dx| that stirs it (+ a seeded jitter)
 const RISER_RISE_TIME := 1.3
 const TUTORIAL_RISE_TIME := 2.8      # the tutorial neighbour: slow enough to WATCH her get up
@@ -694,7 +778,6 @@ var _riser_range := RISER_RANGE
 var _riser_twitch := 0.7
 var _riser_dy := 0.0              # lying this far off its standing line (the art's spot); 0 once up
 var _riser_pos0 := Vector2.ZERO
-var _riser_scale0 := Vector2.ONE
 
 
 func start_riser(head_dir: float, seed_text: String, lie_dy: float = 0.0) -> void:
@@ -708,16 +791,13 @@ func start_riser(head_dir: float, seed_text: String, lie_dy: float = 0.0) -> voi
 	_riser_twitch = rng.randf_range(0.45, 1.2)
 	_riser_dy = clampf(lie_dy, -24.0, 12.0)
 	_riser_pos0 = animated_sprite.position
-	_riser_scale0 = animated_sprite.scale
 	state = "dormant"
 	velocity = Vector2.ZERO
 	set_collision_layer_value(1, false)
 	set_collision_mask_value(1, false)
 	z_index = 0                                   # on the floor, under the living
-	animated_sprite.play("Idle")
-	animated_sprite.pause()
-	animated_sprite.frame = 0
-	animated_sprite.flip_h = _riser_dir > 0.0     # lying on its back: its face up, not into the floor
+	animated_sprite.stop()
+	animated_sprite.flip_h = _riser_dir > 0.0     # (the strip lies with its head end to the left)
 	_riser_pose(1.0, 0.0)
 	add_to_group("riser")
 
@@ -726,14 +806,16 @@ func is_riser_down() -> bool:
 	return riser_phase == "lying" or riser_phase == "twitch"
 
 
-## k = 1 lying .. 0 upright; jerk = a little extra lift (a twitch).
+## k = 1 lying .. 0 upright; jerk = how far a twitch has gone (0..1).
 func _riser_pose(k: float, jerk: float) -> void:
-	var th := _riser_dir * PI * 0.5 * clampf(k - jerk, 0.0, 1.0)
-	var flat := lerpf(1.0, RISER_FLAT, clampf(k * 1.25, 0.0, 1.0))
-	animated_sprite.scale = Vector2(_riser_scale0.x * flat, _riser_scale0.y)
-	var pivot := Vector2(0.0, RISER_FEET - RISER_HALF * flat)       # about the heels, its back on the floor
-	animated_sprite.rotation = th
-	animated_sprite.position = pivot + (_riser_pos0 - pivot).rotated(th) + Vector2(0.0, _riser_dy * k)
+	if animated_sprite.animation != RISE_ANIM:
+		animated_sprite.animation = RISE_ANIM
+	var up: int = animated_sprite.sprite_frames.get_frame_count(RISE_ANIM) - RISE_FIRST
+	if k >= 1.0:
+		animated_sprite.frame = 0 if jerk < 0.25 else (1 if jerk < 0.75 else 2)
+	else:
+		animated_sprite.frame = RISE_FIRST + clampi(int((1.0 - k) * float(up)), 0, up - 1)
+	animated_sprite.position = _riser_pos0 + Vector2(0.0, _riser_dy * k)
 
 
 func _riser_tick(delta: float) -> void:
@@ -748,17 +830,15 @@ func _riser_tick(delta: float) -> void:
 				riser_phase = "twitch"
 				_riser_t = 0.0
 		"twitch":
-			# a few small jerks — a hand, the head — stiller between
-			var jerk := 0.0
-			if fmod(_riser_t, 0.34) < 0.1:
-				jerk = absf(sin(_riser_t * 55.0)) * 0.05
-			_riser_pose(1.0, jerk)
+			# a few jerks of a hand, not all of them as big, still between
+			var beat := fmod(_riser_t, 0.34)
+			var big := int(_riser_t / 0.34) % 3 != 1
+			_riser_pose(1.0, 0.0 if beat > 0.15 else (1.0 if big and beat > 0.05 and beat < 0.11 else 0.5))
 			if _riser_t >= _riser_twitch:
 				_riser_begin_rise()
 		"rise":
-			var k := clampf(_riser_t / _riser_rise_time, 0.0, 1.0)
-			var e := k * k * (3.0 - 2.0 * k)                 # stiff: slow off the floor, slow into place
-			_riser_pose(1.0 - e, 0.0)
+			var k := clampf(_riser_t / _riser_rise_time, 0.001, 1.0)
+			_riser_pose(1.0 - k, 0.0)                        # (slow off the floor, slow into place: the drawing's own timing, RISE_KEYS)
 			if k >= 1.0:
 				_riser_up()
 
@@ -766,10 +846,7 @@ func _riser_tick(delta: float) -> void:
 func _riser_begin_rise() -> void:
 	riser_phase = "rise"
 	_riser_t = 0.0
-	if moan_player != null:
-		moan_player.stream = MOAN_STREAMS.pick_random()
-		moan_player.pitch_scale = voice_pitch * 0.8
-		moan_player.play()
+	EnemyVoice.arrive(self, 0.8)
 	if not riser_scripted and is_instance_valid(player) and absf(player.global_position.x - global_position.x) < 260.0:
 		HUD.show_feedback(RISER_WAKE_LINES[posmod(hash(spawn_key), RISER_WAKE_LINES.size())])
 
@@ -781,9 +858,7 @@ func _riser_up() -> void:
 	riser_phase = ""
 	_riser_dy = 0.0
 	_riser_pose(0.0, 0.0)
-	animated_sprite.rotation = 0.0
 	animated_sprite.position = _riser_pos0
-	animated_sprite.scale = _riser_scale0
 	remove_from_group("riser")
 	z_index = 1
 	set_collision_layer_value(1, true)
@@ -824,17 +899,7 @@ func _ready() -> void:
 	add_to_group("zombie")
 	_set_hp_from_floor()
 	_register_zombie_exceptions()
-	moan_player = AudioStreamPlayer2D.new()
-	moan_player.name = "MoanPlayer"
-	moan_player.volume_db = -2.0
-	moan_player.max_distance = 650.0
-	# Enemy SFX bus so the stair ascent can fade the floor's moans out without
-	# quieting the music (see Game._ensure_enemy_bus).
-	if AudioServer.get_bus_index(Game.ENEMY_BUS) != -1:
-		moan_player.bus = Game.ENEMY_BUS
-	add_child(moan_player)
-	voice_pitch = randf_range(0.82, 1.22)
-	moan_timer = randf_range(0.5, 9.0)
+	moan_player = EnemyVoice.open(self)
 
 func _register_zombie_exceptions() -> void:
 	# Swarm fix: zombies ignore collisions with each other (mutually), so a group
@@ -1010,6 +1075,22 @@ func _reach_to_player() -> float:
 		return INF
 	return absf(player.global_position.x - global_position.x)
 
+# --- its turn in a crowd (enemy_crowd.gd "TAKING TURNS") ---
+## Does it take turns with the others at all? (A plant spits from across the room on its own cycle.)
+func keeps_turn() -> bool:
+	return true
+
+
+## The seconds after it begins its attack at which each blow of it lands.
+func swing_blows() -> Array:
+	return [ATTACK_WIND]
+
+
+## The seconds until each blow it has already begun comes down (none when it is not mid-swing).
+func blows_due() -> Array:
+	return [state_timer] if state == "attack" else []
+
+
 func _attack_reach() -> float:
 	return maxf(ATTACK_RANGE, _body_half_width() + PLAYER_HALF_WIDTH + REACH_PAST_CONTACT) + _reach_bonus()
 
@@ -1030,9 +1111,14 @@ func _reach_bonus() -> float:
 # (and crawler / long-arm) strike in melee; the spitter overrides this to launch a
 # projectile instead. Base = a melee hit if the player is still within reach.
 func _deliver_attack(distance: float) -> void:
+	Foley.at(get_parent(), "claw", global_position, -12.0)          # its arm through the air, whether or not it finds anybody
 	if distance <= _attack_reach() + _crowd_bonus:
 		if player and player.has_method("receive_hit"):
-			player.receive_hit(ATTACK_DAMAGE * (2 if on_fire else 1))
+			var hit: int = ATTACK_DAMAGE * (2 if on_fire else 1)
+			if tutorial_mercy and WorldState.player_health >= TUTORIAL_MERCY_HEALTH:
+				hit = 0
+			if player.receive_hit(hit):
+				EnemyVoice.blow(player, hit)
 
 
 func receive_damage(amount: int, damage_type: String) -> void:
@@ -1054,6 +1140,7 @@ func receive_damage(amount: int, damage_type: String) -> void:
 			state = "hit"
 			state_timer = HIT_DURATION
 			animated_sprite.play("Hit")
+			EnemyVoice.say(self, "hurt")
 		return
 	current_hp -= amount
 	if current_hp <= 0:
@@ -1082,6 +1169,7 @@ func receive_damage(amount: int, damage_type: String) -> void:
 func _hurt() -> void:
 	hurt_timer = HURT_TIME
 	ENEMY_HURT.blink(self, HURT_TIME)
+	EnemyVoice.say(self, "hurt")
 	_make_passable_to_player()
 	if state == "knockdown":
 		return
@@ -1135,6 +1223,10 @@ func _die() -> void:
 	if riser_phase != "":
 		_riser_up()
 	is_dead = true
+	EnemyVoice.say(self, "death")
+	Foley.fall(self)
+	_fall_off_the_stairs()
+	ENEMY_PLANE.lay_down(self)
 	WorldState.note_kill()          # journal stat: enemies felled this run
 	if is_inside_tree():
 		get_tree().call_group("survivor", "on_dead_down", self)     # a defender fighting nearby has been helped (Survivor.on_dead_down)
@@ -1158,10 +1250,11 @@ func _die() -> void:
 	set_collision_layer_value(1, false)
 	set_collision_mask_value(1, false)
 	if spawn_key != "" and not WorldState.killed_zombies.has(spawn_key):
+		var rests := _resting_place()
 		WorldState.killed_zombies[spawn_key] = {
-			"x": snappedf(global_position.x, 1.0),
-			"y": snappedf(global_position.y, 1.0),
-			"floor": WorldState.current_floor,
+			"x": snappedf(float(rests["x"]), 1.0),
+			"y": snappedf(float(rests["y"]), 1.0),
+			"floor": int(rests["floor"]),
 			"scene": WorldState.world_scene_of(self),   # the floor it's IN, not current_scene
 			"apartment_id": WorldState.current_apartment_id,
 			"type": corpse_kind
@@ -1197,7 +1290,7 @@ func _die() -> void:
 		drop.drop_key = String(loot["key"])
 		get_parent().add_child(drop)
 		# Fly out of the corpse, bounce, and settle on the floor near it (not floating).
-		drop.toss(global_position, feet_y, 1.0 if randf() < 0.5 else -1.0)
+		drop.toss(Vector2(global_position.x, _drop_line_y()), feet_y, 1.0 if randf() < 0.5 else -1.0)
  
 	await animated_sprite.animation_finished
 	animated_sprite.pause()
@@ -1231,14 +1324,19 @@ func _drop_tutorial_cash() -> void:
 const WORLD_DROP := preload("res://scripts/world_drop.gd")   # for REST_LIFT (rest position)
 
 
+func _drop_line_y() -> float:
+	# The body's own line - or, killed on the stairs, the landing's: what it carried is never lost down a shaft or left hanging over the steps.
+	return _stair_plane_y if _stair_drop != "" else global_position.y
+
+
 func _drop_feet_y() -> float:
 	# The floor line this rig's feet rest on (collision-bottom) — where a drop should settle.
 	var cs = get_node_or_null("CollisionShape2D")
 	if cs != null and cs.shape is CapsuleShape2D:
-		return global_position.y + cs.position.y + (cs.shape as CapsuleShape2D).height * 0.5
+		return _drop_line_y() + cs.position.y + (cs.shape as CapsuleShape2D).height * 0.5
 	if cs != null and cs.shape is RectangleShape2D:
-		return global_position.y + cs.position.y + (cs.shape as RectangleShape2D).size.y * 0.5
-	return global_position.y + 49.0
+		return _drop_line_y() + cs.position.y + (cs.shape as RectangleShape2D).size.y * 0.5
+	return _drop_line_y() + 49.0
 
 
 func _drop_key() -> void:
@@ -1303,6 +1401,7 @@ func _sync_walk_cadence() -> void:
 
 func _physics_process(delta: float) -> void:
 	if is_dead:
+		_stair_drop_tick(delta)
 		return
 
 	if riser_phase != "":
@@ -1317,13 +1416,8 @@ func _physics_process(delta: float) -> void:
 			_alert_positional = false
 	_spread_cd = maxf(0.0, _spread_cd - delta)
 
-	moan_timer -= delta
-	if moan_timer <= 0.0:
-		moan_timer = randf_range(3.0, 14.0)
-		moan_player.stream = MOAN_STREAMS.pick_random()
-		moan_player.pitch_scale = voice_pitch * randf_range(0.95, 1.05)
-		moan_player.play()
-	EnemySteps.tick(self, delta, voice_pitch * 0.9)
+	EnemyVoice.tick(self, delta)
+	EnemySteps.tick(self, delta, voice_pitch * 0.9, EnemySteps.DEFAULT_DB, "slither" if EnemyVoice.kind_of(self) in Foley.WET.slice(0, 3) else "")
 
 	# Stairwell horde: while idle up in the shaft, run the shuffle/slice; it returns
 	# false the frame it commits to coming down, so normal AI takes over seamlessly.
@@ -1334,11 +1428,14 @@ func _physics_process(delta: float) -> void:
 
 	if hurt_timer > 0.0:
 		hurt_timer -= delta
+	blow_ago += delta
 	# The balcony plane: a step up/down owns the frame; otherwise keep other-plane bodies apart.
 	if ENEMY_PLANE.tick(self, delta):
 		return
 	if is_instance_valid(player) and not ENEMY_PLANE.same_plane(self, player):
 		_make_passable_to_player()
+
+	FireSense.before(self, delta)
 
 	match state:
 		"knockdown":
@@ -1372,12 +1469,17 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0
 			state_timer -= delta
 			if state_timer <= 0:
-				if EnemyMind.prey_is_ally(self):
+				var at_player := not EnemyMind.prey_is_ally(self)
+				if not at_player:
 					EnemyMind.deliver_ally_attack(self, ATTACK_DAMAGE * (2 if on_fire else 1))   # the bite was for a survivor
 				else:
 					_deliver_attack(_reach_to_player())
+				blow_ago = 0.0
 				state = "chase"
-				animated_sprite.play("Walk")
+				if at_player and keeps_turn() and not tutorial_scripted:
+					animated_sprite.speed_scale = 1.0          # the strip plays on: its arms come back (FOLLOW_THROUGH, below)
+				else:
+					animated_sprite.play("Walk")
 		"distracted":
 			_try_resolidify()
 			distraction_timer -= delta
@@ -1433,7 +1535,7 @@ func _physics_process(delta: float) -> void:
 				# A noise that carried its source (_alert_positional) tells me WHERE, not who/where-now: my sight stays
 				# normal and I go and look (EnemyMind). Only a source-less alert still means "I know".
 				# (My sight reaches as far as the LIGHT ON THEM lets it: less into the dark, further to a lit torch — Stealth.sight_scale, 1.0 whenever they are plainly lit.)
-				var effective_detection = DETECTION_RANGE * Stealth.sight_scale(player) if (alert_timer <= 0 or _alert_positional) else 2000.0
+				var effective_detection = DETECTION_RANGE * Stealth.sight_scale(player) * EnemyMind.sight_scale(self) if (alert_timer <= 0 or _alert_positional) else 2000.0
 				if tutorial_scripted:
 					effective_detection = 2000.0  # always aware once released
 				# STEALTH (docs/STEALTH_SPACES.md): a player hiding in furniture (or crouched behind cover) is simply outside my sight — whatever my alert — and a
@@ -1458,6 +1560,9 @@ func _physics_process(delta: float) -> void:
 					EnemyMind.tick_ally(self, ally, move_speed, ATTACK_WIND)
 				elif _ai_override(reach, distance, effective_detection):
 					pass   # a subclass with its own tactics (spitter kiting, crawler pounce) owns this frame
+				elif blow_ago < FOLLOW_THROUGH and animated_sprite.animation == &"Attack" and keeps_turn() and not tutorial_scripted:
+					state = "chase"
+					velocity.x = 0           # it has just struck: the end of the Attack strip plays out where it stands
 				elif crank > 0 and reach < stand - CROWD_BACKOFF_SLACK:
 					# too close for my place (a stack): shuffle back, still facing the player
 					state = "chase"
@@ -1465,6 +1570,13 @@ func _physics_process(delta: float) -> void:
 					velocity.x = -face * move_speed * CROWD_BACKOFF_SPEED
 					animated_sprite.flip_h = face < 0
 					animated_sprite.play("Walk")
+				elif reach <= _attack_reach() + ENEMY_CROWD.reach_bonus(crank) and not tutorial_scripted and not ENEMY_CROWD.my_turn(self, player):
+					# In reach, and not its turn (it has just struck, or another's blow is on its way): it stands there facing them, ready.
+					waited_frame = Engine.get_physics_frames()
+					state = "chase"
+					velocity.x = 0
+					animated_sprite.flip_h = player.global_position.x < global_position.x
+					animated_sprite.play("Idle")
 				elif reach <= _attack_reach() + ENEMY_CROWD.reach_bonus(crank):
 					_crowd_bonus = ENEMY_CROWD.reach_bonus(crank)
 					state = "attack"
@@ -1473,6 +1585,7 @@ func _physics_process(delta: float) -> void:
 					# having walked at the player - one already in reach where it stood, like a Chimera (its lash is longer than its sight), or one the player has since walked past - swung with its back to them.
 					animated_sprite.flip_h = player.global_position.x < global_position.x
 					animated_sprite.play("Attack")
+					EnemyVoice.say(self, "strike")
 				elif crank > ENEMY_CROWD.MAX_ATTACK_RANK and reach <= stand and distance <= effective_detection:
 					# deep in the pack: hold my place, facing the player, until one opens up
 					state = "chase"
@@ -1511,6 +1624,8 @@ func _physics_process(delta: float) -> void:
 						EnemyMind.spotted(self, player)
 				else:
 					prey = null
+	flank.tick(self, delta)
+	FireSense.after(self, delta)
 	move_and_slide()
 	ENEMY_PLANE.hold(self)
 	_sync_walk_cadence()

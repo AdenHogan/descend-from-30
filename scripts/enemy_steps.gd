@@ -26,8 +26,8 @@ const MOAN_HEADROOM := 14.0
 
 
 ## Advance one enemy's step timer; plays a footfall when due. `pitch` = its voice/size pitch
-## (big ones are lower), `db` = its loudness trim.
-static func tick(e: CharacterBody2D, delta: float, pitch: float = 1.0, db: float = DEFAULT_DB) -> void:
+## (big ones are lower), `db` = its loudness trim, `foley` = a set of its own (the Deep's tread, what drags itself: scripts/foley.gd).
+static func tick(e: CharacterBody2D, delta: float, pitch: float = 1.0, db: float = DEFAULT_DB, foley: String = "") -> void:
 	if not is_instance_valid(e) or e.is_dead:
 		return
 	var wall = e.get("wall_mode")                   # crawlers only: "" on the floor, else clinging / dropping
@@ -51,6 +51,6 @@ static func tick(e: CharacterBody2D, delta: float, pitch: float = 1.0, db: float
 			p.bus = Game.ENEMY_BUS
 		e.add_child(p)
 	p.volume_db = db
-	p.stream = STREAMS[randi() % STREAMS.size()]
+	p.stream = STREAMS[randi() % STREAMS.size()] if foley == "" else Foley.one(foley)
 	p.pitch_scale = pitch * randf_range(0.92, 1.08)
 	p.play()

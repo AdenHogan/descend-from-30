@@ -22,6 +22,7 @@ func _ready() -> void:
 	_test_emit_noise()
 	_test_categories()
 	_test_apartment_report()
+	await _test_near_line()
 	_test_floor_below_report()
 	_test_overlay()
 	_test_listen_cancel()
@@ -108,6 +109,80 @@ func _test_apartment_report() -> void:
 	var near_b = WorldState.get_listen_nearness("apartment", apt)
 	check(near_a == near_b and near_a >= 0.0 and near_a <= 1.0,
 		"nearness is stable and in [0,1]")
+
+
+## Round 66: "text that says whether an enemy sounds close also". The words are checked against the REAL flat: the things standing in it and where the player comes in.
+func _test_near_line() -> void:
+	print("[how close to the door]")
+	WorldState.new_game()
+	WorldState.is_first_run = false
+	WorldState.master_seed = 5151
+	WorldState.current_run = 2
+	var said := {}
+	var built := 0
+	var wrong: Array = []
+	for k in 36:
+		var f: int = 26 - k % 9
+		var apt := "%d0%d" % [f, 1 + k % 5]
+		if WorldState.get_door_state(apt) == WorldState.DoorState.BREACHED or not WorldState.flat_lays_ordinary_dead(apt):
+			continue
+		WorldState.door_states[apt] = WorldState.DoorState.OPEN
+		var rep: Dictionary = WorldState.get_listen_report_for_apartment(apt)
+		WorldState.current_apartment_id = apt
+		WorldState.current_floor = f
+		WorldState.spawn_source = "door"
+		var room = load("res://scenes/room.tscn").instantiate()
+		add_child(room)
+		await get_tree().process_frame
+		var px: float = room.get_node("Player").global_position.x
+		var best := INF
+		for z in get_tree().get_nodes_in_group("zombie"):
+			if not str(z.spawn_key).contains(":riser:") and z.get("back_plane") != true and absf(z.global_position.y - room.get_node("Player").global_position.y) < 60.0:
+				best = minf(best, absf(z.global_position.x - px))
+		var want := ""
+		if best <= WorldState.LISTEN_AT_DOOR:
+			want = "door"
+		elif best <= WorldState.LISTEN_CLOSE:
+			want = "close"
+		elif best < INF:
+			want = "far"
+		var got := ""
+		for key in WorldState.LISTEN_NEAR_LINES:
+			if str(rep["near_line"]) == WorldState.LISTEN_NEAR_LINES[key]:
+				got = str(key).trim_suffix("_many")
+		built += 1
+		said[got] = int(said.get(got, 0)) + 1
+		if got != want:
+			wrong.append([apt, got, want, best])
+		if best < INF:
+			check(absf(WorldState.flat_nearest_gap(apt) - best) <= 45.0, "%s: heard at %.0f px, really %.0f" % [apt, WorldState.flat_nearest_gap(apt), best])
+		room.queue_free()
+		await get_tree().process_frame
+	check(wrong.size() <= 1, "the words are true of the room behind the door in %d flats (%s)" % [built, wrong])
+	check(int(said.get("door", 0)) + int(said.get("close", 0)) >= 3 and int(said.get("far", 0)) >= 3 and int(said.get("", 0)) >= 2, "all of it is heard: at the door, close, further in, nothing (%s)" % said)
+	var player = load("res://scenes/player.tscn").instantiate()
+	add_child(player)
+	player.start_listen(Vector2(500, 388), {"count": 1, "line": "One.", "near_line": "Close."})
+	check(player.listen_report_line == "One.\nClose.", "the player is told both")
+	player._cancel_listen()
+	WorldState.current_floor = 30                       # the warm-up floor: listening there never conjures anything (elsewhere it can)
+	for z in get_tree().get_nodes_in_group("zombie"):
+		z.free()
+	var host = load("res://scenes/hallway.tscn").instantiate()
+	add_child(host)
+	var hp = host.get_node("Player")
+	for z in get_tree().get_nodes_in_group("zombie"):
+		z.free()
+	for i in 400:
+		hp._roll_listen_ambush()
+	check(get_tree().get_nodes_in_group("zombie").is_empty(), "four hundred listens on floor 30 bring nobody")
+	WorldState.current_floor = 20
+	for i in 400:
+		hp._roll_listen_ambush()
+	check(not get_tree().get_nodes_in_group("zombie").is_empty(), "...on floor 20 they do")
+	host.queue_free()
+	player.queue_free()
+	await get_tree().process_frame
 
 
 func _test_floor_below_report() -> void:

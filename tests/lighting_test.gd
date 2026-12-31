@@ -96,7 +96,7 @@ func _test_lamp_rig_builds() -> void:
 	var rig := FLOOR_LIGHTING.new()
 	add_child(rig)
 	rig.setup(30)
-	var sconce := FLOOR_LIGHTING.sconce_texture()
+	var sconce: Texture2D = FLOOR_LIGHTING.sconce_wide_texture() if WorldState.current_run < 3 else FLOOR_LIGHTING.sconce_texture()      # by day and dusk a lamp washes the wall too (round 59)
 	var lamps := 0
 	var windows := 0
 	var fixtures := 0

@@ -11,13 +11,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import furn as F
-import furnlib as FL
 import propkit as K
 from furnlib import piece
-from pixlib import hexc, shade, mix
+from pixlib import hexc, shade
 from furn_bedroom import CLOTH
 
-OUTLINE = hexc('2a1c17')
 WICKER, WICKER_DK, WICKER_LT = hexc('a8845a'), hexc('6b4f30'), hexc('c9a478')
 
 
@@ -168,28 +166,4 @@ def clothes_rail(c, ox, oy, p):
        variants={'a': {'seed': 34, 'col': '9a8a5a'}, 'b': {'seed': 41, 'col': '6a5a42'}},
        note='a dried stain on the boards: an irregular tide-line with a darker rim, a paler middle and a few spots')
 def floor_stain(c, ox, oy, p):
-    rng = random.Random(p['seed'])
-    base = hexc(p['col'])
-    cx, cy, rx, ry = ox + 13.5, oy - 3.6, 11.0, 3.4
-    ph = [rng.random() * 6.28 for _ in range(3)]
-    for y in range(oy - 8, oy + 1):
-        for x in range(ox, ox + 28):
-            u, v = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
-            th = math.atan2(v, u)
-            wob = 1.0 + 0.16 * math.sin(2 * th + ph[0]) + 0.10 * math.sin(3 * th + ph[1]) + 0.05 * math.sin(5 * th + ph[2])
-            r = math.sqrt(u * u + v * v) / wob
-            if r > 1.0:
-                continue
-            if r > 0.78:
-                col = shade(base, 0.62)                                                      # the dried rim: darker
-                if rng.random() < 0.18:
-                    col = shade(base, 0.8)
-            else:
-                col = mix(shade(base, 0.92), shade(base, 1.18), 1.0 - r) if rng.random() > 0.12 else shade(base, 0.85)
-            c.put(x, y, tuple(col[:3]) + (215 if r > 0.78 else 185,))
-    for _ in range(7):                                                                         # a few spots flicked out beyond the edge
-        a = rng.random() * 6.28
-        d = 1.12 + rng.random() * 0.35
-        x, y = int(cx + math.cos(a) * rx * d), int(cy + math.sin(a) * ry * d)
-        if ox <= x < ox + 28 and oy - 8 <= y <= oy:
-            c.put(x, y, shade(base, 0.7))
+    F.floor_stain(c, ox + 13.5, oy - 3.6, 10.6, 3.0, hexc(p['col']), seed=p['seed'], alpha=(215, 185), spots=7)

@@ -37,6 +37,7 @@ func _ready() -> void:
 	await _test_backdrop_fire_rules()
 	await _test_upper_fire_spares_backdrop()
 	await _test_enemy_balcony_plane()
+	await _test_called_up_before_it_settles()
 	await _test_balcony_spawn_and_memory()
 	await _test_descent_lands_on_plane()
 	await _test_pan_does_not_wait_for_a_renderer()
@@ -805,6 +806,48 @@ func _test_enemy_balcony_plane() -> void:
 	room.free()
 	await get_tree().process_frame
 	WorldState.inventory = []
+
+
+func _test_called_up_before_it_settles() -> void:
+	# Round 59 (found by tools/monkey's random keys): a thing is laid in a flat 17 px low and settles over its first frames. One beside the balcony can be called up on the very first of them: the low
+	# line was taken for the floor, and it stood out there on nothing, 16 px under the player's feet.
+	print("[called up to the balcony before it has settled]")
+	WorldState.new_game()
+	WorldState.is_first_run = false
+	WorldState.tutorial_completed = true
+	WorldState.god_mode = true
+	WorldState.master_seed = 4242
+	WorldState.apartment_layouts.clear()
+	var room := _plane_room("2301")
+	await get_tree().physics_frame
+	for z in get_tree().get_nodes_in_group("zombie"):
+		z.free()
+	var cx: float = room.balcony_centers[0]
+	var p = room.get_node("Player")
+	p.global_position = Vector2(cx, 320)
+	await get_tree().physics_frame
+	for kind in ["standard", "big", "crawler"]:
+		p.enter_balcony_plane(cx)
+		for i in range(30):
+			await get_tree().physics_frame
+		var z = load("res://scenes/enemy_zombie_%s.tscn" % kind).instantiate()
+		z.position = Vector2(cx + 20.0, 321.0)
+		z.alert_timer = 30.0
+		z.state = "chase"
+		room.add_child(z)
+		for i in range(60):
+			await get_tree().physics_frame
+		check(z.on_balcony_plane and absf(z._drop_feet_y() - BalconyGeo.FEET) <= 1.0, "%s: up on the balcony, on its line (feet %.1f)" % [kind, z._drop_feet_y()])
+		p.exit_balcony_plane()
+		for i in range(90):
+			await get_tree().physics_frame
+		check(not z.on_balcony_plane and absf(z._drop_feet_y() - BalconyGeo.LANE_FEET) <= 2.0, "%s: and back down on the room's (feet %.1f)" % [kind, z._drop_feet_y()])
+		z.place_on_balcony(cx, 321.0)
+		check(absf(z._drop_feet_y() - BalconyGeo.FEET) <= 1.0, "%s: a save that remembers the low line is put right (feet %.1f)" % [kind, z._drop_feet_y()])
+		z.free()
+	room.free()
+	await get_tree().process_frame
+	WorldState.god_mode = false
 
 
 func _test_balcony_spawn_and_memory() -> void:

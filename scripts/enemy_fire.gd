@@ -37,6 +37,7 @@ func _ready() -> void:
 	_rng.seed = hash(get_instance_id()) ^ 0x5F3A
 	for i in range(FLAMES_MAX):
 		_flames.append(_new_flame(-_rng.randf() * LIFE_MAX))     # staggered so they don't all pop together
+	FireSound.crackle(self)
 
 
 ## How many licks are up right now (grows the longer it has been alight).

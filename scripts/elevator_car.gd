@@ -17,15 +17,17 @@ var direction: int = -1             # -1 down, +1 up
 var door_open: float = 0.0          # 0 closed .. 1 fully open (the manager tweens it on arrival)
 var _sweep: float = 0.0             # scroll offset for the passing-floor light sweep
 
-# Corridor tileset palette (sampled from Building_Floor Hallway.png) — the glimpse of
-# hallway seen through the opening doors: a light tan wall over an orange banded
-# wainscot with darker stripes.
-const HALL_WALL := Color(0.89, 0.76, 0.59)     # tan wall  (#e4c396)
-const HALL_WALL_HI := Color(0.95, 0.86, 0.66)  # lighter tan trim
-const HALL_TRIM := Color(0.98, 0.92, 0.74)     # bright moulding line above the wainscot
-const HALL_BAND := Color(0.80, 0.52, 0.14)     # orange wainscot  (#cd8521)
-const HALL_STRIPE := Color(0.60, 0.29, 0.15)   # dark stripe / baseboard  (#994626)
-const DOOR_COL := Color(0.23, 0.24, 0.27)
+# The car itself is two pictures (tools/art/lift_car.py, round 59): the inside with its doorway cut out, and one door panel. Behind the doorway stands the corridor of the floor the lift has come to
+# (the floor's own art, on the same feet line as the car), then the two panels; the car goes over them, so an opening door slides away behind the wall.
+const CAR_TEX := preload("res://assets/rooms/lift_car.png")
+const DOOR_TEX := preload("res://assets/rooms/lift_door.png")
+const DOORWAY := Rect2(42, 45, 108, 96)      # in the car picture (tools/art/lift_car.py DOOR)
+const HALL_FEET_ROW := 166                   # the corridor art's row that meets the car's sill: the front of the skirting's floor
+const HALL_AT_X := 338                       # ...and the column the doorway looks out on: a stretch of wall between two doors
+
+var floor_num: int = 0                       # whose corridor shows through the opening doors (the manager sets it)
+var _hall: Texture2D = null
+var _hall_of: int = -1
 
 
 func _process(delta: float) -> void:
@@ -37,77 +39,37 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	# Dark shaft/void filling the screen behind the car.
 	draw_rect(Rect2(-4000, -4000, 8000, 8000), Color(0.03, 0.03, 0.04))
-
-	var l := -HALF_W
-	var r := HALF_W
-	var t := -HALF_H
-	var b := HALF_H
-	var w := r - l
-	var h := b - t
-
-	# Car shell (metal walls).
-	draw_rect(Rect2(l, t, w, h), Color(0.20, 0.21, 0.24))
-
-	# Thin side walls (roomy interior).
-	var sw := w * 0.09
-	draw_rect(Rect2(l, t, sw, h), Color(0.15, 0.16, 0.19))
-	draw_rect(Rect2(r - sw, t, sw, h), Color(0.15, 0.16, 0.19))
-
-	# Back wall (lighter, inset for depth).
-	var bl := l + sw
-	var br := r - sw
-	var bw := br - bl
-	draw_rect(Rect2(bl, t + h * 0.03, bw, h * 0.9), Color(0.27, 0.28, 0.31))
-
-	# Passing-floor light sweep on the back wall (behind everything else on it).
-	if phase == "moving":
-		_draw_sweep(bl, bw, t + h * 0.03, h * 0.9)
-
-	# Ceiling light strip + a soft warm wash beneath it.
-	draw_rect(Rect2(bl + bw * 0.30, t + h * 0.05, bw * 0.40, h * 0.035), Color(1.0, 0.95, 0.72))
-	draw_rect(Rect2(bl, t + h * 0.085, bw, h * 0.11), Color(1.0, 0.9, 0.62, 0.05))
-
-	# Doors on the back wall. Behind them is a glimpse of the hallway beyond (in the
-	# corridor palette); the two panels slide apart by `door_open` to reveal it on arrival.
-	var dtop := t + h * 0.28
-	var dbot := b - h * 0.12
-	var ddl := bl + bw * 0.16
-	var ddw := bw * 0.68
-	var dcx := ddl + ddw * 0.5
-	var dh := dbot - dtop
-	# The hallway seen through the opening (only worth drawing once the doors crack open).
+	var at := Vector2(-HALF_W, -HALF_H)
+	var way := Rect2(at + DOORWAY.position, DOORWAY.size)
+	draw_rect(way, Color(0.05, 0.05, 0.06))
 	if door_open > 0.01:
-		_draw_hallway(ddl, dtop, ddw, dh)
-	# Two sliding panels; each tucks toward its side wall as the doors open.
-	var slide := door_open * (ddw * 0.5)
-	var half := ddw * 0.5
-	draw_rect(Rect2(ddl - slide, dtop, half, dh), DOOR_COL)
-	draw_rect(Rect2(dcx + slide, dtop, half, dh), DOOR_COL)
-	draw_line(Vector2(ddl - slide, dtop), Vector2(ddl - slide, dbot), Color(0.12, 0.12, 0.14), 1.0)
-	draw_line(Vector2(dcx + slide + half, dtop), Vector2(dcx + slide + half, dbot), Color(0.12, 0.12, 0.14), 1.0)
-	if door_open < 0.03:
-		draw_line(Vector2(dcx, dtop), Vector2(dcx, dbot), Color(0.09, 0.09, 0.11), 2.0)
-
-	# Handrail across the back wall.
-	var ry := dtop - h * 0.02
-	draw_line(Vector2(bl + 6, ry), Vector2(br - 6, ry), Color(0.46, 0.48, 0.52), 2.0)
-
-	# Floor plate (the occupants stand on this).
-	draw_rect(Rect2(l, b - h * 0.10, w, h * 0.10), Color(0.12, 0.13, 0.15))
+		_draw_hallway(way)
+	# Two sliding panels, each going away behind the wall on its own side.
+	var slide: float = round(door_open * DOORWAY.size.x * 0.5)
+	var half: float = DOORWAY.size.x * 0.5
+	if slide < half:
+		var part := Vector2(half - slide, DOORWAY.size.y)
+		draw_texture_rect_region(DOOR_TEX, Rect2(way.position, part), Rect2(Vector2(slide, 0), part))
+		draw_set_transform(Vector2(way.end.x, way.position.y), 0.0, Vector2(-1, 1))
+		draw_texture_rect_region(DOOR_TEX, Rect2(Vector2.ZERO, part), Rect2(Vector2(slide, 0), part))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_texture(CAR_TEX, at)
+	# Passing-floor light washing over the back wall.
+	if phase == "moving":
+		_draw_sweep(-HALF_W + 17.0, HALF_W * 2.0 - 34.0, -HALF_H + 14.0, 130.0)
 
 
-func _draw_hallway(x: float, y: float, w: float, hgt: float) -> void:
-	# A brief glimpse of the corridor beyond the doors, matching the building tileset:
-	# a light tan wall on top, a bright moulding line, then the orange wainscot band
-	# with two darker stripes near the floor.
-	var wall_h := hgt * 0.52
-	var band_h := hgt - wall_h
-	draw_rect(Rect2(x, y, w, wall_h), HALL_WALL)
-	draw_rect(Rect2(x, y, w, hgt * 0.06), HALL_WALL_HI)               # lighter top trim
-	draw_rect(Rect2(x, y + wall_h - 2.0, w, 2.0), HALL_TRIM)          # moulding above the band
-	draw_rect(Rect2(x, y + wall_h, w, band_h), HALL_BAND)            # orange wainscot
-	draw_rect(Rect2(x, y + wall_h + band_h * 0.36, w, 3.0), HALL_STRIPE)
-	draw_rect(Rect2(x, y + hgt - 3.0, w, 3.0), HALL_STRIPE)          # baseboard at the floor
+## The corridor beyond the doors: that floor's own wall and floor.
+func _draw_hallway(way: Rect2) -> void:
+	if _hall == null or _hall_of != floor_num:
+		_hall_of = floor_num
+		var bf := preload("res://scripts/building_floors.gd")
+		var path: String = bf.corridor_art_path(clampi(floor_num, 1, 29), WorldState.current_run)
+		_hall = load(path) if ResourceLoader.exists(path) else null
+	if _hall == null:
+		return
+	var src := Rect2(Vector2(HALL_AT_X, HALL_FEET_ROW - DOORWAY.size.y), DOORWAY.size)
+	draw_texture_rect_region(_hall, way, src, WorldState.ambient_color(floor_num).lerp(Color.WHITE, 0.25))
 
 
 func _draw_sweep(x0: float, w: float, y0: float, span: float) -> void:

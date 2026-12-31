@@ -24,7 +24,6 @@ Out:  assets/rooms/fuse_box_fx.png, assets/rooms/fuse_box.json
 """
 import json
 import os
-import random
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -91,15 +90,6 @@ def _glyph(c, x, y, ch, col):
                 c.put(x + rx, y + ry, col)
 
 
-def _screw(c, x, y, steel):
-    """A round-head screw, 3 x 3: lit top-left, a slot across it, a shadow bottom-right."""
-    c.rect(x, y, x + 2, y + 2, steel['mid'])
-    c.put(x, y, steel['hi'])
-    c.put(x + 2, y + 2, steel['dk'])
-    c.put(x + 1, y + 1, steel['sh'])
-    c.put(x + 2, y, steel['dk'])
-
-
 def _steel(c, steel, steel_dk, steel_lt):
     return {'mid': steel, 'dk': steel_dk, 'lt': steel_lt, 'hi': STEEL_HI, 'sh': STEEL_SH}
 
@@ -119,42 +109,27 @@ HAZARD = (
 )
 
 
+def plate(c, box, s):
+    """A metal plate level with the wall: one dark line round it, a faint lit edge at the top, a faint dark one at the foot, four countersunk screws. `s` = {'mid', 'dk', 'lt', 'sh'}. The lift's board and the sprinklers' are both this."""
+    x0, y0, x1, y1 = box
+    c.rect(x0, y0, x1, y1, s['sh'])
+    c.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, s['mid'])
+    c.hline(x0 + 1, x1 - 1, y0 + 1, s['lt'])
+    c.hline(x0 + 1, x1 - 1, y1 - 1, s['dk'])
+    for y in range(y0 + 4, y1 - 3, 3):                               # the brushed grain the lift's doors have
+        c.hline(x0 + 2, x0 + 3, y, shade(s['mid'], 0.94))
+        c.hline(x1 - 3, x1 - 2, y + 1, shade(s['mid'], 1.05))
+    for (sx, sy) in ((x0 + 2, y0 + 2), (x1 - 2, y0 + 2), (x0 + 2, y1 - 2), (x1 - 2, y1 - 2)):
+        c.put(sx, sy, s['sh'])
+
+
 def paint_box(c, steel_mid, steel_dk, steel_lt):
+    """The board let flat into the wall, face-on, in the staff rooms and by the lift (quest 004) alike. It was a case standing proud of the wall with its door hung open in perspective (owner, round 68: "I'm not overly fond
+    of the strange 3d shape")."""
     s = _steel(c, steel_mid, steel_dk, steel_lt)
+    plate(c, BOX, s)
     x0, y0, x1, y1 = BOX
     ox0, oy0, ox1, oy1 = OPENING
-    cx = (x0 + x1) // 2
-
-    # the wall shadow: the case stands off the blockwork by a couple of pixels
-    for k, a in ((3, 38), (2, 58), (1, 80)):
-        c.rect(x0 + k, y0 + k, x1 + k, y1 + k, (20, 16, 14, a))
-    # the conduit's gland where the pipe comes down into the lid (the pipe itself is painted by maintenance.pipes)
-    c.rect(cx - 3, y0 - 3, cx + 3, y0 - 1, steel_dk)
-    c.hline(cx - 3, cx + 3, y0 - 3, steel_lt)
-    c.vline(cx - 3, y0 - 3, y0 - 1, s['hi'])
-    c.hline(cx - 3, cx + 3, y0 - 1, STEEL_SH)
-
-    # the case: lit top and left, shaded bottom and right, a dark outline all round
-    c.rect(x0, y0, x1, y1, steel_mid)
-    c.hline(x0, x1, y0, STEEL_SH)
-    c.hline(x0, x1, y1, STEEL_SH)
-    c.vline(x0, y0, y1, STEEL_SH)
-    c.vline(x1, y0, y1, STEEL_SH)
-    c.hline(x0 + 1, x1 - 1, y0 + 1, s['hi'])
-    c.vline(x0 + 1, y0 + 1, y1 - 1, steel_lt)
-    c.hline(x0 + 2, x1 - 1, y0 + 2, steel_lt)
-    c.vline(x1 - 1, y0 + 2, y1 - 1, steel_dk)
-    c.hline(x0 + 2, x1 - 1, y1 - 1, steel_dk)
-    c.hline(x0 + 3, x1 - 2, y1 - 2, shade(steel_mid, 0.88))
-    # pressed-in panel lines above and below the opening (a folded sheet, not a block)
-    c.hline(x0 + 3, x1 - 3, oy0 - 1, steel_dk)
-    c.hline(x0 + 3, x1 - 3, oy0 - 2, steel_lt)
-    c.hline(x0 + 3, x1 - 3, oy1 + 1, steel_lt)
-    c.hline(x0 + 3, x1 - 3, oy1 + 2, steel_dk)
-    # screws in the four corners
-    for (sx, sy) in ((x0 + 3, y0 + 3), (x1 - 5, y0 + 3), (x0 + 3, y1 - 5), (x1 - 5, y1 - 5)):
-        _screw(c, sx, sy, s)
-
     # header: the hazard plate at the left, the LIFT plate at the right
     hx, hy = x0 + 7, y0 + 2
     for ry, row in enumerate(HAZARD):
@@ -193,8 +168,6 @@ def paint_box(c, steel_mid, steel_dk, steel_lt):
         _lamp_socket(c, cxs + LAMP_DX)
         _glyph(c, cxs - 5, LAMP_CY - 2, str(n + 1), CREAM_DK)        # the engraved number, light paint on the board
 
-    _door(c, s)
-    _wear(c, s)
 
 
 def _holder(c, cx, n, s):
@@ -247,54 +220,6 @@ def _lamp_socket(c, cx):
     c.vline(x0, y0, y0 + LAMP_H - 1, BEZEL_HI)
     c.rect(x0 + 1, y0 + 1, x0 + LAMP_W - 2, y0 + LAMP_H - 2, LAMP_OFF)
     c.put(x0 + 1, y0 + 1, LAMP_OFF_HI)
-
-
-def _door(c, s):
-    """The door, hanging open on the right: foreshortened, hinge barrels down its edge, the circuit card inside."""
-    x0, y0, x1, y1 = BOX
-    dx = 11
-    top0, top1 = y0 + 2, y0 + 7                                       # the hinge side is the full height; the far edge is pulled in
-    bot0, bot1 = y1 - 2, y1 - 7
-    c.poly([(x1, top0), (x1 + dx, top1), (x1 + dx, bot1), (x1, bot0)], s['mid'])
-    for i in range(dx):                                               # shade across the door, light at the hinge, darker away from it
-        t = i / float(dx)
-        ytop = int(round(top0 + (top1 - top0) * t))
-        ybot = int(round(bot0 + (bot1 - bot0) * t))
-        c.vline(x1 + i, ytop, ybot, mix(s['lt'], s['dk'], t * 0.9))
-    c.line(x1, top0, x1 + dx, top1, s['hi'])
-    c.line(x1, bot0, x1 + dx, bot1, STEEL_SH)
-    c.vline(x1 + dx, top1, bot1, STEEL_SH)
-    # the circuit card taped to the inside of the door
-    cy = (top0 + bot0) // 2 - 9
-    c.rect(x1 + 3, cy, x1 + 8, cy + 14, CREAM)
-    c.vline(x1 + 8, cy, cy + 14, CREAM_DK)
-    for k in range(4):
-        c.hline(x1 + 4, x1 + 6 + (k % 2), cy + 2 + k * 3, INK)
-    c.put(x1 + 5, cy + 13, hexc('8a2a24'))
-    c.vline(x1 + 3, cy, cy + 3, hexc('c8c2aa'))                       # tape
-    # the latch lever on the free edge, and the hinge barrels
-    c.rect(x1 + 9, (top0 + bot0) // 2 - 2, x1 + 10, (top0 + bot0) // 2 + 2, s['sh'])
-    for hy in (y0 + 6, (y0 + y1) // 2, y1 - 6):
-        c.rect(x1 - 1, hy - 1, x1 + 1, hy + 1, s['dk'])
-        c.put(x1 - 1, hy - 1, s['hi'])
-
-
-def _wear(c, s):
-    """A worked-on box: chips, a rust streak under the lower screw, grime along the foot."""
-    x0, y0, x1, y1 = BOX
-    for (wx, wy) in ((x0 + 9, y0 + 14), (x0 + 30, y1 - 8), (x1 - 4, y0 + 20)):
-        c.put(wx, wy, s['hi'])
-        c.put(wx + 1, wy + 1, s['dk'])
-    c.put(x1 - 4, y1 - 4, RUST)
-    c.put(x1 - 4, y1 - 3, RUST)
-    c.put(x1 - 4, y1 - 2, shade(RUST, 0.8))
-    # the grime has its OWN random stream: drawing it from the canvas's would shift every random dither painted after the box (the floor, the frame)
-    # and so move pixels all over the room that have nothing to do with the fuse box
-    grime = random.Random(5301)
-    for y in range(y1 - 3, y1 - 1):
-        for x in range(x0 + 2, x1 - 2):
-            if grime.random() < 0.22:
-                c.put(x, y, STEEL_SH)
 
 
 # --- the live frames --------------------------------------------------------------------------------------------------
@@ -450,7 +375,20 @@ def build_all():
     sheet, rects = build_sheet()
     g = geometry()
     g['frames'] = rects
+    g['lift_box'] = list(LIFT_BOX[:2])
     return sheet, g
+
+
+# --- the maintenance worker's box ----------------------------------------------------------------------------------------
+LIFT_BOX = BOX                       # what is cut out for the corridor (scripts/lift_panel.gd lays it)
+OUT_LIFT = os.path.join(ROOT, 'assets', 'rooms', 'lift_box.png')
+
+
+def build_lift_box():
+    """The same board for the corridor's wall (quest 004)."""
+    c = Canvas(w=416, h=176)
+    paint_box(c, hexc('6a7074'), hexc('4a5054'), hexc('8a9094'))
+    return c.img.crop((LIFT_BOX[0], LIFT_BOX[1], LIFT_BOX[2] + 1, LIFT_BOX[3] + 1))
 
 
 def check():
@@ -459,6 +397,8 @@ def check():
     bad = []
     if not os.path.exists(OUT_SHEET) or Image.open(OUT_SHEET).convert('RGBA').tobytes() != sheet.tobytes():
         bad.append(os.path.relpath(OUT_SHEET, ROOT))
+    if not os.path.exists(OUT_LIFT) or Image.open(OUT_LIFT).convert('RGBA').tobytes() != build_lift_box().tobytes():
+        bad.append(os.path.relpath(OUT_LIFT, ROOT))
     try:
         with open(OUT_JSON) as f:
             on_disk = json.load(f)
@@ -477,8 +417,10 @@ def write():
     sheet, rects = build_sheet()
     os.makedirs(os.path.dirname(OUT_SHEET), exist_ok=True)
     sheet.save(OUT_SHEET)
+    build_lift_box().save(OUT_LIFT)
     g = geometry()
     g['frames'] = rects
+    g['lift_box'] = list(LIFT_BOX[:2])
     with open(OUT_JSON, 'w') as f:
         json.dump(g, f, indent=1, sort_keys=True)
         f.write('\n')

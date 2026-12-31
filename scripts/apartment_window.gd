@@ -35,7 +35,8 @@ var city: Node2D = null        # the clipped, panning city (scripts/city_view.gd
 var _night := false
 
 
-func setup(pos: Vector2, live: bool, variant_seed: int = -1) -> void:
+## `floor_n` = the floor the flat is on (a flat built as a backdrop is not on the floor the player is on); -1 = the current one.
+func setup(pos: Vector2, live: bool, variant_seed: int = -1, floor_n: int = -1) -> void:
 	position = pos
 	z_index = 0
 	var run: int = clampi(WorldState.current_run, 1, 3)
@@ -63,6 +64,8 @@ func setup(pos: Vector2, live: bool, variant_seed: int = -1) -> void:
 	view.material = CITY_FX.unshaded()
 	view.modulate = CITY_FX.exposure(1.0)        # the exterior isn't lit by the room's darkness (unshaded)
 	city.far.add_child(view)
+	city.add_near("res://assets/city/view_near_%d_%d.png" % [run, variant], -view.texture.get_size() * 0.5, CITY_FX.meta().get("_sizes", {}),
+		floor_n if floor_n >= 0 else WorldState.current_floor)
 	fx = CITY_FX.new()
 	city.add_child(fx)                           # its rain stays put on the glass; its fires ride the FAR node
 	fx.setup_window(key, run, live, seed_v, light, view, "rain_window", city.far)

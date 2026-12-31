@@ -46,9 +46,9 @@ def compose(shell, items, anchors=(), run=1, show_nodes=False, opened=()):
         rec, info = sprite_info(it)
         spr = _sprite(info['file'])
         if it.get('id') in opened and 'open_file' in info:
-            strip = _sprite(info['open_file'])
-            fw = strip.width // (strip.width // spr.width)
-            spr = strip.crop((strip.width - spr.width, 0, strip.width, strip.height))
+            strip, cells = _sprite(info['open_file']), 1 + int(rec['opens'].get('frames', 3))      # its cell is bigger than the closed sprite by `open_pad` (left, top, right, bottom)
+            pl, pt, _pr, _pb = info.get('open_pad', (0, 0, 0, 0))
+            spr, info = strip.crop((strip.width - strip.width // cells, 0, strip.width, strip.height)), dict(info, rx=info['rx'] + pl, ry=info['ry'] + pt)
         if dim != 1.0:
             r, g, b, a = spr.split()
             spr = Image.merge('RGBA', (r.point(lambda v: int(v * dim)), g.point(lambda v: int(v * dim)), b.point(lambda v: int(v * dim)), a))

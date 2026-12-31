@@ -53,14 +53,26 @@ func _weapon(id: String):
 
 func _test_kit() -> void:
 	print("[the kit]")
-	var board := {"BRASS": [Lamp.BRASS, "d9a441"], "BRASS_HI": [Lamp.BRASS_HI, "f0b95a"], "BRASS_DIM": [Lamp.BRASS_DIM, "8a6a34"], "CARD": [Lamp.CARD, "1b140d"], "EDGE": [Lamp.EDGE, "4a3920"],
-		"TEXT": [Lamp.TEXT, "f0e2bd"], "GREEN": [Lamp.GREEN, "9fd18a"], "RED": [Lamp.RED, "e07a66"], "STEEL": [Lamp.STEEL, "6fa8d6"]}
-	var wrong: Array = []
-	for k in board:
-		var c: Color = board[k][0]
-		if c.to_html(false) != String(board[k][1]):
-			wrong.append("%s %s (board: %s)" % [k, c.to_html(false), board[k][1]])
-	check(wrong.is_empty(), "the palette is the Lamplight board's, hex for hex (%s)" % ", ".join(wrong))
+	# round 76 (the owner: "clean and clear without needing giant rectangular boxes"): nothing in play is drawn on a plate or in a frame
+	var boxed: Array = []
+	for f0 in ["lamp", "lamp_button", "lamp_card", "lamp_glass", "lamp_needs", "lamp_pips", "lamp_rows", "lamp_thing", "pack_wheel", "body_ring", "loot_ui", "search_word", "shop_ui", "sprinkler_ui", "choice_panel",
+			"handoff_ui", "legacy_ui", "quest_banner", "resident_npc", "survivor", "baby_pram", "speech_answers", "word_button", "bubble_tail", "prompt_line", "key_label"]:
+		var code: String = FileAccess.get_file_as_string("res://scripts/%s.gd" % f0)
+		if code == "" or code.contains("StyleBoxFlat.new"):
+			boxed.append(f0)
+	check(boxed.is_empty(), "no plate and no frame anywhere in it (%s)" % ", ".join(boxed))
+	var line_ok := true
+	for l0 in [Lamp.label("x", "head", Lamp.PX_NAME, Lamp.TEXT), Lamp.label("x", "body", Lamp.PX_BODY, Lamp.BODY), Words.spoken(Words.CREAM, 100.0), WordButton.new()]:
+		line_ok = line_ok and l0.get_theme_constant("outline_size") >= 5 and l0.get_theme_color("font_outline_color") == Words.INK
+		l0.free()
+	check(line_ok, "every word has a dark line round it, so it reads on any wall")
+	var dim: Array = []
+	for c0 in {"BRASS": Lamp.BRASS, "TEXT": Lamp.TEXT, "BODY": Lamp.BODY, "SOFT": Lamp.SOFT, "GREEN": Lamp.GREEN, "RED": Lamp.RED, "STEEL": Lamp.STEEL, "LABEL": Lamp.LABEL}.values():
+		if c0.get_luminance() < 0.35:
+			dim.append(c0.to_html(false))
+	check(dim.is_empty(), "…and is bright enough on the dark (%s)" % ", ".join(dim))
+	var shape: Texture2D = Lamp.shape_of(ItemData.get_texture("013"))
+	check(shape != null and shape == Lamp.shape_of(ItemData.get_texture("013")) and shape.get_size() == ItemData.get_texture("013").get_size(), "a thing's own shape is made once, its own size, to draw the line round it")
 	check(Lamp.font("label") != Lamp.font("head") and Lamp.font("head") != Lamp.font("body"), "heads, letter-spaced captions and plain text are three different settings of the type")
 	check((Lamp.font("label") as FontVariation).spacing_glyph > (Lamp.font("head") as FontVariation).spacing_glyph, "a caption is letter-spaced wider than a head")
 	var f: Font = Lamp.font("body")
@@ -147,7 +159,7 @@ func _test_loot_panel() -> void:
 	add_child(anchor)
 	anchor.global_position = Vector2(300.0, 220.0)
 	await _frames(2)
-	check(loot.panel.get_child(0) is LampGlass and loot.panel.get_theme_stylebox("panel") is StyleBoxEmpty, "the result panel is dark glass drawn first, the contents on it, no stock box round it")
+	check(loot.panel.get_child(0) is LampGlass and loot.panel.get_theme_stylebox("panel") is StyleBoxEmpty and loot.hint_label is KeyLabel, "the result is a soft shade drawn first, the thing, its name and its key on it, no box round it")
 	check(not ("search_bar" in loot) and loot.search_word is SearchWord, "there is no progress bar any more — the word is the readout")
 	WorldState.is_scavenge_mode = true
 	loot.open("014", "anchor_lamp_test", "9999")
@@ -660,7 +672,7 @@ func _test_workbench() -> void:
 	wb.open()
 	await _frames(3)
 	check(wb.visible and get_tree().paused, "the bench pauses the game while it is open")
-	check(wb._card.get_child(0) is LampGlass and wb._card.get_child(0).size == wb._card.size, "the panel is the kit's dark glass, and it covers the whole panel (%s of %s)" % [str(wb._card.get_child(0).size), str(wb._card.size)])
+	check(wb._backdrop != null and wb._backdrop.size == Vector2(1152, 648), "the room goes dark behind it, the whole screen, and the page lies straight on that (%s)" % str(wb._backdrop.size))
 	for tab in ["upgrade", "repair", "salvage"]:
 		wb.show_tab(tab)
 		await _frames(3)
@@ -726,7 +738,7 @@ func _test_shop() -> void:
 	WorldState.current_floor = 20
 	shop.open(20, "Well, well.")
 	await _frames(4)
-	check(shop.sheet.get_child(0) is LampGlass and shop.sheet.get_child(0).size == shop.sheet.size, "the page is the kit's dark glass, and it covers the whole page (%s of %s)" % [str(shop.sheet.get_child(0).size), str(shop.sheet.size)])
+	check(shop.backdrop != null and shop.backdrop.size == Vector2(1152, 648), "the room goes dark behind it, the whole screen, and the page lies straight on that (%s)" % str(shop.backdrop.size))
 	check(shop.active_tab == "upgrades", "a first visit opens on the offer")
 	var cards: Array = shop.upgrades_box.find_children("Card_*", "LampCard", true, false)
 	var offer: Array = WorldState.get_upgrade_offer(20)
@@ -786,17 +798,16 @@ func _test_feedback_pill() -> void:
 	HUD.show_feedback("Equipped Hammer.")
 	await _frames(3)
 	check(HUD.feedback_pill.visible and HUD.feedback_label.text == "Equipped Hammer.", "the line shows in the bubble")
-	var dlg: StyleBoxFlat = HUD.dialogue_panel.get_theme_stylebox("panel")
-	check(HUD.feedback_style.bg_color == dlg.bg_color and HUD.feedback_style.border_color == dlg.border_color and HUD.feedback_style.get_corner_radius(CORNER_TOP_LEFT) == dlg.get_corner_radius(CORNER_TOP_LEFT), "…the very bubble the player's own lines use (dark, steel-edged, rounded)")
+	check(HUD.dialogue_panel.get_theme_stylebox("panel") is StyleBoxEmpty and HUD.feedback_pill.get_theme_stylebox("panel") is StyleBoxEmpty, "…with no box round it, like the player's own lines")
 	check(HUD.feedback_label.get_theme_font("font") == HUD.DIALOGUE_FONT and HUD.feedback_label.get_theme_font_size("font_size") == HUD.BUBBLE_PX and HUD.feedback_label.get_theme_color("font_color") == HUD.BUBBLE_TEXT, "…in the same pixel face, size and cream")
 	var head_y := 400.0 - 26.0 - HUD.BUBBLE_HEAD_GAP - HUD.BUBBLE_TAIL_H        # the bubble's foot: the head (26 px over this stand-in's origin), the gap, then the tail
 	check(absf(HUD.feedback_pill.position.x + HUD.feedback_pill.size.x * 0.5 - 576.0) < 3.0 and absf(HUD.feedback_pill.position.y + HUD.feedback_pill.size.y - head_y) < 3.0, "…hanging over the player's head, not the top of the screen (bubble at %s, head line %.0f)" % [str(HUD.feedback_pill.position), head_y])
 	check(HUD.feedback_tail != null and HUD.feedback_tail.visible and HUD.feedback_tail.mouse_filter == Control.MOUSE_FILTER_IGNORE, "…with a tail at the head, and the tail never eats a click either")
 	check(HUD.feedback_pill.mouse_filter == Control.MOUSE_FILTER_IGNORE and HUD.feedback_label.mouse_filter == Control.MOUSE_FILTER_IGNORE, "…and never eats a click meant for the world")
 	HUD.show_feedback("Inventory full.", true)
-	check(HUD.feedback_label.get_theme_color("font_color") == Lamp.RED and HUD.feedback_style.border_color != HUD.BUBBLE_EDGE, "a refusal is red, edge and words")
+	check(HUD.feedback_label.get_theme_color("font_color") == Lamp.RED and HUD.feedback_tail.ink == Lamp.RED, "a refusal is red, words and tail")
 	HUD.show_feedback("Inventory full.")
-	check(HUD.feedback_label.get_theme_color("font_color") == HUD.BUBBLE_TEXT and HUD.feedback_style.border_color == HUD.BUBBLE_EDGE, "…and the next plain line is cream again")
+	check(HUD.feedback_label.get_theme_color("font_color") == HUD.BUBBLE_TEXT and HUD.feedback_tail.ink == HUD.BUBBLE_TEXT, "…and the next plain line is cream again")
 	var long_line := "You lever the door off its hinge. Glass everywhere — and loud, and every one of the dead on this floor heard it."
 	HUD.show_feedback(long_line)
 	await _frames(3)

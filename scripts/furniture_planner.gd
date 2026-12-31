@@ -42,9 +42,10 @@ const FRONT_NODE_MIN_Y := 66       # a node higher than this is out of reach fro
 const WANT_TRIES := 4              # how many spots a recipe's `want` tag is tried at before the room carries on without it
 const NODE_MIN_Y := 46             # no node higher than this at all: from the step-up plane (player origin y 82) a node more than ~44 px away in a straight line cannot be searched, and the window sits above
 const WINDOW_INSET := ModuleGeo.WINDOW_INSET           # room.MODULE_WINDOW_INSET
-const WINDOW_HALF_W := 22
-const WINDOW_Y0 := 10
+const WINDOW_HALF_W := 26              # the FRAME's, not the glass's 22 (round 59: a clock, a mirror, the side of a shelf slid a few pixels under it); its sill is a pixel wider each way, which is the pixel of wall kept
+const WINDOW_Y0 := 8                   # the frame's first row; its shape is tools/art/pixlib.WIN_FRAME
 const WINDOW_Y1 := 66
+const WINDOW_SILL := 5                 # the sill and its shadow, below that: what HANGS on the wall keeps clear of them too, what STANDS in front of the wall may reach up in front (RoomFurniture.raise_over_window)
 const MAX_TRIES := 48
 const DEFAULT_MAX_GAP := 60        # no stretch of the wall line wider than this stays bare (a recipe may say `max_gap`; 0 = off): owner round 48i, "too much free space... very spartan"
 const SPOTS_PER_PIECE := 14        # x candidates tried for one piece before it is given up on
@@ -128,7 +129,7 @@ static func window_box(side: String) -> Rect2:
 	var cx: float = float(WINDOW_INSET) if side == "left" else (float(MODULE_W - WINDOW_INSET) if side == "right" else -1.0)
 	if cx < 0.0:
 		return Rect2()
-	return Rect2(cx - WINDOW_HALF_W, WINDOW_Y0, WINDOW_HALF_W * 2 + 1, WINDOW_Y1 - WINDOW_Y0 + 1)
+	return Rect2(cx - WINDOW_HALF_W, WINDOW_Y0, WINDOW_HALF_W * 2, WINDOW_Y1 - WINDOW_Y0 + 1)
 
 
 ## DESIGNER'S EYE (owner round 48k, tools/art/room_eye.py): a radiator and a butler sink belong UNDER the window, where the room has one. The x of the window's middle, -1.0 with no window (a balcony slot).
@@ -359,7 +360,7 @@ static func _make(id: String, vid: String, x: int, y: int, host: int = -1) -> Di
 	var info := _sprite_for(rec, vid, float(x) + float(rec["w"]) * 0.5)
 	var rect := Rect2(x + int(info["l"]), y + int(info["t"]), int(info["r"]) - int(info["l"]) + 1, int(info["b"]) - int(info["t"]) + 1)
 	return {"id": id, "variant": vid, "plane": rec["plane"], "x": x, "y": y, "file": info["file"], "rx": int(info["rx"]), "ry": int(info["ry"]),
-		"open_file": info.get("open_file", ""), "rect": rect, "face": Vector2(x, x + int(rec["w"]) - 1), "w": int(rec["w"]), "host": host, "tags": rec["tags"],
+		"open_file": info.get("open_file", ""), "open_pad": info.get("open_pad", [0, 0, 0, 0]), "open_kind": String(info.get("open_kind", "")), "rect": rect, "face": Vector2(x, x + int(rec["w"]) - 1), "w": int(rec["w"]), "host": host, "tags": rec["tags"],
 		"sb": int(info.get("sb", -1)), "params": rec["variants"][vid].get("params", {})}
 
 
@@ -427,14 +428,16 @@ static func _blocked(rect: Rect2, ctx: Dictionary, allow: float = 0.0) -> bool:
 	var wbox = ctx.get("window_box", null)
 	for b in ctx.get("blocked", []):
 		var br: Rect2 = b
-		if allow > 0.0 and wbox != null and br == (wbox as Rect2):
-			br = Rect2(br.position, Vector2(br.size.x, br.size.y - allow))                      # the window box's lower edge gives way to a tap (SILL_INTRUSION)
+		if allow != 0.0 and wbox != null and br == (wbox as Rect2):
+			br = Rect2(br.position, Vector2(br.size.x, br.size.y - allow))                      # the window box's lower edge gives way to a tap (SILL_INTRUSION), and reaches down past the sill for a picture (WINDOW_SILL)
 		if rect.intersects(br.grow(1.0)):
 			return true
 	return false
 
 
 static func _sill_allow(rec: Dictionary) -> float:
+	if String(rec.get("plane", "")) == "decor":
+		return -float(WINDOW_SILL)
 	return float(SILL_INTRUSION) if bool(rec.get("under_window", false)) or bool(rec.get("sill", false)) else 0.0
 
 
@@ -631,10 +634,12 @@ static func _result(st: Dictionary, room_type: String, style: String, rcp: Dicti
 				k += 1
 			used_names[nm] = true
 			anchors.append({"name": nm, "x": a["x"], "y": a["y"], "bp": a["bp"], "item": n})
-			if rec.get("opens", null) != null and String(rec["opens"].get("anchor", "")) == String(a["name"]) and String(it["open_file"]) != "":
+			if rec.get("opens", null) != null and String(rec["opens"].get("anchor", "")) == String(a["name"]) and String(it["open_file"]) != "" \
+					and not (String(rec["opens"]["kind"]) == "lid" and items.any(func(o2): return int(o2.get("host", -1)) == int(o[3]))):       # (a lid does not go up under the lamp that stands on it)
 				d["opens"] = nm
-				d["kind"] = String(rec["opens"].get("kind", "drawer"))
+				d["kind"] = String(it.get("open_kind", "")) if String(it.get("open_kind", "")) != "" else String(rec["opens"].get("kind", "drawer"))
 				d["frames"] = int(rec["opens"].get("frames", 3))
+				d["open_pad"] = it.get("open_pad", [0, 0, 0, 0])
 		for l in v.get("lights", []):
 			lights.append({"kind": String(l["kind"]), "x": int(it["x"]) + int(l["dx"]), "y": int(it["y"]) + int(l["dy"])})
 		for an in v.get("anims", []):
@@ -686,8 +691,6 @@ static func _place_window_sink(st: Dictionary, rcp: Dictionary) -> int:
 
 static func _attempt(st: Dictionary, rcp: Dictionary) -> bool:
 	var rng: RandomNumberGenerator = st["rng"]
-	var room: String = st["room"]
-	var style: String = st["style"]
 	var cr: Dictionary = rcp.get("centre", {})
 	st["sink_idx"] = _place_window_sink(st, rcp)
 	st["flank_tag"] = String(rcp.get("flank", {}).get("tag", ""))
@@ -712,8 +715,9 @@ static func _attempt(st: Dictionary, rcp: Dictionary) -> bool:
 			if not _has_tag(st, tag):
 				return _fail("run lacks %s" % String(tag))
 	_place_window_fixture(st)
-	_fill_wall(st, rcp.get("wall", {}))
-	for tag in rcp.get("wall", {}).get("must", []):
+	var wall := _wall_of(rcp, st["items"][centre] if centre >= 0 else {})
+	_fill_wall(st, wall)
+	for tag in wall.get("must", []):
 		if not _has_tag(st, tag):
 			return _fail("wall lacks %s" % String(tag))
 	_fill_gaps(st, rcp)
@@ -733,6 +737,15 @@ static func _attempt(st: Dictionary, rcp: Dictionary) -> bool:
 	if not vs.is_empty():
 		return _fail("validate: %s" % String(vs[0]).substr(0, 60))
 	return true
+
+
+## What stands along the wall, given what the room is built round: a recipe's `wall_with` {tag of the centre piece: wall} says so where one wall does not fit all (a wet room built round a BATH has
+## its toilet and its basin; round a walk-in shower there is room for the washing machine as well).
+static func _wall_of(rcp: Dictionary, centre: Dictionary) -> Dictionary:
+	for tag in rcp.get("wall_with", {}):
+		if not centre.is_empty() and String(tag) in piece(String(centre["id"]))["tags"]:
+			return rcp["wall_with"][tag]
+	return rcp.get("wall", {})
 
 
 ## DESIGNER'S EYE: a room with a window often has its radiator right under it (the ordinary way a home is heated) — before the wall fills up, with this chance, a piece that belongs under the window
@@ -1002,14 +1015,12 @@ static func _fill_run(st: Dictionary, rr: Dictionary) -> void:
 		x = MODULE_W - x
 	var row := -1
 	var placed := 0
-	var last_id := ""
 	var si := int(st.get("sink_idx", -1))                                      # a kitchen's sink is already under its window (`_place_window_sink`): the run grows from it, away from the nearer wall
 	if si >= 0 and "unit" in (st["items"][si] as Dictionary)["tags"]:
 		var sit: Dictionary = st["items"][si]
 		var win_mid := _window_mid(st["ctx"])
 		row = int(sit["y"])
 		placed += 1
-		last_id = String(sit["id"])
 		rtl = win_mid > float(MODULE_W) * 0.5
 		x = int(sit["x"]) if rtl else int(sit["x"]) + int(sit["w"])
 	for guard in range(n * 6 + 16):
@@ -1040,7 +1051,6 @@ static func _fill_run(st: Dictionary, rr: Dictionary) -> void:
 				_add(st, it)
 				x += -int(rec["w"]) if rtl else int(rec["w"])
 				placed += 1
-				last_id = id
 				done = true
 				break
 		if not done:

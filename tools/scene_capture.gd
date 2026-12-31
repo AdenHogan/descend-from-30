@@ -23,6 +23,7 @@ extends Node
 #   near:<anchor>    stand the player beside that scavenge node (in reach of it)
 #   go:<px>          walk the player to x (click-to-move target) and wait until arrived
 #   floor:<n> run:<n> set WorldState.current_floor / current_run
+#   arrived:<n>      tell the world the player has just reached floor n (what a stair or a lift does: the maintenance worker's leash reads it)
 #   give:<id>[:<lvl>] put an item in the inventory (optionally at a workbench level)
 #   sel:<n>          select an inventory slot (what the attack key uses)
 #   pack:<k|-1|x>    open the backpack ring (kneel first — add a w: step) with the pointer on item k (-1 = middle, x = close)
@@ -40,7 +41,7 @@ extends Node
 #   shop:<offer|wares|take|buy:<i>|x>  open the merchant's page on the floor's offer / the wares (after a `notes:` step) / close it       notes:<n>  set the wallet to n notes
 #   bench:<upgrade|repair|salvage|x>  open the workbench on a tab (give a weapon first: give:001)
 #   loot:<apartment>:<anchor>:<item id>[:<search fraction>]  open the found-item panel on a node (with a fraction: mid-search at that point; without: the finished result); loot:x closes it
-#   eqstyle:<square|rounded|circle>  shape of the in-hand box;  wear:<0..1>  wear the selected item to that fraction
+#   <square|rounded|circle>  shape of the in-hand box;  wear:<0..1>  wear the selected item to that fraction
 #   kill             kill the player now (player._die → the real Game.game_over flow)
 #   hit:<group>[:<amount>[:<type>]]  damage the first live member of a group as a swing would (default 99, "bludgeon") - to look at a death (the Bloated's burst and the halves that come out of it)
 #   tell:<group>:<alert|search|fear>[:<seconds>]  hang a tell mark (! ? …) over the first live member of a group that carries one - to look at where it sits against the head it belongs to
@@ -58,8 +59,11 @@ extends Node
 #   search:<apt>:<anchor>  mark a node searched → its drawer / door opens (open_furniture.gd)
 #   breach:<apt>     make that flat's door BREACHED (before its room loads)
 #   anchor:<apt>:<anchor>:<item>  put an item in a node BEFORE its room loads (so the node is live and drawn)
+#   cast:<joe|vivianne|alex|amina>  draw the player as that character, whoever's run it is (the look only);  lineup[:<animation>[:<gap>]]  the four of them side by side from the player to the right, playing that strip
 #   people[:<x0>:<x1>[:<size>[:<neighbours|players|dead>]]]  spawn the look-test neighbours (assets/people) walking about on the player's feet line
 #   anchors          print the scavenge nodes of the current scene (name + screen position)
+#   npc:<role>:<weapon|->:<look>:<dx>[:<pose>]  a real survivor (scripts/survivor.gd: defender / hider / waiter / host / patient) <dx> px from the player (@<x> = at that world x); with a pose name it only stands in that pose
+#                    (its thinking off) - to look at the neighbours' art (NeighbourRig, tools/art/neighbours.py) in the real light.  resident:<temper>:<weapon|->:<look>:<dx>  one of the people behind doors (then talkto[:<answer>+<answer>])
 #   flats:<room>     print the current floor's flats that hold that room type;  spots  print the scene's hiding places;  hidein:<piece|way>  hide the player in the first one of that kind
 #   torch:<on|off>   (a torch is given if the pack has none) switch the player's torch on / off - its beam, in the real scene (spawn a Seam AFTER `lightsout`: that step puts out every light that is not the player's, a Seam's too)
 #   lightsout        put out every light of the scene but the player's own;  face:<left|right>  turn the player;  use:<slot>  use an inventory slot (the torch: on / off)
@@ -224,13 +228,13 @@ func _do(step: String) -> void:
 					for other in get_tree().get_nodes_in_group("zombie"):
 						other.queue_free()
 					await _frames(2)
-				elif ["standard", "crawler", "big", "longarm", "spitter", "bulb", "flyer"].has(extra):
+				elif ["standard", "crawler", "big", "longarm", "spitter", "bulb", "flyer", "overgrown", "rotten", "crawler_rotten"].has(extra):
 					kind = extra
 			if pl != null and scn != null:
 				var z = load("res://scenes/enemy_zombie_%s.tscn" % kind).instantiate()
 				z.spawn_key = "capture:chaser"
 				scn.add_child(z)
-				z.global_position = Vector2(pl.global_position.x + float(p[1]), 370.0 if kind == "standard" else 374.0)
+				z.global_position = Vector2(pl.global_position.x + float(p[1]), 370.0 if kind in ["standard", "overgrown", "rotten"] else 374.0)
 				z.alert_timer = 99999.0
 				z.state = "chase"
 			await _frames(2)
@@ -349,9 +353,16 @@ func _do(step: String) -> void:
 				print("body: at %s character=%s face_left=%s picture=%s drawn_rect=%s visible=%s z=%d" % [str(b.global_position), str(b.get("character")), str(b.get("face_left")), str(b.get("_body_tex") != null), str(b.get("drawn_rect")), str(b.visible), b.z_index])
 			await _frames(1)
 		"corpse":
-			# corpse:<floor>:<x>[:left] — a fallen body of run 1's character (Joe's: run 1 is always him) lying on that corridor floor at x, facing left when `left` is given; set it BEFORE the scene loads (needs `run:2` or more)
+			# corpse:<floor>:<x>[:left|right[:<item>+<item>…]] — a fallen body of run 1's character (Joe's: run 1 is always him) lying on that corridor floor at x, facing left when `left` is given; set it BEFORE the scene loads (needs `run:2` or more)
 			WorldState.player_corpses["1"] = {"floor": int(p[1]), "scene": "res://scenes/building_floors.tscn", "apartment_id": "", "x": float(p[2]), "y": 419.0, "feet": true, "left": p.size() > 3 and p[3] == "left", "notes": 5, "scrap": 0, "items": []}
+			if p.size() > 4:
+				for id in p[4].split("+"):
+					WorldState.player_corpses["1"]["items"].append({"item_id": id, "current_durability": 9, "count": 1})
 			await _frames(1)
+		"bodytake":
+			# bodytake:<index> — take that thing off run 1's body, as its ring does
+			WorldState.take_body_item("1", int(p[1]))
+			await _frames(3)
 		"ajar":
 			# ajar:<flat id> — the player left that flat's door open the last time they came out of it (WorldState.doors_ajar); set it BEFORE the corridor loads and its door is drawn ajar (round 53j)
 			WorldState.doors_ajar[p[1]] = true
@@ -450,9 +461,6 @@ func _do(step: String) -> void:
 					await _shot()
 			else:
 				await _frames(30)
-		"eqstyle":
-			HUD.set_equip_box_style(p[1])       # square | rounded | circle
-			await _frames(1)
 		"wear":
 			# wear the selected item to <frac> of its durability (for the in-hand box's outline)
 			var wi = WorldState.get_instance_at(HUD.selected_slot)
@@ -463,6 +471,8 @@ func _do(step: String) -> void:
 			WorldState.scrap_unlocked = true
 			WorldState.scrap = int(p[1])
 			HUD.refresh_inventory()
+		"arrived":
+			WorldState.on_floor_arrived(int(p[1]))
 		"floor":
 			WorldState.current_floor = int(p[1])
 		"run":
@@ -479,6 +489,12 @@ func _do(step: String) -> void:
 				WorldState.set(p[1], v == "1" or v == "true")
 			else:
 				WorldState.set(p[1], v)
+		"quest":
+			# quest:<id>:<stage> — put a quest at a stage (its place is picked if it has none)
+			Quests.site(p[1])
+			Quests.state_of(p[1])["stage"] = p[2]
+			Quests.state_of(p[1])["started"] = true
+			await _frames(1)
 		"prop":
 			# prop:<group>:<node path from the group's first member, "." for the member itself>:<property>:<value> — set a property on a node of the scene (bool / int / float parsed by its type, else a string): to take ONE part of a thing away and measure the rest
 			# (e.g. prop:flyer:AnimatedSprite2D:visible:0 hides a Seam's body and leaves its light)
@@ -544,6 +560,8 @@ func _do(step: String) -> void:
 			await _frames(2)
 		"hp":
 			WorldState.player_health = int(p[1])
+			if _player() != null and _player().has_method("dev_set_health_state"):
+				_player().dev_set_health_state(int(p[1]))
 		"god":
 			# god:1 / god:0 — god mode on or off (round 53s: the banister's jump costs health, and so lands on his backside, only outside it; inside it the landing is the squat)
 			WorldState.god_mode = p.size() > 1 and p[1] == "1"
@@ -578,6 +596,14 @@ func _do(step: String) -> void:
 					n.receive_damage(int(p[2]) if p.size() > 2 else 99, p[3] if p.size() > 3 else "bludgeon")
 					break
 			await _frames(1)
+		"press":
+			# press:<words> — press the F1 menu's button whose label has these words in it (no commas or colons)
+			var hit: Array = get_tree().get_first_node_in_group("dev_menu").find_children("*", "Button", true, false).filter(func(b): return p[1] in b.text and not b.disabled)
+			if hit.is_empty():
+				print("unknown step: no button \"%s\" to press" % p[1])
+			else:
+				hit[0].pressed.emit()
+			await _frames(2)
 		"call":
 			var n = get_tree().get_first_node_in_group(p[1])
 			if n != null and n.has_method(p[2]):
@@ -616,6 +642,63 @@ func _do(step: String) -> void:
 				var made: Array = PeoplePreview.spawn_all(host_p, pl_p.global_position.y + 33.0, x0p, x1p, float(p[3]) if p.size() > 3 else 1.0, p[4] if p.size() > 4 else "neighbours")
 				print("people: %d on feet line %.0f (player at %s)" % [made.size(), pl_p.global_position.y + 33.0, pl_p.global_position])
 			await _frames(1)
+		"npc":
+			# npc:<role>:<weapon|->:<look>:<dx>[:<pose>] — see the header
+			var pl_n = _player()
+			var host_n = get_tree().current_scene
+			if pl_n != null and host_n != null:
+				var key_n := "capture:%d" % Time.get_ticks_usec()
+				var at_n: float = float(p[4].substr(1)) if p[4].begins_with("@") else pl_n.global_position.x + float(p[4])
+				var rec_n := {"key": key_n, "role": p[1], "floor": WorldState.current_floor, "apt": "", "look": int(p[3]), "weapon": "" if p[2] == "-" else p[2], "ammo": 6, "gift": "006", "gift_n": 0,
+					"hp": 8, "max_hp": 8, "dead": false, "x": -1.0, "post": at_n, "post_kind": "", "spot": 0.5, "met": 0, "aided": false, "calm": false, "gave": false, "quest": ""}
+				WorldState.survivors[key_n] = rec_n
+				var who_n: Survivor = Survivor.spawn(host_n, rec_n, pl_n.global_position.y + 33.0, at_n)
+				if p.size() > 5:
+					who_n.set_physics_process(false)
+					who_n.animated_sprite.face(-1.0 if at_n > pl_n.global_position.x else 1.0)
+					who_n.animated_sprite.show_held(true)
+					if not who_n.animated_sprite.sprite_frames.has_animation(p[5]):
+						print("unknown step: npc has no pose \"%s\" (%s)" % [p[5], " ".join(who_n.animated_sprite.sprite_frames.get_animation_names())])      # (pose() passes over a name it does not know, and the picture then shows somebody standing)
+					who_n.animated_sprite.pose(p[5], true)
+			await _frames(1)
+		"resident":
+			# resident:<temper>:<weapon|->:<look>:<dx> — see the header
+			var pl_r = _player()
+			if pl_r != null:
+				var rec_r := {"temper": p[1], "look": int(p[3]), "weapon": "" if p[2] == "-" else p[2], "goods": [{"id": "006", "amount": 0}], "hp": 4, "dead": false, "x": pl_r.global_position.x + float(p[4]),
+					"spot": 0.5, "violent": false, "warned": 0, "traded": false, "met": 0, "lash": false, "turn": false, "searches": 0, "script": ""}
+				load("res://scripts/resident_npc.gd").spawn(get_tree().current_scene, WorldState.current_apartment_id, rec_r, "left")
+			await _frames(1)
+		"talkto":
+			# talkto[:<answer>[+<answer>...]] — talk to the resident here and give those answers (ids of ResidentWord.menu: need, give, trade, good:0 as good=0 ...)
+			var who_t = get_tree().get_first_node_in_group("resident_npc")
+			if who_t != null:
+				who_t._enter_t = 0.0
+				who_t.settled = true
+				who_t.state = "wary"
+				if who_t.talk() == "":
+					print("unknown step: they will not talk")
+				for ans in (p[1].split("+") if p.size() > 1 else []):
+					var id_t: String = str(ans).replace("=", ":")
+					if id_t == "give":
+						WorldState.add_to_inventory(who_t.rec["need"])
+						who_t._open_menu("")
+					who_t._on_choice(who_t._menu.map(func(c): return c["id"]).find(id_t))
+			await _frames(1)
+		"walker":
+			# walker:<stage>[:<dx>[:talk]] — quest 007's neighbour at that stage, <dx> px from the player in this corridor or flat; `talk` = and speaking to you
+			var beside := _player()
+			Quests.site("walk")
+			Quests.state_of("walk")["started"] = p[1] != "offer"
+			QuestWalk._go(p[1])
+			var there: Node = get_tree().current_scene
+			var in_flat: bool = there.has_method("exit_walk_points")
+			QuestWalk._put(WorldState.current_floor, str(there.get("apartment_id")) if in_flat else "", beside.global_position.x + float(p[2] if p.size() > 2 else "-44"))
+			var neighbour := Survivor.spawn(there, QuestWalk._record(), there.ROOM_FEET_Y if in_flat else Survivor.FEET_CORRIDOR, float(QuestWalk.at()["x"]))
+			await _frames(3)
+			if p.size() > 3:
+				neighbour.talk()
+			await _frames(2)
 		"playanim":
 			# playanim:<name> — the player's own processing off, its sprite playing ONE animation (to look at the art in the real scene)
 			var pl_a = _player()
@@ -718,6 +801,39 @@ func _do(step: String) -> void:
 			# handjoe:<on|off> — switch PlayerRig.hand_drawn_joe (the hand-drawn Joe, on by default) BEFORE the scene that spawns the player, to compare it with the procedural Joe in the same sequence
 			PlayerRig.hand_drawn_joe = not (p.size() > 1 and p[1] == "off")
 			await _frames(1)
+		"cast":
+			# cast:<joe|vivianne|alex|amina> — draw the player on screen as that character, whoever this run belongs to (the look only: name, traits and story stay the run's)
+			var pl_ca = _player()
+			var ch := ""
+			for id in PlayerRig.KEYS:
+				if p.size() > 1 and PlayerRig.KEYS[id] == p[1]:
+					ch = id
+			if pl_ca == null or ch == "":
+				push_warning("cast: no player, or nobody called that (joe / vivianne / alex / amina)")
+			else:
+				PlayerRig.apply(pl_ca, pl_ca.animated_sprite, ch)
+			await _frames(1)
+		"lineup":
+			# lineup[:<animation>[:<gap>]] — the four of them side by side on the player's line, from the player to the right (Joe, Vivianne, Amina, Alex), each playing that strip of theirs (default idle) in the scene's own
+			# light; the player's own figure is hidden
+			var pl_li = _player()
+			if pl_li != null:
+				var gap: float = float(p[2]) if p.size() > 2 else 56.0
+				var li_anim: String = p[1] if p.size() > 1 else "idle"
+				var foot: float = pl_li.feet_position().y
+				for k in range(4):
+					var who_li := Node2D.new()                  # (somebody whose origin is their feet, so that the shadow under them is the game's own)
+					who_li.z_index = 1
+					pl_li.get_parent().add_child(who_li)
+					who_li.global_position = Vector2(pl_li.global_position.x + gap * float(k), foot - preload("res://scripts/enemy_feet.gd").PLAYER_DRAWN_ABOVE_COLLISION)
+					var li := AnimatedSprite2D.new()
+					li.sprite_frames = HandDrawnOverlay.frames_for(["joe", "vivianne", "amina", "alex"][k], PlayerRig.joe_walk, PlayerRig.joe_run, true)
+					li.position = Vector2(0.0, -54.0)
+					who_li.add_child(li)
+					li.play(li_anim)
+					GroundShadow.attach_at_origin(who_li, li, NeighbourRig.SHADOW)
+				pl_li.visible = false
+			await _frames(2)
 		"hideplayer":
 			# hideplayer — the player's sprite is not drawn (to lay a mock-up of another figure over the real scene)
 			var pl_h = _player()
@@ -827,6 +943,18 @@ func _do(step: String) -> void:
 			if sc != null and sc.has_method(p[1]):
 				sc.call(p[1])
 			await _frames(1)
+		"pry":
+			# pry:<down|up> — stand at this floor's barricaded stairwell and finish the pry (`rec:` after it for the collapse)
+			for st in get_tree().current_scene.get_children():
+				if st.has_method("_barricade_heap") and st.process_mode != Node.PROCESS_MODE_DISABLED and st.direction == p[1] and st._barricade_heap() != null:
+					_player().global_position.x = st.global_position.x
+					await _frames(4)
+					st._begin_pry(false)
+					if p.size() > 2:                    # pry:down:<seconds left>
+						st.pry_timer = float(p[2])
+					HUD.hide_dialogue()
+					return
+			push_warning("scene_capture: no barricade " + p[1])
 		_:
 			push_warning("scene_capture: unknown step " + step)
 

@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "7a89846f-e91b-4358-9abf-8eea23b99bfd",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "both arms always together and both closed fists always pressed against each other, never parting: lifting the pressed fists up beside the ear with the elbows bent, then bringing them down hard until both arms are stretched out side by side in front of the belly, one foot stepping forward and the knees bending, the chest and face kept turned the same way",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "6a9e903d-ddb2-4810-b4d9-319a96627cde"
+}

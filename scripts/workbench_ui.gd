@@ -69,9 +69,6 @@ func _ready() -> void:
 	_card.position = Vector2((1152.0 - W) * 0.5, maxf(8.0, (648.0 - H) * 0.5))
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_card)
-	var glass := LampGlass.new()
-	glass.corners = Lamp.ALL
-	_card.add_child(glass)
 
 	var title := Lamp.label("WORKBENCH", "head", Lamp.PX_TITLE, Lamp.TEXT)
 	title.position = Vector2(PAD, 16)
@@ -103,12 +100,6 @@ func _ready() -> void:
 	_tab_repair.pressed.connect(func(): show_tab("repair"))
 	_tab_salv = _tab_button("SALVAGE", Vector2(PAD + 312.0, 66))
 	_tab_salv.pressed.connect(func(): show_tab("salvage"))
-	var rule := ColorRect.new()
-	rule.color = Lamp.EDGE_DIM
-	rule.position = Vector2(PAD, 116)
-	rule.size = Vector2(W - 2.0 * PAD, 1)
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card.add_child(rule)
 
 	# The weapon list (the Upgrade page).
 	_list_hint = Lamp.label("YOUR WEAPONS", "label", Lamp.PX_LABEL, Lamp.LABEL)
@@ -210,7 +201,7 @@ func _build_name_row() -> void:
 	_name_row.add_theme_constant_override("separation", 8)
 	_name_row.visible = false
 	_upgrade_page.add_child(_name_row)
-	_name_edit = LineEdit.new()                      # a dark well with a brass caret, in the kit's own body face
+	_name_edit = LineEdit.new()                      # a line to write on, in the kit's own body face
 	_name_edit.max_length = WeaponUpgrades.TITLE_MAX_LEN
 	_name_edit.custom_minimum_size = Vector2(RIGHT_W - 180.0 - 120.0, 38)
 	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -218,14 +209,14 @@ func _build_name_row() -> void:
 	_name_edit.add_theme_font_size_override("font_size", Lamp.PX_BODY)
 	_name_edit.add_theme_color_override("font_color", Lamp.BRASS_HI)
 	_name_edit.add_theme_color_override("caret_color", Lamp.BRASS_HI)
-	var well := StyleBoxFlat.new()
-	well.bg_color = Lamp.WELL
-	well.border_color = Lamp.EDGE
-	well.set_border_width_all(1)
-	well.content_margin_left = 8
+	var well := StyleBoxFlat.new()                   # only a gold line to write on
+	well.bg_color = Color(0, 0, 0, 0)
+	well.border_color = Lamp.BRASS_DIM
+	well.border_width_bottom = 3
+	well.content_margin_left = 4
 	_name_edit.add_theme_stylebox_override("normal", well)
 	var lit := well.duplicate() as StyleBoxFlat
-	lit.border_color = Lamp.BRASS
+	lit.border_color = Lamp.BRASS_HI
 	_name_edit.add_theme_stylebox_override("focus", lit)
 	_name_edit.text_submitted.connect(func(t): rename(t))
 	_name_row.add_child(_name_edit)
@@ -483,7 +474,8 @@ func _refresh_list() -> void:
 		b.toggle_mode = true
 		b.button_pressed = i == selected_slot
 		b.align_left = true
-		b.custom_minimum_size = Vector2(LEFT_W, 48)
+		b.icon_tex = ItemData.get_texture(inst.item_id)
+		b.custom_minimum_size = Vector2(LEFT_W, 60)
 		b.pressed.connect(select_weapon.bind(i))
 		_list.add_child(b)
 
@@ -592,7 +584,7 @@ func _perks_line(inst) -> String:
 	return line
 
 
-## One of the two upgrades on offer: a dark card; click it to choose it (brass brackets and a CHOSEN tab); click the other and the choice moves.
+## One of the two upgrades on offer: click it to choose it (a warm light and CHOSEN); click the other and the choice moves.
 func _perk_card(inst, pid: String, _index: int) -> Control:
 	var d: Dictionary = WeaponUpgrades.perk(pid)
 	var special: bool = WeaponUpgrades.is_mod(pid)
@@ -649,8 +641,10 @@ func _refresh_forge(inst) -> void:
 	fill.bg_color = Lamp.BRASS
 	var back := StyleBoxFlat.new()
 	back.bg_color = Lamp.WELL
-	back.border_color = Lamp.EDGE
-	back.set_border_width_all(1)
+	back.border_color = Words.INK
+	back.set_border_width_all(3)
+	fill.border_color = Words.INK
+	fill.set_border_width_all(3)
 	bar.add_theme_stylebox_override("fill", fill)
 	bar.add_theme_stylebox_override("background", back)
 	_forge_box.add_child(bar)

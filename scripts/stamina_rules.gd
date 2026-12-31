@@ -4,36 +4,44 @@ extends RefCounted
 ## THE STAMINA RULES - ONE table of numbers and the pure rules that read them (owner round 54c; the whole design is in docs/STAMINA.md).
 ##
 ## Stamina is a RESOURCE, like health, not a timer: running, walking at the combat pace, swinging, shoving and the dive roll SPEND it, and it comes back from only three
-## places - REST (a full bar at a merchant floor's rest slot, and at the start of every run), ITEMS (an Ice Pack), and the RESERVE REFILL: the bottom 20 % of the bar is an
+## places - REST (a full bar at a merchant floor's rest slot, and at the start of every run), ITEMS (an Ice Pack; a little from a First Aid Kit or Painkillers), and the RESERVE REFILL: the bottom 20 % of the bar is an
 ## emergency section that refills by itself, but ONLY while the character is in the SCAVENGE stance (slow, quiet, searching) - so "fight, back off, wait to full" is gone.
 ##
 ##   the bar            100   (the old scale, so a perk that said "+30 max" keeps its meaning)
 ##   the reserve line    20   (the emergency section: stamina at or under the line is "in the reserve")
-##   a shove             16   (five shoves above the reserve + one emergency shove: 5 x 16 + 20 = 100)
-##   a swing           7 / 10 / 13  (knife / sword / bat - all under a shove, so a fight keeps going)
-##   walking, combat    1 a second       running   3 a second  (1.5 x a walk's cost per DISTANCE: it is twice as fast)
+##   a shove              8   (ten above the reserve + two emergency shoves; 16 before the dial)
+##   a swing      3.5 / 5 / 6.5  (knife / sword / bat - all under a shove, so a fight keeps going)
+##   walking, combat    0.5 a second     running   1.5 a second  (1.5 x a walk's cost per DISTANCE: it is twice as fast)
 ##   scavenge walking   free
 ##   the refill         4 a second, in the reserve, in the scavenge stance, from the first frame, up to the line and no further
 ##   a collapse         running or combat-walking can spend the reserve to ZERO; zero = COLLAPSE: 3 s on the floor, no movement, the things still reach you; you
 ##                      get up in the scavenge stance with whatever refilled meanwhile (about 12).
 ##   the sliver         a swing, a shove, a roll or a climb can NEVER take you to zero - it needs its cost + 1 point - so a collapse only ever comes from running out
-##                      of breath, never from fighting. (An emergency shove from a full reserve leaves 4; the Tenant 8; the Super 2.)
+##                      of breath, never from fighting.
 ##
 ## Every number the game spends is a DIAL here; `WorldState` folds a character's / upgrade's modifier on top (get_run_drain, push_cost, swing_cost...) and `player.gd` applies
 ## them per frame. Nothing outside this file re-types a figure - tests read the same constants, so a retune is one line and the tests follow it.
 
 const BAR := 100.0
 const RESERVE_LINE := 20.0
-const PUSH_COST := 16.0
-const SWING_COST := {"knife": 7.0, "sword": 10.0, "bat": 13.0}
-const SWING_COST_OTHER := 10.0          # a weapon type the table does not name (there is none today)
-const WALK_DRAIN := 1.0                 # per second of walking at the COMBAT pace (150 px/s)
-const RUN_DRAIN := 3.0                  # per second of running (300 px/s)
+
+## THE FAIRNESS DIAL (owner 2026-12-26, after two playtests: stamina "ran out way too fast... something the player has in mind but not something that needs to be actively micromanaged...
+## Let's run a test where we half the numbers on everything"). Every COST below is its base times this. What comes BACK (the reserve, its refill, rests, items) is not scaled, so 0.5 makes a bar last
+## twice as long. 1.0 = the old game. Turn this one number when the next testers say too much or too little.
+const COST_SCALE := 0.5
+
+const PUSH_COST := 16.0 * COST_SCALE
+const SWING_COST := {"knife": 7.0 * COST_SCALE, "sword": 10.0 * COST_SCALE, "bat": 13.0 * COST_SCALE}
+const SWING_COST_OTHER := 10.0 * COST_SCALE          # a weapon type the table does not name (there is none today)
+const WALK_DRAIN := 1.0 * COST_SCALE                 # per second of walking at the COMBAT pace (150 px/s)
+const RUN_DRAIN := 3.0 * COST_SCALE                  # per second of running (300 px/s)
 const REFILL_RATE := 4.0                # per second, in the reserve, scavenge stance only
 const COLLAPSE_TIME := 3.0
 const SLIVER := 1.0
-const CLIMB_COST := 12.0                # a balcony climb on a rope (a jump costs none: it costs injury)
+const BOARDS_COST := 20.0 * COST_SCALE               # tearing the boards off a flat's door with BARE HANDS (owner 2026-12-26: "a full 20 points"): a whole reserve pays for one door (two since the dial). With a weapon or a screwdriver: nothing
+const CLIMB_COST := 12.0 * COST_SCALE                # a balcony climb on a rope (a jump costs none: it costs injury)
 const ICE_PACK_POINTS := 25.0           # one use of an Ice Pack (the item has two uses)
+const HEAL_BREATH := {"007": 16.0, "010": 8.0}      # what a MEDICAL item gives back on top of its healing, by item id: a First Aid Kit, two shoves' worth; Painkillers, one a use. Another one needs a row here and its line in Items.json
 const RESERVE_MAX := 50.0               # however many perks deepen the reserve (Vivianne 36 + Steady Breath 8 + Deep Reserve 16 would be 60), half the bar is the most that refills by itself
 
 ## ADRENALINE (the Adrenaline Junkie upgrade): in the reserve, a run costs nothing for SURGE_TIME seconds, then it wears off, then it needs SURGE_COOLDOWN before it can start again.
@@ -54,6 +62,11 @@ static func can_pay(stamina: float, cost: float) -> bool:
 	return stamina + EPS >= cost + SLIVER
 
 
+## The stamina a medical item gives back when it heals (0 for most of them).
+static func heal_breath(item_id: String) -> float:
+	return float(HEAL_BREATH.get(item_id, 0.0))
+
+
 ## What is left after paying `cost` (never under zero; `can_pay` is the gate, this is only arithmetic).
 static func pay(stamina: float, cost: float) -> float:
 	return maxf(stamina - cost, 0.0)
@@ -64,10 +77,20 @@ static func in_reserve(stamina: float, line: float) -> bool:
 	return stamina <= line + EPS
 
 
-## Optional work (tearing the boards off a flat's door) may be paid ONLY from stamina above the reserve: the cost must leave the bar at or over the line, so in the reserve
-## the character is locked out of it, tool or no tool. (The balcony's slip chance reads the same line: a climb paid from above the reserve cannot slip.)
+## Can this be paid from above the reserve? (The balcony's slip chance: a climb paid from above the line cannot slip. A flat's boards read this too until 2026-12-26.)
 static func can_pay_above_reserve(stamina: float, cost: float, line: float) -> bool:
 	return stamina - cost >= line - EPS
+
+
+## Bare hands on a flat's boards: `left` is what is still to pay. A full reserve is ALWAYS enough (owner 2026-12-26: "it can be used once with our emergency replenish stamina too, as a just
+## in case"), so nobody without a weapon is ever locked out for good: they catch their breath first.
+static func can_tear_boards(stamina: float, left: float, line: float) -> bool:
+	return stamina + EPS >= minf(left, line)
+
+
+## What the work leaves in the bar: it never takes it to zero (tearing boards off is not a collapse), it stops at the sliver.
+static func after_boards(stamina: float, cost: float) -> float:
+	return maxf(stamina - cost, minf(stamina, SLIVER))
 
 
 ## One frame of the reserve refill: up to the line and no further, and not at all above it.

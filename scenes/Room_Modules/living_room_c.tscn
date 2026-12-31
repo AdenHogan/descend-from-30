@@ -26,11 +26,11 @@ texture = ExtResource("1_art")
 centered = false
 
 [node name="anchor_living_crates" type="Marker2D" parent="."]
-position = Vector2(11, 72)
+position = Vector2(11, 68)
 metadata/back_plane = true
 
 [node name="anchor_living_crate_books" type="Marker2D" parent="."]
-position = Vector2(25, 96)
+position = Vector2(25, 92)
 metadata/back_plane = true
 
 [node name="anchor_living_pallet_table" type="Marker2D" parent="."]
@@ -54,7 +54,7 @@ metadata/kind = "bulb"
 [node name="Anims" type="Node2D" parent="."]
 
 [node name="anim_0" type="Node2D" parent="Anims"]
-position = Vector2(106, 36)
+position = Vector2(104, 36)
 script = ExtResource("4_anim")
 metadata/kind = "tv"
 metadata/fall = 0

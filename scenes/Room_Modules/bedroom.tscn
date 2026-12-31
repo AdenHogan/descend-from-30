@@ -29,14 +29,14 @@ position = Vector2(170, 54)
 metadata/back_plane = true
 
 [node name="anchor_bedside" type="Marker2D" parent="."]
-position = Vector2(23, 93)
+position = Vector2(23, 87)
 metadata/back_plane = true
 
 [node name="anchor_bed_pillow" type="Marker2D" parent="."]
 position = Vector2(59, 88)
 
 [node name="anchor_floor_underbed" type="Marker2D" parent="."]
-position = Vector2(112, 110)
+position = Vector2(85, 116)
 
 [node name="anchor_wall_right_upper" type="Marker2D" parent="."]
 position = Vector2(221, 44)
@@ -47,7 +47,7 @@ position = Vector2(213, 95)
 metadata/back_plane = true
 
 [node name="anchor_bedroom_clothes" type="Marker2D" parent="."]
-position = Vector2(172, 112)
+position = Vector2(138, 116)
 
 [node name="Lights" type="Node2D" parent="."]
 
@@ -56,5 +56,5 @@ position = Vector2(120, 4)
 metadata/kind = "flush"
 
 [node name="lamp_1" type="Node2D" parent="Lights"]
-position = Vector2(23, 75)
+position = Vector2(18, 68)
 metadata/kind = "table"

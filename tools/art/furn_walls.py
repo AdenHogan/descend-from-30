@@ -12,14 +12,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import furn as F
-import furnlib as FL
 import propkit as K
 import wallart as W
 from furnlib import piece
 from pixlib import hexc, shade, mix
-from furn_wardrobes import _mirror_glass
 
-OUTLINE = hexc('2a1c17')
 GILT, GILT_LT, GILT_DK = hexc('c9a24e'), hexc('f0d078'), hexc('7a5e24')
 
 
@@ -65,7 +62,7 @@ def frame_family(c, ox, oy, p):
 
 
 # ================================================================================================================================ the HOME sampler
-@piece('sampler_home', 22, 17, 'decor', rooms={'bedroom': 3, 'living_room': 3, 'kitchen': 3}, styles={'sick': 6, 'adult': 2}, tags=('picture',), wall_y=(24, 40), limit=1,
+@piece('sampler_home', 27, 21, 'decor', rooms={'bedroom': 3, 'living_room': 3, 'kitchen': 3}, styles={'sick': 6, 'adult': 2}, tags=('picture',), wall_y=(24, 40), limit=1,
        note='a cross-stitched HOME in a walnut frame: stitched letters, a heart, a border of little flowers')
 def sampler_home(c, ox, oy, p):
     import wall_art3d

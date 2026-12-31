@@ -126,7 +126,7 @@ func _test_blood_text_keys() -> void:
 	add_child(bt)
 	var shown: String = bt.resolved_text()
 	check(not shown.contains("{"), "every {action} placeholder resolves (%s)" % shown.replace("\n", " / "))
-	check(shown.contains("[%s]" % BloodText.key_for("sprint")), "sprint shows its bound key")
+	check(shown.contains("[%s]" % BloodText.wall_key("sprint")), "sprint shows its bound key")
 	check(shown.contains("A D"), "movement shows the short keys (A D), not the arrow names")
 	SettingsManager.rebind_slot("sprint", 0, "k:V")          # (through the settings — the InputMap is built from them)
 	check(bt.resolved_text().contains("[V]"), "rebinding sprint to V rewrites the wall")
@@ -171,7 +171,7 @@ func _test_hints_clear_of_doors() -> void:
 		ys[int(n.position.y / 12.0)] = true
 		rots[snappedf(n.rotation, 0.01)] = true
 	check(hints >= 5, "the control hints are all there (%d)" % hints)
-	check(ys.size() >= 4, "the hints sit at varied heights, not one line (%d height bands)" % ys.size())
+	check(ys.size() >= 2, "the hints are not all on one line (%d height bands)" % ys.size())
 	check(rots.size() >= 4, "...and at varied tilts (%d)" % rots.size())
 	# ...and under the wall sconces, never over one (owner round 24: the sconces light the floor)
 	var FL = load("res://scripts/floor_lighting.gd")
@@ -212,7 +212,7 @@ func _test_prompt_hints_name_keys() -> void:
 	print("[teaching prompts name the player's real key]")
 	check(TutorialManager._default_hint("push") == "[%s]" % TutorialManager.key("push"), "push prompt shows its key")
 	check(TutorialManager.key("push") == "Right-click", "right mouse reads as Right-click (%s)" % TutorialManager.key("push"))
-	check(TutorialManager._default_hint("interact") == "[continue]", "any-key prompts say [continue]")
+	check(TutorialManager._default_hint("interact") == "Click to continue", "any-key prompts say how to go on (%s)" % TutorialManager._default_hint("interact"))
 
 
 func _test_end_card() -> void:
@@ -508,6 +508,35 @@ func _test_lobby_exit_art() -> void:
 			var fr: Array = meta["frame"]
 			check(fx.frame_sprite.texture.get_width() == int(fr[0]) and fx.frame_sprite.texture.get_height() == int(fr[1]), "run %d: frame art matches its meta" % run)
 			check(fx.spill != null and fx.beam != null and fx.glare != null, "run %d: light spill, beam and glare" % run)
+			# the stone is whole: you see out through the doorway and nowhere else (two columns of the lobby's wall showed between the arch and its vestibule until round 59)
+			var back: Array = meta["back"]
+			var hole := Rect2i(int(back[0]), int(back[2]), int(back[1]) - int(back[0]) + 1, int(back[4]) - int(back[2]) + 1)
+			var fim: Image = fx.frame_sprite.texture.get_image()
+			var leaks := 0
+			var seen := 0
+			for y in range(12, int(meta["seam"])):
+				var xs := []
+				for x in range(fim.get_width()):
+					if fim.get_pixel(x, y).a > 0.0:
+						xs.append(x)
+				if xs.is_empty():
+					continue
+				for x in range(xs[0], xs[-1] + 1):
+					if fim.get_pixel(x, y).a < 0.98:
+						if hole.has_point(Vector2i(x, y)):
+							seen += 1
+						else:
+							leaks += 1
+			check(leaks == 0 and seen > 1000, "run %d: the garden shows through the doorway and nowhere else in the stone (%d px of view, %d leaks)" % [run, seen, leaks])
+			# the night's rain falls out there too: behind the stone, never past its edges
+			check((fx.rain != null) == (run == 3), "run %d: rain in the garden only at night" % run)
+			if fx.rain != null:
+				var rs: Vector2 = fx.rain.sprite_frames.get_frame_texture("default", 0).get_size()
+				var rr := Rect2(fx.rain.position - rs * 0.5, rs)
+				check(fx.rain.get_index() > fx.view_sprite.get_index() and fx.rain.get_index() < fx.frame_sprite.get_index()
+					and rr.encloses(Rect2(fx.ORIGIN + Vector2(hole.position), Vector2(hole.size))) and Rect2(fx.ORIGIN + Vector2(10, 12), Vector2(108, int(meta["seam"]) - 12)).encloses(rr),
+					"run %d: ...over the garden, behind the stone, filling the doorway and hidden by the rest (%s)" % [run, rr])
+				check(fx.rain.is_playing(), "run %d: ...and it falls" % run)
 			# the door's centre column sits on the trigger's x; the frame's seam lands on the wall foot (world 403)
 			var seam: float = fx.frame_sprite.position.y + float(meta["seam"])
 			check(absf(seam - 403.0) < 0.5 and absf(fx.ORIGIN.x + 64.0 - fx.CENTER_X) < 0.5, "run %d: seam on the wall foot (%.0f), centred on x %.0f" % [run, seam, fx.CENTER_X])

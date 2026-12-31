@@ -39,10 +39,10 @@ position = Vector2(124, 92)
 position = Vector2(90, 89)
 
 [node name="anchor_bedroom_med_trolley" type="Marker2D" parent="."]
-position = Vector2(182, 88)
+position = Vector2(179, 88)
 
 [node name="anchor_bedroom_pill_cabinet" type="Marker2D" parent="."]
-position = Vector2(221, 92)
+position = Vector2(221, 86)
 metadata/back_plane = true
 
 [node name="Lights" type="Node2D" parent="."]
@@ -54,7 +54,7 @@ metadata/kind = "flush"
 [node name="Anims" type="Node2D" parent="."]
 
 [node name="anim_0" type="Node2D" parent="Anims"]
-position = Vector2(70, 49)
+position = Vector2(70, 79)
 script = ExtResource("4_anim")
 metadata/kind = "drop"
 metadata/fall = 3

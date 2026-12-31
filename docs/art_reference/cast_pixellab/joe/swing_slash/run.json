@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "48bb299d-22b5-4903-b30e-a6e7d4707dc1",
+ "params": {
+  "character_id": "cea8b441-cb6a-44e3-bfa5-43fc716253f6",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "pulling one closed fist back beside the shoulder with the elbow bent, then sweeping that arm down and forward until it is straight out in front at waist height, one foot stepping forward, the chest and face kept turned the same way the whole time, then drawing back upright",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "02e4c03a-8dbe-4c78-bcf5-444251698e65"
+}

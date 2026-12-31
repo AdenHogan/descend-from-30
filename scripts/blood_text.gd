@@ -21,7 +21,7 @@ const BLOOD = Color(0.60, 0.06, 0.05, 1.0)
 const BLOOD_DARK = Color(0.16, 0.01, 0.01, 0.95)
 const DRIP = Color(0.46, 0.03, 0.02, 0.9)
 const SS := 4.0                 # supersample factor
-const LINE_GAP := 1.35          # line height, × font size
+const LINE_GAP := 1.45          # line height, × font size
 
 @export_multiline var text: String = "THEY ARE HERE":
 	set(v):
@@ -59,6 +59,9 @@ var _font: Font = null
 
 func _ready() -> void:
 	z_index = 1  # actor/foreground scrawl sits above the wall backdrop
+	if not Engine.is_editor_hint():
+		SettingsManager.device_changed.connect(func(_k): queue_redraw())     # the wall names the button of whatever is in their hands NOW
+		SettingsManager.bindings_changed.connect(queue_redraw)
 	queue_redraw()
 
 
@@ -74,7 +77,10 @@ func resolved_text() -> String:
 	if out.find("{") == -1:
 		return out
 	if out.contains("{move}"):
-		out = out.replace("{move}", "%s %s" % [key_for("move_left"), key_for("move_right")])
+		match SettingsManager.last_device:
+			"pad": out = out.replace("{move}", "L STICK")
+			"touch": out = out.replace("{move}", "STICK")
+			_: out = out.replace("{move}", "%s %s" % [key_for("move_left"), key_for("move_right")])
 	var guard := 0
 	while out.find("{") != -1 and guard < 16:
 		guard += 1
@@ -83,8 +89,34 @@ func resolved_text() -> String:
 		if b == -1:
 			break
 		var action := out.substr(a + 1, b - a - 1)
-		out = out.substr(0, a) + key_for(action) + out.substr(b + 1)
-	return out
+		out = out.substr(0, a) + wall_key(action) + out.substr(b + 1)
+	# On a phone the button often IS the word ("LISTEN" on a button marked LISTEN), or there is no button at all: the word alone, then, never "LISTEN [LISTEN]" or an empty box.
+	var kept: PackedStringArray = []
+	for line in out.split("\n"):
+		if line == "[]" or (not kept.is_empty() and line == "[%s]" % kept[kept.size() - 1]):
+			continue
+		kept.append(line)
+	return "\n".join(kept)
+
+
+## The key as somebody would write it on a wall: capitals, no jargon ("CLICK", not "LMB"), short.
+static func wall_key(action: String) -> String:
+	if SettingsManager.last_device == "touch":
+		if action == "sprint":
+			return "PUSH FAR"           # there is no RUN button on the glass: the stick, pushed past its rim (touch_overlay.STICK_SPRINT_ON)
+		if str(SettingsManager.Scheme.entry(action).get("touch", "")) == "":
+			return ""
+	var k := key_for(action)
+	match k:
+		"LMB": k = "CLICK"
+		"RMB": k = "R CLICK"
+		"D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right": k = k.trim_prefix("D-pad ") + " PAD"
+	return k.to_upper()
+
+
+## A line that is only a key: "[E]". It is drawn as a scratched box with the key in it - the font's square brackets read as a letter C.
+static func is_key_line(line: String) -> bool:
+	return line.length() > 2 and line.begins_with("[") and line.ends_with("]")
 
 
 # The action's first keyboard / mouse binding in its short form ("A", "RMB") — wall space is tight; on a pad or a
@@ -127,6 +159,9 @@ func _draw() -> void:
 		var line: String = lines[li]
 		if line == "":
 			continue
+		var boxed: bool = is_key_line(line)
+		if boxed:
+			line = line.substr(1, line.length() - 2)
 		var w: float = font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x / SS
 		block_w = maxf(block_w, w)
 		var top := Vector2(-w * 0.5, li * font_size * LINE_GAP)   # centred on the node
@@ -134,6 +169,8 @@ func _draw() -> void:
 		top.x += (rng.randf() - 0.5) * font_size * 0.5 * scrawl
 		top.y += (rng.randf() - 0.5) * font_size * 0.25 * scrawl
 		var x_cursor := 0.0
+		if boxed:
+			_draw_key_box(Rect2(top.x - font_size * 0.35, top.y - font_size * 0.12, w + font_size * 0.6, font_size * 1.28), rng)
 		var words := line.split(" ")
 		var last_end := top
 		for wi in words.size():
@@ -174,6 +211,20 @@ func _draw() -> void:
 					Color(BLOOD.r, BLOOD.g, BLOOD.b, a), maxf(1.0, font_size * 0.3 * (1.0 - t * 0.7)))
 	if arrow != "none":
 		_draw_arrow(block_w, lines.size(), rng)
+
+
+## Four strokes that nearly meet, a finger's width: the box round a key.
+func _draw_key_box(r: Rect2, rng: RandomNumberGenerator) -> void:
+	var j := font_size * 0.10
+	var p: Array = []
+	for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+		p.append(c + Vector2(rng.randf_range(-j, j), rng.randf_range(-j, j)))
+	for i in 4:
+		var a: Vector2 = p[i]
+		var b: Vector2 = p[(i + 1) % 4]
+		var over: Vector2 = (b - a).normalized() * j
+		draw_line(a - over, b + over, BLOOD_DARK, 1.7)
+		draw_line(a - over, b + over, BLOOD, 1.0)
 
 
 # A scratched arrow under / beside the block: three strokes (shaft + two barbs), a bit uneven, dripping.

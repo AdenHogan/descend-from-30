@@ -34,6 +34,8 @@ func _ready() -> void:
 	_test_corridor_plan()
 	_test_corridor_nodes()
 	_test_rooms()
+	_test_planned_rooms()
+	await _test_planned_nodes()
 	_test_balconies()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
@@ -386,6 +388,156 @@ func _test_rooms() -> void:
 			pots_ok = false
 	check(pots_ok, "every pot in FLOOR_POTS / FLOOR_DEAD_POTS is at least that tall")
 	check(float(dead_low) / maxf(1.0, n_low) > float(dead_top) / maxf(1.0, n_top), "…and they die lower down and later (%d/%d vs %d/%d)" % [dead_low, n_low, dead_top, n_top])
+
+
+## A PLANNED room (round 62): laid by the furniture planner, so its growth map is worked out from the plan. Checked against the sprites' own OPAQUE pixels, not against the boxes the code used.
+func _planned(n: int) -> Array:
+	var out: Array = []
+	var R = load("res://scripts/room.gd")
+	for k in range(n):
+		WorldState.master_seed = 9000 + k * 31
+		WorldState.is_first_run = false
+		var apt := "80%d" % (1 + k % 5)
+		var layout: Array = WorldState.get_apartment_layout(apt)
+		for i in range(layout.size()):
+			var pl: Dictionary = R.furniture_plan_for(apt, i, layout[i], false, false)
+			if pl.is_empty():
+				continue
+			var bal: bool = WorldState.is_balcony_slot(apt, i)
+			var side: String = WorldState.window_side_of(R.baked_scene_for(apt, i, layout[i]), apt, i)
+			out.append({"seed": WorldState.master_seed, "apt": apt, "slot": i, "room": layout[i], "pl": pl, "bal": bal, "win": Rect2() if bal else FurniturePlanner.window_box(side)})
+	return out
+
+
+func _test_planned_rooms() -> void:
+	print("[planned rooms]")
+	var seed_was: int = WorldState.master_seed
+	var rooms := _planned(60)
+	var types := {}
+	var bare := 0
+	var things := 0
+	var bad_foot: Array = []
+	var bad_win: Array = []
+	var hidden: Array = []
+	var off_edge := 0
+	var lost := 0
+	var pots := 0
+	var imgs := {}
+	for r in rooms:
+		WorldState.master_seed = r["seed"]
+		types[r["room"]] = true
+		var m: Dictionary = RG.map_for_plan(r["pl"], (r["win"] as Rect2).grow(2.0) if not r["bal"] else Rect2())
+		WorldState.dev_overgrowth = 0.4
+		var p1: Array = RG.plan("", 8, r["apt"], r["slot"], 1, r["bal"], -1, m)
+		WorldState.dev_overgrowth = 0.8
+		var p3: Array = RG.plan("", 8, r["apt"], r["slot"], 3, r["bal"], -1, m)
+		if p3.is_empty():
+			bare += 1
+		things += p3.size()
+		var keep := {}
+		for d in p3:
+			keep[str(d["name"]) + str(d["pos"])] = true
+		for d in p1:
+			lost += 0 if keep.has(str(d["name"]) + str(d["pos"])) else 1
+		for d in p3:
+			pots += 1 if d["kind"] == "potted" else 0
+			var sz: Vector2 = RG._tex(d["name"]).get_size()
+			var box := Rect2(d["pos"], sz)
+			if box.position.x < (RG.BALCONY_X if r["bal"] else RG.MARGIN) or box.end.x > MG.WIDTH - RG.MARGIN + 1:
+				off_edge += 1
+			if not r["bal"] and box.intersects(r["win"]):
+				bad_win.append("%s in %s" % [d["name"], r["room"]])
+			var wall: bool = d["kind"] in ["creeper", "hang", "moss", "fungus"]
+			var solid := 0
+			var n := 0
+			var at_foot := false
+			for y in range(int(box.position.y), int(box.end.y), 3):
+				for x in range(int(box.position.x), int(box.end.x), 3):
+					n += 1
+					solid += 1 if _furniture_at(r["pl"], x, y, imgs) else 0
+			if RG.FIT[d["kind"]] == "up_floor":
+				for x in range(int(box.position.x), int(box.end.x)):
+					at_foot = at_foot or _furniture_at(r["pl"], x, 115, imgs)
+			if at_foot:
+				bad_foot.append("%s in %s" % [d["name"], r["room"]])
+			if wall and float(solid) / n > 0.45:
+				hidden.append("%s in %s (%d %%)" % [d["name"], r["room"], 100 * solid / n])
+	WorldState.dev_overgrowth = -1.0
+	WorldState.master_seed = seed_was
+	check(rooms.size() >= 60 and types.size() >= 6, "%d planned rooms of %d kinds" % [rooms.size(), types.size()])
+	check(bare * 10 <= rooms.size() and things >= rooms.size() * 4, "far gone, nearly all of them are green (%d bare of %d, %.1f things a room)" % [bare, rooms.size(), float(things) / rooms.size()])
+	check(bad_foot.is_empty(), "nothing on the floor grows out of a piece of furniture %s" % str(bad_foot.slice(0, 4)))
+	check(hidden.is_empty(), "ivy and vines show at least most of themselves past the furniture %s" % str(hidden.slice(0, 4)))
+	check(bad_win.is_empty(), "nothing is cut by the window %s" % str(bad_win.slice(0, 4)))
+	check(off_edge == 0, "nothing under the walls between the rooms, or behind the balcony doors (%d)" % off_edge)
+	check(lost == 0, "what grew first is still there when more has (%d lost)" % lost)
+	check(pots == 0, "no potted plant of its own: a planned room's houseplants are furniture")
+
+
+func _furniture_at(pl: Dictionary, x: int, y: int, imgs: Dictionary) -> bool:
+	for it in pl["items"]:
+		if String(it["plane"]) == "rug":
+			continue
+		var f := String(it["file"])
+		if not imgs.has(f):
+			imgs[f] = RoomFurniture.texture(f).get_image()
+			if imgs[f].is_compressed():
+				imgs[f].decompress()
+		var px := x - (int(it["x"]) - int(it["rx"]))
+		var py := y - (int(it["y"]) - int(it["ry"]))
+		if px >= 0 and py >= 0 and px < imgs[f].get_width() and py < imgs[f].get_height() and imgs[f].get_pixel(px, py).a > 0.5:
+			return true
+	return false
+
+
+## In a built flat: the wall's growth lies under every piece of furniture, the floor's over every piece and under the room's shade.
+func _test_planned_nodes() -> void:
+	print("[planned rooms: what lies over what]")
+	var seen_back := 0
+	var seen_front := 0
+	var wrong: Array = []
+	WorldState.dev_overgrowth = 0.8
+	for r in _planned(8):
+		if int(r["slot"]) != 0 or seen_front >= 3:
+			continue
+		WorldState.master_seed = r["seed"]
+		WorldState.current_floor = 8
+		WorldState.current_run = 2
+		WorldState.current_apartment_id = r["apt"]
+		var room = load("res://scenes/room.tscn").instantiate()
+		room.apartment_id = r["apt"]
+		room.passive = true
+		add_child(room)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		for module in room.get_children():
+			if not module.is_in_group("room_module"):
+				continue
+			var lo := 9999
+			var hi := -1
+			var shade := -1
+			for c in module.get_children():
+				if c.has_meta("furniture") and c.name.begins_with("F"):
+					lo = mini(lo, c.get_index())
+					hi = maxi(hi, c.get_index())
+				if c.name == "DepthShade":
+					shade = c.get_index()
+			var back = module.get_node_or_null("Growth")
+			var front = module.get_node_or_null("GrowthFront")
+			if hi < 0:
+				continue
+			if back != null and back.get_child_count() > 0:
+				seen_back += 1
+				if back.get_index() > lo:
+					wrong.append("wall growth over the furniture")
+			if front != null:
+				seen_front += 1
+				if front.get_index() < hi or (shade >= 0 and front.get_index() > shade):
+					wrong.append("floor growth at %d, furniture to %d, shade %d" % [front.get_index(), hi, shade])
+		room.queue_free()
+		await get_tree().process_frame
+	WorldState.dev_overgrowth = -1.0
+	check(seen_back >= 3 and seen_front >= 3 and wrong.is_empty(), "%d walls behind the furniture, %d floors in front of it and under the shade %s" % [seen_back, seen_front, str(wrong.slice(0, 3))])
 
 
 func _test_balconies() -> void:

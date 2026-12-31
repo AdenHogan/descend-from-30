@@ -92,7 +92,7 @@ func _ready() -> void:
 		_flame = get_node_or_null("Body/Flame")
 		whoosh_player = AudioStreamPlayer2D.new()
 		whoosh_player.max_distance = 800.0
-		whoosh_player.volume_db = -2.0
+		whoosh_player.volume_db = 1.5
 		add_child(whoosh_player)
 		var lt := PointLight2D.new()      # the lit rag throws a little light as it flies
 		lt.texture = preload("res://scripts/floor_lighting.gd").light_texture()

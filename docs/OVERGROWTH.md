@@ -54,6 +54,13 @@ outer 14 columns (the perspective walls cover them) nor, on a balcony slot, over
 independent of the wild growth, more likely in a kept-up flat and high in the building; a plant dies lower down
 and later in the day (a dead pot beside a jungle is the story).
 
+### Planned rooms (round 62)
+
+Most ordinary flats are laid piece by piece by the furniture planner (`docs/FURNITURE.md`) and grew NOTHING until round 62. Their map is worked out from the plan (`room_growth.map_for_plan`). What grows on the wall
+(ivy, vines, moss, fungus) lies BEHIND the furniture, and only has to show 60 % of itself (`SHOWS`); what stands on the floor lies over it (`GrowthFront`, under the room's shade) with its footing clear. Nothing crosses
+the window or the balcony doors. Their houseplants are furniture, so none is added. The Overgrown Servant lives in these flats too: `room._dress_flat`, the corridor's shares, only beside something growing out of the
+floor, never on the balcony nor within 120 px of the front door (stepping in would wake it).
+
 ## Balconies
 
 `room_growth.balcony_plan`: four slots (a small shrub or a pot either side of the doorway, a vine from the lintel,
@@ -76,7 +83,7 @@ the journal / a character's line noticing it ("something's growing in here"); lo
 ## Open — depth BIOMES (owner round 33, not built)
 The owner's direction: "different visual biomes that will also have visually distinct enemies around those levels" — the top
 keeps its normalcy and the building gets "worse / creepier / gooier / grosser" going down. The floor-12 growth line is the first
-piece. A proposal to steer (nothing built): **30-21 the Hotel** (normal life, damage + blood only), **20-13 the Rot** (damp, mould,
+piece. A proposal to steer (the Rot is built since round 63: `docs/ROT.md`): **30-21 the Hotel** (normal life, damage + blood only), **20-13 the Rot** (damp, mould,
 peeling, the first goo in the corners; an enemy variant to match), **12-6 the Green** (this overgrowth), **5-1 the Nest** (growth
 turning to flesh / goo; its own enemy variant). The corridor sections (hotel 21-29 / residential 11-20 / institutional 1-10) and the
 per-band enemy tables (`*_CHANCE` LOW/MID/HIGH) are the hooks.

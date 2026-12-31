@@ -26,6 +26,7 @@ const FLOOR_LIGHTING := preload("res://scripts/floor_lighting.gd")
 
 
 func _ready() -> void:
+	add_to_group("tutorial_guide")
 	if WorldState.master_seed == 0:
 		WorldState.new_game()
 	if passive:
@@ -112,7 +113,7 @@ func _build_world() -> void:
 		load("res://scripts/building_floors.gd").corridor_art_named("corridor_hallway", WorldState.current_run), ["left"])
 	CorpseDepth.ensure(self)                          # the dead draw in front of whoever stands level with them (owner round 48h)
 	load("res://scripts/building_floors.gd").add_endpoint_signs(self, 30, ["left"], true)
-	load("res://scripts/stair_window.gd").attach(get_node_or_null("HallwayStaircaseLeft"), "down", false, 0)   # the city behind its glass
+	load("res://scripts/stair_window.gd").attach(get_node_or_null("HallwayStaircaseLeft"), "down", false, 0, true, 30)   # the city behind its glass
 	_add_floor_decals()
 	_spawn_corpses(30)
 	_spawn_world_drops(30)
@@ -130,6 +131,8 @@ func _build_world() -> void:
 	# 3001 is a plain sprite, not a door — give it the same number plate the others carry (round 23)
 	var d3001 = get_node_or_null("3001")
 	if d3001 != null and d3001.get_node_or_null("Plate") == null:
+		RoomDepth.add_leaf(d3001, Vector2(46, 84))                 # ...and the same depth: set back in its frame, the frame's shadow on the wall
+		RoomDepth.add_door_cast(d3001, d3001.position - load("res://scripts/building_floors.gd").CORRIDOR_ART_POS, WorldState.current_run)
 		var plate = load("res://scripts/door_plate.gd").new()
 		d3001.add_child(plate)
 		plate.setup("3001", "high")
@@ -210,11 +213,12 @@ func go_live() -> void:
 	WorldState.apply_time_tint(self, 30)
 	WorldState.note_floor_arrival(self, 30)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if passive:
 		return
 	if not (WorldState.is_first_run and WorldState.current_floor == 30):
 		return
+	_track_first_steps(delta)
 	_maybe_hint_barricade()
 	_maybe_break_club_on_force()
 	if WorldState.killed_zombies.has(TutorialManager.HALLWAY_ZOMBIE_KEY):
@@ -239,11 +243,55 @@ func _process(_delta: float) -> void:
 		_release_hall_zombie()
 
 
+## The first run: how far they have walked since control was theirs (the WALK card is done after a few steps), and how long the "it's up to you" card has been up.
+const FIRST_STEPS := 46.0
+const FREE_CARD_TIME := 14.0
+var _first_x := INF
+var _walked := false
+var _free_left := FREE_CARD_TIME
+
+func _track_first_steps(delta: float) -> void:
+	var pl = get_node_or_null("Player")
+	if pl == null or pl.is_cutscene or Transition.busy:
+		return
+	if _first_x == INF:
+		_first_x = pl.global_position.x
+	elif absf(pl.global_position.x - _first_x) > FIRST_STEPS:
+		_walked = true
+	if HUD.tutorial_card != null and HUD.tutorial_card.shown_id == "free":
+		_free_left -= delta
+
+
+## What the first run's instruction card should say out here (TutorialManager.current_task; ids are TutorialCard.TASKS). Worked out from what is true now.
+func tutorial_task(player: Node2D) -> Dictionary:
+	if hall_zombie != null and is_instance_valid(hall_zombie) and not hall_zombie.is_dead and not hall_zombie.tutorial_frozen:
+		return {"id": "to_combat"} if WorldState.is_scavenge_mode and not player.is_switching_mode else {"id": "hall_fight", "at": hall_zombie.global_position + Vector2(0, -46)}
+	var over := Vector2(0, -14)                # on the door's upper half: under its number pill and the writing over it
+	var d3003 = get_node_or_null("3003")
+	var d3002 = get_node_or_null("3002")
+	if d3003 == null or d3002 == null:
+		return {}
+	if not WorldState.killed_zombies.has(TutorialManager.TUTORIAL_ZOMBIE_KEY):
+		if not _walked and WorldState.spawn_source != "door":
+			return {"id": "move", "at": d3003.global_position + over}
+		return {"id": "enter_3003" if d3003.player_nearby else "goto_3003", "at": d3003.global_position + over}
+	if WorldState.get_door_state("3002") != WorldState.DoorState.OPEN:
+		if d3002._find_key_for_apartment() < 0:
+			return {"id": "get_key", "at": d3003.global_position + over}
+		if not d3002.player_nearby:
+			return {"id": "goto_3002", "at": d3002.global_position + over}
+		return {"id": "use_key" if WorldState.is_scavenge_mode or player.is_switching_mode else "door_scavenge", "at": d3002.global_position + over}
+	if not TutorialManager.has_said("3002_entry"):
+		return {"id": "enter_3002" if d3002.player_nearby else "goto_3002", "at": d3002.global_position + over}
+	return {"id": "free", "at": Vector2(171, 300)} if _free_left > 0.0 else {}
+
+
 func start_opener_lockout() -> void:
 	# Called by intro_overlay after the title fades. A character who is LOCKED OUT of their flat (Joe, Amina — opener "knock")
 	# steps up and bangs on their own door 3001, gets no answer, and says their lockout lines (the up-to-the-door movement is
 	# knock_door; the lines chain on any key / click); the others (Alex, Vivianne) just say their one line and set off. Either way
 	# the run's personal quest begins when the opening ends (CharacterStory.begin_run_quest — the banner).
+	TutorialManager.begin()
 	var player = get_tree().get_first_node_in_group("player")
 	var door = get_node_or_null("3001")
 	if player == null:
@@ -269,14 +317,14 @@ func _next_lockout_line() -> void:
 	if _lockout_queue.is_empty():
 		CharacterStory.begin_run_quest()
 		return
-	TutorialManager.prompt(str(_lockout_queue.pop_front()), "interact", _next_lockout_line, "[continue]")
+	TutorialManager.prompt(str(_lockout_queue.pop_front()), "interact", _next_lockout_line)
 
 
 ## The two who aren't locked out: one spoken line (no pause) as they set off, then the quest banner.
 func _opener_walkout() -> void:
 	var line: String = str(opener_config()["walkout"])
 	if line != "":
-		HUD.show_dialogue(line)
+		TutorialManager.say(line)
 	CharacterStory.begin_run_quest()
 
 
@@ -301,7 +349,7 @@ func _maybe_hint_barricade() -> void:
 	barricade_hint_shown = true
 	TutorialManager.prompt(
 		TutorialManager.LINES["3004_hint"],
-		"interact", _on_barricade_hint, "[continue]")
+		"interact", _on_barricade_hint)
 
 
 func _on_barricade_hint() -> void:
@@ -332,7 +380,7 @@ func _maybe_break_club_on_force() -> void:
 	HUD.refresh_inventory()
 	if broke:
 		TutorialManager.prompt(TutorialManager.LINES["hall_force_break"],
-			"interact", _on_force_break, "[continue]")
+			"interact", _on_force_break)
 
 
 func _on_force_break() -> void:

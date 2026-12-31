@@ -41,7 +41,6 @@ const DIVE_SPEED := 340.0
 const DIVE_COOLDOWN := 3.4
 const STRIKE_FRAME := 4            # the Attack frame it is held on through the lunge (creatures.STRIKE_FRAME): the rift wide open, the rings out
 const BODY_DY := 8.0               # px: the drawn body's centre is this far BELOW the sprite's centre (the cell is drawn with the body's centre at row 46 of 76)
-const SHRIEK_PITCH := 1.35         # the moan, pitched up (a placeholder: no shriek sound is recorded yet)
 
 # its light
 const LIGHT_REACH_CLOSED := 90.0   # px (the cookie's reach): a dim glow that lights its own bay
@@ -245,6 +244,7 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 			if _dive_t <= 0.0 or landed:
 				if landed:
 					_deliver_attack(reach)                           # it bites where it lands
+				blow_ago = 0.0
 				_end_dive(true)
 				state = "recovering"
 				state_timer = 0.5
@@ -252,7 +252,9 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 			return true
 	if _in_beam:
 		return false                                             # the light holds it off: it does not start a shriek into a torch
-	if _dive_cd <= 0.0 and distance <= detection and reach < INF and reach <= DIVE_RANGE and reach > _attack_reach() + 4.0 and is_instance_valid(player):
+	if _dive_cd <= 0.0 and distance <= detection and reach < INF and reach <= DIVE_RANGE and reach > _attack_reach() + 4.0 and is_instance_valid(player) \
+			and FireSense.path_clear(self, signf(player.global_position.x - global_position.x), DIVE_RANGE) \
+			and ENEMY_CROWD.my_turn(self, player, [SCREAM_TIME + _lunge_time()]):          # (one of a pair lunges at a time, a beat apart: enemy_crowd.gd "TAKING TURNS")
 		dive = "scream"
 		_dive_t = SCREAM_TIME
 		_dive_dir = signf(player.global_position.x - global_position.x)
@@ -266,16 +268,29 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 	return false
 
 
+## A dive is a blow on its way from the shriek on (enemy_crowd.gd "TAKING TURNS").
+func blows_due() -> Array:
+	match dive:
+		"scream":
+			return [_dive_t + _lunge_time()]
+		"spin":
+			return [minf(_dive_t + DIVE_JOINS, _lunge_time())]
+	return super()
+
+
+## How long the lunge will really take from here: it bites the moment it reaches them, so from close by that is much sooner than the whole lunge (as the Bloated's `_leap_time`; round 60: a playthrough's last seconds
+## showed a Seam's bite half a second after a Servant's, from the same side).
+const DIVE_JOINS := 0.03         # s: the frame between the shriek and the lunge and the one it arrives on (measured)
+func _lunge_time() -> float:
+	return clampf((_reach_to_player() - _attack_reach()) / DIVE_SPEED, 0.0, DIVE_TIME) + DIVE_JOINS
+
+
 func wall_mode_blocks() -> bool:
 	return tutorial_scripted or stair_mode
 
 
 func _scream() -> void:
-	if moan_player != null:
-		moan_player.stream = MOAN_STREAMS.pick_random()
-		moan_player.pitch_scale = SHRIEK_PITCH
-		moan_player.volume_db = 4.0
-		moan_player.play()
+	EnemyVoice.say(self, "shriek")
 
 
 ## Stop diving (a hit, a shove, the dive done, death). `cool` = start the cooldown; `animate` = put the art back too (a hit has already put the Hit frames on: leave them). A lunge that ends of itself lets the
@@ -289,8 +304,6 @@ func _end_dive(cool: bool, animate: bool = true) -> void:
 	dive = ""
 	if animated_sprite != null and animate and not is_dead:
 		animated_sprite.play("Attack" if was == "spin" else "Walk")
-	if moan_player != null:
-		moan_player.volume_db = -2.0
 
 
 func _deliver_attack(distance: float) -> void:

@@ -93,6 +93,17 @@ func _ready() -> void:
 	add_child(inst)
 	for i in range(3): await get_tree().process_frame
 	chk(inst._origin_floor == 18, "interior reads the origin floor (%d)" % inst._origin_floor)
+	# round 59: the car is two pictures; its doorway is a real hole the doors slide away behind, and it opens on the floor it came to
+	var car = inst._car
+	var pic: Image = car.CAR_TEX.get_image()
+	var way: Rect2 = car.DOORWAY
+	chk(pic.get_size() == Vector2i(int(car.HALF_W * 2.0), int(car.HALF_H * 2.0)) and Vector2(car.DOOR_TEX.get_size()) == Vector2(way.size.x * 0.5, way.size.y), "the car picture is the car's size and a door panel is half its doorway")
+	chk(pic.get_pixelv(Vector2i(way.get_center())).a == 0.0 and pic.get_pixelv(Vector2i(way.position) - Vector2i(2, 2)).a == 1.0, "...with the doorway cut out of it")
+	car.floor_num = 16
+	car.door_open = 1.0
+	car.queue_redraw()
+	for i in range(2): await get_tree().process_frame
+	chk(car._hall != null and car._hall_of == 16, "the open doors look out on floor 16's own corridor")
 	inst.free()
 	await get_tree().process_frame
 

@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "9ba1e4c3-86a9-4f39-a67f-55ca191b9d64",
+ "params": {
+  "character_id": "ae597777-69a7-4829-a11b-dfa78bec0d45",
+  "directions": [
+   "north-east"
+  ],
+  "seed": 1,
+  "action_description": "tumbling loosely over sideways in the air, the knees bending up towards the chest and the back curling, one arm flung out wide and the other trailing behind, the body rolling and twisting as it goes over, then dropping feet first with the knees bent and one leg lower than the other, both arms waving above the head, the long loose hair swinging with the body",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "04d8deef-f5b9-43ae-969f-ab7578424d98"
+}

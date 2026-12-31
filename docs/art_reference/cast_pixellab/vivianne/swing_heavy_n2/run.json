@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "8223f59c-50ef-406d-b990-b578355f7917",
+ "params": {
+  "character_id": "ae597777-69a7-4829-a11b-dfa78bec0d45",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "both closed fists pressed together the whole time, never apart: first both fists held up together over the shoulder on the left of the picture, beside the ear and behind the head, both elbows bent to that side; then both arms swept down together to the right of the picture until they are stretched out side by side in front of the belly, one foot stepping forward, the long loose hair swinging with the body",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "c49b9bdc-4ba4-4d0a-9946-5a5f821b751d"
+}

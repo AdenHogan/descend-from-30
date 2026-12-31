@@ -24,6 +24,7 @@ extends Node
 # sliver of boot showed under it. The drop is only the sprite - the body's position, feet row and sorting are unchanged.
 
 const EnemyFeet = preload("res://scripts/enemy_feet.gd")
+const BalconyGeo = preload("res://scripts/balcony_geo.gd")
 
 const Z := 2                      # actors are z 1; a body in front goes just over them (room.OVER_ART_Z is 3)
 const SAME := 3.0                 # a body is "level" with the player when its feet are at most this far ABOVE theirs
@@ -31,7 +32,32 @@ const REACH := 40.0               # …and "in front" up to this far below: furt
 const DROP := 4.0                 # a body is drawn this many px lower than the row it lies on, so the feet of whoever stands behind it are hidden
 const BAKED_RISE := 0.0           # how far back the art tool sets a baked body (tools/art/nest.py BODY_RISE) — 0: they lie on the row they were placed on
 
+## NOTHING DEAD FLOATS (round 77; the owner, of a body whose lowest row was above the player's boots: "the enemy body is floating. You can see Alex's feet behind it below"). Something killed off the
+## walking line - still stepping off the stairs, still settling after it arrived - kept that height for good, and a floor laid it again up to 12 px high. Every body that died here comes down
+## (or up) on to the line; one that is somewhere else on purpose (out on a balcony, going down the shaft) is left alone.
+const CORRIDOR_LINE := 419.0      # docs/Y_PLANES.md
+const FLAT_LINE := 353.0
+const OFF_LINE := 1.5             # nearer than this it is on it
+const NOT_OURS := 60.0            # further off than this it is not lying on this floor at all
+const SETTLE_SPEED := 90.0
+
 var room: Node = null
+
+
+## The row the dead of this scene lie on, in the world.
+func line_y() -> float:
+	var y: float = FLAT_LINE if "ROOM_FEET_Y" in room else CORRIDOR_LINE
+	return y + ((room as Node2D).global_position.y if room is Node2D and not ("ROOM_FEET_Y" in room) else 0.0)
+
+
+## Bring `n`, whose feet are on row `feet`, on to the line. Returns the row they are on now.
+func settle(n: Node2D, feet: float, step: float) -> float:
+	var off: float = line_y() - feet
+	if absf(off) <= OFF_LINE or absf(off) > NOT_OURS or ("ROOM_FEET_Y" in room and absf(off - BalconyGeo.RISE) <= 3.0):      # (the last: out on the balcony, a line of its own)
+		return feet
+	var by: float = clampf(off, -step, step)
+	n.position.y += by
+	return feet + by
 
 
 ## One sorter per world scene. Safe to call twice.
@@ -68,29 +94,37 @@ static func in_front_of(body_feet: float, player_feet: float) -> bool:
 	return body_feet >= player_feet - SAME and body_feet <= player_feet + REACH
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if room == null or not is_instance_valid(room) or not is_inside_tree():
 		return
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	if player == null or not player.has_method("feet_position"):
 		return
 	var pf: float = player.feet_position().y
+	var step: float = SETTLE_SPEED * delta
 	for z in get_tree().get_nodes_in_group("zombie"):
 		if is_instance_valid(z) and room.is_ancestor_of(z) and (bool(z.get("is_dead")) or (z.has_method("is_riser_down") and z.is_riser_down())):
 			if bool(z.get("is_dead")):
 				drop_body(z)
 			var col := z.get_node_or_null("CollisionShape2D")
 			var feet: float = z.global_position.y + (EnemyFeet.collision_bottom(z) if col != null else 0.0)
+			if bool(z.get("is_dead")) and not bool(z.get("on_balcony_plane")) and str(z.get("_stair_drop")) in ["", "<null>"]:
+				feet = settle(z, feet, step)
 			z.z_index = Z if in_front_of(feet, pf) else 0
 	for g in ["resident_npc", "survivor"]:
 		for n in get_tree().get_nodes_in_group(g):
 			if is_instance_valid(n) and room.is_ancestor_of(n) and bool(n.get("is_dead")):
 				drop_body(n)
+				settle(n, n.global_position.y, step)
 				n.z_index = Z if in_front_of(n.global_position.y, pf) else 0
 	for c in get_tree().get_nodes_in_group("room_corpse"):
 		if is_instance_valid(c) and room.is_ancestor_of(c):
 			var f: float = float(c.get_meta("feet_y", c.global_position.y + 48.0))
 			drop_body(c)
+			if not c.has_meta("cd_line"):                                   # (laid again: it is on the line before anybody sees it)
+				c.set_meta("cd_line", true)
+				f = settle(c, f, NOT_OURS)
+				c.set_meta("feet_y", f)
 			c.z_index = Z if in_front_of(f, pf) else 0
 	for d in get_tree().get_nodes_in_group("nest_dead"):
 		if is_instance_valid(d) and room.is_ancestor_of(d):

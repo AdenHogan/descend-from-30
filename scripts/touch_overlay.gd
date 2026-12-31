@@ -44,8 +44,8 @@ const MODE_PILL_HALF_W := 84.0
 ## Where the context buttons sit as they appear, nearest the thumb first (the first visible one takes slot 0, and so on).
 const PROMPT_SLOTS := [Vector2(822, 340), Vector2(985, 212), Vector2(822, 232), Vector2(700, 410)]
 const PROMPT_ORDER := ["stairs", "interact", "item_context", "listen"]
-const COL_SCAV := Color(0.55, 0.9, 0.5)
-const COL_COMBAT := Color(0.95, 0.4, 0.34)
+const COL_SCAV := Words.SCAVENGE
+const COL_COMBAT := Words.COMBAT
 const STICK_CENTRE := Vector2(160, 484)
 const STICK_R := 100.0
 const STICK_DEAD := 0.18                # across the stick: below this, no walk

@@ -22,7 +22,15 @@
     "lash_out":      ["GET AWAY FROM ME!", "I said BACK OFF!"],
     "calm":          ["…Just take what you need and go.", "You're not going to hurt me, are you."],
     "hurt":          ["Ah — stop! STOP!", "Why are you doing this?!"],
-    "death":         ["…why…", "Mum…"]
+    "death":         ["…why…", "Mum…"],
+    "settle":        ["You're… not going to hurt me?", "Okay. Okay. Just stay over there."],
+    "talk":          ["What do you want?", "You're talking. They don't talk."],
+    "need_ask":      ["{item}. Please. That's all I need.", "I need {item}. I can't go out there for it."],
+    "need_again":    ["Did you find {item}?", "It's {item} I need. Please."],
+    "need_thanks":   ["You came back. You actually came back.", "Thank you. Take what you want, I mean it."],
+    "friend_again":  ["It's you. Oh, thank God.", "Come in, quick. Shut the door."],
+    "friend_search": ["Go on. It's yours if it helps.", "Try the drawers."],
+    "friend_chat":   ["Be careful out there.", "I'm all right in here. Go on."]
   },
 
   "hostile": {
@@ -37,7 +45,14 @@
     "item_taken":    ["Thief!", "You're dead, you hear me?"],
     "calm":          ["…Don't make me regret this.", "Just — keep your distance."],
     "hurt":          ["Argh — you'll pay for that!", "Is that all you've got?"],
-    "death":         ["…should've… left…", "Not… like this…"]
+    "death":         ["…should've… left…", "Not… like this…"],
+    "talk":          ["Talk, then. From there.", "Say it and get out."],
+    "need_ask":      ["You want to be useful? Bring me {item}.", "{item}. Bring that and we'll see."],
+    "need_again":    ["I said {item}. Have you got it or not?", "No {item}, no chat."],
+    "need_thanks":   ["…Right. I had you wrong.", "Didn't think you'd do it. Help yourself."],
+    "friend_again":  ["Oh, it's you. In you come.", "You're all right. Come in."],
+    "friend_search": ["Take it. I owe you.", "Go on, I'm not stopping you."],
+    "friend_chat":   ["Mind yourself out there.", "Anyone gives you trouble, you know where I am."]
   },
 
   "trader": {
@@ -55,7 +70,44 @@
     "no_trade":      ["You've got nothing I want. Hands off.", "Empty pockets, empty hands. Leave it."],
     "calm":          ["Business is slow these days.", "If you need something, ask."],
     "hurt":          ["Bad for business, that!", "Are you MAD?"],
-    "death":         ["…should've… haggled…", "…no refunds…"]
+    "death":         ["…should've… haggled…", "…no refunds…"],
+    "talk":          ["Buying, or just looking?", "Go on, then. I'm listening."],
+    "need_ask":      ["Between us? I could do with {item}.", "{item}. Not to sell. For me."],
+    "need_again":    ["Any luck with {item}?", "Still after {item}, if you come across it."],
+    "need_thanks":   ["On the house, was it? Then so's everything here.", "I won't forget that."],
+    "friend_again":  ["My favourite customer.", "There you are. Come in."],
+    "friend_search": ["Have a look. No charge.", "For you? Go ahead."],
+    "friend_chat":   ["Always a pleasure.", "Shop's open. Such as it is."],
+    "goods":         ["Here's what I've got.", "Take your pick."],
+    "price":         ["And what do I get?", "That'll cost you. What've you brought?"]
+  },
+
+  "_talk_note": ["PLACEHOLDERS (round 64): what they say when you TALK to them. {item} = the thing they are short of; a line may start with it.",
+    "'any' = moments every temper shares. 'quiet' = how somebody with a SCRIPT answers a question: without words, so their three lines stay the only things they say."],
+  "any": {
+    "fire":          ["Fire! FIRE!", "It's burning!"]
+  },
+  "quiet": {
+    "settle":        ["(lowers their hands)", "(nods, slowly)"],
+    "talk":          ["(looks at you)", "(waits)"],
+    "need_ask":      ["(points at an empty box: {item})", "(writes it on the wall: {item})"],
+    "need_again":    ["(shakes their head, and points at the word again: {item})"],
+    "need_thanks":   ["(holds your hand with both of theirs)"],
+    "friend_again":  ["(waves you in)"],
+    "friend_search": ["(opens a drawer for you)"],
+    "friend_chat":   ["(nods)"],
+    "fire":          ["(screams)"],
+    "word_owed":     ["(points at you, then waits)"],
+    "word_ask":      ["(tilts their head)"],
+    "word_spot":     ["(writes on your hand: {flat}, {where})"],
+    "word_seen":     ["(writes on your hand: {item}, {flat}, {where})"],
+    "word_nowhere":  ["(presses something into your hand)"],
+    "tip_fire":      ["(draws flames, and a number: {floor})"],
+    "tip_blocked":   ["(draws stairs, crossed out: {floor})"],
+    "tip_growth":    ["(draws a plant right across a corridor: {floor})"],
+    "tip_big":       ["(holds a hand up high, then writes {floor})"],
+    "tip_workshop":  ["(draws a spanner, and a number: {floor})"],
+    "tip_trader":    ["(draws the lift, and a coin: {floor})"]
   },
 
   "scripts": {

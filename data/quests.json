@@ -1,17 +1,17 @@
 {
-  "_note": "QUEST DATA (docs/QUESTS.md). The MECHANICS are real; every `lines`, `label` and `journal` string is a PLACEHOLDER the owner rewrites — keep the keys and structure. A quest is a set of STATES; each state has what the giver says (`lines`, optionally per run: {\"1\": [...], \"2\": [...]}), what the journal says (`journal`), and the `choices` the player can make. A choice may `need` something (\"ammo\": N bullets, or \"item\": id), or be a `pay`ment in instalments ({ammo: goal, ledger: name, collect: label, more: line} — whatever the player hands over is added to a ledger that survives all three runs, and `do` runs once the goal is met), and `do` a list of effects: take_ammo:N  take_item:ID  give_item:ID  give_gun:PRESET  upgrade:ID  kill:NPC  outcome:NAME  complete  goto:STATE  banner:TEXT  flag:NAME. `world` says what the quest's place looks like in LATER runs, by outcome (\"\" = never resolved): a list of specs per run — {npc,mood} {body} {zombies} {drop,half,key} {gun,key}.",
+  "_note": "QUEST DATA (docs/QUESTS.md). The MECHANICS are real; every `lines`, `label` and `journal` string is a PLACEHOLDER the owner rewrites — keep the keys and structure. A quest is a set of STATES; each state has what the giver says (`lines`, optionally per run: {\"1\": [...], \"2\": [...]}), what the journal says (`journal`), the ONE short line on the quest box (`brief`, 38 letters at most), and the `choices` the player can make. A choice may `need` something (\"ammo\": N bullets, or \"item\": id), or be a `pay`ment in instalments ({ammo: goal, ledger: name, collect: label, more: line} — whatever the player hands over is added to a ledger that survives all three runs, and `do` runs once the goal is met), and `do` a list of effects: take_ammo:N  take_item:ID  give_item:ID  give_gun:PRESET  upgrade:ID  kill:NPC  outcome:NAME  complete  goto:STATE  banner:TEXT  flag:NAME  ride (quest 004)  walk:come | walk:stay (quest 007). A `pay` can ask for an item instead of bullets: {item, count, noun: [one, many]}. `hail` is what a giver calls across the corridor before you have met. `world` says what the quest's place looks like in LATER runs, by outcome (\"\" = never resolved): a list of specs per run — {npc,mood} {body} {zombies} {drop,half,key} {gun,key}.",
 
   "johnny": {
     "number": "010",
     "title": "Johnny the Gun Guy",
     "kind": "corridor",
     "floors": [10, 20],
-    "npc": {"role": "defender", "weapon": "004", "ammo": 6, "look": 4, "hp": 10, "name": "Johnny"},
+    "npc": {"role": "defender", "weapon": "004", "ammo": 6, "look": 23, "hp": 10, "name": "Johnny"},
     "start": "offer",
     "on_giver_died": "lost",
     "states": {
       "offer": {
-        "journal": "Johnny, holding his floor with a gun, will trade a good gun for ten bullets. Hand them over as you find them — he keeps count, across all three of you.",
+        "brief": "Bring Johnny 10 bullets.", "journal": "Johnny, holding his floor with a gun, will trade a good gun for ten bullets. Hand them over as you find them — he keeps count, across all three of you.",
         "lines": ["Hey. You got bullets? Ten of them and I'll make it worth your while.", "Ten bullets. That's the price of a proper gun. Bring what you've got — I keep count."],
         "choices": [
           {"label": "Give bullets ({paid} of {goal})", "pay": {"ammo": 10, "ledger": "gun", "collect": "Take Johnny's gun", "more": "Good. {left} more and the gun's yours. I'll remember."}, "do": ["give_gun:johnny", "banner:Johnny's gun", "goto:paid"]},
@@ -19,7 +19,7 @@
         ]
       },
       "paid": {
-        "journal": "Johnny gave you a gun. Twenty more bullets, in whatever instalments you can manage, and he'll teach you something better.",
+        "brief": "Bring Johnny 20 more bullets.", "journal": "Johnny gave you a gun. Twenty more bullets, in whatever instalments you can manage, and he'll teach you something better.",
         "lines": ["Told you I'd make it worth it. Bring me twenty more — a few at a time is fine — and I'll do more than hand you a gun.", "Twenty more. Then I teach you something."],
         "choices": [
           {"label": "Give bullets ({paid} of {goal})", "pay": {"ammo": 20, "ledger": "upgrade", "collect": "Hear what Johnny will teach", "more": "That's the way. {left} to go."}, "do": ["goto:pick"]},
@@ -27,7 +27,7 @@
         ]
       },
       "pick": {
-        "journal": "Johnny is square on the bullets. He'll teach you one thing.",
+        "brief": "Go and learn something.", "journal": "Johnny is square on the bullets. He'll teach you one thing.",
         "lines": ["That's twenty. Right. One thing I can teach you — pick."],
         "choices": [
           {"label": "Waste fewer rounds", "do": ["upgrade:Q_refund", "complete", "goto:done"]},
@@ -35,12 +35,12 @@
         ]
       },
       "done": {
-        "journal": "Johnny is square with you.",
+        "brief": "Square with Johnny.", "journal": "Johnny is square with you.",
         "lines": ["We're square. Don't go getting yourself killed."],
         "choices": []
       },
       "lost": {
-        "journal": "Johnny is dead.",
+        "brief": "Johnny is dead.", "journal": "Johnny is dead.",
         "lines": [],
         "choices": []
       }
@@ -53,8 +53,8 @@
     "kind": "flat",
     "floors": [14, 26],
     "npcs": {
-      "ethel": {"role": "host", "look": 5, "hp": 4, "name": "Ethel", "dx": 0},
-      "husband": {"role": "patient", "look": 3, "hp": 4, "name": "her husband", "dx": 52}
+      "ethel": {"role": "host", "look": 21, "hp": 4, "name": "Ethel", "dx": 0},
+      "husband": {"role": "patient", "look": 22, "hp": 4, "name": "her husband", "dx": 52}
     },
     "giver": "ethel",
     "listen": "An old woman's voice, pleading. Under it, a man breathing wrong.",
@@ -62,7 +62,7 @@
     "on_giver_died": "lost",
     "states": {
       "offer": {
-        "journal": "Ethel's husband has been bitten. She begs for medicine — or for you to end it.",
+        "brief": "Find medicine for Ethel's husband.", "journal": "Ethel's husband has been bitten. She begs for medicine — or for you to end it.",
         "lines": ["My husband... he was bitten. Please, have you anything for him? Anything at all?", "He's burning up. If there's a cure, a medicine, anything — please."],
         "choices": [
           {"label": "Give her a first aid kit", "need": {"item": "007"}, "do": ["take_item:007", "outcome:supplied", "banner:You gave Ethel supplies", "goto:supplied"]},
@@ -72,17 +72,17 @@
         ]
       },
       "supplied": {
-        "journal": "You gave Ethel supplies. Whether they were enough, you'll learn later.",
+        "brief": "Ethel has what you gave her.", "journal": "You gave Ethel supplies. Whether they were enough, you'll learn later.",
         "lines": ["Thank you. Thank you. We'll stay right here and hope."],
         "choices": []
       },
       "mercy": {
-        "journal": "You put Ethel's husband out of his misery.",
+        "brief": "Ethel's husband is at peace.", "journal": "You put Ethel's husband out of his misery.",
         "lines": [],
         "choices": []
       },
       "lost": {
-        "journal": "Ethel is dead.",
+        "brief": "Ethel is dead.", "journal": "Ethel is dead.",
         "lines": [],
         "choices": []
       }
@@ -118,6 +118,224 @@
         "3": [
           {"zombies": 2, "key": "turned"}
         ]
+      }
+    }
+  },
+  "breach": {
+    "number": "006", "title": "Into the Breach", "kind": "breach", "floors": [7, 23],
+    "npcs": {
+      "neighbour": {"role": "hider", "hp": 4, "name": "your neighbour"}
+    },
+    "giver": "neighbour",
+    "listen": "Someone's screaming, right at the back. The things in there aren't in any hurry.",
+    "listen_after": "Somebody moving about, quietly. Alive.",
+    "start": "screams",
+    "on_giver_died": "lost",
+    "states": {
+      "screams": {
+        "brief": "Get to flat {flat}. Quickly.", "journal": "Someone is screaming in flat {flat}. The door is in pieces. Get to them before the things do.",
+        "lines": [], "choices": []
+      },
+      "saved": {
+        "brief": "See if they're all right.", "journal": "You got to them in time. See if they're all right.",
+        "lines": [
+          "I counted them. Through the wall, before they ever came in. I just lay here listening.",
+          "You learn their steps. One drags. One never stops. I knew exactly how many were coming, and I still couldn't move."
+        ],
+        "choices": [
+          {"label": "Ask how they could tell", "do": ["upgrade:Q_ears", "complete", "goto:taught"]},
+          {"label": "Let them rest"}
+        ]
+      },
+      "taught": {
+        "brief": "You listen better now.", "journal": "You saved your neighbour, and they showed you how to listen.",
+        "lines": ["Ear flat to the door. Breathe out. Now wait for the second one: there's always a second one."],
+        "choices": []
+      },
+      "lost": {
+        "brief": "You didn't reach them in time.", "journal": "You didn't reach flat {flat} in time.",
+        "lines": [], "choices": []
+      }
+    }
+  },
+  "lift": {
+    "number": "004", "title": "Power the Lift", "kind": "lift", "floors": [17, 26],
+    "npc": {"role": "defender", "weapon": "002", "look": 24, "hp": 6, "name": "the maintenance worker", "works": true},
+    "hail": "Oi! You haven't got a fuse on you, have you?",
+    "leash_warning": "Any further and he's on his own up there.",
+    "speaker": {"going": "Still got you. Ten floors, nice and steady.", "there": "That's you. Mind how you go."},
+    "start": "offer",
+    "on_giver_died": "lost",
+    "states": {
+      "offer": {
+        "brief": "Find 3 fuses. Stay within 3 floors.", "journal": "A maintenance worker on floor {floor} can get the lift running, but the shopkeeper took the fuses. Bring him three. Stay within three floors of him: he can't hold out alone.",
+        "lines": [
+          "Shopkeeper's had all my fuses. Bring me three and she'll run.",
+          "Three fuses. Within three floors of here, mind."
+        ],
+        "choices": [
+          {"label": "Give fuses ({paid} of {goal})", "pay": {"item": "020", "count": 3, "noun": ["fuse", "fuses"], "ledger": "fuses", "more": "Lovely. {left} more. And stay close, will you?"}, "do": ["ride", "outcome:powered", "complete", "goto:done"]},
+          {"label": "Not now"}
+        ]
+      },
+      "done": {
+        "brief": "The lift goes ten floors down.", "journal": "The lift on floor {floor} is running: ten floors down, once.",
+        "lines": ["There she goes. Ten floors, one trip."],
+        "choices": []
+      },
+      "rode": {
+        "brief": "Ten floors down.", "journal": "The maintenance worker got you ten floors down.",
+        "lines": ["Back up here on foot? She only had the one trip in her."],
+        "choices": []
+      },
+      "again": {
+        "brief": "Find one more fuse for the lift.", "journal": "The maintenance worker on floor {floor} still has two good fuses in the lift. One more and it goes down ten floors again.",
+        "lines": ["Two of your mate's fuses held. One more and she'll go again."],
+        "choices": [
+          {"label": "Give him a fuse", "pay": {"item": "020", "count": 1, "noun": ["fuse", "fuses"], "ledger": "again"}, "do": ["ride", "goto:done"]},
+          {"label": "Not now"}
+        ]
+      },
+      "lost": {
+        "brief": "You went too far.", "journal": "You went too far, and the maintenance worker on floor {floor} was on his own. His fuse box is still open by the lift.",
+        "lines": [], "choices": []
+      }
+    }
+  },
+
+  "baby": {
+    "number": "003",
+    "title": "The Babysitter",
+    "kind": "baby",
+    "floors": [
+      13,
+      26
+    ],
+    "npc": {
+      "role": "defender",
+      "weapon": "014",
+      "hp": 6,
+      "name": "the parent"
+    },
+    "listen": "A baby, crying. Nobody is going to them.",
+    "listen_gone": "Somebody walking up and down in there. No crying.",
+    "pram": {
+      "prompt": "Look in the pram",
+      "line": "A baby. There's nobody else here.",
+      "choices": [
+        "Take them with you (half your stamina)",
+        "Leave them"
+      ]
+    },
+    "start": "offer",
+    "on_giver_died": "over",
+    "states": {
+      "offer": {
+        "brief": "A baby is crying in here.",
+        "journal": "There is a baby crying in flat {flat}, and nobody with them.",
+        "lines": [],
+        "choices": []
+      },
+      "carry": {
+        "brief": "Find their parent. Half your stamina.",
+        "journal": "You have the baby from flat {flat} with you, and half your stamina. Somebody must be looking for them, further down.",
+        "lines": [],
+        "choices": []
+      },
+      "home": {
+        "brief": "The baby is with their parent.",
+        "journal": "The baby from flat {flat} is back with their parent.",
+        "lines": [
+          "That's my baby. That's my baby! Oh, thank you. Thank you.",
+          "You carried them all this way? Give them here. Let me look at you."
+        ],
+        "choices": []
+      },
+      "safe": {
+        "brief": "Floor {floor} is safe.",
+        "journal": "The parent of the baby from flat {flat} is keeping floor {floor}. Nothing gets on to it, and every door is open.",
+        "lines": [
+          "Nothing gets on this floor. Take what's by the pram.",
+          "Somebody brought them back to me. Whatever I've found, it's in {flat}. Help yourself."
+        ],
+        "choices": []
+      },
+      "left": {
+        "brief": "You left the baby.",
+        "journal": "You left the baby in flat {flat}.",
+        "lines": [],
+        "choices": []
+      },
+      "told": {
+        "brief": "The baby on floor {floor} is theirs.",
+        "journal": "The baby in flat {flat} has a parent, and they are trying to get back up to them.",
+        "lines": [
+          "Have you come from upstairs? My baby's on {floor}. I have to get back up there.",
+          "I only went for help. I have to get back to them."
+        ],
+        "choices": []
+      },
+      "gone": {
+        "brief": "Somebody is in flat {flat}.",
+        "journal": "Somebody left a baby in flat {flat}. There is no crying now.",
+        "lines": [],
+        "choices": []
+      },
+      "over": {
+        "brief": "It is quiet in flat {flat}.",
+        "journal": "The parent in flat {flat} is dead.",
+        "lines": [],
+        "choices": []
+      }
+    }
+  },
+
+  "walk": {
+    "number": "007",
+    "title": "Escort to Safety",
+    "kind": "walk",
+    "floors": [10, 26],
+    "npc": {"role": "walker", "weapon": "", "hp": 4, "name": "the neighbour"},
+    "hail": "Are you going down? Please, wait.",
+    "listen": "Somebody is moving about in there, quietly. It sounds like home.",
+    "start": "offer",
+    "on_giver_died": "lost",
+    "states": {
+      "offer": {
+        "brief": "Walk them home, to flat {flat}.",
+        "journal": "A neighbour on floor {floor} was away from home when it started. They live in flat {flat}, on floor {to}, and won't try the stairs alone.",
+        "lines": ["I live on {to}. I can't do those stairs on my own.", "I only came up to see a friend. I'm in {flat}. Take me with you?"],
+        "choices": [{"label": "Come with me", "do": ["walk:come"]}, {"label": "Not now"}]
+      },
+      "walking": {
+        "brief": "Walk them home, to flat {flat}.",
+        "journal": "The neighbour is walking with you to flat {flat}, on floor {to}. They have nothing to fight with: stay between them and anything that moves.",
+        "lines": ["Right behind you.", "I'm with you. Not too fast."],
+        "choices": [{"label": "Wait here", "do": ["walk:stay"]}, {"label": "Keep going"}]
+      },
+      "waiting": {
+        "brief": "They are waiting on floor {at}.",
+        "journal": "The neighbour is waiting for you on floor {at}. They still need to get home, to flat {flat} on floor {to}.",
+        "lines": ["I'll keep my head down. Don't be long.", "Is it safe to go on?"],
+        "choices": [{"label": "Come on", "do": ["walk:come"]}, {"label": "Stay there"}]
+      },
+      "home": {
+        "brief": "They are home, in flat {flat}.",
+        "journal": "You walked the neighbour home, to flat {flat}. They have something to show you.",
+        "lines": ["This is me. I'd never have made it. Let me show you something.", "Home. Thank you. I was watching how you do it, you know."],
+        "choices": [{"label": "How to tread softly", "do": ["upgrade:Q_soft", "goto:settled"]}, {"label": "How to pace yourself", "do": ["upgrade:Q_pace", "goto:settled"]}]
+      },
+      "settled": {
+        "brief": "They are home, in flat {flat}.",
+        "journal": "The neighbour is safe at home in flat {flat}. The door is open to you.",
+        "lines": ["Go careful down there. My door's open.", "Come in, come in. It's quiet here."],
+        "choices": []
+      },
+      "lost": {
+        "brief": "They didn't make it home.",
+        "journal": "The neighbour who was walking with you never reached flat {flat}.",
+        "lines": [],
+        "choices": []
       }
     }
   }

@@ -1,0 +1,19 @@
+{
+ "endpoint": "/animate-character",
+ "job": "e249fd48-6884-4438-84b6-db5a0c6406d2",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "north"
+  ],
+  "seed": 1,
+  "template_action": "walking",
+  "mode": "pixminimax",
+  "keep_first_frame": true
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "58eb1d21-8f68-460a-b168-1724f60e6a04"
+}

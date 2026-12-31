@@ -20,6 +20,12 @@ extends Node2D
 ## (a place whose view, with the player standing in it, holds a lit lamp is no place for a zone: `plan` slides it along its dark stretch to where the view is clear, or drops it) and while it is played
 ## (the picture, the shade the dead's sight reads and the offered cue all fade out over `FADE` seconds when one comes into view - a torch lit, a fire, the Seam - and back when it leaves).
 ##
+## ROUND 77 (owner: "I don't like how the darkness appears out of nowhere when you get close... not make it just pop in with proximity") - A DARK PLACE IS DARK FROM WHEREVER YOU SEE IT. The second rule
+## used to be read off the camera while it was played, so a lamp at the far edge of the screen kept a zone away and the black faded in as the player walked up and the lamp scrolled off. Now the view is
+## only asked when the zones are LAID (they still never lie where a fitted lamp is in sight of somebody standing in them), and when the cue is OFFERED (`light_in_view`: nobody hides with a fire or a torch
+## in view). The picture answers to one thing only: light that really falls on it (`dispel`), eased, so it thins as a torch or a fire comes to it and never switches. This overrides "enforced twice" above.
+## And the dark GATHERS: a wide, light shade lies round every pool (`GATHER`), so it is seen coming on from the next door along instead of standing on the wall like a slab.
+##
 ## Pure planning (`plan`) is separate from the scene (`build_*`), so tests feed it synthetic light and the scene feeds it the real one. Nothing is saved: a zone is a function of the seed, the
 ## floor, the run and the lamps (which are themselves seeded), so a stair pan's backdrop and the floor it becomes agree.
 
@@ -61,12 +67,14 @@ const WINDOWS_COUNT := false
 # WITHIN VIEW: a light's SOURCE inside what the camera shows, VIEW_MARGIN either side (a fixture that is half on the screen is on it). Only x decides: both cameras frame the whole floor-to-ceiling band.
 const VIEW_MARGIN := 16.0
 const CAM_OFFSET_X := 6.0                   # Player/Camera2D hangs this far right of the player (building_floors.tscn and room.tscn)
-const FADE := 0.5                           # seconds a zone takes to go when a light comes into view, and to come when the last one leaves
+const FADE := 0.9                           # seconds a zone takes to thin away under a light, and to come back
 
 # HOW DARK: inside the core the light measured on a player is this much lower (LightSense.level_at), and the picture is this black.
 const DARKEN := 0.30
 const CORE_ALPHA := 0.92
 const PLATEAU_UP := 45.0                    # the black is FULL from this far above the row the light is read on (the player's head and a little over) down to the floor; above that the pool fades out
+const GATHER := 96.0                        # how far past the core the night thickens toward it ...
+const GATHER_ALPHA := 0.42                  # ... and by how much, close to
 const FLARE := 0.6                          # the ramp at the top of that plateau is this fraction of EDGE, growing to the full EDGE at the floor: the pool is wider at its foot than at head height
 const TEXEL := 2.0                          # the picture is built this many world px to a texel and drawn smooth (a ramp of 36 px is 18 texels: no steps to see)
 const Z := 2                                # above the actors (z 1) and the world's drops and corpses (z 0)
@@ -85,10 +93,10 @@ var _drawn: Array = []             # the dispel the picture was last drawn at
 var _img: Array = []               # per zone, the picture (black, the alpha is the shade), built by `_rebuild`
 var _tex: Array = []               # ...as a texture
 var _tex_x: Array = []             # ...and the local x of its left edge
-var avail: float = 1.0             # 1 = the zones are there, 0 = a true light is in view (or it is not the night run): they fade between over FADE seconds
-var _blocked: bool = false         # what the last look at the screen said
-var _primed: bool = false          # false until the first look: it snaps `avail` to what it saw (a floor you arrive on does not fade its zones in)
+var avail: float = 1.0             # 1 = the night run, 0 = any other: the zones are not there at all
 var _drawn_avail: float = 1.0
+var _lit: Array = []               # per zone, how much of it the light on it would clear: what `dispel` eases toward
+var _primed: bool = false          # false until the first look at the light: it is taken as it is (a floor you arrive on shows its dark as it stands)
 var _keep: Array = []              # per zone, how much of its picture the last `_draw` put on the screen (a draw call cannot be looked at: `drawn_strength` reads this)
 var _sense_t: float = 0.0
 var _plan_from: Dictionary = {}    # what to plan from ({span, exclusions, seed}); empty for a node whose zones were set by hand (a test)
@@ -346,8 +354,8 @@ func set_zones(list: Array) -> void:
 	dispel.resize(zones.size())
 	dispel.fill(0.0)
 	_drawn = dispel.duplicate()
-	_blocked = not active()                     # until the next look at the screen: there for the night run, gone for any other
-	avail = 0.0 if _blocked else 1.0
+	_lit = dispel.duplicate()
+	avail = 1.0 if active() else 0.0
 	_drawn_avail = avail
 	_primed = false
 	_rebuild()
@@ -376,7 +384,7 @@ func shape_at(c0: float, c1: float, x: float, y: float) -> float:
 	return 1.0 - smoothstep(0.0, 1.0, sqrt(dx * dx + dy * dy))
 
 
-## How much of zone `i` is left: 1 untouched, 0 gone - a light on the zone has cleared some of it (`dispel`), a true light in view (or a run that is not the night) the rest (`avail`).
+## How much of zone `i` is left: 1 untouched, 0 gone - a light on the zone has cleared some of it (`dispel`), a run that is not the night all of it (`avail`).
 func left_of(i: int) -> float:
 	if not active() or i < 0 or i >= zones.size():
 		return 0.0
@@ -445,7 +453,15 @@ func _ready() -> void:
 		replan()
 
 
-## Build each zone's picture from `shape_at`: an RGBA image, black with the shade (CORE_ALPHA at full) in its alpha channel, TEXEL world px to a texel.
+## The picture's black at a point: the pool (`shape_at`), and round it the night thickening toward it. Only the pool counts for hiding and for the dead's sight; the rest is there to be seen coming.
+func shade_at(c0: float, c1: float, x: float, y: float) -> float:
+	var dx: float = maxf(maxf(c0 - x, x - c1), 0.0) / GATHER
+	var dy: float = maxf(y_ref() - y, 0.0) / maxf(y_ref() - y_top, 1.0)
+	var near: float = 1.0 - smoothstep(0.0, 1.0, sqrt(dx * dx + dy * dy))
+	return 1.0 - (1.0 - CORE_ALPHA * shape_at(c0, c1, x, y)) * (1.0 - GATHER_ALPHA * near)
+
+
+## Build each zone's picture from `shade_at`: an RGBA image, black with the shade in its alpha channel, TEXEL world px to a texel.
 func _rebuild() -> void:
 	_img = []
 	_tex = []
@@ -453,15 +469,15 @@ func _rebuild() -> void:
 	for z in zones:
 		var c0: float = float(z["c0"])
 		var c1: float = float(z["c1"])
-		var x0: float = floorf(c0 - EDGE)
-		var w: int = int(ceilf((ceilf(c1 + EDGE) - x0) / TEXEL))
+		var x0: float = floorf(c0 - GATHER)
+		var w: int = int(ceilf((ceilf(c1 + GATHER) - x0) / TEXEL))
 		var h: int = int(ceilf((y_bottom - y_top) / TEXEL))
 		var data := PackedByteArray()
 		data.resize(w * h * 4)                                  # zero-filled: black, clear
 		for j in range(h):
 			var y: float = y_top + (float(j) + 0.5) * TEXEL
 			for i in range(w):
-				var a: float = CORE_ALPHA * shape_at(c0, c1, x0 + (float(i) + 0.5) * TEXEL, y)
+				var a: float = shade_at(c0, c1, x0 + (float(i) + 0.5) * TEXEL, y)
 				data[(j * w + i) * 4 + 3] = int(roundf(a * 255.0))
 		var img := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, data)
 		_img.append(img)
@@ -469,7 +485,7 @@ func _rebuild() -> void:
 		_tex_x.append(x0)
 
 
-## How much of zone `i`'s picture the last draw put on the screen: 1 full black, 0 none (a light on it, a light in view or another run take it away). What the player sees, for the tests.
+## How much of zone `i`'s picture the last draw put on the screen: 1 full black, 0 none (a light on it or another run take it away). What the player sees, for the tests.
 func drawn_strength(i: int) -> float:
 	return float(_keep[i]) if i >= 0 and i < _keep.size() else 0.0
 
@@ -490,38 +506,27 @@ func _process(delta: float) -> void:
 	if zones.is_empty():
 		return
 	_sense_t += delta
-	var tick: bool = _sense_t >= SENSE_EVERY
-	if tick:
+	if _sense_t >= SENSE_EVERY or not _primed:
 		_sense_t = 0.0
 		_sense_light()
-	if tick or not _primed:
-		_sense_view()
-	var target: float = 0.0 if _blocked else 1.0
-	if avail != target:
-		avail = move_toward(avail, target, delta / FADE)
-	var changed: bool = absf(avail - _drawn_avail) > 0.02 or (avail == target and _drawn_avail != avail)
+	avail = 1.0 if active() else 0.0
+	var changed: bool = avail != _drawn_avail
 	for i in range(zones.size()):
-		if absf(float(dispel[i]) - float(_drawn[i])) > 0.02:
+		dispel[i] = float(_lit[i]) if not _primed else move_toward(float(dispel[i]), float(_lit[i]), delta / FADE)
+		if absf(float(dispel[i]) - float(_drawn[i])) > 0.02 or (dispel[i] == _lit[i] and _drawn[i] != dispel[i]):
 			changed = true
+	_primed = true
 	if changed:
 		_drawn = dispel.duplicate()
 		_drawn_avail = avail
 		queue_redraw()
 
 
-## How much of each zone a light on it has cleared.
+## How much of each zone the light on it would clear.
 func _sense_light() -> void:
+	_lit.resize(zones.size())
 	for i in range(zones.size()):
-		dispel[i] = smoothstep(DISPEL_FROM, DISPEL_TO, _real_light(0.5 * (float(zones[i]["c0"]) + float(zones[i]["c1"]))))
-
-
-## Whether a true light source is on the screen (or this is not the night run) - what `avail` fades toward. The first look snaps `avail` to the answer: a floor you arrive on does not fade its
-## zones in, or out.
-func _sense_view() -> void:
-	_blocked = not active() or light_in_view()
-	if not _primed:
-		_primed = true
-		avail = 0.0 if _blocked else 1.0
+		_lit[i] = smoothstep(DISPEL_FROM, DISPEL_TO, _real_light(0.5 * (float(zones[i]["c0"]) + float(zones[i]["c1"]))))
 
 
 ## The x range (this node's local x) the screen shows now, from the viewport's camera; (NAN, NAN) when there is none (a bare node in a test, a pan that has not framed yet).
@@ -535,7 +540,7 @@ func camera_view() -> Vector2:
 	return Vector2(to_local(Vector2(cx - half, 0.0)).x, to_local(Vector2(cx + half, 0.0)).x)
 
 
-## Is a true light source on the screen right now (the second rule, read off the real camera and the real lights)?
+## Is a true light source on the screen right now (read off the real camera and the real lights)? The cue asks: nobody is offered the dark with one in view.
 func light_in_view() -> bool:
 	var v: Vector2 = camera_view()
 	if is_nan(v.x):
@@ -563,7 +568,7 @@ func _real_light(x: float) -> float:
 func _draw() -> void:
 	_keep = []
 	for i in range(mini(_tex.size(), _drawn.size())):
-		var keep: float = (1.0 - float(_drawn[i])) * _drawn_avail          # a light on the zone has taken this much of it away, a light in view (or another run) the rest
+		var keep: float = (1.0 - float(_drawn[i])) * _drawn_avail          # a light on the zone has taken this much of it away (and any run but the night all of it)
 		_keep.append(keep)
 		if keep <= 0.004:
 			continue

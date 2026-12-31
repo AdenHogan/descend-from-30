@@ -21,6 +21,21 @@ const ENGAGE_RANGE := 260.0    # only enemies this close to the player crowd eac
 const PLANE_TOLERANCE := 48.0
 const ENGAGED_STATES := ["chase", "attack", "hit", "recovering"]
 
+# TAKING TURNS (round 60). Everything in reach used to wind up on its own clock and begin again the frame its blow landed, so three Servants put a player who stood still from healthy to Dying 1.1 s after the
+# first blow, and three of them round a player in 0.8 s (tools/fight_lab.tscn, `stand`): no shove, roll or run fits into that, and three blows on one beat look like one. Now
+#   * a body RESTS after its own blow (`BLOW_REST`, per kind, data/enemy_kinds.json `attack_rest`): it has struck, it is open;
+#   * the blows from ONE SIDE of the player fall on a BEAT: a body begins only if its blow would land at least `beat()` from every other blow on its way from that side, or just landed. Whoever has waited longest goes.
+# The beat is a side's, not the player's: met from both sides the blows come twice as fast (never two on one instant: `CROSS_GAP`), so being surrounded (flank.gd) is the danger and a wall at your back is worth
+# something. It quickens with depth. A pounce (the Bloated, its halves) and a dive (the Seam) are blows like any other: they are begun in turn and the rest keep clear of them.
+# Nothing is stored: who is winding up and who has just struck is read off the bodies every frame (`blows_due()`, `blow_ago`), so there is no queue to get stuck in. The plants spit from across a room on their own
+# cycle and neither keep the beat nor hold anybody else to it (`keeps_turn()`); a fight with a survivor is not the player's.
+const BEAT_TOP := 1.0          # seconds between two blows from one side, floor 25 and above...
+const BEAT_BOTTOM := 0.65      # ...and on floor 1
+const BEAT_TOP_FLOOR := 25
+const CROSS_GAP := 0.3         # seconds between a blow from one side and a blow from the other. Twice this must fit inside the quickest beat, or a side keeping a full beat would leave the other no moment to strike in
+const BEAT_SLACK := 0.02       # (a frame and a bit: a blow is due on a frame, not between two)
+const WAIT_FRESH := 2          # physics frames a body's "I am waiting" stands for: it says so again every frame it waits, so one that has gone up a wall, over a balcony rail or to a survivor holds nobody back
+
 
 static func engaged(o: Node) -> bool:
 	if not is_instance_valid(o) or o.get("is_dead") == true:
@@ -59,6 +74,44 @@ static func rank(me: Node2D, player: Node2D) -> int:
 		if d < my_d - 0.5 or (absf(d - my_d) <= 0.5 and o.get_instance_id() < me.get_instance_id()):
 			r += 1
 	return r
+
+
+static func beat(floor_num: int) -> float:
+	return lerpf(BEAT_TOP, BEAT_BOTTOM, clampf(float(BEAT_TOP_FLOOR - floor_num) / float(BEAT_TOP_FLOOR - 1), 0.0, 1.0))
+
+
+## May this body, in reach and with its swing ready, begin it NOW? (its own rest is over, no other blow lands too close to one of its own, and nobody beside it has waited longer)
+## `mine` = the seconds from now until each blow of what it means to begin comes down (a pounce or a dive says its own; otherwise its ordinary attack's: `swing_blows()`).
+static func my_turn(me: Node2D, player: Node2D, mine: Array = []) -> bool:
+	if not me.keeps_turn():
+		return true
+	if me.blow_ago < me.BLOW_REST:
+		return false
+	if mine.is_empty():
+		mine = me.swing_blows()
+	var side := 1.0 if me.global_position.x >= player.global_position.x else -1.0
+	for o in me.get_tree().get_nodes_in_group("zombie"):
+		if o == me or not (o is Node2D) or not engaged(o) or not o.has_method("keeps_turn") or not o.keeps_turn() or not ENEMY_PLANE.same_plane(o, player):
+			continue
+		if absf(o.global_position.x - player.global_position.x) > ENGAGE_RANGE:
+			continue
+		var beside: bool = (1.0 if o.global_position.x >= player.global_position.x else -1.0) == side
+		var gap := (beat(WorldState.current_floor) if beside else CROSS_GAP) - BEAT_SLACK
+		for blow in mine:
+			if o.blow_ago + float(blow) < gap:
+				return false
+			for due in o.blows_due():
+				if absf(float(due) - float(blow)) < gap:
+					return false
+		if beside and is_waiting(o) and o.blow_ago >= o.BLOW_REST and (o.blow_ago > me.blow_ago + BEAT_SLACK \
+				or (absf(o.blow_ago - me.blow_ago) <= BEAT_SLACK and o.get_instance_id() < me.get_instance_id())):
+			return false
+	return true
+
+
+## Is it standing in reach of the player with its swing ready, holding for its turn? (`waited_frame` = the last physics frame on which it did)
+static func is_waiting(o: Node) -> bool:
+	return Engine.get_physics_frames() - int(o.waited_frame) <= WAIT_FRESH and str(o.state) == "chase"
 
 
 static func reach_bonus(r: int) -> float:

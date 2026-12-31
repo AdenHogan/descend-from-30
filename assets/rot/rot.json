@@ -1,0 +1,203 @@
+{
+ "note": "written by tools/art/rot.py: sprite -> kind / pin / size",
+ "sprites": {
+  "rot_bloom_1": {
+   "h": 16,
+   "kind": "bloom",
+   "pin": "none",
+   "w": 17
+  },
+  "rot_bloom_2": {
+   "h": 22,
+   "kind": "bloom",
+   "pin": "none",
+   "w": 26
+  },
+  "rot_bloom_3": {
+   "h": 30,
+   "kind": "bloom",
+   "pin": "none",
+   "w": 33
+  },
+  "rot_bloom_4": {
+   "h": 36,
+   "kind": "bloom",
+   "pin": "none",
+   "w": 46
+  },
+  "rot_bloom_5": {
+   "h": 44,
+   "kind": "bloom",
+   "pin": "none",
+   "w": 55
+  },
+  "rot_bloom_6": {
+   "h": 46,
+   "kind": "bloom",
+   "pin": "none",
+   "w": 40
+  },
+  "rot_creeper_1": {
+   "h": 30,
+   "kind": "creeper",
+   "pin": "none",
+   "w": 30
+  },
+  "rot_creeper_2": {
+   "h": 42,
+   "kind": "creeper",
+   "pin": "none",
+   "w": 40
+  },
+  "rot_creeper_3": {
+   "h": 54,
+   "kind": "creeper",
+   "pin": "none",
+   "w": 52
+  },
+  "rot_creeper_4": {
+   "h": 61,
+   "kind": "creeper",
+   "pin": "none",
+   "w": 62
+  },
+  "rot_creeper_5": {
+   "h": 68,
+   "kind": "creeper",
+   "pin": "none",
+   "w": 46
+  },
+  "rot_flower_1": {
+   "h": 7,
+   "kind": "flower",
+   "pin": "none",
+   "w": 10
+  },
+  "rot_flower_2": {
+   "h": 13,
+   "kind": "flower",
+   "pin": "none",
+   "w": 14
+  },
+  "rot_flower_3": {
+   "h": 14,
+   "kind": "flower",
+   "pin": "none",
+   "w": 34
+  },
+  "rot_fungus_1": {
+   "h": 18,
+   "kind": "fungus",
+   "pin": "none",
+   "w": 32
+  },
+  "rot_fungus_2": {
+   "h": 27,
+   "kind": "fungus",
+   "pin": "none",
+   "w": 26
+  },
+  "rot_hang_1": {
+   "h": 20,
+   "kind": "hang",
+   "pin": "top",
+   "w": 13
+  },
+  "rot_hang_2": {
+   "h": 31,
+   "kind": "hang",
+   "pin": "top",
+   "w": 20
+  },
+  "rot_hang_3": {
+   "h": 25,
+   "kind": "hang",
+   "pin": "top",
+   "w": 28
+  },
+  "rot_hang_4": {
+   "h": 39,
+   "kind": "hang",
+   "pin": "top",
+   "w": 37
+  },
+  "rot_hang_5": {
+   "h": 47,
+   "kind": "hang",
+   "pin": "top",
+   "w": 49
+  },
+  "rot_hang_6": {
+   "h": 41,
+   "kind": "hang",
+   "pin": "top",
+   "w": 41
+  },
+  "rot_moss_1": {
+   "h": 10,
+   "kind": "moss",
+   "pin": "none",
+   "w": 21
+  },
+  "rot_moss_2": {
+   "h": 13,
+   "kind": "moss",
+   "pin": "none",
+   "w": 34
+  },
+  "rot_moss_3": {
+   "h": 15,
+   "kind": "moss",
+   "pin": "none",
+   "w": 45
+  },
+  "rot_moss_4": {
+   "h": 18,
+   "kind": "moss",
+   "pin": "none",
+   "w": 58
+  },
+  "rot_roots_1": {
+   "h": 9,
+   "kind": "roots",
+   "pin": "none",
+   "w": 23
+  },
+  "rot_roots_2": {
+   "h": 11,
+   "kind": "roots",
+   "pin": "none",
+   "w": 28
+  },
+  "rot_roots_3": {
+   "h": 13,
+   "kind": "roots",
+   "pin": "none",
+   "w": 52
+  },
+  "rot_roots_4": {
+   "h": 13,
+   "kind": "roots",
+   "pin": "none",
+   "w": 71
+  },
+  "rot_tuft_1": {
+   "h": 6,
+   "kind": "tuft",
+   "pin": "none",
+   "w": 12
+  },
+  "rot_tuft_2": {
+   "h": 7,
+   "kind": "tuft",
+   "pin": "none",
+   "w": 21
+  },
+  "rot_tuft_3": {
+   "h": 10,
+   "kind": "tuft",
+   "pin": "none",
+   "w": 31
+  }
+ }
+}

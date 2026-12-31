@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "1336f9f9-b569-4d9e-9b56-a5be9c597308",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "north-east"
+  ],
+  "seed": 1,
+  "action_description": "standing and lifting one closed fist to head height, tapping three times with small movements of the wrist, the other arm hanging",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "a0f25ac1-742e-4b67-aa98-7a7245e1f3f3"
+}

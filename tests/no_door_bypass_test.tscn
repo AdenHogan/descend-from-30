@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/no_door_bypass_test.gd" id="1_ndb"]
+
+[node name="NoDoorBypassTest" type="Node"]
+script = ExtResource("1_ndb")

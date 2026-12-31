@@ -39,11 +39,11 @@ texture = ExtResource("3_balcony")
 centered = false
 
 [node name="anchor_centre_bookcaseupper" type="Marker2D" parent="."]
-position = Vector2(112, 48)
+position = Vector2(112, 42)
 metadata/back_plane = true
 
 [node name="anchor_centre_bookcaselower" type="Marker2D" parent="."]
-position = Vector2(118, 76)
+position = Vector2(118, 70)
 metadata/back_plane = true
 
 [node name="anchor_centre_desk" type="Marker2D" parent="."]
@@ -53,16 +53,16 @@ position = Vector2(170, 88)
 position = Vector2(190, 105)
 
 [node name="anchor_right_shelf" type="Marker2D" parent="."]
-position = Vector2(222, 40)
+position = Vector2(222, 45)
 metadata/back_plane = true
 
 [node name="anchor_study_file_boxes" type="Marker2D" parent="."]
-position = Vector2(20, 93)
+position = Vector2(20, 88)
 metadata/back_plane = true
 metadata/balcony_strip = true
 
 [node name="anchor_study_book_pile" type="Marker2D" parent="."]
-position = Vector2(60, 97)
+position = Vector2(85, 98)
 metadata/back_plane = true
 metadata/balcony_strip = true
 
@@ -70,4 +70,4 @@ metadata/balcony_strip = true
 
 [node name="lamp_0" type="Node2D" parent="Lights"]
 position = Vector2(150, 77)
-metadata/kind = "desk"
+metadata/kind = "table"

@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "325967fc-b255-4392-ae7e-7233dcabec1f",
+ "params": {
+  "character_id": "ae597777-69a7-4829-a11b-dfa78bec0d45",
+  "directions": [
+   "north"
+  ],
+  "seed": 1,
+  "action_description": "reaching both hands up and out in front and gripping, then hauling the whole body upward, the knees lifting, swinging both legs up and over to the right, the body rising and turning sideways as it goes over the top, the long loose hair swinging with the body",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "a2572a18-a4b8-4c3e-94f5-7b17e8b45b29"
+}

@@ -1,0 +1,21 @@
+{
+ "endpoint": "/create-character-v3",
+ "job": "3a4b9281-9b67-47df-a5f5-4e69ecad79c7",
+ "character_id": "ae597777-69a7-4829-a11b-dfa78bec0d45",
+ "params": {
+  "description": "a young woman with long loose blonde hair, a belted dark green coat to the calf over a beige roll-neck jumper, dark trousers and brown boots, arms at the sides; pixel art character for a side-scroller",
+  "reference_image": "<image>",
+  "direction_images": "<images: east,north,north-east,north-west,south-east,south-west,west>",
+  "n_directions": 8,
+  "view": "side",
+  "template_id": "mannequin",
+  "no_background": true,
+  "seed": 1
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 0.25
+ },
+ "generations_before": 2000.0,
+ "generations_after": 1999.75
+}

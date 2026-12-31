@@ -1,6 +1,5 @@
 extends Area2D
 
-@export var target_scene: String = "res://scenes/building_floors.tscn"
 @export var stair_side: String = "left"
 @export var direction: String = "down"
 
@@ -9,7 +8,7 @@ var bounce_time = 0.0
 var arrow = null
 var _herd_said = false
 var _descend_confirm_time = 0.0
-const DESCEND_CONFIRM_WINDOW = 4.0
+const DESCEND_CONFIRM_WINDOW = 8.0
 
 # Heavy-horde crossing: a blocked down-stairwell is levered open with a Crowbar
 # over a channeled PRY (loud from the first heave, so the current floor's dead
@@ -21,10 +20,16 @@ const PRY_TIME := 6.0   # long enough that the floor's roused dead can close in
 const HAND_PRY_TIME := 18.0
 const HAND_CONFIRM_WINDOW := 4.0    # the first press says what it costs; a deliberate second press inside this starts it
 const HAND_CONFIRM_MIN := 0.35      # ...but not the SAME press twice (a touch walk calls the stairs on arrival and again a frame later)
-const HAND_PRY_LINE := "No crowbar. I could tear it apart with my hands - it would take ages, and everything on this floor would hear. [{interact}] again to start."
+const HAND_PRY_LINE := "No crowbar. I could tear it apart with my hands - it would take ages and wear me out, and everything on this floor would hear. [{interact}] again to start."
 var is_prying: bool = false
 var pry_by_hand: bool = false
 var pry_timer: float = 0.0
+const HEAVE_EVERY := 1.1           # s between the heaves that jolt the heap while it is worked at (barricade_prop.heave)
+var _heave_t: float = 0.0
+const PRY_MOVE_GRACE := 0.3        # s in which the walk that brought you here may still be ending
+var _pry_age: float = 0.0          # s this go has lasted
+var _fall_t: float = 0.0           # > 0: the last piece has given and is coming down; the crossing follows when it reaches 0
+var _fall_by_hand: bool = false
 var _hand_confirm_time := -100.0
 
 func _ready() -> void:
@@ -57,6 +62,9 @@ func _prompt_anchor() -> Vector2:
 const HINT_LISTEN := "stair_listen"
 const HINT_JUMP := "stair_jump"
 const HINT_TEACH_TIME := 3.0
+# At a BARRICADED stairwell the pill says what the key will do, every time (as a flat door's does), and with what; it takes the listen hint's place there.
+const HINT_PRY := "stair_pry"
+const HINT_HANDS := "stair_hands"
 var _hint_up := ""          # the hint showing now ("" = none)
 var _hint_time := 0.0       # how long it has been up this visit
 var _hint_kept := ""        # the hint that came up this visit — stays showable, taught or not, until you leave its zone
@@ -64,6 +72,8 @@ var _hint_kept := ""        # the hint that came up this visit — stays showabl
 
 ## The hint this stairwell should show right now ("" = none). Pure.
 func wanted_hint() -> String:
+	if player_nearby and WorldState.is_stair_blocked(_choke_floor()):
+		return HINT_PRY if WorldState.has_crowbar() else HINT_HANDS
 	if direction != "down":
 		return ""
 	if player_nearby:
@@ -86,19 +96,24 @@ func _update_hint(delta: float) -> void:
 		elif want == HINT_JUMP and banister != null:
 			HUD.show_world_prompt(banister, "[%s] Jump over the wall" % TutorialManager.key("move_up"),
 				Vector2(banister_x(), global_position.y - 34))
-		if want != "":
+		elif want != "":
+			var again: bool = WorldState.stair_pry_done(_choke_floor()) > 0.0
+			var words: String = ("Keep prying" if again else "Pry it open") if want == HINT_PRY else ("Keep tearing at it" if again else "Tear it down by hand")
+			HUD.show_world_prompt(self, "[%s] %s" % [TutorialManager.key("move_up"), words], _prompt_anchor())
+		if want == HINT_LISTEN or want == HINT_JUMP:
 			_hint_kept = want
-	if _hint_up != "":
+	if _hint_up == HINT_LISTEN or _hint_up == HINT_JUMP:
 		_hint_time += delta
 		if _hint_time >= HINT_TEACH_TIME:
 			WorldState.note_hint_taught(_hint_up)
 
 
 func _hide_hint() -> void:
-	if _hint_up == HINT_LISTEN:
+	if _hint_up == HINT_JUMP:
+		if banister != null:
+			HUD.hide_world_prompt(banister)
+	elif _hint_up != "":
 		HUD.hide_world_prompt(self)
-	elif _hint_up == HINT_JUMP and banister != null:
-		HUD.hide_world_prompt(banister)
 	_hint_up = ""
 
 func _on_body_entered(body: Node2D) -> void:
@@ -120,12 +135,12 @@ func _on_body_exited(body: Node2D) -> void:
 		player_nearby = false
 		_herd_said = false
 		if is_prying:
-			_cancel_pry("You back off the stairwell.")   # walked away mid-pry
+			_cancel_pry("You back off. What's down stays down.")   # walked away mid-pry
 		if arrow:
 			arrow.visible = false
 		if _hint_kept == HINT_LISTEN:
 			_hint_kept = ""
-		if _hint_up == HINT_LISTEN:
+		if _hint_up != "" and _hint_up != HINT_JUMP:
 			_hide_hint()
 		else:
 			HUD.hide_world_prompt(self)
@@ -183,16 +198,21 @@ func _tick_auto(delta: float) -> void:
 
 func _process(_delta: float) -> void:
 	if arrow:
-		arrow.visible = player_nearby and not StairPan.panning       # the bouncing arrow is for the one about to take the stairs: it goes the moment a crossing takes the body (it hung over the climbing player)
+		arrow.visible = player_nearby and not StairPan.panning and _fall_t <= 0.0       # the bouncing arrow is for the one about to take the stairs: it goes the moment a crossing takes the body (it hung over the climbing player)
+	if _fall_t > 0.0:
+		_tick_fall(_delta)
+		return
 	if is_prying:
 		_tick_pry(_delta)
 		return
 	if touch_auto:
 		_tick_auto(_delta)
 	_update_hint(_delta)
+	# (hidden beside the steps, W does nothing: it is one of the walking keys, and none of them moves a hidden player - docs/STEALTH_SPACES.md)
+	var w_pressed: bool = Input.is_action_just_pressed("move_up") and not TutorialManager.interact_guarded() and not InteractArbiter.player_hidden(self)
 	# W at the BANISTER vaults it (round 31e). Standing between the two zones, the nearer one wins, so one press never
 	# takes the stairs AND jumps.
-	if player_on_banister and Input.is_action_just_pressed("move_up") and not TutorialManager.interact_guarded():
+	if player_on_banister and w_pressed:
 		var pb = get_tree().get_first_node_in_group("player")
 		if pb != null and prefers_banister(pb.global_position.x):
 			vault_banister()
@@ -209,7 +229,7 @@ func _process(_delta: float) -> void:
 			return
 	# W (move_up) takes the stairs — same key as stepping up into a balcony, so
 	# "up" is the one verb for every vertical transition. (E still opens doors.)
-	if player_nearby and Input.is_action_just_pressed("move_up") and not TutorialManager.interact_guarded():
+	if player_nearby and w_pressed:
 		var ps = get_tree().get_first_node_in_group("player")
 		if ps != null and player_on_banister and prefers_banister(ps.global_position.x):
 			return   # nearer the banister — that W was the vault's
@@ -229,7 +249,7 @@ func _on_click(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
 	# Area2D pick path. Kept, but NOT relied on — see _unhandled_input below.
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	if not player_nearby:
+	if not player_nearby or InteractArbiter.click_waits(self):
 		return
 	get_viewport().set_input_as_handled()
 	_use_stairs()
@@ -241,7 +261,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# nothing else having eaten the click first, and it had stopped firing here
 	# while E still worked. A plain distance test against the click's world
 	# position is immune to all of that.
-	if not player_nearby:
+	if not player_nearby or InteractArbiter.click_waits(self):
 		return
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
@@ -282,12 +302,12 @@ func _use_stairs() -> void:
 	# One crossing at a time. A second press (or the touch walk's arrival tick) landing while a fade or pan is already
 	# running used to step `current_floor` down again while `Transition.to_scene` ignored the scene change — the floor
 	# counter jumped a floor ahead of the floor that loaded (a crowbar pry then a stale touch walk skipped floor 27).
-	if Transition.busy or StairPan.panning:
+	if Transition.busy or StairPan.panning or get_tree().paused:      # (paused: the journal or the menu opened on this very frame - the crossing would start under it)
 		return
 	# Tutorial run: no going back UP to Floor 30 (its scripted rooms are a
 	# one-way door — actions have consequences). Pause + refuse.
 	if direction == "up" and WorldState.is_first_run and WorldState.current_floor == 29:
-		TutorialManager.prompt(TutorialManager.LINES["no_return"], "interact", _on_no_return, "[continue]")
+		TutorialManager.prompt(TutorialManager.LINES["no_return"], "interact", _on_no_return)
 		return
 
 	# Gate the first-run Floor-30 descent until the 3003 key is in hand.
@@ -303,8 +323,10 @@ func _use_stairs() -> void:
 	if direction == "down" and WorldState.is_first_run and WorldState.current_floor == 30:
 		var now = Time.get_ticks_msec() / 1000.0
 		if now - _descend_confirm_time > DESCEND_CONFIRM_WINDOW:
-			TutorialManager.say(TutorialManager.LINES["stairs_choice"])
 			_descend_confirm_time = now
+			# (read first, then the window opens: a slow reader must not have it lapse under the words)
+			TutorialManager.prompt(TutorialManager.LINES["stairs_choice"], "interact", func(): _descend_confirm_time = Time.get_ticks_msec() / 1000.0,
+				"{continue} - then use the stairs again to go down")
 			return
 		# second use within the window → confirmed, fall through and descend.
 
@@ -321,7 +343,7 @@ func _use_stairs() -> void:
 		var since: float = hand_now - _hand_confirm_time
 		if since > HAND_CONFIRM_WINDOW:
 			_hand_confirm_time = hand_now
-			TutorialManager.say(HAND_PRY_LINE)
+			TutorialManager.say(HAND_PRY_LINE, func(): _hand_confirm_time = Time.get_ticks_msec() / 1000.0)
 			return
 		if since < HAND_CONFIRM_MIN:
 			return
@@ -450,6 +472,7 @@ func _perform_transition(shift: bool = false) -> void:
 	# NOT on a pried crossing (`shift`): that's a heavy time-skip that re-rolls the world.
 	if not shift:
 		_capture_follower(target_floor)
+	QuestWalk.see_off(self, global_position.x)
 
 	# Seamless pan between two mid-building floors when enabled; it commits the
 	# floor + scene change itself. Otherwise (and always, while disabled) the
@@ -475,29 +498,68 @@ func _perform_transition(shift: bool = false) -> void:
 
 # --- Crowbar pry (heavy stairwell horde) ----------------------------------
 
+func _pry_total() -> float:
+	return HAND_PRY_TIME if pry_by_hand else PRY_TIME
+
+
 func _begin_pry(by_hand: bool = false) -> void:
 	is_prying = true
 	pry_by_hand = by_hand
 	touch_auto = false         # a touch walk that was still armed would fire the stairs again the moment the pry commits
-	pry_timer = HAND_PRY_TIME if by_hand else PRY_TIME
+	# What an earlier go pulled away stays away (WorldState.stair_pry): only the rest of the job is left, at the pace of whatever it is done with now.
+	var done: float = WorldState.stair_pry_done(_choke_floor())
+	pry_timer = _pry_total() * (1.0 - done)
+	_pry_age = 0.0
+	_heave_t = 0.0
+	var who = get_tree().get_first_node_in_group("player")
+	if who != null:
+		who.velocity.x = 0.0
+		who.has_move_target = false
+	_hide_hint()
 	# Loud from the first heave — draws the current floor's dead toward the steps
 	# and snaps any can-distracted ones back (same door_work loudness as forcing).
 	WorldState.emit_noise(global_position, WorldState.NOISE_RADIUS["door_work"], pry_timer)
-	HUD.show_world_prompt(self, ("Tearing it apart... %.1fs" if by_hand else "Prying... %.1fs") % pry_timer, _prompt_anchor())
-	TutorialManager.say("Fingers under the boards... pull. Don't stop." if by_hand else "Come on... get the claw in and heave. Almost through...")
+	_show_pry()
+	if done <= 0.0:
+		TutorialManager.say("Fingers under the boards... pull. Don't stop." if by_hand else "Come on... get the claw in and heave. Almost through...")
+
+
+func _show_pry() -> void:
+	HUD.show_world_prompt(self, ("Tearing it apart... %.1fs" if pry_by_hand else "Prying... %.1fs") % maxf(pry_timer, 0.0), _prompt_anchor())
+
+
+## Why the work must stop now ("" = it goes on). It needs both hands and your whole attention: a blow, a step away, a swing, the pack, a search, the crowbar leaving your hands.
+func _pry_stopped(who) -> String:
+	if who == null or who.is_dead or who.is_cutscene:
+		return "gone"
+	if not pry_by_hand and not WorldState.has_crowbar():
+		return "I need the crowbar for this."
+	if who.is_hit:
+		return "Knocked off it. What's down stays down."
+	if who.hands_taken() or (_pry_age > PRY_MOVE_GRACE and absf(who.velocity.x) > 1.0):
+		return "It can wait. What's down stays down."
+	return ""
 
 
 func _tick_pry(delta: float) -> void:
-	# Any other committed action cancels the pry (no partial progress banked).
-	var player = get_tree().get_first_node_in_group("player")
-	if player != null and (player.is_attacking or player.is_pushing
-			or player.is_switching_mode or player.is_listening or player.is_exhausted):
-		_cancel_pry("Prying interrupted.")
+	var stop: String = _pry_stopped(get_tree().get_first_node_in_group("player"))
+	if stop != "":
+		_cancel_pry("" if stop == "gone" else stop)
 		return
-	pry_timer -= delta
-	HUD.show_world_prompt(self, ("Tearing it apart... %.1fs" if pry_by_hand else "Prying... %.1fs") % max(pry_timer, 0.0), _prompt_anchor())
+	_pry_age += delta
+	pry_timer = maxf(pry_timer - delta, 0.0)
+	var done: float = 1.0 - pry_timer / _pry_total()
+	WorldState.bank_stair_pry(_choke_floor(), done)
+	var heap = _barricade_heap()
+	if heap != null:
+		_heave_t -= delta
+		if _heave_t <= 0.0:
+			_heave_t = HEAVE_EVERY
+			heap.heave()
+		heap.set_progress(done)
+	_show_pry()
 	if pry_timer <= 0.0:
-		_commit_pry()
+		_commit_pry(heap)
 
 
 func _cancel_pry(reason: String) -> void:
@@ -508,23 +570,58 @@ func _cancel_pry(reason: String) -> void:
 	pry_timer = 0.0
 	HUD.hide_world_prompt(self)
 	_hint_up = ""            # the countdown sat in the listen pill's place — let _update_hint put a hint back if one is due
-	HUD.show_feedback(reason)
+	if reason != "":
+		HUD.show_feedback(reason)
 
 
-func _commit_pry() -> void:
-	var by_hand: bool = pry_by_hand
+## The last piece has given. The crossing waits, the player held, until it is down; only then is anything paid (`_cross_barricade`): whoever never gets across pays nothing.
+func _commit_pry(heap) -> void:
 	is_prying = false
+	_fall_by_hand = pry_by_hand
 	pry_by_hand = false
 	pry_timer = 0.0
-	HUD.hide_world_prompt(self)   # about to transition off this floor
+	HUD.hide_world_prompt(self)
+	_fall_t = heap.set_progress(1.0) if heap != null else 0.0
+	if _fall_t <= 0.0:
+		_cross_barricade()
+		return
+	var who = get_tree().get_first_node_in_group("player")
+	who.velocity.x = 0.0
+	who.is_cutscene = true
+	who.untouchable = true             # held, with no way to answer a blow
+
+
+func _tick_fall(delta: float) -> void:
+	_fall_t -= delta
+	if _fall_t > 0.0:
+		return
+	_fall_t = 0.0
+	var who = get_tree().get_first_node_in_group("player")
+	if who == null:
+		return
+	who.is_cutscene = false
+	who.untouchable = false
+	if not who.is_dead:
+		_cross_barricade()
+
+
+func _cross_barricade() -> void:
 	# Commit the crossing (works either direction). A CROWBAR is spent and that is the whole price: the stairwell opens and the player takes the
 	# ordinary stair crossing (a pan, a chaser may follow). BARE HANDS keep every cost (WorldState.cross_blocked_stair): the building shifts, a rest
 	# slot goes, you arrive spent — through the heavy time-skip transition, whose held caption carries the "building shifted" beat.
 	var arrival: int = WorldState.current_floor + (-1 if direction == "down" else 1)
-	if not by_hand:
+	if not _fall_by_hand:
 		WorldState.consume_crowbar()
-	WorldState.cross_blocked_stair(_choke_floor(), arrival, by_hand)
-	_perform_transition(by_hand)
+	WorldState.cross_blocked_stair(_choke_floor(), arrival, _fall_by_hand)
+	_perform_transition(_fall_by_hand)
+
+
+## This stairwell's own heap (barricade_prop.gd), or null.
+func _barricade_heap():
+	for p in get_tree().get_nodes_in_group("barricade_prop"):
+		if p.get_parent() == get_parent() and p.choke_floor == _choke_floor() and absf(p.global_position.x - global_position.x) < 20.0:
+			return p
+	return null
 
 
 # --- The BANISTER (owner round 31e) ------------------------------------------
@@ -626,7 +723,7 @@ func vault_banister() -> bool:
 	if now - _vault_confirm_time > VAULT_CONFIRM_WINDOW:
 		_vault_confirm_time = now
 		if WorldState.is_first_run and WorldState.current_floor == 30:
-			TutorialManager.say(TutorialManager.LINES["stairs_choice"])
+			TutorialManager.say(TutorialManager.LINES["stairs_choice"], func(): _vault_confirm_time = Time.get_ticks_msec() / 1000.0)
 		if WorldState.is_stair_blocked(_choke_floor()):
 			HUD.show_feedback("The stairs are choked, but the banister's clear. A long drop - press [%s] again to jump." % TutorialManager.key("move_up"))
 		else:

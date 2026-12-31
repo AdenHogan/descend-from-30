@@ -42,10 +42,9 @@ const BARRICADE_TIME_TOOL: float = 9.0
 const BARRICADE_TIME_BARE: float = 12.0
 # Durability cost of a full tool-assisted removal (double a 1-use force/attack).
 const BARRICADE_DURABILITY_COST: int = 2
-# Stamina (round 54c, docs/STAMINA.md): tearing the boards off costs what a SHOVE costs bare-handed
-# (WorldState.push_cost(): 16 points, Joe 12, Alex 18) and this share of it with a tool. It is OPTIONAL work,
-# so it is only ever paid from stamina ABOVE the reserve line: in the reserve the flat is locked to you, tool or no tool.
-const BARRICADE_STAMINA_TOOL_SHARE: float = 0.5
+# ...and of a screwdriver: one of its five uses a door.
+const SCREWDRIVER_BOARDS_COST: int = 1
+# Stamina: only bare hands pay it (StaminaRules.BOARDS_COST).
 # ────────────────────────────────────────────────────────────────────────────
 
 @onready var proximity_label: Label = $ProximityLabel
@@ -163,12 +162,27 @@ func _apply_door_style() -> void:
 		door_sprite.frame = {"hanging": BREACH_HANGING, "smashed": BREACH_SMASHED}.get(look, 0)
 	elif _swing == null or not _swing.is_valid() or not _swing.is_running():
 		door_sprite.frame = AJAR_FRAME if _left_ajar() else 0
+	_sync_leaf()
 
 
 ## THE DOOR'S OWN MARKS (owner playtest: "the bullet holes on the door remain in place when the door swings open and closed"). A mark is a decal laid on the door's FACE
 ## (scripts/corridor_decals.gd, layer "door"), but the leaf is a strip of frames: frame 0 is the shut door, 1-4 the leaf swung in on the dark hall, so a mark left on
 ## the wall hung in mid-air over the opening. Each mark that sits on this door shows only while the door is SHUT (frame 0) and not wrecked.
 var _marks: Array = []
+
+
+## Set back in its frame (scripts/room_depth.gd, round 59): the shade over a SHUT leaf, gone with the leaf when it swings or is wrecked.
+var _leaf_shade: Sprite2D = null
+var _frame_cast: Sprite2D = null      # ...and the shadow its frame throws on the wall beside it (not round a burst hole: there is no frame left)
+
+
+func _sync_leaf() -> void:
+	if _leaf_shade == null:
+		_leaf_shade = RoomDepth.add_leaf(door_sprite, DOOR_SIZE)
+		_frame_cast = RoomDepth.add_door_cast(self, position - load("res://scripts/building_floors.gd").CORRIDOR_ART_POS, WorldState.current_run)
+		door_sprite.frame_changed.connect(_sync_leaf)
+	_leaf_shade.visible = door_sprite.frame == 0 and not _breached()
+	_frame_cast.visible = not _breached()
 
 
 func _bind_marks() -> void:
@@ -413,29 +427,40 @@ func _has_removal_tool() -> bool:
 	var inst = WorldState.get_instance_at(slot)
 	if inst.is_depleted:
 		return false  # a broken tool is no tool
-	var d = inst.get_data()
-	return d.get("is_weapon", false) or d.get("is_tool", false) or d.get("can_force_lock", false)
+	return pries_boards(inst.get_data())
 
 
+## A weapon, or what forces locks (the screwdriver). NOT every `is_tool`: clothes, a rope and a fuse are "tools" too, and the crowbar is kept for a stairwell - with one of those in the
+## hand the work is done bare-handed.
+static func pries_boards(d: Dictionary) -> bool:
+	return bool(d.get("is_weapon", false)) or bool(d.get("can_force_lock", false))
+
+
+## How many of its uses a whole barricade costs it: a weapon BARRICADE_DURABILITY_COST, a screwdriver one (five uses, five doors - owner 2026-12-26).
+static func boards_wear(d: Dictionary) -> int:
+	return BARRICADE_DURABILITY_COST if d.get("is_weapon", false) else SCREWDRIVER_BOARDS_COST
+
+
+## What the prompt over the door says. Never which flat it is: the plate beside the door does that (owner, round 76).
 func _get_prompt_text() -> String:
 	if is_maintenance:
 		return "Maintenance  [{interact}] Enter"
 	if _is_sealed():
-		return apartment_id + " - Sealed"
+		return "Sealed"
 	return _base_prompt_text() + "  [{listen}] Listen"
 
 
 func _base_prompt_text() -> String:
 	match current_state:
 		WorldState.DoorState.OPEN:
-			return apartment_id + " - [{interact}] Enter"
+			return "[{interact}] Enter"
 		WorldState.DoorState.SHUT_FORCEABLE:
 			if is_forcing:
-				return apartment_id + " - Forcing door... %.1fs" % max(force_timer, 0.0)
-			return apartment_id + " - [{item_context}] Force door"
+				return "Forcing door... %.1fs" % max(force_timer, 0.0)
+			return "[{item_context}] Force door"
 		WorldState.DoorState.SHUT_LOCKED:
 			if is_forcing:
-				return apartment_id + " - Forcing lock... %.1fs" % max(force_timer, 0.0)
+				return "Forcing lock... %.1fs" % max(force_timer, 0.0)
 			var has_key = _find_key_for_apartment() >= 0
 			var has_force = false
 			var slot = HUD.selected_slot
@@ -443,32 +468,32 @@ func _base_prompt_text() -> String:
 				var item_data = ItemData.get_item(WorldState.get_item_id_at(slot))
 				has_force = item_data.get("can_force_lock", false)
 			if has_key:
-				return apartment_id + " - [{item_context}] Use key"
+				return "[{item_context}] Use key"
 			elif has_force:
-				return apartment_id + " - Locked  [{item_context}] Force lock"
+				return "Locked  [{item_context}] Force lock"
 			else:
-				return apartment_id + " - Locked  Needs key"
+				return "Locked  Needs key"
 		WorldState.DoorState.BARRICADED_FORCEABLE:
 			if is_removing_barricade:
-				return apartment_id + " - Tearing the boards off"
+				return "Tearing the boards off"
 			var saved = WorldState.barricade_progress.get(apartment_id, 0.0)
 			if not can_afford_removal():
-				return apartment_id + " - " + _winded_text(saved, false)
+				return _winded_text(saved, false)
 			if saved > 0.0:
-				return apartment_id + " - Barricade damaged  [{item_context}] Continue removal"
-			return apartment_id + " - Barricaded  [{item_context}] Remove barricade"
+				return "Barricade damaged  [{item_context}] Continue removal"
+			return "Barricaded  [{item_context}] Remove barricade"
 		WorldState.DoorState.BARRICADED_LOCKED:
 			if is_removing_barricade:
-				return apartment_id + " - Tearing the boards off"
+				return "Tearing the boards off"
 			var saved = WorldState.barricade_progress.get(apartment_id, 0.0)
 			if not can_afford_removal():
-				return apartment_id + " - " + _winded_text(saved, true)
+				return _winded_text(saved, true)
 			if saved > 0.0:
-				return apartment_id + " - Barricade damaged  [{item_context}] Continue removal"
-			return apartment_id + " - Barricaded + Locked  [{item_context}] Remove barricade"
+				return "Barricade damaged  [{item_context}] Continue removal"
+			return "Barricaded + Locked  [{item_context}] Remove barricade"
 		WorldState.DoorState.BREACHED:
-			return apartment_id + " - BREACHED  [{interact}] Enter"
-	return apartment_id
+			return "Broken in  [{interact}] Enter"
+	return ""
 
 
 func _prompt_should_show() -> bool:
@@ -506,6 +531,9 @@ func _on_body_entered(body: Node2D) -> void:
 		if current_state == WorldState.DoorState.BARRICADED_FORCEABLE or \
 		   current_state == WorldState.DoorState.BARRICADED_LOCKED:
 			_sync_overlay_to_progress()
+			if WorldState.current_floor < 30 and not WorldState.hazard_warned(0, "flat_barricade"):         # once a run: what a barricaded flat is worth (WorldState.DOOR_LOOT). PLACEHOLDER line
+				WorldState.mark_hazard_warned(0, "flat_barricade")
+				HUD.show_feedback("Somebody went to a lot of trouble over this door. Might be worth it.")      # (the strip, never the speech bubble: a bubble keeps the pack shut)
 		_refresh_prompt()
 
 
@@ -535,8 +563,7 @@ func _process(delta: float) -> void:
 		# Any other player action interrupts the removal (playtest bug: you
 		# could fight a zombie while the barricade kept tearing itself down).
 		var player = get_tree().get_first_node_in_group("player")
-		if player != null and (player.is_attacking or player.is_pushing
-				or player.is_switching_mode or player.is_listening or player.is_exhausted):
+		if _hands_taken(player) or (removal_tool_instance != null and not (removal_tool_instance in WorldState.inventory)):
 			_pause_barricade_removal()
 			HUD.show_feedback("Barricade removal interrupted.")
 			return
@@ -565,7 +592,7 @@ func _process(delta: float) -> void:
 	if not WorldState.is_scavenge_mode:
 		return
 
-	if Input.is_action_just_pressed("item_context"):
+	if Input.is_action_just_pressed("item_context") and not _hands_taken(get_tree().get_first_node_in_group("player")):
 		match current_state:
 			WorldState.DoorState.SHUT_FORCEABLE:
 				_attempt_force()
@@ -604,7 +631,7 @@ func _on_click(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
 	# to click-to-move and you walk over instead.
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	if not player_nearby or _is_sealed():
+	if not player_nearby or _is_sealed() or _hands_taken(get_tree().get_first_node_in_group("player")):
 		return
 	match current_state:
 		WorldState.DoorState.OPEN, WorldState.DoorState.BREACHED:
@@ -625,10 +652,18 @@ func _on_click(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
 				_attempt_barricade_removal()
 
 
+func _hands_taken(player) -> bool:
+	return player != null and player.has_method("hands_taken") and player.hands_taken()
+
+
 func _enter_apartment() -> void:
-	if WorldState.interaction_handled:
+	# (Never `WorldState.interaction_handled`: that is the SEARCH's flag. A character who died mid-search left it on, and no door opened for the next one - a playtest, round 65b.
+	# A second press cannot enter twice: the first one's walk is a cutscene, and after it the screen is changing.)
+	if Transition.busy and not Transition.revealing:
 		return
-	WorldState.interaction_handled = true
+	var who = get_tree().get_first_node_in_group("player")
+	if who != null and (who.get("is_dead") == true or who.get("is_cutscene") == true or who.get("escaping") == true):
+		return
 	WorldState.current_apartment_id = apartment_id
 	WorldState.spawn_source = "door"
 	WorldState.exit_spawn_x = global_position.x
@@ -734,8 +769,7 @@ func _tick_force(delta: float) -> bool:
 	# Returns true while still forcing. Any other action (or walking away, via
 	# body_exited) cancels — a force is a committed heave, no partial progress.
 	var player = get_tree().get_first_node_in_group("player")
-	if player != null and (player.is_attacking or player.is_pushing
-			or player.is_switching_mode or player.is_listening or player.is_exhausted):
+	if _hands_taken(player) or not (force_instance in WorldState.inventory):
 		_cancel_force()
 		HUD.show_feedback("Forcing interrupted.")
 		return false
@@ -816,10 +850,9 @@ func _force_damages_gun(instance: ItemInstance, item_data: Dictionary) -> bool:
 	return true
 
 
-## What a WHOLE removal costs this character in stamina points (round 54c, docs/STAMINA.md): a shove's worth bare-handed, half of that
-## with a tool. (Joe's shove is 12, the rest's 16, Alex's 18; Brace-type upgrades cheapen it through push_cost.)
+## What a WHOLE removal costs in stamina points (owner 2026-12-26, docs/STAMINA.md): 20 bare-handed, for everybody; nothing with a weapon or a screwdriver, which pay in wear instead.
 func removal_cost(with_tool: bool) -> float:
-	return WorldState.push_cost() * (BARRICADE_STAMINA_TOOL_SHARE if with_tool else 1.0)
+	return 0.0 if with_tool else StaminaRules.BOARDS_COST
 
 
 ## What is still to PAY on this door: the part already torn off was paid for when it was done (a banked removal is never charged twice).
@@ -828,27 +861,25 @@ func _removal_left_to_pay(with_tool: bool) -> float:
 	return removal_cost(with_tool) * (1.0 - banked)
 
 
-## The boards are OPTIONAL work, so the rest of the job must be payable from stamina ABOVE the reserve line (`stamina - cost >= line`):
-## in the reserve the flat is locked to the character, tool or no tool (owner 2026-12-11). God mode is exempt.
+## With a tool, always. Bare-handed, what is left of the job must be in the bar - or the reserve must be full, which always pays (StaminaRules.can_tear_boards). God mode is exempt.
 func can_afford_removal() -> bool:
 	if WorldState.god_mode:
 		return true
-	return StaminaRules.can_pay_above_reserve(WorldState.stamina, _removal_left_to_pay(_has_removal_tool()), WorldState.get_reserve_line())
+	return _has_removal_tool() or StaminaRules.can_tear_boards(WorldState.stamina, _removal_left_to_pay(false), WorldState.get_reserve_line())
 
 
-## The prompt when the character has not the wind to spare for the boards (no key shown: there is nothing to press).
+## The prompt when the character has not the wind for the boards (no key shown: there is nothing to press).
 func _winded_text(saved: float, locked: bool) -> String:
 	if saved > 0.0:
-		return "Barricade damaged  Too winded to go on"
-	return ("Barricaded + Locked" if locked else "Barricaded") + "  Too winded to tear it down"
+		return "Barricade damaged  Catch your breath first"
+	return ("Barricaded + Locked" if locked else "Barricaded") + "  Catch your breath first"
 
 
 func _attempt_barricade_removal() -> void:
-	if is_removing_barricade:
+	if is_removing_barricade or _hands_taken(get_tree().get_first_node_in_group("player")):
 		return
-	# Round 54c: the boards cost stamina (a shove's worth bare-handed, half with a tool) and only stamina ABOVE the reserve may pay it.
 	if not can_afford_removal():
-		HUD.show_feedback("I haven't got the strength to spare for this.", true)
+		HUD.show_feedback("I need to catch my breath first.", true)
 		return
 
 	removal_uses_tool = _has_removal_tool()
@@ -861,6 +892,7 @@ func _attempt_barricade_removal() -> void:
 	if removal_uses_tool:
 		var slot = HUD.selected_slot
 		removal_tool_instance = WorldState.get_instance_at(slot)
+		removal_durability_spent = int(floor(removal_fraction * boards_wear(removal_tool_instance.get_data())))      # (the part already torn off was paid for then)
 
 	# Stamina is paid as the work is done (_tick_barricade_removal): the share of the job done each frame is what it costs.
 	removal_stamina_total = removal_cost(removal_uses_tool)
@@ -874,18 +906,13 @@ func _attempt_barricade_removal() -> void:
 func _tick_barricade_removal(delta: float) -> void:
 	var before: float = removal_fraction
 	var after: float = clampf(before + delta / removal_duration, 0.0, 1.0)
-	# Stamina (round 54c): pay for the share of the job done THIS frame. What an earlier try banked was paid for then, so a resumed
-	# removal is never charged twice (the old code re-charged the whole banked fraction on its first tick). It is optional work, so only
-	# stamina ABOVE the reserve may pay it: if that cannot be done the work stops here and what is done is banked.
+	# Stamina: pay for the share of the job done THIS frame. What an earlier try banked was paid for then, so a resumed removal is never charged twice.
 	var pay: float = removal_stamina_total * (after - before)
-	if not WorldState.god_mode and not StaminaRules.can_pay_above_reserve(WorldState.stamina, pay, WorldState.get_reserve_line()):
-		_pause_barricade_removal()
-		HUD.show_feedback("I haven't got the strength to spare for this.")
-		return
 	removal_fraction = after
 	WorldState.barricade_progress[apartment_id] = removal_fraction
 	if not WorldState.god_mode and pay > 0.0:
-		WorldState.stamina = maxf(WorldState.stamina - pay, 0.0)
+		WorldState.hold_refill()                     # (no breath is caught while both hands are on the boards, or the reserve would refill as fast as it is spent)
+		WorldState.stamina = StaminaRules.after_boards(WorldState.stamina, pay)
 		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
 	# Tearing a barricade apart is 10/10 loud, continuously.
 	WorldState.emit_noise(global_position, WorldState.NOISE_RADIUS["door_work"], 1.0)
@@ -893,6 +920,9 @@ func _tick_barricade_removal(delta: float) -> void:
 	if rip_sfx_timer <= 0.0:
 		rip_sfx_timer = randf_range(0.55, 0.85)
 		_play_sfx(PLANK_STREAMS.pick_random(), -4.0)
+		var hands := get_tree().get_first_node_in_group("player")
+		if not removal_uses_tool and hands is Node2D and randf() < Foley.EFFORT_CHANCE:
+			Foley.say(hands, "heave")            # bare hands: it is heard to be work
 		# Every rip: the board you're on jolts and sheds splinters, and a sound wave goes out — the
 		# "you're being LOUD" cue (listen_overlay.noise_ping).
 		if _boards != null:
@@ -900,15 +930,19 @@ func _tick_barricade_removal(delta: float) -> void:
 		if HUD.listen_overlay != null:
 			HUD.listen_overlay.noise_ping(global_position)
 
-	# Durability — debit progressively so a full removal costs BARRICADE_DURABILITY_COST.
+	# Durability — debit progressively so a full removal costs `boards_wear`.
 	# target_spend grows with progress; we apply use() each time it crosses an integer.
 	if removal_tool_instance != null and not removal_tool_instance.has_perk_flag("free_force"):
-		var target_spend = int(floor(removal_fraction * BARRICADE_DURABILITY_COST))
+		var target_spend = int(floor(removal_fraction * boards_wear(removal_tool_instance.get_data())))
 		while removal_durability_spent < target_spend:
 			removal_tool_instance.use()
 			removal_durability_spent += 1
 			HUD.refresh_inventory()
 			if removal_tool_instance.is_depleted:
+				if removal_fraction >= 1.0:           # it went with the last board: the way is clear all the same
+					HUD.show_feedback("%s broke, but the last board's off." % str(removal_tool_instance.get_data().get("name", "Your tool")))
+					_finish_barricade_removal(false)
+					return
 				_break_tool_mid_removal()
 				return
 
@@ -956,7 +990,9 @@ func _break_tool_mid_removal() -> void:
 	HUD.show_feedback(weapon_name + " broke — barricade still standing. Repair with a toolbox or at a workbench.")
 
 
-func _finish_barricade_removal() -> void:
+## `say`: the plain "it's off" line (false = something better was just said). What stood behind the boards: a LOCK is still a lock; a door that was only shut opens with them (2026-12-26: it
+## used to be left shut, "Need a weapon or tool to force this" - so somebody with nothing in their hands paid for the boards and still could not get in).
+func _finish_barricade_removal(say: bool = true) -> void:
 	is_removing_barricade = false
 	removal_tool_instance = null
 	WorldState.barricade_progress.erase(apartment_id)
@@ -969,14 +1005,15 @@ func _finish_barricade_removal() -> void:
 		for i in range(3):
 			HUD.listen_overlay.noise_ping(global_position + Vector2(randf_range(-8, 8), randf_range(-8, 8)))
 
-	var underlying_state = WorldState.DoorState.SHUT_FORCEABLE
+	var underlying_state = WorldState.DoorState.OPEN
 	if current_state == WorldState.DoorState.BARRICADED_LOCKED:
 		underlying_state = WorldState.DoorState.SHUT_LOCKED
 
 	WorldState.set_door_state(apartment_id, underlying_state)
 	_apply_door_state()
 	_refresh_prompt()
-	HUD.show_feedback("Barricade removed.")
+	if say:
+		HUD.show_feedback("The boards are off. The way's clear." if underlying_state == WorldState.DoorState.OPEN else "The boards are off. It's still locked.")
 
 
 func _use_key(key_slot: int) -> void:

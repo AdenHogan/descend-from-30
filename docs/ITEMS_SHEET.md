@@ -19,10 +19,10 @@
 | 004 | Gun | is_weapon | 8 uses, needs ammo; wears one mark every 6 shots | 1.0 | Pew, pew, pew. Have you ever fired a gun before indoors? They make a lot of noise, and noise draws in enemies! |
 | 005 | Canned Food | is_throwable | single use, throwable object | 3.0 | You might not be hungry, but a thrown can makes a lot of noise. Could be a useful distraction. |
 | 006 | Bandages | is_health_item | single use, heals 2 states | 2.0 | Walk it off! For boo boos and scrapes, the trusty bandage can get you back on your feet. |
-| 007 | First Aid Kit | is_health_item | single use, heals 3 states | 1.0 | When a bandage just won't cut it, turn to the first aid kit. It could save your life. If you manage to find one! |
+| 007 | First Aid Kit | is_health_item | single use, heals 3 states and restores 16 stamina | 1.0 | When a bandage just won't cut it, turn to the first aid kit. It could save your life. If you manage to find one! |
 | 008 | Clothes | is_tool | single use | 3.0 | This is no time for fashion, but clothing could provide new opportunities for the descent. |
 | 009 | Torn Clothes | is_health_item | single use, heals 1 state | 2.0 | This fabric is no good for making ropes, but they sure could come in handy as a bandage! |
-| 010 | Painkillers | is_health_item | 2 uses, heals 1 state each use | 2.0 | Not feeling your finest? Take a chill pill. Or an actual pill. Seriously, it will help. |
+| 010 | Painkillers | is_health_item | 2 uses, heals 1 state and restores 8 stamina each use | 2.0 | Not feeling your finest? Take a chill pill. Or an actual pill. Seriously, it will help. |
 | 011 | Ice Pack | is_speed_boost | 2 uses, restores 25 stamina a use (round 54c: stamina is a resource - an Ice Pack is its medicine) | 2.0 | For light sprains and minor injuries, the faithful ice pack has helped many a swollen ankle. |
 | 012 | Golf Club | is_weapon, can_force_lock | 7 uses | 1.0 | Get a hole in one… zombie skull! A sturdy club can bash brains and locks, no polo shirt required! |
 | 013 | Cricket Bat | is_weapon, can_force_lock | 10 uses | 1.0 | This is no test match, this is survival, and a good cricket bat will make light work of wickets, locks, and skulls. |
@@ -61,7 +61,7 @@ Spawn weights per room module (0 = never spawns there):
 | 007 | First Aid Kit | 0 | 0 | 2 | 0 | 0 | 1 |
 | 008 | Clothes | 3 | 0 | 1 | 0 | 1 | 0 |
 | 009 | Torn Clothes | 2 | 0 | 1 | 0 | 1 | 1 |
-| 010 | Painkillers | 1 | 0 | 3 | 1 | 0 | 0 |
+| 010 | Painkillers | 1 | 0 | 2 | 1 | 0 | 0 |
 | 011 | Ice Pack | 2 | 2 | 3 | 1 | 1 | 2 |
 | 012 | Golf Club | 1 | 0 | 0 | 0 | 2 | 0 |
 | 013 | Cricket Bat | 0 | 0 | 0 | 1 | 2 | 0 |
@@ -103,3 +103,26 @@ Spawn weights per room module (0 = never spawns there):
 >   spitter in a boss-less breach room; opens its floor's gun cabinet (target `cab:<apt>`, so it
 >   never opens a front door). Icon: a small brass key on a manila tag (`tools/art/item_icons.py`). Also opens with
 >   a Crowbar (035). See CLAUDE.md "THE GUN CABINET".
+
+## What a door is worth (BUILT, round 56; owner 2026-12-22)
+
+"I rarely need to go into barricaded flats meaning a balance change is needed. Less high profile items and weapons being found in unlocked apartments… certainly a higher percent chance of better loot and building loot in barricaded apartments."
+
+The table is `WorldState.DOOR_LOOT`, by the door a flat had **before the player broke in** (`WorldState.door_was`, saved):
+
+| Door | Weapons | Building items | Fuses | Junk | Least chance a node holds something | Extra gear over the floor's cap |
+|---|---|---|---|---|---|---|
+| Open | x1 (0.5 until 2026-12-26) | x0.5 | x0.25 | x1 | the run's own | 0 |
+| Shut (force it) | x1.1 (0.75 until 2026-12-26) | x0.75 | x0.5 | x1 | the run's own | 0 |
+| Locked | x1.25 | x1.25 | x1 | x0.8 | 50 % | 0 |
+| **Barricaded** | **x2** | **x3** | **x1.75** | x0.4 | **62 %** | **+2** |
+| Breached | x1 | x1 | x1 | x1 | the run's own | 0 (its leader carries the reward) |
+
+- **Building items** = what is used on the building, not on the things in it: Fuse, Crowbar, Toolbox, Screwdriver, Fire Extinguisher, Rope (`is_building_item`).
+- A barricaded flat that would have dealt no gear **always holds one piece** (`room._stock_barricaded_flat`), except a charred one. It is decided once and kept (`WorldState.flat_stock`, saved): a rest re-rolls the seed and must not deal a second.
+- **2026-12-26** (owner: "we do need to increase the rates of weapons in those rooms too. Screwdrivers are not super common"): the weapon odds above; the Screwdriver's pool weight doubled (2 in kitchens, studies and dining rooms), never thinned by the door or by height, and it no longer takes a weapon's place under a flat's gear cap; weapons on floor 29 are 0.60 of full weight (0.40). **The first weapon:** every character after the tutorial finds one plain blunt weapon in one of floor 30's open flats (`room._arm_opening_flat`), even where the one before searched everything. Measure the top floors with `tools/opening_census.tscn`.
+- A Crowbar is never made rarer; floors 28-29 keep the plain odds behind open doors (a fresh character arrives there with nothing).
+- Fuses move behind barricades but the building's total stays level (about 27 expected over three runs, before and after).
+- Once a run, the first barricaded flat the player walks up to gets a line saying it may be worth it (`door.gd`; placeholder wording).
+- Measured, 150 real flats a row: a barricaded flat holds 2.1 weapons and 1.1 building items (90 % have a weapon, 67 % a building item); an open one 0.6 and 0.2 (40 % / 18 %); every flat paid 0.84 and 0.23 before.
+- Re-measure: `godot --headless res://tools/door_loot_census.tscn -- --n=150 --only=barricaded` (the `breached` row is the plain odds every flat paid before). Pinned by `tests/door_loot_test`.

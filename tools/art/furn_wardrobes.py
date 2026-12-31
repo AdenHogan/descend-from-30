@@ -10,11 +10,8 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import furn as F
-import furnlib as FL
-import propkit as K
-import wardrobe_inside as WI
 from furnlib import piece
+import pixlib
 from pixlib import hexc, shade, mix
 
 BRASS = hexc('b09456')
@@ -115,7 +112,7 @@ def _door(c, xa, xb, ya, yb, WA, WA_DK, WA_LT, seed, handle_x=None):
 
 
 # ================================================================================================================================ the wardrobe
-def _wardrobe_body(c, x0, x1, top, base, pal, t):
+def _wardrobe_body(c, x0, x1, top, base, pal):
     """The adult wardrobe: cornice, two panelled doors, a drawer, a plinth on bracket feet; at t > 0 the RIGHT door swings out on its hinge to show the inside (wardrobe_inside.py)."""
     WA, WA_DK, WA_LT = pal
     out = shade(WA_DK, 0.55)
@@ -126,18 +123,8 @@ def _wardrobe_body(c, x0, x1, top, base, pal, t):
     _cornice(c, x0, x1, top, WA, WA_DK, WA_LT)
     dy0, dy1 = top + 9, base - 19
     _door(c, x0 + 1, mid - 1, dy0, dy1, WA, WA_DK, WA_LT, 3, handle_x=mid - 4)
-    if t <= 0.0:
-        _door(c, mid + 1, x1 - 1, dy0, dy1, WA, WA_DK, WA_LT, 9, handle_x=mid + 3)
-    else:
-        WI.draw(c.put, (mid + 1, dy0, x1 - 1, dy1), WA)                    # the inside, with real geometry (wardrobe_inside.py: shared with the baked wardrobes)
-        dw = (x1 - 1) - (mid + 1)
-        wd = max(3, int(round(dw * (1.0 - t) ** 0.8)))                      # the leaf seen foreshortened as it swings out
-        xa = x1 - 1 - wd + 1
-        _door(c, xa, x1 - 1, dy0, dy1, WA, WA_DK, WA_LT, 9, handle_x=None)
-        out_w = int(round(5 * t))
-        if out_w:
-            c.poly([(x1, dy0), (x1 + out_w, dy0 + 2), (x1 + out_w, dy1 - 1), (x1, dy1)], WA_LT)
-            c.line(x1 + out_w, dy0 + 2, x1 + out_w, dy1 - 1, WA_DK)
+    _door(c, mid + 1, x1 - 1, dy0, dy1, WA, WA_DK, WA_LT, 9, handle_x=mid + 3)
+    pixlib.front(mid + 1, dy0, x1 - 1, dy1, kind='door_h', hinge='r', swing=0.30, cavity='wardrobe')
     # the drawer, its own raised panel and two pulls
     c.hline(x0 + 1, x1 - 1, dy1 + 1, shade(WA_DK, 0.7))
     c.hline(x0 + 1, x1 - 1, dy1 + 2, WA_DK)
@@ -145,8 +132,7 @@ def _wardrobe_body(c, x0, x1, top, base, pal, t):
     _pull(c, x0 + 8, x0 + 11, (dy1 + 5 + base - 8) // 2)
     _pull(c, x1 - 11, x1 - 8, (dy1 + 5 + base - 8) // 2)
     c.vline(mid, dy0, dy1, out)                                           # the astragal over the doors' join
-    if t <= 0.0:
-        c.vline(mid - 1, dy0 + 1, dy1 - 1, WA_LT)
+    c.vline(mid - 1, dy0 + 1, dy1 - 1, WA_LT)
     _feet(c, x0, x1, base, WA, WA_DK, WA_LT)
 
 
@@ -158,7 +144,7 @@ def _wardrobe_body(c, x0, x1, top, base, pal, t):
        opens={'kind': 'door_h', 'frames': 3, 'anchor': 'wardrobe_upper'}, feet=(105, 108),
        note='a tall wardrobe: built-up cornice, two raised-panel doors with escutcheons, a drawer on bracket feet; the right door opens on clothes (walnut, oak, dark, or painted sage)')
 def wardrobe_wood(c, ox, oy, p):
-    _wardrobe_body(c, ox, ox + 45, oy - 72, oy, p['pal'], p['open'])
+    _wardrobe_body(c, ox, ox + 45, oy - 72, oy, p['pal'])
 
 
 # ================================================================================================================================ the mirrored wardrobe
@@ -198,9 +184,9 @@ def _mirror_glass(c, x0, y0, x1, y1, cracked, seed):
         c.put(pts[0][0] + 1, pts[0][1], hexc('f0f6f8'))
 
 
-@piece('wardrobe_mirror', 46, 80, 'wall', rooms={'bedroom': 4}, styles={'sick': 8, 'adult': 2}, tags=('wardrobe', 'storage', 'mirror', 'tall'), depth=5,
+@piece('wardrobe_mirror', 46, 81, 'wall', rooms={'bedroom': 4}, styles={'sick': 8, 'adult': 2}, tags=('wardrobe', 'storage', 'mirror', 'tall'), depth=5,
        variants={'clean': {'cracked': False}, 'cracked': {'cracked': True}},
-       anchors=({'name': 'wardrobe', 'dx': 9, 'dy': -39},), feet=(105, 108),
+       opens={'kind': 'door_h', 'frames': 3, 'anchor': 'wardrobe'}, anchors=({'name': 'wardrobe', 'dx': 9, 'dy': -39},), feet=(105, 108),
        note='a tall mahogany wardrobe with a pediment and finial, a panelled door and a gilt-framed mirrored door whose glass reflects the room (one is cracked)')
 def wardrobe_mirror(c, ox, oy, p):
     WA, WA_DK, WA_LT = hexc('5e3a2a'), hexc('46291d'), hexc('7a4e38')
@@ -221,6 +207,7 @@ def wardrobe_mirror(c, ox, oy, p):
     c.hline(x0 + 8, x1 - 8, top + 4, shade(WA_DK, 0.8))
     dy0, dy1 = top + 14, base - 19
     _door(c, x0 + 1, mid - 1, dy0, dy1, WA, WA_DK, WA_LT, 5, handle_x=mid - 4)
+    pixlib.front(x0 + 1, dy0, mid - 1, dy1, kind='door_h', hinge='l', swing=0.30, cavity='wardrobe')
     # the mirror door: a gilt frame with a bevel round the glass
     fx0, fx1 = mid + 1, x1 - 1
     c.rect(fx0, dy0, fx1, dy1, WA)
@@ -261,7 +248,7 @@ def _stencil(c, cx, cy, kind, col):
 
 @piece('wardrobe_small', 38, 70, 'wall', rooms={'bedroom': 4}, styles={'kid': 8}, tags=('wardrobe', 'storage'), depth=4,
        variants={k: {'trim': k} for k in KID_WARD},
-       anchors=({'name': 'small_wardrobe', 'dx': 18, 'dy': -29},), feet=(105, 108),
+       opens={'kind': 'door_h', 'frames': 3, 'anchor': 'small_wardrobe'}, anchors=({'name': 'small_wardrobe', 'dx': 18, 'dy': -29},), feet=(105, 108),
        note='a small cream-painted wardrobe with a scalloped pelmet, a stencilled star and moon on the doors, round knobs and bracket feet')
 def wardrobe_small(c, ox, oy, p):
     draw_small_wardrobe(c, ox, oy, KID_WARD[p['trim']], 38)
@@ -302,6 +289,7 @@ def draw_small_wardrobe(c, ox, oy, trim, w=38):
         _stencil(c, sx, (dy0 + dy1) // 2 - 6, kind, trim)
         c.put(sx - 3, (dy0 + dy1) // 2 + 2, shade(trim, 0.9)); c.put(sx + 3, (dy0 + dy1) // 2 + 4, shade(trim, 0.9))      # a few more stencilled dots
     c.vline(mid, dy0, dy1, out)
+    pixlib.front(mid + 1, dy0, x1 - 3, dy1, kind='door_h', hinge='r', swing=0.30, cavity='wardrobe')                                  # the right-hand door is the one a search opens
     for kx in (mid - 3, mid + 2):                                            # round wooden knobs
         c.rect(kx, (dy0 + dy1) // 2, kx + 1, (dy0 + dy1) // 2 + 1, hexc('c9a24a'))
         c.put(kx, (dy0 + dy1) // 2, hexc('f0d880'))
@@ -327,13 +315,37 @@ def _bottle(c, x, base, w, h, glass, cap, label=None):
     c.rect(x + 1, top, x + w - 2, top + 1, cap)
     c.hline(x + 1, x + w - 2, top, shade(cap, 1.25))
     c.hline(x, x + w - 1, top + 2, shade(glass, 0.7))
-    if label:
-        c.rect(x, top + 4, x + w - 1, top + 3 + max(2, h // 3), label)
-        c.put(x + 1, top + 5, hexc('7a7468'))
+    if label and h >= 5:                                                         # (a label never runs below the glass: on the short bottles it hung two rows under the foot, over the edge of the shelf)
+        yb = min(base - 1, top + 3 + max(2, h // 3))
+        c.rect(x, top + 3, x + w - 1, yb, label)
+        c.put(x + 1, min(yb, top + 4), hexc('7a7468'))
+
+
+def _pills_post(c, ox, oy, p, shift):
+    """What stands on it, IN THE MIDDLE of the top (a row of pill bottles and a tin of dressings): drawn with the body they lined its back edge, the end ones off the corner of it."""
+    import pixlib
+    tf = pixlib.TopFace(oy - 19, shift)
+    base = tf.row(0.5)
+    order = [(5, 6, hexc('c2701e'), hexc('ece8dc'), hexc('ece6d6')), (3, 4, hexc('e0d9b8'), hexc('3a6a9a'), None), (5, 7, hexc('c2701e'), hexc('ece8dc'), hexc('ece6d6')),
+             (4, 5, hexc('6f8fa0'), hexc('d8d4c4'), hexc('dcd6c4'))]
+    if p['order']:
+        order = order[::-1]
+    x = tf.x_at(ox + 2, base)
+    items = []
+    for (w, h, glass, cap, label) in order:
+        items.append((x, w))
+        x += w + (1 if w > 3 else 0)
+    tx = min(x, tf.x_at(ox + 25, base) - 4)
+    for (x_, w_) in items + [(tx, 5)]:                                                             # each one's own shade on the wood
+        c.hline(x_, min(x_ + w_, tf.x_at(ox + 27, base)), base + 1, hexc('2b1c13'))
+    for (x_, _w), (w, h, glass, cap, label) in zip(items, order):
+        _bottle(c, x_, base, w, h, glass, cap, label)
+    c.rect(tx, base - 4, tx + 4, base, hexc('d9d0bc'))                                             # the tin
+    c.hline(tx, tx + 4, base - 4, hexc('f4f0e4')); c.hline(tx, tx + 4, base - 2, hexc('a8322c')); c.vline(tx + 4, base - 3, base, hexc('a89e88')); c.hline(tx, tx + 4, base, hexc('988e78'))
 
 
 @piece('pill_cabinet', 28, 30, 'wall', rooms={'bedroom': 4, 'bathroom': 5}, styles={'sick': 8, 'adult': 1}, tags=('storage', 'medical'), depth=4,
-       variants={'a': {'order': 0}, 'b': {'order': 1}}, surface_h=19, slots=(), anchors=({'name': 'pill_cabinet', 'dx': 13, 'dy': -14},), feet=(105, 108),
+       variants={'a': {'order': 0}, 'b': {'order': 1}}, surface_h=20, post=_pills_post, slots=(), opens={'kind': 'drawer', 'frames': 3, 'anchor': 'pill_cabinet'}, anchors=({'name': 'pill_cabinet', 'dx': 13, 'dy': -14},), feet=(105, 108),
        note='a small dark cabinet, two panelled drawers with brass pulls, its top crowded with pill bottles and a tin of dressings')
 def pill_cabinet(c, ox, oy, p):
     WA, WA_DK, WA_LT = hexc('5d3f2c'), hexc('46301f'), hexc('71503a')
@@ -347,22 +359,10 @@ def pill_cabinet(c, ox, oy, p):
     c.hline(x0 - 1, x1 + 1, top + 2, out)
     c.rect(x0, top + 3, x1, base - 3, out)
     c.rect(x0 + 1, top + 3, x1 - 1, base - 3, shade(WA, 0.9))
-    for (ya, yb) in ((top + 5, top + 11), (top + 13, top + 19 - 5)):
+    pixlib.front(x0 + 3, top + 4, x1 - 3, top + 9, kind='drawer', depth=8, holds='medicine')
+    for (ya, yb) in ((top + 4, top + 9), (top + 11, top + 15)):
         _raised(c, x0 + 3, ya, x1 - 3, yb, WA, WA_LT, WA_DK, out)
         _pull(c, (x0 + x1) // 2 - 2, (x0 + x1) // 2 + 2, (ya + yb) // 2)
     for fx in (x0 + 1, x1 - 3):
         c.rect(fx, base - 2, fx + 2, base, WA_DK)
         c.hline(fx, fx + 2, base, out)
-    # the bottles on top, standing in a row, with a tin and a glass
-    order = [(5, 6, hexc('c2701e'), hexc('ece8dc'), hexc('ece6d6')), (4, 4, hexc('e0d9b8'), hexc('3a6a9a'), None), (5, 7, hexc('c2701e'), hexc('ece8dc'), hexc('ece6d6')),
-             (4, 5, hexc('6f8fa0'), hexc('d8d4c4'), hexc('dcd6c4')), (4, 4, hexc('c2701e'), hexc('b0453a'), hexc('ece6d6'))]
-    if p['order']:
-        order = order[::-1]
-    x = x0 + 1
-    for (w, h, glass, cap, label) in order:
-        _bottle(c, x, top - 1, w, h, glass, cap, label)
-        x += w
-    # (the tin of dressings, a tumbler) at the right end
-    c.rect(x0 + 21, top - 5, x0 + 25, top - 1, hexc('d9d0bc'))
-    c.hline(x0 + 21, x0 + 25, top - 5, hexc('f4f0e4'))
-    c.hline(x0 + 21, x0 + 25, top - 3, hexc('a8322c'))

@@ -70,6 +70,7 @@ var traits_text: RichTextLabel = null
 var portrait_rect: TextureRect = null
 var npc_text: RichTextLabel = null
 var map_view: BuildingMap = null
+var _hushed: Array = []                  # speech bubbles put by while the journal is open
 var map_scroll: ScrollContainer = null      # the map is a whole building tall: it scrolls (and opens at the current floor)
 var codex_box: VBoxContainer = null       # the Codex tab's rows (built once, on first open)
 var tabs: TabContainer = null
@@ -277,6 +278,7 @@ func _build() -> void:
 	portrait_rect = TextureRect.new()
 	portrait_rect.position = Vector2(12, 12)
 	portrait_rect.size = Vector2(172, 190)
+	portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -441,6 +443,10 @@ func _settle_in() -> void:
 func open() -> void:
 	_refresh()
 	_pick_tab(0)
+	# what is being said (the player's bubble, a survivor's) does not lie across the page: put by while the journal is open
+	_hushed = ([HUD.dialogue_panel, HUD.dialogue_tail, HUD.feedback_pill, HUD.feedback_tail] + get_tree().get_nodes_in_group("speech_bubble")).filter(func(n): return is_instance_valid(n) and n.visible)
+	for n in _hushed:
+		n.visible = false
 	visible = true
 	_settle_in()
 	_prev_paused = get_tree().paused
@@ -449,6 +455,10 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
+	for n in _hushed:
+		if is_instance_valid(n):
+			n.visible = true
+	_hushed = []
 	get_tree().paused = _prev_paused
 
 
@@ -466,9 +476,8 @@ func _refresh() -> void:
 	subtitle_label.text = str(info.get("subtitle", ""))
 	traits_text.text = traits_bbcode(cid) + progression_bbcode()
 	lore_text.text = str(info.get("lore", "No lore recorded yet for %s." % char_name))
-	var tex = load("res://assets/Health_Bar/%s - 1 - Healthy.png" % cid)
-	if tex != null:
-		portrait_rect.texture = tex
+	if HUD.avatar != null:
+		portrait_rect.texture = HUD.avatar.cell(cid, 0, "calm")          # the same drawing as the corner's: one picture of a person
 	# Status header.
 	var where := "the Lobby" if WorldState.current_floor == 0 else "Floor %d" % WorldState.current_floor
 	status_text.text = "[b]Run %d — %s[/b]\nCondition: [b]%s[/b]\n%s\nFelled %d  ·  Scavenged %d\nLooted %d flat%s" % [
@@ -516,6 +525,9 @@ func _quest_bbcode() -> String:
 		if e["done"] or e["failed"]:
 			body = "[s]%s[/s]" % str(e["objective"])
 		parts.append(head + "\n" + body)
+	var heard: Array = SurvivorWord.journal() + ResidentWord.journal()
+	if not heard.is_empty():
+		parts.append("[b]What people told me[/b]\n" + "\n".join(heard.map(func(h): return ("[s]- %s[/s]" if h["done"] else "- %s") % str(h["text"]))))
 	if parts.is_empty():
 		return "[i]No active quests. Story quests will be logged here as they open.[/i]"
 	return "\n\n".join(parts)

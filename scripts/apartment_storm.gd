@@ -25,13 +25,9 @@ var _next_flash: float = 0.0
 
 func _ready() -> void:
 	add_to_group("apt_storm")
-	# Steady rain hiss. The generated WAV is authored to loop seamlessly; force LOOP so a
-	# short clip runs continuously while the player is in the flat.
+	# Steady rain hiss, for as long as the player is in the flat. (Sfx.looped: a WAV told to loop and not told where its end is stops at once - until round 60 the rain was silent.)
 	_rain = AudioStreamPlayer.new()
-	var s := RAIN_STREAM
-	if s is AudioStreamWAV:
-		(s as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
-	_rain.stream = s
+	_rain.stream = Sfx.looped(RAIN_STREAM)
 	_rain.volume_db = -10.0                  # the loop itself is ~6 dB quieter since round 46 (a soft pink wash, not a white hiss)
 	_rain.bus = "Master"
 	add_child(_rain)

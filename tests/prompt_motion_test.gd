@@ -195,6 +195,7 @@ func _test_stacked_pill_whole_pixels() -> void:
 
 func _corridor() -> Node:
 	WorldState.new_game()
+	WorldState.mark_hazard_warned(0, "flat_barricade")      # they have said the barricaded-flat line already: on a seed with one beside the spot, the prompt steps up over that bubble (as it should) and is measured in the wrong place
 	WorldState.is_scavenge_mode = false
 	WorldState.is_first_run = false
 	WorldState.tutorial_completed = true

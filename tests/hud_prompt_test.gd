@@ -54,6 +54,14 @@ func _ready() -> void:
 	HUD.hide_world_prompt(owner_b)
 	chk(HUD.world_prompt_panel(owner_a).visible, "one owner leaving does not hide another's prompt")
 	chk(not HUD.world_prompt_panel(owner_b).visible, "the owner hides its own prompt")
+	# what is drawn: outlined words and a key, no box (round 75)
+	var PL = HUD.PromptLine
+	var got: Array = PL.runs("2509 - [E] Enter")
+	chk(got.size() == 3 and got[1]["key"] and got[1]["text"] == "E" and got[0]["text"] == "2509 -" and got[2]["text"] == "Enter", "the key is told from the words (%s)" % str(got))
+	chk(PL.runs("Prying... 2.1s").size() == 1 and PL.runs("a [ b").size() == 1 and PL.runs("[]").is_empty() and PL.runs("").is_empty(), "…and a line with no key, a stray bracket or nothing in it is safe")
+	var f: Font = ThemeDB.fallback_font
+	chk(PL.width("[E] Enter", f) > PL.width("Enter", f) + 20.0 and PL.width("[Shift]", f) > PL.width("[E]", f), "a key takes the room its name needs")
+	chk(HUD.world_prompt_panel(owner_a).get_theme_stylebox("panel") is StyleBoxEmpty, "…with no box behind any of it")
 	HUD.hide_world_prompt(owner_a)
 	chk(not HUD.world_prompt_panel(owner_a).visible, "the other owner hides its own too")
 

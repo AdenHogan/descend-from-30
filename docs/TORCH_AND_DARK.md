@@ -94,6 +94,10 @@ the far side; a searcher that lingers within 70 px finds you; a hit throws you o
 It answers `[interact]` **last**: a door, a body, a drop, a wardrobe — anything else that would answer the press — takes it (and the dark's prompt is not shown for a press that would
 open the door). Beside a real hiding place the prompt is the piece's, not the dark's. While you hide in the dark your own pool of light is **not** raised (it is for the other hiding places).
 
+**Round 77 (owner: *"I don't like how the darkness appears out of nowhere when you get close"*): what is DRAWN no longer depends on the camera.** A zone that was planned is on the floor from the first look and stays, whatever comes into view; it only clears where light really falls on it
+(`_lit` / `dispel`, eased over `FADE` 0.9 s). What the view decides is whether the zone is planned at all, and whether hiding in it is OFFERED (`dark_spot.offered_to` asks `light_in_view()`). Round the core lies a wide faint penumbra (`GATHER` 96 px at `GATHER_ALPHA` 0.42), so it is walked into, not met.
+Where the paragraphs below say the view takes the zones away, read "takes the offer away".
+
 **Two rules on top (owner, round 52e: *"If there is a true light source within view then a darkness zone must not be available. Obviously darkness zones should only factor into Run 3 at night also."*).**
 
 1. **Night run only.** `DarkZones.possible(run, ambient_dark)` is the rule that decides whether a floor or a flat gets zones at all: it is the NIGHT run (`NIGHT_RUN` 3) **and** the scene's own ambient leaves a true
@@ -163,7 +167,7 @@ ordinary loot, not a guaranteed find; guaranteeing the night character one (besi
 | the run zones belong to (and nothing else) | 3, the night | `DarkZones.NIGHT_RUN` (`possible`, `active`) |
 | a true light: its smallest reach / the least it must give at its design energy | 26 px / 0.16 | `LightSense.MIN_REACH`, `LightSense.DARK` (`DarkZones.is_true_light`) |
 | a true light counts as "in view" this far past the screen's edge / the camera hangs this far right of the player | 16 px / 6 px | `DarkZones.VIEW_MARGIN`, `CAM_OFFSET_X` |
-| how long zones take to go (or come back) when a true light enters (or leaves) the screen | 0.5 s | `DarkZones.FADE` |
+| how long zones take to go (or come back) when a true light enters (or leaves) the screen | 0.9 s (round 77; the picture answers only to light falling on the zone) | `DarkZones.FADE` |
 | does moonlight through a window count as a true light | no (it would leave no flat a zone) | `DarkZones.WINDOWS_COUNT` |
 | a real light starts to clear a zone / clears it (measured at its centre) | 0.35 / 0.90 | `DISPEL_FROM`, `DISPEL_TO` |
 | how far past its core a zone still counts for someone already in it | 6 px | `DarkSpot.SLACK` |
@@ -268,6 +272,5 @@ burned at about half a second - its first tick; a floor-12 Seam has 1-2 hp by th
 where it had hung for about six seconds (tinting the wall green, then lilac, as its hue went round) and broke up at the end, and a flat violet scorch with a few glints lay on the floor
 under it. Not seen: a real monitor, any sound, the reduce-flashing variant, a Seam at the other hover heights in play.
 
-**Not known / not built:** how any of it LOOKS on a real monitor; the shriek is the standard moan pitched up 1.35x and its death burst and its slash have no
-sound of their own; no drawn "closing against the light" pose (the flinch is the Hit strip); the Seam itself is not fooled by a hide (it hunts by the
+**Not known / not built:** how any of it LOOKS on a real monitor; (its shriek, burst and slash have recordings of their own since round 60;) no drawn "closing against the light" pose (the flinch is the Hit strip); the Seam itself is not fooled by a hide (it hunts by the
 same sight and noise rules as the rest: the proposal's first guess, kept); whether the beam is too strong or too weak against a real Seam in play.

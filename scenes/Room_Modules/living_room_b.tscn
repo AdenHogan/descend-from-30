@@ -25,11 +25,11 @@ texture = ExtResource("1_art")
 centered = false
 
 [node name="anchor_living_records" type="Marker2D" parent="."]
-position = Vector2(19, 90)
+position = Vector2(19, 86)
 metadata/back_plane = true
 
 [node name="anchor_living_teak_shelf" type="Marker2D" parent="."]
-position = Vector2(27, 76)
+position = Vector2(27, 72)
 metadata/back_plane = true
 
 [node name="anchor_living_kidney_table" type="Marker2D" parent="."]
@@ -47,5 +47,5 @@ position = Vector2(188, 104)
 [node name="Lights" type="Node2D" parent="."]
 
 [node name="lamp_0" type="Node2D" parent="Lights"]
-position = Vector2(98, 67)
+position = Vector2(99, 69)
 metadata/kind = "table"

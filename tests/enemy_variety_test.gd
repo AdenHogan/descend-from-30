@@ -127,6 +127,9 @@ func _test_big_settle_y() -> void:
 	print("[big zombie settles on the measured line]")
 	WorldState.new_game()
 	WorldState.current_floor = 12
+	while WorldState.fire_intensity(12) >= 0:                  # a building whose own blaze is on this floor turns the creatures round (every kind minds fire since round 59)
+		WorldState.master_seed += 1
+		WorldState.cast_seed = -1
 	var bf = load("res://scenes/building_floors.tscn").instantiate()
 	bf.setup_floor = 12
 	add_child(bf)
@@ -228,6 +231,9 @@ func _test_new_types_settle() -> void:
 	print("[new types settle on the floor line]")
 	WorldState.new_game()
 	WorldState.current_floor = 12
+	while WorldState.fire_intensity(12) >= 0:                  # a building whose own blaze is on this floor turns the creatures round (every kind minds fire since round 59)
+		WorldState.master_seed += 1
+		WorldState.cast_seed = -1
 	var bf = load("res://scenes/building_floors.tscn").instantiate()
 	bf.setup_floor = 12
 	add_child(bf)
@@ -535,6 +541,25 @@ func _test_run_opening_grace() -> void:
 		"no dead on the staircases of 29 / 28, at most one on 27's (worst seen %d / %d / %d)" % [worst_stairs[29], worst_stairs[28], worst_stairs[27]])
 	check(worst26 >= 4, "floor 26 (just below the stretch) still rolls busy floors (worst seen %d)" % worst26)
 	check(rolled_untouched, "below the opening stretch the count IS the raw seeded roll (the cap changes nothing there)")
+	# THE FLATS too (owner 2026-12-26: "way too many servant enemies on the 30th… she kept dying on 30 and 29"), a body that would get up included; below them the raw roll stands
+	var over: Array = []
+	var deep_worst := 0
+	var some := 0
+	for ms in 60:
+		WorldState.master_seed = 7000 + ms
+		WorldState.current_run = 1 + ms % 3
+		for f in [30, 29, 28, 27, 25]:
+			for c in range(1, 6):
+				var apt := "%d0%d" % [f, c]
+				var n: int = WorldState.get_apartment_zombie_count(apt)
+				if f == 25:
+					deep_worst = maxi(deep_worst, n)
+					continue
+				some += n
+				if n + (1 if WorldState.apartment_riser(apt) else 0) > int(WorldState.OPENING_FLAT_CAP[f]):
+					over.append(apt)
+	check(over.is_empty() and some > 100, "no flat on floors 30-27 holds more than its cap, risers counted (%s; %d things seen)" % [over.slice(0, 4), some])
+	check(deep_worst > int(WorldState.OPENING_FLAT_CAP[27]), "floor 25's flats are not capped (worst %d)" % deep_worst)
 	await get_tree().process_frame
 
 
@@ -659,6 +684,9 @@ func _hits_on_still_player(kind: String) -> Dictionary:
 	WorldState.tutorial_completed = true
 	WorldState.god_mode = false
 	WorldState.current_floor = 12
+	while WorldState.fire_intensity(12) >= 0:                  # a building whose own blaze is on this floor turns the creatures round (every kind minds fire since round 59)
+		WorldState.master_seed += 1
+		WorldState.cast_seed = -1
 	WorldState.seed_floor_door_states(12)
 	var bf = load("res://scenes/building_floors.tscn").instantiate()
 	add_child(bf)
@@ -800,6 +828,9 @@ func _corridor() -> Node:
 	WorldState.tutorial_completed = true
 	WorldState.god_mode = false
 	WorldState.current_floor = 12
+	while WorldState.fire_intensity(12) >= 0:                  # a building whose own blaze is on this floor turns the creatures round (every kind minds fire since round 59)
+		WorldState.master_seed += 1
+		WorldState.cast_seed = -1
 	WorldState.seed_floor_door_states(12)
 	var bf = load("res://scenes/building_floors.tscn").instantiate()
 	add_child(bf)
@@ -896,13 +927,21 @@ func _test_burning_big_doubles() -> void:
 	big.global_position = Vector2(640, 374)
 	bf.add_child(big)
 	await get_tree().physics_frame
-	big.on_fire = true
-	big.player = p
-	big.state = "attack"
-	big.state_timer = 0.0
-	p.health_state = 0
-	await get_tree().physics_frame
-	check(int(p.health_state) == 4, "an alight big hits for 4 (got %d)" % int(p.health_state))
+	# (round 59: alight, it runs - it only still swings when it is CORNERED. The blow itself is what this check is about, so its fire sense is off for it; then on, and it lets the swing go.)
+	var row: Dictionary = EnemyTraits._kinds["big"]
+	var kept: Array = row["traits"]
+	for sensed in [false, true]:
+		row["traits"] = kept if sensed else []
+		big.on_fire = true
+		big.player = p
+		big.state = "attack"
+		big.state_timer = 0.0
+		p.health_state = 0
+		await get_tree().physics_frame
+		if sensed:
+			check(int(p.health_state) == 0 and str(big.fire_mode) == "panic", "with room to run it drops the swing and runs (%d, %s)" % [int(p.health_state), big.fire_mode])
+		else:
+			check(int(p.health_state) == 4, "an alight big's blow is 4 (got %d)" % int(p.health_state))
 	p.health_state = 0
 	p.is_dying = false
 	WorldState.is_dying = false
@@ -1014,8 +1053,8 @@ func _test_crowd_spacing() -> void:
 	check(attacks.size() >= 3, "several of them attack together, not single file (%d attacked)" % attacks.size())
 	var ranks := {}
 	for z in zs:
-		ranks[load("res://scripts/enemy_crowd.gd").rank(z, p)] = true
-	check(ranks.size() == 5, "every body has its own rank (%s)" % str(ranks.keys()))
+		ranks["%d:%d" % [signf(z.global_position.x - p.global_position.x), load("res://scripts/enemy_crowd.gd").rank(z, p)]] = true      # (one may have swung round to the far side: scripts/flank.gd)
+	check(ranks.size() == 5, "every body has its own place: a side and a rank (%s)" % str(ranks.keys()))
 	WorldState.god_mode = false
 	bf.free()
 	await get_tree().process_frame

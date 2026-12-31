@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "d83abb51-33bf-4873-ae40-03dd33e76fb4",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "walking forward with steady strides, one arm raised in front with the elbow bent and close to the ribs and only the forearm pointing forward, the closed fist held a little in front of the chest at the height of the ribs the whole time, the other arm swinging gently at the side, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "fec5dff4-5cd3-468d-a121-d40471f5287d"
+}

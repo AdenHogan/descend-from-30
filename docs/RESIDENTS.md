@@ -18,7 +18,7 @@
 - A resident's flat has **no zombies** and no riser (they've kept the dead out); its loot is seeded as usual.
 - Listening at their door gives a voice, not a count (`npc_dialogue.json` → `listen`).
 
-Record: `temper`, `look` (homeless-pack character 1-6), `weapon` (item id or ""), `goods` (`[{id, amount}]` —
+Record: `temper`, `look` (which neighbour: `NeighbourRig.pool()`, `docs/NEIGHBOURS.md`), `weapon` (item id or ""), `goods` (`[{id, amount}]` —
 trade stock / pockets), `hp`, `dead`, `x`, `violent`, `warned`, `traded`, `offered`, `met`, `lash`, `turn`, `spot`.
 
 ## Tempers (`RESIDENT_TEMPERS`: run 1 45/30/25, run 2 35/30/35, run 3 25/25/50 scared/trader/hostile)
@@ -43,6 +43,22 @@ dropped if the item leaves your pack. A resident's FIRST trade counts as an **NP
 
 **Death**: a last word, the Death animation, lies there for the rest of the run (re-entry too), drops its weapon +
 goods as world drops, and leaves a chronicle trace ("Killed someone still alive behind a locked door.").
+
+## Talking to them (BUILT v1, round 64; seen in engine captures, unplayed)
+
+Until round 64 a resident could only be robbed, fought or (a trader) swapped with. Now everybody behind a locked door can be talked to and helped: `scripts/resident_word.gd` (the rules), `resident_npc.gd` "talking".
+
+- **[Talk]** within 100 px. A hostile one squared up to you, a trader, and a scared one who has **settled**: stand off (70-230 px), in sight, and keep still for 1.4 s with your weapon down, 3.2 s with it
+  drawn (the hiders' own times). A scared one backed into a corner can be talked to as well. Rushing at them, searching, a shove or a blow undoes it. While the answers are up they stand and wait.
+- **Everybody is short of ONE thing** (`ResidentWord.NEEDS`: bandages, painkillers, tinned food, a battery, an ice pack, a torch; seeded per flat and run, never something they have). Ask, and it is in the journal
+  ("Flat 1203: someone needs painkillers"). Bring it and they are a **friend**: no shouting, running or squaring up, their things are yours to take, it counts as somebody aided (once, a swap included), and they owe the
+  same favour a survivor does (`SurvivorWord`: a flat worth the trip, or where they saw the thing you name; and what they know of the floors below). Their bubble's edge turns green. Hurt or shove them and it is over.
+- **In the next character's run they are still there** (`WorldState.note_haven`, kind "resident"; `ResidentWord.still_there`), in a flat with nothing else in it, an unspent favour still owed. Not if the flat has burned.
+- **A trader's whole stock** can be asked after: pick what you want, then which of your things goes for it (at most six named, best first). What you give may be worth up to 4 less to them than what you get (`FAIR` on
+  `WANT_SCORE`): a cricket bat buys a First Aid Kit, a rope does not. The swap they offer when you search keeps to the same rule now.
+- **Somebody with one of the owner's scripts still says only their three lines** (plus hurt / death): asked a question they answer without words, `(points at an empty box: bandages)`, from the `quiet` pool.
+- **How many:** about 17 residents behind 37 locked doors in run 1, 11 in run 2, 7 in run 3 (40 buildings). Every new line is a placeholder.
+- **Fire:** see `NPC_AI.md` "Fire". Locked by `tests/resident_talk_test` (ten parts, `-- --only=scared,trader`).
 
 ## Scripted residents (owner round 32c)
 
@@ -98,11 +114,10 @@ One pool of lines per (temper, moment); a line is picked at random, never the sa
 
 `resident_npc_test` fails if any of these pools is empty.
 
-## Art (placeholder)
+## Art
 
-The purchased homeless pack (`assets/homeless-character-pixel-art-pack/1..6`: Idle / Walk / Special / Hurt /
-Death) at 1.6x (stands level with the player's rig). Look 2 carries a stick in its own art and is used exactly
-for bat / club holders; anyone else holding a weapon shows the item's icon small in hand (placeholder).
+Twelve neighbours drawn on Joe's own frames (round 60, `docs/NEIGHBOURS.md`): anybody can carry anything, and it is in the hand. A threat is a weapon shaken overhead, a cornered one goes down with the arms over
+the head, a trader holds a hand out, somebody running from you runs at 142 px/s (it was 95). The bought pack (`assets/homeless-character-pixel-art-pack`) is used by nothing now; it stays in the folder, it is the owner's.
 
 ## Dev
 
@@ -113,6 +128,5 @@ not saved; applies to flats not yet decided this run).
 
 - No voices or sounds (shouts are text only); shouting doesn't make noise for the dead outside.
 - Not drawn in the balcony-descent backdrop (a resident below appears on landing).
-- No quests yet.
+- No quest of their own beyond the one thing they need.
 - Not searchable as a body (their things drop instead).
-- Real resident art + a held-weapon pose.

@@ -15,8 +15,7 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pixlib import pp, hexc, shade, mix
-import propkit as K
+from pixlib import hexc, shade, mix
 
 VPX = 160.0
 SEAM = 100.0
@@ -122,6 +121,13 @@ def _hash(a, b, seed=0):
     return (h & 0xffff) / 65535.0
 
 
+def _scatter(a, b, seed=0):
+    """A better-mixed hash than `_hash` (whose neighbours come out alike): for things strewn over a cover."""
+    h = (a * 374761393 + b * 668265263 + seed * 2246822519) & 0xffffffff
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xffffffff
+    return ((h ^ (h >> 16)) & 0xffff) / 65535.0
+
+
 # -------------------------------------------------------------------------------------------------------------------------------- patterns
 def pattern_index(spec, x, d, xa):
     """-> (which tone list: 0 main / 1 accent, tone offset) for a point of the cover."""
@@ -155,11 +161,17 @@ def pattern_index(spec, x, d, xa):
             return (k, -2)                                          # the seam between two patches
         return (k, -1 if _hash(cx + 7, cy + 3, 5) < 0.3 else 0)
     if pat == 'stars':
-        cx, cy = int((x - xa) / 7.0), int(d / 5.0)
-        if _hash(cx, cy, spec.get('seed', 1)) < 0.42:
-            fx, fy = ((x - xa) / 7.0 - cx), (d / 5.0 - cy)
-            if abs(fx - 0.5) < 0.2 and abs(fy - 0.5) < 0.3:
+        # a star is a point with four rays (three pixels across), or a pinprick between them; each sits a little off the middle of its own cell (they were oblong blocks in two rows)
+        cx, cy = math.floor((x - xa) / 8.0), math.floor(d / 4.9)
+        sd = spec.get('seed', 1)
+        r = _scatter(cx, cy, sd)
+        if r < 0.8:
+            du = (x - xa) - (cx + 0.5) * 8.0 - (_scatter(cx, cy, sd + 11) - 0.5) * 3.0
+            dv = (d - (cy + 0.5) * 4.9 - (_scatter(cx, cy, sd + 23) - 0.5) * 1.2) * 0.92
+            if abs(du) < 0.55 and abs(dv) < 0.55:
                 return (1, 1)
+            if r < 0.5 and abs(du) + abs(dv) < 1.55 and min(abs(du), abs(dv)) < 0.55:
+                return (1, 0)
     if pat == 'dots':
         cx, cy = int((x - xa) / 6.0), int(d / 4.0)
         fx, fy = ((x - xa) / 6.0 - cx), (d / 4.0 - cy)
@@ -169,32 +181,6 @@ def pattern_index(spec, x, d, xa):
 
 
 # -------------------------------------------------------------------------------------------------------------------------------- the covers
-def _creases(c, T, xa, xb, d1, spec, rng):
-    """A few soft wrinkles: a long curved dark line with a light ridge beside it, running across the bed and a little slanted — drawn between projected points so they converge like
-    everything else."""
-    n = spec.get('creases', 4)
-    tn = spec['_tn']
-    span = xb - xa - 22
-    for k in range(n):
-        x0 = xa + 8 + span * (k + rng.random() * 0.5) / max(1, n)
-        ln = rng.uniform(14, 24)
-        d0 = rng.uniform(1.5, d1 * 0.4)
-        pts = []
-        for j in range(4):
-            t = j / 3.0
-            pts.append(T.spt(x0 + ln * t, d0 + (d1 * 0.55) * t + 2.2 * math.sin(t * 3.1 + k)))
-        for j in range(3):
-            c.line(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], _ix(tn, 2))
-            c.line(pts[j][0], pts[j][1] - 1, pts[j + 1][0], pts[j + 1][1] - 1, _ix(tn, 4))
-
-
-def _lump(x, d, spec, xb, d1):
-    """Raise the cover over the sleeper's feet: a soft lump near the far end (2 = its crest, 1 = its flank)."""
-    cx = spec['_lump_x']
-    dx = (x - cx) / 15.0
-    dy = (d - d1 * 0.5) / (d1 * 0.55)
-    r = dx * dx + dy * dy
-    return 2 if r < 0.28 else (1 if r < 1.0 else 0)
 
 
 def _cover(c, T, geo, spec, xa, xb, rng):

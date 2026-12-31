@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tools/door_loot_census.gd" id="1_dl"]
+
+[node name="DoorLootCensus" type="Node"]
+script = ExtResource("1_dl")

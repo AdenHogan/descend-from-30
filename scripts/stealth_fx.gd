@@ -161,13 +161,8 @@ func _start_sounds() -> void:
 		add_child(_breath)
 		_breath.play()
 	if hb != null:
-		var loop: AudioStream = hb.duplicate()
-		if loop is AudioStreamWAV:
-			loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			loop.loop_begin = 0
-			loop.loop_end = int(loop.data.size() / 2)         # (mono, 16-bit: two bytes a frame)
 		_heart = AudioStreamPlayer.new()
-		_heart.stream = loop
+		_heart.stream = Sfx.looped(hb)
 		_heart.volume_db = HEART_DB
 		add_child(_heart)
 		_heart_delay = BREATH_IN_S * 0.55                      # it comes in under the end of the breath: drawn in, then held, then the heart
@@ -194,10 +189,6 @@ func _breath_out() -> void:
 	p.finished.connect(p.queue_free)
 	player.get_parent().add_child(p)
 	p.play()
-
-
-func is_clearing() -> bool:
-	return target <= 0.0
 
 
 func _process(delta: float) -> void:

@@ -105,6 +105,14 @@ func _test_barricade_boards() -> void:
 	var countdown := RegEx.new()
 	countdown.compile("\\d+\\.\\d")
 	check(prompt.contains("Tearing") and countdown.search(prompt) == null, "the prompt says what's happening, no countdown (%s)" % prompt)
+	var says: Array = []
+	var was_state: int = door.current_state
+	for st in [WorldState.DoorState.OPEN, WorldState.DoorState.BREACHED, WorldState.DoorState.SHUT_FORCEABLE, WorldState.DoorState.SHUT_LOCKED, WorldState.DoorState.BARRICADED_FORCEABLE, WorldState.DoorState.BARRICADED_LOCKED]:
+		door.current_state = st
+		if door._get_prompt_text().contains(door.apartment_id) or door._base_prompt_text().strip_edges() == "" or door._base_prompt_text().begins_with(" "):
+			says.append(door._get_prompt_text())
+	door.current_state = was_state
+	check(door.apartment_id != "" and says.is_empty(), "no door's prompt repeats the number on the plate beside it (%s)" % str(says))
 	var left := [boards.boards_left()]
 	var monotonic := true
 	var steps := 0
@@ -117,7 +125,7 @@ func _test_barricade_boards() -> void:
 		if l != left[left.size() - 1]:
 			left.append(l)
 	check(monotonic and left.size() >= n and left[left.size() - 1] == 0, "they come off one at a time (%s)" % str(left))
-	check(WorldState.get_door_state("2003") == WorldState.DoorState.SHUT_FORCEABLE, "all gone: the door's just shut now")
+	check(WorldState.get_door_state("2003") == WorldState.DoorState.OPEN, "all gone: the way is open")
 	var waited := 0.0
 	while not boards._air.is_empty() and waited < 5.0:
 		await get_tree().process_frame

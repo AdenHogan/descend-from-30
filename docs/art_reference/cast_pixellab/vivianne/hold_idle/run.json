@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "5ae286b5-4c0c-4cd0-996a-ef6226f65297",
+ "params": {
+  "character_id": "ae597777-69a7-4829-a11b-dfa78bec0d45",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "standing with the feet apart and the knees slightly bent, one closed fist raised in front of the chest and the other hand held ready beside it, the weight shifting slightly from foot to foot, the head held up, the long loose hair swinging with the body",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "3d1e763a-fefd-43c7-a17e-c57bb58e6979"
+}

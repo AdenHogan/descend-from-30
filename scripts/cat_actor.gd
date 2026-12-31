@@ -79,6 +79,7 @@ func _ready() -> void:
 	position.y = feet_y                  # (parent-relative: the floor it stands on may not be at the origin)
 	body = _sprite(false)
 	eyes = _sprite(true)
+	GroundShadow.attach_at_origin(self, body, 18)
 	voice = AudioStreamPlayer2D.new()
 	voice.max_distance = 560.0
 	voice.volume_db = -5.0

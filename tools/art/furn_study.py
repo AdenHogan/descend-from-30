@@ -13,11 +13,12 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chair3d as C3
 import furn as F
-import furnlib as FL
 import propkit as K
 from furnlib import piece
 from furn_case import _book
-from furn_living2 import FIN_C, _slab_door, INTERIOR, BRASS, BRASS_LT
+from furn_living2 import FIN_C, BRASS, BRASS_LT
+import pixlib
+import props3d
 from pixlib import hexc, shade, mix
 
 STEEL = {'body': hexc('8a929a'), 'lt': hexc('b8c0c8'), 'dk': hexc('5a626a'), 'out': hexc('2a2e34'), 'handle': hexc('d8dce0')}
@@ -26,13 +27,14 @@ STEEL = {'body': hexc('8a929a'), 'lt': hexc('b8c0c8'), 'dk': hexc('5a626a'), 'ou
 # ================================================================================================================================ desks
 def _desk_variants():
     return {'mahogany': {'kind': 'mahogany', 'for': ['den']}, 'steel': {'kind': 'steel', 'for': ['office']}, 'writing': {'kind': 'writing', 'for': ['library']},
-            'trestle': {'kind': 'trestle', 'for': ['radio']}, 'bench': {'kind': 'bench', 'for': ['studio']}}
+            'trestle': {'kind': 'trestle', 'open_kind': 'lid', 'for': ['radio']}, 'bench': {'kind': 'bench', 'open_kind': 'lid', 'for': ['studio']}}
 
 
 @piece('desk_study', 68, 40, 'front', rooms={'study': 10}, styles=None, tags=('work', 'storage', 'desk'), variants=_desk_variants(), limit=1, feet=(110, 114),
        needs={'tag': 'bin_desk', 'dx': [70, 73], 'dx_left': [-17, -14], 'chance': 0.6, 'optional': True},
        slots=({'id': 'top', 'dx0': 6, 'dx1': 62, 'dy': -27, 'top': True, 'kinds': ('desk', 'small', 'lamp')},),
-       anchors=({'name': 'desk', 'dx': 34, 'dy': -24, 'top': True}, {'name': 'desk_drawer', 'dx': 12, 'dy': -12}), opens={'kind': 'drawer', 'frames': 3, 'anchor': 'desk_drawer'},
+       anchors=({'name': 'desk', 'dx': 34, 'dy': -24, 'top': True}, {'name': 'desk_drawer', 'dx': 12, 'dy': -12, 'if': {'kind': ('mahogany', 'steel', 'writing')}}, {'name': 'desk_drawer', 'dx': 31, 'dy': -5, 'if': {'kind': ('trestle', 'bench')}}),
+       opens={'kind': 'drawer', 'frames': 3, 'anchor': 'desk_drawer'},
        note='the study\'s desk with its chair behind it: a mahogany partners desk with a green leather top and a swivel leather chair (den), a grey steel desk with a laminate top and an office chair (office), a small walnut writing desk (library), a steel trestle for the transmitters (radio), a long splashed bench (studio)')
 def desk_study(c, ox, oy, p):
     k = p['kind']
@@ -59,8 +61,7 @@ def desk_study(c, ox, oy, p):
             c.line(lx + 1, top + 5, lx - 3, base, steel['body'])
             c.line(lx + 1, top + 5, lx + 5, base, steel['body'])
         c.hline(x0 + 8, x1 - 8, base - 8, steel['dk'])
-        c.rect(x0 + 24, base - 7, x0 + 38, base - 1, hexc('9a7a52'))                                       # a cardboard box shoved underneath
-        c.hline(x0 + 24, x0 + 38, base - 7, hexc('c8a870'))
+        props3d.box_on_floor(c, x0 + 22, x0 + 36, base, 8, 4, hexc('a88a5c'), 'papers', p['open'])        # a cardboard box shoved underneath: it opens when the table is searched
     else:                                                                                                  # the painter's bench: planks over trestles, daubed with paint
         wood = hexc('b8b8a8')
         c.rect(x0, top + 2, x1, top + 5, wood)
@@ -70,6 +71,7 @@ def desk_study(c, ox, oy, p):
             c.rect(lx, top + 6, lx + 2, base, hexc('8a8a7a'))
             c.vline(lx, top + 6, base, hexc('b0b0a0'))
         c.hline(x0 + 4, x1 - 4, base - 9, hexc('8a8a7a'))
+        props3d.box_on_floor(c, x0 + 21, x0 + 37, base, 7, 4, hexc('8a6844'), 'odds', p['open'])          # the paint box under it: rags, tubes, a brush or two
         rng = random.Random(3)
         for _ in range(26):
             c.put(rng.randint(x0 + 1, x1 - 1), rng.randint(top + 2, top + 4), hexc(rng.choice(('d8483a', '3a7ad8', 'e0b830', '3a9a52', 'a85ac8', 'f0ece0'))))
@@ -84,18 +86,35 @@ def _chair_behind(c, cx, by, kind, col):
 
 
 def _desk_body(c, x0, x1, top, base, f, leather, drawers, steel=False):
+    """A pedestal desk. `drawers`: its drawers face us (a partners desk has them on both sides); without, we see its BACK - raised panels on the pedestals and a modesty panel between them (the baked study:
+    "people would have their drawers where their chair is", owner round 14)."""
     c.rect(x0, top + 4, x1, base, f['out'])
     kx0, kx1 = x0 + 17, x1 - 17                                                                           # the kneehole
     c.rect(kx0, top + 4, kx1, base - 1, shade(f['dk'], 0.5))
     c.hline(kx0, kx1, top + 4, shade(f['dk'], 0.3))
+    def panel(px0, py0, px1, py1, body):
+        c.rect(px0, py0, px1, py1, shade(body, 0.72))
+        c.rect(px0 + 1, py0 + 1, px1 - 1, py1 - 1, shade(body, 1.06))
+        c.hline(px0 + 1, px1 - 1, py0 + 1, f['lt']); c.vline(px0 + 1, py0 + 1, py1 - 1, shade(f['lt'], 0.94))
+        c.hline(px0 + 1, px1 - 1, py1 - 1, f['dk']); c.vline(px1 - 1, py0 + 2, py1 - 1, f['dk'])
+        c.hline(px0 + 1, px1 - 1, py1, shade(f['dk'], 0.6))
+    if not drawers:
+        c.rect(kx0, top + 5, kx1, base - 5, shade(f['body'], 0.8)); c.hline(kx0, kx1, top + 5, shade(f['dk'], 0.6)); c.hline(kx0, kx1, base - 5, f['out'])
+        panel(kx0 + 3, top + 8, kx1 - 3, base - 8, shade(f['body'], 0.8))
     for (p0, p1) in ((x0 + 1, x0 + 15), (x1 - 15, x1 - 1)):                                              # the two pedestals
         c.rect(p0, top + 4, p1, base - 1, f['body'])
         c.vline(p0, top + 4, base - 1, f['lt'])
         c.vline(p1, top + 4, base - 1, f['dk'])
-        n = 3 if not steel else 3
+        if not drawers:
+            m = (top + base) // 2 + 1
+            panel(p0 + 2, top + 7, p1 - 2, m - 1, f['body']); panel(p0 + 2, m + 1, p1 - 2, base - 3, f['body'])
+            continue
+        n = 3
         h = (base - 1 - (top + 5)) // n
         for k in range(n):
             y0 = top + 5 + k * h
+            if k == 1 and p0 == x0 + 1:
+                pixlib.front(p0 + 1, y0, p1 - 1, y0 + h - 2, kind='drawer', depth=8, holds='papers')                                              # (this one opens: tools/art/openables.py)
             c.rect(p0 + 1, y0, p1 - 1, y0 + h - 2, shade(f['body'], 0.95))
             c.hline(p0 + 1, p1 - 1, y0, f['lt'])
             c.hline(p0 + 1, p1 - 1, y0 + h - 2, f['dk'])
@@ -107,6 +126,8 @@ def _desk_body(c, x0, x1, top, base, f, leather, drawers, steel=False):
     c.rect(x0 + 3, top - 1, x1 - 3, top + 2, leather)                                                      # the inset leather / laminate
     c.hline(x0 + 3, x1 - 3, top - 1, shade(leather, 1.3))
     c.hline(x0 - 1, x1 + 1, top + 4, f['out'])
+    if not drawers:
+        return
     c.hline(kx0 + 2, kx1 - 2, top + 5, f['dk'])
     c.rect(kx0 + 3, top + 5, kx1 - 3, top + 7, f['body'])                                                  # the pencil drawer
     c.put((kx0 + kx1) // 2, top + 6, BRASS_LT if not steel else hexc('f0f4f8'))
@@ -190,7 +211,7 @@ def papers_pile(c, ox, oy, p):
 
 @piece('computer_crt', 26, 26, 'top', rooms={'study': 7}, styles={'office': 8, 'radio': 1}, tags=('small', 'work'), on=('desk',), limit=1,
        variants={'beige': {'case': 'd8d0b8'}, 'grey': {'case': '8a8e94'}},
-       anims=({'kind': 'static', 'dx': 4, 'dy': -17, 'w': 11, 'h': 9, 'color': '4a9a6a', 'top': True},),
+       anims=({'kind': 'static', 'dx': 5, 'dy': -17, 'w': 12, 'h': 9, 'color': '4a9a6a', 'top': True},),
        opens={'kind': 'screen_off', 'frames': 1, 'anchor': 'terminal'}, anchors=({'name': 'terminal', 'dx': 10, 'dy': -10, 'top': True},),
        note='an early desktop computer: a deep CRT monitor with a green phosphor glow, a keyboard in front and the beige base box under it')
 def computer_crt(c, ox, oy, p):
@@ -221,7 +242,6 @@ def computer_crt(c, ox, oy, p):
 def filing_cabinet(c, ox, oy, p):
     col = {'grey': hexc('8a929a'), 'green': hexc('5a7a62'), 'cream': hexc('d0c8ae')}[p['f']]
     lt, dk, out = shade(col, 1.25), shade(col, 0.68), shade(col, 0.4)
-    t = p['open']
     x0, x1 = ox + 1, ox + 24
     top, base = oy - 42, oy
     c.shadow((x0 + x1) // 2, base + 1, 14, 2, 100)
@@ -233,17 +253,15 @@ def filing_cabinet(c, ox, oy, p):
     h = 13
     for k in range(3):
         y0 = top + 3 + k * (h + 1)
-        off = min(5, int(round(5 * t))) if k == 0 else 0
-        if k == 0 and off:
-            c.rect(x0 + 1, y0 - 1, x1 - 1, y0 + off, INTERIOR)
-            c.rect(x0 + 3, y0 - 1, x1 - 3, y0, hexc('ece6d4'))                                        # papers standing in the open drawer
-        c.rect(x0 + 1, y0 + off, x1 - 1, y0 + h - 1 + off, shade(col, 0.96))
-        c.hline(x0 + 1, x1 - 1, y0 + off, lt)
-        c.hline(x0 + 1, x1 - 1, y0 + h - 1 + off, dk)
-        c.rect(x0 + 8, y0 + 2 + off, x0 + 15, y0 + 4 + off, hexc('ece6d4'))                           # the label holder
-        c.hline(x0 + 8, x0 + 15, y0 + 2 + off, shade(col, 0.5))
-        c.hline(x0 + 7, x0 + 16, y0 + 8 + off, hexc('d8dce0'))                                        # the recessed handle
-        c.hline(x0 + 7, x0 + 16, y0 + 9 + off, dk)
+        if k == 0:
+            pixlib.front(x0 + 1, y0, x1 - 1, y0 + h - 1, kind='drawer', depth=10, holds='files')                                              # (it opens: tools/art/openables.py)
+        c.rect(x0 + 1, y0, x1 - 1, y0 + h - 1, shade(col, 0.96))
+        c.hline(x0 + 1, x1 - 1, y0, lt)
+        c.hline(x0 + 1, x1 - 1, y0 + h - 1, dk)
+        c.rect(x0 + 8, y0 + 2, x0 + 15, y0 + 4, hexc('ece6d4'))                                       # the label holder
+        c.hline(x0 + 8, x0 + 15, y0 + 2, shade(col, 0.5))
+        c.hline(x0 + 7, x0 + 16, y0 + 8, hexc('d8dce0'))                                              # the recessed handle
+        c.hline(x0 + 7, x0 + 16, y0 + 9, dk)
     c.rect(x0, base - 2, x1, base - 1, dk)
 
 
@@ -317,20 +335,36 @@ def noticeboard(c, ox, oy, p):
 # ================================================================================================================================ the radio room (a hobbyist's)
 @piece('radio_gear', 36, 20, 'top', rooms={'study': 8}, styles={'radio': 9}, tags=('small', 'radio'), on=('desk',), limit=1,
        variants={'set': {'k': 0}},
-       anchors=({'name': 'radio_set', 'dx': 14, 'dy': -8, 'top': True},), sound=None,
+       opens={'kind': 'screen_off', 'frames': 1, 'anchor': 'radio_set'}, anchors=({'name': 'radio_set', 'dx': 14, 'dy': -8, 'top': True},), sound=None, anims=({'kind': 'blink', 'dx': 18, 'dy': -4, 'color': 'e8452e', 'top': True},),
        note='an amateur radio station on the table: a long transmitter with a row of dials and amber lights, a smaller receiver with a speaker grille, a coiled lead and a telescopic aerial')
 def radio_gear(c, ox, oy, p):
     K.contact_shadow(c, ox + 18, oy + 0.5, 18, 1.4, 95)
     L = K.Layer(c)
     lc = L.c
-    K.slab(lc, ox + 1, oy - 9, ox + 26, oy - 1, hexc('3a3e3a'), d=3, top=hexc('5a5e58'))
-    lc.rect(ox + 3, oy - 7, ox + 12, oy - 6, hexc('e0a830'))
-    for k in range(5):
-        K.sphere(lc, ox + 5 + k * 4, oy - 3.5, 1.5, 1.5, hexc('b8bcb8'), gloss=True)
-    K.slab(lc, ox + 28, oy - 8, ox + 35, oy - 1, hexc('4a5a44'), d=2, top=hexc('6a7a62'))
-    lc.rect(ox + 29, oy - 6, ox + 34, oy - 3, hexc('2a3a28'))
-    lc.line(ox + 33, oy - 11, ox + 35, oy - 20, hexc('b8bcc0'))
-    lc.vline(ox + 30, oy - 12, oy - 9, hexc('2a2a2a'))
+    case = hexc('3a3e3a')
+    K.slab(lc, ox + 1, oy - 11, ox + 26, oy - 1, case, d=3, top=hexc('5a5e58'))
+    for x in range(ox + 5, ox + 23, 3):                                                                    # cooling slots in its lid
+        lc.hline(x, x + 1, oy - 13, hexc('2a2e2a'))
+    lc.rect(ox + 3, oy - 9, ox + 13, oy - 6, hexc('1c1410'))                                               # the tuning scale, lit from behind, its needle
+    pixlib.front(ox + 4, oy - 8, ox + 12, oy - 7, kind='screen_off', glass=(24, 20, 16))                   # (it goes dark when the set is searched)
+    lc.hline(ox + 4, ox + 12, oy - 8, hexc('f2c860')); lc.hline(ox + 4, ox + 12, oy - 7, hexc('d99a38'))
+    for x in range(ox + 4, ox + 13, 2):
+        lc.put(x, oy - 8, hexc('7a4a18'))
+    lc.vline(ox + 9, oy - 8, oy - 7, hexc('c83a2a'))
+    lc.rect(ox + 15, oy - 9, ox + 18, oy - 6, hexc('1c1c18')); lc.rect(ox + 15, oy - 8, ox + 18, oy - 7, hexc('e8e0c4')); lc.put(ox + 17, oy - 8, hexc('2a2a2a')); lc.put(ox + 16, oy - 7, hexc('8a4a3a'))   # the signal meter
+    for (r_, row) in enumerate(('.hll.', 'hlmmd', 'lmmmd', 'mmmdk', '.dkk.')):                             # the big tuning knob
+        for (k_, ch) in enumerate(row):
+            if ch != '.':
+                lc.put(ox + 20 + k_, oy - 8 + r_, {'h': hexc('d4d8d4'), 'l': hexc('a4aaa4'), 'm': hexc('767c76'), 'd': hexc('4c524c'), 'k': hexc('262a26')}[ch])
+    lc.put(ox + 21, oy - 7, hexc('f0f0e8'))
+    for x in range(ox + 3, ox + 18, 4):                                                                    # a row of small ones
+        lc.put(x, oy - 4, hexc('c8ccc8')); lc.put(x + 1, oy - 4, hexc('8a908a')); lc.put(x, oy - 3, hexc('7a807a')); lc.put(x + 1, oy - 3, hexc('242824'))
+    K.slab(lc, ox + 28, oy - 9, ox + 35, oy - 1, hexc('4a5a44'), d=2, top=hexc('6a7a62'))                   # the speaker beside it
+    for y in range(oy - 7, oy - 2):
+        for x in range(ox + 30, ox + 34):
+            lc.put(x, y, hexc('26321f') if (x + y) % 2 else hexc('3c4a36'))
+    lc.line(ox + 33, oy - 12, ox + 35, oy - 20, hexc('b8bcc0')); lc.put(ox + 35, oy - 20, hexc('eef0f0'))
+    lc.vline(ox + 30, oy - 13, oy - 11, hexc('2a2a2a'))
     L.flush()
 
 
@@ -349,59 +383,71 @@ def map_street(c, ox, oy, p):
        note='a wooden A-frame easel with a canvas on it — a half-finished portrait, a seascape with a sail, or a blank canvas — and a tray of tubes')
 def easel(c, ox, oy, p):
     K.contact_shadow(c, ox + 12, oy + 0.5, 11, 1.4, 95)
-    wood, wd = hexc('9a7448'), hexc('5e4430')
+    wood, wd, wl = hexc('9a7448'), hexc('5e4430'), hexc('c8a070')
     cx = ox + 12
-    c.line(cx - 8, oy - 2, cx - 3, oy - 44, wood)                                                         # the front legs and the rear leg
-    c.line(cx + 8, oy - 2, cx + 3, oy - 44, wood)
-    c.line(cx - 7, oy - 2, cx - 2, oy - 44, wd)
-    c.line(cx + 7, oy - 2, cx + 2, oy - 44, wd)
-    c.line(cx, oy - 44, cx, oy - 3, hexc('7a5a38'))
-    c.rect(cx - 9, oy - 19, cx + 9, oy - 17, wood)                                                         # the shelf the canvas rests on
-    c.hline(cx - 9, cx + 9, oy - 19, hexc('c8a070'))
-    c.rect(cx - 9, oy - 44, cx + 9, oy - 21, hexc('f0ece0'))                                               # the canvas
-    c.hline(cx - 9, cx + 9, oy - 44, hexc('c8c4b4'))
-    c.vline(cx + 9, oy - 44, oy - 21, hexc('b0ac9c'))
+    c.line(cx, oy - 46, cx, oy - 4, shade(wd, 0.9))                                                        # the rear leg, behind, its foot further back
+    for s_ in (-1, 1):                                                                                     # the front legs: two rows of tone, feet on the floor
+        c.line(cx + s_ * 9, oy, cx + s_ * 3, oy - 46, wood if s_ < 0 else shade(wood, 0.82))
+        c.line(cx + s_ * 9 - s_, oy, cx + s_ * 3 - s_, oy - 46, wd)
+        c.hline(cx + s_ * 9 - 1, cx + s_ * 9 + 1, oy, shade(wd, 0.7))
+    c.rect(cx - 2, oy - 48, cx + 2, oy - 46, wood); c.hline(cx - 2, cx + 2, oy - 48, wl)                   # the head block and the clamp over the canvas
+    c.rect(cx - 8, oy - 12, cx + 8, oy - 11, wood); c.hline(cx - 8, cx + 8, oy - 12, wl); c.hline(cx - 8, cx + 8, oy - 10, shade(wd, 0.8))   # a tray across the legs …
+    for (tx, col) in ((cx - 6, hexc('c8483a')), (cx - 1, hexc('3a7ad8')), (cx + 4, hexc('e0b830'))):       # … with three tubes lying IN it
+        c.hline(tx, tx + 2, oy - 14, shade(col, 1.25)); c.hline(tx, tx + 2, oy - 13, shade(col, 0.8)); c.put(tx + 3, oy - 13, hexc('e4e0d4'))
+    c.rect(cx - 10, oy - 20, cx + 10, oy - 18, wood)                                                       # the ledge the canvas stands on
+    c.hline(cx - 10, cx + 10, oy - 20, wl); c.hline(cx - 10, cx + 10, oy - 18, wd)
+    cv = hexc('f0ece0')
+    c.rect(cx - 9, oy - 45, cx + 9, oy - 21, cv)                                                           # the canvas, its bottom edge ON the ledge
+    c.hline(cx - 9, cx + 9, oy - 45, hexc('fbf8ee')); c.vline(cx - 9, oy - 45, oy - 21, hexc('f8f4e8'))
+    c.vline(cx + 9, oy - 45, oy - 21, hexc('b0ac9c')); c.hline(cx - 9, cx + 9, oy - 21, hexc('c4c0b0'))
     k = p['k']
-    if k == 'portrait':
-        c.rect(cx - 7, oy - 42, cx + 7, oy - 23, hexc('3a4a5a'))
-        K.ell(c, cx, oy - 34, 3.2, 4.2, hexc('e0b898'))
-        c.rect(cx - 6, oy - 29, cx + 5, oy - 23, hexc('8a2a2a'))
-        c.rect(cx - 3, oy - 38, cx + 3, oy - 37, hexc('4a2a1a'))
+    if k == 'portrait':                                                                                    # a sitter, half painted: the head finished, the coat still blocked in, the ground scrubbed on
+        for y in range(oy - 43, oy - 22):
+            for x in range(cx - 7, cx + 8):
+                c.put(x, y, shade(hexc('46586a'), 1.10 - 0.020 * (y - (oy - 43)) - (0.10 if (x * 3 + y * 5) % 7 == 0 else 0.0)))
+        for y in range(oy - 29, oy - 22):                                                                  # the coat: shoulders, a lapel
+            hw = min(7, 3 + (y - (oy - 29)) * 2)
+            for x in range(cx - hw, cx + hw + 1):
+                c.put(x, y, shade(hexc('8a3230'), 1.12 if x < cx - 1 else 0.86))
+        c.line(cx - 2, oy - 29, cx, oy - 25, hexc('e4dccc')); c.line(cx + 2, oy - 29, cx, oy - 25, hexc('b8b0a0'))
+        c.rect(cx - 1, oy - 31, cx + 1, oy - 29, hexc('b98868'))                                           # the neck, in shade
+        K.sphere(c, cx + 0.5, oy - 34.5, 3.4, 4.2, hexc('e0b898'), n=4)                                    # the head
+        for x in range(cx - 3, cx + 4):                                                                    # hair, over the crown and down the far side
+            c.vline(x, oy - 40 if abs(x - cx) < 3 else oy - 38, oy - 37 if x < cx + 3 else oy - 33, hexc('4a2c1c') if x > cx - 2 else hexc('6a4228'))
+        c.put(cx - 1, oy - 35, hexc('2a1c14')); c.put(cx + 2, oy - 35, hexc('2a1c14')); c.put(cx, oy - 33, hexc('b98060')); c.hline(cx, cx + 1, oy - 32, hexc('a0483a'))
     elif k == 'sea':
-        c.rect(cx - 7, oy - 42, cx + 7, oy - 33, hexc('9ac4e0'))
-        c.rect(cx - 7, oy - 32, cx + 7, oy - 23, hexc('2e5a8a'))
-        c.poly([(cx, oy - 38), (cx + 4, oy - 31), (cx - 1, oy - 31)], hexc('f4f0e0'))
-        c.vline(cx, oy - 38, oy - 30, hexc('3a2a1a'))
-    else:
-        c.rect(cx - 7, oy - 42, cx - 2, oy - 38, hexc('d8d4c4'))                                          # a few dabs and a pencil grid
-        c.hline(cx - 7, cx + 7, oy - 32, hexc('d0ccbc'))
-    c.rect(cx - 5, oy - 15, cx - 3, oy - 14, hexc('c8483a'))                                               # tubes on the shelf
-    c.rect(cx - 1, oy - 15, cx + 1, oy - 14, hexc('3a7ad8'))
-    c.rect(cx + 3, oy - 15, cx + 5, oy - 14, hexc('e0b830'))
+        for y in range(oy - 43, oy - 22):
+            t_ = (y - (oy - 43)) / 20.0
+            c.hline(cx - 7, cx + 7, y, mix(hexc('7fb0d8'), hexc('dce8ec'), min(1.0, t_ * 2.0)) if t_ < 0.5 else mix(hexc('3f7aa6'), hexc('1e4468'), (t_ - 0.5) * 2.0))
+        for (dx, dy, n_) in ((-6, -31, 4), (3, -30, 3), (-3, -27, 5), (1, -24, 5)):                        # the light on the swell
+            c.hline(cx + dx, cx + dx + n_, oy + dy, hexc('8fc0dc'))
+        c.poly([(cx, oy - 39), (cx + 4, oy - 33), (cx, oy - 33)], hexc('f8f4e8')); c.vline(cx, oy - 39, oy - 33, hexc('c8c4b4'))
+        c.hline(cx - 3, cx + 4, oy - 32, hexc('5a3420')); c.hline(cx - 2, cx + 3, oy - 31, hexc('3a2214'))
+    else:                                                                                                  # primed, a pencilled horizon and a few dabs trying a colour
+        for y in range(oy - 43, oy - 22):
+            for x in range(cx - 7, cx + 8):
+                if (x * 7 + y * 3) % 11 == 0:
+                    c.put(x, y, hexc('e4dfd0'))
+        c.hline(cx - 7, cx + 7, oy - 32, hexc('b8b4a6')); c.line(cx - 5, oy - 32, cx - 1, oy - 38, hexc('c0bcae')); c.line(cx - 1, oy - 38, cx + 4, oy - 32, hexc('c0bcae'))
+        for (dx, dy, col) in ((-6, -26, 'c8803a'), (-4, -26, 'd8a04a'), (-6, -24, '4a7a9a')):
+            c.rect(cx + dx, oy + dy, cx + dx + 1, oy + dy + 1, hexc(col))
 
 
-@piece('canvases_leaning', 44, 54, 'wall', rooms={'study': 7}, styles={'studio': 9, 'library': 1}, tags=('storage', 'art'), depth=3,
+@piece('canvases_leaning', 44, 54, 'wall', rooms={'study': 7}, styles={'studio': 9, 'library': 1}, tags=('storage', 'art'), depth=0,
        variants={'stack': {'k': 0}, 'few': {'k': 1}},
        anchors=({'name': 'canvases', 'dx': 20, 'dy': -26},), feet=(105, 108),
        note='a stack of framed and stretched canvases leaning against the wall, backs out, the front one turned round to show a seascape with a sail')
 def canvases_leaning(c, ox, oy, p):
+    """(No depth to extrude: they are thin things stood on their edges and leant on the wall, not a chest - the lean had given them a cupboard's side.)"""
+    import props3d as PR
     c.shadow(ox + 22, oy + 1, 24, 2, 100)
-    layers = [(ox + 2, 46, 52, 'e0d8c0'), (ox + 8, 38, 46, 'd4ccb2'), (ox + 14, 30, 40, 'c8c0a4')] if p['k'] == 0 else [(ox + 4, 36, 44, 'e0d8c0'), (ox + 14, 26, 36, 'd4ccb2')]
-    for (x, w, h, col) in layers:
-        top = oy - h
-        c.rect(x, top, x + w - 1, oy, shade(hexc(col), 0.65))
-        c.rect(x + 1, top + 1, x + w - 2, oy - 1, hexc(col))
-        c.hline(x + 1, x + w - 2, top + 1, shade(hexc(col), 1.15))
-        c.rect(x + 3, top + 4, x + 6, top + 7, shade(hexc(col), 0.8))                                      # the wooden stretcher bars seen from the back
-        for k in range(3):
-            c.hline(x + 8, x + w - 4, top + 6 + k * 9, shade(hexc(col), 0.85))
-    x, w = ox + 20, 22                                                                                      # the front canvas, turned round: a seascape
-    c.rect(x, oy - 36, x + w, oy, hexc('3a2e22'))
-    c.rect(x + 1, oy - 35, x + w - 1, oy - 1, hexc('9ac4e0'))
-    c.rect(x + 1, oy - 20, x + w - 1, oy - 1, hexc('2e5a8a'))
-    c.poly([(x + 10, oy - 30), (x + 15, oy - 21), (x + 9, oy - 21)], hexc('f4f0e0'))
-    c.vline(x + 10, oy - 30, oy - 20, hexc('3a2a1a'))
-    c.rect(x + 1, oy - 15, x + w - 1, oy - 14, hexc('4a7aaa'))
+    layers = [(ox + 2, 38, 52, 'd8ceb0', 'b48a58'), (ox + 9, 30, 44, 'cfc4a2', 'a67c4c'), (ox + 15, 24, 39, 'd4caae', 'be945f')] if p['k'] == 0 else [(ox + 4, 32, 45, 'd8ceb0', 'b48a58'), (ox + 14, 24, 40, 'cfc4a2', 'a67c4c')]
+    for (x, w, h, linen, wood) in layers:                                                                   # backs to us: the stretchers, the raw linen
+        PR.canvas_back(c, x, oy - h, x + w - 1, oy, hexc(linen), hexc(wood))
+        if x != layers[0][0]:
+            for y in range(oy - h + 1, oy + 1):                                                             # each throws its shade on the one behind
+                c.put(x - 1, y, hexc('1a1410', 90))
+    PR.seascape(c, ox + 20, oy - 35, ox + 42, oy)                                                          # the front one turned round: a boat at sea
 
 
 @piece('paint_shelf', 28, 52, 'wall', rooms={'study': 6}, styles={'studio': 9, 'radio': 1}, tags=('storage', 'art', 'books'), depth=5,
@@ -414,25 +460,32 @@ def paint_shelf(c, ox, oy, p):
     top, base = oy - 50, oy
     c.shadow((x0 + x1) // 2, base + 1, 15, 2, 100)
     c.rect(x0 - 1, top, x1 + 1, base, f['out'])
-    c.rect(x0, top + 1, x1, base - 1, shade(f['dk'], 0.5))
+    back = shade(f['dk'], 0.5)
+    c.rect(x0, top + 1, x1, base - 1, back)
+    prev = top
     for sy in (top + 16, top + 33, base - 3):
+        c.hline(x0 + 1, x1 - 1, prev + 1, shade(back, 0.6)); c.vline(x0 + 1, prev + 1, sy - 1, shade(back, 0.7))
         c.rect(x0, sy, x1, sy + 1, f['lt'])
         c.hline(x0, x1, sy + 2, f['dk'])
+        prev = sy + 2
     c.vline(x0, top + 1, base - 1, f['lt'])
     c.vline(x1, top + 1, base - 1, f['dk'])
     rng = random.Random(2)
+    steel = hexc('b4babe')
     for row, ya in enumerate((top + 16, top + 33, base - 3)):
         x = x0 + 2
-        while x < x1 - 6:
+        while x + 5 < x1:
             col = hexc(rng.choice(('d8483a', '3a7ad8', 'e0b830', '3a9a52', 'a85ac8', 'f0ece0', 'c8c8c0')))
-            w = rng.choice((5, 5, 6))
+            w = rng.choice((5, 5, 6)) if x + 6 < x1 else 5
             h = rng.choice((8, 9, 10)) if row else rng.choice((6, 8))
-            c.rect(x, ya - h, x + w - 1, ya - 1, shade(col, 0.8))
-            c.rect(x + 1, ya - h, x + w - 1, ya - 1, col)
-            c.hline(x, x + w - 1, ya - h, hexc('c8c8c0'))                                                  # the tin's rim
-            c.hline(x + 1, x + w - 2, ya - h + 3, hexc('e8e4d0'))                                          # the label
+            for k in range(w):                                                                             # a round tin: bare steel top and foot, its colour on the band
+                fx = (1.12, 1.3, 1.0, 0.86, 0.68, 0.56)[k if w == 6 else (0, 1, 2, 3, 5)[k]]
+                c.vline(x + k, ya - h, ya - 1, shade(steel, fx))
+                c.vline(x + k, ya - h + 2, ya - 2, shade(col, fx))
+            c.hline(x + 1, x + w - 2, ya - h, shade(steel, 1.34)); c.hline(x + 1, x + w - 2, ya - h + 1, shade(steel, 0.6)); c.put(x, ya - h, back); c.put(x + w - 1, ya - h, back)      # the lid sunk in its rim
+            c.hline(x + 1, x + w - 3, ya - h + 4, hexc('efe9d8')); c.put(x + w - 2, ya - h + 4, hexc('b8b2a0'))                                                                  # the label
             if rng.random() < 0.5:
-                c.vline(x + 1 + rng.randint(0, w - 3), ya - h + 1, ya - h + 4, shade(col, 1.25))        # a drip of colour
+                c.vline(x + 1 + rng.randint(0, w - 3), ya - h + 1, ya - h + 3, shade(col, 1.25))        # a drip of colour
             x += w + 1
 
 

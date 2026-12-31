@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/fire_suppression_test.gd" id="1_fsup"]
+
+[node name="FireSuppressionTest" type="Node"]
+script = ExtResource("1_fsup")

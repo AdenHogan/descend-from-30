@@ -3,14 +3,14 @@ extends Control
 
 ## THE SEARCH, AS A WORD (owner round 48j: "maybe we don't even need the bar. It can be smaller, live in game, and we see the player. With searching, the word searching literally can be the bar —
 ## the word and the timer is a transition going from nothing, from the S to the G. Once the word is filled in we know if it's something or nothing found").
-## SEARCHING hangs just above the node being searched, small, on a soft dark pill (Lamp.chip); its letters light one after another, S to G, as the search runs — dim to brass. When the last one is lit
+## SEARCHING hangs just above the node being searched, small, with a dark line round it; its letters light one after another, S to G, as the search runs — dim to brass. When the last one is lit
 ## it RESOLVES where it hangs: found = the whole word flares warm white and lifts away (the panel appears); nothing = the letters go grey and sink (a line says so). Drawing only: how long a
 ## search takes, what it finds and whether it was cancelled are loot_ui's, as they always were.
 
 const WORD := "SEARCHING"
-const PX := 18
-const PLATE_H := 28.0                # the pill's height (its ends are fully round)
-const PLATE_PAD := 14.0              # the pill's room either side of the letters
+const PX := 20
+const PLATE_H := 28.0                # the word's row
+const PLATE_PAD := 14.0              # room either side of the letters
 const RESOLVE_TIME := 0.5
 
 var progress: float = 0.0           # 0..1, how far the search is
@@ -98,9 +98,8 @@ func _draw() -> void:
 	var alpha := 1.0 - (maxf(0.0, u - 0.35) / 0.65 if found else u * u)
 	var lift := (-6.0 * u) if (resolving and found) else (5.0 * u if resolving else 0.0)
 	var plate := Rect2(Vector2(size.x * 0.5 - total * 0.5 - PLATE_PAD, 1.0 + lift), Vector2(total + 2.0 * PLATE_PAD, PLATE_H))
-	Lamp.chip(self, plate, alpha)                                       # a soft rounded pill, like the found-item tag (round 54b: no square plate, no corner brackets)
 	var x := plate.position.x + PLATE_PAD
-	var base := plate.position.y + PLATE_H * 0.5 + float(PX) * 0.34     # the capitals stand centred on the pill
+	var base := plate.position.y + PLATE_H * 0.5 + float(PX) * 0.34     # the capitals stand centred in their row
 	for i in range(n):
 		var k := clampf(progress * float(n) - float(i), 0.0, 1.0)         # this letter's own fill: 0 dim .. 1 lit; the one being reached is part-way
 		var col: Color = Lamp.DIM.lerp(Lamp.BRASS_HI, k)
@@ -113,5 +112,5 @@ func _draw() -> void:
 			col.a = 0.85
 			dy = 3.0 * u                                                    # …and sink
 		col.a *= alpha
-		draw_string(f, Vector2(x, base + dy), WORD[i], HORIZONTAL_ALIGNMENT_LEFT, -1, PX, col)
+		Words.write(self, f, Vector2(x, base + dy), WORD[i], PX, col)
 		x += float(widths[i])

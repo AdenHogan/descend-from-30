@@ -108,7 +108,8 @@ func _ai_override(reach: float, _distance: float, _detection: float) -> bool:
 		away = 1.0
 	# no room behind it: a wall it just hit (rooms), or the corridor's end (x bounds, floors 1-29)
 	var cornered: bool = is_on_wall() or (away < 0.0 and global_position.x < KITE_LEFT_END) \
-		or (away > 0.0 and global_position.x > KITE_RIGHT_END)
+		or (away > 0.0 and global_position.x > KITE_RIGHT_END) \
+		or FireSense.fire_on_side(self, away)
 	if cornered:
 		kiting = false             # no room: stand and spit (the base attack choice follows)
 		return false
@@ -139,6 +140,7 @@ func _deliver_attack(_distance: float) -> void:
 	var feet_y: float = _player_feet_y()
 	proj.lob(Vector2(global_position.x + dir * MUZZLE_DX, feet_y - MUZZLE_HEIGHT), dir, player.global_position.x, feet_y)
 	get_parent().add_child(proj)
+	EnemyVoice.at(get_parent(), "spitter", "spit", global_position, 0.0, 600.0)
 
 
 ## The floor line the player stands on: their origin plus the bottom of their collision box (the same measure the enemies' feet use, EnemyFeet).

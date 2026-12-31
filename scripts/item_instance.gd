@@ -156,6 +156,11 @@ func get_data() -> Dictionary:
 	return ItemData.items.get(item_id, {})
 
 
+## Stamina this item gives back when it heals (StaminaRules.HEAL_BREATH), a part-used one in proportion.
+func heal_breath() -> float:
+	return StaminaRules.heal_breath(item_id) * heal_scale
+
+
 ## Health states this item restores (before the Field Medic bonus): the catalogue's number scaled by `heal_scale`,
 ## never below 1 for an item that heals at all.
 func base_heals() -> int:

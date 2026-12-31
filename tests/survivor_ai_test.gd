@@ -59,46 +59,43 @@ func _ready() -> void:
 	get_tree().quit(1 if failures > 0 else 0)
 
 
-# OWNER ROUND 45: "the NPCs weapon was floating in front in midair". The survivor art draws the figure in the LEFT part of its 48 px
-# frame, so the node's origin is ~17 px beside the body; the weapon used to be placed from the origin. The check measures the body from
-# the art's own pixels (not from the code under test) and asks the drawn weapon to be in the hand, both facings, every look.
+# OWNER ROUND 45: "the NPCs weapon was floating in front in midair". What they carry is a drawing of its own since round 60 (NeighbourRig), so the check is on the DRAWN pixels of a real
+# survivor in a real corridor: the middle of the thing sits on an opaque pixel of the figure, both ways round, standing and with it raised. (Every person and frame: neighbour_test.)
 func _test_weapon_in_hand() -> void:
 	print("[a survivor's weapon is in its hand, not in the air in front of it]")
 	var bf = await _corridor()
-	var worst := 0.0
-	var worst_label := ""
-	for look in SurvivorPlan.LOOKS:
-		if look == SurvivorPlan.STICK_LOOK:
-			continue                                  # that look carries its bat in its own art
+	var bad: Array = []
+	for look in NeighbourRig.pool():
 		var rec := _rec("defender", "002", 0, 600.0)
 		rec["look"] = look
 		var d := Survivor.spawn(bf, rec, Survivor.FEET_CORRIDOR, 600.0)
 		await get_tree().physics_frame
 		d.set_physics_process(false)
-		var tex: Texture2D = load(Survivor.ART % [look, "Idle"])
-		var img: Image = tex.get_image().duplicate()
-		img.crop(int(Survivor.FRAME), int(Survivor.FRAME))          # frame 0 (the sheet's left-most 48 px)
-		var sum := 0.0
-		var n := 0
-		for y in img.get_height():
-			for x in img.get_width():
-				if img.get_pixel(x, y).a > 0.5:
-					sum += float(x)
-					n += 1
-		var body_dx: float = (sum / float(n) - Survivor.FRAME * 0.5) * Survivor.SPRITE_SCALE       # facing right
-		for face in [1.0, -1.0]:
-			d.animated_sprite.flip_h = face < 0.0
-			d._show_weapon(true, -0.7)
-			var w: Node2D = d.get_node("Weapon")
-			var gap: float = absf(w.global_position.x - (d.global_position.x + body_dx * face))
-			if gap > worst:
-				worst = gap
-				worst_label = "look %d facing %s" % [look, "right" if face > 0.0 else "left"]
-	check(worst <= 14.0, "the weapon is within 14 px of the body's centre, every look and both facings (worst %.1f px, %s)" % [worst, worst_label])
+		d._show_weapon(true)
+		for ready_to_hit in [false, true]:
+			d._stand(ready_to_hit)
+			for side in [1.0, -1.0]:
+				d.animated_sprite.face(side)
+				var rig: NeighbourRig = d.animated_sprite
+				var at: AtlasTexture = rig.sprite_frames.get_frame_texture(rig.animation, rig.frame)
+				var img: Image = at.get_image()
+				var px: Vector2 = rig.to_local(rig.held.global_position) - rig.offset + Vector2(img.get_size()) * 0.5
+				if side < 0.0:
+					px.x = float(img.get_width()) - px.x
+				if not rig.held.visible or img.get_pixelv(Vector2i(px.floor())).a < 0.5:
+					bad.append("look %d %s facing %s (%s)" % [look, rig.animation, "right" if side > 0.0 else "left", str(px.floor())])
+	check(bad.is_empty(), "it is in the hand: every look, both facings, at rest and raised (not: %s)" % str(bad))
 	await _finish(bf)
 
 
 # --- harness -------------------------------------------------------------------------------------
+
+## Everything that decides whether a survivor offers Talk, for a failure message (round 57: these checks failed once in a loaded run and said nothing about why).
+func _why_no_talk(d, p) -> String:
+	var b: Node = InteractArbiter._better_than(d)
+	return "%s; seed %d floor %d, player x %.0f, survivor x %.0f, ready %s, loot open %s, down %s, hidden %s, nearer: %s" % [d.behaviour, WorldState.master_seed, WorldState.current_floor, p.global_position.x,
+		d.global_position.x, d.interact_ready(), WorldState.loot_open, InteractArbiter._player_down(d), InteractArbiter.player_hidden(d), "%s @%.0f" % [b.get_script().resource_path.get_file(), b.global_position.x] if b != null else "nothing"]
+
 
 func _corridor(floor_num: int = 12) -> Node:
 	WorldState.new_game()
@@ -239,13 +236,13 @@ func _test_survivor_really_hits_half() -> void:
 		d._strike(z)
 	var dealt: int = before - z.current_hp
 	check(dealt == 15, "ten bat swings deal 15 (the player's ten would deal 30): %d" % dealt)
-	var d2 := _survivor(bf, "defender", "001", 0, 560.0)        # knife: the player's does 1
+	var d2 := _survivor(bf, "defender", "001", 0, 560.0)        # knife: the player's does 2 (round 60; it was 1)
 	var z2 = _zombie(bf, 590.0, 100, true)
 	await _frames(2)
 	var b2: int = z2.current_hp
 	for i in 10:
 		d2._strike(z2)
-	check(b2 - z2.current_hp == 5, "ten knife swings deal 5: %d" % (b2 - z2.current_hp))
+	check(b2 - z2.current_hp == 10, "ten knife swings deal 10 (the player's ten would deal 20): %d" % (b2 - z2.current_hp))
 	await _finish(bf)
 
 
@@ -335,7 +332,7 @@ func _test_defender_retreat_and_cornered() -> void:
 	_player(bf).global_position = Vector2(1100.0, 386.0)
 	d.current_hp = 2                                           # under a third of 8
 	var z = _zombie(bf, 420.0, 6)                              # coming from the left, 180 px off
-	await _frames(70)
+	await _frames(40)                                          # (two thirds of a second: at 150 px/s a longer look finds it already out of the thing's reach, tending its wounds)
 	check(d.behaviour == "retreat", "wounded, it RETREATS (%s)" % d.behaviour)
 	check(d.global_position.x > 640.0, "…away from the dead one, not toward it (x %.0f)" % d.global_position.x)
 	check(d.tell != null and d.tell.kind == "fear" or d.last_moment == "wounded", "…and shows it (fear mark / 'wounded' line)")
@@ -435,7 +432,7 @@ func _test_talk_claim() -> void:
 	p.global_position = Vector2(620.0, 386.0)
 	WorldState.is_scavenge_mode = true
 	await _frames(20)
-	check(d.can_talk() and d._talk_near, "(setup) the defender is offering Talk (%s)" % d.behaviour)
+	check(d.can_talk() and d._talk_near, "(setup) the defender is offering Talk (%s)" % _why_no_talk(d, p))
 	check(WorldState.interact_claimed_by_talk() and TutorialManager.interact_guarded(),
 		"the interact press is CLAIMED: doors, the lift and the lobby door (all ask interact_guarded) stand down")
 	check(not TutorialManager.tutorial_guard_active(), "…without borrowing the tutorial's own guard (the survivor's own press still gets through)")
@@ -452,7 +449,7 @@ func _test_talk_claim() -> void:
 	dn.add_to_group("door_interact")
 	p.global_position = Vector2(620.0, 386.0)
 	await _frames(20)
-	check(d._talk_near, "(setup) with no door about, the defender 20 px away offers Talk")
+	check(d._talk_near, "(setup) with no door about, the defender 20 px away offers Talk (%s)" % _why_no_talk(d, p))
 	dn.player_nearby = true
 	dn.global_position = Vector2(628.0, 386.0)          # the door's own centre 8 px away, the defender 20
 	await _frames(40)
@@ -520,11 +517,14 @@ func _test_waiter() -> void:
 	var p = _player(bf)
 	p.global_position = Vector2(300.0, 386.0)
 	var w := _survivor(bf, "waiter", "", 0, SurvivorPlan.WAITER_X)
-	var listener = _zombie(bf, 1190.0, 4, true)                 # 206 px away: inside the 300 px knock, outside its 200 px flee range (frozen: it HEARS, it does not come)
+	var listener = _zombie(bf, SurvivorPlan.WAITER_X - 206.0, 4, true)     # 206 px away: inside the 300 px knock, outside its 200 px flee range (frozen: it HEARS, it does not come)
 	WorldState.is_scavenge_mode = true
 	await _frames(10)
 	check(w.behaviour == "wait", "it WAITS (%s)" % w.behaviour)
+	check(String(w.animated_sprite.animation) == "Wait" and absf(w.global_position.x - SurvivorPlan.LIFT_X) < 30.0, "…back to us, in front of the doors (%s, %.0f px from their middle)" % [w.animated_sprite.animation, w.global_position.x - SurvivorPlan.LIFT_X])
 	w._bang_t = 0.05
+	await _frames(45)
+	check(String(w.animated_sprite.animation) == "Knock", "…and beats on them, the arm up between knocks (%s)" % w.animated_sprite.animation)
 	await _frames(150)
 	check(w.knocks == 3, "one set = exactly three knocks (%d)" % w.knocks)
 	check(listener.mind in ["investigate", "search"] or listener.state == "chase", "the dead heard it (%s)" % listener.mind)
@@ -544,6 +544,7 @@ func _test_waiter() -> void:
 	await _frames(150)
 	check(w.knocks == k, "a calmed waiter never knocks again")
 	check(w.can_talk(), "…and can be talked to")
+	check(String(w.animated_sprite.animation) == "Idle" and w.animated_sprite.flip_h == (p.global_position.x < w.global_position.x), "…round to face you (%s)" % w.animated_sprite.animation)
 	check(w.talk() != "", "…(it answers)")
 	# flee: the dead near it, whatever else
 	var z = _zombie(bf, w.global_position.x - 140.0, 4, true)
@@ -694,6 +695,13 @@ func _test_spawning() -> void:
 	WorldState.dev_survivors = 1
 	WorldState.current_run = 1
 	WorldState.current_floor = 12
+	while not QuestWalk.record_for(12).is_empty():       # (the neighbour who walks with you stands where the defender would: another building)
+		WorldState.new_game()
+		WorldState.survivor_rule = true
+		WorldState.is_first_run = false
+		WorldState.dev_survivors = 1
+		WorldState.current_run = 1
+		WorldState.current_floor = 12
 	WorldState.seed_floor_door_states(12)
 	var bf = load("res://scenes/building_floors.tscn").instantiate()
 	add_child(bf)

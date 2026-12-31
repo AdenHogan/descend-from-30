@@ -89,7 +89,7 @@ backpack_found`, so runs 2 and 3 have it on from the first step; nobody found it
 
 `scripts/character_story.gd` (all text, openers, quests, hooks) · `quest_banner.gd` · `cat_actor.gd` · `fg_cat.gd` ·
 `story_trigger.gd` · `tools/art/cat.py` → `assets/cat/` (body + eyes strips: walk 4, run 4, sit 2, meow 2; 28×18 px frames) ·
-`tools/gen_story_audio.py` → `assets/audio/cat/meow_{1,2,3}.wav`, `assets/audio/story/{scream_far,growl}.wav` (CC0, synthesized
+`tools/gen_story_audio.py` → `assets/audio/cat/meow_{1,2,3}.wav`, `assets/audio/story/growl.wav` (CC0, synthesized
 placeholders). Removed: the shared `run2_open` / `run3_open` / `run_lockout` lines from `TutorialManager.LINES`.
 
 Locked by `character_story_test` (rule, Joe lock + cast cache, openers + their audio, quest lifecycle for all four, pack carry-over,

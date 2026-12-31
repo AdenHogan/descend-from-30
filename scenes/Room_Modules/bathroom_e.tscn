@@ -37,10 +37,10 @@ position = Vector2(64, 92)
 position = Vector2(126, 92)
 
 [node name="anchor_bathroom_hamper" type="Marker2D" parent="."]
-position = Vector2(179, 93)
+position = Vector2(179, 94)
 
 [node name="anchor_bathroom_pink_taps" type="Marker2D" parent="."]
-position = Vector2(100, 76)
+position = Vector2(103, 72)
 
 [node name="anchor_bathroom_frosted_cabinet" type="Marker2D" parent="."]
 position = Vector2(216, 87)

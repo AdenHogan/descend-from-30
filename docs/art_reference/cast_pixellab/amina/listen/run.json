@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "006c8dd1-093f-4228-bcfa-697ebb236e39",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "north-east"
+  ],
+  "seed": 1,
+  "action_description": "leaning forward and to one side with one hand cupped behind the ear, holding very still, breathing slightly",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "d247f52d-b0d1-4c6f-9afb-7da9062342fe"
+}

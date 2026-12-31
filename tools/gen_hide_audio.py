@@ -56,7 +56,7 @@ def heartbeat():
         for x, at in ((lub, t0), (dub, t0 + int(SR * 0.31))):
             m = min(len(x), n - at)
             out[at:at + m] += x[:m]
-    out = audiolib.lp(out, SR, 480.0, order=2)
+    out = audiolib.lp(np.tile(out, 3), SR, 480.0, order=2)[n:2 * n]      # filtered as a RING: the first beat's onset wraps round to the end of the loop (cut off at the join, it ticked)
     # a short dark room so it sits IN the space, not on top of it: wrap the tail so the loop is seamless
     ir = audiolib.schroeder_ir(SR, np.random.default_rng(7), secs=0.9, pre_ms=6.0, bands=((40, 300, 0.9), (300, 900, 0.35), (900, 2000, 0.1)))
     wet = audiolib.reverb_full(out, SR, ir)

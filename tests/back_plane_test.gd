@@ -19,6 +19,7 @@ func check(cond: bool, label: String) -> void:
 func _ready() -> void:
 	print("=== back plane test ===")
 	await _test_back_plane()
+	await _test_a_step_starts_from_the_floor()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -271,3 +272,65 @@ func _test_full_inventory_escape(room: Node, spot: Node, lane_y: float) -> void:
 		p._clear_move_target()
 		await _settle(4)
 	WorldState.inventory.clear()
+
+
+## Stands for a hiding place whose floor is above the room's (a bath: the feet stand IN it), and for a set-back piece of furniture.
+class Tub extends Node2D:
+	func rise_for(_y: float) -> float:
+		return 11.0
+
+
+class Shelf extends Node2D:
+	var rise := 14.0
+	var plane_scale := 0.9
+
+
+## Round 59 (found by tools/monkey's random keys). W at a bookshelf or a balcony answered while the player was HIDDEN beside it, and in the third of a second it takes to climb out of a bath: the height
+## they had at that moment was taken for the floor, and they walked the rest of the flat 11 px up in the air.
+func _test_a_step_starts_from_the_floor() -> void:
+	print("[a step up is measured from the floor, not from half way out of a bath]")
+	var room = await _room("2301")
+	var p = room.get_node("Player")
+	var tub := Tub.new()
+	var shelf := Shelf.new()
+	room.add_child(tub)
+	room.add_child(shelf)
+	p.global_position.x = 330.0
+	await _settle(20)
+	var lane: float = p.global_position.y
+	tub.global_position = Vector2(330.0, lane)
+	shelf.global_position = Vector2(344.0, lane)
+	check(p.enter_hide(tub), "into the bath")
+	await _settle(40)
+	check(p.hide_spot == tub and absf(p.global_position.y - (lane - 11.0)) < 0.6, "standing in it (%.1f above the floor)" % (lane - p.global_position.y))
+	p.enter_back_plane(shelf)
+	p.enter_balcony_plane(340.0)
+	await _settle(60)
+	check(p.hide_spot == tub and p.back_spot == null and not p.on_balcony_plane and not p.is_cutscene and absf(p.global_position.y - (lane - 11.0)) < 0.6,
+		"hidden, the way up to the furniture or the balcony does nothing (hidden %s, y %.1f up)" % [str(p.hide_spot == tub), lane - p.global_position.y])
+	for case in [["furniture", 0], ["furniture", 5], ["balcony", 0], ["balcony", 5]]:       # at once (the step up is over before the climb down would have been), and part way
+		var to: String = case[0]
+		if p.hide_spot == null:
+			p.global_position.x = 330.0
+			check(p.enter_hide(tub), "back in the bath")
+			await _settle(40)
+		p.leave_hide()
+		await _settle(int(case[1]))
+		var up: float = lane - p.global_position.y
+		check(up > 1.0 and up <= 11.01, "climbing out (%.1f px up)" % up)
+		if to == "furniture":
+			p.enter_back_plane(shelf)
+		else:
+			p.enter_balcony_plane(340.0)
+		await _settle(60)
+		var rise: float = lane - p.global_position.y
+		var want: float = 14.0 if to == "furniture" else 34.0
+		check(absf(rise - want) < 0.6 and (p.back_spot == shelf if to == "furniture" else p.on_balcony_plane), "…and straight up to the %s: on its line (%.1f px up, wants %.0f)" % [to, rise, want])
+		if to == "furniture":
+			p.exit_back_plane()
+		else:
+			p.exit_balcony_plane()
+		await _settle(60)
+		check(absf(p.global_position.y - lane) < 0.6, "and down again, on the floor (%.1f px off it)" % (lane - p.global_position.y))
+	room.free()
+	await get_tree().process_frame

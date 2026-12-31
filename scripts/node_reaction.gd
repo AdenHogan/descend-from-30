@@ -67,7 +67,7 @@ const SPECIAL := [
 	{"names": ["record_player", "records"], "sounds": ["needle_0"], "db": -14.0, "puff": false, "also": true},
 	{"names": ["beanbag"], "sounds": ["pffft_0"], "db": -13.0, "puff": true, "also": false},
 	{"names": ["sofa", "armchair", "wingback", "mattress"], "sounds": ["spring_0", "spring_1"], "db": -15.0, "puff": true, "also": false},
-	{"names": ["rocking_horse", "toy_chest"], "sounds": ["squeak_0", "squeak_1"], "db": -14.0, "puff": true, "also": false},
+	{"names": ["rocking_horse", "toy_chest"], "sounds": ["squeak_0", "squeak_1"], "db": -14.0, "puff": true, "also": true},
 	{"names": ["wheelchair", "trolley"], "sounds": ["roll_0", "roll_1"], "db": -14.0, "puff": false, "also": true},
 ]
 

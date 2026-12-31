@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "5d5a851f-41cc-4cd8-ba99-cd91e7f475e4",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "staggering, the knees giving way and sinking down onto the knees with the head drooping, then toppling forward and falling flat on the face on the ground, arms limp, then lying completely still",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "3dce0b08-528a-4539-995b-bb1a70ab7c5d"
+}

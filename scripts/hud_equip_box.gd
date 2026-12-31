@@ -1,20 +1,13 @@
 extends Control
 
-# THE IN-HAND BOX (owner round 27). The equipped item's icon sits in a little VIAL of dark glass holding a
-# thin, smoky, semi-transparent liquid — never a solid fill, so it doesn't fight the scene — whose COLOUR is
-# the item's condition: one calm colour that shifts gradually with every use, from
-# green (fresh) through yellow and orange to a dark red, and a faint grey smoke once it is broken. No
-# outline ring, no numbers: the only number this box ever shows is a gun's rounds ("10/10" badge). Items
-# that don't wear (a bandage, a key) sit in a neutral slate; empty-handed = dark glass. The exact wear per
-# item is written down in the journal's Codex tab (`item_codex.gd`).
-# Three shapes (`style`): "square", "rounded" (default) and "circle". A pure VIEW: the HUD feeds it through
-# `set_item`. The vial look is one canvas_item shader on the `Body` child (SDF shape + glass + tinted liquid that settles toward the walls + a bright lip + a gloss), so all three shapes share it; the icon + badge are drawn by the `Overlay` child on top.
+# WHAT IS IN HAND, beside the avatar. Round 75: no box and no vial any more (the owner: no "giant rectangular boxes to indicate what is what"): the item itself with a dark line round it, and under it
+# a short row of big pixels, its CONDITION - fewer as it wears, one colour drifting from green through yellow and orange to a dark red (owner round 27: the only number this ever shows is a
+# gun's rounds). An item that doesn't wear has no row; empty hands show nothing. A weapon that is PUT AWAY (the scavenge stance) is dim, one that is out is bright: that is the stance display.
+# The exact wear per item is written down in the journal's Codex tab (`item_codex.gd`). A pure VIEW: the HUD feeds it through `set_item`; the drawing is all in `_Overlay`.
 
-const STYLES := ["square", "rounded", "circle"]
 const SIZE := 76.0
 const ICON_PX := 56.0
 const INK := Color(0.93, 0.89, 0.82)
-const STEEL := Color(0.62, 0.60, 0.55, 0.85)
 
 ## Condition stops, worst → best (fraction left, colour). Muted on purpose: a colour to glance at, not a siren.
 const STOPS := [
@@ -28,55 +21,10 @@ const NEUTRAL := Color(0.36, 0.42, 0.50)      # an item that doesn't wear
 const GLASS := Color(0.14, 0.15, 0.19)        # empty-handed
 const BROKEN := Color(0.20, 0.15, 0.15)       # worn out: dull, cracked
 
-const SHADER_CODE := """
-shader_type canvas_item;
-uniform int shape = 1;
-uniform vec4 tint : source_color = vec4(0.3, 0.56, 0.36, 1.0);
-uniform vec2 box_size = vec2(76.0, 76.0);
-uniform float glow = 0.0;
-uniform float density = 0.42;    // how much of the colour shows: a vial of tinted liquid, never a solid
-
-float sdf(vec2 p, vec2 h, float r) {
-	vec2 q = abs(p) - h + vec2(r);
-	return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - r;
-}
-
-void fragment() {
-	vec2 p = (UV - 0.5) * box_size;
-	vec2 h = box_size * 0.5 - vec2(4.0);
-	float r = (shape == 2) ? h.x : ((shape == 1) ? 16.0 : 3.0);
-	float d = sdf(p, h, r);
-	float a = 1.0 - smoothstep(-0.7, 0.7, d);
-	float ds = sdf(p - vec2(0.0, 2.0), h, r);
-	float sh = (1.0 - smoothstep(-2.0, 4.0, ds)) * 0.18 * (1.0 - a);
-	vec2 grad = vec2(sdf(p + vec2(1.0, 0.0), h, r) - sdf(p - vec2(1.0, 0.0), h, r),
-					 sdf(p + vec2(0.0, 1.0), h, r) - sdf(p - vec2(0.0, 1.0), h, r));
-	grad = grad / max(length(grad), 0.0001);
-	float depth = min(h.x, h.y);
-	float edge = 1.0 - clamp(-d / (depth * 0.9), 0.0, 1.0);      // 1 at the wall of the vial, 0 in the middle
-	// the dark glass
-	vec3 gcol = vec3(0.05, 0.06, 0.08);
-	float ga = 0.30;
-	// the liquid: thin in the middle, denser toward the walls and the bottom, like colour settling in a vial
-	float settle = smoothstep(-0.7, 1.0, p.y / h.y);
-	float ta = clamp(density * (0.70 + 0.55 * edge + 0.35 * settle) * (1.0 + glow * 0.25), 0.0, 0.85);
-	float ca = ta + ga * (1.0 - ta);
-	vec3 col = (tint.rgb * ta + gcol * ga * (1.0 - ta)) / max(ca, 0.001);
-	// the glass wall: a thin bright lip catching light from the top-left, a soft dark outside edge
-	float lip = smoothstep(-2.2, -0.6, d) * (1.0 - smoothstep(-0.6, 0.4, d));
-	float facing = clamp(0.5 - 0.5 * dot(grad, normalize(vec2(-0.55, -0.85))), 0.0, 1.0);
-	col = mix(col, vec3(1.0), lip * (0.10 + 0.40 * facing));
-	ca = max(ca, lip * 0.55);
-	float outer = smoothstep(-0.2, 0.9, d) * a;
-	col = mix(col, vec3(0.0), outer * 0.5);
-	// a soft gloss high on the left, and a faint glint low on the right
-	float gloss = clamp(1.0 - length((p - vec2(-h.x * 0.25, -h.y * 0.48)) / vec2(h.x * 0.55, h.y * 0.28)), 0.0, 1.0);
-	col = mix(col, vec3(1.0), gloss * 0.16);
-	ca = max(ca, gloss * 0.22);
-	float A = a * ca + sh * (1.0 - a * ca);
-	COLOR = vec4((col * a * ca) / max(A, 0.001), A);
-}
-"""
+const AWAY := Color(0.42, 0.42, 0.46)         # a weapon that is put away
+const PIPS := 5
+const PIP := 6.0                              # (the avatar's own big pixel)
+const LINE := Color(0.07, 0.055, 0.08)
 
 ## Icon art isn't drawn centred in its 56x56 cell (a hammer sits low and left, a bat high): the box centres the
 ## icon's VISIBLE bounds instead, by a per-texture offset measured once from its alpha.
@@ -109,7 +57,6 @@ static func icon_offset(tex: Texture2D) -> Vector2:
 	return off
 
 
-var style: String = "rounded"
 var icon: Texture2D = null
 ## Fraction of durability left, 0..1 — or -1 when the item doesn't wear (neutral).
 var fraction: float = -1.0
@@ -117,9 +64,9 @@ var broken: bool = false
 var has_item: bool = false
 ## "10/10" for a gun's magazine; "" for everything else (no other numbers, ever).
 var ammo_text: String = ""
-var body: ColorRect = null
 var overlay: Control = null
-var _mat: ShaderMaterial = null
+var is_weapon: bool = false
+var put_away: bool = false                    # a weapon in the scavenge stance: on their back, so dim here
 var _t: float = 0.0
 var _drawn_frac: float = -1.0
 
@@ -134,24 +81,12 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(SIZE, SIZE)
 	size = Vector2(SIZE, SIZE)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var sh := Shader.new()
-	sh.code = SHADER_CODE
-	_mat = ShaderMaterial.new()
-	_mat.shader = sh
-	_mat.set_shader_parameter("box_size", Vector2(SIZE, SIZE))
-	body = ColorRect.new()
-	body.name = "Body"
-	body.size = Vector2(SIZE, SIZE)
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.material = _mat
-	add_child(body)
 	overlay = _Overlay.new()
 	overlay.name = "Overlay"
 	overlay.box = self
 	overlay.size = Vector2(SIZE, SIZE)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(overlay)
-	set_style(style)
 	_apply()
 
 
@@ -161,20 +96,14 @@ func _gui_input(event: InputEvent) -> void:
 		tapped.emit()
 
 
-func set_style(s: String) -> void:
-	style = s if s in STYLES else "rounded"
-	if _mat != null:
-		_mat.set_shader_parameter("shape", STYLES.find(style))
-	if overlay != null:
-		overlay.queue_redraw()
-
-
-func set_item(tex: Texture2D, frac: float, is_broken: bool, ammo: String) -> void:
+func set_item(tex: Texture2D, frac: float, is_broken: bool, ammo: String, weapon: bool = false) -> void:
 	has_item = tex != null
 	icon = tex
 	fraction = frac
 	broken = is_broken
 	ammo_text = ammo
+	is_weapon = weapon
+	put_away = weapon and WorldState.is_scavenge_mode
 	if _drawn_frac < 0.0 or not has_item:
 		_drawn_frac = maxf(frac, 0.0)          # snap when the item changes; ease as it wears
 	_apply()
@@ -215,11 +144,15 @@ func current_tint() -> Color:
 
 
 func _apply() -> void:
-	if _mat != null:
-		_mat.set_shader_parameter("tint", current_tint())
-		_mat.set_shader_parameter("density", 0.22 if not has_item else (0.30 if broken else 0.44))
 	if overlay != null:
 		overlay.queue_redraw()
+
+
+## How many of the PIPS are lit: none only when it is broken.
+func pips() -> int:
+	if not has_item or fraction < 0.0:
+		return 0
+	return 0 if broken else clampi(ceili(_drawn_frac * PIPS - 0.001), 1, PIPS)
 
 
 func _process(delta: float) -> void:
@@ -227,9 +160,8 @@ func _process(delta: float) -> void:
 	if fraction >= 0.0 and absf(_drawn_frac - fraction) > 0.001:
 		_drawn_frac = move_toward(_drawn_frac, fraction, delta * 1.0)      # the colour drifts, it doesn't jump
 		_apply()
-	if _mat != null:
-		var low: bool = has_item and not broken and fraction >= 0.0 and fraction <= 0.16
-		_mat.set_shader_parameter("glow", (0.5 + 0.5 * sin(_t * 5.0)) if low else 0.0)
+	if has_item and not broken and fraction >= 0.0 and fraction <= 0.16:
+		overlay.queue_redraw()                   # nearly gone: the last pip throbs
 
 
 ## The icon, a crack when broken, and a gun's rounds — drawn over the body.
@@ -241,18 +173,32 @@ class _Overlay extends Control:
 			return
 		var sz: float = box.SIZE
 		if box.icon != null:
-			var tint: Color = Color(0.62, 0.50, 0.50, 0.85) if box.broken else Color(1, 1, 1)
-			var o: Vector2 = (Vector2(sz, sz) - Vector2(box.ICON_PX, box.ICON_PX)) * 0.5 + box.icon_offset(box.icon)
-			draw_texture_rect(box.icon, Rect2(o, Vector2(box.ICON_PX, box.ICON_PX)), false, tint)
+			var tint: Color = Color(0.62, 0.50, 0.50, 0.85) if box.broken else (box.AWAY if box.put_away else Color(1, 1, 1))
+			var o: Vector2 = Vector2((sz - box.ICON_PX) * 0.5, 2.0) + box.icon_offset(box.icon)
+			var at := Rect2(o, Vector2(box.ICON_PX, box.ICON_PX))
+			for d in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
+				draw_texture_rect(box.icon, Rect2(at.position + d, at.size), false, Color(0, 0, 0, 0.85))      # its own shape in black behind it: the dark line
+			draw_texture_rect(box.icon, at, false, tint)
 		if box.broken and box.has_item:
-			var c := Vector2(sz, sz) * 0.5
-			var crack := PackedVector2Array([c + Vector2(-4, -30), c + Vector2(2, -14), c + Vector2(-5, -2), c + Vector2(6, 12), c + Vector2(1, 30)])
-			draw_polyline(crack, Color(0.05, 0.03, 0.03, 0.85), 2.0)
+			var c := Vector2(sz * 0.5, 30.0)
+			var crack := PackedVector2Array([c + Vector2(-4, -26), c + Vector2(2, -12), c + Vector2(-5, -2), c + Vector2(6, 10), c + Vector2(1, 26)])
+			draw_polyline(crack, Color(0.05, 0.03, 0.03, 0.9), 2.0)
+		if box.has_item and box.fraction >= 0.0 and box.ammo_text == "":
+			var lit: int = box.pips()
+			var col: Color = box.current_tint().lightened(0.18)
+			if lit == 1:
+				col = col.lerp(Color(0.95, 0.35, 0.28), 0.5 + 0.5 * sin(box._t * 5.0))
+			if box.put_away:
+				col = col.darkened(0.35)
+			var x0: float = (sz - box.PIPS * (box.PIP + 2.0) + 2.0) * 0.5
+			for i in box.PIPS:
+				var pr := Rect2(x0 + i * (box.PIP + 2.0), sz - box.PIP - 6.0, box.PIP, box.PIP)
+				draw_rect(pr.grow(2.0), box.LINE)
+				draw_rect(pr, col if i < lit else Color(0.17, 0.15, 0.19))
 		if box.ammo_text != "":
 			var font: Font = get_theme_default_font()
-			var fs := 13
+			var fs := 16
 			var tw: float = font.get_string_size(box.ammo_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			var pill := Rect2(Vector2(sz - tw - 14.0, sz - 20.0), Vector2(tw + 10.0, 18.0))
-			draw_rect(pill, Color(0.05, 0.05, 0.07, 0.92))
-			draw_rect(pill, box.STEEL, false, 1.0)
-			draw_string(font, pill.position + Vector2(5.0, 13.5), box.ammo_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, box.INK)
+			var p := Vector2((sz - tw) * 0.5, sz - 4.0)
+			draw_string_outline(font, p, box.ammo_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, 0.9))
+			draw_string(font, p, box.ammo_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, box.INK if not box.put_away else box.INK.darkened(0.35))

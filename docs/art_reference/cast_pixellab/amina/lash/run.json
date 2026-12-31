@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "7fd1620f-47a2-4ff7-8d9f-bef3068d6d9c",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "lashing out in every direction, spinning once on the spot with both arms flung out wide, then settling with the knees bent, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "631c9100-e906-430a-bfb4-932383ad92c5"
+}

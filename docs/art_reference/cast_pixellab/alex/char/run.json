@@ -1,0 +1,18 @@
+{
+ "endpoint": "/create-character-v3",
+ "job": "183b60e9-7ca3-423d-8eae-9ebcf77f06f8",
+ "character_id": "7efb3f4b-43d0-45c1-a454-5711e05916cf",
+ "params": {
+  "description": "a bald man in a brown work jacket over a blue patterned roll-neck jumper, dark trousers, tan boots and a ring of keys on the belt, arms at the sides; pixel art character for a side-scroller",
+  "reference_image": "<image>",
+  "direction_images": "<images: east,north,north-east,north-west,south-east,south-west,west>",
+  "n_directions": 8,
+  "view": "side",
+  "template_id": "mannequin",
+  "no_background": true,
+  "seed": 1
+ },
+ "usage": null,
+ "generations_before": 1945.5,
+ "generations_after": 1945.25
+}

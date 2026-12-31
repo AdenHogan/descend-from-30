@@ -55,7 +55,8 @@ furn_styles.apply()
 import furn_palette
 furn_palette.apply()
 
-PIECE_MODULES = ('furn_bedroom',)
+def _one(pid):
+    return FL.build_piece(FL.REGISTRY[pid])
 
 
 def build_all(only=None):
@@ -63,10 +64,8 @@ def build_all(only=None):
     import pixlib as PX
     data = {'version': 1, 'module': {'width': PX.MW, 'pad': PX.PAD, 'window_inset': PX.WIN_INSET}, 'lean_x': list(FL.LEAN_X), 'lean_mode': FL.LEAN_MODE, 'rules': furn_rooms.rules(), 'recipes': furn_rooms.built_recipes(), 'items': {}}
     files = {}
-    for pid, pc in FL.REGISTRY.items():
-        if only and pid not in only:
-            continue
-        rec, f = FL.build_piece(pc)
+    ids = [p for p in FL.REGISTRY if not only or p in only]
+    for (pid, (rec, f)) in zip(ids, PX.side_by_side(_one, ids)):
         data['items'][pid] = rec
         files.update(f)
     seen = {}

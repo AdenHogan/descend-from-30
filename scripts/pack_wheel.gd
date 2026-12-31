@@ -550,7 +550,7 @@ func _drag_plans(n: int) -> Dictionary:
 	return plans
 
 
-## The lamplight look (scripts/lamp.gd, docs/LEDGER_UI.md): a dark ring, every slot a dark card with the thing on it, the one in hand marked in brass with HELD, and in the middle ONE small
+## The lamplight look (scripts/lamp.gd, docs/LEDGER_UI.md): the things themselves round a soft pool of dark, the one in hand with a gold line round it and HELD, and in the middle ONE small
 ## readout — a name and the numbers that matter, or a single word for what the drag in your hand would do. No help text: the ring is what it does.
 func _draw() -> void:
 	if not is_open or slots.is_empty():
@@ -558,7 +558,7 @@ func _draw() -> void:
 	var t: float = _open_t()
 	var n: int = slots.size()
 	var r: float = RING_R * (0.55 + 0.45 * t)
-	Lamp.ring_base(self, centre, BACKDROP_R * (0.6 + 0.4 * t), r, t)
+	Lamp.ring_base(self, centre, BACKDROP_R * (0.6 + 0.4 * t), t)
 	var plans: Dictionary = _drag_plans(n)
 	var pulse: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) / 1000.0 * 7.0)
 	var order: Array = []
@@ -577,7 +577,7 @@ func _draw() -> void:
 		if slot == LOCKED_SLOT:
 			_draw_locked(rect, t, on)
 		elif k == drag_k:
-			Lamp.dashed_rect(self, rect, Lamp.fade(Lamp.BRASS_DIM, 0.8 * t))      # lifted: only its outline stays where it was
+			Lamp.gap_left(self, inst, rect.get_center(), t)      # lifted: only its dark shape stays where it was
 		else:
 			Lamp.slot(self, rect, inst, {"on": on, "held": slot == HUD.selected_slot and inst != null, "plan": (1 if bool(plans[k]["ok"]) else 0) if plans.has(k) else -1,
 				"t": t, "num": slot + 1, "pulse": pulse})
@@ -588,8 +588,7 @@ func _draw() -> void:
 			var dtex: Texture2D = ItemData.get_texture(di.item_id)
 			if dtex != null:
 				var out: bool = dropping_out(_mouse)
-				draw_texture_rect(dtex, Rect2(_mouse - Vector2(22, 20), Vector2(56, 56)), false, Color(0.0, 0.0, 0.0, 0.34))               # held up off the table: a shadow under it
-				draw_texture_rect(dtex, Rect2(_mouse - Vector2(28, 28), Vector2(56, 56)), false, Color(1.0, 0.7, 0.65, 0.9) if out else Color(1, 1, 1, 0.94))
+				Lamp.thing(self, dtex, _mouse, Lamp.SLOT_ICON, Color(1.0, 0.7, 0.65, 0.9) if out else Color(1, 1, 1, 0.94))
 	_draw_menu()
 
 
@@ -615,10 +614,9 @@ func _middle_lines(plans: Dictionary) -> Array:
 	return [{"word": "CLOSE", "col": Lamp.LABEL}]
 
 
-## The locked slot: a plain dark card with a brass padlock — always there until the upgrade, so the pack's true size is never a secret. Hover says LOCKED in the middle.
+## The locked slot: a padlock — always there until the upgrade, so the pack's true size is never a secret. Hover says LOCKED in the middle.
 func _draw_locked(rect: Rect2, t: float, on: bool) -> void:
-	Lamp.card(self, rect, Lamp.WELL, Lamp.EDGE if on else Lamp.EDGE_DIM, t)
-	Lamp.padlock(self, rect.get_center() + Vector2(0, -1), Lamp.fade(Lamp.BRASS_DIM, t))
+	Lamp.padlock(self, rect.get_center(), Lamp.fade(Lamp.BRASS if on else Lamp.BRASS_DIM, t))
 
 
 ## The right-click menu: one word a row, the row under the pointer lit in brass (a drop in red).

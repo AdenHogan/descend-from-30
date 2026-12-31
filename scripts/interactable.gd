@@ -49,6 +49,7 @@ var apartment_id: String = ""
 var player: Node = null
 var is_in_range: bool = false
 var is_selected: bool = false
+var always_glow: bool = false  # the first run's three spots: they show from right across the flat while searching (room._reveal_tutorial_nodes)
 var back_spot: Node = null     # set by back_plane_spot.gd: a set-back node, reachable only from that spot
 
 var _t: float = 0.0
@@ -100,7 +101,7 @@ func _activity() -> float:
 		return 0.0
 	var dist = global_position.distance_to(player.global_position)
 	if dist > GLOW_DISTANCE:
-		return 0.0
+		return 0.62 if always_glow and not WorldState.is_anchor_searched(apartment_id, name) else 0.0
 	if is_selected:
 		return 1.0
 	if dist <= INTERACT_DISTANCE:

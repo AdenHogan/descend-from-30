@@ -159,6 +159,9 @@ customers, resulting in an ever-changing storefront selection.
   literally: it's on the corpse
 - **CORPSE RECOVERY:** next character can reach the previous character's
   death location and loot the body — recovering its notes AND inventory items
+- **The body wears what is on it, and stays (round 72):** the weapon they had out is
+  across its back (or at the hip) until somebody takes it, and then it is on them. An
+  emptied body lies there for the rest of the session, for the third character too
 - World already persists across the three runs; corpse is a placed
   interactable at the recorded death position
 - Makes the dying-state window (currently 8s) strategically vital:

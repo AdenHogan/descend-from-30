@@ -199,14 +199,14 @@ func _floor_at(y: float) -> StaticBody2D:
 	return floor_body
 
 
-func _players_with(stream: AudioStream) -> Array:
+func _players_with(pool: Array) -> Array:
 	var out: Array = []
 	var stack: Array = [self]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		for c in n.get_children():
 			stack.append(c)
-			if c is AudioStreamPlayer2D and c.stream == stream and not c.is_queued_for_deletion():
+			if c is AudioStreamPlayer2D and c.stream in pool and not c.is_queued_for_deletion():
 				out.append(c)
 	return out
 
@@ -238,7 +238,7 @@ func _test_thrown_burst() -> void:
 	check(m.smash_player != null and m.smash_player.playing and m.smash_player.stream in m.SMASH_STREAMS, "…with the glass smash")
 	check(not m.whoosh_player.playing, "…and the flight whoosh stops")
 	await get_tree().physics_frame
-	check(_players_with(MolotovFire.IGNITE_SOUND).size() == 1 and _players_with(MolotovFire.IGNITE_SOUND)[0].playing, "…and the ignition FWOOMP kicks off")
+	check(_players_with(FireSound.IGNITE).size() == 1 and _players_with(FireSound.IGNITE)[0].playing, "…and the ignition FWOOMP kicks off")
 	var has_loop := false
 	for fnode in _fires():
 		for c in fnode.get_children():
@@ -271,8 +271,9 @@ var is_running := false
 var hits := 0
 func receive_hit(amount: int = 1) -> void:
 	hits += amount
-func receive_burn() -> void:
+func receive_burn(_through_roll: bool = false) -> bool:
 	hits += 1
+	return true
 """
 
 
@@ -314,26 +315,28 @@ func _test_fire_rules() -> void:
 	add_child(far)
 	await _frames(3)
 	check(f.ignite_enemies() >= 1 and z.on_fire, "a zombie standing in it CATCHES")
-	check(_players_with(MolotovFire.CATCH_SOUND).size() == 1, "…with a whoomph as it catches")
+	check(_players_with(FireSound.CATCH).size() == 1, "…with a whoomph as it catches")
 	f.ignite_enemies()
-	check(_players_with(MolotovFire.CATCH_SOUND).size() == 1, "…once, not every tick while it keeps burning")
+	check(_players_with(FireSound.CATCH).size() == 1, "…once, not every tick while it keeps burning")
 	check(not far.on_fire, "…one well outside it does not")
 	await _frames(40)
 	check(z.on_fire or not is_instance_valid(z) or z.state == "dead", "it keeps burning (or has burned down) while it stands there")
-	# the player burns when walking, not when sprinting (the zombies go first: they'd bite the stub and muddy the count)
+	# the player burns, walking or sprinting (the zombies go first: they'd bite the stub and muddy the count)
 	z.queue_free()
 	far.queue_free()
 	await get_tree().process_frame
 	var pl := _stub_player(Vector2(300, 386))
 	# (the splash lives LIFETIME 12 s and these waits are a burn interval long: keep it young so it is still there for the next check)
 	f._t = 1.0
+	await _frames(6)
+	check(pl.hits == 1, "the first touch of it burns at once (%d)" % pl.hits)
 	await _frames(int(WorldState.FIRE_BURN_INTERVAL * 60.0) + 12)
-	check(pl.hits >= 1, "the player standing in it takes a burn tick (%d in ~%.1f s)" % [pl.hits, WorldState.FIRE_BURN_INTERVAL + 0.2])
+	check(pl.hits == 2, "…and again after an interval of standing in it (%d in ~%.1f s)" % [pl.hits, WorldState.FIRE_BURN_INTERVAL + 0.3])
 	var h0: int = pl.hits
 	pl.is_running = true
 	f._t = 1.0
-	await _frames(int(WorldState.FIRE_BURN_INTERVAL * 60.0 * 1.4))
-	check(pl.hits == h0, "…but sprinting THROUGH it takes none")
+	await _frames(int(WorldState.FIRE_BURN_INTERVAL * 60.0 * 1.2))
+	check(pl.hits == h0 + 1, "…and sprinting pays the same toll (owner 2026-12-22; it was free): %d" % (pl.hits - h0))
 	pl.is_running = false
 	pl.global_position = Vector2(300.0 + f.RADIUS + 80.0, 386)
 	var h1: int = pl.hits
@@ -343,9 +346,9 @@ func _test_fire_rules() -> void:
 	pl.queue_free()
 	# the extinguisher douses it
 	f.douse()
-	check(_players_with(MolotovFire.DOUSE_SOUND).size() == 1, "dousing hisses")
+	check(_players_with(FireSound.DOUSE).size() == 1, "dousing hisses")
 	await _frames(int(MolotovFire.DOUSE_TIME * 60.0) + 8)
-	check(_players_with(MolotovFire.DOUSE_SOUND).size() == 1, "…and the hiss carries on after the fire is gone")
+	check(_players_with(FireSound.DOUSE).size() == 1, "…and the hiss carries on after the fire is gone")
 	check(not is_instance_valid(f) or f.is_queued_for_deletion(), "dousing puts it out (gone within %.1fs)" % MolotovFire.DOUSE_TIME)
 	# it dies on its own
 	var g: MolotovFire = MolotovFire.spawn(self, Vector2(900, 419))

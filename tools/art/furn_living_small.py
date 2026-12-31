@@ -42,7 +42,7 @@ def lamp_floor(c, ox, oy, p):
 
 # ================================================================================================================================ the side table
 @piece('side_table', 24, 26, 'wall', rooms={'living_room': 6, 'study': 2, 'dining_room': 2}, styles={'cosy': 5, 'mid': 4, 'parlour': 6, 'lodge': 3}, tags=('storage',), depth=4,
-       variants={'round': {'kind': 'round'}, 'drawer': {'kind': 'drawer'}},
+       variants={'round': {'kind': 'round', 'turned': True}, 'drawer': {'kind': 'drawer'}},
        slots=({'id': 'top', 'dx0': 4, 'dx1': 20, 'dy': -24, 'top': True, 'kinds': ('lamp', 'small')},),
        anchors=({'name': 'side_table', 'dx': 12, 'dy': -13},), feet=(105, 108),
        note='a small side table to stand a lamp on: a round pedestal one, or a square one with a drawer and a shelf')
@@ -51,18 +51,28 @@ def side_table(c, ox, oy, p):
     cx = ox + 12.0
     c.shadow(cx, oy + 1, 14, 2, 100)
     if p['kind'] == 'round':
-        K.cyl(c, cx, oy - 18, oy - 3, 1.4, wd, ry=0.5)
-        for k in range(-7, 8):                                                                   # a tripod foot
-            c.put(int(cx + k), oy - 1 + (1 if abs(k) < 3 else 0), wd if abs(k) < 5 else shade(wd, 1.3))
-        c.rect(int(cx - 3), oy - 4, int(cx + 2), oy - 2, wd)
-        for dx in range(-10, 11):                                                                # the round top, an ellipse seen from a little above
-            u = dx / 10.0
-            hh = int(round(2.4 * math.sqrt(max(0.0, 1.0 - u * u))))
-            for y in range(oy - 24 - hh, oy - 24 + hh + 1):
-                c.put(int(cx) + dx, y, shade(wl, 1.12 - 0.12 * (y - (oy - 24 - hh)) / max(1.0, 2.0 * hh) - 0.06 * max(0.0, u)))
-            for t in range(1, 3):
-                c.put(int(cx) + dx, oy - 24 + hh + t, shade(wood, 0.95 - 0.2 * t))
-            c.put(int(cx) + dx, oy - 24 - hh - 1, shade(wd, 0.7))
+        L = K.Layer(c)
+        lc = L.c
+        for (dx, dy, s_) in ((-1, 0, 1), (1, 0, 1)):                                             # the tripod: two splayed feet out to the sides, the third toward us
+            for k in range(8):
+                yy = oy - 5 + int(round(4.0 * math.sqrt(k / 7.0)))
+                x_ = int(cx) + (dx * (2 + k) if dx > 0 else dx * (3 + k))
+                lc.put(x_, yy, shade(wood, 1.12 if dx < 0 else 0.82)); lc.put(x_, yy + 1, shade(wd, 1.0 if dx < 0 else 0.75))
+        lc.rect(int(cx) - 1, oy - 4, int(cx), oy, wood); lc.vline(int(cx) + 1, oy - 4, oy, wd); lc.put(int(cx) - 1, oy - 4, wl)
+        for (ya, yb, r) in ((oy - 22, oy - 20, 2.6), (oy - 19, oy - 15, 1.5), (oy - 14, oy - 11, 2.7), (oy - 10, oy - 7, 1.7), (oy - 6, oy - 5, 2.8)):
+            K.cyl(lc, cx, ya, yb, r, wood, ry=0.5, cap=False, gloss=r > 2)                         # a turned stem: a collar, a neck, a swelling, a neck, the hub
+        rx, ry_, cy = 11.0, 3.2, oy - 25.0                                                       # the round top seen a little from above, its edge turning away under it
+        for x in range(int(cx - rx), int(cx + rx)):
+            u = (x + 0.5 - cx) / rx
+            hh = ry_ * math.sqrt(max(0.0, 1.0 - u * u))
+            for y in range(int(math.floor(cy - hh)), int(math.floor(cy + hh)) + 1):
+                lc.put(x, y, shade(wl, 1.16 - 0.10 * (y - cy + ry_) / (2 * ry_) - 0.10 * max(0.0, u)))
+            yb = int(math.floor(cy + hh))
+            lc.put(x, yb, shade(wl, 1.34 - 0.3 * max(0.0, u)))                                   # the near lip catches the light, then the edge, a moulded two rows
+            lc.put(x, yb + 1, shade(wood, 1.02 - 0.3 * max(0.0, u))); lc.put(x, yb + 2, shade(wd, 0.95 - 0.25 * max(0.0, u)))
+        for (gx, gy, gw) in ((-7, -1, 5), (1, -2, 6), (-3, 1, 7)):                               # the grain
+            lc.hline(int(cx) + gx, int(cx) + gx + gw, int(cy) + gy, shade(wl, 1.0))
+        L.flush()
     else:
         x0, x1 = ox + 3, ox + 20
         for lx in (x0, x1 - 1):
@@ -224,17 +234,29 @@ def log_basket(c, ox, oy, p):
     K.contact_shadow(c, cx, oy + 0.5, 11, 1.8, 100)
     L = K.Layer(c)
     lc = L.c
-    rng = random.Random(8)
-    for (lx, ly, r) in ((-5, -15, 3.0), (0, -16, 3.2), (5, -15, 3.0), (-2, -19, 2.8), (3, -19, 2.6)):   # logs: their cut ends toward us
-        K.ell(lc, cx + lx, oy + ly + 5, r, r * 0.9, hexc('9a7448'))
-        K.ell(lc, cx + lx, oy + ly + 5, r - 1.2, (r - 1.2) * 0.9, hexc('c8a46a'))
-        lc.put(int(cx + lx), oy + ly + 5, hexc('7a5a38'))
-    K.frustum(lc, cx, oy - 13, oy - 1, 10.0, 8.0, hexc('b8904e'), ry_t=2.2, ry_b=1.6, n=5, lo=0.55, hi=1.25, band=(hexc('8a6a34'), 1))
-    for k in range(5):
-        yy = oy - 11 + k * 2
-        lc.hline(int(cx - 9 + k % 2), int(cx + 8 - k % 2), yy, shade(hexc('b8904e'), 0.7))
-    for k in range(9):
-        lc.put(int(cx - 8 + k * 2), oy - 12 + (k % 2) * 2, shade(hexc('b8904e'), 1.3))
+    cane = hexc('b8904e')
+    K.frustum(lc, cx, oy - 12, oy - 1, 9.4, 7.6, cane, ry_t=2.2, ry_b=1.6, n=5, lo=0.55, hi=1.25, inner=hexc('2e2014'))
+    for yy in range(oy - 10, oy):                                                                # the weave: over two, under two
+        r = 9.2 - 1.6 * (yy - oy + 12) / 11.0
+        for x in range(int(cx - r), int(cx + r) + 1):
+            if lc.px[x, yy][3] and ((x - cx) // 2 + (yy - oy)) % 2 == 0:
+                lc.put(x, yy, shade(lc.px[x, yy], 0.78))
+
+    def _logs(lay):                                                                              # split logs stood on end: bark down the side, the pale cut face with its rings
+        for (dx, h, w, bark) in ((1, 9, 4, '5a4030'), (-4, 8, 4, '6b4a34'), (5, 7, 3, '6b4a34'), (-6, 5, 3, '5a4030'), (-1, 6, 4, '7a583c'), (3, 4, 4, '644632')):
+            x0 = int(cx + dx - w / 2.0)
+            top = oy - 12 - h
+            for y in range(top + 1, oy - 4):
+                for i in range(w):
+                    lay.put(x0 + i, y, shade(hexc(bark), (1.22, 1.04, 0.86, 0.62)[min(3, i * 4 // w)] * (0.86 if (y + i * 2) % 5 == 0 else 1.0)))
+            for i in range(w):
+                lay.put(x0 + i, top, shade(hexc('cfa872'), 1.08 if i < w - 1 else 0.84)); lay.put(x0 + i, top + 1, shade(hexc('cfa872'), 0.9 if 0 < i < w - 1 else 0.62))
+            lay.put(x0 + w // 2, top + 1, hexc('8a6440'))
+    K.into(lc, cx, oy - 12, 8.4, 1.7, _logs)
+    for dx in range(-9, 9):                                                                      # the braided rim, the near half of it over them
+        u = (dx + 0.5) / 9.4
+        y = int(round(oy - 12 + 2.2 * math.sqrt(max(0.0, 1.0 - u * u))))
+        lc.put(int(cx + dx), y, shade(cane, (1.36 if dx % 2 else 1.08) - 0.28 * (u + 1) / 2)); lc.put(int(cx + dx), y + 1, shade(cane, 0.62))
     L.flush()
 
 

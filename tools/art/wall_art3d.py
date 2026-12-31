@@ -135,10 +135,13 @@ def picture_landscape(c, ox, oy, p):
     W.glint(c, r, 40)
 
 
+SAMPLER_W, SAMPLER_H = 27, 21           # wide enough for the word INSIDE its border and tall enough for the heart BELOW it (at 22 x 17 the E was stitched over the frame and the heart over the letters: round 59)
+
+
 def sampler_home(c, ox, oy, p):
     """A cross-stitched HOME in a walnut frame: linen with a visible weave (a slightly lighter and darker thread), every stitch a lit-and-shaded pair, letters in red thread with a
     shaded lower edge, a stitched heart, a border of running stitch with a flower in each corner, a glint across the glass."""
-    ix0, iy0, ix1, iy1 = W.frame(c, ox, oy + 1, ox + 21, oy + 16, 'walnut', mat=None, thick=1, hang=None, lip=True)
+    ix0, iy0, ix1, iy1 = W.frame(c, ox, oy + 1, ox + SAMPLER_W - 1, oy + 1 + SAMPLER_H - 2, 'walnut', mat=None, thick=1, hang=None, lip=True)
     linen, lin_lt, lin_dk = hexc('e8dec2'), hexc('f2ead2'), hexc('cfc2a2')
     for y in range(iy0, iy1 + 1):
         for x in range(ix0, ix1 + 1):
@@ -162,17 +165,19 @@ def sampler_home(c, ox, oy, p):
         W.px(c, fx, fy, red)
     W.px(c, ix0 + 1, iy0 + 1, gold); W.px(c, ix1 - 1, iy0 + 1, gold)
     import furn as F
-    wx = ix0 + 1 + (ix1 - ix0 - 15) // 2
-    F.text3(c, wx, iy0 + 2, 'HOME', red)
-    for k in range(4):                                                            # a lit pixel on each letter's thread and a shaded underside
-        for yy in range(iy0 + 2, iy0 + 7):
-            for xx in range(wx + k * 4, wx + k * 4 + 3):
-                if c.px[xx, yy][:3] == red[:3]:
-                    if c.px[xx, yy + 1][:3] != red[:3]:
-                        W.px(c, xx, yy + 1, shade(red, 0.62))
-                    if yy == iy0 + 2:
-                        W.px(c, xx, yy, shade(red, 1.28))
-    hx, hy = (ix0 + ix1) // 2, iy1 - 2
+    tw = F.text3_width('HOME')
+    wx, wy = ix0 + (ix1 - ix0 + 1 - tw) // 2, iy0 + 3
+    if wx < ix0 + 1 or wx + tw - 1 > ix1 - 1 or wy + 5 > iy1 - 5:
+        raise ValueError('sampler_home: the word does not fit inside its border')
+    F.text3(c, wx, wy, 'HOME', red)
+    for yy in range(wy, wy + 5):                                                  # a lit pixel on each letter's thread and a shaded underside
+        for xx in range(wx, wx + tw):
+            if c.px[xx, yy][:3] == red[:3]:
+                if c.px[xx, yy + 1][:3] != red[:3]:
+                    W.px(c, xx, yy + 1, shade(red, 0.62))
+                if yy == wy:
+                    W.px(c, xx, yy, shade(red, 1.28))
+    hx, hy = (ix0 + ix1) // 2, iy1 - 3
     for (dx, dy, col) in ((-1, 0, blue), (1, 0, blue), (-2, -1, shade(blue, 1.2)), (2, -1, shade(blue, 1.2)), (0, 1, shade(blue, 0.7)), (0, 0, blue)):
         W.px(c, hx + dx, hy + dy, col)
     W.glint(c, (ix0, iy0, ix1, iy1), 34)
@@ -488,9 +493,17 @@ def towel_rail(c, ox, oy, p):
         for x in range(ox + 1, ox + 13):                                              # the foot: a disc seen from above
             W.px(c, x, oy + 32, gold_dk); W.px(c, x, oy + 31, gold)
         W.prect(c, ox + 2, oy + 30, ox + 11, oy + 30, gold_lt)
-        BR.hung_towel(c, ox + 1, ox + 13, oy + 2, oy + 20, hexc('7a1f2a'))
-        for x in range(ox + 2, ox + 12, 2):
-            W.px(c, x, oy + 21, shade(hexc('7a1f2a'), 0.6))                           # the fringe
+        if not p.get('bare'):
+            towel_on_stand(c, ox, oy)
+
+
+def towel_on_stand(c, ox, oy):
+    """The plush red towel over the gold stand's bar (the gilded bathroom hangs it itself: it is what swings when the stand is searched)."""
+    import bathroom as BR
+    red = hexc('7a1f2a')
+    BR.hung_towel(c, ox + 1, ox + 13, oy + 2, oy + 20, red)
+    for x in range(ox + 2, ox + 12, 2):
+        W.px(c, x, oy + 21, shade(red, 0.6))                                          # the fringe
 
 
 def glass_shade(c, ox, oy, w, h, flat=None):
@@ -522,22 +535,45 @@ def glass_shade(c, ox, oy, w, h, flat=None):
     return len(cells)
 
 
-def convex_ring(c, cx, cy, ro, ri, col):
-    """Repaint a round frame (an annulus ro..ri around (cx, cy)) as a convex moulding: lit on its upper-left arc, shaded on its lower-right, a dark outer edge and a dark rebate."""
-    for y in range(int(cy - ro) - 1, int(cy + ro) + 2):
-        for x in range(int(cx - ro) - 1, int(cx + ro) + 2):
-            dx, dy = x + 0.5 - cx, y + 0.5 - cy
-            d = math.hypot(dx, dy)
-            if d > ro or d < ri:
-                continue
-            f = (d - ri) / max(0.5, ro - ri)                                          # 0 inner .. 1 outer
+def round_mirror(c, cx, cy, ro, ri, col, crack=False):
+    """A round mirror on the wall, centred on (cx, cy) in pixel-centre measure (n + 0.5 for a pixel): its shade on the wall, a dark edge, a turned frame lit from the upper left, the glass -
+    deeper toward the lower right, the frame's shade along its top - and its long reflection; `crack` = a star of cracks. (Round 59: a disc drawn one way and a frame painted over it another
+    left a dotted edge. One drawing: the furniture library's bathroom mirrors, the avocado and the pink bathrooms.)"""
+    import bathroom as BR
+    pts = {(x, y) for y in range(int(cy - ro) - 1, int(cy + ro) + 2) for x in range(int(cx - ro) - 1, int(cx + ro) + 2) if math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= ro}
+    for (x, y) in pts:
+        if (x + 1, y + 2) not in pts:
+            W.px(c, x + 1, y + 2, hexc('000000', 46))
+    for (x, y) in pts:
+        for (dx, dy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if (x + dx, y + dy) not in pts:
+                W.px(c, x + dx, y + dy, shade(col, 0.42))
+    for (x, y) in pts:
+        dx, dy = x + 0.5 - cx, y + 0.5 - cy
+        d = math.hypot(dx, dy)
+        if d > ri:
             lam = 0.5 - 0.5 * (dx + dy) * 0.7071 / max(d, 0.01)
-            tone = 0.62 + 0.9 * lam * (0.55 + 0.45 * math.sin(math.pi * f))
-            if f > 0.88:
-                tone = 0.55
-            elif f < 0.12:
-                tone = 0.50
-            W.px(c, x, y, shade(col, tone))
+            W.px(c, x, y, shade(col, (0.62 + 0.72 * lam) * (1.05 if d > (ri + ro) / 2.0 else 0.92)))
+            continue
+        f = 1.12 - 0.32 * ((dx + dy) / (2.0 * ri) + 0.5)
+        if d > ri - 1.2:
+            f *= 0.70 if dx + dy < 0 else 1.12
+        W.px(c, x, y, shade(BR.MIRROR, f))
+    for (off, n, k) in ((0, 1.0, 1.0), (3, 0.62, 0.92)):                                  # two slanting reflections
+        for i in range(int(ri * 2)):
+            t = i / float(ri * 2 - 1)
+            x, y = int(cx - ri * 0.55 * n + off + t * ri * 1.05 * n), int(cy + ri * 0.62 * n - t * ri * 1.25 * n)
+            if math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= ri - 1.2:
+                W.px(c, x, y, shade(BR.MIRROR_HI, k))
+    if crack:
+        hx, hy = int(cx + ri * 0.2), int(cy + ri * 0.05)
+        for (ex, ey) in ((-0.75, -0.55), (0.62, -0.62), (0.7, 0.6), (-0.25, 0.86), (-0.8, 0.35)):
+            n = int(ri * 1.2)
+            for i in range(n + 1):
+                x, y = int(round(hx + (cx + ex * ri - hx) * i / float(n))) + (1 if i % 4 == 3 else 0), int(round(hy + (cy + ey * ri - hy) * i / float(n)))
+                if math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= ri - 0.4:
+                    W.px(c, x, y, shade(BR.MIRROR, 0.66 if i % 3 else 0.86))
+        W.px(c, hx, hy, shade(BR.MIRROR, 0.45)); W.px(c, hx + 1, hy, shade(BR.MIRROR, 1.24))
 
 
 def bevel_frame(c, x0, y0, x1, y1, col, thick=2):

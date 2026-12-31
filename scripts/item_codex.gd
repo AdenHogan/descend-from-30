@@ -76,13 +76,14 @@ static func wear_text(d: Dictionary) -> String:
 			t += " Forcing a lock or door spends 1; tearing the boards off a barricade spends %d." % BARRICADE_COST
 		return t
 	if d.get("can_force_lock", false) and not d.get("is_tool", false):
-		return "One use per lock or door forced; tearing the boards off a barricade spends %d." % BARRICADE_COST
+		return "One use per lock or door forced, or per barricade levered off."
 	if d.get("is_key", false):
 		return "Used up the moment it opens its door."
 	if d.get("is_health_item", false):
+		var breath := StaminaRules.heal_breath(String(d.get("id", "")))
 		if max_d > 1:
-			return "One use per dose that actually heals — none is spent at full health."
-		return "Used up when it heals. None is spent at full health."
+			return "One use per dose that actually heals%s — none is spent at full health." % (", and restores %d stamina" % int(breath) if breath > 0.0 else "")
+		return "Used up when it heals%s. None is spent at full health." % (", and restores %d stamina" % int(breath) if breath > 0.0 else "")
 	if d.get("is_speed_boost", false):
 		return "One use per dose: restores %d stamina. None is spent at a full bar." % int(StaminaRules.ICE_PACK_POINTS)
 	if d.get("can_repair", false):

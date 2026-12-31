@@ -223,8 +223,8 @@ func _input(event: InputEvent) -> void:
 	if not player_nearby:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if HUD.pointer_over_widget(event.position):
-			return                              # that click is the HUD's (the portrait, the pack button): never a pickup's
+		if HUD.pointer_over_widget(event.position) or InteractArbiter.click_waits(self):
+			return                              # that click is the HUD's (the portrait, the pack button): never a pickup's (nor one made hidden, or collapsed on the floor)
 		if _is_mouse_over_orb(event.position):
 			if focus_drop(get_tree(), event.position) != self:
 				return                          # a click is ONE pickup's: the nearest to the pointer, not every drop within 40 px of it
@@ -269,6 +269,11 @@ func _process(delta: float) -> void:
 ## An [interact] member (InteractArbiter): the drop in focus (`focus_drop` picks among drops; the arbiter picks between a drop and everything else).
 func interact_ready() -> bool:
 	return player_nearby and not is_queued_for_deletion() and focus_drop(get_tree()) == self
+
+
+## With a pack that cannot take it, a press here would only say so: the door (or body, or lift) in reach answers instead.
+func interact_aside() -> bool:
+	return not fits_now()
 
 
 func interact_x() -> float:
@@ -316,6 +321,8 @@ static var _focus: Node = null
 ## THE drop a click / [interact] would take (owner round 48i: "too much clutter in text and choice" - three pickups lying together each posted their own "[Click] Take" pill, on top of
 ## one another, and one press took them all). Of the drops in reach it is the one nearest the pointer when the pointer is over any of them (`at` = where a click landed), else the one
 ## nearest the player. Only that drop shows its prompt; a click or [interact] takes that one and no other. Cached per frame.
+## (round 59) With no pointer on any of them, one the bag can take comes before one it cannot: with a full pack the nearest hammer answered every press with "Inventory full." and the bank notes lying on it could not
+## be picked up at all on a pad (found by the bot). A pointer ON a drop is the player's own choice and still wins.
 static func focus_drop(tree: SceneTree, at: Vector2 = Vector2.INF) -> Node:
 	var frame := Engine.get_process_frames()
 	if frame == _focus_frame and at == _focus_at and is_instance_valid(_focus):
@@ -323,6 +330,7 @@ static func focus_drop(tree: SceneTree, at: Vector2 = Vector2.INF) -> Node:
 	var best: Node = null
 	var best_d := INF
 	var best_pointer := false
+	var best_fits := false
 	for d in tree.get_nodes_in_group("world_drop"):
 		if not is_instance_valid(d) or not d.player_nearby or d.is_queued_for_deletion():
 			continue
@@ -331,10 +339,17 @@ static func focus_drop(tree: SceneTree, at: Vector2 = Vector2.INF) -> Node:
 			pw = Vector2.INF                    # a pad / a phone has no resting pointer: the nearest to the player is the one
 		var over: bool = pw != Vector2.INF and d.global_position.distance_to(pw) <= PICKUP_RANGE
 		var dist: float = d.global_position.distance_to(pw) if over else (d.global_position.distance_to(d.player.global_position) if d.player != null else INF)
-		if (over and not best_pointer) or (over == best_pointer and dist < best_d):
+		var fits: bool = d.fits_now()
+		var better: bool = dist < best_d
+		if over != best_pointer:
+			better = over
+		elif not over and best != null and fits != best_fits:
+			better = fits
+		if better:
 			best = d
 			best_d = dist
 			best_pointer = over
+			best_fits = fits
 	_focus_frame = frame
 	_focus_at = at
 	_focus = best
@@ -354,6 +369,11 @@ func _node_has_the_click(at: Vector2) -> bool:
 		if d <= NODE_CLICK_RADIUS and d < mine:
 			return true
 	return false
+
+
+## Would the pack take this one now (any of it)?
+func fits_now() -> bool:
+	return WorldState.has_room_for(item_id, amount, target_apartment, instance_data)
 
 
 func _try_pickup() -> bool:
@@ -410,6 +430,7 @@ func _try_pickup() -> bool:
 			return false
 	if drop_key != "":
 		WorldState.remove_world_drop(drop_key)
+	Foley.at(get_parent(), "grab", global_position, -6.0)
 	HUD.hide_world_prompt(self)
 	queue_free()
 	return true

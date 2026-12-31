@@ -156,12 +156,6 @@ func rebind(action: String, event: InputEvent) -> void:
 	rebind_slot(action, base, spec)
 
 
-func reset_action(action: String) -> void:
-	if bindings.has(action):
-		bindings[action] = Scheme.defaults_for(action)
-		_commit()
-
-
 func reset_defaults() -> void:
 	_set_defaults()
 	if FileAccess.file_exists(_save_path()):
@@ -207,18 +201,6 @@ func slot_label(action: String, slot: int) -> String:
 	return Scheme.spec_label(slot_spec(action, slot), pad_style())
 
 
-## Every action now bound to this event spec on the same kind of device (menu conflict hints).
-func actions_using(spec: String) -> Array:
-	var out: Array = []
-	var fam := Scheme.family_of(spec)
-	for a in bindings:
-		for s in range(4):
-			if bindings[a][s] == spec and (s >= 2) == (fam == 1):
-				out.append(a)
-				break
-	return out
-
-
 ## First keyboard/mouse binding as readable text ("Left-click", "E") — what the device-blind callers use.
 func binding_label(action: String) -> String:
 	if not bindings.has(action):
@@ -262,6 +244,25 @@ func action_text(action: String, short: bool = false) -> String:
 			var style := pad_style()
 			return Scheme.spec_short(row[s], style) if short else Scheme.spec_label(row[s], style)
 	return "(unbound)"
+
+
+## The raw binding ("k:E", "m:2", "j:0") `action_text` is naming right now: what a drawn button is drawn from. "" on a touch-only name or when nothing is bound.
+func active_spec(action: String) -> String:
+	if not bindings.has(action):
+		return ""
+	var row: Array = bindings[action]
+	for s in ([2, 3, 0, 1] if last_device == "pad" else [0, 1, 2, 3]):
+		if row[s] != "":
+			return row[s]
+	return ""
+
+
+## "Click to continue", in the words of the device in use (any button does it: is_any_press).
+func continue_text() -> String:
+	match last_device:
+		"pad": return "Press [%s] to continue" % action_text("interact")
+		"touch": return "Tap to continue"
+	return "Click to continue"
 
 
 func action_short(action: String) -> String:

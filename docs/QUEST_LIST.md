@@ -42,7 +42,7 @@ This encourages repeated playthroughs to ensure achievement success.
 
 **RUN_DETAILS (from sheet):** Run 1 = NO, Run 2 = YES.
 
-## Quest 003: The Babysitter
+## Quest 003: The Babysitter (BUILT, round 69: `QUESTS.md`)
 
 You hear a baby crying inside an apartment. Inside there are no adults, and
 a choice must be made. Take the baby with you, or leave it be.
@@ -65,7 +65,7 @@ a choice must be made. Take the baby with you, or leave it be.
   - *Reward:* No reward for running; a legendary-durability weapon if the
     player kills the parent while hostile.
 
-## Quest 004: Power the Elevator
+## Quest 004: Power the Elevator (BUILT, round 68: `QUESTS.md`)
 
 Beside the elevator on a random floor, you find a maintenance worker. He says
 the maniac shopkeeper took all the fuses that power the elevator and he
@@ -103,7 +103,10 @@ trade that she needs.
   for access to her apartment.
   - *Reward:* None — makes life harder for your subsequent runs.
 
-## Quest 006: Into the Breach
+> **Kept, as a joke (owner, 2026-12-26):** *"Doomsday preppers exist and we can make it a bit of a joke that they were prepping for an entirely different disaster started by the government, but he/she doesn't rule out that
+> the government unleashed a horde of monsters too."* So their cupboards are full of the wrong things, and their theory is theirs alone: nothing in the game agrees with it.
+
+## Quest 006: Into the Breach (BUILT, round 65)
 
 You hear screams coming from a breached apartment. Inside, the enemies
 aren't watching you, but slowly making their way to the back of the
@@ -117,9 +120,18 @@ apartment where a neighbour is desperately trying to survive.
   apartment and kill the NPC, resulting in a loss of reward.
   - *Reward:* None.
 
-## Quest 007: Escort to Safety
+## Quest 007: Escort to Safety (BUILT, round 73)
 
-*(Stub — not yet designed.)*
+*(The sheet had a title only; this is a proposal, for the owner to change.)* A
+neighbour is caught on the wrong floor, with nothing to fight with, and asks you
+to walk them home, four to six floors down.
+
+- **Outcome A (Get them home):** They keep behind you all the way.
+  - *Reward:* Healed, and one of two upgrades: Soft Tread (quieter) or Even Pace
+    (cheaper sprinting). In later runs their flat is safe, with supplies.
+- **Outcome B (Lose them):** The things reach them and you do not step in.
+  - *Reward:* None. They lie where they fell.
+- **Left behind, or you die:** they wait, and the next character can take them on.
 
 ## Quest 008: Key to the Lost Heirloom
 

@@ -40,7 +40,7 @@ then run `python3 tools/gen_module_blueprint.py`.
 |---:|---:|---|
 | 0 | 224 | ceiling / back-wall top |
 | 23 | 247 | interior doorway lintel |
-| 10–66 | 234–290 | the two WINDOW BOXES (L x 50–94, R x 226–270) — **bare wall** |
+| 8–69 | 232–293 | the WINDOW (frame rows 8–65, sill 66–69), on the left (frame x 28–79, sill 27–80) or the right (160–211, 159–212) — **bare wall** on the side the room keeps for it |
 | 40 | 264 | node line — no STEP-UP (back-plane) node above it |
 | 66 | 290 | FRONT node line — a node reached from the walking line sits no higher (about the player's head; `pixlib.FRONT_NODE_MIN_Y`, owner round 33) |
 | 100 | 324 | wall / floor seam — where SET-BACK furniture stands |
@@ -58,9 +58,14 @@ then run `python3 tools/gen_module_blueprint.py`.
 
 ## Kept bare (the art pipeline refuses the room otherwise)
 
-- **Window boxes** L (50,10)–(94,66) and R (226,10)–(270,66): plain wall — the game draws a window
-  in one of them.
-- **Wall-face sample columns** x 3 and x 316, rows 0–99: plain wall — the side walls are painted in
+- **The window's place**, on one side of the room: the frame (28,8)–(79,65) with its sill (27,66)–(80,69) on the
+  left, or (160,8)–(211,65) with (159,66)–(212,69) on the right. Plain wall: the game hangs the window there, OVER the
+  room's art, so whatever is under it loses that part. Behind the sill's four rows only, the back edge of what stands
+  under the window (a worktop, a headboard) may be hidden. The pipeline slides a room's window up to 8 px along its
+  wall to clear what hangs beside it, and refuses the room if that is not enough (`pixlib.WIN_FRAME`, `hang_window`);
+  each room's own blueprint shows where its window hangs. (Until round 59 only the glass was kept clear, x ±22, and
+  the frame sliced the edges off cabinets and mirrors.)
+- **Wall-face sample columns** x 3 and x 236, rows 0–99: plain wall — the side walls are painted in
   perspective from these columns.
 - **Balcony strip** (study, dining room only) x 4–96: the main art is bare wall and floor there; the
   strip's furniture is delivered as a separate layer, because on a balcony slot the BALCONY DOORWAY
@@ -127,9 +132,9 @@ furniture they belong to (a chest, a desk, a bedside table) — never loose on t
   tidy row of objects on display (owner round 20).
 - **Set-back pieces have depth** (owner round 14): draw the FRONT face; the pipeline
   (`pixlib.setback`) brings it forward a few px and extrudes a top and a side toward the module's
-  centre, so leave ~5 px between a set-back piece and a window box on the side facing the middle.
+  centre, so leave ~5 px between a set-back piece and the window on the side facing the middle.
   An artist delivering finished art should draw that top and side in the same perspective (horizon
-  at the ceiling, vanishing point at the module centre, x 160).
+  at the ceiling, vanishing point at the module centre, x 120).
 - No throws or blankets draped over sofas; fireplaces and other symmetric pieces are drawn
   mirror-exact.
 

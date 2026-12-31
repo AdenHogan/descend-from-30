@@ -39,7 +39,7 @@ and its light under 125 %.
   Heights are of the sprite's LOWEST drawn pixel (what `EnemyFeet` lifts: the falling bead of Idle frame 0), which hangs `MASS_DROP` 9 px under the mass: 35 / 41 / 29 are the old ball's 44 / 50 / 38 less 9, so the mass sits where the ball's
   underside did. The SPRITE is lifted and thrown about; the collision box stays on the floor, because every feet measurement reads it (`EnemyFeet`, the shadow, the plane checks).
 - **SURGES**: `SPEED` is rewritten every frame (0.25-1.75 x 56), so it lurches in bursts and stalls.
-- **THE DIVE**: inside `DIVE_RANGE` 190 px (and outside its bite reach) it stops and SHRIEKS for 0.7 s (the tell: the Attack frames, the rift opening; the standard moan pitched up to 1.35 — a placeholder, no shriek is recorded), then
+- **THE DIVE**: inside `DIVE_RANGE` 190 px (and outside its bite reach) it stops and SHRIEKS for 0.7 s (the tell: the Attack frames, the rift opening; a recorded shriek of its own since round 60, `docs/AUDIO.md`), then
   LUNGES at you at 340 px/s for 0.55 s, held wide open on the strike frame (it does NOT spin any more), and bites where it lands; the rift then closes (the Attack plays on from the strike frame). 3.4 s cooldown; a hit, a shove, the torch or
   death ends it. The state names `"scream"` / `"spin"` are kept (`"spin"` is the lunge).
 - **Melee**: `can_be_meleed()` is true only while it is at or below `MELEE_MAX_H` 41 px. `player._do_melee_attack` skips a target that answers false. A bullet always lands.
@@ -114,7 +114,7 @@ tip; a hit mid-combo that must leave no stale blow), with a control for each gua
 
 **Judgement calls for the owner** (every number is a first guess): two blows of 1 damage each (a combo that lands both costs 2); the 0.24 s pause rather than none; no crouch rule; speed 24 (it is slow on purpose); sight 190 px;
 +2 health; the shove treated as a hand's length; the descent ramp's +8 reach applies to both lashes (on floor 12 the red reach is 159 px and the white 188 px).
-**Not done:** no balance re-measure (fight odds, `docs/NPC_BALANCE.md`, the descent bot: the reach is much longer than the Stretched's 62 px, so these numbers are STALE for the long-arm); no sound of its own (the standard's moan);
+**Not done:** no balance re-measure (fight odds, `docs/NPC_BALANCE.md`, the descent bot: the reach is much longer than the Stretched's 62 px, so these numbers are STALE for the long-arm); its own voice since round 60 (`docs/AUDIO.md` "The recorded sounds");
 a Chimera recorded dead is re-laid on re-entry as the standard husk (`CorpseSprite` has no long-arm body: the same as the Stretched and the Bloated); no `PointLight2D`.
 
 ## The spitter - the plant (rounds 50x-50z; the POD is BUILT, round 51d; the BULB is BUILT, round 51e; its spawn rules and the molotov parts, rounds 51e / 51f)
@@ -141,7 +141,7 @@ green sheaths, an open lime flower over a bowl of acid; B the Pod: an ivory husk
 
 `tests/pod_test.tscn` (44 checks: numbers against the real strips, SpriteFrames and monsters.json; the shot fired for real at a stand-in player, standing and crouching, and from a lane off; fire against a Servant as the control;
 the death and the recorded kind; passable alive against a Servant in a real corridor), mutation-checked with seven breaks. **Judgement calls for the owner:** the kiting, ranges, cooldown and 1 damage are the old spitter's, unchanged; its
-speed stays 30 px/s; the capsule is smaller than the old one; the shrivel is a drying and a sag of the idle drawing, not a hand-drawn death (the flower does not fold on its own); it keeps the standard moan (no sound of its own).
+speed stays 30 px/s; the capsule is smaller than the old one; the shrivel is a drying and a sag of the idle drawing, not a hand-drawn death (the flower does not fold on its own); it creaks, spits and splats with recordings of its own since round 60 (`docs/AUDIO.md`).
 **Not done when 51d landed (the next block did the spawn ramp, the Bulb and the molotov parts):** no balance re-measure (fight odds, `docs/NPC_BALANCE.md`, the descent bot).
 
 **Round 51e - THE BULB IS WIRED, and WHERE THE PLANTS GROW; round 51f - THE MOLOTOV PARTS** (BUILT v1; the LOOK seen in engine captures, the FEEL unplayed; every number a first guess for the owner to steer). Owner, 2026-12-06: "Wire it all yeah", on top of "Bulb only from floor 12 down",
@@ -178,8 +178,8 @@ never a pile), the two kinds are shuffled along the floor, none lies on a door's
 a re-roll / a rest / a save / a new run, the parts plan, the keep-out and the Bulb on the real floor live and as a pan's backdrop, and the real player walking from the stair to all four parts and being held by the real Bulb: the control with the Bulb gone walks on through); `enemy_variety_test` covers the Pod's table and the Bulb's settle line.
 
 **Judgement calls for the owner:** the three chances; the gloop is a slow and nothing more; no Bulb on floor 1; a Bulb floor has no survivors, boss, haven or husk; the Servants near it are skipped; the melee pocket against its body is safe (it cannot strike a body standing against it);
-a climber arriving from below steps off on the far side of the Bulb from the parts, but never needs to pass it (they go back down by the stair they came up). **Not done:** no balance re-measure (`docs/NPC_BALANCE.md`, the descent bot: `tools/bot_run` sets only `survivor_rule`, so bots meet no Bulb); no sound of its own (the
-standard's moan); no `PointLight2D`; a save made while standing inside a would-be Bulb spot is not guarded (the physics pushes the player out).
+a climber arriving from below steps off on the far side of the Bulb from the parts, but never needs to pass it (they go back down by the stair they came up). **Not done:** no balance re-measure (`docs/NPC_BALANCE.md`, the descent bot: `tools/bot_run` sets only `survivor_rule`, so bots meet no Bulb); (its creaks, burst and splats are recordings of its own since round 60:
+`docs/AUDIO.md`); no `PointLight2D`; a save made while standing inside a would-be Bulb spot is not guarded (the physics pushes the player out).
 
 **Round 50z, their answers to the open questions** (each is built in the concept; the Pod's are wired by the round 51d block above, the Bulb's by the round 51e block below): "I actually meant can't. So push would be useless. Additionally, with the pod and bulb, fire should double damage. The bulb needs to have additional health too.
 This would also shakeup the item meta, requiring players to find and create molotovs." / "Four would be good, for the big one, they should be bigger, mucusey and gross, and potentially leave a green residue on the floor." / "Correct, sleeping, moving, idle, just not attack." /
@@ -219,7 +219,7 @@ Owner: "I've had a thought with the crawler blob, when it dies it should explode
 |---|---|---|
 | hit points | its seeded HP x 0.55 (2 on floor 12) | **1**: any hit kills; a blade's 40 % "hangs on at 1 HP" roll is switched off |
 | crawl | 26 px/s on the hump (0.25-1.75 x) | **62** px/s on the same hump (a Servant walks at 40, the player at 150) |
-| bite | 2 stages, 0.8 s wind-up | **1 stage**, **0.5 s** wind-up (a pair: two stages in half a second) |
+| bite | 2 stages, 0.8 s wind-up | **1 stage**, **0.5 s** wind-up (a pair bites one after the other, a beat apart, since round 60: `docs/ENEMY_TUNING.md`) |
 | reach | contact floor 60 (+8 from floor 25 down) | contact floor 48 (+8) |
 | pounce | from 130 px; coil 0.55 s, leap 0.26 s at 330 px/s, wait 3.6 s, bite 0.25 s after landing | from 120 px; coil **0.35 s**, leap 0.22 s at **380** px/s, wait **2.6 s**, bite **0.2 s** |
 | sight | 130 | 150 |
@@ -231,7 +231,7 @@ Owner: "I've had a thought with the crawler blob, when it dies it should explode
 - **Keyless.** A half has no `spawn_key`: no kill record, no memory. Leave the floor and come back and the halves are gone (the Bloated's own kill is remembered); `stairwell._capture_follower` skips any keyless body (a keyless follower would have marked `followed_away[""]`); a flat's followers are chosen by scene name and origin, so a half cannot follow through a door either.
 - **Final.** It never bursts (`bursts_into_halves` false) and rolls no loot (`rolls_loot` false: the heap that burst rolled its own). It does **count as a kill** (`run_kills`): a Bloated and its two halves are three felled, so +1 Valour per 8 felled gives a quarter-Valour more than before - the owner's call.
 - **Capped.** At most `HALF_CAP` **8** live halves on a floor; past it the Bloated simply dies.
-- **Safe.** No burst while it clings to a wall or ceiling, on the steps, or as the tutorial's scripted one. On a balcony the halves are born on the balcony (`ENEMY_PLANE.place`); dead mid-step, they take the line it was heading for.
+- **Safe.** No burst as the tutorial's scripted one. Dead on a wall or a ceiling (burnt, bled) it comes down first, as a blow has always brought it down, and bursts on the floor (round 59). On a balcony the halves are born on the balcony (`ENEMY_PLANE.place`); dead mid-step, body and halves take the nearer line (`EnemyPlane.lay_down`).
 - **Fire needs no special case.** A half born into flames catches, is passable while alight, and dies at its first burn tick (1 HP); a burning half still bites double.
 - Every number is a named constant at the top of `enemy_zombie_crawler_half.gd` (`HALF_*`, `EMERGE_*`), plus `HALF_COUNT` / `HALF_CAP` in the Bloated's script.
 
@@ -277,3 +277,27 @@ Fix: `enemy_zombie_standard._sync_walk_cadence` (and the same in `enemy_zombie_b
 `tests/enemy_cadence_test` pins the cadence band for every kind and the blob's hump (mean = its old crawl speed).
 
 Not done / owner's call: a standard's own stumble or stagger gait (it would change the commonest enemy's timing); a footstep sound per kind; the longarm's stride 10 is a first try (look at it moving); speeds themselves are unchanged.
+
+## The bodies (round 59; owner 2026-12-23: "what does need fixing is the dead body of enemies. The asset is unfinished"; 2026-12-24, of the first try: "a bit too angular looking especially at the legs so it just looks a bit shapey and rectangular", "it looks like it has shoes")
+
+- **What was wrong first:** the Servant's and the Deep's body was the standing figure tipped over about its feet, so everything that swung under the floor row was cut off, beside a puddle nobody lay in; the Bloated's puddle ran off its cell; the Chimera was a smear.
+- **What was wrong second:** drawn lying down, they were straight bones end to end in flat fills, with dark blocks for feet, square stumps and a pool with a ruled edge.
+- **The brush** (`tools/art/creatures.py`): `flow` (a smooth line through points, each with its own half-width), `soft` (one form along it that swells, narrows and bends, lit as one round thing; `over=` casts its shadow on what it lies on). **Limbs and bodies are drawn
+  with it, never with `limb` bone by bone.** `bare_foot` / `stood` (a round heel, an arch, a big toe and two smaller ones), `claws`, `_bead` (a small round light), `_crease` (a fold in slack skin). `_puddle` has a near edge as well as a far one, and `set_down` darkens it right under the body.
+  A lying body gets no blue rim light from under it (`creatures_hd.rim(under=False)`).
+- **The bodies:** `husk_dead` (the Servant on its back, one leg out along the floor, one sunk behind it, an arm flung past the neck; the Overgrown one lies on its own crushed bush), `bulk_dead`, `ooze_dead`, `chimera_dead`; the last four frames of a fall are that very drawing (`fallen`).
+- **The falls:** the Servant's knees fold, it sits, it falls back (its getting up played backwards: `GOES_DOWN`). The Deep topples on to its face, its tentacles go out from under it and its lights go out one by one, the lure last (`SINKS`, `BULK_*`: every line of it is given twice, standing and lying).
+  The Bloated's skin comes down out of the burst (`BURST_FALLS`), and its gobbets land all over the floor, not on a line. The Chimera still sinks as a picture.
+- **The living ones changed too:** the Servant and the Overgrown Servant stand and walk on the same bare feet and soft legs (each foot was a flat dark slab). The Deep's two front tentacles taper; nothing else about the living was touched.
+- **The one that gets up** (`husk_rise`, the 21-frame **Rise** strip) IS the dead body until its hand twitches up off its hip, so nobody can tell which of them will. It lies 112-116 px long: `RISER_HEELS` (`enemy_zombie_standard.gd`) and `RISER_W` (`nest.py`) are measured off the strip and `breach_test` fails when they are not.
+- **The things that lie in rooms and corridors** from the start are the Servant's own `Dead_Dead` picture (`nest.py`, `corridor_decals.py`); the residents beside them are `tools/art/residents_dead.py` (eight people in what they had on at home; they were a bought pack's 33 px figure doubled).
+  About half the rooms with a dead resident have a Servant beside them (35 of 60).
+- A killed Bloated or Chimera lies as ITSELF when you come back to a floor (`corpse_kind`). `corpse_scale_test` fails if a body touches its cell's sides, floats, or is missing more than its share of the living figure. The Pod, the Bulb and the Seam were right and were not touched.
+- **After changing a body:** `python3 tools/art/creatures.py --regen` (about 35 s), then `tools/art/build_all.py` and `tools/art/corridor_decals.py` (both hold pictures of it), then the import.
+
+## Low things are kicked (round 77)
+
+Owner, killed by a Bloated: *"I was in crouch but I couldn't tell if I was pushing it back or not... as that enemy is low down, the push animation should be a kick."* Two faults were measured: a push while crouched played NO animation (the crouch was asked first), and the shove moved a Bloated 9 px.
+- **Which:** whatever is drawn no higher than `KICK_UNDER` 52 px over the floor (`player.lies_low`, read off the drawing, no list of kinds): the Bloated, its halves, the Rot Bloated, anything still lying. Never a person, never what flies.
+- **What:** the same button, price and rules as a shove. It stands the player up, takes 0.5 s instead of 0.8, sends the thing about 40 px (`KICK_SPEED`) with a hop and a thud.
+- A shove from a crouch now stands the player up too, for every kind. Checked in `crowd_push_test` over seven kinds. The fights were not re-measured (`tools/fight_lab.tscn`).

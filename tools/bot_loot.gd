@@ -13,6 +13,11 @@ const MELEE_RANK := {"bat": 100, "sword": 60, "knife": 40}
 
 var bot                                   # the bot_run node (untyped: this file is preloaded by it)
 var only_apts: Array = []                 # debugging: loot only these apartments (--apt=2903,2904)
+var tears_boards: bool = false        # --human: a barricaded flat is worth its boards
+# THE BAG AS A PERSON PACKS IT (round 60; --human, `--bag=old` turns it off). In round 59 three quarters of the last fights were fought with nothing to hit with, by characters who had been shown four to six weapons and
+# had taken one: the bot weighed a second hammer below an empty gun, a fire extinguisher, a wad of notes and any key. A person carries a spare, and drops what is only taking up room to do it.
+var person_bag: bool = false
+const SPARE_SWINGS := 12                  # fewer swings than this in the bag, or only one working weapon = the next one is wanted before anything but a first aid
 var avoid_breach: bool = false            # --avoid-breach: never go into a breach room (a prudent player's rule)
 var mode: String = "need"                 # need = loot while the kit is short · all = every door on the way
 
@@ -190,6 +195,8 @@ func worth(id: String, is_key: bool = false) -> float:
 			return 3.0 if has_gun() else 9.0
 		if best_melee_slot() < 0:
 			return 10.0
+		if person_bag and wants_spare():
+			return 9.0 if ty in ["bat", "sword"] else 8.0
 		# a weapon is worth the swings it adds, less the more the bag already holds
 		var dur_new := float(_max_durability_of(id))
 		var marginal: float = dur_new * clampf(1.0 - float(melee_budget()) / 40.0, 0.15, 1.0)
@@ -224,10 +231,53 @@ func worth(id: String, is_key: bool = false) -> float:
 	return 1.5
 
 
+## Is the bag one broken weapon away from bare hands?
+func wants_spare() -> bool:
+	return melee_slots().size() < 2 or melee_budget() < SPARE_SWINGS
+
+
+## What a person would put down first when they need the room, and what they would not (person_bag): -1 = no opinion, the ordinary worth decides.
+func _person_worth(slot: int) -> float:
+	var inst = WorldState.inventory[slot]
+	var d: Dictionary = inst.get_data()
+	if inst.item_id == "004" and inst.mag_count <= 0 and bullets_total() <= 0:
+		return 2.0                                 # a gun with nothing to put in it
+	if d.get("is_money", false):
+		return 5.0                                 # paper, until there is a wallet for it
+	if d.get("is_extinguisher", false):
+		return 4.5 if _fire_ahead() else 2.0
+	if d.get("is_crowbar", false):
+		return 8.5 if WorldState.is_stair_blocked(WorldState.current_floor) or WorldState.is_stair_blocked(WorldState.current_floor - 1) else 5.5
+	if d.get("is_key", false) and not _dead_key(inst):
+		return 6.0
+	return -1.0
+
+
+func _fire_ahead() -> bool:
+	for n in 3:
+		if WorldState.current_floor - n >= 1 and WorldState.fire_intensity(WorldState.current_floor - n) >= 0:
+			return true
+	return false
+
+
 static func _max_durability_of(id: String) -> int:
 	var inst := ItemInstance.new()
 	inst.setup(id)
 	return inst.get_max_durability()
+
+
+## A hammer that has broken is not a hammer: a person swaps it for the whole one at their feet. (With no working weapon left `worth` says 10 for ANY weapon, the broken one in the bag included, so the bot
+## stood over whole ones saying "bag full" - round 59: eight times in 15 human characters, 13 of whom died with nothing to swing.)
+func _broken_weapon(inst) -> bool:
+	return bool(inst.get_data().get("is_weapon", false)) and bool(inst.is_depleted) and bot._weapon_type(inst) != "gun"
+
+
+## A key to a flat on a floor already left behind opens nothing any more.
+func _dead_key(inst) -> bool:
+	if not bool(inst.get_data().get("is_key", false)):
+		return false
+	var apt := str(inst.target_apartment)
+	return apt.length() >= 3 and apt.left(apt.length() - 2).is_valid_int() and int(apt.left(apt.length() - 2)) > WorldState.current_floor
 
 
 ## The slot holding the least valuable thing (to put down for something better). -1 = nothing worth losing.
@@ -242,9 +292,11 @@ func worst_slot(exclude_id: String = "") -> int:
 		var w: float
 		if i == bm:
 			w = 50.0
+		elif person_bag and _person_worth(i) >= 0.0:
+			w = _person_worth(i)
 		elif inst.item_id == "004":
 			w = 40.0 if inst.mag_count > 0 or bullets_total() > 0 else 6.0
-		elif inst.item_id == "035" or inst.get_data().get("is_key", false):
+		elif inst.item_id == "035" or (inst.get_data().get("is_key", false) and not _dead_key(inst)):
 			w = 30.0
 		else:
 			w = _slot_worth(i)
@@ -309,7 +361,7 @@ func door_blocker(d) -> String:
 				return "locked, no key, nothing to force it"
 			return ""
 		WorldState.DoorState.BARRICADED_FORCEABLE, WorldState.DoorState.BARRICADED_LOCKED:
-			if mode != "all" and not ("crowbar" in needs()):
+			if mode != "all" and not tears_boards and not ("crowbar" in needs()):
 				return "barricaded"
 			if bm < 0 or dura < 4:
 				return "barricaded, weapon too worn"
@@ -407,6 +459,8 @@ func _next_door(p, scene: Node):
 			done[apt] = "filtered (--apt)"
 			continue
 		var why := door_blocker(d)
+		if why == "" and bot.blaze_edge(p.global_position.x, d.global_position.x) != INF:
+			why = "behind a wall of flame"
 		if why != "":
 			done[apt] = why
 			_retry_at[apt] = bot.t + 8.0
@@ -767,6 +821,27 @@ func maintain_kit(p, zs: Array) -> bool:
 	return false
 
 
+## The gun has clicked in the middle of a fight and there are rounds in the bag: load it now, as anyone would (one key takes it in hand, one loads it; the game gives it no time). True while it is
+## being done. Round 59: before this an empty magazine was only ever filled with nothing within 140 px, and four characters in fifteen died with up to 20 rounds in the bag.
+func load_gun_now(p) -> bool:
+	if mode == "none" or p.is_attacking or p.is_pushing or p.is_switching_mode or p.pack_phase != "" or WorldState.loot_open or _bag_rounds() <= 0:
+		return false
+	for i in WorldState.inventory.size():
+		var inst = WorldState.inventory[i]
+		if inst.item_id != "004" or inst.is_depleted or inst.mag_count > 0:
+			continue
+		if HUD.selected_slot != i:
+			bot.select_slot(i)
+			return true
+		_mag_before = inst.mag_count
+		p.use_item(i)
+		count("reloads")
+		count("reloads_in_a_fight")
+		bot.after(0.6, func(): _verify_reload(inst))
+		return inst.mag_count <= 0
+	return false
+
+
 func _bag_rounds() -> int:
 	var n := 0
 	for inst in WorldState.inventory:
@@ -953,6 +1028,7 @@ func room_tick(p, room: Node, kind: String) -> void:
 	# the dead in here come first
 	var zs: Array = bot._zombies(p, 240.0)
 	var threat = null
+	var bare: bool = not bot._armed() and bot._slot_of_gun() < 0        # nothing to hit it with: let a sleeping one lie, and walk past (round 59: the 55 px rim was the same ping-pong, 40 s at a time)
 	for z in zs:
 		# coming for us, or close; a body standing idle only counts when it is nearly on us (walking past wakes it; the game phases a
 		# player through a body that blocks the lane)
@@ -962,7 +1038,7 @@ func room_tick(p, room: Node, kind: String) -> void:
 		# off toward the door, the held key cancels the click-move, the next retarget steps over again, for ever (flat 2405, seed 101 run 2: a Servant biting a hiding survivor
 		# 229 px beyond the sink; round 53f))
 		var busy_att: bool = str(z.get("state")) in ["attack", "chase"] and _across_our_lane(p, z, room)
-		if bot._on_me(p, z) or bot._edge(p, z) < (55.0 if idle else (220.0 if busy_att else 120.0)):
+		if bot._on_me(p, z) or bot._edge(p, z) < ((0.0 if bare else 55.0) if idle else (220.0 if busy_att else 120.0)):
 			threat = z
 			break
 	_room_rec["zombies"] = maxi(int(_room_rec["zombies"]), zs.size())
@@ -1316,8 +1392,14 @@ func _slot_worth(slot: int) -> float:
 	var inst = WorldState.inventory[slot]
 	if slot == best_melee_slot():
 		return 50.0
+	if _broken_weapon(inst) or _dead_key(inst):
+		return 0.3
 	if slot in melee_slots():
+		if person_bag and melee_slots().size() <= 2 and inst.current_durability >= 3:
+			return 8.0                                                     # THE spare
 		return minf(8.0, 1.0 + 0.5 * float(inst.current_durability))      # a spare weapon is as good as its swings
+	if person_bag and _person_worth(slot) >= 0.0:
+		return _person_worth(slot)
 	var w := worth(inst.item_id)
 	if inst.get_data().get("is_health_item", false):
 		w += 2.0

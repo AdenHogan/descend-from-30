@@ -22,10 +22,12 @@ func _ready() -> void:
 	SPEED = 26.0                 # SLOW — it crawls (standard is 40)
 	DETECTION_RANGE = 130.0      # still senses you from a fair way and drags over
 	ATTACK_RANGE = 30.0          # its real reach is the contact floor, 60 (an 80 px body) - +8 more from floor 25 down (the descent ramp)
+	BLOW_REST = 0.8
 	ATTACK_DAMAGE = 2            # DOUBLE damage per bite — the trade-off for being slow/weak
 	max_hp = maxi(1, int(round(max_hp * 0.55)))   # fragile
 	current_hp = max_hp
 	add_to_group("crawler")
+	corpse_kind = "crawler"      # its own burst skin lies there when you come back, not a Servant's body (round 59)
 	SYNC_CADENCE = false         # the blob's own rate: it humps forward in step with its drawn wave (`_physics_process`)
 
 
@@ -90,6 +92,9 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 			_pounce_t -= dt
 			velocity.x = 0.0
 			animated_sprite.play("Idle")
+			if _pounce_t <= 0.0 and not FireSense.path_clear(self, _pounce_dir, pounce_speed * pounce_time):
+				_end_pounce(true)                    # a fire was lit in its way while it coiled
+				return false
 			if _pounce_t <= 0.0:
 				pounce = "leap"
 				_pounce_t = pounce_time
@@ -113,7 +118,9 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 			return true
 	# not pouncing: start one?
 	if _pounce_cd <= 0.0 and hurt_timer <= 0.0 and distance <= detection \
-			and reach < INF and reach <= pounce_max and reach > _pounce_min():
+			and reach < INF and reach <= pounce_max and reach > _pounce_min() \
+			and FireSense.path_clear(self, signf(player.global_position.x - global_position.x), reach) \
+			and ENEMY_CROWD.my_turn(self, player, [pounce_wind + _leap_time() + pounce_bite_wind]):          # (one of a pack springs at a time: enemy_crowd.gd "TAKING TURNS")
 		pounce = "wind"
 		_pounce_t = pounce_wind
 		_pounce_dir = signf(player.global_position.x - global_position.x)
@@ -123,8 +130,25 @@ func _ai_override(reach: float, distance: float, detection: float) -> bool:
 		animated_sprite.modulate = POUNCE_TINT
 		velocity.x = 0.0
 		state = "chase"
+		EnemyVoice.say(self, "strike")               # the squeal of the coil: it lasts through the leap, so the bite it lands with has no cry of its own
 		return true
 	return false
+
+
+## A pounce is a blow on its way from the coil on (enemy_crowd.gd "TAKING TURNS").
+func blows_due() -> Array:
+	match pounce:
+		"wind":
+			return [_pounce_t + _leap_time() + pounce_bite_wind]
+		"leap":
+			return [minf(_pounce_t + POUNCE_JOINS, _leap_time()) + pounce_bite_wind]
+	return super()
+
+
+## How long the leap will really take from here: it bites the moment it lands, so from close by that is sooner than the whole leap.
+const POUNCE_JOINS := 0.06       # s: the three or four frames between the coil, the leap and the bite (each is taken up on the frame after the last one ends; measured: 0.055 to 0.066 from every distance)
+func _leap_time() -> float:
+	return clampf((_reach_to_player() - _attack_reach()) / pounce_speed, 0.0, pounce_time) + POUNCE_JOINS
 
 
 ## Stop pouncing (a hit, a shove, the leap done, the wall). `cool` = start the cooldown.
@@ -217,15 +241,15 @@ func _begin_drop() -> void:
 	animated_sprite.flip_v = false
 	animated_sprite.speed_scale = 1.0
 	animated_sprite.play("Attack")
-	if moan_player != null:
-		moan_player.pitch_scale = voice_pitch * 1.35
-		moan_player.play()
+	EnemyVoice.say(self, "drop")
 
 
 func _land() -> void:
 	wall_mode = ""
 	global_position.y = _wall_floor_y
 	base_walk_y = _wall_floor_y
+	animated_sprite.flip_v = false             # (struck on the ceiling it never went through _begin_drop, and walked about upside down for good)
+	animated_sprite.speed_scale = 1.0
 	animated_sprite.rotation = 0.0
 	animated_sprite.offset = Vector2.ZERO
 	animated_sprite.scale = _wall_scale0
@@ -243,6 +267,8 @@ func _land() -> void:
 
 func _wall_tick(delta: float) -> void:
 	_wall_t += delta
+	if on_fire and is_on_wall_mode():
+		_begin_drop()                          # alight: it lets go (tick below)
 	if wall_mode == "drop":
 		_wall_vy += WALL_GRAVITY * delta
 		global_position.y += _wall_vy * delta
@@ -302,6 +328,8 @@ func be_distracted(pos: Vector2, duration: float = 6.0) -> void:
 
 func _die() -> void:
 	_end_pounce(false)       # never leave a corpse tinted mid-coil
+	if wall_mode != "" and not is_dead:
+		_land()              # burnt or bled to death up there: on the floor first, as a blow has it (receive_damage) - a body never hangs on the wall
 	var bursts: bool = bursts_into_halves and not is_dead       # (is_dead: a second call into a body already down is not a second burst)
 	super()                  # the body goes down (the Death strip IS the burst) - and, below, the halves come out of it
 	if bursts:
@@ -309,7 +337,7 @@ func _die() -> void:
 
 
 ## Two halves, born in the puddle at the instant it bursts and thrown out either way (the half's `begin_emerge`). Nothing is left to chance and nothing can strand: the halves stand on the
-## line it stood on (a balcony's too), are keyless so no record of them exists, and the burst is skipped (the Bloated simply dies) while it is on the wall, on the steps, scripted,
+## line its body lies on (a balcony's too), are keyless so no record of them exists, and the burst is skipped (the Bloated simply dies) when it is scripted,
 ## outside the tree, or when the floor already holds HALF_CAP of them.
 func _burst_into_halves() -> void:
 	var parent := get_parent()
@@ -322,7 +350,7 @@ func _burst_into_halves() -> void:
 	var scene := load(HALF_SCENE) as PackedScene
 	if scene == null:
 		return
-	var climbing: bool = _plane_climb != 0                                # (dead mid-step between the room floor and the balcony: its halves take the line it was heading for)
+	var climbing: bool = _plane_climb != 0                                # (never, once it is dead: EnemyPlane.lay_down has put the body on one line or the other)
 	var to_balcony: bool = _plane_climb > 0 or (on_balcony_plane and not climbing)
 	var line_y: float = _plane_floor_y if (on_balcony_plane or climbing) else position.y      # the origin line it stands on (a balcony's: the room floor line below it)
 	for i in HALF_COUNT:

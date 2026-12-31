@@ -54,6 +54,9 @@ func _fresh() -> void:
 	WorldState.tutorial_completed = true
 	WorldState.god_mode = false
 	WorldState.current_floor = 12
+	while WorldState.fire_intensity(12) >= 0:                  # a building whose own blaze is on this floor turns the creatures round (every kind minds fire since round 59)
+		WorldState.master_seed += 1
+		WorldState.cast_seed = -1
 	WorldState.seed_floor_door_states(12)
 
 

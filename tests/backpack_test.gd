@@ -253,12 +253,14 @@ func _test_tutorial_beats() -> void:
 	check(_give("012") and _give("006"), "club and bandages fill the pockets")
 	check(WorldState.pockets_full(), "the player is loaded to the limit")
 	# the neighbour dies → OVERLOADED beat
+	WorldState.player_health = 1            # she bit them once (the scripted lunge): there is something to patch up
 	room.tut_step = room.TutStep.COMBAT
 	tz.is_dead = true
 	room._tutorial_process(0.0)
 	check(room.tut_step == room.TutStep.PACK, "the kill starts the PACK step")
 	check(TutorialManager._awaiting, "…as a paused teaching beat")
-	TutorialManager._resume()
+	TutorialManager._resume()                 # (what they have just done)
+	TutorialManager._resume()                 # (hands full)
 	check(pack.highlight, "dismissing it makes the backpack pulse")
 	check(not TutorialManager._awaiting, "…and the game runs again")
 	# taking it introduces the inventory, then the heal beat
@@ -270,8 +272,15 @@ func _test_tutorial_beats() -> void:
 	check(room.tut_step == room.TutStep.HEAL, "dismissing the intro leads to the heal beat")
 	check(TutorialManager._awaiting, "…which is its own paused prompt")
 	TutorialManager._resume()
-	check(room.tut_step == room.TutStep.DONE, "…and the tutorial encounter finishes")
-	check(_give("005") and WorldState.inventory.size() == 3, "the bag now holds more than pockets")
+	check(room.tut_step == room.TutStep.HEAL, "…which stays until they have patched up")
+	WorldState.player_health = 0
+	room._tutorial_process(0.0)
+	check(room.tut_step == room.TutStep.KEY, "healed: only the key is left")
+	WorldState.add_key_to_inventory("3002")
+	room._tutorial_process(0.0)
+	check(room.tut_step == room.TutStep.DONE, "…and with it in hand the tutorial encounter finishes")
+	TutorialManager.cancel()
+	check(_give("005") and WorldState.inventory.size() >= 3, "the bag now holds more than pockets")
 	room.queue_free()
 	await get_tree().process_frame
 	TutorialManager.cancel()
@@ -286,12 +295,15 @@ func _test_tutorial_beats() -> void:
 	add_child(room2)
 	for i in range(8):
 		await get_tree().process_frame
+	WorldState.player_health = 1
+	_give("006")
 	room2.tut_step = room2.TutStep.COMBAT
 	room2.tut_pack.take()
 	check(not TutorialManager._awaiting, "an early pickup does not interrupt the fight")
 	room2.tut_zombie.is_dead = true
 	room2._tutorial_process(0.0)
 	check(TutorialManager._awaiting and room2.tut_pack_intro_done, "…the intro comes when the neighbour is down")
+	TutorialManager._resume()                 # (what they have just done)
 	TutorialManager._resume()
 	check(room2.tut_step == room2.TutStep.HEAL, "…then the heal beat")
 	TutorialManager.cancel()
@@ -310,6 +322,8 @@ func _test_tutorial_beats() -> void:
 	for i in range(8):
 		await get_tree().process_frame
 	check(room3.tut_pack == null, "rule off: 3003 has no backpack")
+	WorldState.player_health = 1
+	_give("006")
 	room3.tut_step = room3.TutStep.COMBAT
 	room3.tut_zombie.is_dead = true
 	room3._tutorial_process(0.0)

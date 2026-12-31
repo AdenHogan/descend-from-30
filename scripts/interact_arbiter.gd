@@ -16,6 +16,8 @@ extends RefCounted
 #     interact_ready() -> bool   would a press be taken by me right now (the player in my reach, my state allows it)?
 #     interact_x() -> float      the world x of the thing the press would act on
 #     interact_rank() -> int     the tie-break at equal distance (lower wins): RANK_*
+#     interact_aside() -> bool   (optional) answering would only say NO: a loose drop the full pack cannot take. It stands aside for anything in reach that can do something, however near it lies (round 59: a hammer
+#                                on the floor in front of a door took every press with "Inventory full." and the door did not open); alone, it still answers.
 # and asks `take(self)` where it used to read the bare press. `take` is true for the nearest member only, and only once a frame (a winner
 # that frees itself mid-frame — a drop picked up — must not hand the same press to the next node processed). Ties: a survivor's [Talk]
 # first, then a fallen character's body, then a door, then a lift, then everything else; equal on all of those, the older node.
@@ -60,7 +62,7 @@ static func answers(me: Node, assume_ready: bool = false) -> bool:
 		return false
 	if WorldState.loot_open:
 		return false                     # the loot panel is modal: its own [interact] takes the item, and nothing behind it answers too
-	if _player_hidden(me):
+	if player_hidden(me):
 		return false                     # a hidden player's [interact] brings them OUT (player.gd); it must not also open the door beside the wardrobe
 	if _player_down(me):
 		return false                     # out of breath, on the floor (player.is_exhausted, docs/STAMINA.md): nothing answers a press until they are up
@@ -85,7 +87,15 @@ static func _better_than(me: Node) -> Node:
 	if p == null or not is_instance_valid(p):
 		return null
 	var px: float = p.global_position.x
-	var mine := _key(me, px)
+	# A BODY COMES BEFORE A DOOR (owner round 77: standing at a body beside flat 2905, [E] went into the flat). It is searched once and is then out of the way; the door is still there after. So while a body
+	# would answer, no door counts as nearer than it. (One floor under every door's distance, not a rule between pairs: three things in reach can then never each lose to another.)
+	var body_at := -1.0
+	for n in tree.get_nodes_in_group(GROUP):
+		if is_instance_valid(n) and not n.is_queued_for_deletion() and n.is_inside_tree() and _rank(n) == RANK_BODY and _world(n) == world and _ready(n):
+			var kb := _key(n, px, -1.0)
+			if int(kb[0]) == 0 and (body_at < 0.0 or float(kb[1]) < body_at):
+				body_at = float(kb[1])
+	var mine := _key(me, px, body_at)
 	for n in tree.get_nodes_in_group(GROUP):
 		if n == me or not is_instance_valid(n) or n.is_queued_for_deletion() or not n.is_inside_tree():
 			continue
@@ -93,7 +103,7 @@ static func _better_than(me: Node) -> Node:
 			continue
 		if not _ready(n):
 			continue
-		if _less(_key(n, px), mine):
+		if _less(_key(n, px, body_at), mine):
 			return n
 	return null
 
@@ -103,10 +113,17 @@ static func _player_down(me: Node) -> bool:
 	if tree == null:
 		return false
 	var pl: Node = _player_of(_world(me), tree)
-	return pl != null and "is_exhausted" in pl and bool(pl.is_exhausted)
+	return pl != null and (pl.get("is_exhausted") == true or pl.get("is_dead") == true or pl.get("escaping") == true)      # (the dead used to open doors in the death beat, and the freed player took the game over with them)
 
 
-static func _player_hidden(me: Node) -> bool:
+## What a press of the key asks, for the things that also answer a CLICK (round 59: the clicks never asked. Behind a loveseat, whose search point is a pixel from the hiding place, one click went through its cushions
+## with the player still unseen; and one collapsed on the floor could take what lay beside them). True = the thing does not act and does not claim it: the click falls through to the player's own click-to-move,
+## which brings a hidden player OUT and walks them there.
+static func click_waits(me: Node) -> bool:
+	return WorldState.loot_open or player_hidden(me) or _player_down(me)
+
+
+static func player_hidden(me: Node) -> bool:
 	var tree: SceneTree = me.get_tree()
 	if tree == null:
 		return false
@@ -141,15 +158,23 @@ static func _ready(n: Node) -> bool:
 	return n.has_method("interact_ready") and bool(n.call("interact_ready"))
 
 
-## [distance, rank, instance id]
-static func _key(n: Node, px: float) -> Array:
+## [stands aside, distance (a door's is never under `body_at`), rank, instance id]
+static func _key(n: Node, px: float, body_at: float) -> Array:
 	var x: float = float(n.call("interact_x")) if n.has_method("interact_x") else n.global_position.x
-	var rank: int = int(n.call("interact_rank")) if n.has_method("interact_rank") else RANK_THING
-	return [absf(px - x), rank, n.get_instance_id()]
+	var rank: int = _rank(n)
+	var aside: int = 1 if n.has_method("interact_aside") and bool(n.call("interact_aside")) else 0
+	var far: float = absf(px - x)
+	if rank == RANK_DOOR:
+		far = maxf(far, body_at)
+	return [aside, far, rank, n.get_instance_id()]
+
+
+static func _rank(n: Node) -> int:
+	return int(n.call("interact_rank")) if n.has_method("interact_rank") else RANK_THING
 
 
 static func _less(a: Array, b: Array) -> bool:
-	for i in range(3):
+	for i in range(a.size()):
 		if a[i] != b[i]:
 			return a[i] < b[i]
 	return false

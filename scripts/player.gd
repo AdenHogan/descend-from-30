@@ -6,12 +6,20 @@ const CROUCH_SPEED = 60.0
 const SCAVENGE_SPEED = 80.0
 const PUSH_DURATION = 0.8
 const PUSH_RANGE = 40.0
+# LOW THINGS ARE KICKED (owner round 77, killed by a Bloated: "I couldn't tell if I was pushing it back or not... as that enemy is low down, the push animation should be a kick"). The same button, price and rules;
+# it is quicker than the shove and sends them further.
+const KICK_DURATION := 0.5
+const KICK_SPEED := 430.0          # ... about 40 px along the floor, where a shove is 9 (the shove's own 9 px was the "couldn't tell")
+const KICK_UNDER := 52.0           # px over the floor: drawn no higher than this is low (a person is 85-90)
+const KICK_HOP := 9.0
 const PUSH_BEHIND_PENALTY := 40.0   # a push prefers the enemy in front of you over one behind
 const PUSH_FORCE = 100.0
 const PUSH_STRIKE_SLACK := 6.0       # anything within its OWN strike reach (+ this) can be shoved, however far back in a crowd it stands
+const PUSH_STRIKER_FIRST := 45.0     # px: of those in front, the one whose blow is on its way is shoved before one that only stands nearer (three crowd ranks: enemy_crowd.GAP)
 const PUSH_SPENT_PENALTY := 500.0    # an enemy already reeling from a shove is picked last — another shove on it is wasted
 const PUSH_MAKE_WAY_RANGE := 90.0    # a shove also lets the player slip past the rest of the line this close on that side
-const MODE_SWITCH_TIME = 0.2
+const MODE_SWITCH_TIME = 0.3      # the weapon comes off the back or the hip in this (0.2 until round 71: too short to see)
+const TORCH_REACH_TIME := 0.3     # the torch out of a pocket and back; it does not stop the player: any move or blow cuts it short
 
 const DEV_MODE = true
 # F1 item spawning is now a typed prompt (dev_item_prompt.gd) — pick any item by
@@ -44,9 +52,12 @@ const WEAPON_RANGES = {
 	"sword": 50.0,
 	"bat": 65.0
 }
+# A knife 2 and a sword 3 (round 60; both were 1). At 1 a blade needed 4.7 swings for a floor-15 Servant (a blade's last blow also fails to finish it four times in ten) against a hammer's 1.7: the rare sword cost
+# 47 breath a kill to the hammer's 22 and lost to three Servants, a kitchen knife killed one and a half in its whole life and lost to two (tools/fight_lab.tscn `kill`, `groups --weapon=`; docs/ENEMY_TUNING.md).
+# Now the three cost about the same breath a kill and differ in what they are like: a knife is cheap, quick, short and soon spent; a sword is quick and lasts; a blunt weapon is slow, reaches furthest and knocks down.
 const WEAPON_DAMAGE = {
-	"knife": 1,
-	"sword": 1,
+	"knife": 2,
+	"sword": 3,
 	"bat": 3
 }
 const WEAPON_COOLDOWN = {
@@ -54,6 +65,7 @@ const WEAPON_COOLDOWN = {
 	"sword": 0.5,
 	"bat": 0.8
 }
+const GUN_KICK_TIME := 0.4         # how long the drawn hands jump and settle after a shot
 const GUN_RANGE_CLOSE = 120.0
 const GUN_RANGE_MID = 250.0
 
@@ -72,7 +84,8 @@ enum HealthState {HEALTHY, HURT, INJURED, WOUNDED, SEVERELY_WOUNDED, DYING}
 var health_state: HealthState = HealthState.HEALTHY
 
 var is_crouching = false
-var is_running = false          # actively sprint-moving this frame (read by fire: run THROUGH fire unburned)
+var is_kick := false               # the shove under way is a kick
+var is_running = false          # actively sprint-moving this frame (a dark hiding spot and a Seam's slash read it; fire does not: BurnClock)
 var burn_points: int = 0        # fire ticks not yet worth a health stage (receive_burn: two make one)
 
 # --- ANTI-STUCK SAFETY NET (owner: "there can be NO blockages preventing a player from
@@ -142,6 +155,7 @@ const EXIT_FADE_SHARE = 0.55    # … and fading into the corridor's dark over t
 const MELEE_PLANE_TOLERANCE = 48.0
 const KNOCK_PAUSE = 0.5
 var is_cutscene: bool = false
+var untouchable: bool = false          # no blow lands (stairwell.gd, while a pried barricade comes down around a held player)
 # Set when the player commits to leaving the building (lobby door): from here the escape can't be
 # undone by a stray hit or the dying countdown — it would otherwise run BOTH the death flow and the
 # exit flow at once.
@@ -177,6 +191,7 @@ const TORCH_ENERGY_BY_RUN := [0.5, 1.0, 1.55]     # additive, like every light: 
 const TORCH_SCALE := 0.95                         # x the 256 px cookie reach = ~243 world px of beam
 const TORCH_COLOR := Color(1.0, 0.95, 0.82)
 const TORCH_LENS := Vector2(9.0, -7.0)            # the lens from our origin, facing right (the aiming pose's hands)
+const TORCH_REACH := 9.0                          # fist to lens on the drawn torch, held.png px
 const TORCH_HUD_EVERY := 1.0                      # how often the in-hand vial is redrawn as the battery runs down
 var torch_on: bool = false
 var _torch_light: PointLight2D = null
@@ -198,7 +213,7 @@ var _hide_was_crouching := false    # the stance before a STANDING hiding place 
 var _back_return_y := 0.0           # the walking line to step back down to
 var _back_base_scale := Vector2.ONE
 var _back_stepping := false         # mid step-up / step-down tween
-var _overlay: Node = null            # Joe's hand-drawn overlay (scripts/hand_drawn_overlay.gd), found on first use; stays null for every other character
+var _overlay: Node = null            # the character's hand-drawn overlay (scripts/hand_drawn_overlay.gd; all four have one since round 61), found on first use; stays null when their drawings are switched off
 var _crouch_down_t := 0.0            # seconds of the crouching-down drawing still to show (Joe's overlay), counted from the moment the stance begins
 var _was_crouching := false
 var _search_node: Node2D = null     # the node whose loot panel is open (loot_ui.open tells us): Joe stands turned toward it for the search (owner 2026-12-08)
@@ -211,20 +226,6 @@ var _plane_base_pos: Vector2 = Vector2.ZERO
 
 # Audio (docs/SOUND_STEALTH.md audio pass). Carpet steps for the quiet
 # gaits, concrete for the loud ones — the sound mirrors the noise model.
-const FOOTSTEPS_SOFT = [
-	preload("res://assets/audio/footsteps/footstep_carpet_000.ogg"),
-	preload("res://assets/audio/footsteps/footstep_carpet_001.ogg"),
-	preload("res://assets/audio/footsteps/footstep_carpet_002.ogg"),
-	preload("res://assets/audio/footsteps/footstep_carpet_003.ogg"),
-	preload("res://assets/audio/footsteps/footstep_carpet_004.ogg"),
-]
-const FOOTSTEPS_HARD = [
-	preload("res://assets/audio/footsteps/footstep_concrete_000.ogg"),
-	preload("res://assets/audio/footsteps/footstep_concrete_001.ogg"),
-	preload("res://assets/audio/footsteps/footstep_concrete_002.ogg"),
-	preload("res://assets/audio/footsteps/footstep_concrete_003.ogg"),
-	preload("res://assets/audio/footsteps/footstep_concrete_004.ogg"),
-]
 const GUNSHOT_STREAM = preload("res://assets/audio/gunshot.wav")
 const MELEE_THUNK = [
 	preload("res://assets/audio/impacts/impactWood_medium_000.ogg"),
@@ -242,6 +243,8 @@ var footstep_player: AudioStreamPlayer2D = null
 var gunshot_player: AudioStreamPlayer2D = null
 var melee_player: AudioStreamPlayer2D = null
 var footstep_timer: float = 0.0
+const ACHE_GAP := Vector2(9.0, 16.0)
+var _ache_t: float = 4.0
 
 # Click-to-move (playtest feedback): LMB sets a walk target. Keyboard input
 # always overrides. In scavenge mode a far anchor click walks + auto-loots;
@@ -282,16 +285,19 @@ var _pack_k: float = 0.0                 # how far down the lean is (0 upright .
 func _ready() -> void:
 	add_to_group("player")
 	WorldState.loot_open = false  # defensive: never carry a stuck loot lock into a new scene
+	WorldState.interaction_handled = false       # ...nor the last place's spent press (a character who died mid-search left it on for the next one)
 	# ACTOR LAYER (z 1) — the player, like enemies, always renders above the
 	# corridor backdrop (walls, static doors, the merchant's elevator doors,
 	# and future dynamic door art at z 0). Keep new door/entrance visuals at
 	# z 0 and they'll sit behind bodies automatically.
 	z_index = 1
 	_setup_player_light()
+	BabyBundle.on_player(self)                    # (quest 003: seen only while there is a baby to carry)
 	PlayerRig.apply(self, animated_sprite, WorldState.current_character())       # the new characters' sprites (scripts/player_rig.gd); a no-op if a character has no art
 	GroundShadow.attach(self, animated_sprite)        # the contact shadow under the feet (scripts/ground_shadow.gd)
 	DarkSpot.ensure(self)                             # the dark itself is a place to hide (scripts/dark_spot.gd): one per player, always where they are
 	_setup_gun_animations()
+	add_child(BuildingSounds.new())
 	footstep_player = AudioStreamPlayer2D.new()
 	footstep_player.name = "FootstepPlayer"
 	footstep_player.max_distance = 500.0
@@ -314,6 +320,9 @@ func _ready() -> void:
 	health_state = HealthState.values()[WorldState.player_health]
 	is_dying = WorldState.is_dying
 	dying_timer = WorldState.dying_timer
+	if health_state == HealthState.DYING and not is_dying:       # (a save made in the death beat: the last step of health always means dying, or they could neither live nor die)
+		is_dying = true
+		WorldState.is_dying = true
 	HUD.update_portrait(health_state)
 	HUD.update_mode_indicator()
 	HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
@@ -328,7 +337,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	# The hit flash (pure red modulate) must wear off whatever state we're in — it used to tick
+	# (Round 77, owner: "I don't mean the player character should turn red": the figure is never tinted; the avatar's face flashes, scripts/hud_avatar.gd.) The hurt beat must wear off whatever state we're in — it used to tick
 	# only on the normal-movement path below, so a hit taken while dying, listening, switching
 	# stance or mid-cutscene (door approach, stair/balcony step) left the player SOLID RED until
 	# that state ended (the whole dying countdown). Ticked first, before any early return.
@@ -337,6 +346,7 @@ func _physics_process(delta: float) -> void:
 		if hit_flash_timer <= 0:
 			is_hit = false
 			animated_sprite.modulate = Color(1, 1, 1, 1)
+	_carry_tick()
 	_torch_tick(delta)
 	WorldState.tick_surge(delta)          # the Adrenaline Junkie clock runs in every state - hiding, collapsed, mid-switch - not only while the legs move
 	if is_dead:
@@ -362,7 +372,8 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if is_dying:
-		dying_timer -= delta
+		if not Transition.busy:                                  # (never behind a fade: the player is about to be freed with the scene, and the game over with them)
+			dying_timer -= delta
 		WorldState.dying_timer = dying_timer
 		if dying_timer <= 0:
 			_die()
@@ -381,10 +392,12 @@ func _physics_process(delta: float) -> void:
 
 	if is_switching_mode:
 		mode_switch_timer -= delta
+		_reach_tick(delta)
 		velocity.x = 0
 		_move_locked()
 		if mode_switch_timer <= 0:
 			is_switching_mode = false
+			_reach_clip = ""
 			WorldState.is_scavenge_mode = !WorldState.is_scavenge_mode
 			animated_sprite.play("idle")
 			HUD.update_mode_indicator()
@@ -395,6 +408,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if is_listening:
+		_set_pose("listen")
 		# Rooted and vulnerable — the world keeps moving while you focus.
 		# ANY break (movement, or an action) cancels the listen immediately
 		# with NO report. Only holding still to the end delivers the read.
@@ -441,7 +455,8 @@ func _physics_process(delta: float) -> void:
 	elif has_move_target:
 		var dx = move_target_x - global_position.x
 		if abs(dx) <= 8.0:
-			_arrive_at_move_target()
+			if hide_spot == null:                 # (hidden, a click on something right beside us brings us out first - the hiding's own block, below - and THEN we have arrived)
+				_arrive_at_move_target()
 		else:
 			direction = signf(dx)
 	# Stepped up at set-back furniture (the BACK plane): not a walking plane — no left/right up here.
@@ -506,7 +521,7 @@ func _physics_process(delta: float) -> void:
 			is_pushing = false
 
 	WorldState.sync_overload()      # a load with no backpack halves the stamina bar the same frame
-	# Actively running (sprint gait, moving): lets the player DASH through fire unburned.
+	# Actively running (sprint gait, moving).
 	is_running = is_sprinting and direction != 0 and (WorldState.stamina > 0 or WorldState.god_mode)
 	_stamina_tick(delta, direction, is_sprinting)
 	if is_exhausted:                # that step used the last of the breath: down this frame, not the next
@@ -575,27 +590,35 @@ func _physics_process(delta: float) -> void:
 	else:
 		var equipped_weapon = _get_equipped_weapon_type()
 		if torch_on:
-			equipped_weapon = "torch"        # a lit torch is held out in its own pose (it used the gun's until round 50a)
+			equipped_weapon = "torch"
+		elif WorldState.is_scavenge_mode:
+			equipped_weapon = ""             # put away: they stand and walk with their hands free
+		# a lit torch is held out in its own pose (it used the gun's until round 50a)
 		if direction == 0:
 			match equipped_weapon:
-				"sword", "knife", "bat": animated_sprite.play(PlayerRig.hold_anim(animated_sprite, equipped_weapon, "idle"))
-				"gun": animated_sprite.play("gun_idle")
-				"torch": animated_sprite.play(PlayerRig.torch_anim(animated_sprite, "idle"))
+				"sword", "knife", "bat": PlayerRig.play_as(animated_sprite, _held_pose() + "_idle", PlayerRig.hold_anim(animated_sprite, equipped_weapon, "idle"))
+				"gun": PlayerRig.play_as(animated_sprite, "gun_idle", "gun_idle")
+				"torch": PlayerRig.play_as(animated_sprite, "torch_idle", PlayerRig.torch_anim(animated_sprite, "idle"))
 				_: animated_sprite.play("idle")
 		elif is_sprinting and WorldState.stamina > 0:
 			match equipped_weapon:
-				"sword", "knife", "bat": animated_sprite.play(PlayerRig.hold_anim(animated_sprite, equipped_weapon, "run"))
-				"gun": animated_sprite.play("gun_run")
-				"torch": animated_sprite.play(PlayerRig.torch_anim(animated_sprite, "run"))
+				"sword", "knife", "bat": PlayerRig.play_as(animated_sprite, _held_pose() + "_run", PlayerRig.hold_anim(animated_sprite, equipped_weapon, "run"))
+				"gun": PlayerRig.play_as(animated_sprite, "gun_run", "gun_run")
+				"torch": PlayerRig.play_as(animated_sprite, "torch_run", PlayerRig.torch_anim(animated_sprite, "run"))
 				_: animated_sprite.play("run")
 		else:
 			match equipped_weapon:
-				"sword", "knife", "bat": animated_sprite.play(PlayerRig.hold_anim(animated_sprite, equipped_weapon, "walk"))
-				"gun": animated_sprite.play("gun_walk")
-				"torch": animated_sprite.play(PlayerRig.torch_anim(animated_sprite, "walk"))
+				"sword", "knife", "bat": PlayerRig.play_as(animated_sprite, _held_pose() + "_walk", PlayerRig.hold_anim(animated_sprite, equipped_weapon, "walk"))
+				"gun": PlayerRig.play_as(animated_sprite, "gun_walk", "gun_walk")
+				"torch": PlayerRig.play_as(animated_sprite, "torch_walk", PlayerRig.torch_anim(animated_sprite, "walk"))
 				_: animated_sprite.play("walk")
 
-	_set_pose(pose)
+	if pose == "" and hide_spot != null:
+		pose = PlayerRig.hide_pose(hide_spot)       # (a character with no such drawing keeps the crouch or the stand)
+	if _reach_clip != "" and (pose != "" or direction != 0 or is_attacking or is_pushing or is_rolling or is_hit):
+		_reach_clip = ""                            # (a torch half out of the pocket: whatever they do next comes first)
+	if not _reach_tick(delta):
+		_set_pose(pose)
 	if is_rolling:
 		velocity.x = _roll_dir * ROLL_DISTANCE / ROLL_TIME      # a committed roll: no steering, no stopping
 	elif is_pushing:
@@ -629,13 +652,13 @@ func _physics_process(delta: float) -> void:
 		footstep_timer -= delta
 		if footstep_timer <= 0.0:
 			footstep_timer = FOOTSTEP_INTERVAL[noise_key]
-			var pool = FOOTSTEPS_SOFT if noise_key in ["crouch", "scavenge"] else FOOTSTEPS_HARD
-			footstep_player.stream = pool.pick_random()
+			footstep_player.stream = Foley.one(Foley.step_set(noise_key, _in_flat()))
 			footstep_player.volume_db = FOOTSTEP_VOLUME[noise_key]
 			footstep_player.pitch_scale = randf_range(0.92, 1.08)
 			footstep_player.play()
 	else:
 		footstep_timer = 0.0
+	_ache(delta)
 	_sync_gait_cadence()
 
 
@@ -644,14 +667,62 @@ func face_search_node(node: Node) -> void:
 	_search_node = node as Node2D
 
 
-## Ask Joe's hand-drawn overlay (scripts/hand_drawn_overlay.gd) to draw the clip `name` instead of the template's animation for `ttl` seconds, again with every call ("" = no pose, at once); `scrub` >= 0 shows
-## it at exactly that fraction of its length. A no-op for every other character: they have no overlay, and their sprite plays on as it always did.
+## Ask the hand-drawn overlay (scripts/hand_drawn_overlay.gd) to draw the clip `name` instead of the template's animation for `ttl` seconds, again with every call ("" = no pose, at once); `scrub` >= 0 shows
+## it at exactly that fraction of its length. A no-op when there is no overlay (the character's drawings are switched off): the template sprite plays on as it always did.
 func _set_pose(name: String, ttl: float = 0.2, scrub: float = -1.0) -> void:
 	if _overlay == null or not is_instance_valid(_overlay):
 		_overlay = get_node_or_null("HandDrawnOverlay")
 		if _overlay == null:
 			return
 	_overlay.set_pose(StringName(name), ttl, scrub)
+
+
+## What the drawn hands hold this frame: the lit torch, else the weapon in the selected slot (a blow that breaks or spends it keeps it in the fist until the blow is over).
+const HELD_BY_TYPE := HandDrawnOverlay.HELD_BY_TYPE
+
+
+func _carry_tick() -> void:
+	if _overlay == null or not is_instance_valid(_overlay):
+		_overlay = get_node_or_null("HandDrawnOverlay")
+		if _overlay == null:
+			return
+	var kind := _get_equipped_weapon_type()
+	var selected := _held_id(kind) if kind != "" else ""
+	_wear_tick(selected)
+	if is_cutscene or is_dead or is_dying or escaping or hide_spot != null:
+		_reach_clip = ""                        # (something else has the body)
+	if _reach_clip != "":
+		_overlay.carry(_reach_item)
+	elif torch_on:
+		_overlay.carry("torch")
+	elif is_attacking:
+		if selected != "":
+			_overlay.carry(selected)             # (a blow that spends the weapon keeps it in the fist until the blow is over)
+	else:
+		_overlay.carry("" if WorldState.is_scavenge_mode else selected)      # searching, both hands are free: it is on the back or the hip
+
+
+## Which drawing stands for the weapon in the selected slot: its own, else its type's.
+func _held_id(kind: String) -> String:
+	return _drawn_id(str(WorldState.get_item_id_at(HUD.selected_slot)), kind)
+
+
+func _drawn_id(id: String, kind: String) -> String:
+	return HandDrawnOverlay.drawn_id(id, kind)
+
+
+## A bat, a cricket bat or a golf club is held in both hands (owner, round 70b); a blade or a hammer in one. The list is tools/art/neighbours.py TWO_HANDED.
+func _two_handed() -> bool:
+	return NeighbourRig.meta()["held"]["two_handed"].has(_held_id(_get_equipped_weapon_type()))
+
+
+func _held_pose() -> String:
+	return "hold2" if _two_handed() else "hold"
+
+
+## The drawing of a blow: the two-handed swing is for what is held in two hands (a hammer comes down in one, as the sword's cut does).
+func _held_blow(weapon_type: String) -> String:
+	return "swing_sword" if weapon_type == "bat" and not _two_handed() else "swing_" + weapon_type
 
 
 ## How long the overlay's clip of that name takes to play through, seconds (0.0 when there is no overlay or no such clip).
@@ -693,7 +764,7 @@ func _stamina_tick(delta: float, direction: float, sprinting: bool) -> void:
 	elif direction != 0 and not is_pushing and not is_crouching and not WorldState.is_scavenge_mode:
 		spent = true
 		WorldState.stamina = StaminaRules.drain(WorldState.stamina, WorldState.get_walk_drain(), delta)
-	elif WorldState.is_scavenge_mode:
+	elif WorldState.is_scavenge_mode and not WorldState.refill_held():
 		WorldState.stamina = StaminaRules.refill(WorldState.stamina, WorldState.get_reserve_line(), WorldState.get_refill_rate(), delta)
 	if WorldState.stamina != before:
 		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
@@ -725,6 +796,7 @@ func _begin_collapse() -> void:
 	_attack_buffered_until = -1.0
 	_clear_move_target()
 	velocity.x = 0
+	Foley.say(self, "pant")
 	HUD.show_feedback("Out of breath!", true)
 
 
@@ -737,11 +809,15 @@ func _last_gasp() -> void:
 	if not WorldState.is_scavenge_mode:
 		WorldState.is_scavenge_mode = true
 		HUD.update_mode_indicator()
+	Foley.say(self, "pant")
 	HUD.show_feedback("Last gasp - still on your feet.", true)
 
 
 func _exhausted_tick(delta: float) -> void:
 	exhaust_timer -= delta
+	var throat = get_node_or_null("Throat")
+	if throat == null or not throat.playing:
+		Foley.say(self, "pant")
 	var before: float = WorldState.stamina
 	WorldState.stamina = StaminaRules.refill(WorldState.stamina, WorldState.get_reserve_line(), WorldState.get_refill_rate(), delta)
 	if WorldState.stamina != before:
@@ -784,6 +860,9 @@ func can_start_roll() -> bool:
 
 
 func _start_roll() -> void:
+	Foley.say(self, "effort")
+	Foley.at(get_parent(), "cloth", global_position, -8.0, 0.8)
+	Foley.later(get_parent(), 0.16, "fall", global_position, -19.0, 1.15)
 	_roll_dir = signf(Input.get_axis("move_left", "move_right"))
 	if _roll_dir == 0.0:
 		_roll_dir = -1.0 if animated_sprite.flip_h else 1.0
@@ -837,13 +916,55 @@ func _move_locked() -> void:
 	# Used by EVERY move path (idle, walk, listen, mode-switch, lashing, dying) so no state
 	# leaks the plane. Balcony/cutscene manage Y themselves, so skip the pin for them.
 	var y := global_position.y
+	var from_x := global_position.x
 	# "Trying to move" = commanded horizontal velocity, and NOT already dealing with the blocker
 	# via combat (attack/push have their own means to clear it, so the net stays out of fights).
 	var wants_move := absf(velocity.x) > 1.0 and not is_pushing and not is_attacking and not is_cutscene
 	move_and_slide()
 	if not on_balcony_plane and not is_cutscene:
 		global_position.y = y
+		_hold_at_blaze(from_x)
 	_update_unjam(wants_move)
+
+
+## A BLAZE cannot be crossed on foot (FireField.hold): walking, sprinting and rolling all stop at the edge of the heat.
+const TOO_HOT_LINES := ["The flames are too hot to pass.", "Too hot. I can't get through that.", "No. Those flames are too hot to pass."]
+const TOO_HOT_EVERY := 6.0
+const RUN_BACK_LINE := "It's all round me. Back the way I came!"
+var _fire_safe_x: float = INF        # the last x stood at outside a blaze's flames on this floor
+var _fire_safe_field: Node = null
+var _too_hot_msec: int = -100000
+
+
+func _hold_at_blaze(from_x: float) -> void:
+	var field := _my_fire_field()
+	if field == null or not field.has_method("hold") or field.get_parent() != get_parent() or field.walls().is_empty():
+		_fire_safe_field = null
+		return
+	if field != _fire_safe_field:
+		_fire_safe_field = field
+		_fire_safe_x = INF
+	var to_x := global_position.x
+	var got: float = field.hold(from_x, to_x, _fire_safe_x)
+	var was_out: bool = not _in_blaze(field, from_x)
+	if was_out:
+		_fire_safe_x = from_x
+	if not is_equal_approx(got, to_x):
+		global_position.x = got
+		velocity.x = 0.0
+		_clear_move_target()
+		if Time.get_ticks_msec() - _too_hot_msec > int(TOO_HOT_EVERY * 1000.0):
+			_too_hot_msec = Time.get_ticks_msec()
+			HUD.show_speech(TOO_HOT_LINES[randi() % TOO_HOT_LINES.size()], 3.0)
+	elif was_out and _in_blaze(field, to_x):
+		HUD.show_speech(RUN_BACK_LINE, 2.5)
+
+
+func _in_blaze(field: Node, x: float) -> bool:
+	for w in field.walls():
+		if x > w.x and x < w.y:
+			return true
+	return false
 
 
 func _update_unjam(wants_move: bool) -> void:
@@ -961,16 +1082,7 @@ func _get_equipped_weapon_type() -> String:
 
 
 func _get_weapon_type(item_data: Dictionary) -> String:
-	var item_name = item_data.get("name", "").to_lower()
-	if item_name.contains("knife") or item_name.contains("scalpel"):
-		return "knife"
-	elif item_name.contains("sword") or item_name.contains("katana") or item_name.contains("machete"):
-		return "sword"
-	elif item_name.contains("bat") or item_name.contains("club") or item_name.contains("wrench") or item_name.contains("hammer"):
-		return "bat"
-	elif item_name.contains("gun") or item_name.contains("pistol") or item_name.contains("rifle") or item_name.contains("shotgun"):
-		return "gun"
-	return ""
+	return HandDrawnOverlay.weapon_kind(item_data)
 
 
 func _get_weapon_damage_type(weapon_type: String) -> String:
@@ -985,6 +1097,7 @@ func _get_weapon_damage_type(weapon_type: String) -> String:
 # scripts/enemy_plane.gd). A zombie on the floor under the balcony can't be hit from it, and can't
 # hit back, until one of you steps to the other line.
 const ENEMY_PLANE := preload("res://scripts/enemy_plane.gd")
+const EnemyFeet := preload("res://scripts/enemy_feet.gd")
 const GROUND_SLOW := preload("res://scripts/ground_slow.gd")          # a sticky floor slows walking (round 51e: the Bulb's gloop)
 func _same_plane(zombie: Node) -> bool:
 	return ENEMY_PLANE.same_plane(zombie, self)
@@ -1068,11 +1181,9 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 
 	is_attacking = true
 	attack_cooldown_timer = WEAPON_COOLDOWN.get(weapon_type, 0.5) * instance.perk_mult("cooldown")   # tuning: Handling
-	animated_sprite.play(PlayerRig.swing_anim(animated_sprite, weapon_type))      # the weapon in hand (knife / sword / bat), or the old single swing
-	# Swing sound: slice for blades, thunk for blunt weapons.
-	melee_player.stream = (MELEE_SLICE if weapon_type in ["knife", "sword"] else MELEE_THUNK).pick_random()
-	melee_player.pitch_scale = randf_range(0.9, 1.1)
-	melee_player.play()
+	PlayerRig.play_as(animated_sprite, _held_blow(weapon_type), PlayerRig.swing_anim(animated_sprite, weapon_type), attack_cooldown_timer)      # the weapon in hand (knife / sword / bat), or the old single swing
+	Foley.swing(self, weapon_type)            # the air, hit or miss: what it lands on speaks for itself below
+	Foley.effort(self)
 
 	var attack_range = WEAPON_RANGES.get(weapon_type, 40.0) + instance.perk_add("reach")      # tuning: Reach
 	var damage = WEAPON_DAMAGE.get(weapon_type, 1) + WorldState.get_melee_damage_bonus() \
@@ -1128,11 +1239,13 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 		second = null
 	if target != null:
 		target.receive_damage(_perk_blow(instance, target, damage), damage_type)
+		Foley.hit(target, weapon_type)
 		hit_something = true
 		_weapon_mods_on_hit(instance, target)
 		# Sweeping Blow: the same swing also catches the next enemy in reach.
 		if second != null and instance.has_perk_flag("sweep") and not second.is_dead:
 			second.receive_damage(_perk_blow(instance, second, damage), damage_type)
+			Foley.hit(second, weapon_type, -10.0)
 			_weapon_mods_on_hit(instance, second)
 
 	# Mended: a killing blow doesn't wear the weapon.
@@ -1148,6 +1261,7 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 			if HUD.selected_slot == slot_index:
 				HUD.selected_slot = -1
 			HUD.refresh_inventory()
+			Foley.at(get_parent(), "break", global_position, -7.0)
 			HUD.show_feedback(weapon_name + " broke — repair it with a toolbox or at a workbench.")
 		else:
 			HUD.refresh_inventory()
@@ -1220,6 +1334,7 @@ func _do_gun_attack(instance: ItemInstance, _slot_index: int) -> void:
 			HUD.show_feedback("Magazine empty — use the gun to reload.")
 		else:
 			HUD.show_feedback("No ammo.")
+		Foley.at(get_parent(), "dry", global_position, -8.0)
 		return
 	if is_attacking:
 		return
@@ -1254,10 +1369,11 @@ func _do_gun_attack(instance: ItemInstance, _slot_index: int) -> void:
 		instance.mag_count -= 1
 		worn_out = instance.register_shot() and instance.is_depleted
 	HUD.refresh_inventory()
-	animated_sprite.play("gun_shoot")
+	PlayerRig.play_as(animated_sprite, "gun_shoot", "gun_shoot", minf(attack_cooldown_timer, GUN_KICK_TIME))
 	gunshot_player.pitch_scale = randf_range(0.95, 1.05)
 	gunshot_player.volume_db = -20.0 if instance.has_perk_flag("silenced") else -4.0
 	gunshot_player.play()
+	Foley.later(get_parent(), 0.35, "casing", feet_position(), -4.0)
 	var outcome = _calculate_gun_outcome(nearest_dist, instance.is_damaged, instance)
 	if outcome != "miss" and _hurt_miss(nearest):
 		outcome = "miss"
@@ -1270,6 +1386,7 @@ func _do_gun_attack(instance: ItemInstance, _slot_index: int) -> void:
 	if nearest.has_method("receive_hit_from_gun"):
 		nearest.receive_hit_from_gun(outcome)
 	if outcome != "miss":
+		Foley.hit(nearest, "bullet")
 		_gun_perk_followthrough(instance, nearest)
 		_weapon_mods_on_hit(instance, nearest)
 	# Gunfire is LOUD (GDD: noise draws enemies) — whole-floor noise event. (A Silencer isn't.)
@@ -1347,9 +1464,15 @@ func _do_push() -> void:
 		WorldState.stamina = StaminaRules.pay(WorldState.stamina, WorldState.push_cost())
 		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
 	is_pushing = true
-	push_timer = PUSH_DURATION
-	animated_sprite.play("punch_jab")
+	is_crouching = false           # it is done standing, whatever they were doing (a shove from a crouch showed nothing at all: owner round 77, "all felt a bit non responsive")
+	_crouch_down_t = 0.0
+	_set_pose("")
 	var target = push_target()
+	is_kick = target != null and lies_low(target)
+	push_timer = KICK_DURATION if is_kick else PUSH_DURATION
+	PlayerRig.play_as(animated_sprite, "kick" if is_kick else "shove", "punch_jab", push_timer)
+	Foley.say(self, "heave")
+	Foley.at(get_parent(), "claw", global_position, -16.0, 0.8)
 	if target == null:
 		return
 	# ONE body per push (owner round 9: "push should never mass stun, only ever one by one" — a
@@ -1358,9 +1481,34 @@ func _do_push() -> void:
 	var push_dir = signf(target.global_position.x - global_position.x)
 	if push_dir == 0.0:
 		push_dir = -1.0 if animated_sprite.flip_h else 1.0
+	animated_sprite.flip_h = push_dir < 0.0
 	if target.has_method("receive_push"):
+		var took: bool = not _push_spent(target)
 		target.receive_push(push_dir * PUSH_FORCE * WorldState.get_push_mult())
+		if is_kick and took:
+			_kick_lands(target, push_dir)
+		else:
+			Foley.at(get_parent(), "boot", target.global_position, -13.0, 0.9)      # two hands in the chest
 	_make_way_through(target, push_dir)
+
+
+## Is this something down on the floor - the Bloated, its halves, anything lying there - so that a shove would go over it? Read off what is DRAWN, against the height of a standing person: no list of kinds.
+func lies_low(target: Node) -> bool:
+	var spr = target.get("animated_sprite")
+	if not (spr is AnimatedSprite2D) or not (target is Node2D) or not target.is_in_group("zombie") or target.get("_h") != null:
+		return false                                # (a person is never kicked, nor what flies)
+	return EnemyFeet.collision_bottom(target) - EnemyFeet.drawn_top(spr) < KICK_UNDER
+
+
+## The boot lands: the thing hops back off the floor, with a thump, so it plainly went somewhere.
+func _kick_lands(target: Node2D, dir: float) -> void:
+	target.velocity.x = dir * KICK_SPEED * WorldState.get_push_mult()
+	Foley.at(get_parent(), "boot", target.global_position, -5.0)
+	var spr: AnimatedSprite2D = target.animated_sprite
+	var rest: Vector2 = spr.offset
+	var tw := spr.create_tween()
+	tw.tween_property(spr, "offset", rest + Vector2(0.0, -KICK_HOP / absf(spr.scale.y)), 0.09).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(spr, "offset", rest, 0.14).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 
 
 func push_target():
@@ -1381,7 +1529,7 @@ func push_target():
 		if edge_dist > PUSH_RANGE and not _can_strike_me(zombie, dx):
 			continue
 		var score: float = edge_dist + (0.0 if signf(dx) == facing or dx == 0.0 else PUSH_BEHIND_PENALTY) + _lying_penalty(zombie) \
-			+ (PUSH_SPENT_PENALTY if _push_spent(zombie) else 0.0)
+			+ (PUSH_SPENT_PENALTY if _push_spent(zombie) else 0.0) - (PUSH_STRIKER_FIRST if signf(dx) == facing and _mid_swing(zombie) else 0.0)
 		if score < best_score:
 			best_score = score
 			best = zombie
@@ -1391,6 +1539,11 @@ func push_target():
 func _can_strike_me(zombie: Node, dx: float) -> bool:
 	# It can hurt me from where it stands (a body back in a crowd, a long arm) → the shove reaches it too.
 	return zombie.has_method("strike_reach") and absf(dx) <= zombie.strike_reach() + PUSH_STRIKE_SLACK
+
+
+## Its blow is on its way (and shoving it would stop it): a body in the middle of its attack. (The Deep cannot be stopped by a shove: it is only the nearest or it is not.)
+func _mid_swing(zombie: Node) -> bool:
+	return zombie.has_method("blows_due") and not zombie.is_in_group("big_zombie") and not zombie.blows_due().is_empty()
 
 
 func _push_spent(zombie: Node) -> bool:
@@ -1424,8 +1577,57 @@ func request_mode_toggle() -> bool:
 	_clear_move_target()
 	is_switching_mode = true
 	mode_switch_timer = MODE_SWITCH_TIME
-	animated_sprite.play("air_spin")
+	var kind := _get_equipped_weapon_type()
+	var has_thing: bool = kind != "" or WorldState.get_item_id_at(HUD.selected_slot) != ""
+	if torch_on or (has_thing and _reach(_held_id(kind) if kind != "" else "", not WorldState.is_scavenge_mode, MODE_SWITCH_TIME)):
+		animated_sprite.play("idle")                 # the hand goes to the back, the hip or a pocket (a lit torch just stays where it is)
+	else:
+		animated_sprite.play("air_spin")             # nothing to take out: the old turn on the spot
 	return true
+
+
+# --- TAKING IT OUT AND PUTTING IT AWAY (round 71; the owner: "if long melee can be holstered on the back, guns and knives on the hip, then switch to combat pulls the weapon from the stored
+# position"; anything else comes out of a pocket). The drawn reaches (over the shoulder, the gun with the near hand, a blade across the body, a pocket) are scrubbed, forwards to take it out and backwards to put it away. What is worn where: `_carry_tick`.
+var _reach_clip := ""
+var _reach_item := ""
+var _reach_away := false
+var _reach_t := 0.0
+var _reach_secs := 0.0
+
+
+## Start a reach for `what` (an item id of held.png, "torch", or "" for a thing nobody has drawn: an empty hand in a pocket). False when this character has no such drawing.
+func _reach(what: String, away: bool, secs: float) -> bool:
+	var held: Dictionary = NeighbourRig.meta()["held"]
+	var clip := "draw_back" if held["back"].has(what) else ("draw_gun" if what == "004" else ("draw_blade" if held["hip"].has(what) else "draw_hip"))
+	if _overlay_seconds(clip) <= 0.0:
+		return false
+	_reach_clip = clip
+	_reach_item = what
+	_reach_away = away
+	_reach_t = 0.0
+	_reach_secs = secs
+	Foley.at(get_parent(), "cloth", global_position, -15.0)
+	return true
+
+
+## One frame of it; false when there is none (or it has just ended).
+func _reach_tick(delta: float) -> bool:
+	if _reach_clip == "":
+		return false
+	_reach_t += delta
+	var u: float = clampf(_reach_t / _reach_secs, 0.0, 1.0)
+	if u >= 1.0 and not is_switching_mode:
+		_reach_clip = ""
+		return false
+	_set_pose(_reach_clip, 0.2, 1.0 - u if _reach_away else u)
+	return true
+
+
+## What is worn while it is not in the hand (`HandDrawnOverlay.worn_of`: a body on the floor goes by the same rule).
+func _wear_tick(selected: String) -> void:
+	var on := HandDrawnOverlay.worn_of(WorldState.inventory.map(func(inst): return str(inst.item_id)), selected)
+	if on != _overlay.worn:
+		_overlay.wear(on["back"], on["hip"])
 
 
 func approach_door(door_global: Vector2, on_arrive: Callable = Callable()) -> void:
@@ -1446,8 +1648,15 @@ func approach_door(door_global: Vector2, on_arrive: Callable = Callable()) -> vo
 	_set_pose("")
 	animated_sprite.play("idle")
 	is_cutscene = false
-	if on_arrive.is_valid():
+	if on_arrive.is_valid() and not is_dead:
 		on_arrive.call()
+
+
+## Has something taken the hands or the eyes off a long job (a flat's boards, a forced door, a stairwell's barricade)? One rule for all of them: a blow, death, a swing, a shove, a roll,
+## a change of stance, listening, being winded, the pack, a search, a hiding place, a scene that moves the body.
+func hands_taken() -> bool:
+	return is_dead or escaping or is_cutscene or is_hit or is_attacking or is_pushing or is_rolling or is_switching_mode or is_listening or is_exhausted \
+			or pack_phase != "" or WorldState.loot_open or hide_spot != null
 
 
 ## Hold the player still for a scripted scene (the tutorial neighbour getting up): rooted, facing `face_x`, no walk target, idle.
@@ -1554,14 +1763,15 @@ func knock_door(door_global: Vector2, on_done: Callable = Callable()) -> void:
 	is_cutscene = true
 	_clear_move_target()
 	velocity = Vector2.ZERO
-	var start = global_position
-	var target = Vector2(door_global.x, global_position.y - APPROACH_DEPTH)
+	var start := Vector2(global_position.x, _leave_the_floor())
+	var target = Vector2(door_global.x, start.y - APPROACH_DEPTH)
 	animated_sprite.flip_h = target.x < global_position.x
 	animated_sprite.play("walk")
 	var tw = create_tween()
 	tw.tween_property(self, "global_position", target, APPROACH_TIME)
 	await tw.finished
-	animated_sprite.play("idle")  # knock frames go here
+	animated_sprite.play("idle")
+	_set_pose("knock", 0.44 + KNOCK_PAUSE)
 	# Knock: a couple of quick raps (placeholder — wood impact).
 	for i in range(2):
 		if melee_player != null:
@@ -1827,6 +2037,7 @@ func begin_pack() -> bool:
 	_pack_prop.depth = depth
 	_pack_prop.position = Vector2(_pack_prop.direction * 24.0 * depth, WorldState.PLAYER_FEET_OFFSET)
 	add_child(_pack_prop)
+	Foley.at(get_parent(), "zip", global_position, -9.0)
 	return true
 
 
@@ -1839,6 +2050,7 @@ func end_pack(slam: bool = false) -> void:
 		_pack_finish()
 		HUD.show_feedback("The pack slams shut.")
 	elif pack_phase != "stand":
+		Foley.at(get_parent(), "cloth", global_position, -11.0)
 		pack_phase = "stand"
 		_pack_k_at_stand = _pack_k
 		_pack_stand_total = PACK_STAND_TIME * maxf(_pack_k, 0.05)      # stand up from wherever the lean had got to
@@ -1940,6 +2152,8 @@ func start_listen(source_pos: Vector2, report: Dictionary) -> void:
 	is_listening = true
 	listen_timer = LISTEN_DURATION * WorldState.get_listen_speed_mult()
 	listen_report_line = report.get("line", "")
+	if str(report.get("near_line", "")) != "":
+		listen_report_line += "\n" + str(report["near_line"])   # how close to the door the nearest one really is
 	if str(report.get("fire_line", "")) != "":
 		listen_report_line += "\n" + str(report["fire_line"])   # a fire below is heard through the floor too
 	velocity.x = 0
@@ -1975,7 +2189,7 @@ func _roll_listen_ambush() -> void:
 				far_zombies.append(zombie)
 	if not far_zombies.is_empty() and roll < LISTEN_AMBUSH_ALERT_CHANCE:
 		far_zombies.pick_random().alert_to_noise(10.0)
-	elif not any_living and roll < LISTEN_AMBUSH_SPAWN_CHANCE:
+	elif not any_living and roll < LISTEN_AMBUSH_SPAWN_CHANCE and WorldState.current_floor < 30:       # (never on the warm-up floor: its corridor is empty, and this filled it)
 		var scene_path: String = WorldState.world_scene_of(self)       # the floor I'm ON (rule 3)
 		if scene_path.contains("building_floors") or scene_path.contains("hallway"):
 			var zombie = preload("res://scenes/enemy_zombie_standard.tscn").instantiate()
@@ -2237,6 +2451,8 @@ func _try_buffered_attack() -> void:
 
 
 const EXTINGUISHER_SPRAY := preload("res://scripts/extinguisher_spray.gd")
+var _jet_no := 0          # counts the canister jets, so a blaze's cell takes one jet once (FireField.spray_span)
+var _hissed_jet := -2     # the last of them that was heard landing on flames
 const HELD_EXTINGUISHER := preload("res://scripts/held_extinguisher.gd")
 
 
@@ -2247,6 +2463,7 @@ func _spawn_extinguisher_spray(dir: float) -> void:
 	can.direction = dir
 	can.position = Vector2(dir * 10.0, 2.0)        # at the hands (child of the player, ~waist)
 	add_child(can)
+	FireSound.jet(self)
 	var spray = EXTINGUISHER_SPRAY.new()
 	spray.direction = dir
 	# Into the player's OWN scene (never current_scene: the wrong scene mid-pan, null mid-change).
@@ -2258,7 +2475,8 @@ func _spawn_extinguisher_spray(dir: float) -> void:
 ## stairwell's fire is its cells), the door-frame flames (separate decals — left alone they read
 ## as fire you "can't put out"), and any enemy set alight by a fire weapon. Floor-fire burning on
 ## an enemy goes out by itself once its ground is doused.
-func douse_span(field: Node, x0: float, x1: float) -> void:
+## `jet` >= 0: one jet of a canister, which only beats a BLAZE back a step (FireField.spray_span); -1 puts the span out outright.
+func douse_span(field: Node, x0: float, x1: float, jet: int = -1) -> void:
 	# Molotov splash fires (MolotovFire) are beaten out by the same jet — they live in the player's own scene, with or without a
 	# corridor fire field.
 	for mf in get_tree().get_nodes_in_group("molotov_fire"):
@@ -2268,13 +2486,21 @@ func douse_span(field: Node, x0: float, x1: float) -> void:
 	if not has_field and not is_inside_tree():
 		return
 	if has_field:
-		if field.has_method("extinguish_span"):
+		var mid := (x0 + x1) * 0.5
+		if jet != _hissed_jet and field.has_method("flame_near") and float(field.flame_near(mid)) <= (x1 - x0) * 0.5:
+			_hissed_jet = jet                    # (one jet, one hiss, however many of its waves reach the flames)
+			FireSound.doused(get_parent(), Vector2(mid, global_position.y))
+		if jet >= 0 and field.has_method("spray_span"):
+			field.spray_span(x0, x1, jet)
+		elif field.has_method("extinguish_span"):
 			field.extinguish_span(x0, x1)
 		else:
 			field.extinguish_at((x0 + x1) * 0.5, (x1 - x0) * 0.5)
 	var root: Node = field.get_parent() if has_field else get_parent()
 	for d in get_tree().get_nodes_in_group("door_fire"):
 		if is_instance_valid(d) and d.get_parent() == root and d.global_position.x >= x0 and d.global_position.x <= x1:
+			if has_field and jet >= 0 and field.has_method("burning_near") and field.burning_near(d.global_position.x, 44.0) and field.stage == WorldState.FIRE_BLAZE:
+				continue                 # the blaze beside that door still stands: so do the flames on its frame
 			d.queue_free()
 	for z in get_tree().get_nodes_in_group("zombie"):
 		if is_instance_valid(z) and WorldState.owning_scene_root(z) == root \
@@ -2294,10 +2520,9 @@ func _throw_can(slot_index: int) -> void:
 		return
 	is_attacking = true
 	attack_cooldown_timer = 0.5
-	animated_sprite.play(PlayerRig.throw_anim(animated_sprite))
-	melee_player.stream = MELEE_SLICE.pick_random()
-	melee_player.pitch_scale = 1.2
-	melee_player.play()
+	Foley.effort(self)
+	Foley.swing(self, "bat", -15.0)
+	PlayerRig.play_as(animated_sprite, "throw", PlayerRig.throw_anim(animated_sprite), attack_cooldown_timer)
 	var dir = -1.0 if animated_sprite.flip_h else 1.0
 	var inst_thrown = WorldState.inventory[slot_index]
 	var is_bottle: bool = inst_thrown.get_data().get("is_bottle", false)
@@ -2434,6 +2659,8 @@ func _molotov_fire_near(reach: float) -> bool:
 
 
 func use_item(slot_index: int) -> void:
+	if is_dead or escaping:
+		return
 	if slot_index < 0 or slot_index >= WorldState.inventory.size():
 		return
 	var instance = WorldState.get_instance_at(slot_index)
@@ -2447,7 +2674,11 @@ func use_item(slot_index: int) -> void:
 		# Field Medic upgrade bumps every heal by +1 state.
 		var heals = instance.base_heals() + WorldState.get_heal_bonus()
 		# Don't burn a use of the item if we're already at full health.
+		var breath: float = instance.heal_breath()      # (read before the dose is spent: a stack hands its next unit forward)
 		if heal(heals):
+			Foley.at(get_parent(), Foley.use_set(str(item_data.get("name", ""))), global_position, -7.0)
+			if breath > 0.0:
+				restore_stamina(breath)
 			if instance.spend_dose():          # a stack hands its next unit forward; true = nothing left
 				WorldState.remove_from_inventory(slot_index)
 				HUD.selected_slot = -1
@@ -2457,6 +2688,7 @@ func use_item(slot_index: int) -> void:
 			HUD.show_feedback("I'm not winded.")       # a use must not be burned on a full bar (the same rule as a bandage at full health)
 			return
 		restore_stamina(WorldState.get_ice_points())
+		Foley.at(get_parent(), "ice", global_position, -7.0)
 		HUD.show_feedback("Stamina restored.")
 		if instance.spend_dose():
 			WorldState.remove_from_inventory(slot_index)
@@ -2471,6 +2703,7 @@ func use_item(slot_index: int) -> void:
 		if HUD.selected_slot == slot_index:
 			var loaded = WorldState.reload_gun(instance)
 			if loaded > 0:
+				Foley.at(get_parent(), "reload", global_position, -7.0)
 				HUD.show_feedback("Loaded %d — mag %d/%d." % [loaded, instance.mag_count, instance.get_mag_cap()])
 			elif instance.mag_count >= instance.get_mag_cap():
 				HUD.show_feedback("Magazine full.")
@@ -2523,6 +2756,9 @@ func use_item(slot_index: int) -> void:
 		# out at once. Anchored where it was fired (the jet stays where it was sprayed).
 		var nozzle_x := global_position.x
 		var t_prev := 0.0
+		_jet_no += 1
+		var jet := _jet_no
+		var lit_before: int = field.burning_count() if field != null and field.has_method("burning_count") else 0
 		for wave in EXTINGUISH_WAVES:
 			await get_tree().create_timer(float(wave[0]) - t_prev).timeout
 			t_prev = float(wave[0])
@@ -2530,9 +2766,12 @@ func use_item(slot_index: int) -> void:
 				return
 			var a := nozzle_x - dir * EXTINGUISH_BEHIND
 			var b := nozzle_x + dir * float(wave[1])
-			douse_span(field, minf(a, b), maxf(a, b))
+			douse_span(field, minf(a, b), maxf(a, b), jet)
 		var still: bool = field != null and is_instance_valid(field) and field.any_burning()
-		HUD.show_feedback("You beat back the flames." if still else "The fire's out.")
+		if still and field.has_method("walls") and field.stage == WorldState.FIRE_BLAZE and field.burning_count() >= lit_before:
+			HUD.show_feedback("The flames drop, but they hold. This will take a lot more.")
+		else:
+			HUD.show_feedback("You beat back the flames." if still else "The fire's out.")
 	elif item_data.get("is_tool", false) and item_data.get("can_repair", false):
 		# Toolbox: repairs the first repairable item — a damaged gun OR a
 		# broken durability weapon/tool (one toolbox use). Damaged guns take
@@ -2550,6 +2789,7 @@ func use_item(slot_index: int) -> void:
 		if target != null:
 			var was_broken = target.is_depleted
 			target.repair_full()
+			Foley.at(get_parent(), "ratchet", global_position, -9.0)
 			instance.use()
 			var noun = target.get_data().get("name", "Item")
 			if instance.is_depleted:
@@ -2596,26 +2836,49 @@ func heal(states: int) -> bool:
 	return true
 
 
-func receive_hit(amount: int = 1) -> void:
+## True when the hit LANDED (nothing lands on a rolling player): whoever threw it knows to make the sound of it (EnemyVoice.blow).
+func receive_hit(amount: int = 1) -> bool:
 	if not _begin_hit():
-		return
+		return false
 	take_damage(amount)
+	return true
 
 
 ## One tick of fire (WorldState "FIRE DAMAGE"): the same reaction as any hit — the flash, the hurt pose, the pack slammed shut — but
 ## worth only half a health stage, so it takes FIRE_BURN_POINTS_PER_STAGE ticks to drop the portrait one stage.
-func receive_burn() -> void:
-	if not _begin_hit():
-		return
+## `through_roll`: a dive roll is under a swing, not under a fire - the flames' toll lands on a rolling player too (it just does not break the roll). True when it landed.
+func receive_burn(through_roll: bool = false) -> bool:
+	if through_roll and is_rolling:
+		if is_dead or is_dying or escaping or WorldState.god_mode:
+			return false
+		hit_flash_timer = HIT_FLASH_DURATION
+	elif not _begin_hit():
+		return false
 	burn_points += 1
 	if burn_points >= WorldState.FIRE_BURN_POINTS_PER_STAGE:
 		burn_points = 0
 		take_damage(1)
+	return true
 
 
-## The start every hit shares: false when nothing can land (dead / dying / out the door / god mode), else the reaction.
+## In a flat (boards underfoot), rather than a corridor, a landing or the lobby.
+func _in_flat() -> bool:
+	return WorldState.world_scene_of(self).ends_with("/room.tscn")
+
+
+## Badly hurt, they are heard to be: a groan or a wince now and then, never from a hiding place.
+func _ache(delta: float) -> void:
+	if health_state < HealthState.SEVERELY_WOUNDED or is_dead or hide_spot != null or is_listening:
+		return
+	_ache_t -= delta
+	if _ache_t <= 0.0:
+		_ache_t = randf_range(ACHE_GAP.x, ACHE_GAP.y)
+		Foley.say(self, "weak")
+
+
+## The start every hit shares: false when nothing can land (dead / dying / out the door / god mode), else the reaction (the figure's hurt pose; the red is the avatar's).
 func _begin_hit() -> bool:
-	if is_dead or is_dying or escaping:
+	if is_dead or is_dying or escaping or untouchable:
 		return false
 	if is_rolling:
 		return false          # nothing lands on a rolling player (the dive roll's whole point)
@@ -2631,13 +2894,13 @@ func _begin_hit() -> bool:
 		_lash_cancel = true   # a hit knocks you off the rope job
 	is_hit = true
 	hit_flash_timer = HIT_FLASH_DURATION
-	animated_sprite.modulate = Color(1, 0, 0, 1)
+	Foley.say(self, "hurt")
 	animated_sprite.play("hurt")
 	return true
 
 
 func flash_hurt() -> void:
-	# The VISUAL of a hit (red flash + hurt pose) with NO damage — used on a hard
+	# The VISUAL of a hit (the hurt pose, the avatar's red flash) with NO damage — used on a hard
 	# balcony landing to show the drop hurt, when the HP was already spent during
 	# the descent. is_hit holds the hurt frame for HIT_FLASH_DURATION (see the
 	# `elif is_hit: pass` in _physics_process), then it reverts on its own.
@@ -2645,7 +2908,7 @@ func flash_hurt() -> void:
 		return
 	is_hit = true
 	hit_flash_timer = HIT_FLASH_DURATION
-	animated_sprite.modulate = Color(1, 0, 0, 1)
+	Foley.say(self, "hurt")
 	animated_sprite.play("hurt")
 
 
@@ -2653,13 +2916,13 @@ func enter_balcony_plane(center_x: float, below_apartment: String = "", slot: in
 	# Step UP into the balcony space (depth walk): a short owned move onto the
 	# balcony's own Y line, sprite scaled down a touch. Not an invincibility
 	# nook — zombies follow the player up (see enemy Y-pursuit).
-	if on_balcony_plane or is_cutscene or is_dead or is_dying or is_lashing or is_listening:
+	if on_balcony_plane or hide_spot != null or is_cutscene or is_dead or is_dying or is_lashing or is_listening:
 		return
 	is_cutscene = true
 	_clear_move_target()
 	balcony_center_x = center_x
-	_plane_return_y = global_position.y
-	balcony_plane_y = global_position.y - BALCONY_PLANE_RISE
+	_plane_return_y = _leave_the_floor()
+	balcony_plane_y = _plane_return_y - BALCONY_PLANE_RISE
 	_remember_plane_sprite()
 	# Load the floor below the instant we're out here, so it's visible under us
 	# "in motion" while deciding — not popped in on landing. Freed on step-back.
@@ -2687,15 +2950,16 @@ func enter_back_plane(spot: Node, then_search: Node = null) -> void:
 	# to the spot's x, up `spot.rise` onto the back line, sprite a touch smaller (same depth as a
 	# balcony). Enemies still reach you up here (it isn't a separate combat plane — a step back, not
 	# a hiding place). Optionally search a node the moment we arrive (a click on it from below).
-	if spot == null or not is_instance_valid(spot) or back_spot != null or on_balcony_plane:
+	if spot == null or not is_instance_valid(spot) or back_spot != null or on_balcony_plane or hide_spot != null:      # (hidden, the walking keys do nothing: W is one of them)
 		return
 	if is_cutscene or is_dead or is_dying or is_lashing or is_listening or is_switching_mode:
 		return
+	var line := _leave_the_floor()
 	is_cutscene = true
 	_back_stepping = true
 	_clear_move_target()
 	velocity = Vector2.ZERO
-	_back_return_y = global_position.y
+	_back_return_y = line
 	_back_base_scale = animated_sprite.scale
 	var t = create_tween().set_parallel(true)
 	t.tween_property(self, "global_position", Vector2(spot.global_position.x, _back_return_y - spot.rise),
@@ -2768,6 +3032,7 @@ func toggle_torch() -> bool:
 		return false
 	if torch_on:
 		_torch_off()
+		_reach("torch", true, TORCH_REACH_TIME)
 		HUD.show_feedback("Torch off.")
 		_torch_click()
 		return false
@@ -2779,6 +3044,7 @@ func toggle_torch() -> bool:
 			return false
 		HUD.show_feedback(String(res["msg"]))
 	torch_on = true
+	_reach("torch", false, TORCH_REACH_TIME)
 	_torch_inst = inst
 	_torch_hud_t = 0.0
 	if _torch_light == null or not is_instance_valid(_torch_light):
@@ -2826,6 +3092,10 @@ func _torch_aim(gain: float) -> void:
 		return
 	var left: bool = animated_sprite.flip_h
 	_torch_light.position = Vector2(-TORCH_LENS.x if left else TORCH_LENS.x, TORCH_LENS.y + (10.0 if is_crouching else 0.0))
+	if _overlay != null and is_instance_valid(_overlay):
+		var lens = _overlay.held_point(TORCH_REACH) if torch_on else null      # a drawn torch: the light comes out of the end of it
+		if lens != null:
+			_torch_light.position = lens
 	_torch_light.rotation = PI if left else 0.0
 	_torch_light.energy = float(TORCH_ENERGY_BY_RUN[clampi(WorldState.current_run - 1, 0, 2)]) * gain
 
@@ -2979,6 +3249,15 @@ func found_hiding(by: Node) -> void:
 	if by != null and is_instance_valid(by) and by is Node2D:
 		EnemyMind.spotted(by, self)
 		by.set("_seen_x", global_position.x)
+
+
+## Every step UP off the floor (the furniture's row, a balcony) asks here for the line to come back down to, and never reads the body's own y: coming out of a bath it is on its way down for a third of a
+## second, and that half-way height was taken for the floor (round 49o by one route, round 59 by this one: the rest of the flat was walked 17 px up in the air). The climb down ends here: the new step has the body.
+func _leave_the_floor() -> float:
+	var y: float = lane_position().y
+	_kill_hide_tween()
+	_hide_return_y = 0.0
+	return y
 
 
 func _drop_back_plane() -> void:
@@ -3202,8 +3481,14 @@ func _die() -> void:
 	if escaping:
 		return
 	leave_hide()
+	var baby = get_node_or_null("Baby")
+	if QuestBaby.carrying() and baby != null and get_node_or_null("../BabyDropped") == null:
+		BabyDropped.off(self, baby.global_position if baby.visible else global_position, baby.scale if baby.visible else Vector2.ONE * BabyBundle.GRAIN, -1.0 if animated_sprite.flip_h else 1.0)
 	is_dead = true
 	is_dying = false
+	Foley.say(self, "death")
+	Game.music_fell()
+	Foley.later(get_parent(), 0.6, "fall", global_position, -7.0, 0.95)
 	WorldState.is_dying = false
 	WorldState.dying_timer = 0.0
 	_set_pose("")
@@ -3259,6 +3544,7 @@ func dev_apply_hazard(mode: int) -> void:
 	WorldState.dev_hazard_mode = mode
 	var is_fire := mode == WorldState.DEV_HAZARD_FIRE or mode == WorldState.DEV_HAZARD_FIRE2 or mode == WorldState.DEV_HAZARD_FIRE3
 	WorldState.dev_fire_origin = WorldState.current_floor if is_fire else -1
+	WorldState.floor_flooded.clear()               # a fire asked for here must show, sprinklers or no
 	WorldState.pending_dev_feedback = "DEV: Hazard → %s" % WorldState.DEV_HAZARD_NAMES[mode]
 	var path := get_tree().current_scene.scene_file_path
 	if path.ends_with("building_floors.tscn"):

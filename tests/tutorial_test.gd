@@ -333,6 +333,7 @@ func _test_pause_menu_autoload() -> void:
 func _test_3003_wake_scene() -> void:
 	print("[3003 wake-up scene]")
 	Engine.time_scale = 4.0
+	TutorialManager.cancel()                   # (an earlier test's room left its own line waiting)
 	WorldState.new_game()
 	WorldState.current_floor = 30
 	WorldState.current_apartment_id = "3003"
@@ -351,6 +352,12 @@ func _test_3003_wake_scene() -> void:
 	for i in range(30):
 		await get_tree().physics_frame
 	check(room.tut_step == room.TutStep.INTRO and tz.riser_phase == "lying" and not player.is_cutscene, "far away she lies there and the player is free")
+	# on the way in: the curiosity line, which waits to be read (round 67)
+	player.global_position.x = tz.global_position.x + (-180.0 if tz.global_position.x > 600.0 else 180.0)
+	for i in range(4):
+		await get_tree().physics_frame
+	check(TutorialManager.is_waiting() and HUD.dialogue_label.text == TutorialManager.LINES["3003_curiosity"], "the line on the way in waits for a press")
+	TutorialManager._resume()
 	# walk up: the scene starts and HOLDS the player
 	player.global_position.x = tz.global_position.x + (-120.0 if tz.global_position.x > 600.0 else 120.0)
 	for i in range(10):
@@ -366,10 +373,15 @@ func _test_3003_wake_scene() -> void:
 		if HUD.dialogue_label.text == TutorialManager.LINES["3003_name"]:
 			saw["name"] = true
 			saw["early_name"] = saw["early_name"] or tz.riser_phase in ["lying", "twitch"]
+			if TutorialManager.is_waiting():
+				saw["waited"] = true
+				check(get_tree().paused and player.is_cutscene, "…the scene stops for it, the player still held")
+				TutorialManager._resume()
 		check_held_still(player, px)
 		await get_tree().physics_frame
 	check(saw["twitch"] and saw["rise"], "she twitched, then rose (twitch %s, rise %s)" % [saw["twitch"], saw["rise"]])
 	check(saw["name"] and not saw["early_name"], "the player says her name again AS she gets up — and only then")
+	check(saw.get("waited", false), "…and it waited to be read")
 	check(not player.is_cutscene, "the player is handed back")
 	check(room.tut_step == room.TutStep.APPROACH, "the tutorial carries on at APPROACH (step %d)" % room.tut_step)
 	check(tz.riser_phase == "" and tz.state == "chase" and not tz.tutorial_frozen and tz.get_collision_layer_value(1) and tz.z_index == 1,
@@ -407,6 +419,9 @@ func _test_3003_wake_scene() -> void:
 	tz = room.tut_zombie
 	player = get_tree().get_first_node_in_group("player")
 	player.global_position.x = tz.global_position.x + (-120.0 if tz.global_position.x > 600.0 else 120.0)
+	for i in range(4):
+		await get_tree().physics_frame
+	TutorialManager._resume()                  # (the curiosity line)
 	for i in range(10):
 		await get_tree().physics_frame
 	check(player.is_cutscene and room.tut_step == room.TutStep.WAKE, "(second run: held again)")

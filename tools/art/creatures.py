@@ -21,6 +21,7 @@ Nothing here names or explains what they are (CLAUDE.md "Context" 4): they are b
 import math
 import random
 import sys
+from contextlib import contextmanager, nullcontext
 
 import people as P
 import creatures_hd as HD
@@ -37,7 +38,66 @@ WHITE = (255, 250, 236, 255)
 def pal(m, d, dd, l):
     """A body's colours, LOUD on purpose (owner: "the monsters are great, but lack colour, depth and shading… All of it is so flat and soft colouring.
     Too soft"): a saturated base, a shadow that changes HUE as well as value, a deep core shadow, a hot light."""
+    if ROTTEN:
+        m, d, dd, l = ROT_OF.get(m, (m, d, dd, l))
     return {'m': P.rgb(m), 'd': P.rgb(d), 'dd': P.rgb(dd), 'l': P.rgb(l), 'll': WHITE}
+
+
+# THE ROT (round 63, floors 20-13): the SAME drawings as the Servant and the Bloated with ROTTEN set for the whole of a kind's build (`build_kind`), so nothing of theirs is drawn twice. Their living tones are
+# answered with these (keyed by the middle tone `pal` is asked for), and the places that show the rot itself (`_rot_front`, `_rot_heap`...) ask the flag. False = byte for byte what they were.
+ROTTEN = False
+ROT_BASE = {'rotten': 'standard', 'crawler_rotten': 'crawler'}
+ROT_OF = {'76666c': ('746644', '4a3c2e', '221a18', 'a4925e'), '5c4654': ('544a38', '342b26', '181314', '706448'), '5e4c5a': ('544a38', '342b26', '181314', '706448'),
+          '6a5468': ('a48e46', '6a5430', '32241a', 'dccb80'),
+          'a04c5c': ('766a3e', '48392a', '201814', 'aa9c5e'), '6a2a38': ('5c4f34', '392e22', '1a130e', '80724a'), 'b86474': ('8a6a4c', '564032', '281a14', 'b89a70'),
+          'd8c890': ('6c5a86', '43345a', '1f162e', 'b09ccc')}
+MOULD = ('b4baa8', '788074', '3e463e', 'e4e8d8')
+MOULD_DK = ('4a5648', '2c362e', '141a16', '7a8a74')
+SLIME = ('8a7a34', '54461e', '241c0e', 'd0c068')
+
+
+def mould(c, x, y, r, seed=0):
+    """A colony of mould on the thing's skin: a ragged patch that follows what it grows on (never a ball stuck on it): sunk and dark at its edge, furred pale toward its middle, pitted, a few threads standing off it."""
+    x, y = _tp(x, y)
+    cx, cy, R = x * K, y * K, r * 1.35 * K
+    dk, lt = pal(*MOULD_DK), pal(*MOULD)
+    rnd = random.Random(seed * 31 + 7)
+    ph = [rnd.uniform(0, 2 * math.pi) for _ in range(3)]
+    was = {}
+    for yy in range(int(cy - R * 1.3), int(cy + R * 1.3) + 1):
+        for xx in range(int(cx - R * 1.3), int(cx + R * 1.3) + 1):
+            if not (0 <= xx < P.CW and 0 <= yy < P.CH):
+                continue
+            dx, dy = (xx + 0.5 - cx) / R, (yy + 0.5 - cy) / (R * 0.8)
+            th = math.atan2(dy, dx)
+            d = math.hypot(dx, dy) / (1.0 + 0.22 * math.sin(3 * th + ph[0]) + 0.14 * math.sin(5 * th + ph[1]) + 0.10 * math.sin(9 * th + ph[2]))
+            if d > 1.0:
+                continue
+            if not c.px[xx, yy][3]:                                                    # off the skin: only its fur
+                if d < 0.55 and (xx * 7 + yy * 3 + seed) % 3 == 0:
+                    was[(xx, yy)] = lt['d']
+                continue
+            n = (xx * 13 + yy * 7 + seed * 5) % 11
+            if d > 0.78:
+                col = dk['dd'] if n % 2 else dk['d']
+            elif d > 0.52:
+                col = dk['m'] if n % 3 else dk['l']
+            elif n in (0, 5):
+                col = lt['dd']
+            else:
+                col = lt['d'] if dy > 0.15 or dx < -0.3 else (lt['l'] if n in (2, 7) else lt['m'])
+            was[(xx, yy)] = col
+    for (xx, yy), col in was.items():
+        c.raw(xx, yy, col)
+
+
+def slime(c, x, y, ln, w=0.8, t=0.0):
+    """A thick rope of it hanging: wide where it leaves, a neck, a heavy bead at the end with a light on it. `t` swings and stretches it."""
+    m = pal(*SLIME)
+    e = ln * (1.0 + 0.16 * math.sin(2 * math.pi * t))
+    soft(c, [(x, y, w * 1.3), (x + 0.2, y + e * 0.35, w * 0.7), (x + 0.3, y + e * 0.75, w * 0.5), (x + 0.3, y + e, w * 1.25)], m)
+    X, Y = _tp(x + 0.5, y + e - 0.3)
+    c.raw(int(X * K), int(Y * K), (250, 240, 190, 255))
 
 
 def one(col):
@@ -48,6 +108,8 @@ def one(col):
 def blob(c, cx, cy, rx, ry, t, wet=True, keep=None):
     """A wet, round mass in FOUR hard bands — deep core shadow, shadow, flesh, a lit crescent — and, if it is wet, a white glint where the light
     hits. Hard edges between the bands (it is a cartoon), but enough of them that the thing has weight."""
+    if TURN is not None:
+        return _blob_turned(c, cx, cy, rx, ry, t, wet)
     cx, cy, rx, ry = cx * K, cy * K, max(0.6, rx * K), max(0.6, ry * K)
     for y in range(int(cy - ry - 1), int(cy + ry + 2)):
         for x in range(int(cx - rx - 1), int(cx + rx + 2)):
@@ -61,16 +123,124 @@ def blob(c, cx, cy, rx, ry, t, wet=True, keep=None):
             c.raw(x, y, t[k])
 
 
+# A BODY GETTING UP (round 59): while TURN = (degrees, where the hip is), everything `blob`, `teeth`, `P.limb` (see `turned`) are asked to draw is swung about the standing drawing's hip and set down
+# with that hip there: the whole trunk, mouth, teeth, arms, in the SAME drawing, lit where it is now (not the finished picture rotated, which shears the pixels and turns the light with it).
+TURN = None
+HIP = (22.0, 40.0)                                          # the hip in the standing drawing (`husk`)
+
+
+def _tp(x, y):
+    """A point of the standing drawing, where the turn puts it."""
+    if TURN is None:
+        return (x, y)
+    a, (hx, hy), about = math.radians(TURN[0]), TURN[1], TURN[2]
+    dx, dy = x - about[0], y - about[1]
+    return (hx + dx * math.cos(a) - dy * math.sin(a), hy + dx * math.sin(a) + dy * math.cos(a))
+
+
+@contextmanager
+def turned(deg, hip, about=HIP):
+    """What is drawn inside is swung `deg` (clockwise) about `about` and set down with that point at `hip`."""
+    global TURN
+    straight = P.limb
+    TURN = (deg, hip, about)
+    P.limb = lambda c, a, b, w, t, near=True: straight(c, _tp(*a), _tp(*b), w, t, near=near)
+    try:
+        yield
+    finally:
+        TURN = None
+        P.limb = straight
+
+
+def _blob_turned(c, cx, cy, rx, ry, t, wet):
+    cx, cy = _tp(cx, cy)
+    a = math.radians(TURN[0])
+    ca, sa = math.cos(a), math.sin(a)
+    cx, cy, rx, ry = cx * K, cy * K, max(0.6, rx * K), max(0.6, ry * K)
+    r = max(rx, ry)
+    for y in range(int(cy - r - 1), int(cy + r + 2)):
+        for x in range(int(cx - r - 1), int(cx + r + 2)):
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            nx, ny = (dx * ca + dy * sa) / rx, (-dx * sa + dy * ca) / ry
+            if nx * nx + ny * ny > 1.0:
+                continue
+            nx, ny = nx * ca - ny * sa, nx * sa + ny * ca            # which way this pixel's skin faces NOW
+            lit = 0.62 * nx - 0.72 * ny
+            k = 'dd' if lit < -0.78 else ('d' if lit < -0.28 else ('l' if lit > 0.52 else 'm'))
+            if wet and (nx - 0.38) ** 2 + (ny + 0.48) ** 2 < 0.035 and rx > 2.5:
+                k = 'll'
+            c.raw(x, y, t[k])
+
+
+def flow(pts, n=9):
+    """A smooth line THROUGH the given (x, y, half-width) points: what a limb with nothing holding it stiff does. -> the same triples, close together."""
+    out = []
+    for i in range(len(pts) - 1):
+        p0, p1, p2, p3 = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(len(pts) - 1, i + 2)]
+        for j in range(n):
+            u = j / float(n)
+            out.append(tuple(0.5 * (2 * b + (c_ - a) * u + (2 * a - 5 * b + 4 * c_ - d) * u * u + (3 * b - a - 3 * c_ + d) * u ** 3) for a, b, c_, d in zip(p0, p1, p2, p3)))
+    return out + [tuple(pts[-1])]
+
+
+def _swept(pts):
+    """Every drawn pixel of a line of round things -> (x, y): which way its skin faces there (nx, ny), of the one that stands highest, and how far along the line that one is (0..1). The skin faces straight
+    out from the LINE (only the two ends are round caps): taken from each round thing's own middle, the shade ran in scallops down a slanting limb."""
+    beads = [(x * K, y * K, max(0.55, r * K)) for x, y, r in (tuple(_tp(q[0], q[1])) + (q[2],) for q in flow(pts))]
+    m = len(beads) - 1
+    way = []
+    for i in range(m + 1):
+        (x0, y0, _), (x1, y1, _) = beads[max(0, i - 1)], beads[min(m, i + 1)]
+        ln = math.hypot(x1 - x0, y1 - y0) or 1.0
+        way.append(((x1 - x0) / ln, (y1 - y0) / ln))
+    out = {}
+    for y in range(int(min(b[1] - b[2] for b in beads)) - 1, int(max(b[1] + b[2] for b in beads)) + 2):
+        for x in range(int(min(b[0] - b[2] for b in beads)) - 1, int(max(b[0] + b[2] for b in beads)) + 2):
+            top, at = 0.0, None
+            for i, (bx, by, r) in enumerate(beads):
+                dx, dy = x + 0.5 - bx, y + 0.5 - by
+                z = r * r - dx * dx - dy * dy
+                if z > top:
+                    top, at = z, (i, dx, dy, r)
+            if at is not None:
+                i, dx, dy, r = at
+                along = dx * way[i][0] + dy * way[i][1]
+                if not ((i == 0 and along < 0.0) or (i == m and along > 0.0)):
+                    dx, dy = dx - along * way[i][0], dy - along * way[i][1]
+                out[(x, y)] = (dx / r, dy / r, i / float(m))
+    return out
+
+
+def soft(c, pts, t, near=True, over=None):
+    """A LIMB, or anything else soft, as ONE form (round 59, owner, of the dead Servant made of straight bones end to end: "too angular looking especially at the legs so it just looks a bit shapey and
+    rectangular"): `pts` = (x, y, half-width) along it - hip, thigh, knee, calf, ankle - and it swells, narrows and bends through them, lit as one round thing. `over` = it lies on what is already drawn,
+    from that far along it on (0..1; a shoulder grows out of the body, the forearm lies on it): its shadow falls there first, on the side away from the light."""
+    skin = _swept(pts)
+    if over is not None:
+        for (x, y), n in skin.items():
+            if n[2] < over:
+                continue
+            for dx, dy in ((-1, 1), (0, 1), (-1, 0), (-2, 1), (-1, 2)):
+                q = (x + dx, y + dy)
+                if q not in skin and 0 <= q[0] < P.CW and 0 <= q[1] < P.CH and c.px[q][3]:
+                    c.px[q] = tuple(int(v) for v in P._mix(c.px[q][:3], (22, 12, 34), 0.40)) + (255,)
+    for (x, y), (nx, ny, _along) in skin.items():
+        lit = 0.62 * nx - 0.72 * ny
+        k = 'dd' if lit < -0.74 else ('d' if lit < -0.26 else ('l' if lit > 0.42 else 'm'))
+        if not near:
+            k = {'l': 'm', 'm': 'd', 'd': 'dd', 'dd': 'dd'}[k]
+        c.raw(x, y, t[k])
+
+
 def leg(c, hip, foot, bend, w0, w1, t, near=True):
-    """A two-bone leg from hip to foot, the knee pushed `bend` px off the line; a knob at the joint."""
+    """A leg from hip to ankle, the knee pushed `bend` px off the line: thigh, knee, calf and a thin ankle, one form."""
     mx, my = (hip[0] + foot[0]) * 0.5, (hip[1] + foot[1]) * 0.5
     dx, dy = foot[0] - hip[0], foot[1] - hip[1]
     ln = math.hypot(dx, dy) or 1.0
     knee = (mx - dy / ln * bend, my + dx / ln * bend)
-    P.limb(c, hip, knee, w0, t, near=near)
-    P.limb(c, knee, foot, w1, t, near=near)
-    if near and w0 > 2.0:
-        blob(c, knee[0], knee[1], w0 * 0.55, w0 * 0.55, t, wet=False)
+    along = lambda a, b, u, r: (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, r)
+    soft(c, [hip + (w0 * 0.50,), along(hip, knee, 0.45, w0 * 0.52), along(hip, knee, 0.85, w0 * 0.43), along(knee, foot, 0.08, w0 * 0.45), along(knee, foot, 0.42, w1 * 0.55), along(knee, foot, 1.0, w1 * 0.36)],
+         t, near=near)
     return knee
 
 
@@ -85,6 +255,7 @@ def step(q, home, stride, lift):
 def teeth(c, pts, col=(255, 246, 214, 255)):
     """Each tooth a clean 2 x 2 block: big enough to read as a tooth, not a speck."""
     for (x, y) in pts:
+        x, y = _tp(x, y)
         for dx in (0, 1):
             for dy in (0, 1):
                 c.raw(int(x * K) + dx, int(y * K) + dy, col)
@@ -161,38 +332,136 @@ ATK_PHASES = {'longarm': [-0.40, -0.75, -1.00, 0.15, 0.45, 0.95, 1.20, 1.50, 1.9
               'bulb': [-0.35, -0.70, -1.00, 0.20, 0.45, 1.00, 0.80, 0.55, 0.30, 0.00]}      # (the Pod: wound up and flooding plum over frames 0-2, the bud splitting at frame 3, frame 4 the pose the spit LEAVES in (0.45, the concept's own release instant: A_RELEASE), then the flower fully open and closing)
 
 
-def husk(c, ph, pulse, walking, fr):
-    # (owner 2026-11-29: "the basic enemy looks like Mr Blobby... scarier, perhaps remove the eyes, more horrific": it was candy pink with yellow spots and big yellow eyes. Now: grey, bruised, dead flesh,
-    # dark necrotic growths where the bright sacs were, NO eyes, a dark mouth with bone-yellow teeth, veins across the trunk.)
+# THE OVERGROWN SERVANT (round 59; owner 2026-12: "a standard servant enemy that is now overgrown with plant rot, and hits hard but is more fire damagable"): the SAME Servant (one drawing: GROWN False = the Servant,
+# byte for byte), taken by what is taking the lower floors: a bush has broken out of its back where the sacs were, moss lies over its shoulders, ivy is wound round the trunk and the thigh, bracket fungus steps up its
+# spine, roots trail from its heels, and the arm it strikes with has knotted into a heavy root (the hard blow is a thing you can SEE). The mouth stays: it is still a Servant under there.
+GROWN = False
+MOSS = ('4e6a2c', '2c4420', '14220f', '86a444')
+LEAF_A = ('3f7a34', '22502a', '0f2a18', '7cb84c')
+LEAF_B = ('6a8a34', '3c5a24', '1a2e14', 'a8c45c')
+LEAF_DRY = ('8a7434', '564420', '2a2010', 'bca45a')
+ROOT = ('6e5236', '452f22', '20140f', '9c7c50')
+FUNGUS = ('c08a48', '7e4e2a', '3a2216', 'ecc684')
+
+
+def leaf(c, x, y, ang, ln, w, t):
+    """One leaf from its stalk at (x, y): a lit half, a shaded half, a dark midrib. `ang` in degrees, 0 = to the right, 90 = up."""
+    if TURN is not None:
+        x, y = _tp(x, y)
+        ang -= TURN[0]
+    a = math.radians(ang)
+    dx, dy = math.cos(a), -math.sin(a)
+    n = max(4, int(ln * K * 1.5))
+    for i in range(n + 1):
+        u = i / float(n)
+        half = w * math.sin(math.pi * min(1.0, 0.12 + 0.88 * u)) ** 0.8 * 0.5
+        m = max(1, int(half * K * 1.5))
+        for j in range(-m, m + 1):
+            v = half * j / float(m)
+            px, py = x + dx * ln * u - dy * v, y + dy * ln * u + dx * v
+            up = v * dx < 0 or (abs(dx) < 0.2 and v * dy > 0)              # which half faces the light (up)
+            c.raw(int(px * K), int(py * K), t['dd'] if j == 0 and 0.1 < u < 0.85 else (t['l'] if up and u > 0.35 else (t['m'] if up else t['d'])))
+
+
+def _grown_back(c, bob, pulse, sway):
+    """Behind the trunk: the bush that has broken out of its back, on stems, breathing with it."""
+    la, lb, dry, root = pal(*LEAF_A), pal(*LEAF_B), pal(*LEAF_DRY), pal(*ROOT)
+    s = 0.8 * pulse - 0.5 * sway
+    for (x0, y0, x1, y1) in ((16, 27, 9.0, 18.5), (15, 31, 6.5, 27.0), (15, 35, 7.0, 36.0), (17, 24, 13.0, 13.5)):
+        P.limb(c, (x0, y0 + bob), (x1 + s, y1 + bob), 1.1, root, near=False)
+    under = {'m': P.rgb(LEAF_A[1]), 'd': P.rgb(LEAF_A[2]), 'dd': P.rgb('0a1c12'), 'l': P.rgb(LEAF_A[0]), 'll': P.rgb(LEAF_A[0])}
+    for x, y, rx, ry in ((11.0, 20.0, 5.0, 4.8), (10.0, 27.5, 5.6, 5.2), (11.0, 35.0, 4.6, 4.0)):       # the mass of it, dark inside: the leaves stand on this
+        blob(c, x + s, y + bob, rx, ry, under, wet=False)
+    for i, (x, y, a, ln) in enumerate(((9.5, 19, 150, 6.5), (9.5, 19, 100, 6.5), (10.5, 20, 200, 6.0), (13, 14.5, 120, 6.5), (13, 14.5, 62, 6.0), (13.2, 15.5, 175, 5.5), (7.5, 27, 165, 6.0), (7.5, 27, 215, 5.5),
+                                       (8.5, 25.5, 120, 5.5), (8.0, 36, 190, 5.5), (8.0, 36, 235, 5.5), (9.0, 34, 150, 5.0), (12, 22.5, 160, 6.0), (12, 31, 185, 6.0), (12.5, 38, 220, 5.0))):
+        leaf(c, x + s, y + bob, a + 5.0 * pulse * (1 if i % 2 else -1), ln, 4.4, (la, lb, la, dry, la, lb, la)[i % 7])
+
+
+def _grown_front(c, bob, pulse):
+    """Over the trunk: moss on the shoulders, ivy round the body, bracket fungus down the spine, small pale flowers. The mouth is left clear."""
+    moss, la, lb, root, fg = pal(*MOSS), pal(*LEAF_A), pal(*LEAF_B), pal(*ROOT), pal(*FUNGUS)
+    for x, y, rx, ry in ((17.0, 19.2, 4.6, 2.6), (21.6, 18.0, 4.0, 2.0), (14.8, 22.4, 2.4, 2.4), (16.2, 40.2, 3.0, 1.8)):
+        blob(c, x, y + bob, rx, ry, moss, wet=False)
+    for i in range(9):                                                     # the moss's ragged hem hangs down the flesh
+        x = 13.4 + 1.3 * i
+        P.limb(c, (x, 20.4 + bob), (x, 22.0 + (i * 7 % 4) * 0.7 + bob), 0.7, one(MOSS[1] if i % 2 else MOSS[0]))
+    for y, r in ((26.5, 2.5), (30.2, 2.0), (33.4, 1.5)):                    # bracket fungus: shelves, lit on top
+        blob(c, 13.6, y + bob, r, 1.1, fg, wet=False)
+        P.limb(c, (13.6 - r + 0.4, y + 0.9 + bob), (13.6 + r - 0.4, y + 0.9 + bob), 0.5, one(FUNGUS[2]))
+    vine = [(13.8, 37.5), (17.0, 35.0), (20.6, 35.6), (21.6, 33.0)], [(14.4, 28.6), (17.6, 27.2), (20.4, 28.2), (21.4, 25.6), (19.6, 22.6)], [(16.6, 41.0), (20.0, 39.4), (23.6, 40.6)]
+    for pts in vine:
+        for p, q in zip(pts, pts[1:]):
+            P.limb(c, (p[0], p[1] + bob), (q[0], q[1] + bob), 0.9, root)
+        for i, p in enumerate(pts):
+            leaf(c, p[0], p[1] + bob, (70, 130, 40, 110, 20)[i % 5] + 4.0 * pulse, 3.4, 2.6, la if i % 2 else lb)
+    for x, y in ((19.6, 17.4), (14.4, 18.8), (22.8, 18.4)):                 # three small pale flowers in the moss
+        x, y = _tp(x, y + bob)
+        y -= bob
+        for dx, dy in ((-0.7, 0), (0.7, 0), (0, -0.7), (0, 0.7)):
+            c.raw(int((x + dx) * K), int((y + dy + bob) * K), (226, 214, 190, 255))
+        c.raw(int(x * K), int((y + bob) * K), (206, 150, 52, 255))
+
+
+def _grown_arm(c, pts, bob):
+    """The striking arm from the elbow down: the hook has gone into a knotted mass of root, with rootlets and a leaf or two on it."""
+    root, moss, la = pal(*ROOT), pal(*MOSS), pal(*LEAF_A)
+    e, w, h = pts[1], pts[2], pts[3]
+    P.limb(c, (e[0], e[1] + bob), (w[0], w[1] + bob), 2.6, root)
+    blob(c, w[0], w[1] + bob, 3.6, 3.2, root, wet=False)
+    blob(c, (w[0] + h[0]) / 2 - 0.6, (w[1] + h[1]) / 2 + 1.2 + bob, 2.6, 2.4, root, wet=False)
+    for dx, dy in ((3.6, 1.4), (2.0, 3.6), (-1.6, 3.8)):                    # blunt broken root ends
+        P.limb(c, (w[0], w[1] + bob), (w[0] + dx, w[1] + dy + bob), 1.2, root)
+    P.limb(c, (w[0] - 2.2, w[1] - 0.8 + bob), (w[0] + 1.6, w[1] + 1.6 + bob), 0.6, one(ROOT[2]))
+    P.limb(c, (w[0] - 0.4, w[1] - 2.0 + bob), (w[0] + 2.6, w[1] - 0.2 + bob), 0.6, one(ROOT[2]))
+    blob(c, w[0] - 1.2, w[1] - 2.0 + bob, 1.8, 1.0, moss, wet=False)
+    leaf(c, e[0], e[1] + bob, 130, 4.0, 2.8, la)
+    leaf(c, (e[0] + w[0]) / 2, (e[1] + w[1]) / 2 + bob, 60, 3.4, 2.4, la)
+
+
+def _grown_feet(c, f_far, f_near):
+    """Rootlets trailing from its heels, one wound round each ankle, moss above it. (Laid across the foot they were the strap of a sandal: its feet are bare.)"""
+    root = pal(*ROOT)
+    for f in (f_far, f_near):
+        soft(c, [(f[0] - 1.6, f[1] - 1.6, 0.5), (f[0] - 3.4, f[1] - 0.7, 0.45), (f[0] - 5.2, f[1] - 0.5, 0.35)], root)
+        soft(c, [(f[0] - 1.5, f[1] - 4.6, 0.4), (f[0] + 0.2, f[1] - 3.7, 0.45), (f[0] + 1.4, f[1] - 4.2, 0.35)], root)
+        blob(c, f[0] - 0.6, f[1] - 6.2, 1.5, 0.9, pal(*MOSS), wet=False)
+
+
+def overgrown(c, ph, pulse, walking, fr):
+    global GROWN
+    GROWN = True
+    try:
+        husk(c, ph, pulse, walking, fr)
+    finally:
+        GROWN = False
+
+
+def _husk_trunk(c, bob, pulse, sway, ph, walking, fr, gap=None, tongue=True):
+    """Everything between its legs and its near arm: the sacs, the trunk, the stump, the veins, the mouth. The standing body and the one getting up off the floor (`husk_rise`) are this one drawing."""
     flesh = pal('76666c', '4c3a4a', '241826', 'a09088')
-    far = pal('5c4654', '3a2a3c', '1c1424', '7c6a6c')
     sac = pal('6a5468', '3c2c46', '1c1426', '9c8498')
-    q = ph if walking else 0.25
-    bob = 1.0 if (walking and (ph % 0.5) < 0.12) else 0.4 * pulse
     sq = 0.5 * pulse                                                                  # it swells and sinks as it breathes
-    f_far, f_near = step(q + 0.5, 24.0, 9.0 if walking else 0.0, 3.0), step(q, 19.0, 9.0 if walking else 0.0, 3.0)
-    hy = 40.0 + bob
-    leg(c, (23.5, hy), (f_far[0], f_far[1] - 1), 3.2, 4.6, 3.4, far, near=False)
-    sway = 2.4 * math.sin(2 * math.pi * ph) if walking else 1.2 * pulse
-    P.limb(c, (25.0, 24.0 + bob), (31.0 + sway, 31.0 + bob), 3.2, far, near=False)
-    P.limb(c, (31.0 + sway, 31.0 + bob), (35.0 + sway, 37.0 + bob), 1.8, one('2a0a22'), near=False)
-    P.limb(c, (35.0 + sway, 37.0 + bob), (33.6 + sway, 40.0 + bob), 1.3, one('2a0a22'), near=False)
-    # the sacs on its back: each fills as the other empties, tight and shining
-    blob(c, 13.0, 24.6 + bob, 3.4 + 1.5 * pulse, 3.4 + 1.5 * pulse, sac)
-    blob(c, 12.2, 32.4 + bob, 3.0 - 1.3 * pulse, 3.2 - 1.3 * pulse, sac)
-    blob(c, 15.4, 37.6 + bob, 1.9 + 0.8 * pulse, 1.9 + 0.8 * pulse, sac)
+    # the sacs on its back: each fills as the other empties, tight and shining (the Overgrown: a bush where they were)
+    if GROWN:
+        _grown_back(c, bob, pulse, sway)
+    else:
+        blob(c, 13.0, 24.6 + bob, 3.4 + 1.5 * pulse, 3.4 + 1.5 * pulse, sac)
+        blob(c, 12.2, 32.4 + bob, 3.0 - 1.3 * pulse, 3.2 - 1.3 * pulse, sac)
+        blob(c, 15.4, 37.6 + bob, 1.9 + 0.8 * pulse, 1.9 + 0.8 * pulse, sac)
     # the trunk
     blob(c, 20.5, 31.0 + bob, 7.6 + sq, 10.8 - sq * 0.6, flesh)
     blob(c, 22.5, 21.6 + bob, 6.8 + sq * 0.5, 5.4, flesh)
     blob(c, 17.0, 20.2 + bob, 3.4, 2.8, flesh, wet=False)                              # the stump
     blob(c, 17.0, 19.0 + bob, 2.2, 1.2, one('5a0a1a'), wet=False)
-    c.raw(int(17.0 * K), int((18.6 + bob) * K), (176, 44, 60, 255))
+    gx, gy = _tp(17.0, 18.6 + bob)
+    c.raw(int(gx * K), int(gy * K), (176, 44, 60, 255))
     # veins, dark and thick enough to be shapes, running over the shoulder and down the back of the trunk
     veins(c, [(21.0, 20.6 + bob), (19.4, 25.0 + bob), (20.8, 29.0 + bob), (18.6, 34.0 + bob), (19.6, 39.0 + bob)], '3a1626')
     veins(c, [(24.6, 21.4 + bob), (23.0, 24.6 + bob), (24.2, 27.4 + bob)], '4a1c30')
     veins(c, [(16.4, 29.0 + bob), (14.6, 33.0 + bob)], '3a1626')
     # the mouth: it runs from the collar to the belly and it never quite shuts. Wide on the breath, strings across it, a tongue that comes out
-    gap = 2.4 + 1.5 * (0.5 + 0.5 * pulse)
+    if gap is None:
+        gap = 2.4 + 1.5 * (0.5 + 0.5 * pulse)
     blob(c, 25.4, 31.0 + bob, gap + 0.8, 8.2, one('6a3040'), wet=False)                # the lips: dead, split
     blob(c, 25.4, 31.0 + bob, gap, 7.6, one('14040e'), wet=False)
     blob(c, 25.6, 32.0 + bob, gap * 0.55, 5.4, pal('7a1428', '4a0a1c', '22040e', 'b02c40'), wet=False)
@@ -200,17 +469,54 @@ def husk(c, ph, pulse, walking, fr):
     # teeth that are not a row: uneven in height and gap, some missing, one long
     teeth(c, [(25.4 - gap + 0.2 + 0.4 * ((i * 5) % 3 - 1), y + bob) for i, y in enumerate((24.6, 26.4, 29.0, 30.8, 33.6, 36.2)) if i != 3] + [(25.4 + gap - 0.8, y + bob) for i, y in enumerate((25.4, 28.0, 29.8, 32.6, 35.4)) if i != 1], BONE)
     teeth(c, [(25.4 + gap - 1.8, 33.6 + bob)], BONE)
-    if pulse > 0.2 or walking:                                                         # the tongue
+    if (pulse > 0.2 or walking) and tongue:                                            # the tongue
         tl = 5.0 + 3.0 * max(0.0, pulse)
         tx = 26.0 + tl * 0.8
         ty = 31.0 + bob + 2.0 * math.sin(2 * math.pi * (ph * 2 if walking else fr / 6.0))
         P.limb(c, (25.6, 31.4 + bob), (tx, ty), 1.9, pal('7a2a3c', '4a1426', '22060e', 'a8505c'))
         P.limb(c, (tx, ty), (tx + 2.4, ty + 1.8), 1.1, one('8a3a4a'))
+    if ROTTEN:
+        _rot_front(c, bob, pulse, ph if walking else fr / 6.0)
+
+
+def _rot_front(c, bob, pulse, t):
+    """What the rot has done to the Servant: its side has fallen in on its ribs, mould has furred its shoulders and hip, one sac has split and runs down its back."""
+    bone = pal('c8ba8a', '8a7850', '46382a', 'ece2b8')
+    hole = pal('3a2018', '200e0c', '100606', '5c3424')
+    blob(c, 17.6, 32.4 + bob, 3.9, 6.0, pal('5e4a30', '3c2c20', '1c130f', '8a744a'), wet=False)      # the edge of it, curling
+    blob(c, 17.7, 32.5 + bob, 3.1, 5.2, hole, wet=False)
+    for i, y in enumerate((28.8, 31.4, 34.0, 36.3)):
+        w = (2.3, 3.1, 3.0, 2.0)[i]
+        soft(c, [(17.6 - w, y + 0.9 + bob, 0.55), (17.4, y - 0.1 + bob, 0.75), (17.6 + w, y + 0.7 + bob, 0.55)], bone)
+    for i, (x, y, r_) in enumerate(((21.8, 18.6, 3.2), (16.8, 20.6, 2.2), (15.0, 38.6, 2.2), (21.8, 40.0, 2.2), (13.4, 24.0, 2.0))):
+        mould(c, x, y + bob, r_, i)
+    slime(c, 12.4, 26.6 + bob, 8.0 + 1.6 * pulse, 0.9, t)
+    slime(c, 15.4, 39.6 + bob, 5.4, 0.7, t + 0.4)
+
+
+def husk(c, ph, pulse, walking, fr):
+    # (owner 2026-11-29: "the basic enemy looks like Mr Blobby... scarier, perhaps remove the eyes, more horrific": it was candy pink with yellow spots and big yellow eyes. Now: grey, bruised, dead flesh,
+    # dark necrotic growths where the bright sacs were, NO eyes, a dark mouth with bone-yellow teeth, veins across the trunk.)
+    flesh = pal('76666c', '4c3a4a', '241826', 'a09088')
+    far = pal('5c4654', '3a2a3c', '1c1424', '7c6a6c')
+    q = ph if walking else 0.25
+    bob = 1.0 if (walking and (ph % 0.5) < 0.12) else 0.4 * pulse
+    f_far, f_near = step(q + 0.5, 24.0, 9.0 if walking else 0.0, 3.0), step(q, 19.0, 9.0 if walking else 0.0, 3.0)
+    hy = 40.0 + bob
+    stood(c, f_far, far, near=False, walking=walking)
+    leg(c, (23.5, hy), (f_far[0], f_far[1] - 1.6), 3.2, 4.6, 3.4, far, near=False)
+    sway = 2.4 * math.sin(2 * math.pi * ph) if walking else 1.2 * pulse
+    P.limb(c, (25.0, 24.0 + bob), (31.0 + sway, 31.0 + bob), 3.2, far, near=False)
+    P.limb(c, (31.0 + sway, 31.0 + bob), (35.0 + sway, 37.0 + bob), 1.8, one('2a0a22'), near=False)
+    P.limb(c, (35.0 + sway, 37.0 + bob), (33.6 + sway, 40.0 + bob), 1.3, one('2a0a22'), near=False)
+    _husk_trunk(c, bob, pulse, sway, ph, walking, fr)
     # (no eyes: it does not look at anything)
     drip(c, 25.4, 38.6 + bob, (fr / 6.0 if not walking else ph * 2), P.rgb('a0243a'), (214, 170, 160, 255))
-    leg(c, (18.5, hy), (f_near[0], f_near[1] - 1), 3.6, 5.0, 3.8, flesh)
-    for f in (f_far, f_near):
-        c.rect(f[0] - 1, f[1], f[0] + 3, f[1], P.rgb('2a0a22'))
+    stood(c, f_near, flesh, walking=walking)
+    leg(c, (18.5, hy), (f_near[0], f_near[1] - 1.6), 3.6, 5.0, 3.8, flesh)
+    if GROWN:
+        _grown_front(c, bob, pulse)
+        _grown_feet(c, f_far, f_near)
     # the near arm: at rest it hangs; in an ATTACK it is drawn back over the shoulder (the tell) and then flung forward and down, the hook reaching
     rest = ((22.0 - sway, 33.0), (27.0 - sway, 41.0), (30.4 - sway, 44.0), (28.4 - sway, 47.0))
     back = ((14.5, 24.0), (10.5, 16.0), (8.5, 12.5), (11.0, 10.5))
@@ -223,6 +529,13 @@ def husk(c, ph, pulse, walking, fr):
     P.limb(c, (19.0, 24.0 + bob), (pts[0][0], pts[0][1] + bob), 3.8, flesh)
     P.limb(c, (pts[0][0], pts[0][1] + bob), (pts[1][0], pts[1][1] + bob), 2.8, flesh)
     blob(c, pts[0][0], pts[0][1] + bob, 2.1, 2.1, flesh, wet=False)
+    if GROWN:
+        _grown_arm(c, pts, bob)
+        return
+    if ROTTEN:                                                                        # the skin has slid down its forearm and hangs off it (seen when the arm is up or out: at rest it hung in front of the hips)
+        if ATK is not None:
+            slime(c, (pts[0][0] + pts[1][0]) / 2.0, (pts[0][1] + pts[1][1]) / 2.0 + 1.0 + bob, 5.6, 0.9, ph if walking else fr / 6.0)
+        mould(c, pts[0][0] - 0.4, pts[0][1] - 0.8 + bob, 1.4, 9)
     P.limb(c, (pts[1][0], pts[1][1] + bob), (pts[2][0], pts[2][1] + bob), 1.7, one('2a0a22'))
     P.limb(c, (pts[2][0], pts[2][1] + bob), (pts[3][0], pts[3][1] + bob), 1.2, one('2a0a22'))
 
@@ -297,6 +610,11 @@ def ooze(c, ph, pulse, walking, fr):
                 ang = math.pi * (0.1 + 0.16 * q)
                 rd = (1.5 + 4.0 * v) * s
                 c.put(bx + rd * math.cos(ang) * (1 if q % 2 else -1), by_ - rd * math.sin(ang) + 2.2 * v * v * s, (240, 226, 170, 255) if q % 2 else (150, 40, 56, 255))
+    if ROTTEN:                                                                         # mould over the heap's back, thick as fur, riding on its lobes
+        for i, (li, dx_, dy_, r_) in enumerate(((5, -0.4, -2.6, 3.0), (7, 0.6, -2.0, 2.8), (0, -0.6, -2.8, 2.2), (6, 1.4, -2.2, 2.0), (8, 0.8, -1.4, 1.7))):
+            mould(c, spots[li][0] + dx_ * s, spots[li][1] + dy_ * s, r_ * s, i)
+        for i, (li, dx_) in enumerate(((1, -1.0), (3, 1.6))):
+            slime(c, spots[li][0] + dx_, spots[li][1] - 0.6, 3.4 * s, 0.8, t + 0.3 * i)
     # the MOUTH: a seam of teeth down the front at rest; in an attack the wind-up parts it a little and the strike splits it wide open
     m = 0.10 if ATK is None else (0.30 * (-ATK) if ATK < 0 else ATK)
     mxx, myy = X(35.0), gy - 5.2 * s
@@ -742,9 +1060,9 @@ def bulb_muzzle(ph, atk, fr):
     return _muzzle('bulb', 'pod', ph, atk, fr)
 
 
-KINDS = {'standard': husk, 'crawler': ooze, 'crawler_half': ooze_half, 'flyer': seam, 'big': bulk, 'longarm': chimera, 'spitter': pod, 'bulb': bulb}
+KINDS = {'standard': husk, 'overgrown': overgrown, 'crawler': ooze, 'crawler_half': ooze_half, 'flyer': seam, 'big': bulk, 'longarm': chimera, 'spitter': pod, 'bulb': bulb}
 GLOW = {'flyer': lambda c, walking, fr: SM.glow(c, ATK, walking, fr), 'longarm': chimera_glow, 'spitter': pod_glow, 'bulb': pod_glow}      # kinds that are LIGHT: their light is laid on AFTER the grade / outline / rim passes (on empty pixels only)
-GRADE_OF = {'longarm': 'cross', 'spitter': 'podw', 'bulb': 'pod'}      # the tone table a kind is graded with when it is not its own name (creatures_hd.py; the Stretched's 'longarm' tones stay for its concept sheets, the Gullet's 'spitter' ones for its)
+GRADE_OF = {'overgrown': 'standard', 'longarm': 'cross', 'spitter': 'podw', 'bulb': 'pod'}      # the tone table a kind is graded with when it is not its own name (creatures_hd.py; the Stretched's 'longarm' tones stay for its concept sheets, the Gullet's 'spitter' ones for its)
 SHRIVEL = ('spitter', 'bulb')                                  # the plants: they do not fall over and burst, they dry up and sag (`_wither` / `_shrivel_body` in build)
 
 
@@ -782,20 +1100,30 @@ def frames(name, kind, glow=True):
 # ============================================================================================================================================
 import json
 import os
-from contextlib import contextmanager
 
 from PIL import Image, ImageDraw
 
 # (watched in the game: the louse at 2.0 was 130 px long, the reach at 1.5 filled the corridor's height; the old fuzz at 1.9 was 74 x 53 px (87 x 74 screaming) and "dominated the screen" — owner 2026-12-03: "the flying enemy is crazy big. I think
 # reduce the size by half". The Seam's own SCALE (1.5, creatures_seam.py) keeps that: its mass is ~29 x 41 px, ~37 wide shrieking. Nothing else changes with it: the scene keeps its sprite at the origin and EnemyFeet lifts the drawn feet to the player's
 # line by measurement (Idle frame 0's lowest pixel: the falling bead), so the hover's `_h` is the air under that pixel — see scripts/enemy_zombie_flyer.gd MASS_DROP.)
-SCALE = {'standard': 2.0, 'crawler': 1.9, 'crawler_half': 1.9, 'flyer': SM.SCALE, 'big': 2.0, 'longarm': 1.4, 'spitter': 1.6, 'bulb': 1.6}      # (a half is drawn at the Bloated's own pixel size: the heap is what is smaller; the Pod at the 1.6 the owner saw it at: 102 x 77 px idle)
+SCALE = {'standard': 2.0, 'overgrown': 2.0, 'rotten': 2.0, 'crawler_rotten': 1.9, 'crawler': 1.9, 'crawler_half': 1.9, 'flyer': SM.SCALE, 'big': 2.0, 'longarm': 1.4, 'spitter': 1.6, 'bulb': 1.6}      # (a half is drawn at the Bloated's own pixel size: the heap is what is smaller; the Pod at the 1.6 the owner saw it at: 102 x 77 px idle)
 GOO = {'standard': ('b02840', '6a1028', '2a0612'), 'crawler': ('a83a4c', '5a1a28', '240810'), 'flyer': ('8a7c96', '4a3e58', '1a1026'), 'big': ('8a6a78', '4a3446', '24182c'),
        'longarm': ('8a2a34', '4c1218', '200608'), 'spitter': ('a4ff2a', '3ab81e', '167a2a'), 'bulb': ('a4ff2a', '3ab81e', '167a2a')}
+GOO['overgrown'] = ('5a4a28', '34301a', '14160c')     # sap and rot, not blood
+GOO['rotten'] = GOO['crawler_rotten'] = ('6e5c2c', '3e3218', '181109')      # what is left when flesh has gone to water
 GOO['crawler_half'] = GOO['crawler']                  # the same flesh, the same puddle
 ANIMS = (('Idle', 6, 6.0, True), ('Walk', 12, 9.0, True), ('Attack', 10, 12.0, True), ('Hit', 4, 8.0, True), ('Death', 12, 10.0, False), ('Dead_Dead', 1, 1.0, True))
+RISE_FRAMES = 18                                      # the getting up itself; the strip has three before it: lying, and two twitches
+RISE = ('Rise', 3 + RISE_FRAMES, 12.0, False)          # ...and, for the kinds that can be found lying on a flat's floor, the strip that gets them up (`husk_rise`)
+RISES = ('standard', 'overgrown', 'rotten')
+
+
+def anims_of(name):
+    return ANIMS + ((RISE,) if name in RISES else ())
+
+
 # PER-KIND FEEL (a kind only appears here if its drawing needs something the shared transforms below do not give it; every other kind takes the defaults, bit for bit):
-CANVAS_W = {'longarm': 200, 'spitter': 100, 'bulb': 132, 'flyer': SM.CANVAS_W}                           # design columns of the drawn canvas where the shipped 46 are too narrow (the Chimera's lashes reach 174 px right of its heap: 200 columns x 1.4)
+CANVAS_W = {'overgrown': 54, 'longarm': 200, 'spitter': 100, 'bulb': 132, 'flyer': SM.CANVAS_W}                           # design columns of the drawn canvas where the shipped 46 are too narrow (the Chimera's lashes reach 174 px right of its heap: 200 columns x 1.4)
 CANVAS_H = {'longarm': 82, 'spitter': 64, 'bulb': 80, 'flyer': SM.CANVAS_H}                            # ...and design rows where the shipped 58 are too few (the Chimera's cable arches 70 px up; the feet stay on the bottom row)
 CELL_WIDE = {'big': 1.7, 'longarm': 3.2, 'spitter': 1.9, 'bulb': 1.8, 'flyer': SM.CELL_WIDE}             # the cell's width as a multiple of its height (default 1.4): what the DEATH spreads to (the big's was clipped at 1.4; a 108 px figure falling backward needs more)
 ATTACK_FEEL = {'crawler': {'lunge': 2.4, 'squash': 1.0},              # THE BITE MUST REACH (owner 2026-12-07, from the creature GIFs: "the bloated doesn't appear to get actually that close to look like a connecting attack"). Measured: it halts 68 px from
@@ -855,7 +1183,7 @@ def _flash(im, k):
 
 def _pool(size, foot, name, radius):
     """The stuff it leaves on the floor: three flat ellipses on the feet row, darker at the edge."""
-    c1, c2, c3 = (P.rgb(h) for h in GOO[name])
+    c1, c2, c3 = (P.rgb(h) for h in (GOO['rotten'] if ROTTEN else GOO[name]))
     im = Image.new('RGBA', size, (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     fx, fy = foot
@@ -904,25 +1232,23 @@ def _shrivel_frame(src, foot, t, k, sag=0.52, lean=7.0):
 # (scripts/enemy_zombie_crawler_half.gd), thrown out of it the instant it dies - so the strip shows a burst, never two creatures.
 BURST_BITS = 13                                        # gobbets thrown out
 BURST_GRAVITY = 1100.0                                 # px / s^2 on the gobbets (a frame of the Death strip is 0.1 s)
-BURST_SWELL = ((1.10, 1.28, 0.80), (1.28, 1.02, 0.45), (1.42, 0.70, 0.22), (1.52, 0.50, 0.10), (1.58, 0.38, 0.0), (1.62, 0.30, 0.0),
-               (1.64, 0.25, 0.0), (1.65, 0.22, 0.0), (1.65, 0.20, 0.0), (1.65, 0.19, 0.0), (1.65, 0.18, 0.0), (1.65, 0.18, 0.0))     # per frame: the heap's width and height (x the idle's) and its white flash
+BURST_SWELL = ((1.10, 1.28, 0.80), (1.28, 1.02, 0.45), (1.42, 0.70, 0.22))     # per frame: the heap's width and height (x the idle's) and its white flash
+BURST_FALLS = (1.42, 1.22, 1.00, 0.86, 1.05, 0.97, 1.0, 1.0, 1.0)             # ...and from there on it is empty: how high its skin (`ooze_dead`) stands as it comes down, a frame each
 
 
 def _burst_frame(i, src, foot, k, wide, ch):
     """The Bloated's Death, frame `i` of 12: the swelling heap, its puddle and the gobbets, in the placed cell (wide x ch). Drawn inside `at_scale(k, ...)`."""
-    sx, sy, fl = BURST_SWELL[i]
     t = i / 11.0
-    body = _xform(src, foot, dx=-1.0 * k * _ease(t), sx=sx, sy=sy)
-    if fl:
-        body = _flash(body, fl)
-    out = Image.new('RGBA', (wide, ch), (0, 0, 0, 0))
-    out.alpha_composite(_pool((wide, ch), foot, 'crawler', (6.0 + 24.0 * min(1.0, t / 0.4) ** 0.6) * k))
-    out.alpha_composite(body)
+    if i < len(BURST_SWELL):
+        sx, sy, fl = BURST_SWELL[i]
+        body = _flash(_xform(src, foot, dx=-1.0 * k * _ease(t), sx=sx, sy=sy), fl)
+    else:                                                                          # (round 59: it was the heap at a tenth of its height, and then it jumped up again into the drawing)
+        body = _xform(lying('crawler', k, wide, ch), foot, sy=BURST_FALLS[i - len(BURST_SWELL)])
     # the gobbets: a fixed fan thrown up and out of the heap's middle, drawn in the cell's own pixels, then graded / outlined like the body
     old = (P.CW, P.CH)
     P.CW, P.CH = wide, ch
     try:
-        c = P.Cel()
+        c, behind = P.Cel(), P.Cel()
         rng = random.Random(51)
         flesh = pal('a04c5c', '60222e', '2a0c16', 'd09098')
         pus = pal('d8c890', 'a08850', '5a4a28', 'f4ecc0')
@@ -933,21 +1259,636 @@ def _burst_frame(i, src, foot, k, wide, ch):
             a = (q + rng.uniform(0.15, 0.85)) / BURST_BITS
             where = (a - 0.5) * 2.0 * rng.uniform(46.0, 70.0) * k / 1.9            # the spot each comes down on (px from the heap's middle), so none is thrown out of the cell
             vy = -(rng.uniform(55.0, 120.0) if q % 4 == 3 else rng.uniform(170.0, 340.0))      # every fourth is a low spray sideways, the rest go up and over
-            vx = where / ((-vy + math.sqrt(vy * vy + 2.0 * BURST_GRAVITY * h0)) / BURST_GRAVITY)
+            land = (-vy + math.sqrt(vy * vy + 2.0 * BURST_GRAVITY * h0)) / BURST_GRAVITY
+            vx = where / land
             r = rng.choice((2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 7.0)) * k / 1.9
+            vx *= min(1.0, (wide / 2.0 - r * 1.7 - 3.0) / max(1.0, abs(where)))      # (round 59: the splat's own width counts too, or it is cut at the cell's edge)
             tone = pus if rng.random() < 0.3 else flesh
-            x, y = x0 + vx * tau, floor - h0 + vy * tau + 0.5 * BURST_GRAVITY * tau * tau
-            if y >= floor - r * 0.5:                                               # landed: a flat splat where it came down
-                blob(c, x / k, (floor - 1.0) / k, r * 1.5 / k, r * 0.45 / k, tone, wet=False)
+            x, y = x0 + vx * min(tau, land), floor - h0 + vy * tau + 0.5 * BURST_GRAVITY * tau * tau
+            back = (q * 5) % 13 * 0.55 * k / 1.9                                   # how far back on the floor it comes down (they lay in a row along the cell's last line)
+            if y >= floor - back - r * 0.5:                                        # landed: a flat splat where it came down, with what flew off it
+                on = behind if back > 2.6 else c
+                spilt = pal('b8a46c', '8a7442', '4c3c20', 'dccfa0') if tone is pus else tone
+                for d, up, w_, h_ in ((0.95, 0.10, 0.62, 0.26), (-0.90, -0.04, 0.72, 0.30), (0.0, 0.0, 1.05, 0.44)):      # (one even ellipse was a plate)
+                    blob(on, (x + d * r) / k, (floor - 1.0 - back - up * r) / k, r * w_ / k, r * h_ / k, spilt, wet=False)
+                for d, up in ((-1.95, 0.25), (1.75, -0.2), (2.35, 0.3)):
+                    if r > 3.0:
+                        on.raw(int(x + d * r), int(floor - 1.0 - back - up * r * 0.6), tone['d'])
             else:
                 blob(c, x / k, y / k, r / k, r * 0.85 / k, tone)
-        HD.grade(c.im, 'crawler')
-        P._outline(c, (26, 14, 34), 0.8)
-        HD.rim(c.im, 'crawler')
-        bits = c.im
+        for cel in (behind, c):
+            HD.grade(cel.im, 'crawler')
+            P._outline(cel, (26, 14, 34), 0.8)
+            HD.rim(cel.im, 'crawler')
     finally:
         P.CW, P.CH = old
-    out.alpha_composite(bits)
+    floor_ = spilled('crawler', k, wide, ch, min(1.0, 0.2 + 0.8 * min(1.0, t / 0.5) ** 0.6))
+    floor_.alpha_composite(behind.im)
+    out = set_down(floor_, body)
+    out.alpha_composite(c.im)
+    return out
+
+
+# THE BODIES (round 59; owner 2026-12-23: "what does need fixing is the dead body of enemies. The asset is unfinished"). The Servant's and the Deep's body was the standing drawing tipped over ABOUT ITS FEET, so all of it
+# that swung below the floor row was cut away (half a body beside a puddle nobody lay in); the Bloated's puddle ran off both sides of the cell; the Chimera was itself at a fifth of its height, a smear. Each now has a
+# body DRAWN lying on the floor, whole, in the middle of its cell, in an uneven puddle, and its fall ends in that very drawing. (The plants' husks and the Seam's mark were right and are not touched.)
+# Drawn in design px with x from the cell's middle; the floor is G.
+def _puddle(c, X, half, name, seed=3):
+    """What ran out of it, seen along the floor: an uneven pool with a NEAR edge as well as a far one (it was the upper half of an ellipse standing on the cell's last row, so it ended in a ruled line), a dark
+    skin at the rim, lit where the light lies on it, a few drops thrown clear."""
+    c1, c2, c3 = (P.rgb(h) for h in (GOO['rotten'] if ROTTEN else GOO[name]))
+    lit = tuple(min(255, int(v * 1.35) + 24) for v in c1[:3]) + (255,)
+    r = random.Random(seed)
+    last = int(math.ceil((G + 1.0) * K)) - 1
+    n = half * K
+    deep = 2.7 * K * min(1.0, half / 26.0) ** 0.6                                        # half of it, from the far edge to the near one
+    mid = last + 0.5 - deep
+    runs = [(0.0, 0.04, 0.60, 0.96), (-0.44, -0.08, 0.44, 0.70), (0.42, -0.10, 0.44, 0.66), (0.80, 0.10, 0.20, 0.36), (-0.84, 0.10, 0.16, 0.32)]      # (where, how far across, how deep) of what it ran into
+    ph = [r.uniform(0, 6.28) for _ in range(3)]
+    for y in range(int(mid - deep) - 1, last + 1):
+        for x in range(int(X * K - n) - 1, int(X * K + n) + 2):
+            u, v = (x + 0.5 - X * K) / n, (y + 0.5 - mid) / deep
+            wob = 0.07 * math.sin(6.0 * u + ph[0]) + 0.03 * math.sin(13.0 * u + ph[1] + 2.0 * v)
+            f = max((1.0 - math.hypot((u - a) / w, (v - b) / d)) * d for a, b, w, d in runs) + wob * 0.8
+            if f <= 0.0:
+                continue
+            col = c3 if f * deep < 1.0 else (c2 if f * deep < 2.0 or v < -0.35 else c1)
+            if col is c1 and 0.08 < v < 0.34 and math.sin(11.0 * u + ph[2]) > 0.66:
+                col = lit
+            c.raw(x, y, col)
+    for side, off, back, rx, ry in ((-1, 2.2, 1.4, 1.5, 0.75), (-1, 5.2, 3.0, 0.9, 0.5), (-1, 4.4, 0.3, 0.8, 0.5), (1, 1.8, 0.5, 1.4, 0.7), (1, 5.4, 1.4, 1.0, 0.55), (1, 8.0, 0.2, 0.7, 0.45)):
+        rx, ry = rx * K, ry * K                                                          # the drops: round things on a floor, each on its own row, never cut by the cell's edge
+        cx, cy = (X + side * (half + off)) * K, last + 0.4 - ry - back * K
+        for y in range(int(cy - ry), int(cy + ry) + 2):
+            for x in range(int(cx - rx), int(cx + rx) + 2):
+                u, v = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
+                if u * u + v * v <= 1.0 and y <= last:
+                    c.raw(x, y, c1 if v < 0.2 and u < 0.5 else c2)
+
+
+def bare_foot(c, ankle, deg, t, near=True, long=3.4, over=None):
+    """Its foot, BARE (owner, of the dark block at the end of its leg: "it looks like it has shoes"): a round heel, a sole that narrows at the arch, and at the end of it a big toe and two smaller ones
+    stepping back from it, a dark line between them, their nails gone black like its fingers. (Three spread toes read as a HAND.) `deg` = which way it points (0 = along the floor to the right, -90 = up)."""
+    a = math.radians(deg)
+    at = lambda f, s, r: (ankle[0] + f * math.cos(a) - s * math.sin(a), ankle[1] + f * math.sin(a) + s * math.cos(a), r)
+    soft(c, [at(-1.2, 0.5, 1.35), at(0.3, 0.2, 1.35), at(long * 0.55, -0.1, 1.15), at(long, 0.1, 1.5)], t, near=near, over=over)
+    toes = ((-0.75, long + 2.1, 0.85), (0.55, long + 1.5, 0.6), (1.45, long + 0.7, 0.5))
+    for s_, f, r in toes:
+        soft(c, [at(long, s_ * 0.9, r), at(f, s_, r)], t, near=near)
+    for s_, f in ((0.0, long + 1.6), (1.0, long + 0.9)):
+        for u in (0.0, 0.5, 1.0):
+            x, y, _r = at(f + 0.6 * u - 0.3, s_, 0)
+            c.raw(int(x * K), int(y * K), t['dd'])
+    for s_, f, r in toes:
+        x, y, _r = at(f + r * 0.75, s_, 0)
+        c.raw(int(x * K), int(y * K), P.rgb('2a0a22'))
+
+
+def stood(c, f, t, near=True, walking=True):
+    """The foot of a leg it is standing on or stepping with: f = where `step` puts it. Lifted in a stride, its toes hang."""
+    up = max(0.0, G - f[1]) if walking else 0.0
+    bare_foot(c, (f[0], f[1] - 1.0 - 0.25 * up), 9.0 * up, t, near=near, long=2.5)
+
+
+def claws(c, hand, ends, bend=0.7, w=0.55):
+    """The long black fingers of a hand let go of: each a thin curve from the hand to where its tip lies, arched up at the knuckle, a dull light along its top (black on a dark body they were lost)."""
+    for ex, ey in ends:
+        mx, my = (hand[0] * 0.5 + ex * 0.5), (hand[1] * 0.5 + ey * 0.5) - bend
+        soft(c, [(hand[0], hand[1], w), (mx, my, w), (ex, ey, w * 0.6)], pal('2a0a22', '2a0a22', '1c0618', '543048'))
+
+
+DEAD_LIFT = 1.9                      # how far back from the near edge of its pool the Servant lies (design px)
+
+
+def husk_dead(c, X, lift=DEAD_LIFT, waits=None, tilt=0.0):
+    """Let go of: on its back and rolled a little toward us, the neck to the left. The whole weight of it has settled on the floor, the mouth has fallen open and the tongue over its lip; one leg lies out
+    along the floor, the other has sunk over behind it, both with their toes up; one arm dropped in front of it, one flung out past its neck. (Drawn again in round 59 from soft forms: see `soft`.)
+    `waits` = this one is not dead (`husk_rise`): None, or 0 (lying still) .. 1 (its far hand jerks up off its hip, its mouth comes open, its toes stretch). `tilt` = its trunk, coming up off the floor."""
+    flesh = pal('76666c', '4c3a4a', '241826', 'a09088')
+    far = pal('5e4c5a', '3e2e42', '1f1628', '705e6a')
+    sac = pal('6a5468', '3c2c46', '1c1426', '9c8498')
+    floor = G - lift
+    q = lambda pts: [(X + x, floor - h, r) for x, h, r in pts]                          # (px from the middle, px above the floor it lies on, half its thickness there)
+    at = lambda x, h: (X + x, floor - h)
+    jerk = waits or 0.0
+    hip = at(8.4, 4.8)
+    trunk = (lambda: turned(tilt, hip, about=hip)) if tilt else nullcontext
+    # the far leg: the knee has sunk over
+    bare_foot(c, at(23.6, 3.7), -60 + 12 * jerk, far)
+    soft(c, q([(8.5, 6.8, 3.5), (13.4, 8.2, 2.95), (17.6, 8.3, 2.3), (21.0, 6.2, 2.1), (23.6, 3.7, 1.35)]), far)
+    with trunk():
+        # the far arm, flung out past the neck
+        if waits is None:
+            hand = at(-30.2, 2.1)
+            claws(c, hand, [at(-35.4, 4.0), at(-36.4, 1.9), at(-34.6, 0.1)])
+            soft(c, q([(-12.5, 6.8, 2.0), (-18.8, 7.0, 1.65), (-23.6, 4.9, 1.45), (-27.4, 2.9, 1.0), (-30.2, 2.1, 1.15)]), far)
+        if GROWN:
+            _grown_under(c, at)
+        else:                                                                                # the sacs of its back, burst under it
+            blob(c, X - 20.6, floor - 1.3, 2.6, 1.5, sac, wet=False)
+            blob(c, X - 16.0, floor - 2.5, 4.4, 2.8, sac, wet=False)
+        # the neck, torn through: a ragged end with a splinter of spine out of it (a pale round thing there is an EYE, and it has none)
+        P.limb(c, at(-20.4, 8.0), at(-23.0, 9.0), 1.5, pal('b8a880', '7c6a50', '4a3a30', 'd8caa0'))
+        P.limb(c, at(-20.6, 6.6), at(-22.2, 6.4), 0.8, one('8a7858'))
+        soft(c, q([(-13.0, 6.2, 4.2), (-17.0, 7.2, 3.5), (-19.4, 7.5, 3.0)]), flesh)
+        for x_, h_, rx, ry, col in ((-20.6, 7.4, 1.7, 2.9, '6a1020'), (-21.0, 7.2, 1.1, 2.0, '34080f')):
+            blob(c, X + x_, floor - h_, rx, ry, one(col), wet=False)
+        for (ax, ah), (bx, bh) in (((-19.8, 9.9), (-21.8, 9.3)), ((-19.8, 5.2), (-21.9, 4.3))):       # strips of its skin
+            soft(c, q([(ax, ah, 0.7), (bx, bh, 0.4)]), flesh)
+        soft(c, q([(-21.2, 4.6, 0.45), (-20.7, 3.2, 0.5), (-21.3, 1.6, 0.45), (-20.9, 0.2, 0.5)]), one(GOO['overgrown' if GROWN else 'standard'][1]))
+        # the trunk: one long slack weight, thickest at the chest, falling away to the hips
+        soft(c, q([(-14.8, 5.7, 4.8), (-10.4, 6.7, 6.0), (-4.0, 7.0, 6.7), (3.0, 6.3, 6.1), (8.4, 5.3, 4.9), (11.0, 4.6, 4.0)]), flesh)
+        vein = one('3a1626')
+        soft(c, q([(-14.2, 9.4, 0.3), (-15.4, 7.6, 0.5), (-14.6, 5.8, 0.5), (-16.0, 4.0, 0.3)]), vein)
+        # the mouth: a long slack gash along its upper side
+        gash = [(-11.2, 10.0, 0.3), (-7.4, 10.8 - 0.3 * jerk, 1.7 + 0.5 * jerk), (-1.8, 10.8 - 0.5 * jerk, 2.3 + 0.8 * jerk), (3.4, 9.5 - 0.3 * jerk, 1.8 + 0.5 * jerk), (7.2, 7.3, 0.3)]
+        soft(c, q([(x, h - 0.5, r + 0.8) for x, h, r in gash]), pal('6a3040', '4a1c2c', '2a0c1a', '7c4450'))
+        soft(c, q(gash), one('14040e'))
+        soft(c, q([(-7.0, 10.0, 0.7), (-2.0, 9.9, 1.3), (2.6, 8.9, 1.0)]), pal('7a1428', '4a0a1c', '22040e', 'b02c40'))
+        BONE = (214, 200, 160, 255)
+        teeth(c, [at(x, h) for x, h in ((-8.6, 12.3), (-6.2, 13.0), (-3.0, 13.3), (-0.4, 13.1), (3.0, 11.6), (5.0, 10.2))], BONE)
+        lick = pal('7a2a3c', '4a1426', '22060e', '98485a')                                   # the tongue: broad over the lip, a groove down it, thinning to a point
+        soft(c, q([(-1.2, 9.4, 1.1), (0.2, 8.8, 1.6), (1.3, 7.6, 1.6), (2.0, 6.2, 1.2), (2.7, 5.0, 0.45)]), lick, over=0.0)
+        soft(c, q([(-0.2, 8.9, 0.28), (0.9, 7.7, 0.28), (1.7, 6.4, 0.28)]), one('3a0e1e'))
+        teeth(c, [at(x, h) for x, h in ((-8.0, 9.6), (-5.4, 9.2), (-3.0, 8.8), (3.8, 8.1), (5.8, 7.6))], BONE)
+        if ROTTEN:
+            for i, (x, h, r_) in enumerate(((-13.6, 9.6, 2.0), (5.6, 10.4, 1.7), (-9.0, 5.0, 1.4))):
+                mould(c, *at(x, h), r_, i)
+    # the near leg, out along the floor
+    bare_foot(c, at(28.2, 1.9), -54 + 9 * jerk, flesh)
+    soft(c, q([(8.4, 4.8, 4.4), (13.6, 3.7, 3.4), (18.4, 3.0, 2.5), (22.6, 2.6, 2.4), (28.0, 1.9, 1.4)]), flesh, over=0.25)
+    soft(c, q([(10.2, 6.6, 0.3), (12.6, 5.4, 0.5), (15.4, 5.2, 0.45), (18.0, 3.9, 0.3)]), vein)
+    with trunk():
+        if GROWN:
+            _grown_over(c, at, waits is None)
+        if waits is not None:                                                           # the far arm of one that is waiting lies over its hip from behind; it is the first thing that moves
+            up = jerk ** 0.7
+            hand = at(9.8, 9.9 + 7.4 * up)
+            soft(c, q([(0.6, 11.8 + 0.6 * up, 1.3), (3.8, 12.8 + 3.0 * up, 1.35), (7.4, 11.8 + 5.4 * up, 1.0), (9.8, 9.9 + 7.4 * up, 1.1)]), far)
+            claws(c, hand, [at(14.0, 8.2 + 9.0 * up), at(13.4, 6.4 + 6.6 * up), at(11.6, 5.6 + 5.0 * up)], bend=0.6 + 1.2 * up)
+        # the near arm, dropped in front of it
+        arm = q([(-11.0, 8.8, 2.4), (-11.7, 5.4, 2.05), (-9.2, 2.0, 1.85), (-3.6, 0.9, 1.5), (0.8, 0.5 + 0.8 * jerk, 0.95), (3.4, 0.4 + 1.2 * jerk, 1.1)])
+        if GROWN:
+            soft(c, arm[:-2], flesh, over=0.42)
+            _grown_hand(c, at)
+        else:
+            low = max(-1.9, -0.65 - lift)                                                 # (its fingers lie on the floor, never under it)
+            claws(c, arm[-1][:2], [at(9.4 - 1.2 * jerk, 0.3), at(8.8 - 1.6 * jerk, max(low, -1.4)), at(5.6 - 0.6 * jerk, low)], bend=0.5 + 1.5 * jerk)
+            soft(c, arm, flesh, over=0.42)
+
+
+def _grown_under(c, at):
+    """What the Overgrown fell on: its own bush, crushed flat and spread out from under its back and neck."""
+    la, lb, dry = pal(*LEAF_A), pal(*LEAF_B), pal(*LEAF_DRY)
+    under = {'m': P.rgb(LEAF_A[1]), 'd': P.rgb(LEAF_A[2]), 'dd': P.rgb('0a1c12'), 'l': P.rgb(LEAF_A[0]), 'll': P.rgb(LEAF_A[0])}
+    for x, h, rx, ry in ((-17.5, 3.2, 6.2, 3.4), (-15.0, 7.6, 4.4, 3.8), (12.0, 5.0, 4.0, 3.4)):
+        blob(c, *at(x, h), rx, ry, under, wet=False)
+    for i, (x, h, a, ln) in enumerate(((-12.4, 9.0, 74, 5.4), (-16.0, 8.4, 138, 6.4), (-17.4, 6.4, 164, 6.4), (-18.5, 3.0, 184, 7.0), (-19.5, 1.6, 172, 6.0), (-15.0, 8.0, 108, 4.6), (-21.0, 1.0, 196, 5.0),
+                                       (11.4, 7.6, 66, 5.4), (12.6, 7.4, 36, 5.0))):
+        leaf(c, *at(x, h), a, ln, 4.2, (la, lb, la, lb, dry, dry, la, la, lb)[i])
+
+
+def _grown_over(c, at, shed=True):
+    """On the Overgrown's front as it lies: the moss on its shoulder and hip with its ragged hem, bracket fungus along its flank, ivy round the trunk and the thigh, leaves pressed out under it on our side."""
+    moss, la, lb, fg, root = pal(*MOSS), pal(*LEAF_A), pal(*LEAF_B), pal(*FUNGUS), pal(*ROOT)
+    for i, (x, h, a, ln) in enumerate(((-15.0, 0.8, 200, 5.0), (-3.0, 0.8, 344, 5.0), (5.6, 1.0, 12, 5.6), (7.0, 0.6, 344, 5.0), (11.6, 1.0, 14, 4.6))):
+        leaf(c, *at(x, h), a, ln, 3.4, (la, lb, la, lb, la)[i])
+    for x, h, rx, ry in ((-13.4, 10.6, 4.2, 1.8), (-16.6, 8.6, 2.4, 2.2), (9.6, 8.2, 3.4, 1.7)):
+        blob(c, *at(x, h), rx, ry, moss, wet=False)
+    for i in range(8):                                                                   # the hem of it hangs down the flesh
+        x = -17.6 + 1.15 * i
+        P.limb(c, at(x, 9.0 + 0.12 * i), at(x, 7.4 + 0.12 * i - (i * 5 % 3) * 0.7), 0.7, one(MOSS[1] if i % 2 else MOSS[0]))
+    for x, h, r in ((-6.4, 5.4, 2.3), (-3.0, 4.2, 1.8), (0.4, 3.6, 1.4)):
+        blob(c, *at(x, h), r, 1.05, fg, wet=False)
+        P.limb(c, at(x - r + 0.4, h - 0.9), at(x + r - 0.4, h - 0.9), 0.5, one(FUNGUS[2]))
+    for vine in (((7.8, 9.6), (6.2, 7.2), (6.8, 4.6), (5.4, 2.2)), ((15.0, 6.9), (16.4, 4.6), (15.2, 2.2)), ((21.0, 4.9), (22.2, 2.6), (21.6, 0.6))):
+        soft(c, [at(x, h) + (0.42,) for x, h in vine], root)
+        for i, (x, h) in enumerate(vine):
+            leaf(c, *at(x, h), (70, 130, 40, 110)[i % 4], 3.4, 2.6, la if i % 2 else lb)
+    for x, h in ((-24.6, 0.4), (-22.8, -0.9), (-12.4, -1.3), (12.8, -1.0), (15.6, -0.4)) if shed else ():  # its small pale flowers have dropped their petals (whole, on the moss, two of them were a frog's eyes)
+        X, Y = at(x, h)
+        c.raw(int(X * K), int(Y * K), (214, 202, 180, 255))
+        c.raw(int(X * K) + 1, int(Y * K), (188, 172, 150, 255))
+
+
+def _grown_hand(c, at):
+    """The Overgrown's near hand as it lies: the knotted club of root, let go of on the floor."""
+    root, moss, la = pal(*ROOT), pal(*MOSS), pal(*LEAF_A)
+    for ex, eh in ((9.8, 1.2), (9.2, -0.6), (6.6, -1.4)):                                # blunt broken root ends
+        soft(c, [at(4.4, 0.9) + (0.8,), at((4.4 + ex) / 2, (0.9 + eh) / 2 + 0.6) + (0.7,), at(ex, eh) + (0.45,)], root)
+    soft(c, [at(-2.4, 0.9) + (1.5,), at(1.6, 1.3) + (2.2,), at(4.6, 1.4) + (2.5,), at(6.4, 0.9) + (1.6,)], root, over=0.0)
+    for (ax, ah), (bx, bh) in (((0.8, 2.6), (3.8, 0.4)), ((3.2, 3.2), (6.4, 1.2))):
+        P.limb(c, at(ax, ah), at(bx, bh), 0.6, one(ROOT[2]))
+    blob(c, *at(1.4, 3.0), 1.8, 0.9, moss, wet=False)
+    leaf(c, *at(-2.0, 1.9), 130, 3.8, 2.6, la)
+    leaf(c, *at(3.4, 3.4), 60, 3.2, 2.4, la)
+
+
+def _bead(c, x, y, r, t):
+    """A small round thing seen face on - a light gone out, a blister, a lure: round at any size (set on a pixel's middle; off it, a 4 px one comes out square), a dark rim under it, a glint above."""
+    cx, cy, rr = int(x * K) + 0.5, int(y * K) + 0.5, r * K
+    for py in range(int(cy - rr) - 1, int(cy + rr) + 2):
+        for px_ in range(int(cx - rr) - 1, int(cx + rr) + 2):
+            u, v = (px_ + 0.5 - cx) / rr, (py + 0.5 - cy) / rr
+            if u * u + v * v > 1.0:
+                continue
+            lit = 0.62 * u - 0.72 * v
+            c.raw(px_, py, t['dd' if lit < -0.62 else ('d' if lit < -0.12 else ('l' if lit > 0.62 else 'm'))])
+
+
+def _crease(c, pts, dark, light):
+    """A fold in skin with nothing left to hold it up: a dark line, and on the side the light comes from the lip of the skin that hangs over it."""
+    soft(c, [(x + 0.2, y - 0.75, 0.42) for x, y in pts], one(light))
+    soft(c, [(x, y, 0.36) for x, y in pts], one(dark))
+
+
+# The Deep, standing and gone down: the same lines, point for point (x from its middle, height off the floor, half-width), so that going down is every one of them on its way from the first to the second.
+BULK_FAR = [([(x + 2.0, 12.0, 2.5), (x + 1.0, 10.2, 2.4), (x - 0.4, 8.4, 2.2), (x - 1.4, 5.6, 1.8), (x - 2.2, 3.0, 1.6), (x - 3.0, 0.4, 1.4)], down) for x, down in (
+    (-14.75, [(-10.0, 7.0, 3.0), (-19.0, 6.4, 2.5), (-26.0, 2.6, 1.9), (-33.0, 1.5, 1.35), (-38.5, 2.4, 0.9), (-39.6, 4.4, 0.6)]),        # the far tentacles: let go of, each ends in the curl it stopped in
+    (-10.75, [(-8.0, 9.0, 2.8), (-14.0, 10.0, 2.5), (-20.0, 9.4, 2.0), (-25.4, 6.8, 1.6), (-29.5, 4.4, 1.2), (-33.4, 4.6, 0.8)]),
+    (-6.75, [(-8.0, 6.0, 2.4), (-9.0, 5.2, 2.2), (-10.0, 4.2, 2.0), (-11.0, 3.2, 1.6), (-12.0, 2.4, 1.3), (-13.0, 1.6, 1.0)]),
+    (-2.75, [(-3.0, 6.0, 2.4), (-3.0, 5.0, 2.2), (-2.6, 4.0, 2.0), (-2.0, 3.2, 1.6), (-1.6, 2.4, 1.3), (-1.0, 1.6, 1.0)]),
+    (1.25, [(10.0, 6.0, 2.8), (17.0, 4.2, 2.4), (23.6, 2.8, 1.9), (30.0, 2.6, 1.5), (36.0, 3.0, 1.0), (38.6, 4.8, 0.65)]))]
+BULK_NEAR = (([(2.25, 13.0, 3.2), (5.5, 11.2, 3.2), (8.3, 9.2, 2.8), (9.3, 6.6, 2.4), (9.8, 4.0, 1.9), (10.4, 0.8, 1.3)], [(1.0, 5.6, 3.3), (-8.0, 3.2, 3.0), (-17.0, 1.9, 2.3), (-26.0, 0.8, 1.7), (-31.5, 1.3, 1.1), (-33.0, 3.0, 0.65)]),
+             ([(7.25, 13.0, 3.2), (10.5, 11.2, 3.2), (13.3, 9.2, 2.8), (14.3, 6.6, 2.4), (14.8, 4.0, 1.9), (15.4, 0.3, 1.3)], [(3.0, 4.6, 3.0), (7.0, 2.2, 2.5), (12.0, 0.9, 1.9), (17.0, 0.1, 1.5), (21.6, -0.2, 1.1), (25.4, 0.6, 0.75)]))
+BULK_BAG = ([(-1.6, 13.0, 7.0), (-1.5, 18.0, 11.6), (-1.2, 23.5, 14.2), (-0.4, 29.0, 14.0), (1.4, 34.0, 11.6), (3.2, 37.5, 8.0)],
+            [(-21.0, 4.8, 3.6), (-15.5, 8.4, 7.2), (-7.0, 10.6, 9.6), (1.5, 9.2, 8.2), (9.0, 7.6, 7.0), (15.0, 6.6, 6.0)])        # the mantle: one slack bag, highest where its own tentacles are heaped under it
+BULK_STALK = ([(3.25, 41.0, 0.8), (5.4, 45.0, 0.8), (8.0, 49.6, 0.7), (10.4, 49.8, 0.62), (12.6, 47.6, 0.55), (14.0, 45.6, 0.5)],
+              [(3.0, 15.8, 1.0), (9.6, 19.2, 0.8), (18.6, 18.8, 0.7), (25.8, 13.4, 0.62), (29.8, 6.4, 0.55), (31.6, 3.2, 0.5)])
+BULK_LIGHTS = (((-12.75, 35.0), (-17.4, 9.8), 1.25, 0.32), ((-8.35, 33.1), (-12.4, 12.4), 1.45, 0.70), ((-3.95, 36.2), (-6.4, 12.2), 1.45, 0.45), ((0.45, 36.1), (-0.4, 12.6), 1.25, 0.12),
+               ((-12.75, 24.0), (-13.2, 6.4), 1.25, 0.84), ((-8.35, 26.1), (-7.0, 6.8), 1.45, 0.24), ((-3.95, 28.0), (-1.0, 8.2), 1.25, 0.55))       # each: standing, lying, how big, and when in its going down it goes out
+
+
+def bulk_dead(c, X, down=1.0):
+    """The Deep, out of the water for good: the mantle has gone down in folds on its own tentacles, the maw lies open on the floor, the lights along it are out and the lure has dropped in front of it.
+    `down` = how far it has got (0 = standing, 1 = lying): it topples on to its face, its tentacles go out from under it, and its lights go out one after another, the lure last."""
+    mantle = pal('2e3650', '1a2034', '0a0e1a', '6070a0')
+    tent = pal('262e48', '161c2e', '080c16', '4a5a82')
+    cold = (150, 232, 255, 255)
+    q = lambda pts: [(X + x, G - h, r) for x, h, r in pts]
+    way = lambda a, b, u: tuple(v + (w - v) * u for v, w in zip(a, b))
+    on = lambda pair, u=down: [way(a, b, u) for a, b in zip(*pair)]
+    splay = min(1.0, down * 1.15)
+    for pair in BULK_FAR:
+        soft(c, q(on(pair, splay)), tent, near=False)
+    soft(c, q(on(BULK_BAG)), mantle)
+    if down >= 0.8:
+        for pts in (((-19.5, 11.6), (-15.0, 8.8), (-9.0, 8.6), (-4.0, 11.0)), ((-17.6, 6.6), (-11.0, 4.6), (-3.0, 5.2), (2.0, 7.6)), ((-12.6, 17.0), (-8.0, 14.4), (-1.6, 14.4), (3.6, 16.0)), ((1.6, 12.4), (4.4, 9.0), (4.8, 5.4))):
+            _crease(c, [(X + x, G - h) for x, h in pts], '0a0e1a', '465480')
+    out = pal('4a5a72', '2a364a', '0c1220', '9ab0c0')
+    for a, b, r, goes in BULK_LIGHTS:                                                    # the cold lights along it
+        x, h = way(a, b, down)
+        if down < goes:
+            _bead(c, X + x, G - h, 0.95, one('cdf4ff'))
+            glow(c, X + x, G - h, 1.6, cold)
+        else:
+            _bead(c, X + x, G - h, r, out)
+    # the maw, dropped open: its lips, the throat, a tongue run out over the lower one on to the floor
+    (rx, rh, ra, rb), (tx, th, ta, tb) = way((10.25, 24.0, 8.6, 3.9), (15.0, 6.8, 8.6, 6.4), down), way((10.45, 24.0, 7.8, 2.9), (15.8, 6.4, 7.3, 4.9), down)
+    blob(c, X + rx, G - rh, ra, rb, pal('222c46', '141a2c', '080c16', '3e4c74'), wet=False)
+    blob(c, X + tx, G - th, ta, tb, one('0c0408'), wet=False)
+    fang = pal('e4e0cc', 'b4b09c', '6a6660', 'fcf8ec')
+    arch = lambda u: tb * math.sqrt(max(0.0, 1.0 - (u / ta) ** 2))
+    for u, ln, lean in ((-6.2, 3.4, 0.5), (-4.0, 5.6, 0.2), (-1.8, 4.2, 0.7), (0.2, 6.2, -0.3), (2.6, 4.0, 0.4), (4.6, 4.8, -0.6)):       # needle teeth, crooked, none the same
+        x, top = tx + u, th + arch(u) + 0.3
+        soft(c, q(((x, top, 0.78), (x + lean * 0.5, top - ln * 0.6, 0.55), (x + lean, top - ln, 0.2))), fang)
+    lower = lambda u, ln, base: soft(c, q(((tx + u, base, 0.7), (tx + u + 0.3, base + ln * 0.6, 0.5), (tx + u + 0.2, base + ln, 0.2))), fang)
+    for u, ln in ((-6.0, 2.2), (-3.6, 3.4)):
+        lower(u, ln, th - arch(u) - 0.2)
+    tongue = [(13.6, 3.8, 1.5), (17.4, 4.0, 1.9), (21.4, 2.6, 1.8), (25.2, 1.0, 1.7), (28.4, 0.6, 1.25)]
+    if down > 0.6:
+        lolls = (down - 0.6) / 0.4
+        soft(c, q([way((tx - 1.0 + i * 0.6, th - 1.4 + 0.1 * i, 1.4), p, lolls) for i, p in enumerate(tongue)]), pal('7a2a3c', '4a1426', '22060e', 'a8505c'), over=0.5)
+    for u, ln in ((-0.2, 2.8), (2.4, 2.2)):                                               # (two of the lower ones stand in front of it)
+        lower(u, ln, th - arch(u) + 0.2)
+    for pair in BULK_NEAR:                                                               # the front two, slack along the floor
+        soft(c, q(on(pair, splay)), tent, over=0.2)
+    # the stalk, bent down over its face, and the lure on the floor with its light gone: the last of it to come down
+    late = down ** 1.6
+    soft(c, q([way(a, b, down + (late - down) * i / 5.0) for i, (a, b) in enumerate(zip(*BULK_STALK))]), tent)
+    x, h, r = way((14.25, 44.6, 1.9), (32.4, 1.6, 2.4), late)
+    if down < 0.95:
+        glow(c, X + x, G - h, 3.6 * (1.0 - 0.8 * down), cold)
+        _bead(c, X + x, G - h, r, one('e8fcff') if down < 0.6 else pal('b8d4e0', '7c96a8', '3c4a5c', 'e8fcff'))
+    else:
+        _bead(c, X + x, G - h, r, pal('8ea2b0', '5c6e80', '2c3848', 'd4e4ea'))
+
+
+def ooze_dead(c, X, s=1.0):
+    """The Bloated's skin with nothing left in it: one side of it not quite empty yet, the other gone flat, the tear in the dip between them, slack skin run out on the floor in front (hung from the tear in
+    even lobes it was a hand; sloped evenly up to it, a hill), its teeth lying about."""
+    flesh = pal('a04c5c', '60222e', '2a0c16', 'd09098')
+    deep = pal('6a2a38', '3e1620', '180810', '98505c')
+    lip = pal('b86474', '7a3040', '3a1220', 'e0a8ac')
+    pus = pal('d8c890', 'a08850', '5a4a28', 'f4ecc0')
+    q = lambda pts: [(X + a * s, G - b * s, r * s) for a, b, r in pts]
+    soft(c, q(((-3.0, 4.6, 2.4), (3.0, 6.2, 2.7), (10.0, 4.4, 2.5), (17.0, 2.4, 1.7), (22.4, 1.6, 0.9))), deep)       # the far side of it
+    soft(c, q(((-20.4, 2.0, 1.7), (-16.4, 4.6, 3.2), (-11.0, 6.4, 4.0), (-5.4, 5.6, 3.3), (-2.0, 4.4, 2.2))), flesh)       # what is still in it has run to this end
+    blob(c, X + 1.6 * s, G - 5.2 * s, 6.2 * s, 2.3 * s, one('14040a'), wet=False)       # where it opened
+    fang = pal('d6c8a0', 'a09068', '5a4c34', 'f4ecc8')
+    for x_, h, dx, dy in ((-2.6, 7.3, 0.4, -1.9), (0.6, 7.9, 0.2, -2.3), (3.8, 7.7, -0.2, -1.8), (6.6, 6.8, -0.5, -1.7)):      # its teeth, still round the tear
+        soft(c, q(((x_, h, 0.65), (x_ + dx, h + dy, 0.3))), fang)
+    soft(c, q(((-4.6, 5.0, 1.0), (-0.8, 3.3, 1.35), (3.8, 3.0, 1.35), (7.6, 4.4, 1.0))), lip)       # the near edge, sunk and rolled out
+    for x_, h, dx, dy in ((-1.2, 4.2, 0.1, 1.4), (3.0, 3.9, -0.2, 1.6)):
+        soft(c, q(((x_, h, 0.6), (x_ + dx, h + dy, 0.3))), fang)
+    soft(c, q(((8.0, 3.8, 2.0), (12.6, 3.2, 2.5), (17.6, 1.6, 2.0), (22.0, 0.4, 1.2))), flesh, over=0.2)       # the empty end: flat, its folds one over the other
+    soft(c, q(((3.4, 1.9, 1.7), (8.6, 1.5, 2.1), (13.8, 0.1, 1.5), (16.8, -0.3, 0.9))), flesh, over=0.0)
+    soft(c, q(((-23.8, 0.9, 1.0), (-19.6, 1.4, 1.8), (-14.6, 2.0, 2.3), (-9.0, 1.2, 1.9), (-6.4, 0.6, 1.3))), flesh, over=0.0)
+    soft(c, q(((-9.8, 0.1, 1.0), (-5.4, 1.1, 1.9), (0.4, 0.9, 1.9), (5.4, -0.1, 1.2))), flesh, over=0.0)
+    for pts in (((-17.0, 6.0), (-12.4, 7.0), (-8.0, 5.0)), ((-15.2, 4.2), (-11.0, 4.8), (-7.6, 3.4)), ((10.4, 3.9), (14.4, 3.1), (18.4, 1.6)), ((-3.6, 1.7), (0.0, 1.7), (3.0, 0.9)), ((-17.6, 1.9), (-13.8, 2.4), (-10.4, 1.6))):
+        soft(c, [(x, y, 0.34 * s) for x, y in ((X + a * s, G - b * s) for a, b in pts)], one('4a1626'))
+    for bx, by, r in ((-13.8, 8.4, 1.5), (-6.8, 7.2, 1.1), (14.0, 4.2, 1.3), (-17.6, 3.0, 1.0), (9.4, 1.9, 1.1)):       # blisters gone slack
+        blob(c, X + bx * s, G - by * s, r * 1.2 * s, r * 0.8 * s, pus, wet=False)
+    if ROTTEN:
+        for i, (bx, by, r_) in enumerate(((-11.6, 8.8, 2.2), (-16.6, 5.0, 1.6), (5.2, 7.0, 1.7), (13.6, 4.0, 1.5))):
+            mould(c, X + bx * s, G - by * s, r_ * s, i)
+    for x_, h, dx, dy in ((27.0, 1.5, 1.8, 0.3), (-28.0, 1.2, -1.7, 0.4)):                # ...and two that are not in it any more
+        soft(c, q(((x_, h, 0.85), (x_ + dx, h + dy, 0.45))), fang)
+
+
+def chimera_dead(c, X):
+    """The heap has let go of itself: the red cords lie in a slack tangle, the pale cable has come down along the floor, its whips trailing."""
+    red = pal('8a3428', '5a1e1a', '2a0c0c', 'c05a3a')
+    pale = pal('c8a878', '8e6c48', '4a3424', 'f0dcb0')
+    pale_f = pal('8e6c48', '5c442e', '2e2018', 'b08e60')
+    q = lambda pts: [(X + a, G - b, r) for a, b, r in pts]
+    for pts, t in ((((-12, 5.0, 2.6), (-22, 5.6, 2.1), (-31, 2.8, 1.5), (-40, 2.6, 1.1), (-48, 4.2, 0.8), (-54, 3.2, 0.5)), red),       # behind: cords run off either side of it, and the loops at the back of the heap
+                   (((12, 5.0, 2.4), (22, 3.4, 1.9), (31, 4.4, 1.4), (39, 6.0, 1.0), (45, 4.8, 0.6)), red),
+                   (((-20, 3.0, 2.6), (-14, 10.2, 2.9), (-5, 13.6, 3.0), (5, 12.0, 2.9), (13, 5.4, 2.6)), red),
+                   (((-3, 4.0, 2.6), (4, 11.6, 3.0), (13, 13.4, 2.9), (22, 9.4, 2.7), (29, 3.4, 2.3)), pale)):
+        soft(c, q(pts), t, near=False)
+    for pts in (((-24, 2.0, 2.2), (-18, 7.4, 2.7), (-9, 9.8, 2.9), (-1, 7.0, 2.8), (4, 2.6, 2.4)), ((-9, 2.8, 2.4), (-3, 8.0, 2.8), (6, 10.2, 2.9), (15, 7.6, 2.8), (21, 2.4, 2.4))):
+        soft(c, q(pts), red, over=0.0)
+    blob(c, X + 3.4, G - 4.6, 8.0, 2.9, one('200808'), wet=False)                        # where the ember was: a dead coal in the hollow between them
+    _bead(c, X - 0.4, G - 4.8, 1.7, pal('5a4038', '3a2826', '1c1214', '8a6a58'))
+    # the cable, down along the floor: two strands still wound round each other, coming apart toward the end
+    n = 34
+    w = lambda t, k_: 3.6 + 1.9 * math.sin(t * 24.0 + math.pi * k_) * (1.0 - 0.35 * t) - 0.9 * t + 0.9 * math.sin(2.6 * t)
+    thick = lambda u: 2.45 - 0.75 * u
+    for front in (False, True):
+        for k_ in (0, 1):
+            i = 0
+            while i < n:
+                if (math.cos((i + 0.5) / n * 24.0 + math.pi * k_) >= 0) != front:
+                    i += 1
+                    continue
+                e = i
+                while e < n and (math.cos((e + 0.5) / n * 24.0 + math.pi * k_) >= 0) == front:
+                    e += 1
+                run = [(9.0 + 46.0 * v / n, w(v / float(n), k_), thick(v / float(n))) for v in range(i, e + 1)]
+                soft(c, q(run), pale if front else pale_f, over=0.0 if front else None)
+                i = e
+    # ...and its whips: each a cord of its own, lying where it fell (side by side they made a hoof)
+    soft(c, q(((52, 4.2, 1.5), (59, 7.0, 1.35), (66, 7.8, 1.15), (73, 5.2, 0.95), (79, 3.6, 0.75), (85, 4.6, 0.5))), pale_f)
+    soft(c, q(((52, 3.4, 1.7), (60, 3.0, 1.45), (68, 4.2, 1.2), (77, 2.4, 0.95), (86, 1.6, 0.75), (95, 2.6, 0.5))), pale, over=0.1)
+    soft(c, q(((53, 2.2, 1.6), (60, 0.7, 1.35), (67, 0.4, 1.1), (73, 1.0, 0.85), (78.5, 0.1, 0.5))), pale, over=0.1)
+    # in front: two more cords of the heap, and one that has run out along the floor
+    soft(c, q(((-16, 5.0, 2.5), (-25, 2.0, 2.0), (-34, 1.4, 1.5), (-42, 0.4, 1.05), (-49, 0.9, 0.6))), red, over=0.2)
+    soft(c, q(((-22, 0.9, 1.8), (-15, 4.0, 2.4), (-7, 3.4, 2.4), (-1, 0.6, 1.9))), red, over=0.0)
+    soft(c, q(((-4, 0.8, 1.8), (4, 3.8, 2.3), (12, 3.0, 2.2), (19, 0.3, 1.6))), red, over=0.0)
+
+
+# GETTING UP (round 59, owner: "what does need fixing is the dead body of enemies. The asset is unfinished"). A body on a flat's floor that turns out not to be dead (scripts/enemy_zombie_standard.gd
+# `start_riser`: the tutorial's neighbour, and one now and then after that) was the standing picture turned on its side and squashed to half its width, which is the first of them every new player saw. It
+# is drawn now: the same trunk (`_husk_trunk`) swung about its hip, legs and arms posed. Frame 0 lies there, 1 and 2 are its twitches, then it sits up all of a piece, draws its feet in, pushes itself
+# up bent double, and its knees go back the wrong way under it. Each key: when (0..1), the trunk's turn, the hip (px ahead of where it will stand, px off the floor), near foot and how far its knee is
+# out of line (- up / forward, + back), far foot and knee, near arm (upper, fore, hook, tip: degrees from hanging straight down, + forward), far arm, the mouth.
+RISE_KEYS = (
+    (0.00, -90.0, (-6.4, 7.6), (12.8, 1.6), -0.4, (8.2, 2.4), -4.2, (76.0, 86.0, 98.0, 62.0), (96.0, 66.0, 20.0), 1.1),
+    (0.14, -78.0, (-7.4, 7.4), (11.6, 1.6), -0.8, (7.0, 2.0), -4.8, (70.0, 86.0, 98.0, 62.0), (92.0, 62.0, 16.0), 1.8),
+    (0.36, -12.0, (-11.0, 6.2), (6.6, 1.0), -1.2, (2.0, 1.0), -6.0, (12.0, 26.0, 44.0, -30.0), (36.0, 30.0, -20.0), 4.0),
+    (0.56, 16.0, (-11.6, 6.6), (-3.0, 1.0), -7.6, (2.0, 1.0), -7.6, (34.0, 16.0, 34.0, -30.0), (46.0, 26.0, -20.0), 3.2),
+    (0.76, 38.0, (-6.0, 12.0), (-3.0, 1.0), -5.6, (2.0, 1.0), -6.0, (6.0, 10.0, 30.0, -30.0), (18.0, 14.0, -22.0), 2.5),
+    (0.90, 9.0, (-0.8, 18.2), (-3.0, 1.0), 0.0, (2.0, 1.0), 0.0, (18.0, 26.0, 46.0, -34.0), (40.0, 33.0, -24.0), 3.6),
+    (1.00, 0.0, (0.0, 17.0), (-3.0, 1.0), 3.6, (2.0, 1.0), 3.2, (18.4, 32.0, 48.6, -33.7), (40.6, 33.7, -25.0), 3.15),
+)
+
+
+def _flat_key(k):
+    return [k[1], *k[2], *k[3], k[4], *k[5], k[6], *k[7], *k[8], k[9]]
+
+
+def _rise_pose(u):
+    """The pose at u (0 lying .. 1 stood up): a smooth curve through the keys."""
+    ks = RISE_KEYS
+    i = max(0, min(len(ks) - 2, sum(1 for k in ks if k[0] <= u) - 1))
+    t0, t1 = ks[i][0], ks[i + 1][0]
+    f = max(0.0, min(1.0, (u - t0) / (t1 - t0)))
+    p1, p2 = _flat_key(ks[i]), _flat_key(ks[i + 1])
+    p0 = _flat_key(ks[i - 1]) if i > 0 else p1
+    p3 = _flat_key(ks[i + 2]) if i + 2 < len(ks) else p2
+    s0 = (t1 - t0) / (t1 - ks[i - 1][0]) if i > 0 else 0.0
+    s1 = (t1 - t0) / (ks[i + 2][0] - t0) if i + 2 < len(ks) else 0.0
+    h00, h10, h01, h11 = 2 * f ** 3 - 3 * f * f + 1, f ** 3 - 2 * f * f + f, -2 * f ** 3 + 3 * f * f, f ** 3 - f * f
+    return [h00 * b + h10 * (c - a) * s0 + h01 * c + h11 * (d - b) * s1 for a, b, c, d in zip(p0, p1, p2, p3)]
+
+
+LIES_AT = RISE_KEYS[0][2][0] - 8.4     # where the middle of the lying one is, from the column it stands over
+WAKES = 0.20                         # up to here in its getting up it is drawn as the dead one it seemed to be, tilting; after it, as the standing one
+
+
+def husk_rise(c, stand_x, u, twitch=0.0, dying=False):
+    """The Servant getting up: `stand_x` = the column its hip will be over once it is up. `twitch` 0..1: the far hand and the near arm jerk, the mouth comes open. `dying` = the same, let go of: played
+    backwards it is how it goes down (`fallen`), and what it ends as is the dead one."""
+    th, hx, hh, nx, nh, nb, fx, fh, fb, a1, a2, a3, a4, b1, b2, b3, gap = _rise_pose(u)
+    if u < WAKES:                                                                     # it lies there as every dead one lies: the same drawing, until its trunk is well off the floor
+        husk_dead(c, stand_x + LIES_AT, lift=DEAD_LIFT if dying else -0.3, waits=None if dying else twitch, tilt=max(0.0, th + 90.0))
+        return
+    flesh = pal('76666c', '4c3a4a', '241826', 'a09088')
+    far = pal('5c4654', '3a2a3c', '1c1424', '7c6a6c')
+    dark = one('2a0a22')
+    hip = (stand_x + hx, G - hh)
+    with turned(th + 4.0 * twitch, hip):
+        jn, jf, sn, sf = _tp(18.5, 40.0), _tp(23.5, 40.0), _tp(19.0, 24.0), _tp(25.0, 24.0)
+    foot_n, foot_f = (stand_x + nx, G - nh), (stand_x + fx, G - fh)
+
+    def chain(p, bones):
+        out = [p]
+        for ln, deg in bones:
+            a = math.radians(deg)
+            q = (out[-1][0] + ln * math.sin(a), out[-1][1] + ln * math.cos(a))
+            out.append((q[0], min(q[1], G - 0.8)))                                    # (a hand rests on the floor, never in it)
+        return out
+    up = max(0.0, min(1.0, (u - 0.3) / 0.25))                                         # its feet: toes up while it lies, flat once they are under it
+    far_leg = pal('5e4c5a', '3e2e42', '1f1628', '705e6a') if up < 1.0 else far
+    bare_foot(c, foot_f, -58.0 * (1.0 - up), far_leg, near=up < 1.0, long=3.4 - 0.9 * up)
+    leg(c, jf, foot_f, fb, 4.6, 3.4, far_leg, near=up < 1.0)
+    b = chain(sf, ((9.2, b1 + 34.0 * twitch), (7.2, b2 + 78.0 * twitch), (3.3, b3 + 60.0 * twitch)))
+    P.limb(c, b[0], b[1], 3.2, far, near=False)
+    P.limb(c, b[1], b[2], 1.8, dark, near=False)
+    P.limb(c, b[2], b[3], 1.3, dark, near=False)
+    with turned(th + 4.0 * twitch, hip):
+        _husk_trunk(c, 0.0, 0.0, 0.0, 0.0, False, 0, gap=gap + 1.5 * twitch, tongue=False)
+        if GROWN:
+            _grown_front(c, 0.0, 0.0)
+    bare_foot(c, foot_n, -54.0 * (1.0 - up), flesh, long=3.4 - 0.9 * up)
+    leg(c, jn, foot_n, nb, 5.0, 3.8, flesh)
+    if GROWN and up >= 1.0:
+        _grown_feet(c, (foot_f[0], foot_f[1] + 1.0), (foot_n[0], foot_n[1] + 1.0))
+    p = chain(sn, ((9.5, a1 + 10.0 * twitch), (9.4, a2 + 22.0 * twitch), (4.5, a3 + 40.0 * twitch), (3.6, a4 + 30.0 * twitch)))
+    P.limb(c, p[0], p[1], 3.8, flesh)
+    P.limb(c, p[1], p[2], 2.8, flesh)
+    blob(c, p[1][0], p[1][1], 2.1, 2.1, flesh, wet=False)
+    if GROWN:
+        _grown_arm(c, p, 0.0)
+        return
+    P.limb(c, p[2], p[3], 1.7, dark)
+    P.limb(c, p[3], p[4], 1.2, dark)
+
+
+def rising(name, k, wide, ch, stand_x):
+    """The Rise strip: lying, two twitches, then RISE_FRAMES of it getting up."""
+    global GROWN, G
+    old, P.CW, P.CH = (P.CW, P.CH), wide, ch
+    g0, G = G, ch / k - 1.0
+    GROWN = name == 'overgrown'
+    out = []
+    try:
+        for u, tw in [(0.0, 0.0), (0.0, 0.5), (0.0, 1.0)] + [((i + 1) / float(RISE_FRAMES), 0.0) for i in range(RISE_FRAMES)]:
+            c = P.Cel()
+            mid = wide / 2.0 / k + 1.5                                                   # (both kinds LIE in the same place in the cell - the game sets their feet down on a spot - and are over their own by the time they are half up)
+            husk_rise(c, mid + (stand_x - mid) * min(1.0, u / 0.5), u, tw)
+            g = GRADE_OF.get(name, name)
+            HD.grade(c.im, g)
+            P._outline(c, (26, 14, 34), 0.8)
+            HD.rim(c.im, g)
+            out.append(c.im)
+        return out
+    finally:
+        P.CW, P.CH = old
+        G = g0
+        GROWN = False
+
+
+BODY_PUDDLE = {'standard': (27.0, -4.0), 'overgrown': (27.0, -4.0), 'big': (33.0, 0.0), 'crawler': (31.0, 0.0), 'crawler_half': (20.0, 0.0), 'longarm': (34.0, 0.0)}       # (half its width, where its middle is) in design px
+BODY_AT = 8                          # the Death frame (of 12) from which the drawn body lies there
+
+
+def lying(name, k, wide, ch):
+    """The drawn body alone, in the cell, on its floor row."""
+    global GROWN, G
+    old, P.CW, P.CH = (P.CW, P.CH), wide, ch
+    g0, G = G, ch / k - 1.0                                  # (the floor of THIS cell: a taller canvas has more rows above the design's own ground row)
+    try:
+        c = P.Cel()
+        X = wide / 2.0 / k
+        if name in ('standard', 'overgrown'):
+            GROWN = name == 'overgrown'
+            try:
+                husk_dead(c, X)
+            finally:
+                GROWN = False
+        elif name == 'big':
+            bulk_dead(c, X)
+        elif name == 'longarm':
+            chimera_dead(c, X)
+        else:
+            ooze_dead(c, X, HALF_SIZE if name == 'crawler_half' else 1.0)
+        g = GRADE_OF.get(name, name)
+        HD.grade(c.im, g)
+        P._outline(c, (26, 14, 34), 0.8)
+        HD.rim(c.im, g, under=False)
+        return c.im
+    finally:
+        P.CW, P.CH = old
+        G = g0
+
+
+def spilled(name, k, wide, ch, grow):
+    global G
+    old, P.CW, P.CH = (P.CW, P.CH), wide, ch
+    g0, G = G, ch / k - 1.0
+    try:
+        c = P.Cel()
+        if grow > 0.05:
+            half, off = BODY_PUDDLE[name]
+            _puddle(c, wide / 2.0 / k + off, half * grow, name)
+        return c.im
+    finally:
+        P.CW, P.CH = old
+        G = g0
+
+
+def set_down(pool, body):
+    """The body on its pool: right under it the wet is in its shadow (or it hangs a finger above the floor)."""
+    out = pool.copy()
+    o, b = out.load(), body.load()
+    w, h = out.size
+    for x in range(w):
+        col = [y for y in range(h) if b[x, y][3]]
+        if col:
+            for j, a in ((1, 0.55), (2, 0.30)):
+                y = col[-1] + j
+                if y < h and o[x, y][3] and not b[x, y][3]:
+                    o[x, y] = tuple(int(v) for v in P._mix(o[x, y][:3], (14, 4, 12), a)) + (255,)
+    out.alpha_composite(body)
+    return out
+
+
+def _toppled(src, foot, rot, sx, sy, to_middle):
+    """The standing drawing turned about its feet and then set DOWN on the floor row, whole (nothing of it is ever below the floor), its middle moved `to_middle` (0..1) of the way to the cell's."""
+    w, h = src.size
+    pad = Image.new('RGBA', (w * 3, h * 3), (0, 0, 0, 0))
+    pad.alpha_composite(src, (w, h))
+    im = _xform(pad, (foot[0] + w, foot[1] + h), sx=sx, sy=sy, rot=rot)
+    b = im.getbbox()
+    mid = (b[0] + b[2]) / 2.0 - w
+    dx = int(round((foot[0] - mid) * to_middle))
+    out = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    x0 = b[0] - w + dx
+    part = im.crop(b)
+    out.paste(part, (x0, h - (b[3] - b[1])))
+    return out
+
+
+GOES_DOWN = (0.93, 0.80, 0.66, 0.50, 0.33, 0.13)      # frames 2..7 of the Servant's death, as places in its getting up (`RISE_KEYS`)
+SINKS = (0.05, 0.18, 0.38, 0.62, 0.84, 0.97)          # ...and of the Deep's, as how far down it has got (`bulk_dead`)
+
+
+def _going_down(name, k, wide, ch, stand_x, u):
+    """The Servant as its legs go from under it: its knees fold, it sits, it falls back (round 59: it was the standing picture turned stiff about its feet until they were in the air, and then it was flat). The
+    Deep as it topples on to its face (it was the standing picture squashed to half its height, and then it was taller again)."""
+    global GROWN, G
+    old, P.CW, P.CH = (P.CW, P.CH), wide, ch
+    g0, G = G, ch / k - 1.0
+    GROWN = name == 'overgrown'
+    try:
+        c = P.Cel()
+        if name == 'big':
+            bulk_dead(c, wide / 2.0 / k, u)
+        else:
+            husk_rise(c, stand_x + (wide / 2.0 / k - LIES_AT - stand_x) * (1.0 - u) ** 1.15, u, dying=True)      # (its feet slide out from under it as it goes: it ends in the middle of its cell)
+        g = GRADE_OF.get(name, name)
+        HD.grade(c.im, g)
+        P._outline(c, (26, 14, 34), 0.8)
+        HD.rim(c.im, g)
+        return c.im
+    finally:
+        P.CW, P.CH = old
+        G = g0
+        GROWN = False
+
+
+def fallen(name, idle, foot, k, wide, ch, stand_x):
+    """The Death strip of a kind whose body is drawn (12 frames): it goes down, lands, settles into `lying`."""
+    body = lying(name, k, wide, ch)
+    out = []
+    for i in range(12):
+        t = i / float(BODY_AT)
+        pool = spilled(name, k, wide, ch, max(0.0, (i - 3) / 8.0) ** 0.6 if i > 3 else 0.0)
+        if i < BODY_AT:
+            src = idle[(i * 2) % 6]
+            e = _ease(min(1.0, t))
+            if name in ('standard', 'overgrown', 'big'):
+                fig = _going_down(name, k, wide, ch, stand_x, (SINKS if name == 'big' else GOES_DOWN)[i - 2]) if i >= 2 else _toppled(src, foot, -4.0 * i, 1.0, 1.0, 0.0)      # (it staggers back first)
+            else:                                                                          # the low ones go DOWN, not over: they spread as they sink
+                flat = {'longarm': (1.06, 0.40), 'crawler_half': (1.15, 0.45)}[name]
+                fig = _toppled(src, foot, 0.0, 1.0 + (flat[0] - 1.0) * e, 1.0 - (1.0 - flat[1]) * e * e, 0.0)
+            if i == 0:
+                fig = _flash(fig, 0.35)
+        else:                                                                              # it lands: a hair too flat, a hair up, still
+            fig = _xform(body, foot, sy=(0.86, 1.07, 0.97, 1.0)[i - BODY_AT], sx=(1.03, 0.99, 1.0, 1.0)[i - BODY_AT])
+        out.append(set_down(pool, fig))
     return out
 
 
@@ -1042,6 +1983,12 @@ def build(name):
             dry = [place(im) for im, _ in frames(name, 'idle', glow=False)]
             death = [_flash(_shrivel_frame(dry[(i * 2) % 6], foot, i / 11.0, k), 0.35) if i == 0 else _shrivel_frame(dry[(i * 2) % 6], foot, i / 11.0, k) for i in range(12)]
             return [('Idle', idle), ('Walk', walk), ('Attack', attack), ('Hit', hit), ('Death', death), ('Dead_Dead', [death[-1]])], (wide, ch)
+        if name in BODY_PUDDLE and name != 'crawler':
+            death = fallen(name, idle, foot, k, wide, ch, HIP[0] + ox / float(k))
+            sets = [('Idle', idle), ('Walk', walk), ('Attack', attack), ('Hit', hit), ('Death', death), ('Dead_Dead', [death[-1]])]
+            if name in RISES:
+                sets.append(('Rise', rising(name, k, wide, ch, HIP[0] + ox / float(k))))
+            return sets, (wide, ch)
         death = []
         for i in range(12):
             t = i / 11.0
@@ -1071,7 +2018,7 @@ REGEN = '--regen' in sys.argv
 # WHEN THE HIT LANDS (owner 2026-11-29: "we need to look at enemy attacks"). The enemy scripts deliver the blow when the attack state's timer runs out (standard / long arm / crawler / spitter 0.8 s,
 # the big 1.2 s) — but the Attack art peaked at frame 4 (~0.4 s) and was back to its recovery frames by the time the blow landed, so the strike was seen 0.4 s BEFORE it hurt. Now the Attack's per-frame
 # durations are set from those timer values: a slow WIND-UP (the tell), a short lunge, the STRIKE frame on screen as the blow lands, then the recovery.
-ATTACK_STRIKE = {'standard': 0.8, 'big': 1.2, 'longarm': 0.77, 'spitter': 0.8, 'bulb': 1.0, 'crawler': 0.8, 'crawler_half': 0.5, 'flyer': 0.7}      # (the Bloated's half bites in half a second: scripts/enemy_zombie_crawler_half.gd `ATTACK_WIND`)
+ATTACK_STRIKE = {'standard': 0.8, 'overgrown': 1.0, 'rotten': 0.9, 'crawler_rotten': 0.8, 'big': 1.2, 'longarm': 0.77, 'spitter': 0.8, 'bulb': 1.0, 'crawler': 0.8, 'crawler_half': 0.5, 'flyer': 0.7}      # (the Bloated's half bites in half a second: scripts/enemy_zombie_crawler_half.gd `ATTACK_WIND`)
 STRIKE_FRAME = 4                      # the frame of the Attack drawing where the lunge peaks (`shifts` in build)
 
 
@@ -1094,18 +2041,28 @@ def attack_durations(kind, n=10, fps=12.0):
     return [s * fps for s in secs]
 
 
+def build_kind(name):
+    """`build`, for a kind that may be the ROT's version of another (ROT_BASE): that one's drawing, with ROTTEN set while it is made."""
+    global ROTTEN
+    ROTTEN = name in ROT_BASE
+    try:
+        return build(ROT_BASE.get(name, name))
+    finally:
+        ROTTEN = False
+
+
 def write_all():
     """One PNG STRIP per animation per monster: assets/monsters/<kind>/<Anim>.png (Idle, Walk, Attack, Hit, Death, Dead_Dead), frames left to right (owner 2026-11-25: "a sprite sheet for each
     animation type"). The SpriteFrames points at those files; an existing strip is not overwritten unless the generator is run with --regen (a hand-redrawn one is safe); the frame count is
     read from the file."""
+    from pixlib import side_by_side
     os.makedirs(OUT, exist_ok=True)
     meta = {}
-    for name in SCALE:
-        sets, (cw, ch) = build(name)
+    for name, (sets, (cw, ch)) in zip(SCALE, side_by_side(build_kind, list(SCALE))):
         kdir = os.path.join(OUT, name)
         os.makedirs(kdir, exist_ok=True)
         files = {}
-        for (an, _n, _fps, _loop), (_, fr) in zip(ANIMS, sets):
+        for (an, _n, _fps, _loop), (_, fr) in zip(anims_of(name), sets):
             path = os.path.join(kdir, an + '.png')
             if REGEN or not os.path.exists(path):
                 strip = Image.new('RGBA', (len(fr) * cw, ch), (0, 0, 0, 0))
@@ -1115,12 +2072,12 @@ def write_all():
             with Image.open(path) as im:
                 files[an] = max(1, im.width // cw)
         res = ['[gd_resource type="SpriteFrames" format=3]', '']
-        for (an, _n, _fps, _loop) in ANIMS:
+        for (an, _n, _fps, _loop) in anims_of(name):
             res.append('[ext_resource type="Texture2D" path="res://assets/monsters/%s/%s.png" id="s_%s"]' % (name, an, an))
         res.append('')
         sub = []
         body = []
-        for (an, _n, fps, loop) in ANIMS:
+        for (an, _n, fps, loop) in anims_of(name):
             if an == 'Walk':
                 fps = WALK_FPS.get(name, fps)
             n = files[an]
@@ -1133,8 +2090,8 @@ def write_all():
         res += sub + ['[resource]', 'animations = [%s]' % ', '.join(body), '']
         with open(os.path.join(OUT, name + '_frames.tres'), 'w') as fh:
             fh.write('\n'.join(res))
-        meta[name] = dict(cell=[cw, ch], scale=SCALE[name], feet_row=ch - 1, anims={an: [r, files[an]] for r, (an, _n, _f, _l) in enumerate(ANIMS)},
-                          files={an: 'res://assets/monsters/%s/%s.png' % (name, an) for (an, _n, _f, _l) in ANIMS})
+        meta[name] = dict(cell=[cw, ch], scale=SCALE[name], feet_row=ch - 1, anims={an: [r, files[an]] for r, (an, _n, _f, _l) in enumerate(anims_of(name))},
+                          files={an: 'res://assets/monsters/%s/%s.png' % (name, an) for (an, _n, _f, _l) in anims_of(name)})
         if name == 'spitter':                       # where the Pod's spit leaves the bud, in the pose of the attack's frame 4 (px forward of the body's centre, px above the floor): scripts/enemy_zombie_spitter.gd reads it, tests/pod_test.gd checks it
             mx, mh = pod_muzzle(0.25, ATK_PHASES['spitter'][4], 7)
             meta[name]['muzzle'] = [round(mx, 1), round(mh, 1)]

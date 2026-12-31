@@ -1372,9 +1372,9 @@ def draw_timetable(c, x0, y0, seed=1):
     return (x0, y0, x1, y1)
 
 
-def draw_certificate(c, x0, y0, x1, y1, title='AWARD'):
+def draw_certificate(c, x0, y0, x1, y1, title=None):
     """A framed certificate: a black moulding, a white mat, a cream card with a double rule, the title, lines
-    for the citation, a signature scrawl and a red rosette with two tails."""
+    for the citation, a signature scrawl and a red rosette with two tails. The title is AWARD where the card is wide enough to hold it clear of its rule, else 1ST (AWARD ran out over the rule on both)."""
     r = frame(c, x0, y0, x1, y1, 'black', mat=hexc('f2eee2'), thick=1, lip=True, matw=1)
     ix0, iy0, ix1, iy1 = r
     prect(c, ix0, iy0, ix1, iy1, hexc('ece4cc'))
@@ -1383,6 +1383,11 @@ def draw_certificate(c, x0, y0, x1, y1, title='AWARD'):
     for y in range(iy0, iy1 + 1):
         px(c, ix0, y, hexc('b09050')); px(c, ix1, y, hexc('b09050'))
     cx = (ix0 + ix1) // 2
+    room = ix1 - ix0 - 1
+    if title is None:
+        title = next((t for t in ('AWARD', '1ST') if width(t) + 2 <= room), '')
+    if width(title) + 2 > room:
+        raise ValueError('certificate title %s does not fit %d px' % (title, room))
     text(c, cx - width(title) // 2, iy0 + 2, title, hexc('2a2622'))
     for k, yy in enumerate((iy0 + 8, iy0 + 10)):
         c.hline(ix0 + 3, ix1 - 3 - (3 if k else 0), yy, hexc('9a927e'))

@@ -14,7 +14,13 @@ const FIRE_DAMAGE := 2             # health a plant loses to ONE burn tick (a Se
 
 func _ready() -> void:
 	super()
+	BLOW_REST = 0.0                                # (it takes no turns: `keeps_turn`)
 	add_to_group("plant")
+
+
+## A plant spits (or bursts) from across the room on a cycle of its own: it neither waits for a turn nor holds the others to its beat (enemy_crowd.gd "TAKING TURNS").
+func keeps_turn() -> bool:
+	return false
 
 
 func burn_tick(delta: float) -> void:

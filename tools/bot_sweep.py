@@ -30,6 +30,7 @@ CONFIGS = {
     "none": ["--loot=none", "--crowbar=liberty"],
     "need": ["--loot=need"],
     "all": ["--loot=all"],
+    "human": ["--human"],                                       # as a person would: a flat's boards are worth tearing down, its own crowbars or its hands at a stairwell, no gifts but a canister at a blaze (counted)
     "safe": ["--loot=need", "--avoid-breach"],                 # a prudent scavenger: loot while short, never enter a breach room
     # (the coverage configs are handed 3 fuses and some notes — gifts that change the balance and exist ONLY so the fuse box, the lift, the shop's
     #  buy / sell and the workbench get exercised; never used for a balance number)

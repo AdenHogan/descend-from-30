@@ -22,6 +22,10 @@ placed **next to the elevator every 3 floors** (a "maintenance door"). It is:
 - Home to **the upgrade work station** (weapon upgrades — `SCRAP_UPGRADES.md`)
   and **the fuse box** (elevator power, below).
 
+## Fuses → the sprinklers (round 55d)
+
+A second panel takes ONE fuse to flood a burning floor within five: `docs/FIRE_SUPPRESSION.md`. Fuses are 31 % of a room's nodes (was 28 %).
+
 ## Fuses → powering the elevator
 
 **Narrative:** the merchant has taken over the elevator, but that doesn't stop
@@ -96,6 +100,9 @@ enclosed elevator that spectacle is arguably wrong anyway. Go interior.
 4. Later: the **upgrade station** UI in the room (that's the Scrap system —
    `SCRAP_UPGRADES.md`). *(Still to build — the workbench is a placeholder.)*
 
+> **The room was painted again in round 59** (`tools/art/maintenance.py`, `--check`): painted blockwork block by block with a worn hazard band, round pipes with collars and a stop valve, a Georgian-wired window with one pane cracked, cast slabs with oil in them and a drain, a deal packing crate, a red roller cabinet with a drawer
+> left out. Nothing a player uses moved: the bench, the fuse box, the sprinkler panel, the two search spots and the door stand where they stood.
+
 ### What v1 actually does (steps 2–3, as built)
 
 - **Fuse (item 020)** now carries an `is_fuse` flag and **stacks to 3 per slot**
@@ -116,8 +123,8 @@ enclosed elevator that spectacle is arguably wrong anyway. Go interior.
   no ride is offered there — ride from the next non-merchant floor instead.
   E cuts to **`elevator_interior.tscn`**: a self-contained **animated car
   instance** (Silksong bench-room feel — its own little space, room for a future
-  NPC). The player stands in a drawn metal car (`elevator_car.gd`: side walls, lit
-  ceiling, handrail, closed back-wall doors); picking `[↑]`/`[↓]` starts a
+  NPC). The player stands in a drawn metal car (`elevator_car.gd` over two pictures since round 59, `tools/art/lift_car.py`: the car seen from the front with its
+  doorway cut out, and a door panel that slides away behind the car's wall onto that floor's own corridor; the title says LIFT); picking `[↑]`/`[↓]` starts a
   ~2–3.6s ride where the **camera rumbles**, **light bars stream past the side
   walls** (parallax to the travel), and a **floor counter ticks** through the
   floors, ending on a **bing-bong** chime. It then **spends the charge**
@@ -132,6 +139,12 @@ enclosed elevator that spectacle is arguably wrong anyway. Go interior.
 
 Covered by `tests/elevator_test.tscn` (stacking, fitting, single-use, the jump +
 clamp, save/load persistence, interior load).
+
+**Round 68d: the room again** (owner: "I'm not overly fond of the strange 3d shape they both have"; the crate and chest "sort of floating mid air… kind of small"; "put the cityscape behind that mesh glass").
+- **Every fuse board is flat in the wall**: the lift's board, the red sprinkler panel and the corridor one are one plate (`fuse_box.plate`), face-on: no case, wall shadow, pipe, valve or hanging door. What follows about the cabinet and its door is history; the holders, fuses, lamps and electricity stand.
+- **The floor starts BEHIND the feet line** (`maintenance.py` `SEAM` = 136, feet 144). It used to start on it, so everything stood against the wall's foot with no floor under it. A bigger crate, a chest-high roller cabinet, an oil drum by the riser; each touches the slabs with a black line and lays its shade on them (`_grounded`).
+- **The window's glass is a hole** (`GLASS`, written to `assets/rooms/maintenance.json`); `stair_window.gd` `attach_glass` hangs the stairwells' city behind it, so it burns, smokes and rains by run. Mesh, dust, sheen and cracks are see-through pixels over the hole.
+- **It lights the room** (owner: "add the dynamic lighting through the window please"): a flat's own window light and slanting shaft (`FloorLighting.make_room_window_light`, `window_beam.gd`), so a cool morning, a sunset pool, moonlight; the night run brings the flats' storm in too (rain, lightning through the glass, thunder). Dial: `room.gd` `MAINTENANCE_WINDOW_ENERGY`. No ambient number moved.
 
 ### The fuse box's look (round 53d — owner 2026-12-07: "I'm not fond of how fuses look in the fuse box. I'd like them to look more designed and maybe add some crackles of electricity to show they are powering things up")
 
@@ -162,6 +175,12 @@ Tests: `tests/fuse_box_test.tscn` (82 checks: the JSON against the baked art pix
 reduce-flashing, the same seed = the same crackle, the room driving it) — mutation-checked (12 of 12 caught: stand-by crackle, sparks out of the recess, calm ignored, a fuse fitted with no animation, no bell, lamps all at once,
 the flat slots back, a powered room replaying its burst, the room not ringing the bell, the old art, a lamp 2 px off, a cartridge 1 px off); `maintenance_test`; the gate also runs `tools/art/fuse_box.py --check` and
 `tools/art/maintenance.py --check` (a stale art file or sheet fails), the audio audit and the volume / support audits. Seen in engine captures under xvfb only.
+
+## The maintenance worker's ride (quest 004, round 68)
+
+On his floor the lift runs without the staff room's box: ten floors, down only, once, and the box's own charge is left alone (`QuestLift.ride_ready`; `building_floors.lift_runs`; the car asks `_dest`). With both, down is his and up is the box's. If he dies, his box by the lift
+fits fuses exactly like the staff rooms' (`lift_panel.gd`). `docs/QUESTS.md` 004.
+Until this round the passenger in the car was drawn as the rig's colour-coded template: nobody dressed a player whose script had been taken off (`PlayerRig.apply` in `_spawn_rider`).
 
 ## Open questions
 

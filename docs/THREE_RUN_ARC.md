@@ -278,6 +278,9 @@ Floor 30 after run 1:
    Density stays with `get_floor_zombie_count` (mix, not count — no cramming), with ONE exception added in round 41: the **opening floors 29 / 28 / 27**
    are capped in headcount (2 / 2 / 3 corridor dead; stair enemies 0 / 0 / 1 — `WorldState.OPENING_COUNT_CAP` / `OPENING_STAIR_CAP`, applied every run after the
    seeded roll and the Super's +20%), because each run starts with the same fresh, weak character and a one-lane corridor makes every dead body a forced fight.
+   **FLOOR 30 IS THE WARM-UP, IN EVERY RUN (owner 2026-12-26: "regardless of whether it's their first play through, fifth, or fiftieth... ease into the run, not battle for life and death. Likewise that ease should exist with fair balancing on floors 29-27").**
+   Their FLATS are capped too: at most 1 / 2 / 2 / 3 things in a flat on 30 / 29 / 28 / 27, a body that would get up included (`OPENING_FLAT_CAP`; they rolled up to ten before), and listening on floor 30 never conjures one in its corridor. Measured, run 2, things in all the flats of a floor
+   before and after: 7.9 -> 2.9 (30), 7.4 -> 4.8 (29), 6.4 -> 4.5 (28). Floor 26 down is as it was.
    **Three new types added** (Crawler / Long Arm / Spitter — art in `assets/Enemies/`),
    each with its own `*_CHANCE` table alongside `HEAVY_CHANCE` and its own scene/script
    (reskins of the standard AI; the Spitter adds a real ranged projectile).

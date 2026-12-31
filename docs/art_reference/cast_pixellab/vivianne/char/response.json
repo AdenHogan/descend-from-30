@@ -1,0 +1,33 @@
+{
+ "usage": {
+  "type": "generations",
+  "generations": 0.25
+ },
+ "id": "3a4b9281-9b67-47df-a5f5-4e69ecad79c7",
+ "status": "completed",
+ "created_at": "2026-12-28T14:11:07.087753+00:00",
+ "last_response": {
+  "status": "completed",
+  "character_id": "ae597777-69a7-4829-a11b-dfa78bec0d45",
+  "storage_urls": {
+   "east": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/ae597777-69a7-4829-a11b-dfa78bec0d45/rotations/east.png",
+   "west": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/ae597777-69a7-4829-a11b-dfa78bec0d45/rotations/west.png",
+   "north": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/ae597777-69a7-4829-a11b-dfa78bec0d45/rotations/north.png",
+   "south": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/ae597777-69a7-4829-a11b-dfa78bec0d45/rotations/south.png",
+   "north-east": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/ae597777-69a7-4829-a11b-dfa78bec0d45/rotations/north-east.png",
+   "north-west": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/ae597777-69a7-4829-a11b-dfa78bec0d45/rotations/north-west.png",
+   "south-east": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/ae597777-69a7-4829-a11b-dfa78bec0d45/rotations/south-east.png",
+   "south-west": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/ae597777-69a7-4829-a11b-dfa78bec0d45/rotations/south-west.png"
+  },
+  "billing_usage": {
+   "usd": 0.0,
+   "type": "generations",
+   "generations": 0.25
+  },
+  "character_name": "a young woman with long loose blonde hair, a belte",
+  "directions_type": "8-directions",
+  "generation_mode": "v3",
+  "directions_count": 8,
+  "character_description": "a young woman with long loose blonde hair, a belted dark green coat to the calf over a beige roll-neck jumper, dark trousers and brown boots, arms at the sides; pixel art character for a side-scroller"
+ }
+}

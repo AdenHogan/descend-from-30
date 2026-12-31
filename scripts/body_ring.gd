@@ -271,7 +271,7 @@ func _draw() -> void:
 	var n: int = _slots
 	# The same dark ring as the pack's (scripts/lamp.gd), in cool steel instead of brass, so the body's ring is never taken for the pack's.
 	var r: float = PW.RING_R * (0.55 + 0.45 * t)
-	Lamp.ring_base(self, centre, (PW.RING_R + PW.DISC) * 1.05 * (0.6 + 0.4 * t), r, t, Lamp.STEEL.darkened(0.45))
+	Lamp.ring_base(self, centre, (PW.RING_R + PW.DISC) * 1.05 * (0.6 + 0.4 * t), t)
 	var pack_hot: bool = drag_k >= 0 and HUD.pack_wheel != null and HUD.pack_wheel.is_open and HUD.pack_wheel.on_ring(_mouse)
 	var order: Array = []
 	for k in range(n):
@@ -286,7 +286,7 @@ func _draw() -> void:
 		var pos: Vector2 = RingGeo.slot_position(centre, k, n, r)
 		var rect := Rect2((pos - Vector2(side, side) * 0.5).round(), Vector2(side, side))
 		if k == drag_k:
-			Lamp.dashed_rect(self, rect, Lamp.fade(Lamp.STEEL.darkened(0.3), 0.8 * t))
+			Lamp.gap_left(self, inst, rect.get_center(), t)
 		else:
 			Lamp.slot(self, rect, inst, {"on": on, "t": t, "accent": Lamp.STEEL, "lit": Lamp.STEEL.lightened(0.25)})
 	# The middle: one small readout — what the pointer is on, or what the middle does.
@@ -305,15 +305,14 @@ func _draw() -> void:
 		lines = [{"word": "EMPTY" if empty and notes_left <= 0 else "LOOT", "col": Lamp.DIM if empty and notes_left <= 0 else Lamp.STEEL}]
 		if notes_left > 0:
 			lines.append({"note": "%d notes" % notes_left, "col": Lamp.GREEN})
-	Lamp.info(self, centre, lines, t, Lamp.STEEL)
+	Lamp.info(self, centre, lines, t)
 	if drag_k >= 0:
 		var di = inst_at(drag_k)
 		if di != null:
 			var dtex: Texture2D = ItemData.get_texture(di.item_id)
 			if dtex != null:
-				draw_texture_rect(dtex, Rect2(_mouse - Vector2(22, 20), Vector2(56, 56)), false, Color(0.0, 0.0, 0.0, 0.34))
-				draw_texture_rect(dtex, Rect2(_mouse - Vector2(28, 28), Vector2(56, 56)), false, Color(1, 1, 1, 0.94))
-	# whose body this is: their name on a steel tab over the ring
+				Lamp.thing(self, dtex, _mouse, Lamp.SLOT_ICON, Color(1, 1, 1, 0.94))
+	# whose body this is: their name in steel over the ring
 	var hy: float = centre.y - (PW.RING_R + PW.DISC) * 1.05 - 6.0
 	if hy - 7.0 < 4.0:
 		hy = centre.y + (PW.RING_R + PW.DISC) * 1.05 + 6.0

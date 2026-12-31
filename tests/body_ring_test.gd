@@ -273,7 +273,7 @@ func _test_rings() -> void:
 	corpse._recover()
 	check(WorldState.inventory.is_empty() and WorldState.body_items(KEY).size() == 4, "interact again while searching takes nothing")
 	corpse.queue_free()
-	# an emptied body is gone from the world
+	# an emptied body lies there still, with nothing to press (round 72; until then it vanished)
 	await _reset()
 	_body(["005"], 0, 0)
 	var c2 = load("res://scripts/player_corpse.gd").new()
@@ -283,7 +283,8 @@ func _test_rings() -> void:
 	await _search()
 	await _click(_body_pos(0))
 	await _frames(3)
-	check(not WorldState.player_corpses.has(KEY) and not is_instance_valid(c2) or c2.is_queued_for_deletion(), "taking the last thing spends the body: its record is gone and its node frees itself")
+	check(not WorldState.player_corpses.has(KEY) and WorldState.player_remains.has(KEY), "taking the last thing spends the body: its record is gone and where it lies is kept")
+	check(is_instance_valid(c2) and not c2.is_queued_for_deletion() and c2.spent and not c2.interact_ready() and not c2.is_in_group(InteractArbiter.GROUP), "...it still lies there, and answers nothing")
 	check(not br.is_open, "…and the ring goes with it")
 	await _reset()
 

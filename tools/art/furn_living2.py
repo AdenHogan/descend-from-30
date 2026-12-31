@@ -1,5 +1,4 @@
 """THE LIVING ROOM, part two: the sideboard + the TVs, open shelving, the milk-crate cubes, the piano, the china cabinet and the hearth (owner round 47f). See furn_living.py."""
-import math
 import os
 import random
 import sys
@@ -10,9 +9,9 @@ import furnlib as FL
 import propkit as K
 from furnlib import piece
 from furn_case import _book
+import pixlib
 from pixlib import hexc, shade, mix
 
-INTERIOR = hexc('2c2620')
 BRASS, BRASS_LT = hexc('b89a48'), hexc('e4cc78')
 
 FIN = {
@@ -24,19 +23,10 @@ FIN = {
 FIN_C = {k: {kk: hexc(vv) for kk, vv in v.items()} for k, v in FIN.items()}
 
 
-def _slab_door(c, x0, y0, x1, y1, f, t=0.0, hinge='left', knob_side=None):
-    """A cupboard door: a lit slab with a thin dark joint; open t of the way = a narrow slab at the hinge edge over the dark inside."""
-    if t > 0.001:
-        c.rect(x0, y0, x1, y1, INTERIOR)
-        c.hline(x0, x1, (y0 + y1) // 2, shade(INTERIOR, 1.7))
-        c.rect(x0 + 2, y1 - 5, x0 + 5, y1 - 1, hexc('8a4a3a'))
-        w = x1 - x0 + 1
-        dw = max(2, int(round(w * (1.0 - 0.85 * t))))
-        xs = (x0, x0 + dw - 1) if hinge == 'left' else (x1 - dw + 1, x1)
-        c.rect(xs[0], y0, xs[1], y1, shade(f['body'], 0.8))
-        c.hline(xs[0], xs[1], y0, f['lt'])
-        c.vline(xs[1] if hinge == 'left' else xs[0], y0, y1, f['dk'])
-        return
+def _slab_door(c, x0, y0, x1, y1, f, hinge='left', opens=None):
+    """A cupboard door: a lit slab with a thin dark joint, its handle away from the hinge. `opens`: the one that swings open when the piece is searched, and what is behind it (tools/art/openables.py)."""
+    if opens:
+        pixlib.front(x0, y0, x1, y1, kind='door_h', hinge=hinge[0], swing=0.30, cavity=opens)
     c.rect(x0, y0, x1, y1, f['body'])
     c.hline(x0, x1, y0, f['lt'])
     c.vline(x0, y0, y1, shade(f['lt'], 0.95))
@@ -56,7 +46,6 @@ def _slab_door(c, x0, y0, x1, y1, f, t=0.0, hinge='left', knob_side=None):
        note='a long sideboard on tapered legs: a cupboard each end and three drawers between, brass pulls, a lipped top; the right-hand door swings open when searched')
 def sideboard(c, ox, oy, p):
     f = FIN_C[p['fin']]
-    t = p['open']
     x0, x1 = ox + 1, ox + 64
     top, body_b = oy - 26, oy - 6
     c.shadow((x0 + x1) // 2, oy + 1, 35, 2, 100)
@@ -70,7 +59,7 @@ def sideboard(c, ox, oy, p):
     c.hline(x0 - 1, x1 + 1, top + 2, f['body'])
     c.hline(x0 - 1, x1 + 1, top + 3, f['out'])
     ya, yb = top + 5, body_b - 2
-    _slab_door(c, x0 + 1, ya, x0 + 20, yb, f, 0.0, 'right')                                      # left cupboard
+    _slab_door(c, x0 + 1, ya, x0 + 20, yb, f, 'right')                                      # left cupboard
     for k in range(3):                                                                           # three drawers between
         y0 = ya + k * 5
         c.rect(x0 + 22, y0, x1 - 22, y0 + 4, f['body'])
@@ -78,7 +67,7 @@ def sideboard(c, ox, oy, p):
         c.hline(x0 + 22, x1 - 22, y0 + 4, f['dk'])
         c.hline(ox + 30, ox + 36, y0 + 2, f['handle'])
         c.put(ox + 30, y0 + 2, BRASS_LT)
-    _slab_door(c, x1 - 20, ya, x1 - 1, yb, f, t, 'left')                                         # right cupboard (opens)
+    _slab_door(c, x1 - 20, ya, x1 - 1, yb, f, 'left', opens='cupboard')                                         # right cupboard (opens)
     c.hline(x0, x1, body_b, f['dk'])
     for k in range(4):                                                                           # the grain
         c.hline(x0 + 2 + k * 14, x0 + 6 + k * 14, top + 1, shade(f['lt'], 0.86))
@@ -88,7 +77,7 @@ def sideboard(c, ox, oy, p):
 @piece('tv_crt', 26, 28, 'top', rooms={'living_room': 6}, styles={'mid': 8, 'cosy': 1, 'parlour': 0.4}, tags=('tv',), on=('tv',), limit=1,
        variants={'wood': {'case': '8a5a34', 'for': ['mid', 'cosy']}, 'white': {'case': 'd8d2c0', 'for': ['mid']}, 'black': {'case': '2a2a2e', 'for': ['mid', 'cosy']}},
        anchors=({'name': 'tv', 'dx': 13, 'dy': -11, 'top': True},), opens={'kind': 'screen_off', 'frames': 1, 'anchor': 'tv'},
-       anims=({'kind': 'static', 'dx': 4, 'dy': -17, 'w': 13, 'h': 11, 'color': 'c8d4d0', 'top': True},),
+       anims=({'kind': 'static', 'dx': 4, 'dy': -15, 'w': 13, 'h': 11, 'color': 'c8d4d0', 'top': True},),
        note='a small CRT television on a cabinet case with rabbit-ear aerials: a curved glass with a glare, two knobs and a speaker grille; its live picture is snow, and goes dark when it is searched')
 def tv_crt(c, ox, oy, p):
     case = hexc(p['case'])
@@ -126,6 +115,9 @@ def tv_wall(c, ox, oy, p):
 
 
 # ================================================================================================================================ open shelving
+FL.SIDE_COLOURS['shelving_open'] = lambda p: '%02x%02x%02x' % tuple(FIN_C[p['fin']]['body'][:3])          # its uprights are lit, its cupboard is not: the side is one board
+
+
 @piece('shelving_open', 34, 64, 'wall', rooms={'living_room': 6, 'study': 5}, styles={'mid': 8, 'lodge': 1}, tags=('books', 'storage'), depth=6,
        variants={'teak': {'fin': 'teak', 'seed': 4}, 'oak': {'fin': 'oak', 'seed': 9}},
        slots=({'id': 'top', 'dx0': 4, 'dx1': 30, 'dy': -62, 'top': True, 'kinds': ('small', 'lamp')},),
@@ -145,7 +137,7 @@ def shelving_open(c, ox, oy, p):
     c.rect(x0 - 1, top, x1 + 1, top + 2, f['lt'])                                                # the top board
     c.hline(x0 - 1, x1 + 1, top, shade(f['lt'], 1.25))
     c.hline(x0 - 1, x1 + 1, top + 2, f['dk'])
-    shelves = (top + 21, top + 38)
+    shelves = (top + 15, top + 28)                                                               # (round 59: they stood at 21 and 38, which left the records a bay four rows high)
     bays = ((top + 3, shelves[0] - 1), (shelves[0] + 2, shelves[1] - 1), (shelves[1] + 2, base - 19))
     for sy in shelves + (base - 18,):
         c.rect(x0, sy, x1, sy + 1, f['body'])
@@ -154,19 +146,30 @@ def shelving_open(c, ox, oy, p):
     ya, yb = bays[0][0], bays[0][1]                                                              # top bay: books, a vase, a bust
     x = x0 + 2
     for w in (2, 3, 2, 3):
-        h = rng.randint(10, 15)
+        h = rng.randint(8, 11)
         _book(c, x, yb, w, h, rng.choice(F.BOOKS), rng)
         x += w
-    K.sphere(c, x1 - 8, yb - 5, 4.4, 5.0, hexc('d8803a'), gloss=True)                           # an orange glass vase
-    K.cyl(c, x1 - 8, yb - 12, yb - 9, 1.2, hexc('c26c2a'), ry=0.6)
+    vx = x1 - 9                                                                                  # an orange glass vase: a round belly, a neck, a flared lip, the light through it
+    for (dy, r) in ((0, 2), (-1, 3), (-2, 4), (-3, 4), (-4, 4), (-5, 3), (-6, 2), (-7, 1), (-8, 1), (-9, 2)):
+        for dx in range(-r, r + 1):
+            u = (dx + 0.5) / (r + 0.8)
+            c.put(vx + dx, yb + dy, shade(hexc('d8803a'), (1.16 if u < -0.35 else 1.02 if u < 0.25 else 0.80 if u < 0.7 else 0.58) * (0.72 if dy == 0 else 1.0)))
+    c.put(vx - 2, yb - 4, hexc('fbd8a8')); c.put(vx - 2, yb - 3, hexc('f4b87a')); c.hline(vx - 1, vx + 1, yb - 9, shade(hexc('d8803a'), 0.5))
     ya, yb = bays[1][0], bays[1][1]                                                              # middle bay: a plant and a framed photo, a few lying books
-    K.cyl(c, x0 + 8, yb - 6, yb - 1, 3.6, hexc('c8b8a0'), ry=1.4, inner=hexc('3a2a1c'))
-    for k in range(4):
-        c.line(x0 + 8, yb - 7, x0 + 4 + k * 3, yb - 14 + (k % 2) * 2, hexc('5a7a3a'))
-        c.put(x0 + 4 + k * 3, yb - 14 + (k % 2) * 2, hexc('7a9a4a'))
-    for k, col in enumerate(('7a2e28', '2f4a63', 'b8a782')):
-        c.rect(x0 + 15, yb - 2 - k * 3, x0 + 27, yb - k * 3, hexc(col))
-        c.hline(x0 + 15, x0 + 27, yb - 2 - k * 3, shade(hexc(col), 1.25))
+    px, pot = x0 + 8, hexc('d2c4ac')                                                             # a trailing plant in its pot, a vine over the shelf's edge
+    for dy in range(5):
+        r = 3 if dy < 3 else 2 if dy == 3 else 3
+        for dx in range(-r, r + 1):
+            c.put(px + dx, yb - 4 + dy - (0 if dy < 4 else 0), shade(pot, (1.14, 1.06, 0.92, 0.72)[min(3, max(0, (dx + r) * 4 // (2 * r + 1)))] * (0.7 if dy == 4 else 1.0)))
+    greens = [hexc('2f6a3a'), hexc('4c9054'), hexc('62a864'), hexc('3c7c46')]
+    for (dx, dy, k) in ((-3, -5, 0), (-2, -6, 1), (-1, -5, 3), (0, -7, 2), (1, -6, 1), (2, -5, 0), (3, -6, 3), (-4, -4, 3), (4, -4, 0), (0, -5, 0), (-1, -7, 1), (2, -7, 2), (1, -8, 1)):
+        c.put(px + dx, yb + dy, greens[k]); c.put(px + dx + 1, yb + dy, shade(greens[k], 0.72))
+    for (dx, dy, k) in ((-5, -3, 1), (-5, -2, 0), (-6, -1, 2), (-5, 0, 3), (-6, 1, 1), (-6, 2, 0), (-5, 3, 2), (-6, 4, 3)):
+        c.put(px + dx, yb + dy, greens[k])
+    for k, col in enumerate(('7a2e28', '2f4a63', 'b8a782')):                                     # three books lying
+        a_, b_ = x0 + 15 + (k == 1), x0 + 26 + (k == 0)
+        c.hline(a_, b_, yb - 3 * k, shade(hexc(col), 0.62)); c.hline(a_ + 1, b_, yb - 1 - 3 * k, hexc('e2d9c2')); c.put(a_, yb - 1 - 3 * k, hexc(col)); c.put(b_, yb - 1 - 3 * k, hexc('b8ae98'))
+        c.hline(a_, b_, yb - 2 - 3 * k, shade(hexc(col), 1.24))
     ya, yb = bays[2][0], bays[2][1]                                                              # bottom open bay: vinyl records
     x = x0 + 2
     while x < x1 - 2:
@@ -335,54 +338,69 @@ def piano_upright(c, ox, oy, p):
 
 
 # ================================================================================================================================ the china cabinet
-@piece('china_cabinet', 34, 76, 'wall', rooms={'living_room': 5, 'dining_room': 8}, styles={'parlour': 8, 'cosy': 1, 'formal': 8, 'family': 3}, tags=('storage', 'display'), depth=6,
+@piece('china_cabinet', 34, 77, 'wall', rooms={'living_room': 5, 'dining_room': 8}, styles={'parlour': 8, 'cosy': 1, 'formal': 8, 'family': 3}, tags=('storage', 'display'), depth=6,
        variants={'mahogany': {'fin': 'walnut'}, 'oak': {'fin': 'oak'}},
        anchors=({'name': 'china_cabinet', 'dx': 17, 'dy': -53}, {'name': 'cabinet_cupboard', 'dx': 17, 'dy': -17}), opens={'kind': 'door_h', 'frames': 3, 'anchor': 'cabinet_cupboard'}, feet=(105, 108),
        note='a glazed china cabinet: a pediment, two glass doors over shelves of blue-and-white plates, cups and a tureen, a drawer and a panelled cupboard below on bracket feet')
 def china_cabinet(c, ox, oy, p):
     f = FIN_C[p['fin']]
-    t = p['open']
     rng = random.Random(7)
-    x0, x1 = ox + 1, ox + 32
+    x0, x1 = ox + 1, ox + p.get('w', 34) - 2                                                      # (a painted room may want a narrower one: 23 at the least)
+    narrow = x1 - x0 < 26
     top, base = oy - 74, oy
-    c.shadow((x0 + x1) // 2, base + 1, 19, 2, 100)
+    c.shadow((x0 + x1) // 2, base + 1, (x1 - x0) // 2 + 4, 2, 100)
     c.rect(x0 - 1, top + 3, x1 + 1, base - 3, f['out'])
     c.rect(x0 - 2, top, x1 + 2, top + 3, f['lt'])                                                 # the cornice
     c.hline(x0 - 2, x1 + 2, top, shade(f['lt'], 1.25))
     c.hline(x0 - 2, x1 + 2, top + 3, f['dk'])
-    c.rect(x0 + 8, top - 2, x1 - 8, top, f['lt'])                                                 # a pediment
-    c.hline(x0 + 8, x1 - 8, top - 2, shade(f['lt'], 1.25))
+    if not narrow:
+        c.rect(x0 + 8, top - 2, x1 - 8, top, f['lt'])                                             # a pediment
+        c.hline(x0 + 8, x1 - 8, top - 2, shade(f['lt'], 1.25))
     c.rect(x0, top + 4, x1, top + 44, f['body'])
     gx0, gx1, gy0, gy1 = x0 + 2, x1 - 2, top + 6, top + 42                                       # the glazed front: the dark inside shows plates on shelves
     c.rect(gx0, gy0, gx1, gy1, shade(f['dk'], 0.4))
     for sy in (gy0 + 11, gy0 + 23):
         c.rect(gx0, sy, gx1, sy + 1, f['lt'])
         c.hline(gx0, gx1, sy + 2, shade(f['dk'], 0.6))
-    plate = (hexc('dcdcd0'), hexc('3a5a9a'))
-    for sy in (gy0 + 11, gy0 + 23, gy1 + 1):                                                      # blue-and-white plates standing on edge along each shelf
-        for k in range(5):
-            px = gx0 + 2 + k * 5
-            for yy in range(sy - 9, sy):
-                c.put(px, yy, plate[0]); c.put(px + 1, yy, shade(plate[0], 0.85)); c.put(px + 2, yy, plate[0] if yy % 3 else plate[1])
-            c.put(px + 1, sy - 5, plate[1])
-    for k in range(3):                                                                            # cups hanging on hooks and a tureen on the middle shelf
-        c.rect(gx0 + 2 + k * 5, gy0 + 13, gx0 + 5 + k * 5, gy0 + 15, hexc('e8e4d8'))
-    K.sphere(c, (gx0 + gx1) // 2 + 3, gy0 + 20, 5.0, 3.2, hexc('f0ece0'), gloss=True)
+    import props3d
+    mid = (gx0 + gx1) // 2
+    for px in ((gx0 + 6, gx1 - 6) if not narrow else (gx0 + 4, gx1 - 4)):                         # the best service: two big plates behind each door on the top shelf …
+        props3d.plate_up(c, px, gy0 + 10, 9 if not narrow else 7, pattern='band')
+    for (px, d, pt) in (((gx0 + 3, 7, 'dots'), (gx0 + 10, 7, 'band'), (gx1 - 10, 7, 'band'), (gx1 - 3, 7, 'dots')) if not narrow else ((gx0 + 4, 7, 'dots'), (gx1 - 4, 7, 'dots'))):      # … small ones along the bottom one
+        props3d.plate_up(c, px, gy1, d, pattern=pt, cast=px < gx1 - 3)
+    for k in (-1, 1):                                                                             # … cups on their saucers and a lidded tureen between them on the middle one
+        cx_ = mid + k * (9 if not narrow else 5)
+        c.hline(cx_ - 3, cx_ + 2, gy0 + 22, hexc('b8bcc4')); c.rect(cx_ - 2, gy0 + 18, cx_ + 1, gy0 + 21, hexc('e8eaee'))
+        c.vline(cx_ + 1, gy0 + 18, gy0 + 21, hexc('b4b8c0')); c.hline(cx_ - 2, cx_ + 1, gy0 + 19, hexc('3a5a98')); c.put(cx_ + 2, gy0 + 19, hexc('c4c8d0')); c.put(cx_ + 2, gy0 + 20, hexc('9a9ea6'))
+    if not narrow:
+        K.sphere(c, mid + 0.5, gy0 + 18.6, 5.2, 3.6, hexc('f0ece0'), gloss=True)                      # the tureen: a belly, a lid with its knob, two ears, a foot
+        c.hline(mid - 5, mid + 5, gy0 + 17, hexc('c8c4b8')); c.hline(mid - 1, mid + 1, gy0 + 14, hexc('f4f0e6')); c.hline(mid - 3, mid + 3, gy0 + 22, hexc('b8b4a8'))
+        c.put(mid - 6, gy0 + 18, hexc('d8d4c8')); c.put(mid + 6, gy0 + 18, hexc('a8a498'))
     c.vline((x0 + x1) // 2, gy0, gy1, f['dk'])                                                    # the door meeting
     for hx in ((x0 + x1) // 2 - 2, (x0 + x1) // 2 + 2):
         c.put(hx, gy0 + 18, BRASS_LT)
-    for k in range(8):                                                                            # the glass: reflection streaks
-        c.put(gx0 + 2 + k, gy0 + 2 + k, hexc('dce8f0', 120)) if k < 6 else None
+    from PIL import Image
+    streak = Image.new('RGBA', (c.w, c.h), (0, 0, 0, 0))                                          # the glass: one long soft reflection down each door (a single pale pixel was a chip in the dark)
+    for dx0 in (gx0 + 9, gx1 - 1):
+        for k in range(gy1 - gy0 + 1):
+            for (w_, a_) in ((0, 34), (1, 34), (4, 20)):
+                x_ = dx0 - k // 3 - w_
+                if (gx0 if dx0 < mid else mid + 2) <= x_ <= (mid - 2 if dx0 < mid else gx1):
+                    streak.putpixel((x_, gy0 + k), (220, 232, 240, a_))
+    c.img.alpha_composite(streak); c.px = c.img.load()
     c.rect(x0 - 1, top + 45, x1 + 1, top + 47, f['lt'])                                           # the ledge
     c.hline(x0 - 1, x1 + 1, top + 45, shade(f['lt'], 1.25))
+    c.rect(x0, top + 48, x1, base - 3, shade(f['dk'], 0.92))                                      # the lower carcass (its stiles are what the side panel is made of), the shade round the doors
+    c.vline(x0, top + 48, base - 3, f['body']); c.vline(x1, top + 48, base - 3, f['body'])
     c.rect(x0, top + 48, x1, top + 53, f['body'])                                                 # a drawer
     c.hline(x0, x1, top + 48, f['lt'])
-    c.hline(x0 + 12, x0 + 19, top + 50, BRASS)
-    _slab_door(c, x0 + 1, top + 56, (x0 + x1) // 2 - 1, base - 6, f, 0.0, 'right')               # the cupboard doors below
-    _slab_door(c, (x0 + x1) // 2 + 1, top + 56, x1 - 1, base - 6, f, t, 'left')
+    c.hline((x0 + x1) // 2 - 3, (x0 + x1) // 2 + 4, top + 50, BRASS)
+    _slab_door(c, x0 + 1, top + 56, (x0 + x1) // 2 - 1, base - 6, f, 'right')               # the cupboard doors below
+    _slab_door(c, (x0 + x1) // 2 + 1, top + 56, x1 - 1, base - 6, f, 'left', opens='linen')
     c.rect(x0, base - 5, x1, base - 3, f['dk'])
     for lx in (x0 + 1, x1 - 4):
         c.rect(lx, base - 3, lx + 3, base, f['body'])
+    return ((x0 + x1) // 2 + 1, top + 56, x1 - 1, base - 6)                                     # (the door that opens, for a painted room that draws the cabinet itself)
 
 
 # ================================================================================================================================ the hearth

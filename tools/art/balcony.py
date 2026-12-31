@@ -75,9 +75,8 @@ def _view(c, run, rng):
     apartment windows look onto (tools/art/cityscape.py), so the building reads as one place. The fires, blasts
     and smoke are NOT painted here: the game plays them as small animations over the points this returns."""
     import cityscape
-    import random as _r
     box = (X0, LINTEL, X1, EDGE + 1)
-    meta = cityscape.draw_city(c, box, run, _r.Random(700 + run), layout_seed=4242, tall=1.55)
+    meta = cityscape.draw_city(c, box, run, cityscape.BALCONY_AT + cityscape.PAN)
     # draw_city lets a tower run on past its box (fine inside a window, which clips) — here that left a 2px sliver of skyline
     # standing on the wall outside the doorway (round 33). Nothing of the view exists outside the opening.
     px = c.img.load()
@@ -252,10 +251,9 @@ def _wide_city(run):
     own layer. The game lays it over the balcony art CLIPPED to the bare-view pixels (balcony_view_mask_<run>.png) and slides it
     with the player (scripts/city_view.gd), so the rail, doors and walls stay in front. Returns (image, meta in module coords)."""
     import cityscape
-    import random as _r
     c = Canvas(seed=7)
     box = (X0 - cityscape.PAN, LINTEL, X1 + cityscape.PAN, EDGE + 1)
-    m = cityscape.draw_city(c, box, run, _r.Random(700 + run), layout_seed=4242, tall=1.55)
+    m = cityscape.draw_city(c, box, run, cityscape.BALCONY_AT)
     return c.img.crop((box[0], box[1], box[2] + 1, box[3] + 1)), m
 
 
@@ -270,6 +268,7 @@ def _export_fx(metas):
     for run in (1, 2, 3):
         img, metas[run] = _wide_city(run)          # the fires etc. sit on THIS city (the baked one is never seen)
         img.save(os.path.join(out, 'balcony_city_%d.png' % run))
+        cityscape.near_row(run, img.width, img.height, cityscape.BALCONY_AT).save(os.path.join(out, 'balcony_near_%d.png' % run))
         vm = _visible_view_mask(run)
         mk = Image.new('RGBA', (W, H), (0, 0, 0, 0))
         mp = mk.load()

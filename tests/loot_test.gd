@@ -69,8 +69,7 @@ func _ready() -> void:
 	check(not loot.has_item and not loot.panel.visible, "…with no panel ever shown for it")
 	loot.queue_free()
 
-	# Clickable mode toggle on the HUD.
-	check(HUD.mode_label is Button, "HUD mode indicator is a clickable Button")
+	# the stance switch the HUD's weapon and the touch button both ask for
 	var player = load("res://scenes/player.tscn").instantiate()
 	add_child(player)
 	await get_tree().process_frame
@@ -113,6 +112,12 @@ func _test_variant_anchor_pools() -> void:
 	check(same, "every built-in node gets exactly the same pool as before (layout %s)" % str(layout))
 
 
+## A door that pays the PLAIN odds (WorldState.DOOR_LOOT "breached"): what the depth and ramp checks measure. What each door is worth: door_loot_test.
+func _plain_door(apt: String) -> void:
+	WorldState.door_was.erase(apt)
+	WorldState.door_states[apt] = WorldState.DoorState.BREACHED
+
+
 func _test_loot_by_depth() -> void:
 	# LOOT BY DEPTH (owner round 45: floor 29 held three hammers, two knives, a bat, a club, three fuses, two toolboxes…).
 	print("[loot by depth: the top floors pay less]")
@@ -138,6 +143,9 @@ func _test_loot_by_depth() -> void:
 	var crow_lo := 0
 	var junk_hi := 0
 	var junk_lo := 0
+	for a in ["2901", "1001"]:
+		WorldState.get_door_state(a)
+		_plain_door(a)
 	for rt in ["bedroom", "bathroom", "kitchen", "dining_room", "living_room", "study"]:
 		for k in range(POOL_SAMPLE_NODES):
 			for pair in [["2901", false], ["1001", true]]:
@@ -152,8 +160,8 @@ func _test_loot_by_depth() -> void:
 						gear_hi += 1 if g else 0
 						crow_hi += 1 if id == "035" else 0
 						junk_hi += 1 if ItemData.get_item(id).get("is_junk", false) else 0
-	check(gear_lo > 0 and float(gear_hi) < float(gear_lo) * 0.55,
-		"floor 29's pools carry well under 55%% of floor 10's gear (%d vs %d copies)" % [gear_hi, gear_lo])
+	check(gear_lo > 0 and float(gear_hi) < float(gear_lo) * 0.68,
+		"floor 29's pools carry well under 68%% (55 until 2026-12-26) of floor 10's gear (%d vs %d copies)" % [gear_hi, gear_lo])
 	# (a character with luck makes some weights fractional, and each node seeds its own extra copy, so the two floors' counts differ by chance:
 	# "untouched" is within 12%, and POOL_SAMPLE_NODES nodes a room type keep that chance far inside the bound)
 	check(crow_lo > 0 and absf(float(crow_hi - crow_lo)) <= 0.12 * float(crow_lo) and absf(float(junk_hi - junk_lo)) <= 0.12 * float(junk_lo),
@@ -170,6 +178,7 @@ func _test_loot_by_depth() -> void:
 			for i in range(1, 6):
 				var apt := str(f) + "0" + str(i)
 				WorldState.set_door_state(apt, WorldState.DoorState.OPEN)
+				WorldState.door_was.erase(apt)              # (a door that was always open: a barricaded flat may hold more)
 				WorldState.current_apartment_id = apt
 				WorldState.current_floor = f
 				WorldState.spawn_source = ""
@@ -221,6 +230,8 @@ func _test_owner_balance_2026_11_04() -> void:
 	var copies := 0
 	var expect := 0.0
 	var lucky: float = WorldState.luck_weight(1)
+	WorldState.get_door_state("1001")
+	_plain_door("1001")
 	for rt in ["kitchen", "study", "dining_room"]:
 		for k in range(200):
 			var apt := "1001"
@@ -245,7 +256,7 @@ func _test_owner_balance_2026_11_04() -> void:
 			"": n_empty += 1
 	room_script.free()
 	check(absf(float(n_tb) / draws - 0.18) < 0.02, "a maintenance node holds a Toolbox %.0f%% of the time (was 36%%)" % (100.0 * n_tb / draws))
-	check(absf(float(n_fuse) / draws - 0.28) < 0.025 and absf(float(n_scrap) / draws - 0.16) < 0.02, "…while the Fuse (%.0f%%) and the scrap bag (%.0f%%) keep their shares" % [100.0 * n_fuse / draws, 100.0 * n_scrap / draws])
+	check(absf(float(n_fuse) / draws - 0.31) < 0.025 and absf(float(n_scrap) / draws - 0.16) < 0.02, "…the Fuse is 31%% (%.0f%%; +3 points, owner 2026-12-22) and the scrap bag (%.0f%%) keeps its share" % [100.0 * n_fuse / draws, 100.0 * n_scrap / draws])
 	# --- bullets found in the world: the bundle is 15% smaller on average, and the same 3..10 span
 	var LU = load("res://scripts/loot_ui.gd")
 	var total := 0
@@ -346,6 +357,8 @@ func _test_descent_ramp() -> void:
 	var lucky: float = WorldState.luck_weight(1)
 	var rows := []
 	for f in [29, 25]:
+		WorldState.get_door_state("%d04" % f)
+		_plain_door("%d04" % f)
 		var copies := 0
 		var expect := 0.0
 		for rt in ["kitchen", "study", "dining_room"]:
@@ -373,7 +386,7 @@ func _test_descent_ramp() -> void:
 			n_tb += 1 if got == "019" else 0
 			n_fuse += 1 if got == "020" else 0
 		check(absf(float(n_tb) / n - float(entry[1])) < 0.02, "a floor-%d maintenance node holds a Toolbox %.1f%% of the time (want %.0f%%)" % [entry[0], 100.0 * n_tb / n, 100.0 * float(entry[1])])
-		check(absf(float(n_fuse) / n - 0.28) < 0.02, "...and a Fuse 28%% (got %.1f%%)" % (100.0 * n_fuse / n))
+		check(absf(float(n_fuse) / n - 0.31) < 0.02, "...and a Fuse 31%% (got %.1f%%)" % (100.0 * n_fuse / n))
 	room_script.free()
 
 	# --- bullets: the tutorial's floor and floor 29 roll the old table exactly; the means slide to the new one

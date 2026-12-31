@@ -160,7 +160,7 @@ static func _retire(e) -> void:
 	e.emitting = false
 	var t: SceneTreeTimer = e.get_tree().create_timer(e.lifetime + 0.2) if e.is_inside_tree() else null
 	if t != null:
-		t.timeout.connect(func(): if is_instance_valid(e): e.queue_free())
+		t.timeout.connect(e.queue_free)      # (a method, not a lambda holding `e`: the link goes with the puff if its scene is freed first)
 	else:
 		e.queue_free()
 

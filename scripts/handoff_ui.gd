@@ -18,7 +18,7 @@ var _all: Button = null
 
 
 func _ready() -> void:
-	build_card("THE DOOR", W, H, Color(0.85, 0.72, 0.40))
+	build_card("THE DOOR", W, H)
 	var sub := label("Your kit is scrapped at the door for Valour. Or leave ONE thing by the door for your NEXT game: you lose its worth, and the bonus for leaving nothing behind.", 12, DIM)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART     # before the size, or it grows to one line
 	sub.position = Vector2(24, 52)
@@ -31,6 +31,7 @@ func _ready() -> void:
 	_grid.add_theme_constant_override("v_separation", 8)
 	card.add_child(_grid)
 	_all = Button.new()
+	dress(_all)
 	_all.position = Vector2(24, H - 56)
 	_all.size = Vector2(W - 48, 34)
 	_all.pressed.connect(choose.bind(-1))
@@ -60,8 +61,7 @@ func open() -> void:
 		b.text = t
 		b.clip_text = true
 		b.custom_minimum_size = Vector2((W - 58) * 0.5, 44)
-		b.add_theme_font_override("font", FONT)
-		b.add_theme_font_size_override("font_size", 11)
+		dress(b)
 		if inst.level >= WeaponUpgrades.LEGENDARY_LEVEL:
 			b.add_theme_color_override("font_color", Color(1.0, 0.62, 0.25))
 		b.pressed.connect(choose.bind(slot))

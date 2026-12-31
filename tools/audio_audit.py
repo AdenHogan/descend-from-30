@@ -32,7 +32,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 SR = 44100
-LOOPS = ("dread_loop", "rain_loop", "tv_static", "hum", "crackle_loop", "fire_loop", "breach_")      # judged for their seam
+LOOPS = ("dread_loop", "rain_loop", "tv_static", "hum", "crackle_loop", "fire_loop", "blaze_loop", "mist_loop", "slash_loop", "heartbeat_deep", "breach_") + tuple(
+    m + "_loop" for m in ("title", "afternoon", "night", "rot", "overgrown", "last_floors", "refuge", "way_out", "after", "hunted"))      # judged for their seam
 
 
 def load(path):

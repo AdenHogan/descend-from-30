@@ -34,5 +34,5 @@ position = Vector2(112, 104)
 position = Vector2(162, 108)
 
 [node name="anchor_bedroom_boxes" type="Marker2D" parent="."]
-position = Vector2(221, 91)
+position = Vector2(221, 92)
 metadata/back_plane = true

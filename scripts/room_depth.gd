@@ -50,6 +50,7 @@ const CAST := {
 	"top": [[2.0, 1.0, 0.20]],                             # a lamp, a vase, a radio on a surface: its shadow on the wall behind
 	"ceiling": [],
 }
+const BAKED_LIGHTS := [54.0, 120.0, 186.0]      # where the light stood when a PAINTED room's shadows were worked out (tools/art/room_cast.py `lights`; its --check holds the two equal)
 const CAST_SPAN := 64.0              # px from the light at which a shadow is thrown its full length
 # A piece that STANDS OUT in the room (the `front` and `floor` planes: a sofa, a bed, a table, a chair, a plant) and one against the wall throws a shadow on the FLOOR
 # (owner round 49t: "so that the furniture does have its weight from shadow, lighting, that depth"): its own silhouette laid down on the boards from its foot, toward the
@@ -124,7 +125,7 @@ static func edge_alpha(module: Node, right_edge: bool) -> PackedFloat32Array:
 	var shade = module.get_node_or_null("DepthShade")
 	if shade is Sprite2D and shade.texture != null:
 		img = shade.texture.get_image()
-	var seamed: bool = module.has_node("DepthSeam")
+	var seamed: bool = module.has_node("DepthSeam") or module.has_node("DepthCast")       # (a painted room's seam is part of its shadow sheet)
 	for y in range(H):
 		var a := 0.0
 		if img != null and y < img.get_height():
@@ -199,10 +200,10 @@ static func light_x_for(module: Node2D, lamps: Node, day_x: float, run: int, w: 
 	return best
 
 
-## Lay the room's depth into `module`. `opts`: {width, end_l, end_r, day_x (the window / balcony door, module x), run, planned (bool), lamps (apartment_lights or null)}.
-## Returns {shade, seam, shadows: [...], light_x} - the nodes made, for tests and tools. Calling it twice on a module does nothing the second time.
+## Lay the room's depth into `module`. `opts`: {width, end_l, end_r, day_x (the window / balcony door, module x), run, planned (bool), charred (bool), balcony (bool), lamps (apartment_lights or null)}.
+## Returns {shade, seam, shadows: [...], cast (a painted room's sheet), light_x} - the nodes made, for tests and tools. Calling it twice on a module does nothing the second time.
 static func add_to(module: Node2D, opts: Dictionary) -> Dictionary:
-	var made := {"shade": null, "seam": null, "shadows": [], "light_x": 0.0}
+	var made := {"shade": null, "seam": null, "shadows": [], "light_x": 0.0, "cast": null}
 	if module == null or module.has_node("DepthShade"):
 		return made
 	var w: int = int(opts.get("width", ModuleGeo.WIDTH))
@@ -226,6 +227,10 @@ static func add_to(module: Node2D, opts: Dictionary) -> Dictionary:
 		var lx: float = light_x_for(module, opts.get("lamps"), day_x, run, w)
 		made["light_x"] = lx
 		made["shadows"] = _cast_shadows(module, under_at, lx, run)
+	elif not bool(opts.get("charred", false)):
+		made["light_x"] = light_x_for(module, opts.get("lamps"), day_x, run, w)
+		var strip := module.get_node_or_null("StripArt")                      # (over the balcony strip's picture too, whose own painted floor would hide the strip under its feet; under any drawer already pulled open)
+		made["cast"] = _baked_cast(module, art, maxi(under_at, strip.get_index() + 1) if strip != null else under_at, float(made["light_x"]), run, w, bool(opts.get("balcony", false)))
 	# the shade goes over the furniture and under everything that is not the room itself (the window's glass, the scavenge nodes)
 	var shade := Sprite2D.new()
 	shade.name = "DepthShade"
@@ -239,12 +244,42 @@ static func add_to(module: Node2D, opts: Dictionary) -> Dictionary:
 	return made
 
 
+## A PAINTED room's shadows (round 59): its furniture is one picture, so what it throws was worked out when it was painted (tools/art/room_cast.py) and lies in one sheet beside it, <name>_cast.png - a row of cells per
+## run, across it the light on the left / in the middle / on the right (BAKED_LIGHTS, the nearest is taken), then the same three without the balcony strip's furniture. Black over the bare wall and floor only, never over a piece. Null for a room with no sheet.
+static func _baked_cast(module: Node2D, art: Node, at: int, light_x: float, run: int, w: int, has_balcony: bool) -> Sprite2D:
+	if not (art is Sprite2D) or (art as Sprite2D).texture == null:
+		return null
+	var base: String = (art as Sprite2D).texture.resource_path.get_file().get_basename().trim_suffix("_r2").trim_suffix("_r3")
+	var path := "res://assets/rooms/%s_cast.png" % base
+	if not ResourceLoader.exists(path):
+		return null
+	var tex: Texture2D = load(path)
+	var h: int = int(tex.get_height() / 3.0)
+	var col := 0
+	for i in BAKED_LIGHTS.size():
+		if absf(light_x - float(BAKED_LIGHTS[i])) < absf(light_x - float(BAKED_LIGHTS[col])):
+			col = i
+	if has_balcony and tex.get_width() >= w * BAKED_LIGHTS.size() * 2:
+		col += BAKED_LIGHTS.size()
+	var s := Sprite2D.new()
+	s.name = "DepthCast"
+	s.texture = tex
+	s.centered = false
+	s.region_enabled = true
+	s.region_rect = Rect2(col * w, (run - 1) * h, w, h)
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.material = unshaded()
+	module.add_child(s)
+	module.move_child(s, at)
+	return s
+
+
 ## The child index just above the room's own picture: after the Art, the strip art and every furniture sprite / opened drawer - and before the window, the front art and the nodes.
 static func _over_index(module: Node2D) -> int:
 	var at := 0
 	var i := 0
 	for c in module.get_children():
-		if c.name == "Art" or c.name == "StripArt" or c.has_meta("furniture") or c.has_meta("cast_shadow") or String(c.name).begins_with("Open_") or c.name == "DepthSeam":
+		if c.name == "Art" or c.name == "StripArt" or c.has_meta("furniture") or c.has_meta("cast_shadow") or String(c.name).begins_with("Open_") or c.name == "GrowthFront" or c.name == "RotFront" or c.name == "DepthSeam" or c.name == "DepthCast":
 			at = i + 1
 		i += 1
 	return at
@@ -299,6 +334,14 @@ static func _floor_shadows(module: Node2D, pieces: Array, light_x: float, run: i
 		return out
 	for c in pieces:
 		var s := c as Sprite2D
+		if s.texture != null and String(s.get_meta("plane", "")) in FLOOR_CAST:
+			var touch := contact(s)
+			if touch != null:
+				touch.set_meta("floor_contact", String(s.get_meta("furniture")))
+				module.add_child(touch)
+				module.move_child(touch, at)
+				at += 1
+				out.append(touch)
 		var spec: Array = FLOOR_CAST.get(String(s.get_meta("plane", "")), [])
 		if spec.is_empty() or s.texture == null:
 			continue
@@ -326,6 +369,53 @@ static func _floor_shadows(module: Node2D, pieces: Array, light_x: float, run: i
 	return out
 
 
+# WHERE A THING TOUCHES THE FLOOR (round 59): the thrown shadow of a bed on legs starts with the legs' own thin shadows, so between the two the piece looked lifted off the boards. A low dark strip lies right along its
+# foot row, as wide as what stands on that row (its legs, not its headboard), the darkest shadow in the room: that is what puts weight on a thing.
+const CONTACT_FEET_ROWS := 3          # the sprite's bottom rows that count as its feet
+const CONTACT_ALPHA := 0.95           # of GroundShadow's own three tones
+
+
+static func feet_span(tex: Texture2D) -> Vector2i:
+	var key := "feet:%d" % tex.get_instance_id()
+	if _cache.has(key):
+		return _cache[key]
+	var img := tex.get_image()
+	var span := Vector2i(-1, -1)
+	if img != null and not img.is_empty():
+		if img.is_compressed():
+			img.decompress()
+		var bottom: int = img.get_used_rect().end.y
+		for x in range(img.get_width()):
+			for y in range(maxi(0, bottom - CONTACT_FEET_ROWS), bottom):
+				if img.get_pixel(x, y).a > 0.5:
+					span.x = x if span.x < 0 else span.x
+					span.y = x + 1
+					break
+	_cache[key] = span
+	return span
+
+
+## The strip under one standing sprite (top-left anchored, as the planner and the corridor's dressing lay them), in its parent's space. Null when nothing of it is solid.
+static func contact(s: Sprite2D) -> Sprite2D:
+	var span := feet_span(s.texture)
+	if span.x < 0:
+		return null
+	var x0: float = float(span.x)
+	if s.flip_h:
+		x0 = float(s.texture.get_width() - span.y)
+	var sh := Sprite2D.new()
+	sh.name = "Contact_%s" % String(s.name)
+	var width: int = span.y - span.x
+	sh.texture = GroundShadow.texture_for(width + 6)
+	sh.scale.x = float(width + 6) / float(sh.texture.get_width())
+	sh.centered = true
+	sh.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sh.position = s.position + Vector2(x0 + float(width) * 0.5, float(s.texture.get_image().get_used_rect().end.y))
+	sh.modulate = Color(1, 1, 1, CONTACT_ALPHA)
+	sh.material = unshaded()
+	return sh
+
+
 # === CORRIDORS ========================================================================================================================
 # The same idea for a floor's corridor (the 1120 x 192 painted art, building_floors.add_corridor_art): the dark under the ceiling, the strip of floor against the wall, the floor's
 # near edge - and a long hall's own light: daylight comes in at the stairwell windows at its ENDS, so the middle of the corridor is the dim part (where the wall lamps then do
@@ -345,6 +435,22 @@ const HALL_WINDOW_X := [56.0, 1064.0]            # the stairwell windows, in art
 const HALL_FALL_START := 110.0
 const HALL_FALL_SPAN := 380.0
 const HALL_FALLOFF_BY_RUN := [0.14, 0.22, 0.10]
+# RELIEF (round 59; owner 2026-12-23: "make sure our backgrounds have that good depth again"). Since the building was made gloomier (round 50h) a corridor was one even dim sheet: nothing that stands proud of the wall
+# threw anything on it. These are SHADOWS only (the gloom is the owner's own ask and is not lifted): under the cornice, under the dado rail, above the skirting, round every door frame, and inside it over the leaf.
+const HALL_LEDGES := [[16, 12.0, 0.34], [100, 9.0, 0.36]]      # [first row under it, how far down its shadow runs, how dark]: the cornice, the dado rail (the same rows on every floor's art)
+const HALL_FOOT := [154, 12.0, 0.16]                           # the wall going dark as it comes down to the skirting: [skirting's top row, rows above it, how dark]
+const HALL_DOOR_HALF := 23                                     # half a door sprite (46 x 84)
+const HALL_DOOR_TALL := 84
+const HALL_DOOR_MID := 42                                      # its origin is its middle
+const HALL_DOOR_CAST := 9                                      # px the frame's shadow reaches on the side away from the light, and...
+const HALL_DOOR_NEAR := 3                                      # ...on the side toward it
+const HALL_DOOR_AO := 0.42
+const LEAF_FRAME := 3                                          # the architrave's width in the door sprite: the leaf sits back inside it
+const LEAF_TOP_AO := 0.46
+const LEAF_TOP_REACH := 9.0
+const LEAF_SIDE_AO := 0.30
+const LEAF_SIDE_REACH := 4.0
+const LEAF_FOOT_AO := 0.22
 
 
 static func hall_row_dark(y: int) -> float:
@@ -352,6 +458,11 @@ static func hall_row_dark(y: int) -> float:
 	keep *= 1.0 - HALL_CEIL_AO * pow(1.0 - clampf(float(y) / HALL_CEIL_REACH, 0.0, 1.0), 1.6)
 	if y < HALL_SEAM:
 		keep *= 1.0 - HALL_WALL_LIFT * (1.0 - float(y) / float(HALL_SEAM))
+		for l in HALL_LEDGES:
+			if y >= int(l[0]) and float(y - int(l[0])) < float(l[1]):
+				keep *= 1.0 - float(l[2]) * pow(1.0 - float(y - int(l[0])) / float(l[1]), 1.5)
+		if y < int(HALL_FOOT[0]):
+			keep *= 1.0 - float(HALL_FOOT[2]) * _smooth(1.0 - float(int(HALL_FOOT[0]) - y) / float(HALL_FOOT[1]))
 	else:
 		keep *= 1.0 - HALL_SEAM_AO * (1.0 - _smooth(float(y - HALL_SEAM) / HALL_SEAM_DOWN))
 	keep *= 1.0 - HALL_FRONT_AO * _smooth(1.0 - float(HALL_H - 1 - y) / HALL_FRONT_REACH)
@@ -367,7 +478,7 @@ static func hall_col_dark(x: int, sides: Array, run: int) -> float:
 		near = minf(near, absf(float(x) - float(HALL_WINDOW_X[1])))
 	if near == INF:
 		return 0.0
-	return _band(float(HALL_FALLOFF_BY_RUN[clampi(run - 1, 0, 2)]) * _smooth((near - HALL_FALL_START) / HALL_FALL_SPAN))
+	return float(HALL_FALLOFF_BY_RUN[clampi(run - 1, 0, 2)]) * _smooth((near - HALL_FALL_START) / HALL_FALL_SPAN)      # (not banded: across a whole hall the steps read as upright stripes)
 
 
 static func _hall_profiles(sides: Array, run: int) -> Array:
@@ -412,7 +523,105 @@ static func add_to_corridor(root: Node, sides: Array, run: int) -> Array:
 	return [rows, cols]
 
 
+## The shadow a door's frame throws on the wall behind it, `off` px from the door's middle and `row` px below its head: further on the side away from the light that reaches it (`light`: -1 it comes from the left, 1 from
+## the right). Dark over the whole door, which hides it, so only what sticks out past the frame shows.
+static func door_dark(off: float, row: int, light: float) -> float:
+	var past: float = absf(off) - float(HALL_DOOR_HALF)
+	if row < -1 or past > float(HALL_DOOR_CAST):
+		return 0.0
+	var reach: float = float(HALL_DOOR_CAST if signf(off) == -light else HALL_DOOR_NEAR)
+	return _band(HALL_DOOR_AO * (1.0 - clampf(past / reach, 0.0, 1.0)) * clampf(float(row + 1) / 5.0, 0.0, 1.0))      # (it starts a little below the frame's head: the light is above it)
+
+
+static func _door_cast_texture(rows: int, light: float) -> Texture2D:
+	var key := "doorcast:%d:%d" % [rows, int(light)]
+	if not _cache.has(key):
+		var half: int = HALL_DOOR_HALF + HALL_DOOR_CAST + 1
+		var img := Image.create(half * 2, rows, false, Image.FORMAT_RGBA8)
+		for y in range(rows):
+			for x in range(half * 2):
+				img.set_pixel(x, y, Color(0, 0, 0, door_dark(float(x - half) + 0.5, y - 1, light)))
+		_cache[key] = ImageTexture.create_from_image(img)
+	return _cache[key]
+
+
+## Hang that shadow on a corridor door ITSELF (round 59b: it was painted at five fixed places, and the lobby, which has no doors in its wall, showed two of the shadows with nothing to throw them). `door` is the door node (its
+## middle is its origin), `at` that middle in the corridor art's own pixels. It stops where the wall meets the floor, and lies behind everything the door draws (its number plate too).
+static func add_door_cast(door: Node2D, at: Vector2, run: int) -> Sprite2D:
+	var top: int = int(roundf(at.y)) - HALL_DOOR_MID
+	var s := Sprite2D.new()
+	s.name = "DoorCast"
+	s.texture = _door_cast_texture(clampi(HALL_SEAM - top, 1, HALL_DOOR_TALL) + 1, signf(hall_light_x(at.x, clampi(run, 1, 3)) - at.x))
+	s.centered = false
+	s.position = Vector2(-(HALL_DOOR_HALF + HALL_DOOR_CAST + 1), -HALL_DOOR_MID - 1)
+	s.show_behind_parent = true
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.material = unshaded()
+	door.add_child(s)
+	return s
+
+
+## The shade a shut door's own frame keeps on its leaf (one door sprite, 46 x 84): deep under the head, a sliver down both sides, a little at the foot. The frame itself is left alone, so it stands proud.
+static func leaf_dark(x: int, y: int, w: int, h: int) -> float:
+	if x < LEAF_FRAME or x >= w - LEAF_FRAME or y < LEAF_FRAME:
+		return 0.0
+	var keep := 1.0
+	keep *= 1.0 - LEAF_TOP_AO * pow(1.0 - clampf(float(y - LEAF_FRAME) / LEAF_TOP_REACH, 0.0, 1.0), 1.4)
+	var side: float = float(mini(x - LEAF_FRAME, w - LEAF_FRAME - 1 - x))
+	keep *= 1.0 - LEAF_SIDE_AO * (1.0 - clampf(side / LEAF_SIDE_REACH, 0.0, 1.0))
+	keep *= 1.0 - LEAF_FOOT_AO * _smooth(1.0 - float(h - 1 - y) / 26.0)
+	return _band(1.0 - keep)
+
+
+static func leaf_texture(w: int, h: int) -> Texture2D:
+	var key := "leaf:%d:%d" % [w, h]
+	if not _cache.has(key):
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		for y in range(h):
+			for x in range(w):
+				img.set_pixel(x, y, Color(0, 0, 0, leaf_dark(x, y, w, h)))
+		_cache[key] = ImageTexture.create_from_image(img)
+	return _cache[key]
+
+
+## Lay that shade on a door's sprite (under its barricade, which is a later sibling). Returns it; door.gd shows it only while the leaf is shut.
+static func add_leaf(door_sprite: Sprite2D, size: Vector2) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.name = "LeafShade"
+	s.texture = leaf_texture(int(size.x), int(size.y))
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.material = unshaded()
+	door_sprite.add_child(s)
+	return s
+
+
 # --- what stands in a corridor throws a shadow up the wall behind it -------------------------------------------------------------------
+## THE MAINTENANCE ROOM's shade (one painted room, scripts/room.gd): the same dark under its ceiling, in its two end corners and along the floor's near edge.
+static func add_to_maintenance(art: Sprite2D) -> Sprite2D:
+	if art == null or art.texture == null or art.has_node("DepthShade"):
+		return null
+	var w: int = art.texture.get_width()
+	var h: int = art.texture.get_height()
+	var key := "maint:%d:%d" % [w, h]
+	if not _cache.has(key):
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		for y in range(h):
+			var row: float = 1.0 - CEIL_AO * pow(1.0 - clampf(float(y) / HALL_CEIL_REACH, 0.0, 1.0), 1.6)
+			row *= 1.0 - FRONT_AO * _smooth(1.0 - float(h - 1 - y) / FRONT_REACH)
+			for x in range(w):
+				var corner: float = clampf(1.0 - float(mini(x, w - 1 - x)) / (CORNER_REACH * 1.6), 0.0, 1.0)
+				img.set_pixel(x, y, Color(0, 0, 0, _band(1.0 - row * (1.0 - CORNER_AO * corner * corner))))
+		_cache[key] = ImageTexture.create_from_image(img)
+	var s := Sprite2D.new()
+	s.name = "DepthShade"
+	s.texture = _cache[key]
+	s.centered = false
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.material = unshaded()
+	art.add_child(s)
+	return s
+
+
 const HALL_LAMP_X := [265.0, 392.0, 518.0, 647.0, 770.0]       # the wall lamps in art columns (FloorLighting.SCONCE_X - 115)
 const HALL_CAST := [[3.0, 0.0, 0.24], [5.0, 1.0, 0.11]]
 
@@ -454,4 +663,10 @@ static func add_corridor_cast(holder: Node, s: Sprite2D, run: int) -> Array:
 		holder.move_child(sh, at)
 		at += 1
 		out.append(sh)
+	var touch := contact(s)
+	if touch != null:
+		touch.set_meta("floor_contact", String(s.get_meta("decal", "")))
+		holder.add_child(touch)
+		holder.move_child(touch, out[0].get_index())      # under the prop and its two wall shadows
+		out.append(touch)
 	return out

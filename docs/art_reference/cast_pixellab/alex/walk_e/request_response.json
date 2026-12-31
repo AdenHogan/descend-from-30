@@ -1,0 +1,13 @@
+{
+ "background_job_ids": [
+  "6423adf9-4f19-40c4-8ab5-ac5ad96fa05f"
+ ],
+ "directions": [
+  "east"
+ ],
+ "animation_group_id": "6876122e-df3b-42b0-aca9-acc98a7dec04",
+ "status": "processing",
+ "enhanced_prompt": null,
+ "enhance_usage": null,
+ "note": null
+}

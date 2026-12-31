@@ -11,7 +11,7 @@ Module geometry (docs/blueprints — the locked room template, docs/Y_PLANES.md)
   Runtime WALL WINDOWS may appear at L (50..94, 10..66) or R (226..270, 10..66) — on the
   wallpaper band above the chair rail. Keep wall decor out of those boxes.
 """
-from PIL import Image
+from PIL import Image, ImageChops
 import random
 import zlib
 
@@ -77,6 +77,140 @@ def pop_light_offset():
     _LIGHT_OFF.pop()
 
 
+# WHAT MOVES WHEN A SPOT IS SEARCHED (round 59). tools/art/openables.py draws a drawer sliding out, a door swinging, a mug tipping over, by patching the finished picture. It used to be told where by hand
+# (a rectangle and the colours to look for), so every time the art under it was redrawn the wrong thing moved. Now the code that draws the thing says so, and finish_module writes it beside the tools.
+OPEN_PARTS = {}
+
+
+def opens(anchor, x0, y0, x1, y1):
+    """The front that opens when `anchor` is searched - a drawer, a door, a lid, a screen - named where it is drawn. Moves with set-back / moved pieces like a light."""
+    ox, oy = _LIGHT_OFF[-1]
+    OPEN_PARTS[anchor] = {'rect': (int(round(x0 + ox)), int(round(y0 + oy)), int(round(x1 + ox)), int(round(y1 + oy)))}
+
+
+def settled(c):
+    """Everything that opens so far stands in the room: what is drawn from here on is nearer to us, and a drawer or a door that comes out goes BEHIND it (a table in front of a sideboard, a tablecloth
+    in front of an oven)."""
+    for p in OPEN_PARTS.values():
+        if 'rect' in p and 'then' not in p:
+            p['then'] = c.img.copy()
+
+
+FRONTS = []                                       # the front that opens on a LIBRARY piece, in the piece's own coordinates (furnlib.render notes it, furn_embed.lay(opens=…) gives it to the room)
+
+
+def front(x0, y0, x1, y1, **how):
+    """A library piece's draw code says which of its faces is the one that opens (its first call counts), and HOW, in the words of tools/art/openables.py: kind='drawer' (depth, holds),
+    'door_h' (hinge, swing, cavity), 'door_drop' (angle), 'screen_off' (glass). furnlib.build_piece draws the laid-out piece's opening from it; a painted room that lays the piece names its anchor
+    (furn_embed.lay(opens='anchor_…')) and opens the same face."""
+    FRONTS.append((int(x0), int(y0), int(x1), int(y1), dict(how)))
+
+
+def _registers(back=None):
+    """Everything drawing something notes about it (lights, live details, floor pieces, set-backs): a copy, or put a copy back."""
+    if back is None:
+        return (list(LIGHTS), list(ANIMS), list(FLOOR_PIECES), list(SETBACKS), list(FRONTS))
+    LIGHTS[:], ANIMS[:], FLOOR_PIECES[:], SETBACKS[:], FRONTS[:] = back
+
+
+def _alone(c, fn):
+    """What `fn` draws, by itself on a clear canvas, with nothing it registers kept."""
+    kept = _registers()
+    alone = Canvas(w=c.w, h=c.h, bg=(0, 0, 0, 0), seed=11)
+    fn(alone)
+    _registers(kept)
+    return alone
+
+
+def part(c, anchor, fn):
+    """Draw `fn(canvas)` - the thing that tips, slides or swings when `anchor` is searched - and note which pixels are it (its solid ones; its shadow stays where it is), what it stands in front of, and
+    (once the room is finished) what is drawn after it: that stands nearer, and stays in front of it wherever it goes.
+    Draw it on the room's own canvas, never inside a set-back layer: it must be where it is finally seen."""
+    alone = _alone(c, fn)
+    solid = [(x, y) for y in range(c.h) for x in range(c.w) if alone.px[x, y][3] >= 200]
+    behind = {q: c.px[q] for q in solid}
+    fn(c)
+    OPEN_PARTS[anchor] = {'px': {q: c.px[q] for q in solid}, 'behind': behind, 'then': c.img.copy()}
+
+
+def swap(c, anchor, fn, frames=3):
+    """Draw `fn(canvas, 0)` - a box shut, a lid down - and note what the same drawing looks like opened, `fn(canvas, t)` for t up to 1: the thing itself drawn open, not a patch guessed over it.
+    On the room's own canvas, like part()."""
+    before = c.img.copy()
+    opened = []
+    for k in range(frames):
+        t = (k + 1) / float(frames)
+        cv = Canvas(w=c.w, h=c.h, bg=(0, 0, 0, 0), seed=11)
+        cv.img = before.copy(); cv.px = cv.img.load()
+        kept = _registers()
+        fn(cv, t)
+        _registers(kept)
+        opened.append(cv.img)
+    fn(c, 0.0)
+    OPEN_PARTS[anchor] = {'frames': opened, 'then': c.img.copy()}
+
+
+def _write_open_parts(name, parts, img, root):
+    """tools/art/open_parts/<name>.json (module coordinates): a rect as it is; a part as the rows of it that are still SEEN in the finished picture (what stands in front of it stays put) with the colours
+    behind it; a swap as the rows that change in each frame; and `over`, the pixels near it that were drawn after it."""
+    import json
+    import os
+    out = {}
+    px = img.load()
+
+    def runs(cells):
+        """{(x, y): '#hex' or ''} as rows [y, x0, x1, the colours one after another]"""
+        rows = []
+        for (y, x) in sorted((y, x) for (x, y) in cells):
+            hx = cells[(x, y)]
+            if rows and rows[-1][0] == y and rows[-1][2] == x - PAD - 1:
+                rows[-1][2] = x - PAD
+                rows[-1][3] += hx
+            else:
+                rows.append([y, x - PAD, x - PAD, hx])
+        return rows
+    hexed = lambda col: '%02x%02x%02x' % tuple(col[:3])
+
+    def over(cells, then):
+        """What was drawn after it, as far as it could fall: rows [y, x0, x1]."""
+        xs, ys = [q[0] for q in cells], [q[1] for q in cells]
+        r = max(max(xs) - min(xs), max(ys) - min(ys)) + 6
+        tp = then.load()
+        near = {(x, y): '' for y in range(max(0, min(ys) - r), min(img.height, max(ys) + r)) for x in range(max(0, min(xs) - r), min(img.width, max(xs) + r)) if px[x, y] != tp[x, y]}
+        return [q[:3] for q in runs(near)]
+    for an, p in sorted(parts.items()):
+        if 'rect' in p:
+            x0, y0, x1, y1 = p['rect']
+            out[an] = {'rect': [x0 - PAD, y0, x1 - PAD, y1]}
+            if 'then' in p:
+                nearer = over([(x0, y0), (x1, y1)], p['then'])
+                if nearer:
+                    out[an]['over'] = nearer
+            continue
+        if 'frames' in p:
+            tp = p['then'].load()
+            fr = []
+            for im in p['frames']:
+                ip = im.load()
+                fr.append({(x, y): hexed(ip[x, y]) for y in range(img.height) for x in range(img.width) if ip[x, y] != tp[x, y] and px[x, y] == tp[x, y] and ip[x, y][3]})
+            if not fr[-1]:
+                raise SystemExit('%s: %s looks the same opened as shut' % (name, an))
+            out[an] = {'frames': [runs(f) for f in fr]}
+            continue
+        seen = {q: hexed(p['behind'][q]) for q, col in p['px'].items() if px[q] == col}
+        if not seen:
+            raise SystemExit('%s: %s has a part that moves, and none of it is seen' % (name, an))
+        out[an] = {'rows': runs(seen), 'over': over(seen, p['then'])}
+    path = os.path.join(root, 'tools', 'art', 'open_parts', name + '.json')
+    if not out:
+        if os.path.exists(path):
+            os.remove(path)
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w') as f:
+        f.write('{\n' + ',\n'.join(' %s: %s' % (json.dumps(an), json.dumps(v, separators=(',', ':'))) for an, v in out.items()) + '\n}\n')
+
+
 SEAM_Y = 100        # wall meets floor (top of the skirting shadow)
 FLOOR_Y = 128       # the room floor line (feet 129)
 WIN_L = (PAD + WIN_INSET - 22, 10, PAD + WIN_INSET + 22, 66)          # room.MODULE_WINDOW_Y 262 = local 38; pane 44x52 + frame (DESIGN coordinates)
@@ -132,6 +266,7 @@ class Canvas:
         self.rng = random.Random(seed)
         self.pre_floor = None          # the canvas as it was just before its floor went down (persp)
         self.marks = set()             # wall MARKS (wall_mark): stains / grease / smears, not hung decor
+        self.mark_cols = {}            # ...and the colour each left there: a mark a cupboard was drawn over since is no mark any more (room_cast)
 
     # --- primitives (all inclusive of x0..x1, y0..y1) ---
     def put(self, x, y, c):
@@ -165,9 +300,18 @@ class Canvas:
             self.vline(x1, y0, y1, outline)
 
     def ellipse(self, cx, cy, rx, ry, c):
-        for y in range(int(cy - ry), int(cy + ry) + 1):
-            for x in range(int(cx - rx), int(cx + rx) + 1):
-                if ((x - cx) / max(rx, 0.5)) ** 2 + ((y - cy) / max(ry, 0.5)) ** 2 <= 1.0:
+        """A filled ellipse. Its reach is what it always was, but its four TIPS are filled (round 59: the plain test leaves one lone pixel at the top, the foot and each side of anything this
+        small, so plates, bowls, knobs and stains came out as four-pointed stars). A dot of one pixel's radius stays the little cross it is."""
+        xs = [x for x in range(int(cx - rx), int(cx + rx) + 1) if abs(x - cx) <= max(rx, 0.5)]
+        ys = [y for y in range(int(cy - ry), int(cy + ry) + 1) if abs(y - cy) <= max(ry, 0.5)]
+        if not xs or not ys:
+            return
+        mx, my = max(abs(x - cx) for x in xs), max(abs(y - cy) for y in ys)
+        pad = 0.35 if max(mx, my) >= 1.5 else 0.0
+        ax, ay = max(mx + pad, 0.5), max(my + pad, 0.5)
+        for y in ys:
+            for x in xs:
+                if ((x - cx) / ax) ** 2 + ((y - cy) / ay) ** 2 <= 1.0:
                     self.put(x, y, c)
 
     def poly(self, pts, c):
@@ -250,6 +394,7 @@ class wall_mark:
                 for x in range(bb[0], bb[2]):
                     if dp[x, y] != (0, 0, 0):
                         self.c.marks.add((x, y))
+                        self.c.mark_cols[(x, y)] = self.c.img.getpixel((x, y))
         return False
 
 
@@ -315,6 +460,48 @@ def check_window_boxes(full, wall_only, sides='LR'):
                 if full.getpixel((x, y)) != wall_only.getpixel((x, y)):
                     bad.append((name, x, y))
     return bad
+
+
+# WHERE THE WINDOW HANGS (round 59). The box above is the GLASS; what is hung is its frame, four pixels wider each way, and a sill (assets/city/window_frame_*.png). A cabinet, two mirrors, a
+# cupboard and a television had their edges sliced off by it. So every room is asked with the window's real shape: it hangs in the usual place, or as few pixels along the wall as leave
+# everything the room keeps there whole. Only the sill's own rows may hide something: the back edge of what stands under it (a worktop, a headboard).
+WIN_FRAME = ((-26, 8, 25, 65), (-27, 66, 26, 69))      # the frame, then the sill, round the middle of the glass (x), in module rows
+WIN_SILL_ROW = 66
+WIN_GLASS_ROW = 38                                     # the middle of the glass (room.MODULE_WINDOW_Y); cityscape.self_check holds these numbers against the frame as it is drawn
+WIN_SLIDE = 8                                          # the furthest along the wall from the usual place
+
+
+def window_cut(full, wall_only, cx, opened=()):
+    """The room's own pixels that a window with its glass centred on column cx would cover: (above the sill, behind the sill). `opened` = the pixels its boxes and lids reach when they are searched: not one of
+    those may be behind the window at all."""
+    fp, wp = full.load(), wall_only.load()
+    cells = [(x, y) for (dx0, y0, dx1, y1) in WIN_FRAME for y in range(y0, y1 + 1) for x in range(cx + dx0, cx + dx1 + 1)]
+    cut = [q for q in cells if fp[q] != wp[q]]
+    return [q for q in cut if q[1] < WIN_SILL_ROW] + [q for q in cells if q in opened], [q for q in cut if q[1] >= WIN_SILL_ROW]
+
+
+def opened_cells(parts):
+    """Every pixel that what opens in a room draws somewhere else than it was shut (swap)."""
+    out = set()
+    for p in parts.values():
+        then = p['then'].load() if 'frames' in p else None
+        for im in p.get('frames', ()):
+            box = ImageChops.difference(im.convert('RGB'), p['then'].convert('RGB')).getbbox()
+            px = im.load()
+            out.update((x, y) for y in range(box[1], box[3]) for x in range(box[0], box[2]) if px[x, y] != then[x, y])
+    return out
+
+
+def hang_window(full, wall_only, side, opened=()):
+    """-> (the column of the glass's middle, the pixels it still slices off): see WIN_FRAME. `side` = 'L' or 'R'. Clear wall comes first, then a pixel of wall to spare each side, then the usual place."""
+    home = PAD + WIN_INSET if side == 'L' else PAD + MW - WIN_INSET
+
+    def worth(dx):
+        above, behind = window_cut(full, wall_only, home + dx, opened)
+        crowded = bool(above or behind or any(any(window_cut(full, wall_only, home + dx + d, opened)) for d in (-1, 1)))
+        return (len(above), len(behind), crowded, abs(dx), dx)
+    dx = min(range(-WIN_SLIDE, WIN_SLIDE + 1), key=worth)
+    return home + dx, window_cut(full, wall_only, home + dx, opened)[0]
 
 
 EDGE_COLS = (PAD + 3, PAD + MW - 4)   # module_walls samples each wall face from exactly these columns — furniture
@@ -534,7 +721,7 @@ def setback_depth(depth, forward=0):
     return max(depth, min(DEPTH_MAX - forward, int(round(depth * DEPTH_GAIN))))
 
 
-def setback(c, fn, depth=5, top=None, x_range=None, vpx=VP_X, rake=None, forward=0):
+def setback(c, fn, depth=5, top=None, x_range=None, vpx=VP_X, rake=None, forward=0, plain_side=False):
     """Draw `fn` (a set-back piece, base on the seam) with real depth — see above.
     depth   — how far forward its front comes (px of floor): ~3 shelves, 5 chests, 6-7 wardrobes.
     top     — the y of its top surface: anything drawn above it (a lamp, a vase, a photo) sits ON
@@ -542,14 +729,16 @@ def setback(c, fn, depth=5, top=None, x_range=None, vpx=VP_X, rake=None, forward
     x_range — (x0, x1) limit what counts as the piece's body (e.g. to leave out a cord).
     rake    — the top's extra depth (default TOP_RAKE); less keeps a tall piece's top off a window box.
     forward — stand it this much further out from the wall first (a box in front of a counter that
-              itself came forward); depth 0 + forward = a plain move forward, no extrusion."""
+              itself came forward); depth 0 + forward = a plain move forward, no extrusion.
+    plain_side — its side is one panel (a cupboard, a chest, a wardrobe): see _side_colours. Off for a thing
+              whose courses run round the corner (brickwork, a stack of papers, a banded trunk)."""
     rake = TOP_RAKE if rake is None else rake
     want = setback_depth(depth, forward)
     oy0 = _LIGHT_OFF[-1][1]
     for d in range(want, depth - 1, -1):          # the gained depth, backed off if its top would rake
         n0 = len(LIGHTS)                          # into a window box / a side-wall sample column
         na0 = len(ANIMS)
-        ext, lyr_img, opaque = _setback_render(fn, d, top, x_range, vpx, rake, forward)
+        ext, lyr_img, opaque = _setback_render(fn, d, top, x_range, vpx, rake, forward, plain_side)
         if d <= depth or _setback_clear(ext, lyr_img, d + forward):
             break
         del LIGHTS[n0:]
@@ -688,7 +877,94 @@ def _setback_clear(ext, lyr_img, shift):
     return True
 
 
-def _setback_render(fn, depth, top, x_range, vpx, rake, forward):
+def _side_colours(sp, body, vpx, own=None):
+    """The colour of each row of a piece's SIDE PANEL, {(x, y): colour}, for the vertical edges that turn away from us. A carcass's side is ONE material: a board, a painted panel, a
+    sheet of enamel. Taken row by row from just inside the front's edge, it was striped with the front's own door gaps, drawer lines, shelves and dark insides (round 59: a linen
+    cupboard one could see through, a white dresser with grey bands down its flank). So each straight edge takes ONE colour - the face's own, or its stile's where the face beside it is
+    an opening - and only what truly runs round the corner keeps its own rows: the worktop / cornice at the top of the edge and the plinth / feet at its foot. `own` = the
+    side's colour given outright, for a thing whose edge is another material than its face (a stretched canvas)."""
+    runs = {}
+    for (x, y) in body:
+        s_ = 1 if (x + 1, y) not in body and x < vpx else (-1 if (x - 1, y) not in body and x > vpx else 0)
+        if s_:
+            runs.setdefault((x, s_), []).append(y)
+    out = {}
+
+    def lum(c_):
+        return 0.3 * c_[0] + 0.59 * c_[1] + 0.11 * c_[2]
+
+    def near(a, b):
+        return abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2]) <= 40
+
+    def kin(a, b):
+        """The same material in another light (a stile's shaded edge and the face beside it) - not a brown book beside a red crate."""
+        na, nb = float(sum(a)) or 1.0, float(sum(b)) or 1.0
+        return sum(abs(a[i] / na - b[i] / nb) for i in range(3)) < 0.12
+
+    def most(x, run, s_, inset, shaded=False):
+        """The colour this column has most often down the run (tones within a shade of each other count together), and how often. The ink of an outline is not a colour.
+        `shaded`: a face that darkens from top to foot has no tone twice, so take the one with the most like it - a label stuck near its edge is not what it is made of."""
+        count = {}
+        for y in run:
+            q = (x - s_ * inset, y)
+            if q in body and sum(sp[q[0], q[1]][:3]) > 70:
+                c_ = sp[q[0], q[1]][:3]
+                count[c_] = count.get(c_, 0) + 1
+        if not count:
+            return None, 0
+        alike = lambda c_: sum(v for (o_, v) in count.items() if near(o_, c_))
+        best_ = max(sorted(count), key=alike if shaded else (lambda c_: count[c_]))
+        return best_, alike(best_)
+
+    def parts(x, run, s_):
+        """One edge can belong to two things standing on each other (a red crate on a green one, a dresser's rack on its cupboard): cut it where the stile changes colour for good."""
+        segs = []
+        for y in run:
+            c_ = sp[x - s_, y][:3] if (x - s_, y) in body else None
+            if segs and (c_ is None or segs[-1][0] is None or near(segs[-1][0], c_)):
+                segs[-1][1].append(y)
+            else:
+                segs.append([c_, [y]])
+        big = [g for g in segs if len(g[1]) >= 0.35 * len(run)]
+        if len(big) < 2:
+            return [run]
+        cut = big[1][1][0]
+        return [[y for y in run if y < cut], [y for y in run if y >= cut]]
+    for ((x, s_), ys) in runs.items():
+        ys.sort()
+        k = 0
+        while k < len(ys):
+            j = k
+            while j + 1 < len(ys) and ys[j + 1] == ys[j] + 1:
+                j += 1
+            whole = ys[k:j + 1]
+            k = j + 1
+            if len(whole) < 9:
+                continue                                       # a cornice's end, a rounded corner, a foot: its own colour
+            for run in parts(x, whole, s_):
+                main = own[:3] if own is not None else None
+                for shaded in (False, True):
+                    if main is not None:
+                        break
+                    (stile, n1), (face, n2) = most(x, run, s_, 1, shaded), most(x, run, s_, 2, shaded)
+                    if face is not None and n2 >= 0.4 * len(run) and (stile is None or n1 < 0.4 * len(run) or (kin(face, stile) and lum(face) >= 0.8 * lum(stile))):
+                        main = face
+                    elif stile is not None and n1 >= 0.3 * len(run):
+                        main = stile
+                if main is None:
+                    continue                                   # no one colour to be had: leave it as drawn
+
+                def its_own(y):                                # is this row the carcass itself (its stile or its face), or something laid over / under it?
+                    return own is not None or any((x - s_ * n_, y) in body and near(sp[x - s_ * n_, y], main) for n_ in (1, 2))
+                band = max(4, len(run) // 3)
+                lo = next((i for i in range(min(band, len(run) - 2)) if all(its_own(run[i + n_]) for n_ in range(3))), 0)                     # the worktop's edge, a cap: down to where the carcass itself begins
+                hi = len(run) - 1 - next((i for i in range(min(band, len(run) - 2)) if all(its_own(run[-1 - i - n_]) for n_ in range(3))), 0)   # the plinth: up from the foot to its last row
+                for i in range(lo, hi + 1):
+                    out[(x, run[i])] = main + (255,)
+    return out
+
+
+def _setback_render(fn, depth, top, x_range, vpx, rake, forward, plain_side=False, above=False):
     lyr = Canvas(bg=(0, 0, 0, 0), seed=11)
     push_light_offset(0, depth + forward)
     try:
@@ -707,6 +983,11 @@ def _setback_render(fn, depth, top, x_range, vpx, rake, forward):
     for (x, y) in opaque:
         if y >= ytop and (x_range is None or x_range[0] <= x <= x_range[1]):
             body.add((x, y))
+    if top is not None and not above:              # what stands ON the piece is drawn after it, with TopFace: drawn inside it, the raked top cuts it in two at its foot (round 59: 36 of them were)
+        over = sorted((y, x) for (x, y) in opaque if y < top and (x_range is None or x_range[0] <= x <= x_range[1]))
+        if over:
+            raise ValueError('a set-back piece draws %d px above its own top (row %d; the highest at x %d, y %d): draw what stands on it afterwards with TopFace, or lower `top`' % (
+                len(over), top, over[0][1], over[0][0]))
     k = back / float(back + depth)                 # the back face's scale toward the vanishing point
     ky = 1 - (1 - k) * rake                    # a touch more rake on the tops so they read
     # the outline: the darkest colour ON THE PIECE'S OWN EDGE (round 19: the darkest pixel anywhere
@@ -722,6 +1003,7 @@ def _setback_render(fn, depth, top, x_range, vpx, rake, forward):
             if q_ in body:
                 return sp[q_[0], q_[1]]
         return sp[x, y]
+    sides = _side_colours(sp, body, vpx, plain_side if isinstance(plain_side, tuple) else None) if plain_side else {}
     best = {}                                      # output pixel -> (t, colour): nearest wins
     for (x, y) in body:
         up = (x, y - 1) not in body
@@ -730,9 +1012,9 @@ def _setback_render(fn, depth, top, x_range, vpx, rake, forward):
         if up:
             col = shade(inward(x, y, 0, 1), 1.12)          # the top, lit from above
         elif rgt and x < vpx:
-            col = shade(inward(x, y, -1, 0), 0.62)         # a right-facing side: away from the light
+            col = shade(sides.get((x, y)) or inward(x, y, -1, 0), 0.62)         # a right-facing side: away from the light
         elif lft and x > vpx:
-            col = shade(inward(x, y, 1, 0), 0.80)          # a left-facing side: toward it
+            col = shade(sides.get((x, y)) or inward(x, y, 1, 0), 0.80)          # a left-facing side: toward it
         else:
             col = shade(sp[x, y], 0.66)
         py = y + depth + forward
@@ -763,6 +1045,53 @@ def _setback_render(fn, depth, top, x_range, vpx, rake, forward):
 # out from the wall (depth d, px of floor), and project: a point d px out is scaled by (100 + d) / 100
 # about the vanishing point (VP_X, the ceiling line y 0). So a floor-standing piece's feet land on
 # y 100 + d, its top shows (we look down on it), and the side facing the room's middle shows.
+class TopFace:
+    """The TOP of a piece that came forward, as a place to draw ON (round 59). `setback` (and the furniture library's `_lean`) lays the body `shift` px forward and joins its front edge to
+    the wall: what lies IN that surface - a basin let into a worktop, the rings of a hob, a runner - belongs to neither the body nor the things standing on it, and was drawn as a strip on
+    the front edge (a kitchen's sink was a lit line across the lip) or stood up on the back one. Points are given as (x, t): x in wall coordinates, t = 0 at the front edge, 1 against the
+    wall. `top`, `shift`, `rake` = what the setback was given / returned."""
+
+    def __init__(self, top, shift, rake=1.0, vpx=VP_X, forward=0):
+        back = float(SEAM_Y + forward)
+        self.k = back / (back + shift)
+        self.front = float(top + shift + forward)                      # the screen row of the front edge (the body's own first row)
+        self.back = self.front * (1 - (1 - self.k) * rake)             # ... and of the edge at the wall
+        self.vpx = vpx
+
+    def row(self, t):
+        return int(round(self.front - t * (self.front - self.back)))
+
+    def x_at(self, x, y):
+        t = (self.front - y) / max(1e-6, self.front - self.back)
+        return int(round(self.vpx + (x - self.vpx) * (1 - t * (1 - self.k))))
+
+    def rows(self, t0=0.0, t1=1.0):
+        """The screen rows of the band t0 (near) .. t1 (far), far one first; the front lip's own row and the outline behind the back edge are never in it."""
+        import math
+        hi = min(int(math.ceil(self.front)) - 1, int(round(self.front - t0 * (self.front - self.back))) - (1 if t0 <= 0 else 0))
+        lo = max(int(math.ceil(self.back)), int(round(self.front - t1 * (self.front - self.back))))
+        return list(range(lo, hi + 1))
+
+    def fill(self, c, x0, x1, t0, t1, col):
+        for y in self.rows(t0, t1):
+            c.hline(self.x_at(x0, y), self.x_at(x1, y), y, col)
+
+
+def side_by_side(fn, jobs):
+    """fn(job) for every job, their results in order, up to four at a time: the big generators (furn_build, corridor) take a minute or two on one core. Every job draws from its own seed,
+    so how many run at once changes nothing. ART_JOBS=1, or a system that cannot fork (Windows), draws them one after another. `fn` is a module's own top-level function."""
+    import multiprocessing
+    jobs = list(jobs)
+    n = int(_os.environ.get('ART_JOBS', min(4, _os.cpu_count() or 1)))
+    if n > 1 and len(jobs) > 4 and 'fork' in multiprocessing.get_all_start_methods():
+        with multiprocessing.get_context('fork').Pool(n) as pool:
+            for r in pool.imap(fn, jobs, chunksize=1):
+                yield r
+    else:
+        for j in jobs:
+            yield fn(j)
+
+
 def pp(x, y, d, vpx=VP_X):
     """Wall-coord point (x, y) brought d px out from the back wall → art coords (floats)."""
     s = (SEAM_Y + d) / float(SEAM_Y)
@@ -1078,6 +1407,7 @@ def finish_module(name, room_type, seed, wall_fn, floor_fn, build_fn, anchors, s
     SETBACKS.clear()
     OVERHANGS.clear()
     FLOOR_PIECES.clear()
+    OPEN_PARTS.clear()
     full = Canvas(seed=seed)
     build_fn(full)
     n_main = len(LIGHTS)
@@ -1102,6 +1432,7 @@ def finish_module(name, room_type, seed, wall_fn, floor_fn, build_fn, anchors, s
         if not n_fs:
             front_strip_img = None
     front_lights = LIGHTS[n_after_strip:]
+    open_parts = dict(OPEN_PARTS)                  # (the later runs' looks build the room again)
     # nodes on a set-back piece come forward with it (setback())
     anchors = [(an, ax, ay + _setback_anchor(ax, ay), fl_) for (an, ax, ay, fl_) in anchors]
     lights = [(x, y, k, '') for (x, y, k) in main_lights] + [(x, y, k, 's') for (x, y, k) in strip_lights] \
@@ -1167,6 +1498,12 @@ def finish_module(name, room_type, seed, wall_fn, floor_fn, build_fn, anchors, s
     bad = check_window_boxes(nofront, bare.img, window)
     if bad:
         errs.append('furniture inside a runtime window box: %s' % bad[:6])
+    win_x = None
+    if window in ('L', 'R'):
+        win_x, sliced = hang_window(nofront, bare.img, window, opened_cells(open_parts))
+        if sliced:
+            errs.append('the window frame slices what stands / hangs beside it wherever it goes along its wall (best x %d: %d px, columns %d..%d, rows %d..%d) - make room for it' % (
+                win_x - PAD, len(sliced), min(q[0] for q in sliced) - PAD, max(q[0] for q in sliced) - PAD, min(q[1] for q in sliced), max(q[1] for q in sliced)))
     edge = check_edge_columns(full.img, bare.img)
     if edge:
         errs.append('furniture in the side-wall sample columns: %s' % edge[:6])
@@ -1267,6 +1604,7 @@ def finish_module(name, room_type, seed, wall_fn, floor_fn, build_fn, anchors, s
     anchors = [(an, ax - PAD, ay, fl_) for (an, ax, ay, fl_) in anchors_d]
     lights = [(x - PAD, y, k, f_) for (x, y, k, f_) in lights]
     main_anims = [(a_[0] - PAD,) + tuple(a_[1:]) for a_ in main_anims]
+    _write_open_parts(name, open_parts, full.img, ROOT)
     out = os.path.join(ROOT, 'assets', 'rooms', name + '.png')
     prev = os.path.join(ROOT, 'docs', 'art_reference', 'modules')
     frame(main.img).save(out)
@@ -1293,6 +1631,16 @@ def finish_module(name, room_type, seed, wall_fn, floor_fn, build_fn, anchors, s
     import nest                                   # the BREACH-ROOM look of this module (tools/art/nest.py)
     nest.write(name, frame(full.img), frame(bare_floor.img), seed, ROOT, to_module(FLAT_PIECES.get(id(full), {})), keep_clear=stand_bands(anchors))
     per_level = {}
+
+    def _no_strip(img):                           # the room on a balcony slot: its strip's furniture gone, what is drawn in front of the nodes still there
+        if strip_fn is None:
+            return None
+        out = frame(img)
+        if front_img is not None:
+            out.alpha_composite(frame(front_img))
+        return out
+    look1 = (frame(full.img), _no_strip(main.img), to_module(FLAT_PIECES.get(id(full), {})), to_module(full.mark_cols))
+    cast_looks = {1: look1, 2: look1, 3: look1}
     if per_run is not None:
         for lv in (2, 3):
             per_run(lv)
@@ -1311,6 +1659,9 @@ def finish_module(name, room_type, seed, wall_fn, floor_fn, build_fn, anchors, s
                 sys.exit('%s: run %d look: %s (%s) stands / lies on the walking band (rows %d..%d)' % (name, lv, pn, kind, high, low))
             over_by_look['_r%d' % lv] = to_module(_over_of(FLOOR_PIECES[:n_pm_r]))
             per_level[lv] = (frame(mr.img), frame(fr.img))
+            if win_x is not None and window_cut(fr.img, bare.img, win_x)[0]:
+                sys.exit('%s: in the run-%d look the window frame slices something (%s)' % (name, lv, window_cut(fr.img, bare.img, win_x)[0][:4]))
+            cast_looks[lv] = (frame(fr.img), _no_strip(mr.img), to_module(FLAT_PIECES.get(id(fr), {})), to_module(fr.mark_cols))
             for (an, ax, ay, fl_) in anchors_d:
                 ref = fr if 's' in fl_.replace('bp', '') else mr
                 if ref.img.getpixel((ax, ay)) == bare_floor.img.getpixel((ax, ay)):
@@ -1327,6 +1678,8 @@ def finish_module(name, room_type, seed, wall_fn, floor_fn, build_fn, anchors, s
     growth_map.write(name, [frame(full.img)] + [v[1] for v in per_level.values()], frame(bare_floor.img), ROOT)
     import baked_objects                          # what the picture is made of, measured (tools/art/baked_objects.py): the flat-drawing audit reads it
     baked_objects.write(name, frame(full.img), frame(bare_floor.img), ROOT, frame(main.img))
+    import room_cast                              # the shadows its furniture throws on the wall and leaves under its feet (tools/art/room_cast.py), a layer of its own
+    room_cast.write(name, cast_looks, frame(bare_floor.img), WIN_INSET, ROOT)
     runs = run_looks(name, ROOT, frame(main.img), frame(nofront), frame(bare.img), frame(bare_floor.img), floor_fn, seed, strip_fn is not None,
                      per_level=per_level, keep_clear=stand_bands(anchors))
     for look, px_ in over_by_look.items():
@@ -1336,27 +1689,21 @@ def finish_module(name, room_type, seed, wall_fn, floor_fn, build_fn, anchors, s
         sheet.paste(im.resize((MW * 2, H * 2), Image.NEAREST), (0, H * 2 * i))
     os.makedirs(os.path.join(prev, 'runs'), exist_ok=True)
     sheet.save(os.path.join(prev, 'runs', name + '_runs.png'))
-    _note_window_side(name, window)
+    _note_window_side(name, window if win_x is None or win_x - PAD in (WIN_INSET, MW - WIN_INSET) else '%s%d' % (window, win_x - PAD))
     write_scene(name, room_type, anchors, strip=strip_fn is not None, lights=lights, anims=main_anims)
     print('wrote', name, '(%d nodes, %d front, %d lights)' % (len(anchors), n_front, len(lights)))
     return full
 
 
 def _note_window_side(name, window):
-    """assets/rooms/window_sides.json: which wall(s) a baked module variant keeps bare for the runtime window ('L', 'R' or 'LR'); the game takes a flat's window side from it."""
+    """assets/rooms/window_sides.json: which wall(s) a baked module variant keeps bare for the runtime window ('L', 'R' or 'LR'), and the column its middle hangs on where that is not the
+    usual one ('L59': hang_window); the game takes a flat's window from it (WorldState.window_side_of / window_x_of)."""
     import json
     import os
     from modscene import ROOT as _R
     path = os.path.join(_R, 'assets', 'rooms', 'window_sides.json')
-    data = {}
-    if os.path.exists(path):
-        try:
-            data = json.load(open(path))
-        except ValueError:
-            data = {}
-    data[name] = window
-    json.dump(data, open(path, 'w'), indent=1, sort_keys=True)
-    open(path, 'a').write('\n')
+    import shared_json
+    shared_json.update(path, lambda data: data.update({name: window}), lambda data: json.dumps(data, indent=1, sort_keys=True) + '\n')
 
 
 def _node_overlay(img, anchors, path):

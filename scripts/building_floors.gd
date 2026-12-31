@@ -36,6 +36,9 @@ const ENEMY_SCENES := {
 	"zombie_flyer": preload("res://scenes/enemy_zombie_flyer.tscn"),
 	"zombie_longarm": preload("res://scenes/enemy_zombie_longarm.tscn"),
 	"zombie_spitter": preload("res://scenes/enemy_zombie_spitter.tscn"),
+	"zombie_rotten": preload("res://scenes/enemy_zombie_rotten.tscn"),                # ...and the floors that have gone off, 20-13: the Rot Servant
+	"zombie_crawler_rotten": preload("res://scenes/enemy_zombie_crawler_rotten.tscn"),     # ...and the Rot Bloated
+	"zombie_overgrown": preload("res://scenes/enemy_zombie_overgrown.tscn"),    # a VARIANT of the standard (scripts/enemy_variants.gd): floors 12-6, by something growing
 	"zombie_bulb": preload("res://scenes/enemy_zombie_bulb.tscn"),    # NOT a mix roll: scripts/plant_sites.gd says which floors hold one and where (`_spawn_bulb`)
 }
 # Settled origin Y per type (feet on the 419 floor line — MEASURED, see docs/Y_PLANES.md).
@@ -45,6 +48,9 @@ const ENEMY_SCENES := {
 const PRY_ARRIVAL_CLEAR := 330.0
 const ENEMY_SETTLED_Y := {
 	"zombie_standard": 370.0,
+	"zombie_overgrown": 370.0,
+	"zombie_rotten": 370.0,
+	"zombie_crawler_rotten": 374.0,
 	"zombie_big": 374.0,
 	"zombie_crawler": 374.0,
 	"zombie_flyer": 374.0,
@@ -83,6 +89,7 @@ const CORRIDOR_GROWTH := preload("res://scripts/corridor_growth.gd")
 const CORRIDOR_DECALS := preload("res://scripts/corridor_decals.gd")   # the tilemap's used rect (1120 x 192) — the band
 
 
+const LIFT_PANEL := preload("res://scripts/lift_panel.gd")
 const CORRIDOR_VARIANTS := ["a", "b", "c"]
 const FLOOR_SIGNS := preload("res://scripts/floor_signs.gd")
 
@@ -188,7 +195,11 @@ func _apply_corridor_art(floor_num: int) -> void:
 	add_corridor_art(self, corridor_art_path(floor_num, WorldState.current_run))
 	# ...and this floor's own dressing + horror on top of it (scripts/corridor_decals.gd), so
 	# floors that share a baked image still never look alike; more horror deeper / later.
-	CORRIDOR_DECALS.add_to(self, floor_num, WorldState.current_run, corridor_base_name(floor_num), CORRIDOR_ART_POS)
+	var keep: Array = [Rect2(QuestLift.PANEL_KEEP.position - CORRIDOR_ART_POS, QuestLift.PANEL_KEEP.size)] if QuestLift.floor_of() == floor_num else []
+	CORRIDOR_DECALS.add_to(self, floor_num, WorldState.current_run, corridor_base_name(floor_num), CORRIDOR_ART_POS, keep)
+	LIFT_PANEL.add_to(self, floor_num)          # (quest 004: the maintenance worker's wiring, by the lift)
+	# ...and what has gone bad on the floors between (scripts/rot.gd: 20-13, thinning out under the green to 10): on the walls and the boards themselves, so whatever stands or was left there is in front of it, and the plants lie over it.
+	CORRIDOR_GROWTH.add_to(self, floor_num, WorldState.current_run, corridor_base_name(floor_num), CORRIDOR_ART_POS, "rot")
 	# ...and what is taking the building back: ivy, vines, weeds, shrubs (scripts/corridor_growth.gd —
 	# depth × run via scripts/overgrowth.gd), laid over the decals and under the doors and every actor.
 	CORRIDOR_GROWTH.add_to(self, floor_num, WorldState.current_run, corridor_base_name(floor_num), CORRIDOR_ART_POS)
@@ -264,6 +275,7 @@ func _ready() -> void:
 		_spawn_fire(floor_num)
 		_apply_fire_scars(floor_num)
 		_spawn_door_fire(floor_num)
+		_spawn_flood_mist(floor_num)
 		# The wall sconces in the backdrop too, so they scroll into view with the floor during
 		# a stair pan instead of popping in at the commit (go_live guards against a re-spawn).
 		_spawn_floor_lighting(floor_num)
@@ -308,6 +320,9 @@ func _ready() -> void:
 	_spawn_zombies(floor_num, false)
 	_spawn_survivors(floor_num, false)
 	_note_floor_arrival(floor_num)
+	QuestBreach.call_out(self, floor_num)
+	QuestBaby.call_out(self, floor_num)
+	QuestWalk.arrive(self, floor_num, get_node_or_null("Player"))
 	_spawn_corpses(floor_num)
 	_place_elevator_kit(floor_num)
 	PlantSites.lay_parts(floor_num, scene_file_path)           # a floor held by a Bulb has the parts of a molotov on its floor (once; scripts/plant_sites.gd)
@@ -321,6 +336,7 @@ func _ready() -> void:
 	_spawn_merchant(floor_num)                    # AFTER the fire: the merchant answers to THIS floor's flames (see _spawn_merchant)
 	_apply_fire_scars(floor_num)
 	_spawn_door_fire(floor_num)
+	_spawn_flood_mist(floor_num)
 	WorldState.apply_time_tint(self, floor_num)   # ambient darkness the real lights punch through
 	_spawn_floor_lighting(floor_num)              # the wall sconces (the floor's light)
 	_spawn_cat(floor_num)                         # Vivianne's cat, on some floors (round 37)
@@ -372,7 +388,6 @@ func _spawn_barricade_visuals(floor_num: int) -> void:
 # persist via the stair_enemy group + a per-floor key. Count seeded per stairwell
 # (WorldState.stair_enemy_count) — usually 0-1, occasionally a couple, which is naturally
 # a tougher crossing.
-const CORRIDOR_PLANE_Y := 386.0        # the player's corridor origin (feet on 419; == PLAYER_PLANE_Y)
 
 
 # Kept only so the approach-warning loop in _process has a list to read (empty — stair
@@ -518,6 +533,9 @@ func _spawn_stair_enemies(floor_num: int, as_scenery: bool = false) -> void:
 			# Seeded disposition: EAGER rouses at the normal range; PASSIVE only when the
 			# player is right on it — so not every stairwell enemy always comes at you.
 			z.stair_eager = (rng.randi() % 2 == 0)
+			var foot := get_node_or_null(str(tname).replace("_down_", "_up_")) as Node2D       # these same stairs as the floor below has them
+			if not is_up and foot != null:
+				z.stair_foot_x = foot.position.x                 # killed down the shaft, its body lies there
 			add_child(z)
 			# A zombie met before (memory) already emerged on an earlier visit — bring it
 			# back as an ORDINARY floor zombie, never re-caged in the shaft and never mid-
@@ -636,12 +654,18 @@ func _emerge_follower() -> void:
 	var z = wait.get("node")
 	if z == null or not is_instance_valid(z):
 		return
-	var is_up: bool = bool(wait.get("up", false))
+	_emerge(z, float(wait["x"]), bool(wait["left"]), bool(wait.get("up", false)))
+	if WorldState.follower_streak >= 3:
+		HUD.show_feedback("It's still on you — %d floors and counting." % WorldState.follower_streak)
+
+
+## Let a hidden, parked enemy out of a stairwell of this floor, locked on (the follower; one that went the long way round).
+func _emerge(z: Node, x: float, on_left: bool, is_up: bool) -> void:
 	var cut_y: float = STAIR_STAND_Y + STAIR_DOWN_CUT_DROP
 	var rest_y: float = (STAIR_STAND_Y - 42.0) if is_up else (cut_y + 42.0)
 	z.end_follow_transit()                 # un-freeze, re-group, refresh player ref
-	z.global_position = Vector2(float(wait["x"]), rest_y)
-	z.enter_stairwell_mode(rest_y, STAIR_STAND_Y, STAIR_BOB_AMP, cut_y, bool(wait["left"]), is_up, STAIR_OPENING_TOP)
+	z.global_position = Vector2(x, rest_y)
+	z.enter_stairwell_mode(rest_y, STAIR_STAND_Y, STAIR_BOB_AMP, cut_y, on_left, is_up, STAIR_OPENING_TOP)
 	z.alert_timer = 99999.0                # locked on — it chose to follow you
 	z._stair_react_timer = 0.0             # (its delay is spent: out it comes)
 	z._stair_phase = "rise"
@@ -649,13 +673,52 @@ func _emerge_follower() -> void:
 	if is_up and spr != null:
 		spr.modulate.a = 0.0
 		create_tween().tween_property(spr, "modulate:a", 1.0, FOLLOW_EMERGE_FADE)
-	var moan = z.get("moan_player")        # the tell: a moan from the stairwell (the riser's own, a notch lower), so you hear it arrive
-	if moan != null and is_instance_valid(moan):
-		moan.stream = z.MOAN_STREAMS.pick_random()
-		moan.pitch_scale = float(z.voice_pitch) * 0.8
-		moan.play()
-	if WorldState.follower_streak >= 3:
-		HUD.show_feedback("It's still on you — %d floors and counting." % WorldState.follower_streak)
+	EnemyVoice.arrive(z, 0.86)             # the tell: its voice from the stairwell, a notch lower, so you hear it arrive
+
+
+# --- The long way round (scripts/flank.gd) ---
+var _long_wait: Array = []                  # [{node, t, x, left, up}]: gone into one stairwell, not yet out of the other
+const LONG_OUT_CLEAR := 130.0               # it waits in the stairwell while the player stands this close to its mouth: it never comes out on top of them
+
+
+## The x of both stairwells of this LIVE floor when a body can walk through both, {} when either is barricaded or missing.
+func flank_stairs() -> Dictionary:
+	if passive or _built_floor != WorldState.current_floor or WorldState.is_stair_blocked(_built_floor) or WorldState.is_stair_blocked(_built_floor + 1):
+		return {}
+	var out := {}
+	for s in ["left", "right"]:
+		for way in ["up", "down"]:
+			var t = get_node_or_null("stair_%s_%s_trigger" % [s, way])
+			if t != null and t.process_mode != Node.PROCESS_MODE_DISABLED:
+				out[s] = t.global_position.x
+	return out if out.size() == 2 else {}
+
+
+## `z` has walked into the stairwell at `from_x`: it goes dark there and comes out of the other one Flank.LONG_DELAY seconds later.
+func take_long_way(z: Node2D, from_x: float) -> void:
+	var stairs := flank_stairs()
+	if stairs.is_empty():
+		return
+	var to_left: bool = from_x == float(stairs["right"])
+	var x: float = float(stairs["left"] if to_left else stairs["right"])
+	z.begin_long_way(Vector2(x, STAIR_STAND_Y))
+	_long_wait.append({"node": z, "t": randf_range(Flank.LONG_DELAY.x, Flank.LONG_DELAY.y), "x": x, "left": to_left,
+		"up": bool(_stair_art_box(to_left).get("is_up", false))})
+
+
+func _tick_long_way(delta: float, player: Node) -> void:
+	if _long_wait.is_empty() or _built_floor != WorldState.current_floor or player.get("is_dead") == true or player.get("is_dying") == true or player.get("is_cutscene") == true:
+		return
+	for w in _long_wait.duplicate():
+		if not is_instance_valid(w["node"]):
+			_long_wait.erase(w)
+			continue
+		w["t"] -= delta
+		if w["t"] > 0.0 or absf(player.global_position.x - float(w["x"])) < LONG_OUT_CLEAR:
+			continue
+		_long_wait.erase(w)
+		_emerge(w["node"], w["x"], w["left"], w["up"])
+		w["node"].remove_from_group("stair_enemy")      # (a resident of this corridor, not one of the stairwell's own)
 
 
 ## You left this floor before the follower's time was up (any way: stairs, a door, the lift, dying): it is not lost - it is a resident of this floor, standing at the stairwell it was coming out of,
@@ -682,6 +745,7 @@ func _process(delta: float) -> void:
 	if player == null:
 		return
 	_tick_follower(delta, player)
+	_tick_long_way(delta, player)
 	var floor_num: int = setup_floor if setup_floor >= 0 else WorldState.current_floor
 	# Horde approach warning (first time, from a distance).
 	for target in _horde_warn_targets:
@@ -710,21 +774,12 @@ func _process(delta: float) -> void:
 			_fire_save_acc = 0.0
 			WorldState.set_fire_cells(_built_floor, _fire_field.export_state(), _fire_field.stage)
 			_note_fire_scars(_built_floor)
-	# Fire damage: standing/walking in flame costs health on a cadence. Fire never BLOCKS —
-	# you can always pass through it. RUNNING (sprint) through it takes NO burn: a dash gets you
-	# across unscathed, so the player chooses — sprint the gauntlet, or walk and take the hits
-	# (owner's call). Walking / standing in it burns.
-	var _running_thru: bool = ("is_running" in player) and player.is_running
+	# Fire damage: a LIGHT fire can always be run through, for a toll (WorldState "FIRE DAMAGE", burn_clock.gd). A BLAZE cannot be crossed at all: the player holds
+	# themselves at its edge (Player._hold_at_blaze -> FireField.hold).
 	if _fire_field != null and player.has_method("receive_burn"):
 		_fire_line_cd = maxf(_fire_line_cd - delta, 0.0)
-		if not _running_thru and _fire_field.fire_hot_at(player.global_position.x):
-			_fire_dmg_acc += delta
-			if _fire_dmg_acc >= WorldState.FIRE_BURN_INTERVAL:
-				_fire_dmg_acc = 0.0
-				player.receive_burn()                     # half a health stage a tick (WorldState "FIRE DAMAGE")
-				_say_fire_line()
-		else:
-			_fire_dmg_acc = 0.0
+		if _burn_clock.tick(delta, _fire_field.fire_hot_at(player.global_position.x), player):
+			_say_fire_line()
 		# Smoke = ATMOSPHERE ONLY now. A fire fills the air with a gradually thickening,
 		# slightly washed-out haze — no crouch, no choke damage, no world-space smoke
 		# clouds (proper smoke art is coming). The fire itself is the threat. Strength
@@ -791,7 +846,7 @@ func _elevator_ride_process(player) -> void:
 	# prompt near the doors and cut to the interior on E.
 	if _elevator_boarding:
 		return
-	if not WorldState.can_ride_elevator():
+	if not lift_runs():
 		HUD.hide_world_prompt(self)
 		return
 	var elevator = get_node_or_null("Elevator")
@@ -829,9 +884,14 @@ func interact_rank() -> int:
 	return InteractArbiter.RANK_LIFT
 
 
+## The lift will move: a staff room's box is charged, or the maintenance worker is holding this one on (quest 004).
+func lift_runs() -> bool:
+	return WorldState.can_ride_elevator() or QuestLift.ride_ready(WorldState.current_floor)
+
+
 ## True while the powered lift is offering [E] Ride to this player (what the maintenance door asks before it answers a press).
 func lift_answers_press(player) -> bool:
-	if _elevator_boarding or not WorldState.can_ride_elevator():
+	if _elevator_boarding or not lift_runs():
 		return false
 	var elevator = get_node_or_null("Elevator")
 	if elevator == null or not elevator.visible:
@@ -899,16 +959,18 @@ func _warn_hazard(text: String) -> void:
 	get_tree().paused = true
 	HUD.show_dialogue(text)
 	await get_tree().create_timer(0.7, true).timeout
-	get_tree().paused = false
+	if not PauseMenu.visible:              # (Esc during the beat: the game stays paused under the menu, which resumes it itself)
+		get_tree().paused = false
 
 
 const FLOOR_LIGHTING := preload("res://scripts/floor_lighting.gd")
 const STAIR_WINDOW := preload("res://scripts/stair_window.gd")
 var _floor_lights = null               # the floor's wall-sconce PointLight2D rig, or null
 
+const BLAZE_LANDING := 90.0            # px of corridor beside the arrival stairs a blaze never takes
 const FIRE_FIELD := preload("res://scripts/fire_field.gd")
 var _fire_field = null                 # the floor's fire, or null
-var _fire_dmg_acc: float = 0.0
+var _burn_clock := BurnClock.new()
 var _fire_save_acc: float = 0.0        # throttles the periodic fire-memory snapshot
 var _sight_acc: float = 0.0            # …and the map's memory of who stands in the corridor
 const SIGHT_EVERY := 2.0
@@ -958,7 +1020,7 @@ func _fire_origin_for(floor_num: int) -> float:
 	# fires don't always sit at the same three spots (left stair / dead-centre / right
 	# stair) floor after floor. Clamped to the walkable corridor.
 	var jit := RandomNumberGenerator.new()
-	jit.seed = hash(str(WorldState.master_seed) + "fireoriginjit" + str(floor_num))
+	jit.seed = hash(str(WorldState.fire_seed()) + "fireoriginjit" + str(floor_num))
 	origin_x = clampf(origin_x + (jit.randf() - 0.5) * 240.0, 230.0, 1120.0)
 	WorldState.set_fire_origin_x(floor_num, origin_x)
 	return origin_x
@@ -990,6 +1052,19 @@ func _spawn_floor_lighting(floor_num: int) -> void:
 	_floor_lights.setup(floor_num)
 
 
+const FLOOD_MIST := preload("res://scripts/flood_mist.gd")
+
+
+## A floor the sprinklers flooded this run hangs in mist (scripts/flood_mist.gd).
+func _spawn_flood_mist(floor_num: int) -> void:
+	if not WorldState.is_floor_flooded(floor_num) or get_node_or_null("FloodMist") != null:
+		return
+	var mist := FLOOD_MIST.new()
+	mist.name = "FloodMist"
+	mist.setup(floor_num)
+	add_child(mist)
+
+
 func _spawn_fire(floor_num: int) -> void:
 	# Hazard 3: fire on THIS floor (an outbreak origin, or a floor the blaze crept
 	# onto across runs). Breaks out at its seeded origin (down/mid/arrival), and by
@@ -1003,6 +1078,14 @@ func _spawn_fire(floor_num: int) -> void:
 	_fire_field.stage = stage                                   # scales flame size + smoke
 	_set_stair_fire(_fire_field)                                # the third plane: fire in the down stairwell
 	add_child(_fire_field)
+	var up_right: bool = WorldState.stair_down_side(floor_num) == "left"
+	_fire_field.set_ways(SPAWN_RIGHT_BOTTOM.x if up_right else SPAWN_LEFT_BOTTOM.x, SPAWN_LEFT_TOP.x if up_right else SPAWN_RIGHT_TOP.x)
+	if stage == WorldState.FIRE_BLAZE:
+		# a blaze is a wall, so it never stands on the stairs you come down by: there is always ground to arrive on and a way back up
+		if up_right:
+			_fire_field.keep_clear(SPAWN_RIGHT_BOTTOM.x - BLAZE_LANDING, 1300.0)
+		else:
+			_fire_field.keep_clear(0.0, SPAWN_LEFT_BOTTOM.x + BLAZE_LANDING)
 	match stage:
 		WorldState.FIRE_CHARRED:
 			_fire_field.char_all()                              # burnt-out husk — no active fire
@@ -1089,7 +1172,7 @@ func _ignite_light_patch(floor_num: int, origin_x: float) -> void:
 	# so different floors light different cells (not the same fixed shape everywhere).
 	var f = _fire_field
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(str(WorldState.master_seed) + "firelight" + str(floor_num) + str(WorldState.current_run))
+	rng.seed = hash(str(WorldState.fire_seed()) + "firelight" + str(floor_num) + str(WorldState.current_run))
 	var c0: int = f.cell_at(origin_x)
 	f.ignite_span(f.cell_x(c0), f.cell_x(c0))          # the heart always catches
 	# 1-3 nearby cells, chosen by the seed (shuffled offsets), so the patch stays SMALL
@@ -1117,7 +1200,7 @@ func _ignite_blaze_patches(floor_num: int, origin_x: float) -> void:
 	# so the pattern is stable on re-entry but different floor to floor / game to game.
 	var f = _fire_field
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(str(WorldState.master_seed) + "fireblaze" + str(floor_num) + str(WorldState.current_run))
+	rng.seed = hash(str(WorldState.fire_seed()) + "fireblaze" + str(floor_num) + str(WorldState.current_run))
 	# a guaranteed cluster at the breakout origin (its hottest heart)
 	var oc: int = f.cell_at(origin_x)
 	for dc in [-1, 0, 1]:
@@ -1267,10 +1350,10 @@ func _apply_stair_visuals(floor_num: int) -> void:
 	lr.visible = down_on_left           # right is UP when down IS on the left
 	# The city behind each stair window's glass (round 31j): the DOWN stair's wide window, the UP stair's sash. All four get one —
 	# a sprite's visibility hides its window with it. Left / right look out on different stretches of the city.
-	STAIR_WINDOW.attach(hl, "down", false, 0)
-	STAIR_WINDOW.attach(hr, "down", true, 1)
-	STAIR_WINDOW.attach(ll, "up", false, 0)
-	STAIR_WINDOW.attach(lr, "up", true, 1)
+	STAIR_WINDOW.attach(hl, "down", false, 0, true, floor_num)
+	STAIR_WINDOW.attach(hr, "down", true, 1, true, floor_num)
+	STAIR_WINDOW.attach(ll, "up", false, 0, true, floor_num)
+	STAIR_WINDOW.attach(lr, "up", true, 1, true, floor_num)
 
 	# NOTE: there is no front-layer occluder here, and adding one back is a
 	# mistake. See _apply_stair_visuals's history / docs/STAIRWELL_LAYERS.md:
@@ -1310,6 +1393,7 @@ func _spawn_zombies(floor_num: int, as_scenery: bool) -> void:
 		positions = WorldState.get_zombie_positions(zombie_count, floor_rng, band_min, band_max, 388.0)
 	else:
 		positions = WorldState.get_zombie_positions(zombie_count, floor_rng, 265.0, 1105.0, 388.0)
+	var rooted_at: Array = []
 	for pos in positions:
 		var key = str(floor_num) + ":" + str(snappedf(pos.x, 1.0)) + ":" + str(snappedf(pos.y, 1.0))
 		if WorldState.killed_zombies.has(key):
@@ -1321,13 +1405,17 @@ func _spawn_zombies(floor_num: int, as_scenery: bool) -> void:
 		# Enemy VARIETY (docs/THREE_RUN_ARC.md): the escalation table decides this slot's
 		# TYPE — standard / heavy / crawler / long-arm / spitter — by (floor band × run).
 		# Deterministic per position, so a pan backdrop and its live commit pick the SAME type.
-		var etype: String = WorldState.enemy_type_for(floor_num, key)
+		var etype: String = EnemyVariants.dress(floor_num, key, WorldState.enemy_type_for(floor_num, key))
 		var scene = ENEMY_SCENES.get(etype, zombie_scene)
 		var zombie = scene.instantiate()
 		# Spawn STANDING on the floor line (feet 419, this rig's own measured origin) — never at the
 		# seed's 388 and rely on a physics step to lift it: any paused/first frame showed it 18px
 		# sunk. The KEY keeps the seeded 388 so saved kills/memory still match.
-		zombie.global_position = Vector2(pos.x, ENEMY_SETTLED_Y.get(etype, ZOMBIE_SETTLED_Y))
+		var stand: float = pos.x
+		if etype == "zombie_overgrown":                      # it has taken root by a plant (the KEY keeps the seeded x)
+			stand = EnemyVariants.stand_x(floor_num, pos.x, corridor_base_name(floor_num), CORRIDOR_ART_POS.x, rooted_at)
+			rooted_at.append(stand)
+		zombie.global_position = Vector2(stand, ENEMY_SETTLED_Y.get(etype, ZOMBIE_SETTLED_Y))
 		zombie.spawn_key = key
 		zombie.hp_floor = floor_num          # same HP whether you arrive by stairs or a fade
 		if as_scenery:
@@ -1392,6 +1480,8 @@ func _spawn_survivors(floor_num: int, as_scenery: bool) -> void:
 			if at < 0.0:
 				at = float(rec.get("post", 600.0))
 			SurvivorPlan.spawn_rescue_dead(self, rec, at, ZOMBIE_SETTLED_Y, 265.0, 1105.0, 1.0 if at < 685.0 else -1.0, floor_num, as_scenery)
+	QuestLift.spawn_crowd(self, floor_num, ZOMBIE_SETTLED_Y, as_scenery)
+	QuestWalk.lay(self, floor_num, as_scenery)
 
 
 func _spawn_corridor_boss(floor_num: int, as_scenery: bool) -> void:
@@ -1545,6 +1635,9 @@ func go_live() -> void:
 	_apply_stair_visuals(floor_num)        # pure function of the floor — arrival-independent
 	_enable_stair_triggers(floor_num)
 	_wake_scenery_zombies()
+	QuestBreach.call_out(self, floor_num)
+	QuestBaby.call_out(self, floor_num)
+	QuestWalk.arrive(self, floor_num, get_node_or_null("Player"))
 	_spawn_survivors(floor_num, false)      # guarded — the backdrop already placed (and just woke) them
 	# The PASSIVE backdrop build skipped every live hazard (they sit after the
 	# `if passive: return` in _ready), so arriving via the seamless stair PAN left a
@@ -1561,6 +1654,7 @@ func go_live() -> void:
 	if _fire_field == null:            # the passive backdrop already built the fire
 		_spawn_fire(floor_num)
 		_spawn_door_fire(floor_num)
+	_spawn_flood_mist(floor_num)       # guarded
 	_apply_fire_scars(floor_num)       # guarded — the backdrop already added its overlay
 	_spawn_merchant(floor_num)
 	WorldState.apply_time_tint(self, floor_num)   # a woken pan backdrop gets its ambient here
@@ -1574,6 +1668,9 @@ func go_live() -> void:
 func _note_floor_arrival(floor_num: int) -> void:
 	# Live build AND stair-pan go_live both land here (see WorldState.note_floor_arrival).
 	WorldState.note_floor_arrival(self, floor_num)
+	if WorldState.is_floor_flooded(floor_num) and not WorldState.mist_said.has(str(floor_num) + ":" + str(WorldState.current_run)):
+		WorldState.mist_said[str(floor_num) + ":" + str(WorldState.current_run)] = true
+		HUD.show_speech("The fire's out. Can't see what's in here with me, though.", 4.0)
 
 
 func _has_own_live_zombies() -> bool:
@@ -1720,6 +1817,10 @@ func _spawn_world_drops(floor_num: int) -> void:
 		drop.global_position = Vector2(data["x"], data["y"])
 		add_child(drop)
 
+const CORRIDOR_FEET_Y := 419.0       # the corridor's floor line (docs/Y_PLANES.md)
+const BODY_OFF_FLOOR := 12.0         # a body recorded further than this from it did not die standing on it
+
+
 func _spawn_corpses(floor_num: int) -> void:
 	var scene_path = scene_file_path   # THIS scene — a pan backdrop is not the current scene yet
 	var corpse_positions = WorldState.get_corpse_positions_for_floor(floor_num, scene_path)
@@ -1728,4 +1829,11 @@ func _spawn_corpses(floor_num: int) -> void:
 	# One way to lay a body, shared with the hallway, the lobby and the flats: it is the size of the thing that died (read off its own scene) and lies where it lay (corpse_sprite.gd —
 	# a hard-coded x3 here once made every re-entered body three times as big as it fell).
 	for entry in corpse_positions:
-		CorpseSprite.lay(self, str(entry["type"]), entry["pos"])
+		var at: Vector2 = entry["pos"]
+		# A corridor has one floor to lie on. (Saves from before round 59 hold bodies recorded part way up or down the stairs: one from up the flight is laid at the foot of it, one from down the shaft is out of sight.)
+		var feet_y: float = at.y + CorpseSprite.feet(str(entry["type"]))
+		if feet_y > CORRIDOR_FEET_Y + BODY_OFF_FLOOR:
+			continue
+		if feet_y < CORRIDOR_FEET_Y - BODY_OFF_FLOOR:
+			at.y = CORRIDOR_FEET_Y - CorpseSprite.feet(str(entry["type"]))
+		CorpseSprite.lay(self, str(entry["type"]), at)

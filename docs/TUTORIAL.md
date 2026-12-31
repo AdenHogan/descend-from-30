@@ -12,6 +12,22 @@
   always lands (fixed hit counts, fixed durability). No luck in the tutorial.
 - First run only (`WorldState.is_first_run`). From run 2 Floor 30 is normal.
 
+## Round 67: what a first playtest changed (BUILT; seen in engine captures, unplayed) - READ THIS FIRST
+Owner, after Jenny played (new to games, reads slowly): the instructions were not easy or quick to read, nor intuitive; lines went away before she had read them; she did not know what to do after the first shove, that F
+switches, or that the weapon had to be searched for. Where the sections below differ, this one is right.
+
+- **Two voices, two places.** What the CHARACTER says is in the bubble and holds no instructions. What the PLAYER should do now is on **the card** (`scripts/tutorial_card.gd`): top centre, one job at a time, the buttons drawn as
+  they look, a short title, one line of why. A tick when it is done. An arrow points at the place, or at the edge of the screen it is past; the switch cards also put a ring round the COMBAT / SCAVENGE chip.
+- **The card never keeps its own idea of progress.** Every frame it asks the place the player is in (group `tutorial_guide`, `tutorial_task()` in `hallway.gd` and `room.gd`) what is true now. A new job = a row in `TASKS` + a case there.
+- **Every line in the tutorial waits for a press** (`TutorialManager.say`): the game stops, "Click / Press [A] / Tap to continue". They queue, never repeat back to back, never come up over the menu, and cannot be thrown away in
+  the first 0.35 s (`min_read_ms`). Esc puts a line away. Outside the tutorial `say` is still a passing line.
+- **The words follow the device in use** (keyboard + mouse, pad, touch), at once, on the card, the bubble and the wall. Bindings are live. PlayStation pads get their shapes.
+- **3003, step by step:** shove (only a shove answers) > switch to scavenge (only the switch answers) > she hangs back 10 s, or until a spot has been searched; the spots glow from across the flat, the arrow goes from one to the next >
+  the club > switch to combat > swing > the backpack > patch up (bandages put in hand; waits until it is done) > her key > out.
+- **She cannot kill a learner.** Caught while searching: one blow, only while better than Injured, then the shove is taught again. Her blows stop costing health once Wounded (`tutorial_mercy`). First run, 3003 only.
+- **The wall:** two short words and a boxed key over each door, lower than before, none touching (`tutorial_guide_test` measures them).
+- **Test:** `tests/tutorial_guide_test.tscn` walks all of it with real key events.
+
 ## Player dialogue prompts (new system)
 A small first-person speech line shown briefly (own UI, not the wall text).
 `HUD.show_dialogue(text)` / driven by the tutorial state machine. Placeholder
@@ -50,9 +66,8 @@ Any key / mouse click advances every beat. SFX are placeholder impacts. See
 THREE_RUN_ARC.md → "Run bookends" for the matching END card.
 
 ## Wall text (blood scrawl) — rules
-- ONE `BloodText` node per hint (multi-line text, centred on the node), placed in a CLEAR wall
-  gap between doors at door height (y ~314-346) — never across a door, never at the ceiling
-  (locked by `run_bookends_test`). Current six: Move (3001↔elevator), Run (3002↔3001), Enter
+- (Round 67: over the doors at y 283-287, two lines each, see the top of this page.) ONE `BloodText` node per hint, never across a door, never at the ceiling
+  (locked by `run_bookends_test` and `tutorial_guide_test`). Current six: Move (3001↔elevator), Run (3002↔3001), Enter
   (3003↔3002), Listen (3004↔3003), Strike/Stance (3005↔3004), Rest (stairwell↔3005).
 - Keys are LIVE: write `{action}` (e.g. `[{sprint}]`, `{move}`) and the wall shows the player's
   CURRENT binding (shortest label: `A`, `RMB`) — a rebound key never leaves the wall lying.

@@ -11,9 +11,16 @@ each of its feet columns. 0 = touching, -1 = sunk into the surface (fine), >= 1 
 
 It reads data/furniture.json + assets/furniture/*.png (so run furn_build.py first) and is in tools/run_all_tests.sh. The slot rows/columns it audits are the ones
 furnlib._settle_slots measured, so a failure means the measurement, not the audit, is wrong for that host (a mirror standing behind the surface, a slot wider than the mantel...).
+
+Two more ways a thing can hang in the air, added in round 59 after both were found by eye:
+  LOOSE   a piece that stands, with a solid part joined neither to the rest of it nor to the floor (tubes that floated under an easel's tray). HUNG names the few whose part is fixed to the WALL.
+  MOVING  a live part (scripts/module_anim.gd: the television's snow, the record going round, a cigarette's smoke) that is not on what it belongs to: the snow must have an edge of the
+          set on all four sides of it, the record's mark must stay on the record. The laid-out pieces and the painted rooms alike (a painted room's are read from its scene).
 """
+import glob
 import json
 import os
+import re
 import sys
 from collections import Counter, defaultdict
 
@@ -87,6 +94,109 @@ def audit():
     return rows
 
 
+# a standing piece's part that is fixed to the wall behind it, not to the piece
+HUNG = {'toilet': "the paper's holder is on the wall", 'shower_walkin/glass': 'the shower set is on the wall', 'bath/tiled': 'the shower set is on the wall'}
+
+
+def loose():
+    """[(sprite, its loose part's box)]: a standing piece whose solid drawing falls into two, the other part off the floor."""
+    out = []
+    for pid, r in sorted(D.items()):
+        if r['plane'] not in ('floor', 'top', 'wall', 'front'):
+            continue
+        for v, vr in r['variants'].items():
+            if pid in HUNG or pid + '/' + v in HUNG:
+                continue
+            for sp in vr['sprites']:
+                px, (w, h) = img(sp['file'])
+                # solid, or a pane of glass (see-through and not dark: a shadow joins nothing)
+                left = {(x, y) for y in range(h) for x in range(w) if px[x, y][3] >= 200 or (px[x, y][3] >= 40 and sum(px[x, y][:3]) > 270)}
+                parts = []
+                while left:
+                    todo = [left.pop()]
+                    part = list(todo)
+                    while todo:
+                        x, y = todo.pop()
+                        for n in [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]:
+                            if n in left:
+                                left.remove(n)
+                                todo.append(n)
+                                part.append(n)
+                    parts.append(part)
+                if not parts:
+                    continue
+                base = max(y for part in parts for (_x, y) in part)
+                parts.sort(key=len, reverse=True)
+                for part in parts[1:]:
+                    if max(y for (_x, y) in part) < base - 2 and any(px[q[0], q[1]][3] >= 200 for q in part):
+                        xs, ys = [q[0] for q in part], [q[1] for q in part]
+                        out.append((sp['file'], (min(xs), min(ys), max(xs), max(ys))))
+    return out
+
+
+def part_fault(px, size, a, x, y):
+    """What is wrong with where one moving part sits on a picture ('' = nothing). `a` = its record, (x, y) = its origin on the picture."""
+    def at(u, v):
+        return px[u, v] if 0 <= u < size[0] and 0 <= v < size[1] else (0, 0, 0, 0)
+
+    def apart(p, q):
+        return max(abs(p[i] - q[i]) for i in range(3)) if p[3] >= 200 and q[3] >= 200 else 255 * (p[3] >= 200)
+
+    def middle(l):
+        return sorted(l)[len(l) // 2]
+    k, w, h = a['kind'], int(a.get('w', 0)), int(a.get('h', 0))
+    if k in ('static', 'tv'):
+        edges = {'top': [apart(at(u, y), at(u, y - 1)) for u in range(x, x + w)], 'foot': [apart(at(u, y + h - 1), at(u, y + h)) for u in range(x, x + w)],
+                 'left': [apart(at(x, v), at(x - 1, v)) for v in range(y, y + h)], 'right': [apart(at(x + w - 1, v), at(x + w, v)) for v in range(y, y + h)]}
+        no = [n for n in edges if middle(edges[n]) < 6]
+        return 'the picture tube has no edge at its %s' % ' or '.join(no) if no else ''
+    if k == 'spin':
+        ends = [at(x + dx, y + dy) for (dx, dy) in ((w, 0), (-w, 0), (0, h), (0, -h))]
+        return '' if all(e[3] >= 200 and apart(e, ends[0]) <= 24 for e in ends) else 'its mark leaves the record'
+    if k == 'lava':
+        return '' if all(at(x + w // 2, v)[3] >= 200 for v in (y, y + h - 1)) else 'the lava is not in the glass'
+    if k == 'pendulum':
+        return '' if at(x, y)[3] >= 200 or at(x, y - 1)[3] >= 200 else 'the pendulum hangs from nothing'
+    if k in ('smoke', 'drop', 'drip', 'blink'):
+        return '' if any(at(x + dx, y + dy)[3] >= 200 for dx in (-1, 0, 1) for dy in (-1, 0, 1)) else 'it starts in the air'
+    return ''
+
+
+def moving():
+    """[(where, kind, what is wrong)] for every live part of every laid-out piece and every painted room, and how many were looked at."""
+    out, n = [], 0
+    for pid, r in sorted(D.items()):
+        for v, vr in r['variants'].items():
+            for a in (vr.get('anims') or []):
+                for sp in vr['sprites']:
+                    px, size = img(sp['file'])
+                    n += 1
+                    why = part_fault(px, size, a, sp['rx'] + a['dx'], sp['ry'] + a['dy'])
+                    if why:
+                        out.append((sp['file'], a['kind'], why))
+    for scene in sorted(glob.glob(os.path.join(ROOT, 'scenes', 'Room_Modules', '*.tscn'))):
+        room = os.path.basename(scene)[:-5]
+        art = os.path.join(ROOT, 'assets', 'rooms', room + '.png')
+        nodes = re.findall(r'\[node name="anim_\d+"[^\]]*\]\n((?:(?!\[node).*\n)*)', open(scene).read())
+        if not nodes or not os.path.exists(art):
+            continue
+        im = Image.open(art).convert('RGBA')
+        strip = os.path.join(ROOT, 'assets', 'rooms', room + '_strip.png')
+        if os.path.exists(strip):
+            im.alpha_composite(Image.open(strip).convert('RGBA'))
+        for body in nodes:
+            pos = re.search(r'position = Vector2\(([-\d.]+), ([-\d.]+)\)', body)
+            a = {'kind': re.search(r'metadata/kind = "(\w+)"', body).group(1)}
+            for key in ('w', 'h'):
+                m = re.search(r'metadata/%s = (\d+)' % key, body)
+                a[key] = int(m.group(1)) if m else 0
+            n += 1
+            why = part_fault(im.load(), im.size, a, int(float(pos.group(1))) if pos else 0, int(float(pos.group(2))) if pos else 0)
+            if why:
+                out.append((room, a['kind'], why))
+    return out, n
+
+
 def main():
     check = '--check' in sys.argv
     rows = audit()
@@ -103,7 +213,13 @@ def main():
     for (hk, hv, tk), n in sorted(seen.items())[:40]:
         print('FLOATS: %s/%s carrying %s (%d placements)' % (hk, hv, tk, n))
     print('%s support audit: %d placements, %d float' % ('FAIL' if (check and bad) else 'ok', len(rows), len(bad)))
-    if check and bad:
+    off, (astray, looked) = loose(), moving()
+    for (f, box) in off[:40]:
+        print('LOOSE: %s has a part joined to nothing at %s' % (f, box))
+    for (f, kind, why) in astray[:40]:
+        print('MOVING: %s, its %s: %s' % (f, kind, why))
+    print('FAIL %d loose, %d of %d moving parts astray' % (len(off), len(astray), looked) if (off or astray) else 'ok nothing loose, %d moving parts on what they belong to' % looked)
+    if check and (bad or off or astray):
         sys.exit(1)
 
 

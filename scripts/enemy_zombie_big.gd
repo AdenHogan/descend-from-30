@@ -56,6 +56,12 @@ var _plane_scale0: Vector2 = Vector2.ZERO
 var _plane_pos0: Vector2 = Vector2.ZERO
 var _plane_passable: bool = false
 var _crowd_bonus: float = 0.0      # extra reach my crowd rank gave the attack in progress (enemy_crowd.gd)
+var ATTACK_WIND := 1.2             # s: the blow lands this long after it begins
+var ATTACK_DAMAGE := 2             # stages of health a blow takes (doubled while it is alight, as every kind's)
+const FOLLOW_THROUGH := 0.35       # the end of its Attack strip: the arms coming back (as every kind's: enemy_zombie_standard.gd)
+var BLOW_REST := 0.6               # after its own blow, before it may begin another (enemy_crowd.gd "TAKING TURNS"; `attack_rest` in data/enemy_kinds.json)
+var blow_ago := 99.0               # seconds since its last blow came down (landed or not)
+var waited_frame := -999           # the last physics frame on which it was in reach with its swing ready and held for its turn
 var _push_pass_timer: float = 0.0  # a push can't move me, but lets the player slip past for this long
 var hurt_timer: float = 0.0
 
@@ -85,6 +91,9 @@ func _set_on_fire(v: bool) -> void:
 		_fire_fx = ENEMY_FIRE.new()
 		_fire_fx.position = Vector2(0, -10)
 		add_child(_fire_fx)
+		FireSound.caught(self)
+		if not is_dead:
+			EnemyVoice.say(self, "hurt")
 	elif not v and _fire_fx != null:
 		_fire_fx.queue_free()
 		_fire_fx = null
@@ -113,15 +122,22 @@ var _seen_valid: bool = false
 var _look_t: float = 0.0
 var _spread_cd: float = 0.0
 var ai_tell: AiTell = null
+var flank := Flank.new()         # swing round (scripts/flank.gd)
+# Fire intelligence (scripts/fire_sense.gd): the same fields the Servant carries.
+var fire_mode: String = ""
+var _fire_t: float = 0.0
+var _fire_x: float = NAN
+var _fire_dir: float = 0.0
+var _panic_t: float = 0.0
+var _fire_swing: bool = false
 
-# Deep-pitched moans — the big one sounds heavier and carries further.
-const MOAN_STREAMS = [
-	preload("res://assets/audio/zombie/moan_1.wav"),
-	preload("res://assets/audio/zombie/moan_2.wav"),
-	preload("res://assets/audio/zombie/moan_4.wav"),
-]
+# Its voice (scripts/enemy_voice.gd): the same fields the Servant carries. The big one sounds heavier and carries further.
 var moan_player: AudioStreamPlayer2D = null
 var moan_timer: float = 0.0
+var voice_pitch: float = 1.0
+var voice_kind: String = ""
+var voice_moment: String = ""
+var voice_ms: int = -100000
 
 
 ## A noise reached me. With a `source` I go and INVESTIGATE the spot; without one I know where the player is (as before).
@@ -162,15 +178,7 @@ func _ready() -> void:
 		add_to_group("corridor_boss")
 		modulate = Color(1.0, 0.66, 0.62)
 	_register_zombie_exceptions()
-	moan_player = AudioStreamPlayer2D.new()
-	moan_player.name = "MoanPlayer"
-	moan_player.volume_db = 0.0
-	moan_player.max_distance = 800.0
-	# Enemy SFX bus so the stair ascent fades the floor's moans, not the music.
-	if AudioServer.get_bus_index(Game.ENEMY_BUS) != -1:
-		moan_player.bus = Game.ENEMY_BUS
-	add_child(moan_player)
-	moan_timer = randf_range(2.0, 7.0)
+	moan_player = EnemyVoice.open(self)
 
 
 func _register_zombie_exceptions() -> void:
@@ -258,6 +266,7 @@ func receive_damage(amount: int, damage_type: String) -> void:
 	state = "hit"
 	state_timer = HIT_DURATION
 	animated_sprite.play("Hit")
+	EnemyVoice.say(self, "hurt")
 
 
 func is_hurt() -> bool:
@@ -312,6 +321,9 @@ func _die() -> void:
 	if is_dead:
 		return
 	is_dead = true
+	EnemyVoice.say(self, "death")
+	Foley.fall(self)
+	ENEMY_PLANE.lay_down(self)
 	if ai_tell != null and is_instance_valid(ai_tell):
 		ai_tell.clear()
 	prey = null
@@ -407,6 +419,19 @@ func _body_clearance() -> float:
 	return half + 13.0 + 8.0
 
 
+# --- its turn in a crowd (enemy_crowd.gd "TAKING TURNS"; the Servant's script has the same three) ---
+func keeps_turn() -> bool:
+	return true
+
+
+func swing_blows() -> Array:
+	return [ATTACK_WIND]
+
+
+func blows_due() -> Array:
+	return [state_timer] if state == "attack" else []
+
+
 func _attack_reach() -> float:
 	var half := 35.0
 	var cs = get_node_or_null("CollisionShape2D")
@@ -474,19 +499,16 @@ func _physics_process(delta: float) -> void:
 	_spread_cd = maxf(0.0, _spread_cd - delta)
 	if hurt_timer > 0.0:
 		hurt_timer -= delta
+	blow_ago += delta
 	if _push_pass_timer > 0.0:
 		_push_pass_timer -= delta
 	if ENEMY_PLANE.tick(self, delta):
 		return
 	_plane_collision()
 
-	moan_timer -= delta
-	if moan_timer <= 0.0:
-		moan_timer = randf_range(5.0, 12.0)
-		moan_player.stream = MOAN_STREAMS.pick_random()
-		moan_player.pitch_scale = randf_range(0.60, 0.72)
-		moan_player.play()
-	EnemySteps.tick(self, delta, 0.62, EnemySteps.DEFAULT_DB + 4.0)        # heavy: lower + a touch louder than the standards
+	EnemyVoice.tick(self, delta)
+	EnemySteps.tick(self, delta, 0.9, EnemySteps.DEFAULT_DB + 4.0, "heavy_step")        # heavy: lower + a touch louder than the standards
+	FireSense.before(self, delta)
 
 	match state:
 		"hit":
@@ -499,19 +521,25 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0
 			state_timer -= delta
 			if state_timer <= 0:
-				if EnemyMind.prey_is_ally(self):
-					EnemyMind.deliver_ally_attack(self, 2 * (2 if on_fire else 1))      # the swing was for a survivor
+				Foley.at(get_parent(), "claw", global_position, -9.0, 0.7)
+				var at_player := not EnemyMind.prey_is_ally(self)
+				if not at_player:
+					EnemyMind.deliver_ally_attack(self, ATTACK_DAMAGE * (2 if on_fire else 1))      # the swing was for a survivor
 				elif _reach_to_player() <= _attack_reach() + _crowd_bonus:
 					if is_instance_valid(player) and player.has_method("receive_hit"):
-						player.receive_hit(2 * (2 if on_fire else 1))   # alight = double, like every enemy
+						var hit: int = ATTACK_DAMAGE * (2 if on_fire else 1)         # alight = double, like every enemy
+						if player.receive_hit(hit):
+							EnemyVoice.blow(player, hit)
+				blow_ago = 0.0
 				state = "chase"
-				animated_sprite.play("Walk")
+				if not at_player:
+					animated_sprite.play("Walk")            # (at the player the strip plays on: its arms come back, FOLLOW_THROUGH)
 		"chase", "idle":
 			if player == null:
 				player = get_tree().get_first_node_in_group("player")
 			if player != null:
 				var distance = global_position.distance_to(player.global_position)
-				var effective_detection = detection_range * Stealth.sight_scale(player) if (alert_timer <= 0 or _alert_positional) else 2000.0
+				var effective_detection = detection_range * Stealth.sight_scale(player) * EnemyMind.sight_scale(self) if (alert_timer <= 0 or _alert_positional) else 2000.0
 				# STEALTH (docs/STEALTH_SPACES.md): a player hiding in furniture is outside my sight, whatever my alert; a search that ends at their hiding place can find them
 				var concealed: bool = Stealth.sight_blocked(self, player)
 				if concealed:
@@ -527,7 +555,10 @@ func _physics_process(delta: float) -> void:
 				var ally: Node2D = EnemyMind.pick_prey(self, detection_range, reach, distance <= effective_detection)
 				var was_state: String = state
 				if ally != null:
-					EnemyMind.tick_ally(self, ally, SPEED, 1.2)
+					EnemyMind.tick_ally(self, ally, SPEED, ATTACK_WIND)
+				elif blow_ago < FOLLOW_THROUGH and animated_sprite.animation == &"Attack":
+					state = "chase"
+					velocity.x = 0           # it has just struck: the end of the Attack strip plays out where it stands
 				elif crank > 0 and reach < stand - 6.0:
 					# too close for my crowd spot (enemy_crowd.gd): shuffle back, facing the player
 					state = "chase"
@@ -535,12 +566,20 @@ func _physics_process(delta: float) -> void:
 					velocity.x = -face * SPEED * 0.5
 					animated_sprite.flip_h = face < 0
 					animated_sprite.play("Walk")
+				elif reach <= _attack_reach() + ENEMY_CROWD.reach_bonus(crank) and not ENEMY_CROWD.my_turn(self, player):
+					# in reach, and not its turn (enemy_crowd.gd "TAKING TURNS"): it stands there facing them, ready
+					waited_frame = Engine.get_physics_frames()
+					state = "chase"
+					velocity.x = 0
+					animated_sprite.flip_h = player.global_position.x < global_position.x
+					animated_sprite.play("Idle")
 				elif reach <= _attack_reach() + ENEMY_CROWD.reach_bonus(crank):
 					_crowd_bonus = ENEMY_CROWD.reach_bonus(crank)
 					state = "attack"
-					state_timer = 1.2
+					state_timer = ATTACK_WIND
 					animated_sprite.flip_h = (player.global_position.x - global_position.x) < 0
 					animated_sprite.play("Attack")
+					EnemyVoice.say(self, "strike")
 				elif crank > ENEMY_CROWD.MAX_ATTACK_RANK and reach <= stand and distance <= effective_detection:
 					state = "chase"
 					velocity.x = 0
@@ -575,6 +614,8 @@ func _physics_process(delta: float) -> void:
 						EnemyMind.spotted(self, player)
 				else:
 					prey = null
+	flank.tick(self, delta)
+	FireSense.after(self, delta)
 	move_and_slide()
 	_sync_walk_cadence()
 	ENEMY_PLANE.hold(self)
@@ -598,4 +639,3 @@ func _sync_walk_cadence() -> void:
 	elif _cadence_set:
 		animated_sprite.speed_scale = 1.0              # an Attack / Hit / Idle plays at its own rate
 		_cadence_set = false
-

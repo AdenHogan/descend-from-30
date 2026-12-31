@@ -1,0 +1,107 @@
+{
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "id": "64c2ba98-fe24-406c-9239-34c12113f510",
+ "status": "completed",
+ "created_at": "2026-12-28T17:18:40.233630+00:00",
+ "last_response": {
+  "seed": 2575830280,
+  "type": "done",
+  "action": "crouched low on bent knees with the back straight and the head held up, one hand reaching forward and down to the floor, rummaging with small repeated hand movements",
+  "images": [
+   {
+    "type": "base64",
+    "width": 76,
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAEwAAABMCAYAAADHl1ErAAAC9ElEQVR4nO2aTWgTQRSA35biofSgJMbWlMaEFKNCRLRSsYhWDx4SFIXgD4hIRSm9Kzn0ICKKHosXPXioHnqQQC9FBEVaDBUPBsRKlsRIm6bWND0UBQ+uzCa77G7cNgvS99a8D5bZfTuB6dc3kzfTAjAMwzAMwzAMwzAMwzAMwzAM4wYkIMb+6FHFGnufeU1mnK1ATFQ4tEt9Tr97BX29x7TXChVprVRkhWui5NwnPa7d196RkNYChJANsgQ3+n+b4gF/pG66bjQSxTXre7kE90/5TLF7Uy1qvDA/izpmUhlmJ0vLNq+nA7AhsYZZSTx8o7bjQ0dMzwF/BLBBy7CAP6Jo01FkVSNc690E2EhYsryeDr2EEIu6kCZiZ0PLEN6+ue4zcnFFbZOpTPOtYV6LLA0hbfhp2vZz2LJQ1zDZUkIIxDfg6MW+agFbyzIqmUViSmpYy4U7p6OmUoOKLLQMK1Tl6FKstZU8vwpUIfOb0zh0YlCJt8+AkYnVg2r79uVj9PGiD8BI7MJtNes6u7pN8YW5r2pb/vYFXZpERVIjyB+n1Hb2w6TUlFujmEGWyJ71CO/pB2zI7SWpw8LcIixmmY4e3w7bvjdLk3q/phVWdvDDRydewLnEAf05svck2kGiK6ZkcWkZqCBhFqhgYK0paczIytIcXAoW0bZMaJvvePuMvsEemW5bVxiVvSWJKXnr8I+G+2IWrWSEjUy3gVtAE5ZMZSRx1qWdd9mtWaKlUE6QyLBkKiOJa8vWrjpJYk0z1mdO1rj/fkpaZa3VYkPiz2y+8/v0+8Vs3rZf+u4D9NMVMhlmpJLLqRc1WeSELWbzqqjP488lcYn7bT1BoAQJYT3BgH4vRGn38etXgBokhGXzBUdxaHZhboKFOYSFOYSFOYSFOYSFOYSFuVlYxbIdMsZ3Js6g/we1gMT+7NfPFaW0UD2n7w7t1sf05NGoMnB8wNTX+L5pTyuejY39NX756rAkpG34gBiGYRiGYRiGYRgG/h1/AHbiH/LpQBC6AAAAAElFTkSuQmCC",
+    "height": 76
+   },
+   {
+    "type": "base64",
+    "width": 76,
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAEwAAABMCAYAAADHl1ErAAADO0lEQVR4nO2YT2jTUBzHfylz6NyhY3Ns61illFkFt4MUJoho9eChUqnQgwcPKgi6Y0ERDxOGKO647eIfRKaHoUPBw5StG2XOokywKFZaWjvWdhOnOziUgYu8Z15M039juOTF/D4QXvLSQPrh+/vlJQAIgiAIgiAIgiAIgiAIgiAIgiAIgiAIgiAI8o8QwCDs6TggqudmopOa338VGESU07GTHkdeT0CX+yA7LWotrYp3WU5JVCL5QZ5n+9I5TaVZwAAkFLIIF/atwrKwWZ6321wF5WqKHma3ucSG+qaS578szsMNX2Pe3PUpC51PZ2KCqRJml2SRMmNlWEkWS1s5yf9tD2uQZBUrQUZgMEzH4XP7847tNpdm98lNwpioUrLKcdZdDabrYXZV/yIlyCDzxx1fwdliLbgukV2i46XHUXP1sHQmJhBJbCNc6emmIznuvh8pea1WsrhKmBrviV66VGhubYNfEz3gtNXSeZYyrZPFXdNXSlJDZCUy3/+Mkig9ZHGVMG8JWSxlSt6M3tHtXVLgXVYxcbm5WTom3k9B7O2oeUuyEkyUnuj+lHR1HlnXeyBJlymF1W1rBSOhuzDC4udPdKvESevzgnStN6GG7WFHa1/Ja6tH2U2wXGMr+rvBXj8A+OHe5REAsyeM0Qkv8hKn3MLRWQiNhyD3bqzgyahlynRPmJLpmgAd6xu3580TYQP9D+k++aIxE52EreJP+hFRKU2LJQYX67BTbodIVvFMGJNExKl728uxW0K5ZG20NC5KcnqlHVLtQbmZK2WRUZ04htaLVm4StvfwmTX3IGXCGFePdeRdv5HvmFwII/huD8h/OvZsHJTUORygJnKtT5d750YYIRh6KsZTaWA8OX2e3t+OgF9Ui9NLGBc9jNHn8coSFuIpef7j8IhAtm/JpDzXdTGo6YKVS2GV4EGahbeShDKQ0izWz7SEq4VrXOpfpBwr9SjT9zCf9JQsJYuHdHFTkj7FkqJUcpis3asduqWLu5JcUDwZlbBlBWn4Yfjb9E27Dlv5sSTO57J0v82xq+Ce7t7slxPoOeSBpuYWqN5iFUybsAdDQ2v+LfnEgyAIgiAIgiAIgiBgIH4D8BBLZJYC0fEAAAAASUVORK5CYII=",
+    "height": 76
+   },
+   {
+    "type": "base64",
+    "width": 76,
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAEwAAABMCAYAAADHl1ErAAAC90lEQVR4nO3YQUgUURgH8G8W62AeUmspVzSWpbYCI1RQkCgN8WAoBUJ5KRKC6tIhCk8dQoo8WpcIIrYOC0Wd0oNmISWVUFZkuawlumrpuoei8NDEe+vb3q5vcoNm9+n8f7C8N2/eYefPN9/MLhEAAAAAAAAAAAAAAAAAAAAAAAAAAIBeDFqBysv2mqr1oeF+268nh1ZgUD7vdn48+OIRH6sq9/FxaLjfuRVW6vGbGwo3JSqHhSWCCoXf83F2bpqPbB87x9bZ2ufJEduuy0Wah+VbDEkQYQlXmtx0rubXknVHVVi5oppSsUpiYckuD7icWWEiqH8Ji2GVJirTLiuq6ctarj3hY/DknqTjUo+f7KRlhc0uNnP5OHXNyonKteSYHtZ45KLy/Up48zjAb7lD3ij5itYvOR+KxPjYfn949fewxmXCElilnb49aHnezrC0Ckw29+UTqdS3tlNd0QJ1tVYlqolhc/axOyxtmn71/jYzNSwxFrq3JO31efIoNPktPkqhZSIsbXpYtRSYkBqUsLm4JDGfmhin0LsBGnndnbHr0OKWPJD3PK2wREjiI/h3NaTV/1bNLcmc2fqRhLuRNfQ910PLYdWVaVkPzM+rI5K0ZhXW+eluOuuKv5jOf52gbMh6YPkbi0kO7FasXrmvs+MovXxVQc+aGwzVrcjmmehlWQ+MeZrbQhQJ8nlobIB8O2tIEE/LY20XSAeGrk/IOcW7mFnx5+1+8FKnoWr4dldZ1gMTobkP7ybZSE8vFUQL+DxaEKV8r5dUYg/fkuMCE5puXE2ulp5eUkkNL5OhadHDhAfHTxkitJnRMfoQvKe88G0tB02rirNbjs4VpgqKjXJYql5m5xPT0DGsmdGxRBDphCUHtc78yf/+sev3pRY/jWQsLCt/C4thVSXCYjqay8xVWWFNUt9iVNUlwpoPhy17WyZoEdjCj5g5PRV/2y/x7ljynW5e70pUSm1dreU+xzT9O4FA2nv7evts/S4AAAAAAAAA9J/9BlZVNI/aBsWwAAAAAElFTkSuQmCC",
+    "height": 76
+   },
+   {
+    "type": "base64",
+    "width": 76,
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAEwAAABMCAYAAADHl1ErAAAC9klEQVR4nO3YT0gUURwH8N8uS0R0UJStdsQ/y4ZbhhFlaEiUhhQYhoJRQqcoiOgWhWcJo+hkXiIIMQ9CERSkB+2fByE6ZEkbLatBbuvm5h60wEMTb3bf9HZ2pzSY2bfO9wPyZt68kd0v7/f2zRABAAAAAAAAAAAAAAAAAAAAAAAAAAAAOImLCtTe2kOqse/N1HPLv4+HCjSogH+Hdj75+hnV1x3ml1WrQ/MUWliBdFDhyAe9nx+nr1kampskVqEEVRaSsfzEsJgrjb8y+tl9jlvDKpSgWlqyVS89Y0jMQiJGN9q8GX3XJ9xa/+e5kMtRM6z0P8Lis43d68g1LJwjKFFn/0utHb5wMOO8Qgla9pmknWELiVjWubHPzPm6DeSINaz1dM8/F+t3Lwa1kuvwf6eAryjrejia1NruR1Prew1rXUVYHJtpF+9Pml63KiypAhMl4rNkpqWrm5p9K9TXVa/PJoYdsz8rw5Jm0W84clY1hiWGVuKtzBgfUDZTeG4p1QqhWR2WNGtYgxCYWUiibWXl+vGr0SGtDb0dseW7SBHYtRO1Kl/AH0RraHmTsqb7w9MTtoUmRUmKOnzTNJBU1hSUnfIeWHD3UZUoqp8PJFtMx16NjWjtZXeQFr99oXxwybB+lXgr6cCPYe388dJ+bf1isydQ06iP6+9p19rxsXG9r7fvSdb/s7os8z7DuIEZH1VfOk786bA4XpbxS3ny3C2tVff92awWHdtFyafvyU5S7MMS8VktLJH31J6scWJYYmiOKkleljyMLduriAuNjpGZYr9fPzbOMivLUorAuLa7t/X92PynGZrsvZnx+ao721VjWGwMe8G47NpoS2BSlORqwuKMYbHW+Eo69cu7zgMTw8qFza5cYXF27fQ9Ms2u+XRYuUqRh7UYidDH4Yd5W0qkWMNWfibV2NfU5rXcvzPrM92706eXWFNzk+k4sRzPVEUteRiXYoYNDQ6ueqy4cc2FlSZ7NmXHrLXjDQYAAAAAAAAA/cVvIYIfj16xgz4AAAAASUVORK5CYII=",
+    "height": 76
+   },
+   {
+    "type": "base64",
+    "width": 76,
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAEwAAABMCAYAAADHl1ErAAAC4UlEQVR4nO3YT0gUURwH8J/L0sE8uGhb7Yqby4bbH7QoQSGiNMRAMRTWTOgUCZHdIvAsURiezEsEIdVBKLqVB+2fxFJ0SLM2GtYSd1Nzc4nq0KGJN+4bZmZ3bClm923z/YC8mTdvYPbL7/1mVyIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOymiArWv5pBsnHs5/cjyz+OkAg0q4N+hnIdfPKT6usP8smx1aM5CCyuQCkqKvlXn+XHqmqWhOUhgPm9QZiEZt582LObCgV+6eXaf7XqYzxuUy8u2qFvPGBKzklikwXa3bu7ylEOZ/xiLFNmqwsr/IixebexeW/YwKUNQWqGRJ8o4duag7tznDVr2TMJW2EpiMe3cOGemt24D2aKHtZ4Y+GOznnl8U9lynf4vFPCUpl2X4kll7L83/X/3sNYswuJYpZ29FTa9blVYQgWmlVj+QGaae/qpyfOThnvq1Wpi2DH7szIsYZp+w5FTsjEsbWhl7m269QFvCUmxb2ujJjSrwxKmhzVoAjMLSWtrRaV6/HT8NkVePcjZ5xCiwtpKnqsN/E58F30v9q67/tPCvO48WNsi5yo04XpYp2c267XS7BTlWt4rLFjbIhPF1fPRZLPp2o0/YtT3dYbOO4K0+nmB8iHvFebaVEHPikPqW443e2P1jAx00OBQH0ndx6m3a49J8DaoMG50zkPV59qI/zp0LVfo3pRdp4eUUd6/1utKj+5WxuT912SrCmNYMCwsLXf3XjLiYWnx4HJFmK8VciqMzdur1PnI+ITpPS6/Xz3WVpnVb0shAuPar19V+9DS+zkKX7qie77qUIe8Xli5CEyILZlNWJw2LLbGGJDVzV+YwLRhZcKqyxgW5YFTpOpaSoWVaSvysFajUXo3djdvrUSIHjYffaNuo0r/zrRnunFtWL3e2NSYcR3fiier4pb+CBeiwiYnJv95LetlF4/VKKGxMRf/uQAAAAAAAACgLPwGf5EbyITzHTMAAAAASUVORK5CYII=",
+    "height": 76
+   },
+   {
+    "type": "base64",
+    "width": 76,
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAEwAAABMCAYAAADHl1ErAAACzklEQVR4nO3XXUhTYRgH8GdDujAvktmqTZyOhSvBiBIURpSGdKEYCkIJXQVCVHcReC1h1OXyJoKIPmBQdFdebH2NGEVEmrVoTBO3bLkcUV100Yn35Hs4Z9vJJZxz3nX+P5D3vB+Dsz/P+zCJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOzEQVVqT/t+qXjtxfRDw79PDVVpUAH/DnmeeP6AOjsO8G3J6NBqqi2swGpQqfRbZZ0/r+4ZGpqTBObzBiUWUvH1U4fFnA390qyzz9muh/m8QanBtVW5esUhMcv5Jbow4NasnY875fUPmaTDVhXWsI6weLWxz9qyh6XKBKU2PPlYHiMn9mnmPm/QsHcStsKW80sl8+I1PaMdG8gWPazv6PiazXrm0XX5yg35v1DAs6lkP5UtyOPY3en/u4f1VRAWxyrt5I2E7r5RYQkVmFo+N096ekfGqMfzk8IjnUo1MeyZ/RkZljBNv+vgcak4LHVoLnez5nzAW0epzLc/oyo0o8MSpod1qQLTC0ltW2OT8vxk6iYlX9037XsIUWH9dc+UBn4720bfa71/Pf9xcYGsIlwPG/LMVnw2NRsns1leYcFdhySirDK/VujVPbvxR4ZOfZ2hM84grXxeJCtYHlj95kZ6WhsiykbkeWouToG2kFw9bOQmxwflMRaN0SgRTYStCcwhQsN3uZvlgFpP9yvruVsvy56X9mp/rBbuvTa16QvRw/K5eU1YjPvI7jXD0l5rm1QYrzIexpbtLcQlp6Kkp97vt6TKhAiMG7hySamUT+/nKDFxUfN+rcODUrmwGLMCE+JKVhIWx8Ni+zwsM6+lMIGpwyqHVZe6sqxi+c8KdXXxsMpdRR7WSjpN7yJ3LGslQvSwhfQb5To1+XeWvNPVy2Flv7unW3OOX8VjLVlT/vkWosJi0di6z7Jmf+5wuxwaG80IDQAAAAAAAID+wW+T7xUeZT2jtgAAAABJRU5ErkJggg==",
+    "height": 76
+   },
+   {
+    "type": "base64",
+    "width": 76,
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAEwAAABMCAYAAADHl1ErAAAC20lEQVR4nO3YXUhTYRgH8GdDIswLZbZqE6dj4fpAixIUIkpDDBRDYWVCV4EQ2V0EXksURlfmTQQRfYBQdFdeaF8So4hIsxaNZeKWmeaI7KKLTrwn35ezsx0dxTnnXfv/QM55PwZnf5738SgRAAAAAAAAAAAAAAAAAAAAAAAAAAAAQD5xUI7aVb1P0c+9GH9o+vcpoBwNKuDfoo7Dzx9QXe1+vqyYHVpBroUVWA4qGnsr5vn98pqpoTlJYj5vUGEh6Y+fNizmzJ5ftORYK+bZ5/Kuh/m8QaXUtVEcPX1IzPzCLPW3uVPmzo851fmP8Ygjryqs9C/C4tXGPpuXPSyaISit0OBj9Tp0Ym/K2OcNmvZM0lbY/MJs2lg/Z6S7dg3lRQ9rOdq3arOeeHRdPXId/q8U8BSnrUcTSfXae3f8/+5hLVmExbFKO3kjbLhuVlhSBaa1MDdFRpq6eqnR85MGuupENTHsnv2YGZY0Tb/+wHFFH5Y2NJe7ImV/wFtE0fj3P1dNaGaHJU0Pq9cEZhSS1qaycnH/ZPgmRV7dt+x7SFFhrUXPRAO/ndhGS4XeFfd/mplOGQdrmhWrQpOuh3V4JrPeG50cI6vZXmHBmmaFKCHG15JNhnvX/YhTz7cJOu0M0uKXGbKD7RVWsr6MnhaGxG85XjX66hnsa6f+iz0U7TxC3Yd3GARvPocMDd/lrlADqjrVKubnbr3MuF/Znfqymrz3Wtxb0cdsrzD+CqENi3F37qTVwmKKD24nK9leYbzKeBgbNlcSFxkeISMlfr8tVSZFYFzblUuiD31+/4HC5y6kPF9VqF1ZKSwrApPiSGYTFqcNi+3RB2R285cmMG1YmbDq0odFNrD9PUxbXTysTEeRh7UYi9G7oTu2tRIpeth07I04RuX+rWnPdPXygFhvaGzIuI8fxWOVCVP/CJeiwkZHRv95L+tlZw9Vq6GxqxX/uQAAAAAAAACgLPwGnB0ekvQIEe8AAAAASUVORK5CYII=",
+    "height": 76
+   },
+   {
+    "type": "base64",
+    "width": 76,
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAEwAAABMCAYAAADHl1ErAAAC3UlEQVR4nO3YX0hTURwH8N+GRJgPirZqE5dj4e0PWpTgIKJUxEAxFFYq9CQIkb1F4LNEYfRkvkQQ0R8Igt7KB+2fxCgi0qxBY5XoUnM5InvooRvntnO5d9udI7r3nrnvB8a599wzuPvyO7/djQgAAAAAAAAAAAAAAAAAAAAAAAAAAACgkDgoT+2vPSynzr2aemz65ymiPA3K79upnIdePqKG+iP8smx2aEX5FpY/GVQk+l6d58fJa6aG5iSBeT2SzEJK3X7asJhzB3/TqmOjOs/eV3A9zOuR5IryrerWSw2JWY4v0HCHSzd3cdKpzH+eDzsKqsIq/iEsXm3svQXZwyIZgtIKjj5VxrunDunOvR7JtHsStsKW4wtp56lzRvrrN1BB9LC2nqE1m/X0k5vKluvyfSO/uzTteiSWUMbB+1Pru4e15RAWxyrt9K2Q4XWzwhIqMK340icy0tI7SE3uXzTS26BWE8OO2cvMsIRp+oHmPjk1LG1o5a7tuvV+TwlF5n/8HTWhmR2WMD0soAnMKCStbZVV6vGzsdvKGH7z0JLPIkSFtZe8UBv4vdhuWi32ZF3/ZW42bU6qa5WtCE24HtblniGR2V5hUl2rTBRTz28kWgzXbvo5TwPfp+msU6KVr3NkB9srrGxzJT0vDqrfcpGZSWWej9zoUCcNXx6gSPcJ6j++N0v467zpB5r7ZNbgWUA1Z9rV+aU7rzOulw/oH1YTD97qzs3uY7ZXGH+E0IbFuLr30VphMaVH95CVbK8wXmU8jC07qokLj42TkTKfz5YqEyIwruPaFbUHLX74SKELl3T3VxPslFPD4mu0/cvMwITYkrmExWUKy8rmL0xg2rAyYdWVS1hmc4pUXYvJsDJtRR7WSjSaMSyrfhoJ0cNmo+/ULVTl25V2T9evjqjXG5saDddpt+PJ6pgpP8Ztf9JnJsYn6H+tZZV2/litEhobrfgHAwAAAAAAAICy+AOF2RzG3esqfQAAAABJRU5ErkJggg==",
+    "height": 76
+   },
+   {
+    "type": "base64",
+    "width": 76,
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAEwAAABMCAYAAADHl1ErAAAC0klEQVR4nO3Yb0gTYRwH8N+G9MJ8ocxWbeJ0LFx/sKIEhYjSkALFUFiZ0KtAiOxdBL6WKIxemW8iiOgPCEXvyhfaP4lRRKRZi45V4paZyxHVi1508Vw+x91tl6O4u2fd9wPj7p7nGdy+/J7fbiMCAAAAAAAAAAAAAAAAAAAAAAAAAAAAcBMPFalt9btk49jTyXuWf54SKtKgIuH1ynX8yV1qbNjNp2WrQysptrAiS0FJyVfqOD9fmrM0NC8JLBSMyiwk4/bThsWc3PFTN87e57oeFgpG5UrfGnXrGUNiFjJzNNjh142dmfAq4+9TCY+rKqzyL8Li1cbe68oeJuUJSis2/EA5jhzdqbsOBaOW3ZOwFbaQmcu5No6Z6W1YQa7oYW2HBpZt1lP3ryhbriv8mSKB8px5KZ1Vjv23Jv/vHtZWQFgcq7RjV+Om81aFJVRgWpn5d2SmtaefWgI/aKinUa0mhp2zl5VhCdP0m/YckY1haUPz+Wt06yPBMpJSX38fNaFZHZYwPaxJE5hZSFprq6rV84ej1yjx/I5tn0OICmsve6w28BvpjfStNPjH9R9mZ8gpwvWwrsB0wWul6Qmym+MVFt28VyZKq9eXs62ma1d+T1Hflyk64Y3S4qdZcmWFVayqokelMfVbjleNsXqGBzpp8FwfSd0HqffAljyh28MjQsP3+WuUgOqOt6vj89ef5V0vb9c/rGZvv1COdjV+xyuMP0Jow2L83VtpubCY8n2byE6OVxivMh7G6nW1xCVGx8hMRTjsSJUJERjXcfG82os+vnlL8dNndfdXF+uUzcKyKzAhtmQhYXFmYdnV/IUJTBtWPqy6tGGxQO18whfmOUxbXTysfFuRh7WYTNLrkZuOtRIhethM8qW6larDG3Lu6dKFIXW+uaU5Zx3fiodr05b/CBeiwsbHxv9pLduap/bXq6Gyczv+uQAAAAAAAACgAvwCf5caMj42pdcAAAAASUVORK5CYII=",
+    "height": 76
+   }
+  ],
+  "status": "initializing",
+  "progress": 0.1,
+  "direction": "south-east",
+  "frame_count": 8,
+  "animation_id": "6706c73b-7899-45bb-966f-7f91e7df0adb",
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "storage_urls": {
+   "frames": [
+    "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/animations/6706c73b-7899-45bb-966f-7f91e7df0adb/south-east/0.png",
+    "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/animations/6706c73b-7899-45bb-966f-7f91e7df0adb/south-east/1.png",
+    "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/animations/6706c73b-7899-45bb-966f-7f91e7df0adb/south-east/2.png",
+    "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/animations/6706c73b-7899-45bb-966f-7f91e7df0adb/south-east/3.png",
+    "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/animations/6706c73b-7899-45bb-966f-7f91e7df0adb/south-east/4.png",
+    "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/animations/6706c73b-7899-45bb-966f-7f91e7df0adb/south-east/5.png",
+    "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/animations/6706c73b-7899-45bb-966f-7f91e7df0adb/south-east/6.png",
+    "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/animations/6706c73b-7899-45bb-966f-7f91e7df0adb/south-east/7.png"
+   ]
+  },
+  "billing_usage": {
+   "usd": 0.0,
+   "type": "generations",
+   "generations": 1
+  },
+  "generation_id": "57c748b4-e18e-45f9-84d9-02f31f6ee5bc",
+  "animation_name": "custom-crouched low on bent knees wit",
+  "queue_position": 0,
+  "target_palette": null,
+  "billing_charged": true,
+  "generation_model": "pixminimax",
+  "keep_first_frame": false,
+  "saved_to_storage": true,
+  "direction_prompts": null,
+  "animation_group_id": "3b08c164-2751-46a0-99f4-9822e7b4d5d3",
+  "input_frames_digest": null,
+  "generation_started_at": "2026-12-28T17:18:50.127829+00:00",
+  "requested_frame_count": 8,
+  "estimated_wait_seconds": 0
+ }
+}

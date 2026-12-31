@@ -21,7 +21,7 @@ Edit the data in `scripts/world_state.gd` `UPGRADE_POOL` (the merchant's own upg
 | `U_reserve_s` | Steady Breath | Upgrade | +8 reserve stamina (the part that refills by itself) | 4 | 3 | 200 |
 | `U_reserve_m` | Deep Reserve | Upgrade | +16 reserve stamina (the part that refills by itself) | 2 | 4 | 350 |
 | `U_walk` | Easy Pace | Upgrade | Walking in combat stance costs half the stamina | 3 | 3 | 275 |
-| `U_brace` | Brace | Upgrade | Shoves and tearing off boards cost 25% less stamina | 3 | 3 | 275 |
+| `U_brace` | Brace | Upgrade | Shoves cost 25% less stamina | 3 | 3 | 275 |
 | `U_cold` | Cold Hands | Upgrade | Ice Packs restore 50% more stamina | 3 | 3 | 275 |
 | `U_slot` | Deep Pockets | Upgrade | +1 inventory slot | 7 | 5 | 550 |
 | `U_speed_s` | Fleet | Upgrade | +10% move speed | 4 | 3 | 200 |

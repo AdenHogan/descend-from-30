@@ -155,6 +155,8 @@ x 12..88 around the centre x +50), NOT a door drawn over the room:
 | 324 | 100 | the doorway's SILL = the room's wall/floor seam (`THRESHOLD_Y`) |
 
 `RISE` = 353 − 319 = **34** (player origin 320 → 286; standard origin 304 → 270, big 308 → 274).
+**A step up off the floor is measured from the FLOOR, never from the body's own y (round 59):** the player's from `player._leave_the_floor()` (climbing out of a bath the body is part way down for 0.3 s), a thing's from
+`EnemyPlane.lane_line()` (laid in a flat at 321, it settles to 304 / 308 over its first frames). There is no gravity here: a wrong line is kept until the scene is left. `tools/monkey` looks for it.
 Half-width **26** either side of the centre. The player's sprite shrinks about its FEET
 (`player._set_plane_depth`) so the DRAWN feet stay on 319 (scaling about the origin floated them 9px).
 The DESCENT SLICE (`balcony_pan.gd`): hop onto the handrail (origin 255), then the sprite is clipped
@@ -420,6 +422,12 @@ Emerge path: rest → **rise to over_y 354** (above the plane, clears the step) 
 the mouth cut (396 — the top of the yellow step); UP stairwell is drawn whole (no feet cut), just depth-scaled, but clipped at the opening's top (262). Measured (round 31k, `stair_heights_test`): the player at the turn draws from **270** (under 262); three stacked UP enemies would reach 257 without the clip. The STAIRS signs (262..277) draw on their own layer z 2, in FRONT of every actor.
 z 0 while in the shaft (behind the player), z 1 once stepped off.
 
+**Where a body comes to rest (round 59, `body_rest_test`):** never where it was killed, if that was off the floor. Up the flight, or within `STAIR_BODY_LANDS` 16 px of the top of a shaft, it comes down on the
+landing (370). Deeper than that it goes back down the stairs, hidden by the same cut (`STAIR_BODY_GONE` 110), and is remembered at the foot of them on the floor BELOW: x of that floor's up trigger (188 / 1162),
+y 370. Its loot always lands on the landing it was killed from. A corridor lays any older record on 419, and leaves out one from below the floor. The same rule off a wall or ceiling (a Bloated:
+`_land` first) and between a room's floor and its balcony (`EnemyPlane.lay_down`: the nearer line). Alight on the steps it comes off them at once, `STAIR_ALIGHT_HASTE` 2.2x as fast; nobody waits on a
+staircase that stood in the fire when the run began (`WorldState.stair_in_fire`).
+
 ---
 
 ## 7. FIRE planes (`fire_field.gd`, `building_floors.gd`)
@@ -531,3 +539,8 @@ file whenever a Y constant changes.
 ## Leaving a flat (round 45b)
 The exit trigger sits at the wall foot on the lane (feet 353); the drawn front door's mid-depth is 347 (`room.exit_door_floor_y`). `player.walk_out_through` goes from where the player stands to
 the door's depth and on through it as ONE walk: x moves at a steady 90 px/s and the ~6 px step up is a smoothstep over the first 60% of the path (a diagonal, never a beat of its own). Locked by `apartment_window_test`.
+
+## The dead come down onto the line (round 77)
+
+Owner: *"the enemy body is floating"*. A thing that dies off its feet (mid-lunge, mid-shove) used to stay at the height it died at. `CorpseDepth.settle` brings every body in a corridor onto 419 and in a flat onto 353 at `SETTLE_SPEED` 90 px/s; bodies on a balcony plane and those falling in the stairs' shaft are left
+alone (`NOT_OURS`). Checked in `corpse_depth_test`.

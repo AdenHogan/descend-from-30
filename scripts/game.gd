@@ -36,7 +36,31 @@ const MUSIC_MOODS := {
 	"calm": {"stream": "res://assets/audio/music/dread_loop.ogg", "db": -10.0, "in": 3.2, "out": 0.6},
 	"breach": {"stream": "res://assets/audio/music/breach_loop.ogg", "db": -9.0, "in": 0.25, "out": 3.2, "family": "pulse"},
 	"breach_clear": {"stream": "res://assets/audio/music/breach_clear_loop.ogg", "db": -9.0, "in": 0.25, "out": 3.2, "family": "pulse"},
+	# MUSIC FOR PLACES AND MOMENTS (round 79; tools/gen_music_places.py, docs/AUDIO.md "Which music, where"): `place_mood` says which bed a place has, `drain` = how slowly one bed gives way to another.
+	"title": {"stream": "res://assets/audio/music/title_loop.ogg", "db": -8.0, "in": 1.5, "out": 0.6, "bed": true},
+	"afternoon": {"stream": "res://assets/audio/music/afternoon_loop.ogg", "db": -9.0, "in": 3.2, "out": 0.6, "bed": true},
+	"night": {"stream": "res://assets/audio/music/night_loop.ogg", "db": -8.0, "in": 3.2, "out": 0.6, "bed": true},
+	"rot": {"stream": "res://assets/audio/music/rot_loop.ogg", "db": -10.0, "in": 3.2, "out": 0.6, "bed": true},
+	"overgrown": {"stream": "res://assets/audio/music/overgrown_loop.ogg", "db": -8.5, "in": 3.2, "out": 0.6, "bed": true},
+	"last_floors": {"stream": "res://assets/audio/music/last_floors_loop.ogg", "db": -11.0, "in": 3.2, "out": 0.6, "bed": true},
+	"refuge": {"stream": "res://assets/audio/music/refuge_loop.ogg", "db": -10.0, "in": 2.0, "out": 0.6, "bed": true},
+	"way_out": {"stream": "res://assets/audio/music/way_out_loop.ogg", "db": -9.0, "in": 1.5, "out": 0.6, "bed": true},
+	"after": {"stream": "res://assets/audio/music/after_loop.ogg", "db": -8.0, "in": 2.5, "out": 0.6, "bed": true},
+	"hunted": {"stream": "res://assets/audio/music/hunted_loop.ogg", "db": -11.5, "in": 0.8, "out": 4.0},
 }
+const BED_DRAIN := 3.0                # seconds one bed takes to give way to the next (a pulse coming in clears it in its `out` instead)
+const FELL_STREAM := "res://assets/audio/music/fallen_hit.ogg"
+## A phrase that plays once over whatever is on: file, dB.
+const STINGS := {
+	"quest_new": ["res://assets/audio/music/quest_new_hit.ogg", -6.0], "quest_step": ["res://assets/audio/music/quest_step_hit.ogg", -8.0], "quest_done": ["res://assets/audio/music/quest_done_hit.ogg", -5.0],
+	"met": ["res://assets/audio/music/met_hit.ogg", -8.0],
+}
+## The things after you, before the music says so: how many (the Deep counts as two), how near, how long before it starts and how long it holds once they have lost you.
+const HUNT_COUNT := 2
+const HUNT_NEAR := 460.0
+const HUNT_AFTER := 0.7
+const HUNT_HOLD := 5.0
+const HUNT_LOOK := 0.25
 const PULSE_HANDOVER := 0.45          # seconds: one pulse mood giving way to the other (both rise / fall in this)
 const CLEAR_HIT_STREAM := "res://assets/audio/music/victory_hit.ogg"
 const CLEAR_HIT_DB := -7.0
@@ -44,9 +68,21 @@ const SILENT_DB := -80.0
 var music_mood := "calm"
 var music_fade_scale := 1.0           # tests raise this to cross-fade in a blink
 var _music_claims: Array = []         # [{"node": Node, "mood": String}], oldest first
-var _mood_gain := {"calm": 1.0, "breach": 0.0, "breach_clear": 0.0}     # linear 0..1 each mood is currently at
+var _mood_gain := {}     # linear 0..1 each mood is currently at
 var _music_tick_msec := 0
-var _last_mood := "calm"
+var _bed_players := {}                # mood -> its player, for the places (`calm`, `breach` and `breach_clear` keep theirs above)
+var bed_mood := "calm"                # the bed of the place the player is in: it plays on, ducked, under anything louder
+var music_in_tests := false           # a test scene is no place: calm, and nothing hunts, unless a suite asks
+var fell := false                     # the player has just died: their music until the next scene
+var fell_player: AudioStreamPlayer = null
+var _fell_scene := ""
+var sting_player: AudioStreamPlayer = null
+var last_sting := ""
+var _met := {}                         # kind of thing -> it has come for the player before (this sitting)
+var _hunt_t := 0.0                    # > 0 counts up to HUNT_AFTER while they are after you
+var _hunt_hold := 0.0
+var _hunt_look := 0.0
+var _last_mood := ""
 var clear_hits := 0                   # how many times the win hit has fired (tests)
 var last_step_from := ""              # the sibling the last pulse-family start came in beside ("" = it started from its first beat) (tests: a headless player has no real position)
 
@@ -58,10 +94,25 @@ func _ready() -> void:
 	_ensure_music_bus()
 	_ensure_master_limiter()
 	# Background music (assets/audio/music) — lives on this autoload so it survives scene changes and keeps droning through the pause menu.
+	for mood in MUSIC_MOODS:
+		_mood_gain[mood] = 0.0
 	music_player = _make_music_player("MusicPlayer", "calm")
 	music_player.play()
 	breach_player = _make_music_player("BreachMusicPlayer", "breach")      # silent and stopped until something claims the mood
 	clear_player = _make_music_player("BreachClearMusicPlayer", "breach_clear")
+	for mood in MUSIC_MOODS:
+		if not mood in ["calm", "breach", "breach_clear"]:
+			_bed_players[mood] = _make_music_player("Music_" + mood, mood)
+	fell_player = AudioStreamPlayer.new()
+	fell_player.name = "FellPlayer"
+	fell_player.stream = load(FELL_STREAM)
+	fell_player.bus = MUSIC_BUS
+	fell_player.volume_db = -4.0
+	add_child(fell_player)
+	sting_player = AudioStreamPlayer.new()
+	sting_player.name = "StingPlayer"
+	sting_player.bus = MUSIC_BUS
+	add_child(sting_player)
 	clear_hit_player = AudioStreamPlayer.new()
 	clear_hit_player.name = "BreachClearHitPlayer"
 	clear_hit_player.stream = load(CLEAR_HIT_STREAM)
@@ -173,7 +224,111 @@ func wanted_music_mood() -> String:
 		var n = _music_claims[i]["node"]
 		if not is_instance_valid(n) or not (n as Node).is_inside_tree():
 			_music_claims.remove_at(i)
-	return String(_music_claims[_music_claims.size() - 1]["mood"]) if not _music_claims.is_empty() else "calm"
+	if fell:
+		return "after"
+	if not _music_claims.is_empty():
+		return String(_music_claims[_music_claims.size() - 1]["mood"])
+	return "hunted" if _hunt_hold > 0.0 else bed_mood
+
+
+## The bed a place has. `scene` = the file of the scene on screen ("" = between two: the last one stays).
+func place_mood(scene: String, floor_num: int, run: int) -> String:
+	match scene.get_file().get_basename():
+		"title_screen", "profile_select":
+			return "title"
+		"merchant", "maintenance", "elevator_interior":
+			return "refuge"
+		"lobby":
+			return "way_out"
+		"game_over":
+			return "way_out" if String(WorldState.run_outcomes.back()) == "survived" else "after"
+		"hallway", "building_floors", "room":
+			if floor_num <= 5:
+				return "last_floors"
+			if floor_num <= 12:
+				return "overgrown"
+			if floor_num <= 20:
+				return "rot"
+			return "night" if run >= 3 else ("afternoon" if run == 2 else "calm")
+	return bed_mood if scene == "" else "calm"
+
+
+## The scene on screen. (Asked for the music alone, which belongs to the screen and to no node: a pan's backdrop is not it, and mid-change there is none.)
+func _scene_on_screen() -> String:
+	var cs := get_tree().current_scene
+	return cs.scene_file_path if cs != null else ""
+
+
+## The player has died: a low hit, then the piano, until the scene changes.
+func music_fell() -> void:
+	if fell:
+		return
+	fell = true
+	_fell_scene = _scene_on_screen()
+	fell_player.play()
+
+
+## A short phrase over the music. A new one takes the place of the last.
+func music_sting(what: String) -> void:
+	if not STINGS.has(what) or sting_player == null:
+		return
+	last_sting = what
+	sting_player.stream = load(STINGS[what][0])
+	sting_player.volume_db = STINGS[what][1]
+	sting_player.play()
+
+
+## The first of each kind to come for the player is marked. Not where something louder is claimed (a breach room is its own welcome).
+func _first_of_its_kind(z: Node) -> void:
+	var kind: String = EnemyVoice.kind_of(z)
+	if _met.has(kind):
+		return
+	_met[kind] = true
+	if _music_claims.is_empty() and not fell:
+		music_sting("met")
+
+
+## How many of the things are after the player, near enough to matter (the Deep counts as two). None while the player is hidden, dead or changing floors.
+func hunters() -> int:
+	var p = get_tree().get_first_node_in_group("player")
+	if not (p is Node2D) or p.get("is_dead") == true or p.get("escaping") == true or Transition.busy or p.get("hide_spot") != null:
+		return 0
+	var n := 0
+	for z in get_tree().get_nodes_in_group("zombie"):
+		if z is Node2D and z.get("is_dead") != true and str(z.get("state")) in ["chase", "attack"] and z.can_process() and z.is_physics_processing() \
+				and absf(z.global_position.x - p.global_position.x) <= HUNT_NEAR and absf(z.global_position.y - p.global_position.y) < 90.0:
+			n += 2 if z.is_in_group("big_zombie") else 1
+			_first_of_its_kind(z)
+	return n
+
+
+## One look at who is after the player: it takes HUNT_AFTER of it to start the music and HUNT_HOLD without it to let go.
+func _hunt_tick(dt: float) -> void:
+	_hunt_look += dt
+	if _hunt_look < HUNT_LOOK:
+		return
+	if hunters() >= HUNT_COUNT:
+		_hunt_t += _hunt_look
+		if _hunt_t >= HUNT_AFTER:
+			_hunt_hold = HUNT_HOLD
+	else:
+		_hunt_t = 0.0
+		_hunt_hold = maxf(0.0, _hunt_hold - _hunt_look)
+	_hunt_look = 0.0
+
+
+func _place_tick(dt: float) -> void:
+	var scene := _scene_on_screen()
+	if fell and scene != "" and (scene != _fell_scene or get_tree().get_first_node_in_group("player") == null or get_tree().get_first_node_in_group("player").get("is_dead") != true):
+		fell = false                                                          # (the next character has woken, or the end card is up)
+	if scene.begins_with("res://tests/") or scene.begins_with("res://tools/"):
+		if not music_in_tests:
+			bed_mood = "calm"
+			return
+	else:
+		bed_mood = place_mood(scene, WorldState.current_floor, WorldState.current_run)
+	if not get_tree().paused:
+		_hunt_tick(dt)
 
 
 func _process(_delta: float) -> void:
@@ -182,7 +337,10 @@ func _process(_delta: float) -> void:
 	_music_tick_msec = now
 	if music_player == null:
 		return
+	_place_tick(dt)
 	music_mood = wanted_music_mood()
+	if _last_mood == "":
+		_mood_gain[music_mood] = 1.0                                          # the first thing heard is not faded up out of something else
 	if music_mood == "breach_clear" and _last_mood == "breach":
 		_play_clear_hit()                                                     # the last one fell: the song turns, once
 	_last_mood = music_mood
@@ -190,9 +348,15 @@ func _process(_delta: float) -> void:
 		var want := 1.0 if mood == music_mood else 0.0
 		var g: float = _mood_gain[mood]
 		var span: float = PULSE_HANDOVER if _is_handover(mood) else float(MUSIC_MOODS[mood]["in" if want > g else "out"])
+		if want < g and _is_bed(mood) and _is_bed(music_mood):
+			span = BED_DRAIN
 		g = move_toward(g, want, dt * music_fade_scale / span)
 		_mood_gain[mood] = g
 	_apply_music_levels()
+
+
+func _is_bed(mood: String) -> bool:
+	return mood == "calm" or MUSIC_MOODS[mood].get("bed", false)
 
 
 ## The family a mood belongs to ("" for the bed, which is its own thing).
@@ -221,7 +385,7 @@ func _player_for(mood: String) -> AudioStreamPlayer:
 			return breach_player
 		"breach_clear":
 			return clear_player
-	return null
+	return _bed_players.get(mood)
 
 
 func _apply_music_levels() -> void:
@@ -237,7 +401,7 @@ func _apply_music_levels() -> void:
 		var g: float = _mood_gain[mood]
 		if g <= 0.001:
 			p.volume_db = SILENT_DB
-			if mood != "calm" and p.playing:
+			if mood != "calm" and mood != bed_mood and p.playing:
 				p.stop()                                                      # the pulse starts again from its first beat on the next entry
 			continue
 		p.volume_db = float(MUSIC_MOODS[mood]["db"]) + linear_to_db(g)
@@ -309,9 +473,21 @@ func _input(event: InputEvent) -> void:
 		get_tree().call_group("loot_ui", "leave")
 		get_viewport().set_input_as_handled()
 		return
+	if is_pause and not PauseMenu.visible and between_places():
+		get_viewport().set_input_as_handled()
+		return
 	if is_pause or PauseMenu.visible:
 		PauseMenu.handle_cancel()
 		get_viewport().set_input_as_handled()
+
+
+## Nobody is anywhere yet: the last beat of a death, a black fade, a pan between two floors or balconies. No menu opens in it - Save and Quit here wrote down half a crossing, or went to the
+## title with the game over still running behind it (it then threw the player back into a hallway), and Quit without saving walked away from the death.
+func between_places() -> bool:
+	if Transition.busy or StairPan.panning or BalconyPan.panning:
+		return true
+	var p = get_tree().get_first_node_in_group("player")
+	return p != null and (p.get("is_dead") == true or p.get("escaping") == true)
 
 
 ## The journal key: opens the book, or closes it if it is already open. Refuses while anything else owns the screen.
@@ -323,7 +499,7 @@ func _toggle_journal() -> void:
 		journal.close()
 		get_viewport().set_input_as_handled()
 		return
-	if PauseMenu.visible or get_tree().paused or WorldState.loot_open:
+	if PauseMenu.visible or get_tree().paused or WorldState.loot_open or between_places():
 		return
 	for m in get_tree().get_nodes_in_group("modal_panel"):
 		if m.visible:

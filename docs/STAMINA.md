@@ -8,14 +8,16 @@
 
 > "…as it is currently I can get my pushes and attacks in and then move away from the enemy aggro range so I can regen to max. It's lazy and takes the stress out of managing health and stamina."
 
-So: stamina is spent by actions, and comes back from only three places: **rest** (a merchant floor's rest slot, and a full bar at the start of every run), **items** (the Ice Pack), and a small **reserve refill** that exists so the character is never stranded.
+So: stamina is spent by actions, and comes back from only three places: **rest** (a merchant floor's rest slot, and a full bar at the start of every run), **items** (the Ice Pack, and a little from a First Aid Kit or Painkillers), and a small **reserve refill** that exists so the character is never stranded.
 
 ## The rules
 
 - **The bar is 100 points** (the old scale, so every existing "+30 max stamina" keeps its meaning). The bottom **20** is the **reserve** ("the emergency section"); the line is `WorldState.get_reserve_line()`.
-- **Costs** (`StaminaRules`): a shove **16**; a swing **7 / 10 / 13** (knife / sword / bat: all under a shove, "so the player can keep the movement and action going"); walking at the combat pace **1 a second**; running **3 a second** (per distance that is 1.5x a combat walk, because a run is twice as fast); walking in the scavenge stance is free; a rope climb **12**; the dive roll costs what a shove costs.
-- **5 x 16 + 20 = 100**: five shoves from a full bar, and one emergency shove out of the reserve.
-- **The sliver.** A swing, a shove, a roll or a climb needs its cost **+ 1 point** (`StaminaRules.can_pay`) and can never be what empties the bar. An emergency shove from a full reserve leaves 4 (the Tenant 8, the Super 2). So a collapse only ever comes from running out of breath, never from fighting. A shove "must never activate the exhaustion but should be very very close to it".
+- **THE FAIRNESS DIAL (owner, 2026-12-26, a TEST).** After two playtests the same night: *"stamina ran out way too fast that it went from a manageable part of the game design to overwhelmingly not great in practice. Stamina needs to be something the player has in mind but not something that needs to be actively micromanaged all the time. Let's run a test where we half the numbers on everything and see where that leaves us."* `StaminaRules.COST_SCALE` (**0.5**; 1.0 is the old game) multiplies every COST below. What comes BACK is not scaled (the bar, the reserve and its refill, Ice Packs, First Aid Kits, Painkillers, rests), so a full bar and every item go twice as far. Turn that one number when the next testers have played; the tests follow it.
+- **Measured, old costs against new** (2026-12-26, `bot_sweep.py --configs human`, seeds 101-104, 12 characters each): time spent in the reserve 62 % -> **39 %**, collapses 6 -> **1**, stamina spent a kill 10.9 -> 7.5; floors descended 11.1 -> 12.0 and hits taken a kill 0.31 -> 0.38, both inside the noise of 12 lives. So it bites less often without making the bot live longer. The bot walks in the free scavenge stance whenever it can; a person who stays in the combat stance was paying far more.
+- **Costs, before the dial -> now:** a shove 16 -> **8**; a swing 7 / 10 / 13 -> **3.5 / 5 / 6.5** (knife / sword / bat: all under a shove); walking at the combat pace 1 -> **0.5 a second**; running 3 -> **1.5 a second**; a rope climb 12 -> **6**; a flat's boards by hand 20 -> **10**; walking in the scavenge stance is free; the dive roll costs what a shove costs. **Elsewhere in this page a price with no dial beside it is the price BEFORE it.**
+- **10 x 8 + 20 = 100**: ten shoves from a full bar, and two emergency shoves out of the reserve (five and one before).
+- **The sliver.** A swing, a shove, a roll or a climb needs its cost **+ 1 point** (`StaminaRules.can_pay`) and can never be what empties the bar. So a collapse only ever comes from running out of breath, never from fighting. A shove "must never activate the exhaustion but should be very very close to it".
 - **The refill.** In the reserve (stamina at or under the line) and **only in the scavenge stance**, stamina refills at **4 a second**, from the first frame (no pause), up to the line and no further. Above the line nothing refills it. Standing still in the combat stance does not refill (the owner's rule that a player must "switch to scavenge mode" to recover). A collapse refills the same way while the character lies there.
 - **The collapse.** Running or combat-walking can spend the reserve all the way to zero. A step that takes the bar to **zero** is a collapse (`Player.is_exhausted`): about 3 seconds on the floor, no movement, no swing, no shove, no stance change, nothing answers an [interact] press, the things can still reach (and hurt) them. They get up in the **scavenge stance** with what refilled meanwhile (about 12, still inside the reserve). Standing at an empty bar is not a collapse: zero is reached by moving. God mode never collapses.
 - **Every action the game requires must be payable from the reserve** (the climb, the shove, a swing). Optional work is not: see barricades.
@@ -23,21 +25,24 @@ So: stamina is spent by actions, and comes back from only three places: **rest**
 - **Overload** (a load with no backpack) still halves the bar, but putting the load down no longer sends stamina to FULL: the bar gets its size back and nothing else (that was a free refill).
 - **A max-stamina perk hands over the points it adds** (stamina only comes back by rest and items now); a drawback that shrinks the bar cuts what stood above it.
 - **The Ice Pack** is 2 uses of 25 points each (it was 35 % of the bar a use); it is not burned at a full bar.
+- **A First Aid Kit gives back 16 when it heals** (owner, 2026-12-25: "some health items are versatile and offer stamina replenish too"): two shoves, two cells of the bar (one before the dial). **Painkillers give back 8 a use**, one cell (owner, the same day: "a smaller amount on painkillers"); a bandage only heals and an Ice Pack only gives stamina, and those two are the common finds: whatever does both is rarer, in the rooms and on the things (`stamina_test`). `StaminaRules.HEAL_BREATH` is the table, by item id. The kit is still not spent at full health, a half-strength one gives half, and Cold Hands is for Ice Packs only.
 
-## The four characters
+**What it comes to in play** (round 60, 30 bot lives; `docs/ENEMY_TUNING.md` 3): about 480 points spent in a life, 11 a kill, 58 % of the life at 20 or under. It is what ends a run now. The options, one of them measured (a refill of 6 a second), are there; nothing was changed.
 
-| | Shove | Swing (bat) | Run | Reserve | Emergency shoves | Leaves after them | Shoves in a full bar |
-|---|---|---|---|---|---|---|---|
-| Joe (the Tenant) | **12** | 11.05 (-15 %) | 3 | 20 | 1 | 8 | 8 |
-| Vivianne (the Neighbour) | 16 | 13 | **2.4** | **36** | **2** | 4 | 6 |
-| Alex (the Super) | **18** | **9.1 (-30 %)** | 3 | 20 | 1 | 2 | 5 |
-| Amina (the Nurse) | 16 | 13 | **2.0** | 20 | 1 | 4 | 6 |
+## The four characters (prices before the dial: halve every shove, swing and run)
+
+| | Shove | Swing (bat) | Run | Reserve | Emergency shoves now | Shoves in a full bar now |
+|---|---|---|---|---|---|---|
+| Joe (the Tenant) | **12** | 11.05 (-15 %) | 3 | 20 | 3 | 16 |
+| Vivianne (the Neighbour) | 16 | 13 | **2.4** | **36** | **4** | 12 |
+| Alex (the Super) | **18** | **9.1 (-30 %)** | 3 | 20 | 2 | 11 |
+| Amina (the Nurse) | 16 | 13 | **2.0** | 20 | 2 | 12 |
 
 Each character's package is meant to be worth roughly the same 8-10 % of a typical spend in their own style (an unmeasured guess until the bot sweep, stage E). Vivianne's price is built in: the refill is still 4 a second, so filling her 36 takes 9 seconds, and only 64 points sit above her line (four bare-handed barricade tears a bar). Joe's old "two shoves from a full bar" and Vivianne's "+15 % regen" are gone. The owner wrote "Aaron" for the Super and "less push": read as Alex, and as dearer pushes (see `docs/CHARACTERS.md`).
 
 ## Barricades (stage B; BUILT)
 
-- **A flat's barricaded door is OPTIONAL work** (`door.gd`). Tearing the boards off costs what a shove costs bare-handed (`WorldState.push_cost()`: 16, Joe 12, Alex 18) and half of that with a tool, paid only from stamina **above the reserve** (`StaminaRules.can_pay_above_reserve`: `stamina - what is left to pay >= the line`): in the reserve the character is locked out, tool or no tool (the prompt reads *"Barricaded  Too winded to tear it down"* and the press says *"I haven't got the strength to spare for this."*). From a full bar that is five bare-handed removals (100 -> 20) or ten with a tool. It is **paid as the work is done** (the share of the job done this frame), so a job picked up again is never charged for what is already torn off (the old code re-charged the whole banked fraction on its first tick: a resumed removal paid twice); if the bar can no longer pay it from above the line mid-job (something took the stamina), the work stops there and what is done is banked. God mode is exempt. `BARRICADE_STAMINA_FRACTION_*` and the old "3 bars to start" gate are gone. `stamina_test._test_door_boards` pins all of it (10 mutations, all killed).
+- **A flat's barricaded door (rebuilt 2026-12-26, owner: "a bit of a softlock if a player cannot remove barricades without a weapon. We should at least allow stamina to be used... at a full 20 points, meaning it can be used once with our emergency replenish stamina too").** Bare hands: **20 points for everybody, 10 with the dial** (`StaminaRules.BOARDS_COST`; Brace and a character's cheaper shove do not touch it), and a FULL RESERVE always pays for one door, two with the dial (`can_tear_boards`); it stops at the sliver, never a collapse. Short of that the prompt says "Catch your breath first". A weapon or a screwdriver in the hand: **no stamina**, wear instead: two uses of a weapon, ONE of the screwdriver's five. Clothes, a rope, a fuse and the crowbar are not tools for this: with one in the hand the work is bare-handed and it is not used up (`door.pries_boards`). The reserve does not refill while bare hands are on the boards (`WorldState.hold_refill`). Paid as the work is done, so a job picked up again is never charged twice, in stamina or in wear; a tool that breaks on the last board still clears the way. **What is behind the boards:** a locked door is still locked; a door that was only shut now stands OPEN (it used to need a weapon to force, so somebody with none paid for the boards and still could not get in). This replaces the 2026-12-11 rule that the reserve locks you out. `stamina_test._test_door_boards`.
 - **A stairwell barricade must never lock progress.** There is no crowbar in the maintenance rooms (the owner's call: option 2). The hand-pry route already existed (18 s, loud, costs a rest slot and a building shift, you arrive drained: `PRY_EXHAUST_FRACTION`, no stamina gate); stage B adds the second way: on a down stairwell the pile now sits **on the steps** (one crate wide, three high, toward the wall: `barricade_prop.gd` `on_steps`), the banister beside it stays in view, and the **banister jump is allowed over a barricade** (`stairwell.vault_refusal` no longer refuses it): 1-2 states of injury and nothing else (no building shift, no rest slot, no spent bar), the barricade stays up for the climb back UP, and the first press says *"The stairs are choked, but the banister's clear. A long drop - press [W] again to jump."* A Soft Landing perk takes a state off the fall (stage C). `docs/STAIR_BARRICADES.md` 2c; `banister_test` (a live jump over a real seeded barricade), `building_floors_test` (the pile measured against the banister zone and the walls).
 
 ## Upgrades (stage C; BUILT)
@@ -64,30 +69,28 @@ Every perk below is an ordinary entry in `WorldState.UPGRADE_POOL` or `Progressi
 - **Second Wind, the workbench proc `X_wind`.** A kill has a chance (30 % + 5 % a tier) to give back **one swing's cost**, never a share of the bar; a gun's kill gives back a knife's swing (`StaminaRules.wind_weapon`). It cannot refund more than the swing cost.
 - **The Ice Pack.** Two uses of 25 points each, none spent at a full bar. It turns up in every kind of room now (a share of a room's finds: bathroom 12.5 %, bedroom 4.8 %, kitchen 6.5 %, dining room 5.7 %, study 2.4 %, living room 2.2 %: on a par with Bandages and Painkillers in the bathroom and rarer elsewhere); the pack ring's action reads USE, and the codex says what a dose restores.
 
-## The bar (stage D; BUILT, code-drawn for now)
+## The arc (round 75; it replaced the bar of stage D)
 
-The owner: no numbers on screen, "we can certainly improve the stamina bar look", and the Pixel Lab subscription will bring a UI rework that redoes the bar again. So this is a **code-drawn interim**, built so that re-skinning it later does not touch what it MEANS. It stays the name row's 5 px underline (`hud_wheel_test` pins it thin, at most 6 px high, spanning the name and the stance chip: about 150 px with COMBAT, wider with SCAVENGE); what changed is what it shows.
+The owner: *"the stamina bar is such an integral part of the game systems and it's this drab brownish thin looking line now"*; *"what about an intuitive arc that wraps around our UI avatar"*; *"a bit closer to the head"*. Every framed gauge was refused ("a bit too much like a pressure valve system"), so it is only colour: a swipe of the game's own big pixels round the character's head, red at the near shoulder, over the top through yellow, green at the far one, which **dries up back toward the red** as it is spent. The road there is `docs/ui_concepts/README.md`.
 
-**It reads in shoves.** The bottom block is the **reserve**, a deeper brass, set off from the rest by a 2 px notch. Above it the bar is cut into push-sized **cells**: one cell is one shove, so "five shoves from a full bar" is simply five cells. The cuts are measured off the character's own numbers every frame (`get_reserve_line()`, `push_cost()`, `get_max_stamina()`), so another character, a perk or a boon re-cuts them: the default 100 / 20 / 16 gives five cells; Joe's shove of 12 gives seven narrower ones; Vivianne's reserve of 36 gives four; Alex's 18 gives five with a part-cell on top. A cell narrower than 3 px keeps no divider (a very deep bar stays readable).
+**Round 76, where it lies** (the owner of the arc over the head: *"looks like clown hair"*; *"going down from the left side of the avatar and arc under past the shoulder... a bit wider at the top and gradually as it becomes red have it become more slender until it eventually just peters out to one pixel about halfway across the avatar body"*; then *"the sheer amount of colour going on there"*): a crescent, one true circle on its outer edge, thick and green beside the top of the head, round by the left, in front of the shoulder, to one red pixel under the middle of the chest. Its colours are muted and run into each other. The figure is cut to the circle on that side (`ring` in the portrait's shader). It replaces the arc over the head wherever this page still says so.
 
-| what is happening | what the bar does |
+**The red end is the reserve**, as long as that character's own reserve (Vivianne's is nearly twice Joe's). The old bar's shove-sized cells went: marked on the arc they looked like dirt on it.
+
+| what is happening | what the arc does |
 |---|---|
-| spending, filling | the fill eases toward the true value; a lighter **tail** trails what was just spent and then closes; a highlight **sweeps** along a refill (an Ice Pack, a rest) |
-| in the reserve | the lit block warms from brass through amber to red as it empties |
-| running it down | in the reserve with the points still falling (a run, a combat walk, an emergency shove): the block and the frame **pulse hot** |
-| catching breath | the reserve refilling (the scavenge stance, or down on the floor): a slow **breath**, the block swelling lighter and settling |
-| a collapse | **one flash** across the bar, then it sits dim with a red edge until they are up |
-| Adrenaline | a gold **glow** round the bar while a run is free; it **flickers** for the surge's last 2 seconds |
+| spending, filling | the colour eases toward the true value; a pale **tail** trails what was just spent and then closes; a highlight **runs** along a refill (an Ice Pack, a rest) |
+| in the reserve | only red is left, deepening as it empties |
+| running it down | in the reserve with the points still falling: the red and its edge **pulse hot** |
+| catching breath | the reserve refilling: a slow **breath**, swelling lighter and settling |
+| a collapse | **one flash**, then it sits dim with a red edge until they are up |
+| Adrenaline | a gold **glow** round it while a run is free; it **flickers** for the surge's last 2 seconds |
 
-**Reduce flashing** (`SettingsManager.reduce_flashing`) turns the collapse's white-hot flash into a soft red wash and the flicker into a gentle fade that never goes dark. The other motions are slow (a pulse 0.55 s, a breath 3.2 s, a throb 1.1 s). The bar's own flash and flicker were NOT measured against WCAG 2.3.1 (`docs/FLASHING.md` measured only the Seam, the fuse box and the fire); they are a few pixels at 1x.
+**Reduce flashing** (`SettingsManager.reduce_flashing`) turns the collapse's white-hot flash into a soft red wash and the flicker into a gentle fade.
 
-**No new words.** The stance tooltip stays one line a mode (the owner's round 54b cut), and the only breath words anywhere are the existing ones ("Out of breath!", "Too winded to swing.", "I'm not winded.", "Last gasp - still on your feet."). A one-line hint the first time the reserve is entered is the owner's call.
+**Logic and look are apart**: `scripts/hud_stamina.gd` holds the pure functions (`reserve_colour`, `ramp_colour`, `breath`, `flicker`, `flash_wash`, `effects`: the five flags the look reads), and `paint()` is the only place a colour or a size is chosen, on the same grid as the avatar (`arc_cells`: `CENTRE`, `RADIUS`, `THICK`, `FROM`, `TO`). `HUD._feed_stamina_bar` feeds it every frame. `tests/stamina_bar_test.gd` samples the paint like pixels. To see it: `tools/scene_capture.gd` with `ws:stamina:15`.
 
-**Logic and look are apart** (so the Pixel Lab pass replaces the look and keeps the logic): `scripts/hud_stamina.gd` holds the pure functions (`segment_edges`, `reserve_colour`, `breath`, `flicker`, `flash_wash`, `effects`: the five flags the look reads), the bar's state (`set_values`, `set_context`, `fx`) and `paint(w, h)`, which is the ONLY place a colour or a size is chosen: it returns `[Rect2, Color]` back to front and `_draw` just draws the list. `HUD._feed_stamina_bar()` feeds it every frame, because a free Adrenaline run changes no stamina and so fires no event; it also re-syncs the points when the bar has drifted from the truth (a perk that changed the bar's size, a value set without an event). A reskin replaces `paint()` and its constants; the checks that pin the logic stay, and the ones that sample painted colours move with the new paint.
-
-**Seeing it.** `tools/stamina_bar_gifs.sh OUT_DIR` draws the real script on the engine's own renderer (xvfb + GL) into a captioned contact sheet (every look, the four characters' cuts, the reduce-flashing versions) and a GIF of a spell of play; `tools/scene_capture.tscn` plays it in the live HUD (`ws:stamina:N`, `ws:surge_left:N`, `ws:is_scavenge_mode:1` + `hud:update_mode_indicator`, `prop:player:.:is_exhausted:1`). The round 54d captures sampled the live HUD's pixels: the brass reserve 181,133,69, the gold cells 219,204,140, the amber 237,148,56, the Adrenaline frame 191,168,99 and the down frame 158,43,38 are exactly the design colours.
-
-**Not built** (owner calls): a surge **cooldown** indicator (the 60 s before it can fire again is not drawn); a taller or wider bar, which waits for the UI rework; the collapse's pose (see Art).
+**Not built** (owner calls): a surge **cooldown** indicator (the 60 s before it can fire again is not drawn).
 
 ## The bot (stage E; BUILT, measured thinly)
 
@@ -109,3 +112,9 @@ The collapse's pose is a **placeholder**: Joe's doubled-over `dying_idle` clip, 
 - Against a single slow walker (40 px/s) the reserve is a retreat-and-recover: a scavenge walk (80 px/s) outpaces it. It bites with crowds, fast creatures and dead ends: a watch item for the sweep.
 - The dive roll is priced as a shove; the owner may want it dearer.
 - Whether the dead should hear a collapse (it makes no noise today).
+
+## Round 77: the arc drawn again
+
+Owner: *"it just looks sort of limp and the arc itself is lopsided, it's not really a good arc... I still think of Viewtiful Joe, and other games that have very stylised UI bars with popping colour."* `scripts/hud_stamina.gd` is a true arc of one circle (centre 17.5, 11, radius 15 big pixels) drawn at half the
+avatar's pixel, 6 wide at the top and half a pixel at the tail, with slanted ends, saturated colours, a gloss line and a shaded edge, a white-hot leading edge, sparks where it is being spent and a pop when it fills. The figure is clipped to the same circle below its middle (shader in `hud.gd`). Dials at the top of
+the file; `stamina_bar_test`. A blow no longer reddens the player on screen: the AVATAR flashes red once (`hud_avatar.gd` `HIT_RED_TIME`), and blinks red while dying.

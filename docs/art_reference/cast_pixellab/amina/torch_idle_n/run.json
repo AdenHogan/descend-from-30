@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "d0887646-81c6-40a1-8cc1-21ffd2990943",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "standing with one arm raised in front with the elbow bent and close to the ribs and only the forearm pointing forward, the closed fist held a little in front of the chest at the height of the ribs, holding it steady, the other arm hanging at the side, breathing slightly, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "67737172-f1cb-4579-a485-d4c6df097944"
+}

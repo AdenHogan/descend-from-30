@@ -32,8 +32,6 @@ const CHANCE := {
 const HP := {"defender": 8, "waiter": 4, "hider": 3, "host": 4, "patient": 4}
 const AMMO_MIN := 4
 const AMMO_MAX := 7
-const LOOKS := [1, 2, 3, 4, 5, 6]               # assets/homeless-character-pixel-art-pack/<n>
-const STICK_LOOK := 2                           # look 2 carries a bat in its own art (WorldState.RESIDENT_STICK_LOOK)
 # What a defender carries: item id -> weight, by run (the dead are armed better as the building empties).
 const DEFENDER_WEAPONS := {
 	1: {"001": 4, "002": 4, "012": 3, "014": 3, "013": 1, "003": 1, "004": 1},
@@ -49,7 +47,7 @@ const RESCUE_GIFTS := {"006": [4, 0], "010": [3, 0], "005": [3, 0], "016": [3, 4
 
 # The corridor (building_floors.tscn): the lift, and where a defender holds.
 const LIFT_X := 1029.5
-const WAITER_X := 984.0                          # 45 px left of the lift doors
+const WAITER_X := 1046.0                         # in front of the lift's right-hand door, back to us (round 60; it stood 45 px left of the doors and beat on the wall beside them): 41 px from a defender holding that side's stairs
 const STAIR_POST_X := {"left": 335.0, "right": 1005.0}    # ~150 px in from the stair trigger (188 / 1162)
 const DOOR_POST_OFFSET := 56.0                   # beside an apartment door
 const FIRST_FLOOR := 1
@@ -133,6 +131,8 @@ static func corridor_records(floor_num: int) -> Array:
 	for role in ["defender", "waiter"]:
 		if not role_fits(role, floor_num):
 			continue
+		if role == "waiter" and QuestLift.floor_of() == floor_num:
+			continue                                  # the maintenance worker has the lift
 		if role == "defender" and (not quest_npcs.is_empty() or not rescue.is_empty() or not haven.is_empty()):
 			continue                                  # the floor's armed post is a quest giver's — the one who is shouting — or the one you stood by
 		var rec := _settled(corridor_key(floor_num, role), role, floor_num, "")
@@ -204,11 +204,8 @@ static func _roll(key: String, role: String, floor_num: int, apt: String, forced
 			var g := _weighted_gift(rng)
 			gift = g
 			gift_n = int(GIFTS[g][1])
-	var look: int = LOOKS[rng.randi() % LOOKS.size()]
-	if weapon in WorldState.RESIDENT_STICK_WEAPONS:
-		look = STICK_LOOK
-	elif look == STICK_LOOK:
-		look = 1 + (look % LOOKS.size())               # only a bat-holder wears the stick look
+	var looks: Array = NeighbourRig.pool()
+	var look: int = looks[rng.randi() % looks.size()]
 	var post := 0.0
 	var post_kind := ""
 	match role:
@@ -270,7 +267,7 @@ static func register_haven(rec: Dictionary, kind: String) -> bool:
 		if place != "f%d" % f or not can_haven_floor(f):
 			return false
 	var snap := {}
-	for k in ["look", "weapon", "ammo", "post", "post_kind", "spot", "max_hp"]:
+	for k in ["key", "look", "weapon", "ammo", "post", "post_kind", "spot", "max_hp"]:
 		snap[k] = rec.get(k)
 	return WorldState.note_haven(place, {"kind": kind, "floor": f, "apt": apt if place == apt else "", "snap": snap})
 
@@ -294,6 +291,10 @@ static func haven_for_floor(floor_num: int) -> Dictionary:
 			"x": -1.0, "post": float(snap.get("post", 600.0)), "post_kind": str(snap.get("post_kind", "")), "spot": float(snap.get("spot", 0.5)),
 			"met": 0, "aided": true, "calm": false, "gave": false, "quest": "", "haven": true, "helped": true, "credited": true,
 		}
+		var was = all.get(str(snap.get("key", "")), {})         # a favour not yet asked for is still owed
+		if was is Dictionary and was.has("favour"):
+			all[key]["favour"] = was["favour"]
+			all[key]["tips"] = int(was.get("tips", 0))
 	return all[key]
 
 
@@ -391,7 +392,7 @@ static func rescue_dead_key(rec: Dictionary, i: int) -> String:
 ## How many of the three are still to be killed (the kill memory holds the ones already put down this run).
 static func rescue_remaining(rec: Dictionary) -> int:
 	var n := 0
-	for i in RESCUE_DEAD:
+	for i in int(rec.get("foes", RESCUE_DEAD)):         # (quest 006 sends its own number: scripts/quest_breach.gd)
 		var k := rescue_dead_key(rec, i)
 		if not WorldState.killed_zombies.has(k) and not WorldState.followed_away.has(k):      # (one that followed the player away is no longer here)
 			n += 1
@@ -436,10 +437,3 @@ static func _weighted_gift(rng: RandomNumberGenerator, table: Dictionary = GIFTS
 	return _weighted(w, rng)
 
 
-## The dead/alive census for tests and the journal: records for a floor this run that are alive.
-static func living_on_floor(floor_num: int) -> Array:
-	var out: Array = []
-	for r in corridor_records(floor_num):
-		if not bool(r.get("dead", false)):
-			out.append(r)
-	return out

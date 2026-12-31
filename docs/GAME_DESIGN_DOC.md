@@ -81,6 +81,7 @@ a stair gate (staged: key → apartments → barricade choice → open) → 3004
 zombie comes from the left stairs and holds until it falls) → *force the lock vs. kill it and snap the club* → 3005
 gives a guaranteed Hammer → descend to 29 (one-way on the first run).
 
+- **Round 67:** what to DO is on a card at the top of the screen with the buttons drawn for the device in use, an arrow to the place; every line waits for a press; the neighbour cannot kill a learner.
 - Prompts are player-speech dialogue (`HUD.show_dialogue`) and gameplay-pausing teaching beats
   (`TutorialManager`); every line lives in `TutorialManager.LINES`. Wall hints are handwritten blood-text
   (`blood_text.gd`), not popups.
@@ -106,20 +107,23 @@ guarantee the player can never be walled in.
 
 ### 4.2 Combat (BUILT)
 - **Melee** (hammer, golf club, katana, knife, etc.) — a landed swing costs 1 durability; reach is measured
-  horizontally with a plane tolerance; hurt enemies blink and are passable but never immune.
-- **Gun** — 8-round-per-slot ammo stacking, an 18-round magazine, a worn-mark system (8 marks, one per 6 rounds),
+  horizontally with a plane tolerance; hurt enemies blink and are passable but never immune. A knife does 2, a sword 3, a blunt
+  weapon 3 and a knockdown (round 60: a blade did 1; `ENEMY_TUNING.md`).
+- **Gun** — bullets stack 40 to a slot, an 18-round magazine, a worn-mark system (8 marks, one per 6 rounds),
   reload-on-use, headshots, damaged-gun inaccuracy; gunfire is the loudest thing in the game.
 - **Push** — shoves **one** enemy; the Big zombie is passable for a moment instead of stunned; anything that can
   strike you can be shoved and a shove opens the way through the crowd it was aimed into.
 - **Throwables** — Canned Food (can), Empty Bottle (shatters), Molotov (item 039: bursts into a splash fire).
   Cans and bottles are noise-and-distraction tools; the Molotov is a weapon.
-- **Crowds** fight from ranked positions, not one blob; the player can always fight their way through.
+- **Crowds** fight from ranked positions, not one blob; the player can always fight their way through. They **take turns** (round 60,
+  `ENEMY_TUNING.md`): a body rests after its own blow, and the blows from one side fall on a beat (1 s at the top, 0.65 s at the bottom);
+  from both sides they come twice as fast. A shove goes to the one whose blow is coming.
 - Hits are not instant damage-to-death: the player has six visible health stages (Healthy → Dying), bites hurt,
-  burning enemies hit twice as hard, and fire damages whoever walks (not sprints) through it.
+  burning enemies hit twice as hard, and fire burns whoever goes through it, sprinting or not.
 
 ### 4.3 Health and healing (BUILT)
 Bandages, ice packs, first-aid kits, painkillers and food heal by amounts that upgrades modify. Health shows as a
-portrait (four character sets × six stages) in the bottom-left.
+living portrait in the bottom-left: the character's own head, six stages (round 75, `docs/CHARACTERS.md` "The face in the corner").
 
 ### 4.4 Inventory, the backpack and crafting (BUILT — `BACKPACK.md`)
 - **The backpack is an in-world item.** A new game's characters begin with **pockets only** (2 slots, one carried
@@ -136,8 +140,8 @@ portrait (four character sets × six stages) in the bottom-left.
 
 ### 4.5 Durability, repair and breakage (BUILT)
 Weapons and tools wear and **stay as BROKEN items** (not deleted); a Toolbox repairs the first repairable item; forcing
-doors and tearing barricades cost durability; a gun loses a mark per 6 rounds. In-hand box: a little vial whose smoky
-colour is the held item's condition (green → red → grey).
+doors and tearing barricades cost durability; a gun loses a mark per 6 rounds. What is in hand shows beside the
+avatar: five pips are its condition (green → red), dim when put away.
 
 ### 4.6 The four characters (BUILT — `CHARACTERS.md`, `CHARACTER_STORIES.md`)
 Joe (steady all-rounder; cheaper push + melee), Vivianne (endurance, quieter, slower sprint), Alex (exact hearing,
@@ -148,11 +152,11 @@ carries a personal quest** (banner + journal). The cast/portraits/names are sing
 ### 4.7 Controls, HUD and journal (BUILT — `CONTROLS.md`)
 - One table (`scripts/input_scheme.gd`) builds the InputMap: keyboard + mouse, gamepad, Android touch, four bind
   slots per action, rebindable in Settings, **device-aware prompts** (`[{interact}]` tokens).
-- No bottom bar: the HUD floats — portrait bottom-left with name / mode / stamina bar and the in-hand vial, pack
+- No bottom bar: the HUD floats — the living avatar bottom-left in its stamina arc with what is in hand beside it, no frames (round 75), pack
   button bottom-right, notes + scrap top-right.
 - **Journal** (click the portrait / J): a worn journal of loose papers in each character's own handwriting — Story
   (profile, traits, the cross-run chronicle), Quests, Map (a scrollable plan of all 30 floors + lobby that fills in as you see things: each floor's doors and their state, stairs, lift, maintenance door, flames and soot, the dead and people seen, bodies; `BuildingMap`), Codex.
-- Dev F1 menu (god mode, warp, spawn item, set run / hazard / health…).
+- Dev F1 menu (god mode, warp, spawn item, set run / hazard / health, put any quest in any flat…).
 
 ## 5. Economy and progression (BUILT — `STORE_DESIGN.md`, `SCRAP_UPGRADES.md`, `PROGRESSION.md`, `PERKS.md`)
 
@@ -219,31 +223,34 @@ drop that lands on the floor below). Stair layout is a pure function of the floo
 Three modules side by side (bedroom, kitchen, bathroom, study, living room, dining room — **30 variants**, each with
 run looks, lamps, live details like a dripping fridge or a TV, a window onto the city, a doorway saddle, and a back plane to step up to).
 Layout is seeded and stable. **Searched furniture opens** (10 openings on the base modules). Burnt flats look burnt.
-**Bedrooms are laid from a seed** (round 47, `docs/FURNITURE.md`): a bare shell plus furniture-as-assets under data-driven logic (no bed in a kitchen); 5 styles, no two rooms alike. The other five room types are still baked modules; story rooms (breach / burnt / the dead / tutorial) stay baked.
+**Rooms are laid from a seed** (round 47, all six room types; `docs/FURNITURE.md`): a bare shell plus furniture-as-assets under data-driven logic (no bed in a kitchen); 5 styles a type, no two rooms alike. The story rooms (breach / burnt / the dead / tutorial / the gun-cabinet lodge) stay painted as one picture.
 Rooms follow a **locked template** (`docs/blueprints/`) so outside artists can draw to it.
 
 ### 7.3 Doors (BUILT)
 Open / locked (key) / weak (force, costs durability — a 2-second channel, loud from the first heave) / barricaded
 (boards torn off one at a time) / breached (a torn-out doorway) — ten door styles by section. Door states decay across
-runs (some locked flats open or barricade; more breaches).
+runs (some locked flats open; more breaches). **What a flat holds follows its door** (round 56, `ITEMS_SHEET.md` "What a door is worth"): barricaded flats carry
+twice the weapons and three times the building items and always one piece of gear; open flats half.
 
 ### 7.4 Residents (BUILT v1 — `RESIDENTS.md`)
 Survivors behind LOCKED doors: **scared** (run, cower, beg), **hostile** (square up, threaten, attack), **trader** (swap
-offers). They shout, can be fought, die, and return as revenants. Their lines are the owner's, in `data/npc_dialogue.json`.
+offers). They shout, can be fought, die, and return as revenants. **Since round 64 every one can be talked to:** each is short of one thing; bring it and they are a friend, owe a favour and are
+still there in the next run; a trader's whole stock can be haggled over. Their lines are the owner's, in `data/npc_dialogue.json`.
 
 ### 7.4b Survivors, allies and the smarter dead (BUILT v1 — `NPC_AI.md`)
 People the building still has, placed by context: armed **defenders** holding a stairwell or a door in the corridor, **waiters** by the
 lift (bang in threes — the dead hear it), **hiders** crouched at the back of walk-in flats. Every one perceives → decides one of a few NAMED
 behaviours → acts, and shows a **tell** over its head (`!` alert, `?` search, `…` fear). **Round 41 — they are theatre:** they swing and shoot at
 the dead and the dead bite them, the hit animations all play, but **nothing is wounded and nothing dies from it** and they never run out of rounds
-(`AllyCombat.performative`; the half-damage maths is kept behind the switch). A survivor's fate is the PLAYER's doing, never its own: the
+(`AllyCombat.performative`; the half-damage maths is kept behind the switch). **Since round 58 a fight ENDS: unhelped they
+are overrun after ~26-40 s of it; helped in time they are saved and owe a favour - a flat guaranteed worth a look, or where they saw the thing you ask for, starred on the map.** A survivor's fate is the PLAYER's doing, never its own: the
 exception is a **rescue** — a survivor shouting for help with three slow dead closing in; help them in time and they live (thanks in an item,
 scrap or money), ignore them and the dead overrun them, a body later runs will find. **Round 42 — helping makes them permanent (HAVENS):** a
 fighting defender the player backs up (two of the dead put down beside them mid-fight) and a rescued survivor stay in every later run, and
 their place goes quiet — a helped defender's FLOOR has no corridor dead, no boss and empty staircases from the next run; a rescued hider's FLAT is a
 safe room; a rescued survivor also patches the player up (once a run). An unaided survivor is re-rolled per run as before. The dead think a little too: a noise
 tells them *where* (they investigate the source, search, give up), losing you sends them to your last-seen spot, a lunge alerts the dead beside
-it, and they go for the nearer meal. Placeholder art and lines.
+it, and they go for the nearer meal. Placeholder lines (the people are drawn since round 60: `NEIGHBOURS.md`).
 
 ### 7.5 The dead and breach rooms (BUILT)
 **Breach rooms only exist on floors 24 and down** (owner round 45), their packs are 30% smaller (3-6 bodies) and stand at the far end
@@ -257,7 +264,8 @@ Breach rooms are "nests" with a story told in generated art (the door, the kill,
 - **Barricade** — pry with a Crowbar (single-use, ~6 s, loud), or **by hand with no crowbar (18 s, same cost — never a dead end)**; both directions, costs a rest slot and shifts the building.
 - **Horde** — a live-enemy stair block (v1; dev-cycle placeholder type).
 - **Fire** — a spreading, deterministic sim that creeps within a run and **climbs the building across runs** (LIGHT →
-  BLAZE → CHARRED), never self-extinguishes; Extinguishers (every floor) put it out for good; charred apartments are
+  BLAZE → CHARRED), never on floors 27-30. A light fire is crossed for a burn; a BLAZE cannot be passed on foot: about three Extinguishers,
+  a balcony, or one fuse in a maintenance room's **sprinkler panel** (floods one floor within five; `FIRE_SUPPRESSION.md`); charred apartments are
   the scrap faucet; the building warns you; the merchant shelters; flames are the licensed craftpix art, cleaned.
 
 ### 7.7 Traversal (BUILT)
@@ -273,7 +281,9 @@ that flicker / blink / die, window and balcony light-beams, a player aura, fire 
 and descent dimming. Ambient animation (swaying plants, dripping, exit-sign decay) per `MOTION.md`.
 **Depth (round 49s, `LIGHT_AND_DEPTH.md`):** rooms and corridors keep shade where light does not reach, furniture and props cast shadows on the wall and (round 49t) on the floor,
 a flat's window light pools at dusk and by night, every actor has a contact shadow. **The torch (round 49t, `TORCH_AND_DARK.md`):** the Torch is a real beam you switch on
-and off, fed by Batteries; the night's own aura round the player is a small pool, so the dark is dark.
+and off, fed by Batteries; the night's own aura round the player is a small pool, so the dark is dark. **Round 59:** the corridors have relief again (ledges, doors set into the wall, lamps that wash it),
+everything that stands has a dark strip under its feet, the painted story rooms throw shadows like the laid ones, the lift car is drawn and the lobby furnished. Every window, stairwell and balcony looks out on one city, the opening's own, three rows deep: the nearest roofs
+slide faster as you pass and stand higher the lower you are. No brightness inside was changed.
 
 ## 8. Audio, listening and stealth (BUILT v1 — `SOUND_STEALTH.md`)
 
@@ -285,7 +295,7 @@ and you get a deliberately vague report (a number only for Alex). The roaming "T
 behind a sofa or an armchair, flat against the wall beside a doorway (on the side the dead are not coming from), or — at night, torch off — in a DARK ZONE (round 52e: a few drawn pools of black, one or two to a night floor or flat, where the lights really are out — and none while a true light is on the screen; the dark elsewhere makes you harder to see but is not a place to hide). A dead thing too
 close when you commit has you; one further off shambles past; a searcher that lingers finds you. The dead see less far into the dark and further to a lit torch. PARTIAL: story
 (baked) rooms have no furniture to hide in, corridors have only the dark zones, creeping behind furniture as cover and combat from cover are not built.
-Audio is CC0 / generated: footsteps, zombie shuffles, moans, glass, fire, storm, room hums, a tonal opening drone. **Round 46 (`AUDIO.md`):** cleaned of static (pink noise under steep ceilings,
+Audio is CC0: recorded (the creatures' voices, a set for each of the nine kinds, and the fire: **round 60**, `AUDIO.md` "The recorded sounds", unheard) or generated (shuffles, glass, storm, room hums, a tonal opening drone), with Kenney's footsteps and impacts. **Round 46 (`AUDIO.md`):** cleaned of static (pink noise under steep ceilings,
 a Master limiter, a gate that measures every file), a recomposed stereo exploration loop, and a **pulse-pounding 140 BPM breach-room track** that takes over while a breach flat's dead stand.
 
 ## 9. Risk and resource design
@@ -315,11 +325,12 @@ reshuffle, achievements, and the other quests.
 |---|---|---|
 | 001 | Old Lady Ethel | BUILT v1 — flat quest on the framework; supplied → the turned + a half-strength kit, mercy → she mourns, then a revolver (`QUESTS.md`); placeholder lines |
 | 002 | The Shopkeeper (save him on 25) | PARTIAL — the merchant exists on 25/20/15/10/5 **unconditionally**; the elevator-doors rescue, the "dead shopkeeper" hard-run branch and its achievement are not built |
-| 003 | The Babysitter | NOT BUILT |
-| 004 | Power the Elevator | PARTIAL — the fuse/elevator **mechanic** is built as a system (maintenance room, 3 fuses, 5-floor jump); the maintenance-worker NPC encounter is not |
-| 005 | The Prepper | NOT BUILT (a trader resident and a "safe rest spot" are different things). **Owner's call (round 47i):** "preparedness is not a thing" — a man who stocked up for exactly this sits against the sudden-event rule (§1); keep, recast, or drop |
-| 006 | Into the Breach | PARTIAL — breach rooms, leaders and keys are built, and the dead now go for the nearer meal (a survivor); the neighbour-to-save quest layout, its timer and its reward are not |
-| 007–009, 011 | Stubs | Not designed |
+| 003 | The Babysitter | **BUILT v1 (round 69)** — a baby in a pram on a floor 13-26: carry them (half stamina) to a parent 3-10 floors down and their floor is safe in later runs; leave them and the parent is waiting there (`QUESTS.md`) |
+| 004 | Power the Elevator | **BUILT v1 (round 68)** — the maintenance worker at the lift on a floor 17-26: three fuses in instalments, one ride ten floors down, lost if you go more than three floors from him unpaid (`QUESTS.md`); placeholder lines |
+| 005 | The Prepper | NOT BUILT. **KEPT (owner, 2026-12-26):** played as a joke: they were prepping for an entirely different disaster, started by the government, and do not rule out that the government unleashed a horde of monsters too (`QUEST_LIST.md`) |
+| 006 | Into the Breach | **BUILT v1 (round 65)** — a breached flat on floors 7-23, a neighbour cornered at the far end, two or three Servants and a Deep making their way there, a clock, the key, the upgrade Improved Hearing (`QUESTS.md`) |
+| 007 | Escort to Safety | **BUILT v1 (round 73, the design is a proposal)** — a neighbour on floors 10-26 walks with you to their own flat 4-6 floors down; one of two upgrades, a safe flat in later runs (`QUESTS.md`) |
+| 008, 009, 011 | Stubs | Not designed |
 | 010 | Johnny the Gun Guy | BUILT v1 — corridor quest on the framework, floors 10–20; 10 bullets → a Durable Hand Cannon, 20 more → Waste Not or Johnny's Eye, paid in **instalments on a ledger that lasts all three runs** (round 41); the gun is handed over once and never re-issued — a dead player's is lootable from the body (round 42; `QUESTS.md`) |
 | — | The Gun Cabinet (unannounced) | BUILT |
 | — | Personal quests (Joe/Vivianne/Alex/Amina) | BUILT v1 — one hook each; later stages open |
@@ -343,8 +354,7 @@ lab, a cult, "the outbreak") or show anyone who knew it was coming. The cause is
 20–13 Rot, 12–6 Green, 5–1 Nest; §A5), the **overgrowth** system and the building's sectional decay read naturally as either a
 sealed-off research programme or a thing coming up from below; the **maintenance rooms, fuse box and elevator** are a plausible
 home for sealed floors or a ritual floor; the **quest framework** (`QUESTS.md`) and the journal's Quests page are how documents,
-witnesses and the "who did this" thread would be delivered; and quest 005 (*The Prepper*) is the one existing design that sits
-awkwardly with "preparedness is not a thing" and needs the owner's decision (§11).*
+witnesses and the "who did this" thread would be delivered; and quest 005 (*The Prepper*) stays as a joke at its own expense (owner, 2026-12-26; §11): a crank who guessed wrong names no cause.*
 
 ## 12. Original demo scope (historical)
 
@@ -379,9 +389,9 @@ quest system and the deep narrative.
 the quest stories themselves and their later stages). The quest **mechanics** below are engineering and are listed.*
 
 ### A. Gameplay and systems still to build
-1. **More quests on the framework** (`QUESTS.md` — 001 Ethel and 010 Johnny are built) — quests 003, 005 and the mechanical halves of
-   002 (rescue + hard-run branch), 004 (maintenance-worker encounter, ten-floor ride), 006 (save-the-neighbour timer); quest-room reservation
-   from the building shift ("storied rooms" were never specified); a gamepad/keyboard way to pick a conversation choice; an **achievements**
+1. **More quests on the framework** (`QUESTS.md` — 001 Ethel, 003 the Babysitter, 004 Power the Lift, 006 Into the Breach and 010 Johnny are built) — quest 005 and the mechanical halves of
+   002 (rescue + hard-run branch); quest-room reservation
+   from the building shift ("storied rooms" were never specified); an **achievements**
    system (the shopkeeper hard-run and the pack-less "ultra difficult" run are both specced as achievements).
 2. **Barricade-keeper NPC** — seeded groundwork only.
 3. **Weapon content** — the **hammer upgrade tree** (placeholder; the owner is writing it), more special mods, merchant-sold
@@ -390,31 +400,34 @@ the quest stories themselves and their later stages). The quest **mechanics** be
    overgrowth; a fire-elemental enemy (art exists); the horde stair block's own enemy type and tuning; melee noise pulling
    enemies across floors (currently quiet by design); a balcony-route hint when a stairwell is blocked.
 5. **Enemies** — a distinct boss silhouette/behaviour; per-type AI beyond the spitter's kiting, the crawler's pounce and the shared
-   investigate / search / spot / prey layer (`NPC_AI.md`; no flanking, door-opening or fear of fire yet);
-   **depth biomes** (30–21 Hotel, 20–13 Rot, 12–6 Green, 5–1 Nest, each with its own enemy variant — a proposal, nothing built);
+   investigate / search / spot / prey layer (`NPC_AI.md`; fear of fire and flanking built, `ENEMY_AI_TABLE.md`; nothing ever opens a door);
+   **depth biomes** (30–21 Hotel, 20–13 Rot, 12–6 Green, 5–1 Nest, each with its own enemy variant — a proposal; the first variant is built, the **Overgrown Servant** on floors 12–6, round 59, and in the flats there since round 62, when every flat on those floors began to grow;
+   **the Rot** is built since round 63, floors 20–13 and thinning to 10, with a Rot Servant and a Rot Bloated: `docs/ROT.md`; the Hotel and the Nest are not);
    growth in stairwells, in-run growth, light/shade plants.
 6. **Backpack** — drag-to-reorder and stack-splitting on the ring, a quick-use subset, a rummage noise cost, a corpse that
    carries its backpack, a **pack-less mode** (the "ultra difficult" run).
-7. **Residents** — sounds, balcony-descent backdrop, searchable bodies, a held-weapon pose.
+7. **Residents** — voices, balcony-descent backdrop, searchable bodies. (What they hold is in the fist in every pose since round 60.)
 8. **Economy** — merchant stock / salvage worth for the Molotov, tooltip/hint wording for throwables, perk effects shown on
    durability in the Codex.
-9. **World** — per-floor decals on the lobby; the lobby's city view; hallway/lobby stair-sign polish; other module variants
+9. **World** — per-floor decals on the lobby; hallway/lobby stair-sign polish; other module variants
    beyond A getting front-layer window furniture; the cat in apartments / the lobby. (Round 45c: every node already reacts at the press — a puff +
    a material sound — and 51 of the 205 have their own animation; the other 154 can be given one in `OPENINGS_45C`.)
 10. **Y_PLANES §9** — the agreed placement-grid overlay for positioning things (spec locked, not built).
-11. **Arrival hitch** — `STAIRWELL_LAYERS.md` records a scene-load hitch on the fade path as still open. The seamless pan is
-    now the main route down and I have not re-measured the hitch on either path, so treat it as unverified, not fixed.
+11. **Arrival hitch — measured in round 59** (`docs/STAIRWELL_LAYERS.md`; CPU only, on the cloud machine with a gate running beside it, so read them as slow): the stair pan builds the next floor in about 45 ms (three frames),
+    because the floor you are leaving keeps the scene in memory; walking out of a flat reloads the corridor from disk, about 400 ms, under the door's black. Running costs 1.3 ms a frame in a corridor and 0.7 in a flat. Round 59's depth added
+    nothing measurable to any of them (18 corridors and 36 flats, against the tree of round 58). If doors ever feel slow (a phone), hold the corridor's scene in memory; the risk is a resource changed at run time staying changed.
 
 ### B. Art still placeholder or missing (see `ART_REQUIREMENTS.md`)
-Player rig and animations (scavenge, listen/cup-ear, door knock, **kneel/open pack**, balcony lash — all stand-ins);
-the creatures' final art (all seven kinds are distinct and drawn in-house since rounds 50s-51f, so this is now an artist's pass, not a missing piece); the **merchant** and **resident** bodies (reuse the player/homeless sheets); the **game logo** (an in-house one is BUILT — `assets/logo/`, `docs/logo/README.md` — wired into the title screen in rounds 48e / 48g (the left column over a live hallway inside the building) and, since round 48n, the opening's title (two layers); whether the project icon uses it was not checked; the studio credit lockup is not drawn); the three
+The player's poses with something in the hand, the shove, the roll, listening, knocking, the rope and hiding (the template mannequin, for all four; everything else is drawn: Joe by Pixel Lab, Vivianne, Amina and Alex by code on his frames since round 61, `docs/CHARACTERS.md`; the Pixel Lab order that replaces the stand-ins
+and fills the gaps is ready to send, `docs/PIXELLAB.md`);
+the creatures' final art (all seven kinds are distinct and drawn in-house since rounds 50s-51f, so this is now an artist's pass, not a missing piece); the **merchant**'s body (reuses the player's sheet; the residents and survivors are fifteen people of their own since round 60, `docs/NEIGHBOURS.md`); the **game logo** (an in-house one is BUILT — `assets/logo/`, `docs/logo/README.md` — wired into the title screen in rounds 48e / 48g (the left column over a live hallway inside the building) and, since round 48n, the opening's title (two layers); whether the project icon uses it was not checked; the studio credit lockup is not drawn); the three
 **escape stills** (`assets/escape/escape_<time>.png` — the slot exists, nothing in it); a cat; the maintenance **bench**
 art; the extra survivors the art brief anticipates (up to ~8, now 4); per-section **grotesque** environment + enemy art;
 final fire/FX (impact puffs, muzzle flash). All in-house art (rooms, corridors, icons, openings, fire, wall paper) was
 made to be replaced by an artist working from the locked templates.
 
 ### C. Audio
-Replace the synthetic moans / gunshot / heartbeat with recorded SFX; an ambient building tone per time of day; listen
+The gunshot, the heartbeat and the shuffles are still synthetic (the creatures and the fire are recorded since round 60); the player makes no sound when hurt; an ambient building tone per time of day; listen
 animation audio; resident voices; pack flap/slam, rummage; an opening music cue; more music moods on the claim system (`Game.music_claim` — a merchant, a rest, a boss, the lobby); a loudness / true-peak pass and volume sliders in Settings. (Drawer / door-open / node sounds are built — round 45c/d.)
 
 ### D. Platform and verification debt
@@ -427,8 +440,7 @@ animation audio; resident voices; pack flap/slam, rummage; an opening music cue;
   layout, the HUD at the current zoom.
 - **Balance needs a playtest:** scrap curve and Valour prices, upgrade / boon strengths, trait numbers, enemy tables, the
   molotov spawn weight, tutorial pacing, night visibility ("see in the dark" upgrades vs. a dark flat).
-- **Stale docs:** the "Known-not-done" list in `PLAYTEST_CHECKLIST.md` described an older build (corrected alongside this
-  GDD). `STORE_DESIGN.md`'s "out of scope v1: selling" and `MAINTENANCE_ELEVATOR.md`'s "open questions" were answered by
+- **Stale docs:** (`PLAYTEST_CHECKLIST.md` was written again in round 60, for the game as it is.) `STORE_DESIGN.md`'s "out of scope v1: selling" and `MAINTENANCE_ELEVATOR.md`'s "open questions" were answered by
   later builds (selling, every-3rd-floor rooms, the clamped 5-floor ride) but their text was not edited.
 
 ### F. Deferred by the owner

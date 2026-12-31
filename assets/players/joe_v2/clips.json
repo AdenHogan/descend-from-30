@@ -138,13 +138,13 @@
    "what": "the banister vault, part 2, back three-quarter view: over the top, the body horizontal with the arms up, then dropping (flipped for the left stairwell)",
    "source": "vault_over",
    "source_frames": [
+    2,
     4,
-    5,
     6,
     7,
-    8
+    7
    ],
-   "job": "e87df478-5c40-4852-86ff-ca9a38ac655f",
+   "job": "4afe0d23-32b0-4e8c-af88-598eba872879",
    "frames": 5,
    "fps": 16.0,
    "loop": false,

@@ -47,6 +47,7 @@ var sheet: Control = null
 var backdrop: TextureRect = null
 var floor_label: Label = null
 var _refuse_btn: LampButton = null
+var _over: int = -1                # the ware under the pointer
 var _stamping: String = ""                   # the perk id whose card is being lit (clicks are ignored until the beat ends)
 var _fresh_sold: int = -1                     # the ware just bought: its row dims live, not already dim
 var _first_open: bool = true
@@ -69,9 +70,6 @@ func _build_ui() -> void:
 	sheet.custom_minimum_size = Vector2(PANEL_W, PANEL_H)
 	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(sheet)
-	var glass := LampGlass.new()
-	glass.corners = Lamp.ALL
-	sheet.add_child(glass)
 
 	# the head: the merchant, the floor, the player's notes; the two tabs on the same line
 	var title := Lamp.label("MERCHANT", "head", Lamp.PX_TITLE, Lamp.TEXT)
@@ -108,13 +106,6 @@ func _build_ui() -> void:
 	dialogue_label.size = Vector2(PANEL_W - 2.0 * PAD, 24)
 	dialogue_label.custom_minimum_size = Vector2(PANEL_W - 2.0 * PAD, 0)       # wrap within the panel — a long line (the handoff gift) must never stretch the shop off-screen
 	sheet.add_child(dialogue_label)
-	var rule := ColorRect.new()
-	rule.color = Lamp.EDGE_DIM
-	rule.position = Vector2(PAD, 124)
-	rule.size = Vector2(PANEL_W - 2.0 * PAD, 1)
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sheet.add_child(rule)
-
 	# Upgrades tab content
 	upgrades_box = VBoxContainer.new()
 	upgrades_box.position = Vector2(PAD, 140)
@@ -325,7 +316,7 @@ func _make_upgrade_card(id: String, index: int = 0) -> Control:
 	return card
 
 
-## The click: light the card (brass brackets and a CHOSEN tab), set the other two aside, then let the page move on. The choice itself is `_on_take_upgrade` (unchanged); this is only its flourish.
+## The click: light the card (a warm light and CHOSEN), set the other two aside, then let the page move on. The choice itself is `_on_take_upgrade` (unchanged); this is only its flourish.
 func _on_card_chosen(id: String, card: Control) -> void:
 	if _stamping != "":
 		return
@@ -399,6 +390,7 @@ func _add_upgrade_button(text: String, cb: Callable) -> void:
 
 func _refresh() -> void:
 	_clear(rows_box)
+	_over = -1
 	buy_buttons.clear()
 	if detail_label != null:
 		detail_label.text = ""
@@ -409,17 +401,15 @@ func _refresh() -> void:
 		var ink: Color = BAND_COLORS.get(entry["band"], Lamp.TEXT)
 		var sold: bool = bool(entry["sold"])
 
-		var holder := PanelContainer.new()                  # one ware: a dark card
+		var holder := PanelContainer.new()                  # one ware, straight on the dark; a warm light behind the one under the pointer
 		holder.custom_minimum_size = Vector2(WARES_W, ROW_H)
-		var card := StyleBoxFlat.new()
-		card.bg_color = Lamp.CARD
-		card.border_color = Lamp.EDGE
-		card.set_border_width_all(1)
-		card.content_margin_left = 6
-		card.content_margin_right = 10
-		card.content_margin_top = 2
-		card.content_margin_bottom = 2
-		holder.add_theme_stylebox_override("panel", card)
+		var room := StyleBoxEmpty.new()
+		room.content_margin_left = 6
+		room.content_margin_right = 10
+		room.content_margin_top = 2
+		room.content_margin_bottom = 2
+		holder.add_theme_stylebox_override("panel", room)
+		holder.draw.connect(func(): Lamp.lit_row(holder, Rect2(Vector2.ZERO, holder.size), 0.8 if _over == i else 0.0))
 		holder.mouse_filter = Control.MOUSE_FILTER_PASS
 		holder.mouse_entered.connect(_show_ware_detail.bind(i))
 		rows_box.add_child(holder)
@@ -427,11 +417,8 @@ func _refresh() -> void:
 		row.add_theme_constant_override("separation", 12)
 		holder.add_child(row)
 
-		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(56, 56)     # the icon 1:1 (it's drawn 56x56)
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		var icon := LampThing.new()                    # the icon 1:1 (it's drawn 56x56), a dark line round it
 		icon.texture = ItemData.get_texture(entry["item_id"])
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(icon)
 
 		var text_box := VBoxContainer.new()
@@ -499,6 +486,9 @@ func sell_title(inst) -> String:
 func _show_ware_detail(i: int) -> void:
 	if detail_label == null or i < 0 or i >= stock.size():
 		return
+	_over = i
+	for row in rows_box.get_children():
+		row.queue_redraw()
 	detail_label.text = String(ItemData.get_item(stock[i]["item_id"]).get("description", ""))
 
 

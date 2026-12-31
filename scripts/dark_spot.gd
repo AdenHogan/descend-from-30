@@ -90,6 +90,9 @@ func offered_to(p: Node) -> bool:
 	_in_zone = z >= 0
 	if z < 0:
 		return false
+	var dz := DarkZones.of(WorldState.owning_scene_root(p))
+	if dz != null and dz.light_in_view():
+		return false                         # nobody is offered the dark with a fire, a torch or a lit lamp in view (the owner's second rule; the picture stays as it is)
 	return p.get("is_running") != true       # running through it is not stopping in it
 
 

@@ -19,7 +19,7 @@ var balcony_centers: Array = []
 # three nodes reveal → scavenge under a slow approach → pause → attack (2-hit
 # kill) → key drops → pause → heal prompt. Beats that pause the game are run
 # through TutorialManager (dialogue + press-a-key resume). docs/TUTORIAL.md.
-enum TutStep { INTRO, APPROACH, PUSH, WEAPON, SCAVENGE, COMBAT, PACK, HEAL, DONE, WAKE }
+enum TutStep { INTRO, APPROACH, PUSH, WEAPON, SCAVENGE, COMBAT, PACK, HEAL, DONE, WAKE, KEY }
 # Low on purpose. Budget across the tutorial: 6 → −2 (3003 zombie) → −2 (3004
 # barricade, teaching that barricades drain durability too) → 2 left for the
 # hallway choice, where forcing the 3004 lock (−1) OR fighting the corridor
@@ -169,7 +169,7 @@ const APARTMENT_FIRE := preload("res://scripts/apartment_fire.gd")
 const FIRE_BASE_Y_ROOM := 356.0        # room floor line the interior fire rises from (feet ~321+)
 var _apt_fire = null
 var _apt_fire_was_burning: bool = false
-var _fire_dmg_acc: float = 0.0
+var _burn_clock := BurnClock.new()
 
 const ANCHOR_RANGES = {
 	"bedroom": [2, 5],
@@ -181,6 +181,7 @@ const ANCHOR_RANGES = {
 }
 
 func _ready() -> void:
+	add_to_group("tutorial_guide")                 # the first run's instruction card asks this flat what to do now (tutorial_task)
 	add_to_group(InteractArbiter.GROUP)            # a maintenance room's fuse box / workbench answer [interact] (interact_ready); a flat answers nothing here
 	# PASSIVE BACKDROP MODE (BalconyPan): build another apartment's interior as
 	# scenery — modules + balcony art only, no player/door/loot/enemies — so the
@@ -276,7 +277,12 @@ func _ready() -> void:
 		# A breached apartment that BURNED: its pack burned with it (the fire rules below apply
 		# to breached rooms too — a charred ruin used to still hold a live boss + pack).
 		_burnt_breach(breach_fire)
+	elif door_state == WorldState.DoorState.BREACHED and QuestBreach.holds(apartment_id):
+		# Quest 006 (scripts/quest_breach.gd): a neighbour cornered at the far end and the things making their way there.
+		quest_people = QuestBreach.populate(self, apartment_id, entrance_side, false)
+		_begin_breach_music()
 	elif door_state == WorldState.DoorState.BREACHED:
+		_lay_breach_body()
 		_spawn_breached_enemies()
 		_begin_breach_music()
 	elif WorldState.is_first_run and apartment_id == "3003":
@@ -313,12 +319,15 @@ func _ready() -> void:
 				var zombie_scene = preload("res://scenes/enemy_zombie_standard.tscn")
 				var positions = WorldState.get_zombie_positions(zombie_count, apt_rng, 150.0, _x_hi(), 321.0)
 				var on_balcony := WorldState.balcony_spawn_pick(apartment_id, positions.size())
+				var dressed := _dress_flat(positions, on_balcony)
 				for pi in range(positions.size()):
 					var pos: Vector2 = positions[pi]
 					var key = str(WorldState.current_floor) + ":" + str(snappedf(pos.x, 1.0)) + ":" + str(snappedf(pos.y, 1.0))
 					if WorldState.killed_zombies.has(key):
 						continue
-					var zombie = zombie_scene.instantiate()
+					if dressed.has(pi):                       # the plants or the rot have taken this one (scripts/enemy_variants.gd); the KEY keeps the seeded x
+						pos.x = dressed[pi]["x"]
+					var zombie = (dressed[pi]["scene"] if dressed.has(pi) else zombie_scene).instantiate()
 					zombie.global_position = pos if _arrived_by_balcony else Vector2(_arrival_clear_x(zombie, pos.x, entrance_side == "left"), pos.y)
 					zombie.spawn_key = key
 					add_child(zombie)
@@ -358,6 +367,7 @@ func _ready() -> void:
 				rslot = 0
 			player.restore_balcony_plane(LEFT_WALL_X + rslot * MODULE_WIDTH + BalconyGeo.CENTER_DX)
 		WorldState.saved_on_balcony_plane = false
+	QuestWalk.enter_flat(self, apartment_id, player)          # (quest 007: somebody who walks with you)
 
 	_after_modules_ready()
 	_frame_camera(player)
@@ -528,15 +538,7 @@ func _apartment_fire_process(delta: float) -> void:
 		return
 	var player = get_node_or_null("Player")
 	if player != null and player.has_method("receive_burn"):
-		# standing / walking in the flames burns; running through them does not (the corridor's rule, WorldState "FIRE DAMAGE")
-		var running_thru: bool = ("is_running" in player) and player.is_running
-		if not running_thru and _apt_fire.fire_hot_at(player.global_position.x):
-			_fire_dmg_acc += delta
-			if _fire_dmg_acc >= WorldState.FIRE_BURN_INTERVAL:
-				_fire_dmg_acc = 0.0
-				player.receive_burn()
-		else:
-			_fire_dmg_acc = 0.0
+		_burn_clock.tick(delta, _apt_fire.fire_hot_at(player.global_position.x), player)      # the corridor's rule (WorldState "FIRE DAMAGE")
 	# Enemies catch fire in the room too (skip dead corpses so they never re-light). Only THIS
 	# room's own: the fire test is x-only, and a BalconyPan backdrop (the apartment below) is in
 	# the tree too — its frozen zombies were being burned to death by the fire a floor up.
@@ -585,22 +587,28 @@ func _maintenance_key() -> String:
 	return "MAINT:" + str(WorldState.current_floor) + ":" + str(WorldState.current_run)
 
 
+## 0.28 until 2026-12-22 (owner: "We can increase fuses by 3%" — now that one also floods a floor; not enough to make the lift an easy way down).
+const MAINT_FUSE_SHARE := 0.31
+
+
 func _maintenance_loot(rng: RandomNumberGenerator, floor_num: int = -1) -> String:
 	# A maintenance room is where you find repair gear and spare parts: weighted
 	# to Toolbox (019) and Fuse (020), with the odd bank-notes bundle; sometimes empty.
 	# Owner 2026-11-04 ("drop the % of finding toolboxes by half"): the Toolbox share goes 0.36 -> 0.18; the Fuse, Scrap
-	# and Notes shares are the widths they always were (0.28 / 0.16 / 0.10) and the room is emptier by what the toolbox gives up.
+	# and Notes shares are the widths they always were (MAINT_FUSE_SHARE / 0.16 / 0.10) and the room is emptier by what the toolbox gives up.
 	# Round 49n: the toolbox share is a RAMP over the first descent floors (`WorldState.maintenance_toolbox_share`: 0.36 on floor 29 and above,
 	# 0.18 from floor 25 down) - the first maintenance room is floor 27, so it sits at 0.27.
-	var t: float = WorldState.maintenance_toolbox_share(floor_num if floor_num >= 0 else WorldState.current_floor)
+	var f: int = floor_num if floor_num >= 0 else WorldState.current_floor
+	var t: float = WorldState.maintenance_toolbox_share(f)
+	var fuses: float = MAINT_FUSE_SHARE + QuestLift.maintenance_extra(f)       # (quest 004: a few more near a man who needs them)
 	var r := rng.randf()
 	if r < t:
 		return "019"   # Toolbox (repairs; one use from floor 25 down, `WorldState.toolbox_charges_for`)
-	elif r < t + 0.28:
+	elif r < t + fuses:
 		return "020"   # Fuse (powers the elevator)
-	elif r < t + 0.44:
+	elif r < t + fuses + 0.16:
 		return "037"   # Scrap Bag — spare parts, spendable at the workbench right here
-	elif r < t + 0.54:
+	elif r < t + fuses + 0.26:
 		return "033"   # Bank Notes
 	return ""          # empty this time
 
@@ -632,7 +640,7 @@ func _setup_maintenance() -> void:
 			if child.name == "anchor_maint_a":
 				child.position = Vector2(408, 340)
 			elif child.name == "anchor_maint_b":
-				child.position = Vector2(462, 340)
+				child.position = Vector2(472, 340)
 			child.set_script(interactable_script)
 			child.apartment_id = apartment_id
 			child._ready()
@@ -663,6 +671,7 @@ const _WORKBENCH_X := 190.0
 const _FLOOR_Y := 352.0               # floor surface the player stands on
 const _FUSE_BOX_X := 312.0
 const _FUSE_BOX_Y := 290.0            # mid-wall, above the floor (reached horizontally)
+const _SPRINKLER_X := 264.0           # the red sprinkler panel, between the bench and the lift's box (tools/art/sprinkler_panel.py)
 const _STATION_REACH := 50.0          # how close (horizontally) the [E] prompt shows
 var _fuse_box_pos: Vector2 = Vector2.ZERO
 var _fuse_box_active: bool = false
@@ -671,13 +680,41 @@ var _fuse_slots: Array = []           # the 3 flat slot rects, recoloured to sho
 var _fuse_fx: Node2D = null           # the painted box's live layer: its fuses, pilot lamps and electricity (scripts/fuse_box_fx.gd)
 
 const MAINTENANCE_ART := "res://assets/rooms/maintenance.png"   # tools/art/maintenance.py
+const MAINTENANCE_WINDOW_ENERGY := 1.3        # a flat's own (apartment_window.gd): one window, and no lamp in here
+const MAINTENANCE_META := "res://assets/rooms/maintenance.json"  # where its window's glass is
 const MAINTENANCE_ART_POS := Vector2(97, 208)                     # the tilemap's used rect (416 x 176)
 const FUSE_BOX_FX := preload("res://scripts/fuse_box_fx.gd")       # tools/art/fuse_box.py paints the cabinet + writes the numbers this reads
 
 
+## The window's glass is a hole in the painted room (tools/art/maintenance.py writes where): the city stands behind it, seen through the wire and the cracks.
+func _add_maintenance_view(art: Sprite2D) -> void:
+	var meta = JSON.parse_string(FileAccess.get_file_as_string(MAINTENANCE_META)) if FileAccess.file_exists(MAINTENANCE_META) else null
+	if not (meta is Dictionary) or not (meta.get("glass") is Array) or meta["glass"].size() < 4:
+		return
+	var g: Array = meta["glass"]
+	var glass := Rect2(float(g[0]), float(g[1]), float(g[2]) - float(g[0]) + 1.0, float(g[3]) - float(g[1]) + 1.0)
+	load("res://scripts/stair_window.gd").attach_glass(art, "maintenance", glass, WorldState.current_floor / 3 % 2)
+	# …and lights the room the way a flat's window does: daylight / the sunset's pool / moonlight round the glass, a shaft slanting to the floor, and on the night run
+	# the storm (its rain, and the lightning that flashes this light with the sky behind it).
+	var at: Vector2 = art.position + glass.get_center()
+	var light: PointLight2D = load("res://scripts/floor_lighting.gd").make_room_window_light(at, MAINTENANCE_WINDOW_ENERGY)
+	light.name = "WindowLight"
+	light.add_to_group("apt_window_light")
+	light.set_meta("base_energy", light.energy)
+	add_child(light)
+	move_child(light, art.get_index() + 1)
+	var beam: Node2D = load("res://scripts/window_beam.gd").new()
+	beam.name = "WindowBeam"
+	add_child(beam)
+	move_child(beam, art.get_index() + 1)            # on the wall and the floor: under whoever stands in it
+	beam.setup(at, 1.0, 1.0, true)
+	if WorldState.current_run == 3:
+		add_child(load("res://scripts/apartment_storm.gd").new())
+
+
 func _build_maintenance_props() -> void:
 	# The painted room (tools/art/maintenance.py): blockwork + pipes, a pegboard over the WORKBENCH,
-	# the FUSE BOX with its door open (three empty porcelain holders), a wired-glass window, a crate
+	# the FUSE BOX (three empty porcelain holders), a wired-glass window onto the city, a drum, a crate
 	# + tool chest under the loot nodes — right above the tilemap. The stations keep their
 	# positions/reach; the box's fuses, pilot lamps and electricity are a live layer over the art
 	# (scripts/fuse_box_fx.gd) so the 0-3 power state reads and a fuse pushed home crackles.
@@ -692,8 +729,11 @@ func _build_maintenance_props() -> void:
 		var tm = get_node_or_null("TileMapLayer")
 		if tm != null:
 			move_child(art, tm.get_index() + 1)
+		RoomDepth.add_to_maintenance(art)
+		_add_maintenance_view(art)
 		_workbench_pos = Vector2(_WORKBENCH_X, _FLOOR_Y)
 		_fuse_box_pos = Vector2(_FUSE_BOX_X, _FUSE_BOX_Y)
+		_add_sprinkler_panel()
 		_add_fuse_fx()
 		_fuse_box_active = true
 		_refresh_fuse_slots(false)            # built, not changed: whatever is fitted shows settled, with no burst
@@ -737,6 +777,58 @@ func _build_maintenance_props() -> void:
 
 
 ## The box's live layer, over the painted art (same local pixels). If its generated files are missing (never in a shipped build) the three flat slots stand in.
+const SPRINKLER_ART := "res://assets/rooms/sprinkler_panel.png"
+const SPRINKLER_SOUND := preload("res://assets/audio/fire/sprinkler_flood.wav")
+const SPRINKLER_RUN := 6.0                # s the panel shows its fuse burning (the length of the sound)
+var _sprinkler: Sprite2D = null
+var _sprinkler_ui = null
+
+
+func _add_sprinkler_panel() -> void:
+	_sprinkler = Sprite2D.new()
+	_sprinkler.name = "SprinklerPanel"
+	_sprinkler.texture = load(SPRINKLER_ART)
+	_sprinkler.hframes = 2
+	_sprinkler.centered = false
+	_sprinkler.position = Vector2(_SPRINKLER_X - 21.0, MAINTENANCE_ART_POS.y + 22.0)
+	_sprinkler.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(_sprinkler)
+	var art = get_node_or_null("MaintenanceArt")
+	if art != null:
+		move_child(_sprinkler, art.get_index() + 1)
+
+
+## The panel's map (scripts/sprinkler_ui.gd): which floor to flood for one fuse.
+func open_sprinklers() -> void:
+	if _sprinkler_ui == null or not is_instance_valid(_sprinkler_ui):
+		_sprinkler_ui = preload("res://scripts/sprinkler_ui.gd").new()
+		_sprinkler_ui.setup(WorldState.current_floor)
+		_sprinkler_ui.flooded.connect(_on_flooded)
+		add_child(_sprinkler_ui)
+	HUD.hide_world_prompt(self)
+	_sprinkler_ui.open()
+
+
+## A floor has gone under. It happens out of sight: the fuse burns white in the panel, the pump winds up and the water goes away down the pipes.
+func _on_flooded(floor_num: int) -> void:
+	HUD.refresh_inventory()
+	HUD.show_feedback("The pipes shudder. Floor %d is under water." % floor_num)
+	var p := AudioStreamPlayer.new()
+	p.stream = SPRINKLER_SOUND
+	p.volume_db = -1.0
+	add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
+	if _sprinkler != null:
+		_sprinkler.frame = 1
+		get_tree().create_timer(SPRINKLER_RUN).timeout.connect(_sprinkler_rest)
+
+
+func _sprinkler_rest() -> void:
+	if _sprinkler != null and is_instance_valid(_sprinkler):
+		_sprinkler.frame = 0
+
+
 func _add_fuse_fx() -> void:
 	var fx: Node2D = FUSE_BOX_FX.new()
 	fx.name = "FuseBoxFx"
@@ -858,7 +950,7 @@ func interact_rank() -> int:
 	return InteractArbiter.RANK_THING
 
 
-## The x of the station the player stands at (the fuse box wins where the two reaches meet, as the prompt does), else INF.
+## The x of the station the player stands at (the nearest), else INF.
 func _station_x() -> float:
 	if not _fuse_box_active:
 		return INF
@@ -866,11 +958,12 @@ func _station_x() -> float:
 	if player == null:
 		return INF
 	var px: float = player.global_position.x
-	if absf(px - _fuse_box_pos.x) < _STATION_REACH:
-		return _fuse_box_pos.x
-	if absf(px - _workbench_pos.x) < _STATION_REACH:
-		return _workbench_pos.x
-	return INF
+	# three stations whose reaches meet: the nearest one answers
+	var best := INF
+	for sx in [_fuse_box_pos.x, _workbench_pos.x, _SPRINKLER_X]:
+		if absf(px - sx) < _STATION_REACH and absf(px - sx) < absf(px - best):
+			best = sx
+	return best
 
 
 func _maintenance_process(_delta: float) -> void:
@@ -883,13 +976,17 @@ func _maintenance_process(_delta: float) -> void:
 	var player = get_node_or_null("Player")
 	if player == null:
 		return
-	var px: float = player.global_position.x
+	var at := _station_x()
 	var e_pressed: bool = Input.is_action_just_pressed("interact") and not TutorialManager.interact_guarded() and InteractArbiter.take(self)
-	if absf(px - _fuse_box_pos.x) < _STATION_REACH:
+	if at == _fuse_box_pos.x:
 		HUD.show_world_prompt(self, _fuse_box_prompt(), _fuse_box_pos + Vector2(0, -38))
 		if e_pressed:
 			_fit_fuses()
-	elif absf(px - _workbench_pos.x) < _STATION_REACH:
+	elif at == _SPRINKLER_X:
+		HUD.show_world_prompt(self, "Sprinklers  [{interact}] Open", Vector2(_SPRINKLER_X, _FUSE_BOX_Y - 58.0))
+		if e_pressed:
+			open_sprinklers()
+	elif at == _workbench_pos.x:
 		HUD.show_world_prompt(self, "Workbench  [{interact}] Upgrade / salvage", _workbench_pos + Vector2(0, -54))
 		if e_pressed:
 			open_workbench()
@@ -938,17 +1035,22 @@ func _spawn_apartment_fire() -> void:
 # be put on these settled lines directly, or it sits ~17px sunk into the floor. See docs/Y_PLANES.md.
 const ROOM_FEET_Y := 353.0
 const BACK_PLANE_RISE := 14.0      # set-back furniture's scavenge plane: feet 339 — IN FRONT of the furniture's base
-                                   # (bookshelf/drawers stand at 324; at 328 the player read as standing ON them)
+								   # (bookshelf/drawers stand at 324; at 328 the player read as standing ON them)
 const BACK_SPOT_CLUSTER := 40.0    # flagged nodes this close (x) share one back-plane spot
 const EXIT_WALK_BEYOND := 22.0     # how far past the door's face the exit walk carries the player
 const ROOM_STD_ORIGIN_Y := 304.0       # standard zombie settled origin (feet 353)
 const ROOM_BIG_ORIGIN_Y := 308.0       # big zombie settled origin (feet 353)
 const WORLD_DROP := preload("res://scripts/world_drop.gd")   # REST_LIFT (where a drop rests)
+const ROOTED_DOOR_CLEAR := 120.0       # an Overgrown Servant wakes to a walker within 80 (enemy_zombie_overgrown.WAKE_RANGE) + the two bodies + a step
+const OVERGROWN_SCENE := preload("res://scenes/enemy_zombie_overgrown.tscn")
+const ROTTEN_SCENE := preload("res://scenes/enemy_zombie_rotten.tscn")
 const SPITTER_SCENE := preload("res://scenes/enemy_zombie_spitter.tscn")
 const BREACH_SCENES := {
 	"standard": preload("res://scenes/enemy_zombie_standard.tscn"),
 	"big": preload("res://scenes/enemy_zombie_big.tscn"),
 	"crawler": preload("res://scenes/enemy_zombie_crawler.tscn"),
+	"rotten": ROTTEN_SCENE,                                                          # (never dealt to a breach: they come in after you)
+	"crawler_rotten": preload("res://scenes/enemy_zombie_crawler_rotten.tscn"),
 	"longarm": preload("res://scenes/enemy_zombie_longarm.tscn"),
 	"spitter": SPITTER_SCENE,
 }
@@ -1013,6 +1115,29 @@ func _burnt_body_x(u: float) -> float:
 	return float(LEFT_WALL_X) + length * (BURNT_BODY_FROM + clampf(u, 0.0, 1.0) * (BURNT_BODY_TO - BURNT_BODY_FROM))
 
 
+## The stretches of a room's floor nothing may be tipped over on ([x, half width], module px): its hiding places, the dead lying in it and what was dropped round them, the way out to its balcony.
+## (The hiding places are read off the plan, not off their StealthSpot nodes: a flat seen from the balcony above has no such nodes, and its piles must lie where they will be when the player gets there.)
+func _upheaval_obstacles(module: Node2D, slot: int, has_balcony: bool, fplan: Dictionary) -> Array:
+	var out: Array = []
+	for it in fplan.get("items", []):
+		if Stealth.HIDE_PIECES.has(String(it["id"])):
+			out.append([float(it["x"]) + float(it["w"]) * 0.5, float(it["w"]) * 0.5])
+	for d in _dead_spots:
+		if d["module"] == module:
+			out.append([float(d["pos"].x), Upheaval.BODY_GAP])
+	if not _riser_spot.is_empty() and WorldState.apartment_corpse(apartment_id).get("slot", -1) == slot:
+		out.append([float(_riser_spot["pos"].x) - module.position.x, Upheaval.BODY_GAP + 20.0])
+	for c in module.get_children():                  # ...and what people dropped there, unless it lies nearer than the pile would: one drawing on top of another is neither
+		if c is Sprite2D and c.is_in_group("breach_nest"):
+			for t in nest_meta().get(c.texture.resource_path.get_file().get_basename(), {}).get("things", []):
+				if float(t[1]) <= Upheaval.FEET_ROW + 1.0:
+					out.append([(float(t[0]) + float(t[2])) / 2.0, (float(t[2]) - float(t[0])) / 2.0 + 2.0])
+	if has_balcony:
+		var b := FurniturePlanner.balcony_box()
+		out.append([b.get_center().x, b.size.x / 2.0])
+	return out
+
+
 func _build_modules(entrance_side: String, live: bool) -> void:
 	# The three interior modules + balcony art. `live` also spawns the balcony
 	# descent zone (interactive) — passive backdrops get art only.
@@ -1021,6 +1146,7 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 	var built_modules: Array = []
 	var corner_info: Array = []                                # per module: are its two back corners bare (the doorways' hiding places)
 	var breached: bool = WorldState.get_door_state(apartment_id) == WorldState.DoorState.BREACHED
+	var turned_over: bool = Upheaval.turned_over(apartment_id) and not (WorldState.is_first_run and TUTORIAL_LAYOUTS.has(apartment_id))      # somebody has been through it (scripts/upheaval.gd)
 	for i in range(layout.size()):
 		var scene_path: String
 		var charred_flat: bool = WorldState.is_apartment_charred(_apt_floor(), _apt_index())
@@ -1126,9 +1252,11 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 				and WorldState.apartment_fire_stage(_apt_floor(), _apt_index()) < WorldState.FIRE_BLAZE:
 			ROOM_GROWTH.add_balcony_to(instance, _apt_floor(), apartment_id, i, WorldState.current_run)
 		if story_role == "" and not breached and not (WorldState.is_first_run and TUTORIAL_LAYOUTS.has(apartment_id)):
-			ROOM_GROWTH.add_to(instance, String(instance.scene_file_path).get_file().get_basename(), _apt_floor(),
-				apartment_id, i, WorldState.current_run, has_balcony,
-				WorldState.apartment_fire_stage(_apt_floor(), _apt_index()))
+			# (the rot first: floors 20-13 and, thinning, down to 10 - scripts/rot.gd; the plants lie over it)
+			var live_map: Dictionary = ROOM_GROWTH.map_for_plan(fplan, _window_frame(i, layout[i], scene_path, has_balcony)) if not fplan.is_empty() else {}
+			for theme in ["green", "rot"]:
+				ROOM_GROWTH.add_to(instance, String(instance.scene_file_path).get_file().get_basename(), _apt_floor(), apartment_id, i, WorldState.current_run, has_balcony,
+					WorldState.apartment_fire_stage(_apt_floor(), _apt_index()), live_map, theme)
 		# The module's LAMPS (scripts/apartment_lights.gd): its drawn fixtures lit or not, steady /
 		# flickering / cutting out — seeded per flat + run, so no two flats light alike. Live and
 		# backdrop alike (a balcony descent sees the flat below lit the same way).
@@ -1138,22 +1266,27 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 		lamps.setup(instance, apartment_id, i, WorldState.current_run,
 			WorldState.apartment_fire_stage(_apt_floor(), _apt_index()), has_balcony)
 		if not has_balcony:
-			var side := WorldState.window_side_of(scene_path if fplan.is_empty() else baked_scene_for(apartment_id, i, layout[i]), apartment_id, i)
-			var wlx: float = MODULE_WINDOW_INSET if side == "left" else MODULE_WIDTH - MODULE_WINDOW_INSET
+			var wlx: float = _window_x(i, layout[i], scene_path, not fplan.is_empty())
 			var window = load("res://scripts/apartment_window.gd").new()
 			# The window is part of the MODULE (just above its art, below its scavenge nodes) so a piece of furniture drawn in
 			# the module's FRONT layer can stand across it (owner round 36e: "there is never anything blocking part or all of
 			# the view of the windows") — see _add_front_art. Same world position as before (module origin + local).
 			instance.add_child(window)
 			_place_before_anchors(instance, window)
-			window.setup(Vector2(wlx, MODULE_WINDOW_Y - instance.position.y), live, absi(hash(apartment_id + "_win_" + str(i))))
+			window.setup(Vector2(wlx, MODULE_WINDOW_Y - instance.position.y), live, absi(hash(apartment_id + "_win_" + str(i))), _apt_floor())
+		if turned_over and not charred_flat and not _is_cabinet_room(apartment_id, i, layout[i]):
+			Upheaval.add_to(instance, apartment_id, i, layout[i], style_of(scene_path, layout[i], fplan), _upheaval_obstacles(instance, i, has_balcony, fplan), live)
 		# DEPTH AND LIGHT (scripts/room_depth.gd, round 49s): the shade a room keeps where light does not reach (ceiling, corners, away from its daylight) and, in a planned
 		# room, each piece's own shadow thrown on the wall behind it, away from the window by day and from a lit lamp by night. Live and backdrop alike.
-		var day_x: float = BalconyGeo.CENTER_DX if has_balcony else (MODULE_WINDOW_INSET if WorldState.window_side_of(scene_path if fplan.is_empty() else baked_scene_for(apartment_id, i, layout[i]), apartment_id, i) == "left" else MODULE_WIDTH - MODULE_WINDOW_INSET)
+		var day_x: float = BalconyGeo.CENTER_DX if has_balcony else _window_x(i, layout[i], scene_path, not fplan.is_empty())
 		# (what the doorways' hiding places need to know of this room: are its back corners bare — _add_doorway_hides, after the loop)
 		corner_info.append(_bare_corners(instance, fplan, has_balcony) if (live and not charred_flat and not (WorldState.is_first_run and TUTORIAL_LAYOUTS.has(apartment_id))) else {})
 		RoomDepth.add_to(instance, {"width": MODULE_WIDTH, "end_l": i == 0, "end_r": i == layout.size() - 1, "day_x": day_x, "run": WorldState.current_run,
-			"planned": not fplan.is_empty() and not charred_flat, "lamps": lamps})
+			"planned": not fplan.is_empty() and not charred_flat, "charred": charred_flat, "balcony": has_balcony, "lamps": lamps})
+		if not fplan.is_empty() and not has_balcony:
+			var first := i == 0
+			var last := i == layout.size() - 1
+			RoomFurniture.raise_over_window(instance, day_x, func(x: int, y: int): return RoomDepth.shade_at(x, y, MODULE_WIDTH, first, last, day_x, WorldState.current_run))
 		_add_front_art(instance, has_balcony, charred_flat)
 		_add_over_art(instance, charred_flat)
 
@@ -1444,6 +1577,17 @@ static func furniture_plan_for(apt: String, slot: int, room_type: String, breach
 	return _furniture_plans[key]
 
 
+## The STYLE of a room (FurniturePlanner's: "den", "country"...): the plan's own, or for a painted room the one whose recipe says it is that module (`legacy`). "" for a module nothing describes.
+static func style_of(scene_path: String, room_type: String, fplan: Dictionary) -> String:
+	if not fplan.is_empty():
+		return String(fplan["style"])
+	var idx: int = MODULE_VARIANTS.get(room_type, []).find(scene_path)
+	for s in FurniturePlanner.styles_of(room_type):
+		if idx >= 0 and int(FurniturePlanner.recipe(room_type, String(s["style"])).get("legacy", -1)) == idx:
+			return String(s["style"])
+	return ""
+
+
 ## Is this room the living room that shows the gun cabinet (WorldState.gun_cabinet_slot)? It is never planned: the cabinet, its glass, its key and its looted looks are baked into that module.
 static func _is_cabinet_room(apt: String, slot: int, room_type: String) -> bool:
 	return room_type == "living_room" and WorldState.gun_cabinet_slot(apt) == slot
@@ -1490,6 +1634,7 @@ func _make_balcony_city(run: int) -> Node2D:
 	var origin: Array = m.get("city_origin", [0, 0])
 	view.position = Vector2(float(origin[0]), float(origin[1]))
 	cv.far.add_child(view)
+	cv.add_near("res://assets/city/balcony_near_%d.png" % clampi(run, 1, 3), view.position, m.get("_sizes", {}), _apt_floor())   # the roofs across the way
 	return cv
 
 
@@ -1538,6 +1683,20 @@ static func apply_run_art(module: Node, run: int) -> void:
 			if ResourceLoader.exists(p):
 				spr.texture = load(p)
 				break
+
+
+## The column of module `i` its window hangs on. A painted room's own drawing says where (WorldState.window_x_of). A LAID-OUT room keeps the wall clear at the usual place, on the wall it has as a story room.
+func _window_x(i: int, room_type: String, scene_path: String, planned: bool) -> float:
+	if not planned:
+		return WorldState.window_x_of(scene_path, apartment_id, i)
+	return MODULE_WINDOW_INSET if WorldState.window_side_of(baked_scene_for(apartment_id, i, room_type), apartment_id, i) == "left" else MODULE_WIDTH - MODULE_WINDOW_INSET
+
+
+## The box of this planned room's window, frame and sill, in the module's own px (empty where the balcony doors are).
+func _window_frame(i: int, room_type: String, scene_path: String, has_balcony: bool) -> Rect2:
+	if has_balcony:
+		return Rect2()
+	return FurniturePlanner.window_box("left" if _window_x(i, room_type, scene_path, true) < MODULE_WIDTH * 0.5 else "right").grow(2.0)
 
 
 ## Put `node` in the module's draw order just below its scavenge nodes (the first Marker2D) and above its art + overlays.
@@ -1638,6 +1797,57 @@ func _apply_balcony_strip(module: Node, has_balcony: bool) -> void:
 			c.free()
 
 
+## A flat that was barricaded and dealt no gear puts one piece in one of its nodes. Decided once, on the first visit, and kept (`WorldState.flat_stock`).
+func _stock_barricaded_flat(nodes: Array, gear_held: int) -> void:
+	if WorldState.door_loot_tier(apartment_id) != "barricaded" \
+			or WorldState.is_apartment_charred(int(apartment_id.left(apartment_id.length() - 2)), int(apartment_id.right(2))):
+		return
+	var had: Array = WorldState.flat_stock.get(apartment_id, [])
+	if not had.is_empty() and not WorldState.is_anchor_searched(apartment_id, str(had[0])) and not nodes.any(func(n): return str(n["anchor"]) == str(had[0])):
+		WorldState.flat_stock.erase(apartment_id)             # never claimed, and a rest re-laid the rooms without that node: it lies somewhere else now
+	if not WorldState.flat_stock.has(apartment_id):
+		var able: Array = nodes.filter(func(n): return not n["gear"].is_empty() and not n["searched"])
+		var chosen: Array = []
+		if gear_held == 0 and not able.is_empty():
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash(str(WorldState.master_seed) + "stock" + apartment_id)
+			var pick: Dictionary = able[rng.randi() % able.size()]
+			chosen = [str(pick["anchor"]), str(pick["gear"][rng.randi() % pick["gear"].size()])]
+		WorldState.flat_stock[apartment_id] = chosen
+	var kept: Array = WorldState.flat_stock[apartment_id]
+	for n in nodes:
+		if not kept.is_empty() and str(n["anchor"]) == str(kept[0]) and not n["searched"]:
+			WorldState.anchor_amounts.erase(apartment_id + ":" + str(kept[0]))         # (the node may have been dealt a scrap bag)
+			WorldState.set_anchor_item(apartment_id, str(kept[0]), str(kept[1]))
+
+
+## THE FIRST WEAPON (owner 2026-12-26, a playtest: a new character "kept dying on 30 and 29"; measured, six buildings in ten had no weapon behind an open door on floor 30, and what there was
+## had gone to the character before). Every character after the tutorial finds one plain weapon in one of floor 30's open flats: somebody has been in since. Decided once a run, kept in
+## `WorldState.flat_stock` (saved), laid even in a spot already searched; once taken it is gone.
+func _arm_opening_flat(nodes: Array) -> void:
+	if WorldState.opening_arm_flat() != apartment_id or nodes.is_empty():
+		return
+	var key := "arm:%d" % WorldState.current_run
+	var had: Array = WorldState.flat_stock.get(key, [])
+	if had.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(str(WorldState.master_seed) + key)
+		var fresh: Array = nodes.filter(func(n): return not n["searched"])
+		var spot: Dictionary = (fresh if not fresh.is_empty() else nodes)[rng.randi() % (fresh.size() if not fresh.is_empty() else nodes.size())]
+		had = [str(spot["anchor"]), WorldState.OPENING_ARMS[rng.randi() % WorldState.OPENING_ARMS.size()]]
+		WorldState.flat_stock[key] = had
+		WorldState.searched_anchors.erase(apartment_id + ":" + had[0])
+	if WorldState.is_anchor_searched(apartment_id, str(had[0])):
+		return
+	for n in nodes:
+		if str(n["anchor"]) == str(had[0]):
+			WorldState.clear_anchor_item(apartment_id, had[0])
+			WorldState.set_anchor_item(apartment_id, had[0], str(had[1]))
+			if n["node"] != null and is_instance_valid(n["node"]):
+				n["node"].visible = true
+				n["node"].set_process(true)
+
+
 func _after_modules_ready() -> void:
 	# Room tutorial hints: place BloodText nodes (scenes/blood_text.tscn) into
 	# the Tutorial room modules in the editor — those modules only load on the
@@ -1656,6 +1866,7 @@ func _after_modules_ready() -> void:
 	# _setup_tutorial_room() (3002/3004/3005) place exactly what's specified.
 	var tutorial_apartment = WorldState.is_first_run and apartment_id in ["3002", "3003", "3004", "3005"]
 
+	var stock_nodes: Array = []  # every ordinary node, for `_stock_barricaded_flat`
 	var gear_held := 0          # gear pieces this FLAT has handed out so far, across its modules (loot by depth: a cap per flat up top)
 	for module in (get_tree().get_nodes_in_group("room_module") if not tutorial_apartment else []):
 		var room_type = ""
@@ -1689,12 +1900,6 @@ func _after_modules_ready() -> void:
 		apt_rng_items.seed = hash(str(WorldState.master_seed) + "items" + apartment_id)
 
 		# Per-apartment loot modifiers, computed once.
-		# Barricaded doors are a time/stamina investment, so reward them with a
-		# spawn-chance bonus (stacks with the locked bonus when both apply).
-		var apt_door_state = WorldState.get_door_state(apartment_id)
-		var is_barricaded = apt_door_state == WorldState.DoorState.BARRICADED_FORCEABLE or \
-							 apt_door_state == WorldState.DoorState.BARRICADED_LOCKED
-		var barricade_bonus = 0.12 if is_barricaded else 0.0
 		# High enemy density burns through weapons and ammo, so bias the item pool
 		# toward combat gear and thin out junk. tier 0 = quiet, 1-3 = denser.
 		var zcount = WorldState.get_apartment_zombie_count(apartment_id)
@@ -1713,14 +1918,11 @@ func _after_modules_ready() -> void:
 
 			# Determine spawn chance based on room type and door state
 			var spawn_chance: float
-			var locked = WorldState.is_locked_apartment(apartment_id)
 			var key_opened = WorldState.was_key_opened(apartment_id)
 			if key_opened:
 				spawn_chance = 0.60  # Key-opened doors: best loot
 			elif is_paradise:
 				spawn_chance = 0.70
-			elif locked:
-				spawn_chance = 0.50  # Locked bonus even if forced
 			else:
 				match WorldState.current_run:
 					1: spawn_chance = 0.40
@@ -1731,7 +1933,8 @@ func _after_modules_ready() -> void:
 					# LOOT BY DEPTH (WorldState): the top floors pay less than the basement (owner round 45)
 					spawn_chance *= WorldState.loot_chance_scale(int(apartment_id.left(apartment_id.length() - 2)))
 
-			spawn_chance = min(spawn_chance + barricade_bonus + WorldState.get_scavenge_bonus(), 0.95)
+			spawn_chance = maxf(spawn_chance, WorldState.door_loot(apartment_id, "chance"))      # a door that had to be broken is worth it (WorldState.DOOR_LOOT)
+			spawn_chance = min(spawn_chance + WorldState.get_scavenge_bonus(), 0.95)
 
 			# A CHARRED apartment is a burnt-out husk — nothing left to scavenge. Zero
 			# the chance (the anchor still consumes its RNG draw so the seeded sequence
@@ -1790,7 +1993,7 @@ func _after_modules_ready() -> void:
 				# gear roll becomes a plain find. Counted on nodes that actually hold something; the extra draw happens
 				# only past the cap, so the sequence is the same on every visit.
 				if not tutorial_apartment and WorldState.is_gear_item(item_id):
-					if gear_held >= WorldState.loot_gear_cap(_fnum):
+					if gear_held >= WorldState.loot_gear_cap(_fnum) + int(WorldState.door_loot(apartment_id, "cap")):
 						var plain: Array = valid_items.filter(func(i): return not WorldState.is_gear_item(i))
 						if not plain.is_empty():
 							item_id = plain[apt_rng_items.randi() % plain.size()]
@@ -1798,11 +2001,20 @@ func _after_modules_ready() -> void:
 						gear_held += 1
 				if passed_spawn_roll and not already_searched:
 					WorldState.set_anchor_item(apartment_id, anchor.name, item_id)
+				if str(anchor.name) != WorldState.GUN_CABINET_ANCHOR:              # (the cabinet is locked and lays its own gun after this: a guaranteed piece put there was lost)
+					stock_nodes.append({"anchor": anchor.name, "node": anchor, "gear": valid_items.filter(func(i): return WorldState.is_gear_item(i)), "searched": already_searched})
+
+	if not tutorial_apartment:
+		_stock_barricaded_flat(stock_nodes, gear_held)
+		_arm_opening_flat(stock_nodes)
 
 	# Gun/bullet pairing (balance): an apartment that rolled a Gun gets a 40%
 	# seeded chance to convert one junk anchor into Bullets, so finding the
 	# weapon usually means the means to feed it isn't far away.
 	_pair_bullets_with_gun(apartment_id)
+	QuestLift.lay(apartment_id, stock_nodes)      # (quest 004)
+	if SurvivorWord.lay(apartment_id, stock_nodes) > 0:
+		HUD.show_feedback("This is the flat they told you about.")
 	# The GUN CABINET (living room E): always a live node, holding its Lv3 gun until taken (or
 	# until someone else broke in first, runs 2/3). Its lock + the key's carrier: WorldState.
 	if not tutorial_apartment:
@@ -2027,6 +2239,7 @@ func _spawn_tutorial_zombie(entrance_side: String) -> Node:
 	zombie.spawn_key = key
 	zombie.tutorial_scripted = true
 	zombie.tutorial_frozen = true
+	zombie.tutorial_mercy = true
 	zombie.drops_key = true
 	zombie.key_target_apartment = "3002"
 	var saved_pos: bool = WorldState.zombie_positions.has(key)
@@ -2211,6 +2424,7 @@ func _reveal_tutorial_nodes() -> void:
 		if not is_instance_valid(anchor):
 			continue
 		anchor.visible = true
+		anchor.always_glow = true               # seen from right across the flat while searching: "glowing spots" has to be true from where the player stands
 		anchor.set_process(true)
 		if not interactables.has(anchor):
 			interactables.append(anchor)
@@ -2220,10 +2434,22 @@ func _reveal_tutorial_nodes() -> void:
 # Poll-driven (runs even in combat mode); paused teaching beats hand off to
 # TutorialManager, which resumes into the _on_tut_* callbacks below.
 
-func _tutorial_process(_delta: float) -> void:
+func _tutorial_process(delta: float) -> void:
 	if tut_step < 0 or tut_step == TutStep.DONE:
 		return
 	var player = get_node_or_null("Player")
+	if tut_step == TutStep.HEAL:
+		# Patched up (or the bandages are gone): on to the key.
+		if WorldState.player_health <= 0 or WorldState.player_health < _tut_heal_from or not _tut_player_has("006"):
+			_tut_equip("012")
+			tut_step = TutStep.KEY
+		return
+	if tut_step == TutStep.KEY:
+		# The realisation waits until the key is in their hand: it points at 3002, NOT at descending (that talk comes later, in 3002 / at the stairs).
+		if _tut_has_key("3002"):
+			tut_step = TutStep.DONE
+			TutorialManager.say(TutorialManager.LINES["3003_key"])
+		return
 	if player == null or tut_zombie == null or not is_instance_valid(tut_zombie):
 		return
 	var dist = player.global_position.distance_to(tut_zombie.global_position)
@@ -2247,7 +2473,7 @@ func _tutorial_process(_delta: float) -> void:
 				tut_step = TutStep.APPROACH
 		TutStep.APPROACH:
 			if tut_zombie.is_dead:
-				tut_step = TutStep.DONE
+				_tut_after_kill()
 				return
 			# First lunge: a scripted bite, then pause and teach the push.
 			if absf(player.global_position.x - tut_zombie.global_position.x) <= tut_zombie._attack_reach() + TUT_LUNGE_SLACK:
@@ -2257,31 +2483,34 @@ func _tutorial_process(_delta: float) -> void:
 					# beat below would teach a move the game then refuses. Draw them back to combat first.
 					WorldState.is_scavenge_mode = false
 					HUD.update_mode_indicator()
-				if player.has_method("receive_hit"):
-					player.receive_hit(1)
-				TutorialManager.prompt(
-					TutorialManager.LINES["3003_push"], "push", _on_tut_push,
-						"[%s] to shove" % TutorialManager.key("push"), true)
+				EnemyVoice.say(tut_zombie, "strike")
+				if player.has_method("receive_hit") and player.receive_hit(1):
+					EnemyVoice.blow(player)
+				TutorialManager.prompt(TutorialManager.LINES["3003_push"], "push", _on_tut_push, "", true, "shove")
 		TutStep.SCAVENGE:
 			if tut_zombie.is_dead:
-				tut_step = TutStep.DONE
+				_tut_after_kill()
 				return
 			# Grabbing the club ends the frantic search and cues the fight.
 			if _tut_player_has("012"):
 				tut_step = TutStep.COMBAT
 				_tut_set_club_durability()
-				WorldState.is_scavenge_mode = false
-				HUD.update_mode_indicator()
 				_tut_equip("012")
-				TutorialManager.prompt(
-					TutorialManager.LINES["3003_combat"], "interact",
-					_on_tut_combat, "[continue] — then swing with [%s]" % TutorialManager.key("attack"))
+				tut_zombie.tutorial_frozen = false
+				TutorialManager.prompt(TutorialManager.LINES["3003_combat"], "interact", _on_tut_combat)
+				return
+			_tut_pressure(player, delta)
 		TutStep.COMBAT:
 			if tut_zombie.is_dead:
 				_tut_after_kill()
 
 
 var _tut_curiosity_said: bool = false
+const TUT_HOLD_TIME := 10.0        # seconds the neighbour hangs back after a shove unless a spot is searched sooner
+const TUT_MERCY_HEALTH := 2        # HealthState (2 = Injured): from here on being caught during the search costs a shove, not health
+var _tut_hold_left: float = 0.0
+var _tut_seen_searches: int = 0
+var _tut_heal_from: int = 0
 
 func _tut_can_start_wake(player: Node) -> bool:
 	# Never start the scene over something else that owns the player (a search panel, the pack, a listen, a stance swap).
@@ -2301,13 +2530,14 @@ func _tut_wake_scene(player: Node) -> void:
 	var ok: bool = await _tut_wait(1.0, z)          # a still beat: the player takes in the body on the floor (no new lines — the
 	if ok and is_instance_valid(z) and z.riser_phase == "lying":    # curiosity line already played on the way in)
 		z.tutorial_wake()
-		var t0: float = Time.get_ticks_msec() / 1000.0
+		var waited := 0.0                            # game time: a line being read stops this clock with the rest of the scene
 		var said := false
-		while ok and is_instance_valid(z) and z.riser_phase != "" and Time.get_ticks_msec() / 1000.0 - t0 < 9.0:
+		while ok and is_instance_valid(z) and z.riser_phase != "" and waited < 9.0:
 			if not said and z.riser_phase == "rise":
 				said = true                          # the one line of the scene: the name again, as she gets up
-				HUD.show_dialogue(TutorialManager.LINES["3003_name"], "", false, 2.5)
+				TutorialManager.say(TutorialManager.LINES["3003_name"])
 			ok = await _tut_wait(0.1, z)
+			waited += 0.1
 		if ok and is_instance_valid(z):
 			ok = await _tut_wait(0.5, z)
 	# hand back — whatever happened
@@ -2323,17 +2553,18 @@ func _tut_wake_scene(player: Node) -> void:
 func _tut_wait(secs: float, z: Node) -> bool:
 	if not is_inside_tree():
 		return false
-	await get_tree().create_timer(secs).timeout
+	await get_tree().create_timer(secs, false).timeout          # (false: it stops while a line is up to be read)
 	return is_inside_tree() and is_instance_valid(z) and not z.is_dead
 
 
 func _tut_after_kill() -> void:
+	TutorialManager.say(TutorialManager.LINES["3003_combat_go"])       # (what they have just done, before what to do next)
 	# The neighbour is down and her key is on the floor. With only pockets the player is now OVERLOADED:
 	# the key won't fit, and the backpack by the entrance is the way out of that (docs/BACKPACK.md).
 	if WorldState.packless_rule and not WorldState.has_backpack:
 		tut_step = TutStep.PACK
 		var line: String = "3003_overloaded" if WorldState.pockets_full() else "3003_backpack"
-		TutorialManager.prompt(TutorialManager.LINES[line], "interact", _on_tut_overloaded, "[continue]")
+		TutorialManager.prompt(TutorialManager.LINES[line], "interact", _on_tut_overloaded)
 	elif WorldState.packless_rule and not tut_pack_intro_done:
 		_tut_pack_intro()          # they grabbed the pack mid-fight: introduce it now, then patch up
 	else:
@@ -2343,7 +2574,6 @@ func _tut_after_kill() -> void:
 func _on_tut_overloaded() -> void:
 	if tut_pack != null and is_instance_valid(tut_pack):
 		tut_pack.highlight = true
-	TutorialManager.say(TutorialManager.LINES["3003_pack_go"])
 
 
 func _on_tut_pack_taken() -> void:
@@ -2356,14 +2586,17 @@ func _on_tut_pack_taken() -> void:
 func _tut_pack_intro() -> void:
 	tut_pack_intro_done = true
 	TutorialManager.prompt(TutorialManager.LINES["pack_intro"], "interact", _tut_heal_prompt,
-		"[continue] — [%s] opens your pack" % TutorialManager.key("open_pack"))
+		"[{open_pack}] opens your pack")
 
 
 func _tut_heal_prompt() -> void:
+	if WorldState.player_health <= 0 or not _tut_player_has("006"):
+		tut_step = TutStep.KEY          # nothing to patch up, or nothing to do it with
+		return
 	tut_step = TutStep.HEAL
-	TutorialManager.prompt(
-		TutorialManager.LINES["3003_heal"], "interact", _on_tut_heal,
-		"[continue] — then select the bandages and use them [%s]" % TutorialManager.key("item_use"))
+	_tut_heal_from = WorldState.player_health
+	_tut_equip("006")                   # in their hand already: one press to learn, not three
+	TutorialManager.prompt(TutorialManager.LINES["3003_heal"], "interact", Callable())
 
 
 func _spawn_tutorial_backpack(entrance_side: String) -> void:
@@ -2387,29 +2620,142 @@ func _on_tut_push() -> void:
 		player._do_push()
 	if is_instance_valid(tut_zombie):
 		tut_zombie.tutorial_stagger()
-	TutorialManager.prompt(
-		TutorialManager.LINES["3003_weapon"], "interact", _on_tut_weapon, "[continue]")
+	TutorialManager.prompt(TutorialManager.LINES["3003_weapon"], "interact", _on_tut_weapon)
 
 
 func _on_tut_weapon() -> void:
-	# Reveal the three nodes and drop into scavenge mode so searching works.
+	# THE STANCE SWITCH is the player's own press (it used to be flipped for them without a word, so they never learnt that it was there): paused, only the switch
+	# answers, and the card says what the two stances are for.
 	_reveal_tutorial_nodes()
-	WorldState.is_scavenge_mode = true
-	HUD.update_mode_indicator()
-	TutorialManager.say(TutorialManager.LINES["3003_weapon_go"])
 	tut_step = TutStep.SCAVENGE
+	_tut_hold(TUT_HOLD_TIME)
+	TutorialManager.prompt(TutorialManager.LINES["3003_weapon_go"], "mode_toggle", _tut_stance.bind(true), "", true, "to_scavenge")
+
+
+## Finish a stance beat: the ordinary switch (its spin and all), or - when something about the body refuses it - the stance itself, so the press always does what the card said.
+func _tut_stance(scavenge: bool) -> void:
+	var player = get_node_or_null("Player")
+	if WorldState.is_scavenge_mode == scavenge:
+		return
+	if player != null and player.request_mode_toggle():
+		return
+	WorldState.is_scavenge_mode = scavenge
+	HUD.update_mode_indicator()
 
 
 func _on_tut_combat() -> void:
-	# Resumed into combat with the club equipped; the neighbour is 2 hits away.
-	TutorialManager.say(TutorialManager.LINES["3003_combat_go"])
+	# The club is in their hands and she is two hits away: back to the fighting stance, by their own press again.
+	if WorldState.is_scavenge_mode:
+		TutorialManager.prompt(TutorialManager.LINES["3003_combat_ready"], "mode_toggle", _tut_stance.bind(false), "", true, "to_combat")
 
 
-func _on_tut_heal() -> void:
-	# The key realization — points at 3002, NOT at descending (descent talk
-	# comes later, in 3002 / at the stairs).
-	TutorialManager.say(TutorialManager.LINES["3003_key"])
-	tut_step = TutStep.DONE
+## THE PRESSURE while they look for a weapon: she comes on, but the lesson is not a death trap (a first player "almost died because she didn't realise she needed to
+## find a weapon"). She hangs back after every shove until a spot has been searched or TUT_HOLD_TIME has gone by, looms without striking while a search is under way, and
+## when she does reach them it is one blow (none once they are Injured) and the shove again, never a beating.
+func _tut_pressure(player: Node, delta: float) -> void:
+	var n: int = _tut_searched_count()
+	if n != _tut_seen_searches:
+		_tut_seen_searches = n
+		_tut_hold_left = 0.0
+	_tut_hold_left = maxf(0.0, _tut_hold_left - delta)
+	var gap: float = absf(player.global_position.x - tut_zombie.global_position.x)
+	var reach: float = tut_zombie._attack_reach() + TUT_LUNGE_SLACK
+	tut_zombie.tutorial_frozen = _tut_hold_left > 0.0 or (WorldState.loot_open and gap <= reach + 14.0)
+	if gap > reach or tut_zombie.tutorial_frozen or not tut_zombie.state in ["idle", "chase", "attack"]:
+		return
+	if player.is_cutscene or player.is_dead or player.is_dying or player.is_switching_mode or player.is_pushing:
+		return
+	EnemyVoice.say(tut_zombie, "strike")
+	if WorldState.player_health < TUT_MERCY_HEALTH and player.receive_hit(1):
+		EnemyVoice.blow(player)
+	TutorialManager.prompt(TutorialManager.LINES["3003_grab"], "push", _on_tut_push_again, "", true, "shove")
+
+
+func _on_tut_push_again() -> void:
+	var player = get_node_or_null("Player")
+	if player != null:
+		player._do_push()
+	if is_instance_valid(tut_zombie):
+		tut_zombie.tutorial_stagger()
+	_tut_hold(TUT_HOLD_TIME)
+
+
+func _tut_hold(secs: float) -> void:
+	_tut_hold_left = secs
+	_tut_seen_searches = _tut_searched_count()
+
+
+func _tut_searched_count() -> int:
+	var n := 0
+	for a in tut_nodes:
+		if is_instance_valid(a) and WorldState.is_anchor_searched("3003", a.name):
+			n += 1
+	return n
+
+
+## The nearest of the three spots still worth going to (not searched yet, or something was left in it).
+func _tut_next_spot(player: Node2D) -> Node:
+	var best: Node = null
+	for a in tut_nodes:
+		if not is_instance_valid(a) or not a.visible:
+			continue
+		if WorldState.is_anchor_searched("3003", a.name) and WorldState.get_anchor_item("3003", a.name) != "012":
+			continue
+		if best == null or absf(a.global_position.x - player.global_position.x) < absf(best.global_position.x - player.global_position.x):
+			best = a
+	return best
+
+
+func _tut_has_key(apt: String) -> bool:
+	for inst in WorldState.inventory:
+		if inst.get_data().get("is_key", false) and inst.target_apartment == apt:
+			return true
+	return false
+
+
+## What the first run's instruction card should say in this flat (TutorialManager.current_task; ids are TutorialCard.TASKS). Worked out from what is true now.
+func tutorial_task(player: Node2D) -> Dictionary:
+	if apartment_id == "3002":
+		# The first flat they search in their own time: the switch once more, now without the game stopping for it.
+		for a in interactables:
+			if is_instance_valid(a) and WorldState.is_anchor_searched("3002", a.name):
+				return {}
+		if not WorldState.is_scavenge_mode:
+			return {"id": "to_scavenge"}
+		var near: Node = null
+		for a in interactables:
+			if is_instance_valid(a) and a.visible and (near == null or absf(a.global_position.x - player.global_position.x) < absf(near.global_position.x - player.global_position.x)):
+				near = a
+		return {"id": "search_room", "at": near.global_position + Vector2(0, -16)} if near != null else {}
+	if apartment_id != "3003" or tut_step < 0:
+		return {}
+	match tut_step:
+		TutStep.INTRO:
+			if is_instance_valid(tut_zombie):
+				return {"id": "look", "at": tut_zombie.global_position + Vector2(0, -8)}
+		TutStep.SCAVENGE:
+			if not WorldState.is_scavenge_mode and not player.is_switching_mode:
+				return {"id": "to_scavenge"}
+			var spot: Node = _tut_next_spot(player)
+			if spot != null:
+				return {"id": "search" if spot.is_in_range else "goto_spot", "at": spot.global_position + Vector2(0, -16)}
+		TutStep.COMBAT:
+			if is_instance_valid(tut_zombie) and not tut_zombie.is_dead:
+				if WorldState.is_scavenge_mode and not player.is_switching_mode:
+					return {"id": "to_combat"}
+				return {"id": "swing", "at": tut_zombie.global_position + Vector2(0, -46)}
+		TutStep.PACK:
+			if tut_pack != null and is_instance_valid(tut_pack):
+				return {"id": "backpack", "at": tut_pack.global_position + Vector2(0, -38)}
+		TutStep.HEAL:
+			return {"id": "heal"}
+		TutStep.KEY:
+			for d in get_tree().get_nodes_in_group("world_drop"):
+				if is_ancestor_of(d) and str(d.target_apartment) == "3002":
+					return {"id": "take_key", "at": d.global_position + Vector2(0, -14)}
+		TutStep.DONE:
+			return {"id": "leave", "at": Vector2(_exit_door_x, 262.0)}
+	return {}
 
 
 func _tut_player_has(item_id: String) -> bool:
@@ -2479,7 +2825,10 @@ func _populate_passive_backdrop() -> void:
 		_spawn_burnt_corpses(1 + (hash(apartment_id) % 2))
 	elif afs == WorldState.FIRE_CHARRED:
 		pass
+	elif door_state == WorldState.DoorState.BREACHED and QuestBreach.holds(apartment_id):
+		QuestBreach.populate(self, apartment_id, WorldState.get_entrance_side(apartment_id), true)
 	elif door_state == WorldState.DoorState.BREACHED:
+		_lay_breach_body()
 		_spawn_passive_enemies(floor_num, true)
 	else:
 		_spawn_passive_enemies(floor_num, false)
@@ -2489,6 +2838,30 @@ func _populate_passive_backdrop() -> void:
 	# Interior fire in the backdrop too, so it's already there as the pan lands (no pop-in).
 	_spawn_apartment_fire()
 	_add_gun_cabinet_art()
+
+
+## Which of this flat's Servants the building has changed (EnemyVariants), and where each stands: {slot: {"scene", "x"}}. A pure function of the flat and the run, so the flat seen from the balcony above holds the same
+## ones; never the one out on the balcony. An overgrown one roots by something growing out of the floor within its reach, or there is none; a rotten one stands where its Servant would have.
+func _dress_flat(positions: Array, on_balcony: int) -> Dictionary:
+	var out := {}
+	var rooted: Array = []
+	# (never so near the front door that stepping in wakes it: creeping past it is the way round, and nobody has had the chance yet)
+	var in_x: float = ARRIVAL_X_LEFT if WorldState.get_entrance_side(apartment_id) == "left" else _arrival_x_right()
+	var at: Array = ROOM_GROWTH.floor_plants(self).filter(func(px): return absf(px - in_x) > ROOTED_DOOR_CLEAR)
+	for i in range(positions.size()):
+		var p: Vector2 = positions[i]
+		if i == on_balcony:
+			continue
+		var key := str(_apt_floor()) + ":" + str(snappedf(p.x, 1.0)) + ":" + str(snappedf(p.y, 1.0))
+		match EnemyVariants.dress(_apt_floor(), apartment_id + key, "zombie_standard", 0.0 if at.is_empty() else 1.0):
+			"zombie_overgrown":
+				var x: float = EnemyVariants.stand_x_flat(at, p.x, 150.0, _x_hi(), rooted)
+				if at.has(x):
+					rooted.append(x)
+					out[i] = {"scene": OVERGROWN_SCENE, "x": x}
+			"zombie_rotten":
+				out[i] = {"scene": ROTTEN_SCENE, "x": p.x}
+	return out
 
 
 func _spawn_passive_enemies(floor_num: int, breached: bool) -> void:
@@ -2508,6 +2881,7 @@ func _spawn_passive_enemies(floor_num: int, breached: bool) -> void:
 		apt_rng.seed = hash(str(WorldState.master_seed) + "aptpos" + apartment_id)
 		positions = WorldState.get_zombie_positions(zombie_count, apt_rng, 150.0, _x_hi(), 321.0)
 	var std_scene = preload("res://scenes/enemy_zombie_standard.tscn")
+	var dressed := {} if breached else _dress_flat(positions, WorldState.balcony_spawn_pick(apartment_id, positions.size()))
 	for i in range(positions.size()):
 		var pos = positions[i]
 		var key = str(floor_num) + ":" + str(snappedf(pos.x, 1.0)) + ":" + str(snappedf(pos.y, 1.0))
@@ -2515,7 +2889,9 @@ func _spawn_passive_enemies(floor_num: int, breached: bool) -> void:
 			continue
 		var kind := WorldState.breach_slot_type(apartment_id, i) if breached else "standard"
 		var is_big: bool = kind != "standard"        # every non-standard rig settles on the 308 line
-		var z = BREACH_SCENES[kind].instantiate() if breached else std_scene.instantiate()
+		if dressed.has(i):
+			pos.x = dressed[i]["x"]
+		var z = BREACH_SCENES[kind].instantiate() if breached else (dressed[i]["scene"] if dressed.has(i) else std_scene).instantiate()
 		# Frozen scenery never physics-settles: put it straight on the line the live one settles
 		# onto (spawned at 321 it hung 17px low, then jumped up on landing). Key keeps the 321.
 		z.position = Vector2(pos.x, ROOM_BIG_ORIGIN_Y if is_big else ROOM_STD_ORIGIN_Y)
@@ -2611,7 +2987,7 @@ func _spawn_riser(frozen: bool) -> Node:
 	var feet: Vector2 = _riser_spot["pos"]
 	var dir: float = _riser_spot["dir"]
 	# its standing origin on the walking line (304 → feet 353); lying, its heels are at `feet`
-	z.position = Vector2(feet.x + dir * z.RISER_HALF, ROOM_STD_ORIGIN_Y)
+	z.position = Vector2(feet.x + dir * z.RISER_HEELS, ROOM_STD_ORIGIN_Y)
 	z.spawn_key = key
 	if frozen:
 		z.add_to_group("pan_scenery")
@@ -2644,6 +3020,13 @@ func _spawn_world_drops(floor_num: int, apt_override: String = "") -> void:
 		drop.target_apartment = data.get("target_apartment", "")
 		drop.global_position = Vector2(data["x"], data["y"])
 		add_child(drop)
+
+## Quest 006's neighbour, if nobody came in time: they lie where they stood, and the flat is an ordinary breach round them.
+func _lay_breach_body() -> void:
+	var qid := QuestBreach.quest_of(apartment_id)
+	if qid != "" and QuestBreach.status(qid) == "lost":
+		quest_people = [Survivor.spawn(self, QuestBreach.record(qid), ROOM_FEET_Y, -1.0, passive)]
+
 
 func _spawn_breached_enemies() -> void:
 	# A breach room: its LEADER in slot 0 (WorldState.breach_leader — a big zombie, a crawler nest, a
@@ -3160,6 +3543,11 @@ func _input(event: InputEvent) -> void:
 		var mouse_world = _get_mouse_world_pos()
 		var player = get_tree().get_first_node_in_group("player")
 		var clicked_index = _get_clicked_interactable(nearby, mouse_world) if not nearby.is_empty() else -1
+		if clicked_index >= 0 and InteractArbiter.click_waits(self):
+			if player != null and InteractArbiter.player_hidden(self):
+				player.set_move_target(nearby[clicked_index].global_position.x, nearby[clicked_index])      # out of the hiding place first, then the search: never from in there
+				get_viewport().set_input_as_handled()
+			return
 		if clicked_index >= 0:
 			selected_index = clicked_index
 			if player != null:

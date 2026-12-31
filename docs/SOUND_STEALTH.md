@@ -76,9 +76,12 @@ player's half of the loop needs the SFX pass.
   fixed-vocabulary pattern).
 - **Truthful reads:** categories come from the same deterministic seeds that
   spawn enemies (`get_apartment_zombie_count`, `get_floor_zombie_count`,
-  breach door state), minus recorded kills in that apartment/floor. Ping
-  "nearness" is a per-target seeded value (`get_listen_nearness`) — an
-  honest approximation until interiors get pre-simulated positions.
+  breach door state), minus recorded kills in that apartment/floor.
+- **How close to the door (2026-12-26, a playtest: "text that says whether an enemy sounds close also"):** a second line says where the nearest
+  one really stands, from the spawner's own seeds and the things' remembered places (`flat_nearest_gap`): within 110 px of where you come in
+  "Something's right behind the door.", within 240 (the first room) "It sounds close." / "One of them sounds close.", else "Further in, though. Not by
+  the door." (`LISTEN_NEAR_LINES`, placeholders). The pings follow the same measure (a random number before). Not placed: one out on the balcony, a
+  body that will get up (it makes no sound), a quest's or a rescue's own; an Overgrown Servant is heard where it stood before it took root.
 
 ## Listen ambush ("sometimes, not always")
 
@@ -102,14 +105,12 @@ Focusing is dangerous. On listen start, one random roll:
 `assets/audio/` (licenses in its LICENSE.md — all CC0):
 - **Footsteps** (Kenney): carpet for crouch/scavenge, concrete for walk/run;
   cadence + volume per gait mirror the noise table.
-- **Zombie moans**: positional `AudioStreamPlayer2D` on both types. Four synth
-  variants (low groan ×2, short grunt, long wail); each zombie picks a fixed
-  voice pitch (0.82–1.22) at spawn so a crowd never choruses in unison, and
-  fires on random 3–14s intervals. Audible ~650–800px — the off-screen
-  presence signal that replaces roaming listen. Big zombie uses the deeper
-  set, pitched down. (Synth placeholders — replace with recorded SFX
-  eventually; earlier version's breath-noise layer read as "ocean static"
-  and was cut.)
+- **The creatures' voices** (recorded since round 60, a set of its own for every
+  kind: `scripts/enemy_voice.gd`, `AUDIO.md` "The recorded sounds"): a positional
+  `AudioStreamPlayer2D` on each. An idle sound at random intervals (3–14 s for a
+  Servant), at most three at once; audible 420 px (a plant) to 800 px (the Deep),
+  the off-screen presence signal that replaces roaming listen. They also say so
+  when they see you, strike, are hurt and die.
 - **Gunshot** (synth), **barricade plank rips + door-force impacts + lock
   latch** (Kenney), **listen heartbeat** (synth, swells with the grey).
 
@@ -118,8 +119,9 @@ breach-room track plays while a breach flat's dead stand — see `AUDIO.md`.
 
 ## Open tasks
 
-- **Audio upgrade:** replace synth moans/gunshot/heartbeat with recorded
-  SFX (Freesound CC0 / OpenGameArt); ambient building tone per time-of-day.
+- **Audio upgrade:** the creatures and the fire are recorded (round 60); still
+  synthesised: the gunshot, the heartbeat, the shuffles, the glass, the storm;
+  ambient building tone per time-of-day.
   (The shuffle/drag footfalls while zombies walk are BUILT — `enemy_steps.gd`,
   generated scuffs in `assets/audio/zombie/shuffle_*.wav`.)
 - **Art:** listen animations — cupping ear at a door / leaning over the

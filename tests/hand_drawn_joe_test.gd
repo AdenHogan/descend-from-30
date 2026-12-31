@@ -1,9 +1,14 @@
 extends Node
 # THE HAND-DRAWN JOE OVER THE TEMPLATE (owner 2026-12-03): every character is on the original template sprite; Joe's hand-drawn SHEET (assets/players/joe_v2/idle.png, 8 frames) plays as an overlay while
 # the player is idling, and the template sprite hides for exactly that. Since round 53g the overlay also plays Joe's Pixel Lab WALK (the stored-character SE walk, "se2") and RUN ("se") by default
-# (owner 2026-12-07: "If I can walk around and test this, it would be huge"). Run: godot --headless res://tests/hand_drawn_joe_test.tscn
+# (owner 2026-12-07: "If I can walk around and test this, it would be huge"). Since round 61 the OTHER THREE have theirs, drawn on his frames (tools/art/cast.py): `_test_cast`.
+# Run: godot --headless res://tests/hand_drawn_joe_test.tscn
 
 var failures: int = 0
+# What the game asks for by name with something in the hand, and the other moves with an arm in them (tools/pixellab/cast_grips.py ARMS).
+const HELD_KEYS := ["hold_idle", "hold_walk", "hold_run", "hold2_idle", "hold2_walk", "hold2_run", "swing_bat", "swing_sword", "swing_knife", "gun_idle", "gun_walk", "gun_run", "gun_shoot", "torch_idle", "torch_walk", "torch_run"]
+const REACH_KEYS := ["draw_back", "draw_hip", "draw_gun", "draw_blade"]            # the hand is empty until it comes back with the thing
+const ARM_KEYS := HELD_KEYS + REACH_KEYS + ["throw", "shove", "kick", "air_spin", "roll", "listen", "knock", "hide_curled", "hide_upright", "hide_flat"]
 var _clips_n: int = 0                      # how many clips assets/players/joe_v2/clips.json has (the overlay carries them all beside the idle, the walk and the run)
 
 # Joe's clips (owner 2026-12-07), by the name the overlay plays them under: a template animation's own name, or a POSE the player script asks for. The list is the contract: clips.json must have exactly these.
@@ -35,6 +40,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	var cm = JSON.parse_string(FileAccess.get_file_as_string("res://assets/players/joe_v2/clips.json"))
 	_clips_n = (cm["clips"] as Dictionary).size() if cm is Dictionary and cm.get("clips") is Dictionary else 0
+	_clips_n += ARM_KEYS.size()                # ... and the ones with an arm in them (arms.json, round 70), the same names for all four
 	PlayerRig.use_character_art = false
 	PlayerRig.hand_drawn_joe = true
 	var player := _make_player()
@@ -71,20 +77,17 @@ func _ready() -> void:
 		spr.modulate = Color(1, 1, 1, 1)
 		await _test_pixellab_gaits(player, spr, ov)
 		await _test_clips(player, spr, ov)
-	# the others have no overlay
-	for c in ["blond_woman", "bald_man", "dark_woman"]:
-		var pl := _make_player()
-		var s3: AnimatedSprite2D = pl.get_node("AnimatedSprite2D")
-		PlayerRig.apply(pl, s3, c)
-		check(pl.get_node_or_null("HandDrawnOverlay") == null and s3.sprite_frames == tmpl_frames, "%s stays on the plain template" % c)
-		pl._set_pose("walk_up")
-		check(pl.get_node_or_null("HandDrawnOverlay") == null and not PlayerRig.set_pose(s3, "walk_up") and pl._overlay_seconds("crouch_down") == 0.0, "%s: asking for one of Joe's poses does nothing (no overlay, no crash, no clip)" % c)
-		pl.free()
+	await _test_cast(ov.sprite_frames if ov != null else null, tmpl_frames)
+	_test_arms()
+	_test_two_hands()
+	_test_put_away()
 	# off switch
 	PlayerRig.hand_drawn_joe = false
 	var p4 := _make_player()
 	PlayerRig.apply(p4, p4.get_node("AnimatedSprite2D"), "blond_man")
 	check(p4.get_node_or_null("HandDrawnOverlay") == null, "hand_drawn_joe off: no overlay")
+	PlayerRig.apply(p4, p4.get_node("AnimatedSprite2D"), "bald_man")
+	check(p4.get_node_or_null("HandDrawnOverlay") != null, "...and only his: Alex still has his own")
 	PlayerRig.hand_drawn_joe = true
 	p4.free()
 	player.free()
@@ -198,7 +201,8 @@ func _test_pixellab_gaits(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOver
 			if spr.sprite_frames.has_animation(tmpl):
 				spr.play(tmpl)
 				ov._process(0.0)
-				check(not ov.visible and is_equal_approx(spr.self_modulate.a, 1.0), "%s %s is still the template's pose" % [tag, tmpl])
+				var drawn: bool = ARM_KEYS.has(tmpl)                       # (played bare, a name of their own arms.json is theirs; the old katana ones are only ever covered through PlayerRig.play_as: _test_arms)
+				check(ov.visible == drawn and is_equal_approx(spr.self_modulate.a, 0.0 if drawn else 1.0), "%s %s is %s" % [tag, tmpl, "their own" if drawn else "the template's pose"])
 		player.velocity = Vector2.ZERO
 	# BOTH at once (the defaults), and the ways back
 	check(HandDrawnOverlay.set_gait(player, "se2", "se") and ov.sprite_frames.has_animation("walk") and ov.sprite_frames.has_animation("run") and ov.sprite_frames.get_animation_names().size() == 3 + _clips_n + TURN_POSES.size(), "set_gait(se2, se): idle, walk and run (and the clips and the stair pan's turn poses)")
@@ -297,7 +301,7 @@ func _test_clips(player: Node, spr: AnimatedSprite2D, ov: HandDrawnOverlay) -> v
 	var sf := ov.sprite_frames
 	var stray: Array = []
 	for a in sf.get_animation_names():
-		if not (String(a) in ["idle", "walk", "run"]) and not clips.has(String(a)) and not (String(a) in TURN_POSES):
+		if not (String(a) in ["idle", "walk", "run"]) and not clips.has(String(a)) and not (String(a) in TURN_POSES) and not (String(a) in ARM_KEYS):
 			stray.append(String(a))
 	check(stray.is_empty(), "the overlay carries the idle, the walk, the run, the clips and the stair pan's turn poses - nothing else (%s)" % ", ".join(PackedStringArray(stray)))
 	# (read off a freshly built set of frames, not the live overlay: the checks before this one left it on whatever gait they last switched to)
@@ -644,6 +648,298 @@ func _probe(po: HandDrawnOverlay, at: float, out: Dictionary, key: String) -> vo
 		if is_instance_valid(po):
 			po._process(0.0)
 			out[key] = [String(po.pose), String(po.animation), po.visible])
+
+
+## THE OTHER THREE (round 61; owner 2026-12-25: "Maybe we can get you to try Amina Vivianne and Alex. See if you can make their assets"): Vivianne, Amina and Alex have every strip Joe has, cut from their own folders, with
+## his frame counts, paces and drives; each frame is drawn (never empty, never cut by its cell, on the floor row where his is) and is nobody else's; they stand to one another as they should (Alex the tallest, Amina the
+## shortest); the poses the player script asks for work on them; one switch puts them back on the temporary sprite and takes the overlay off a live player.
+const GAIT_ANIMS := ["walk", "run", "walk_side", "walk_down_diag"]
+
+
+func _test_cast(his: SpriteFrames, tmpl_frames: SpriteFrames) -> void:
+	print("[the other three have every strip he has, and they are their own]")
+	check(PlayerRig.hand_drawn_cast, "PlayerRig.hand_drawn_cast is on: they are in the game")
+	if his == null:
+		check(false, "(Joe has no strips to hold theirs against)")
+		return
+	var names := Array(his.get_animation_names())
+	names.sort()
+	var tall := {"joe": _drawn_rows(his, "idle", 0)}
+	var stills := {"joe": _cell(his, "idle", 0)}
+	for c in {"blond_woman": "vivianne", "bald_man": "alex", "dark_woman": "amina"}:
+		var key: String = PlayerRig.key_for(c)
+		var pl := _make_player()
+		var s3: AnimatedSprite2D = pl.get_node("AnimatedSprite2D")
+		check(not PlayerRig.apply(pl, s3, c) and s3.sprite_frames == tmpl_frames, "%s: the template sprite under them is left alone" % key)
+		var o: HandDrawnOverlay = pl.get_node_or_null("HandDrawnOverlay")
+		check(o != null and o.who == key, "%s: has the overlay, and it knows whose it is" % key)
+		if o == null:
+			pl.free()
+			continue
+		var sf := o.sprite_frames
+		var mine := Array(sf.get_animation_names())
+		mine.sort()
+		check(mine == names, "%s: the same %d animations as Joe" % [key, names.size()])
+		var foreign := 0
+		var differs := 0
+		var own_gaits := FileAccess.file_exists("res://assets/players/%s_v2/walk.json" % key)
+		var bad: Array = []
+		var same_as_his := 0
+		var frames := 0
+		for a in names:
+			if not sf.has_animation(a):
+				continue
+			if own_gaits and GAIT_ANIMS.has(String(a)):             # (their own walk.json: held to it below)
+				check(sf.get_frame_count(a) >= 6 and sf.get_animation_loop(a) and float(sf.get_meta("design_speed").get(String(a), 0.0)) > 50.0, "%s: `%s` is their own: %d frames, feet right for %.0f px/s" % [key, a, sf.get_frame_count(a), float(sf.get_meta("design_speed").get(String(a), 0.0))])
+			elif ARM_KEYS.has(String(a)):                          # (no two people's takes loop alike: _test_arms holds them to what they are for)
+				pass
+			elif sf.get_frame_count(a) != his.get_frame_count(a) or not is_equal_approx(sf.get_animation_speed(a), his.get_animation_speed(a)) or sf.get_animation_loop(a) != his.get_animation_loop(a):
+				differs += 1
+				continue
+			for i in range(sf.get_frame_count(a)):
+				frames += 1
+				var tex = sf.get_frame_texture(a, i)
+				if not (tex is AtlasTexture) or not String((tex as AtlasTexture).atlas.resource_path).contains("/%s_v2/" % key):
+					foreign += 1
+					continue
+				if not is_equal_approx(sf.get_frame_duration(a, i), his.get_frame_duration(a, i)):
+					differs += 1
+				var mine_px := _cell(sf, a, i)
+				var his_px := _cell(his, a, mini(i, his.get_frame_count(a) - 1))
+				var box := mine_px.get_used_rect()
+				var his_box := his_px.get_used_rect()
+				if box.size.x < 12 or box.size.y < 12 or box.position.x <= 0 or box.end.x >= 108 or box.position.y <= 0 or (his_box.end.y == 108 and box.end.y != 108):
+					bad.append("%s %d %s" % [a, i, str(box)])
+				if mine_px.get_data() == his_px.get_data():
+					same_as_his += 1
+		check(foreign == 0 and frames > 190, "%s: every one of %d frames is cut from assets/players/%s_v2" % [key, frames, key])
+		check(differs == 0, "%s: with his frame counts, paces, loops and frame times" % key)
+		check(bad.is_empty(), "%s: no frame is empty or cut by its cell, and each stands on the floor row where his does %s" % [key, str(bad)])
+		check(same_as_his == 0, "%s: no frame is simply his (%d)" % [key, same_as_his])
+		for m in (["drive", "loop_from"] if own_gaits else ["design_speed", "drive", "loop_from"]):
+			check(str(sf.get_meta(m)) == str(his.get_meta(m)), "%s: the same `%s` table" % [key, m])
+		tall[key] = _drawn_rows(sf, "idle", 0)
+		stills[key] = _cell(sf, "idle", 0)
+		# they are drawn, and do what the player script asks
+		s3.play("idle")
+		o._process(0.0)
+		check(o.visible and o.animation == "idle" and is_equal_approx(s3.self_modulate.a, 0.0), "%s: idling, their own figure is what is seen" % key)
+		pl._set_pose("walk_up")
+		o._process(0.0)
+		check(o.animation == "walk_up" and PlayerRig.set_pose(s3, "crouch_down") and is_equal_approx(pl._overlay_seconds("crouch_down"), 9.0 / 16.0), "%s: a pose asked for is drawn, and its length is known" % key)
+		check(HandDrawnOverlay.set_gait(pl, "e", "") and String((o.sprite_frames.get_frame_texture("walk", 0) as AtlasTexture).atlas.resource_path).ends_with("%s_v2/walk_e.png" % key) and not o.sprite_frames.has_animation("run"), "%s: another walk asked for is their own strip of it" % key)
+		check(HandDrawnOverlay.set_gait(pl, "se", "se") and not o.sprite_frames.has_animation("walk") and o.sprite_frames.has_animation("run"), "%s: a strip only Joe has (the quick-look walk) adds nothing, and is no error" % key)
+		var last := HandDrawnOverlay.clip_frame("death", -1, key)
+		check(last != null and String(last.atlas.resource_path).ends_with("%s_v2/clip_death.png" % key) and last.region.position.x == 8 * 108, "%s: the last frame of their death is their body" % key)
+		# the way back, on a live player
+		PlayerRig.hand_drawn_cast = false
+		PlayerRig.apply(pl, s3, c)
+		check(pl.get_node_or_null("HandDrawnOverlay") == null and is_equal_approx(s3.self_modulate.a, 1.0), "%s: hand_drawn_cast off takes it off again: the temporary sprite is what is seen" % key)
+		pl._set_pose("walk_up")
+		check(not PlayerRig.set_pose(s3, "walk_up") and pl._overlay_seconds("crouch_down") == 0.0 and not PlayerRig.drawn(key) and PlayerRig.drawn("joe"), "%s: ...asking for a pose does nothing then (no overlay, no crash, no clip), and Joe keeps his" % key)
+		PlayerRig.hand_drawn_cast = true
+		PlayerRig.apply(pl, s3, "blond_man")
+		PlayerRig.apply(pl, s3, c)
+		await get_tree().process_frame
+		var again = pl.get_node_or_null("HandDrawnOverlay")
+		check(again != null and again.who == key and String((again.sprite_frames.get_frame_texture("idle", 0) as AtlasTexture).atlas.resource_path).contains("/%s_v2/" % key), "%s: a player who was Joe a moment ago is them now, not a mixture" % key)
+		pl.free()
+	print("  rows drawn standing: ", tall)
+	check(tall.get("amina", 0) < tall["joe"] and tall.get("alex", 0) > tall["joe"] and absi(tall.get("vivianne", 0) - tall["joe"]) <= 3, "Alex stands over Joe and Amina under him; Vivianne, with her hair, is about his height (%s)" % str(tall))
+	var ks := stills.keys()
+	for a in range(ks.size()):
+		for b in range(a + 1, ks.size()):
+			var alike := _alike(stills[ks[a]], stills[ks[b]])
+			check(alike < 0.35, "%s and %s are two people: %d %% of the pixels alike" % [ks[a], ks[b], int(alike * 100.0)])
+
+
+## WHAT IS IN THE HAND (round 70; owner: "then we can begin input of attacks"): each of the four has every armed move, with a fist found in every frame of it - on the figure, not beside it - and the thing they hold is laid there,
+## turned with them, gone with the move; a blow plays once in the time it is given.
+func _test_arms() -> void:
+	print("[a weapon, a gun and a torch are in their own hands]")
+	var items: Array = NeighbourRig.meta()["held"]["items"]
+	for c in PlayerRig.KEYS:
+		var key: String = PlayerRig.key_for(c)
+		var pl := _make_player()
+		var spr: AnimatedSprite2D = pl.get_node("AnimatedSprite2D")
+		PlayerRig.apply(pl, spr, c)
+		var o: HandDrawnOverlay = pl.get_node("HandDrawnOverlay")
+		var sf := o.sprite_frames
+		var grips: Dictionary = sf.get_meta("grips")
+		var off: Array = []
+		var n := 0
+		for k in HELD_KEYS:
+			var list: Array = grips.get(k, [])
+			if not sf.has_animation(k) or list.size() != sf.get_frame_count(k):
+				off.append("%s: %d fists" % [k, list.size()])
+				continue
+			for i in range(list.size()):
+				n += 1
+				if list[i] == null or _cell(sf, k, i).get_pixel(clampi(int(list[i][0]), 0, 107), clampi(int(list[i][1]), 0, 107)).a < 0.5:
+					off.append("%s %d" % [k, i])
+		check(off.is_empty() and n >= 55, "%s: a fist in every one of the %d frames that hold something, on the figure itself %s" % [key, n, str(off)])
+		check(grips.keys().all(func(k) -> bool: return HELD_KEYS.has(k) or REACH_KEYS.has(k)), "%s: ...and in no others" % key)
+		# through the real door
+		PlayerRig.play_as(spr, "hold_idle", "katana_idle")
+		o.carry("014")
+		o._process(0.0)
+		check(o.visible and o.animation == "hold_idle" and o.held.visible and is_equal_approx(o.held.region_rect.position.y, float(items.find("014")) * float(NeighbourRig.meta()["held"]["cell"])), "%s: the bat is in the fist, standing ready" % key)
+		var x: float = o.held.position.x
+		spr.flip_h = true
+		o._process(0.0)
+		check(is_equal_approx(o.held.position.x, -x) and o.held.flip_h, "%s: ...and turns with them (%.1f, %.1f)" % [key, x, o.held.position.x])
+		spr.flip_h = false
+		o.carry("")
+		o._process(0.0)
+		check(not o.held.visible and o.visible, "%s: nothing carried, nothing in the fist" % key)
+		o.carry("003")
+		PlayerRig.play_as(spr, "swing_sword", "katana_attack_continuous", 0.5)
+		o._process(0.0)
+		var first: int = o.frame
+		var seen: Array = [first]
+		for t in range(10):
+			o._process(0.05)
+			if not seen.has(o.frame):
+				seen.append(o.frame)
+		check(o.animation == "swing_sword" and first == 0 and seen.size() == sf.get_frame_count("swing_sword") and o.frame == seen.size() - 1 and o.held.visible, "%s: the cut plays through once in its half second, the blade in hand (%s)" % [key, str(seen)])
+		PlayerRig.play_as(spr, "swing_sword", "katana_attack_continuous", 0.5)
+		o._process(0.0)
+		check(o.frame == 0, "%s: ...and a second cut starts from the top" % key)
+		spr.play("idle")
+		o._process(0.0)
+		check(o.animation == "idle" and not o.held.visible, "%s: back to standing: the drawing is gone, and nothing hangs in the air" % key)
+		PlayerRig.play_as(spr, "no_such_drawing", "katana_walk")
+		o._process(0.0)
+		check(not o.visible and is_equal_approx(spr.self_modulate.a, 1.0), "%s: a drawing nobody made leaves the template's own" % key)
+		pl.free()
+
+
+## What is heavy is held in two hands and swung with two, what is light in one (owner, round 70b), through the player's own script; and each is about as long, beside them, as the thing is.
+func _test_two_hands() -> void:
+	print("[the heavy ones in both hands, and every weapon its own length]")
+	var held: Dictionary = NeighbourRig.meta()["held"]
+	var img: Image = (load(NeighbourRig.DIR + "held.png") as Texture2D).get_image()
+	var pl := _make_player()
+	var slot: int = HUD.selected_slot
+	var pack: Array = WorldState.inventory.duplicate()
+	HUD.selected_slot = 0
+	# (the bats are longer than life on purpose: at 100 cm they read as clubs on these big-headed figures; the owner, twice, round 70c)
+	for row in [["001", "hold", "swing_knife", 0], ["002", "hold", "swing_sword", 0], ["003", "hold", "swing_sword", 100], ["012", "hold2", "swing_bat", 138], ["013", "hold2", "swing_bat", 141], ["014", "hold2", "swing_bat", 134], ["017", "hold2", "swing_bat", 134]]:
+		WorldState.inventory.clear()
+		WorldState.add_to_inventory(row[0])
+		var kind: String = pl._get_equipped_weapon_type()
+		check(pl._held_pose() == row[1] and pl._held_blow(kind) == row[2], "%s: %s, %s (got %s, %s)" % [row[0], row[1], row[2], pl._held_pose(), pl._held_blow(kind)])
+		if int(row[3]) == 0:
+			continue
+		var c := int(held["cell"])
+		var r: Rect2i = img.get_region(Rect2i(0, held["items"].find(row[0]) * c, c, c)).get_used_rect()       # pointing straight ahead
+		var cm := r.size.x * 175.0 / 46.0                                          # (Joe is 46 of these pixels tall)
+		check(absf(cm - float(row[3])) <= 8.0, "%s is %.0f cm long beside them (about %d)" % [row[0], cm, row[3]])
+	WorldState.inventory.clear()
+	WorldState.inventory.append_array(pack)
+	HUD.selected_slot = slot
+	pl.free()
+
+
+## PUT AWAY AND TAKEN OUT (round 71): searching, a long weapon is on the back and a small one on the hip and both hands are free; the switch to fighting plays the reach and ends with it in the fist, and back again.
+func _test_put_away() -> void:
+	print("[the weapon goes on the back or the hip, and comes off it]")
+	for key in ["joe", "vivianne", "amina", "alex"]:
+		var sf: SpriteFrames = HandDrawnOverlay.frames_for(key, "se2", "se", true)
+		var grips: Dictionary = sf.get_meta("grips")
+		for k in REACH_KEYS:
+			var g: Array = grips[k]
+			check(g.size() == 5 and g[0] == null and g[g.size() - 1] != null, "%s: %s starts with an empty hand and ends with the thing in the fist" % [key, k])
+		var t: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HandDrawnOverlay.folder_of(key) + "wear.json"))
+		var off: Array = []
+		for need in ["idle.png", "walk_se2.png", "run_se.png", "clip_crouch_idle.png", "clip_crouch_walk.png", "clip_grab.png", "clip_walk_up.png", "clip_stairs_up.png", "clip_stairs_down.png",
+				"arm_roll.png", "clip_vault_up.png", "clip_vault_over.png", "clip_vault_land.png", "clip_vault_fall.png", "clip_death.png", "arm_hide_curled.png"]:
+			if not t["strips"].has(need):
+				off.append(need)
+		for f in t["strips"]:
+			var tumbling: bool = f in ["arm_roll.png", "clip_vault_up.png", "clip_vault_over.png", "clip_death.png"]      # (rolling, going over a rail, falling dead: up and down are not what they were; a handle that is out of sight behind them may be off the picture)
+			for row in t["strips"][f]:
+				if tumbling:
+					if row == null or row.size() < 8 or absf(row[0] - 54.0) > 54.0 or absf(row[3] - 54.0) > 40.0 or row[1] < 0.0 or row[1] > (108.0 if row[6] == 0 else 130.0) or row[4] < 8.0 or row[4] > 104.0:
+						off.append("%s %s" % [f, str(row)])
+				elif row == null or row.size() != 8 or row[1] < 20.0 or row[1] > 92.0 or absf(row[0] - 54.0) > 40.0:
+					off.append("%s %s" % [f, str(row)])
+				elif row[4] < 45.0 or row[4] > 93.0 or absf(row[3] - 54.0) > 36.0:
+					off.append("%s %s" % [f, str(row)])
+		check(t["strips"]["clip_death.png"][-1][7] == 1 and t["strips"]["clip_death.png"][0][7] == 0, "%s: standing, their back is behind them; dead on their face it is what is seen" % key)
+		var dead: Array = t["strips"]["clip_death.png"][-1]
+		var bat := HandDrawnOverlay.worn_at("014", "back", dead)
+		var club := HandDrawnOverlay.worn_at("012", "back", dead)
+		check(club.x > bat.x and club.y < bat.y, "%s: a golf club lies further up a body than a bat does, and higher (%s, %s)" % [key, str(club), str(bat)])
+		check(off.is_empty(), "%s: a place on the back and one on the hip in every strip, on the figure, the hip's never down by the knee or the floor %s" % [key, str(off.slice(0, 4))])
+	var pl := _make_player()
+	var slot: int = HUD.selected_slot
+	var pack: Array = WorldState.inventory.duplicate()
+	var stance: bool = WorldState.is_scavenge_mode
+	HUD.selected_slot = 0
+	pl._carry_tick()
+	var o: HandDrawnOverlay = pl.get_node("HandDrawnOverlay")
+	for row in [["014", "back", "draw_back"], ["003", "back", "draw_back"], ["001", "hip", "draw_blade"], ["004", "hip", "draw_gun"], ["002", "hip", "draw_blade"]]:
+		WorldState.inventory.clear()
+		WorldState.add_to_inventory(row[0])
+		WorldState.is_scavenge_mode = true
+		pl.animated_sprite.play("idle")
+		pl._carry_tick()
+		o._process(0.0)
+		var spr: Sprite2D = o._worn_sprites.get(row[1])
+		check(o.item == "" and o.worn[row[1]] == row[0] and spr != null and spr.visible and spr.show_behind_parent == (row[1] == "back"), "%s: searching, it is on the %s and not in the hand" % [row[0], row[1]])
+		pl._reach_clip = ""
+		check(pl.request_mode_toggle() and pl._reach_clip == row[2] and not pl._reach_away, "...the switch reaches for it (%s)" % pl._reach_clip)
+		pl._reach_tick(0.01)
+		pl._carry_tick()
+		o._process(0.0)
+		var first: bool = spr.visible and not (o.held != null and o.held.visible)
+		pl._reach_tick(pl.MODE_SWITCH_TIME)
+		pl._carry_tick()
+		o._process(0.0)
+		check(first and o.held.visible and not spr.visible and o.animation == StringName(row[2]), "...at first it is still where it is worn, at the end in the fist, never in both")
+		check(row[1] == "back" or (o._worn_arm.get_index() > spr.get_index() and not o._worn_arm.visible), "...and the near arm is drawn over what is on the hip, and only while something is")
+		pl._physics_process(pl.MODE_SWITCH_TIME + 0.01)
+		check(not WorldState.is_scavenge_mode and pl._reach_clip == "", "...and they are fighting")
+		pl.request_mode_toggle()
+		check(pl._reach_clip == row[2] and pl._reach_away, "...and put it away the same way, backwards")
+		pl._physics_process(pl.MODE_SWITCH_TIME + 0.01)
+	# with nothing at all in the slot there is nothing to reach for
+	WorldState.inventory.clear()
+	pl._reach_clip = ""
+	pl.request_mode_toggle()
+	check(pl._reach_clip == "", "an empty slot: no reach")
+	pl.is_switching_mode = false
+	WorldState.is_scavenge_mode = stance
+	WorldState.inventory.clear()
+	WorldState.inventory.append_array(pack)
+	HUD.selected_slot = slot
+	pl.free()
+
+
+func _cell(sf: SpriteFrames, anim: String, i: int) -> Image:
+	var t: AtlasTexture = sf.get_frame_texture(anim, i)
+	return t.atlas.get_image().get_region(Rect2i(t.region))
+
+
+func _drawn_rows(sf: SpriteFrames, anim: String, i: int) -> int:
+	return _cell(sf, anim, i).get_used_rect().size.y
+
+
+## The share of two figures' pixels (either's) that are the same colour in both.
+func _alike(a: Image, b: Image) -> float:
+	var either := 0
+	var same := 0
+	for y in range(a.get_height()):
+		for x in range(a.get_width()):
+			var p := a.get_pixel(x, y)
+			var q := b.get_pixel(x, y)
+			if p.a < 0.5 and q.a < 0.5:
+				continue
+			either += 1
+			if p.a >= 0.5 and q.a >= 0.5 and absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) < 0.12:
+				same += 1
+	return float(same) / maxf(1.0, float(either))
 
 
 func _make_player() -> Node:

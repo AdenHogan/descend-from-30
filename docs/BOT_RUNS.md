@@ -326,3 +326,94 @@ crowbars unchanged. The bot still dies in the corridors of floors 25-29, so its 
 
 ## Rounds 49n and 53e — later sweeps (not summarised here)
 `docs/bot_runs/round49n_sweep.md` (the descent ramp, 108 characters) and `docs/bot_runs/round53e_sweep.md` (**a bug-fix pass**: seeds 101-104, `need` / `safe`, 22 characters, none stuck, none past floor 25; two game bugs found - a loose drop outside the interact arbiter's group, and the last ~10 px of a flat that nothing could bite into - and three kinds of anomaly that were the BOT's own presses losing to the arbiter). Since 53e the bot walks up to the thing it means when `InteractArbiter.beaten(node)` (`bot_run.step_up_if_beaten`), closes its own open pack after 1.5 s, and every `[stall]` report lists the arbiter's members (`interact_members`) - read that line before suspecting the game.
+
+## Round 57 — five playthroughs "as if they were human" (the owner's ask)
+`--human` (config `human` in `bot_sweep.py`): the briefed kit, scavenges while short, leaves breach rooms alone, tears down a flat's boards for what is behind them, finds its own crowbars or uses its hands at a stairwell, and
+sprays a blaze back (a canister is handed over, and counted, if it has none). Seeds 501-505, three characters each, the round-56 loot and the round-57 barricades.
+
+| seed | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| 501 | 22 | 27 | 27 |
+| 502 | 28 | 24 | 23 |
+| 503 | **14** | 28 | 24 |
+| 504 | 21 | 24 | 27 |
+| 505 | 27 | 29 | 27 |
+
+**Deepest floor of each character. None of 15 reached the lobby; the median is 27, the best 14.** In line with the older scavenging sweeps (median 25-28), so round 56's loot has not moved the bot.
+* **What ends a run is still running out of things to fight with.** 9 of the 15 died with no working weapon and no rounds. In 208 flats they took 15 melee weapons between them. The Servant dealt 242 of the 285 hits; about 3 in 10 hits were taken inside flats.
+* **Barricades:** 18 floor visits had a barricaded stairwell, 13 were crossed, and on the other five the character died on that floor. Nobody got stuck on one.
+* **Doors:** 160 of the 208 flats entered were already open, 26 forced, 13 locked, 9 barricaded.
+* **No engine errors, nothing lost in 38 save round trips, no blaze met** (so the new blaze handling was not exercised).
+* **The bot, not the game:** (1) unarmed beside a survivor's staged fight it changed stance for twelve minutes (seed 501; seed 504 was starting to): a guard now walks it on, and both seeds were run again. (2) In seed 505 it waited 40 s at a time in two flats with
+  the dead standing idle near it, pressing nothing; no key was held and nothing touched it, so not a soft lock.
+* **What it is not:** a person sneaks, hides, throws things, picks fights and uses the pack; the bot does almost none of that. Read it as a floor under a careful player, not a forecast. Five seeds are a small sample.
+
+## Round 59 — the same five playthroughs again, and why they end
+Seeds 501-505, `--human`, three characters each, on the finished round-59 building. Raw tables: `docs/bot_runs/round59_sweep.md`.
+
+| seed | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| 501 | 17 | 24 | 22 |
+| 502 | 26 | 24 | 24 |
+| 503 | **14** | 22 | 30 (dead in 34 s) |
+| 504 | 21 | 25 | 23 |
+| 505 | 25 | 24 | 26 |
+
+**Median floor 24, best 14; none of 15 reached the lobby, none got stuck, no engine errors.** Round 57 was median 27, best 14; whether those three floors are the game (survivors
+who pay, rooms turned over) or luck, fifteen characters cannot say. Four sets were run this round while three habits of the BOT's were put right: it stepped over a working weapon when its own were broken, it never loaded an empty gun
+with anything near (one key, no time: a person would), and with empty hands it stood 40 s at a time beside a sleeping thing. The medians were 24, 25, 25 and 24; after the last fix a life ran longer (median 632 s to 978 s) and the best run
+went from floor 19 to 14.
+* **What ends a run is an empty hand or no breath, not a lack of health items.** The bot now writes down what a character had at the blow that put them on the last stage of health. Of the last 30: **15 had nothing left** to hit or shoot
+  with; **6 had a weapon but not the breath to swing it**; 9 could still fight. Median stamina at that blow: **10 of 100** (a bat's swing costs 13, a shove 16).
+* **Weapons are not scarce; pockets are.** Those 30 characters were shown a median of 4 melee weapons each (mean 5.4) and took 1: **seven in ten were left behind because the bag was full.** What was in the bags when they died: an
+  empty gun (25 of 30), a fire extinguisher (most), bank notes with no wallet (15), flat keys (12). A person would drop an extinguisher for a hammer. So do not read "nothing to fight with" as "add weapons".
+* **Three on you at once is about two and a half seconds from healthy to dying** (seed 503's night character: full breath, two whole hammers, a loaded gun, walked into three woken Servants in a flat on floor 30). Nothing locks the
+  player out while it happens: a hit stops neither a swing nor a change of stance. A number for the enemy-tuning pass, not a fault.
+* **Who does the hurting:** the Servant 193 of 296 hits, the Bloated and its halves 38, fire 18, the Pod's spit and bite 19, the Seam 11, the Deep 7, the Chimera 6, the bosses 4. Kills: the Servant 503, everything else 52.
+* **Barricades:** 20 met, 17 crossed. **The night is not harder than the day** for a character who walks straight on (medians 21 / 24 / 24).
+* **Two more playthroughs that cannot die** (seeds 591, 592) finished the game: all six characters reached the street, 482 flats and 34 maintenance rooms entered, nothing stuck, no engine errors.
+* **Random keys** (`tools/monkey`): 98 sessions, about 18.7 game hours in all. What they found and what became of it is in `docs/BUG_LEDGER.md`, rows 59; the last fourteen found nothing.
+* **What it is not:** the bot still neither sneaks, hides, throws much, nor thinks about its bag. It is a floor under a careful player, not a forecast. Fifteen characters a set is a small sample.
+
+### A second set, ten more buildings (seeds 511-520, 2026-12-23)
+To see how far five seeds can be trusted: ten other buildings, the same bot, the same code (`a7ba8e59`).
+
+| seed | run 1 | run 2 | run 3 | | seed | run 1 | run 2 | run 3 |
+|---|---|---|---|---|---|---|---|---|
+| 511 | 21 | 16 | 22 | | 516 | 27 | 24 | 25 |
+| 512 | 25 | 27 | 28 | | 517 | 28 | 24 | 26 |
+| 513 | **14** | 27 | 26 | | 518 | 25 | 24 | 25 |
+| 514 | 23 | 23 | 22 | | 519 | 20 | 25 | 23 |
+| 515 | 27 | 23 | 23 | | 520 | 27 | 21 | 25 |
+
+**Median floor 24.5, mean 23.9, best 14; none of 30 reached the lobby, none got stuck, no engine errors.** The same picture as the first set, so the three floors since round 57 are not five unlucky buildings. Medians by run 25 / 24 / 25; by character
+Vivianne 23 (9 of them), Alex 25 (9), Joe 25 (7), Amina 25 (5): no character stands out.
+* **At the last blow** 19 of the 30 had nothing left to hit or shoot with, 4 had a weapon and no breath, 7 could still fight. Median stamina 11 of 100.
+* **Pockets, again:** shown a median of 6.5 melee weapons each (mean 6.3), took 1 (mean 1.7); 139 left because the bag was full. In the bags at the end: an empty gun (29 of 30), a fire extinguisher (26), a crowbar (10), bank notes with no wallet (9).
+* **Who does the hurting:** 582 hits, the Servant 403, the Bloated and its halves 63, the Chimera about 34, the Deep 25, the bosses 21, the Pod 13, fire 12.
+* **A third playthrough that cannot die** (seed 593) also walked all three characters out of the front door: 877 things killed, 4.6 game hours, nothing stuck, no engine errors.
+
+## Round 60 — before and after the enemy tuning (45 lives of the old game, 30 of the new)
+Ten buildings, `--human`, three characters each: seeds 501-505 and 511-515 on the game as round 59 left it, then the same ten with the things taking turns and the blades worth carrying (`docs/ENEMY_TUNING.md`). Raw tables: `docs/bot_runs/round60_sweep.md`.
+
+| seed | before (runs 1, 2, 3) | now | | seed | before | now |
+|---|---|---|---|---|---|---|
+| 501 | 22, 20, 23 | 26, 21, 29 | | 511 | 21, 16, 22 | 22, 22, 21 |
+| 502 | 23, 27, 23 | 25, 28, 23 | | 512 | 25, 27, 28 | 20, 25, 23 |
+| 503 | 25, 23, 25 | 22, 29, 25 | | 513 | 14, 27, 26 | 24, 29, 24 |
+| 504 | 20, 26, 28 | 19, 23, 23 | | 514 | 23, 23, 22 | 17, 29, 22 |
+| 505 | 22, 18, 17 | **12**, 18, 21 | | 515 | 27, 23, 23 | 26, 21, 25 |
+
+**Median floor 23 before and 23 now; mean 23.0 and 23.1; best 14 and 12. Nobody reached the lobby, nobody got stuck.** What changed is how they die: with a weapon and the breath to swing it, 7 of 30 before and 3 of 30 now. The table and the reading are in
+`docs/ENEMY_TUNING.md` section 5; the rest here.
+* **The same bot does not play the same life twice** (seed 501 went 17, 24, 22 in round 59 and 22, 20, 23 when the same fights were played again this round), so compare medians of many, never one seed with itself.
+* **The bag.** It packs like a person now (`tools/bot_loot.gd` `person_bag`: a spare weapon before anything but a first aid, what only takes up room goes first). That was measured alone on 501-505: weapons taken 2.1 -> 3.1 a life, weapons left because the bag was full 55 -> 42, median floor
+  23 -> 23. Three spare hammers do not help somebody who cannot lift one.
+* **Breath** is what a life is made of: about 480 spent, 11 a kill, 38 kills, seven floors. 58 % of a life is spent with 20 breath or less.
+* **Who does the hurting** (647 blows): the Servant 459, the Pod's spit and bite about 42, the Chimera 39, the Bloated and its halves 38, the Seam 31, fire 18, the Deep 8, the Overgrown 8, the bosses 3. (The tally calls a blow with nothing inside 120 px `far:` and names the nearest body, so a Pod's
+  spit can be booked to an idle Servant.)
+* **Flat keys seldom pay for their slot:** 127 were found in the 75 lives, 68 taken, **10 opened their door** (none of the 23 taken in the new game). A key's flat is drawn from five floors up to five floors down (`WorldState.get_key_target_for_anchor`), so over the whole building **45 % of keys are for a floor above you**, already
+  passed, 10 % for this one and 45 % for one still ahead (on floors 29 to 20, where these lives were spent: 34 / 11 / 55). Not changed: what a key is for is the owner's (`docs/OWNER_QUESTIONS.md`).
+* **What reading their last seconds found in the game:** a Seam that dived from close by bit half a second after a Servant on the same side, out of its turn; the Bloated's pounce was 0.06 s out. Both fixed after these runs (`9bc209b6`), with a check on every kind.
+* **And in the engine's log:** one line, "Tween started with no Tweeners", from a tea table opened in one frame, in three of the 25 playthroughs. Fixed in the game this round (`5837f988`), after the copy these runs were played on was made.
+* **Random keys** (`tools/monkey`): six sessions on the tuned game, 72 game minutes, half of them mortal: no impossible state, nothing a save loses, no script errors.

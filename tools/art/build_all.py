@@ -6,6 +6,7 @@ Run:  python3 tools/art/build_all.py
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -16,15 +17,17 @@ TYPES = ['living_room', 'bedroom', 'kitchen', 'bathroom', 'study', 'dining_room'
 
 
 def main():
-    for s in SCRIPTS:
-        r = subprocess.run([sys.executable, os.path.join(HERE, s)], capture_output=True, text=True)
+    # each script draws its own rooms and writes only their files, so they run side by side; what they say is printed in the order of the list
+    with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        runs = list(pool.map(lambda s: (s, subprocess.run([sys.executable, os.path.join(HERE, s)], capture_output=True, text=True)), SCRIPTS))
+    for (s, r) in runs:
         print(r.stdout.strip())
         if r.returncode != 0:
             print(r.stderr.strip())
             sys.exit('%s failed' % s)
     from PIL import Image, ImageDraw
     sc, pad = 2, 6
-    w, h = 320 * sc, 144 * sc
+    w, h = 240 * sc, 144 * sc                      # (a module is 240 wide since round 49j: the sheet still stretched every room to 320)
     sheet = Image.new('RGB', (5 * (w + pad) + pad, len(TYPES) * (h + pad + 12) + pad), (18, 18, 20))
     d = ImageDraw.Draw(sheet)
     prev = os.path.join(ROOT, 'docs', 'art_reference', 'modules')

@@ -697,8 +697,6 @@ func current_survivor_state() -> Array:
 	if String(out[i]) == "":
 		out[i] = "alive"
 	return out
-# Session-only: makes the "who does the game think I am" notice appear once.
-var profile_announced: bool = false
 # First-run opener (locked-out cold open) — plays once at the start of run 1;
 # reset by new_game() and the F7 dev tutorial reset so it can replay.
 var opener_seen: bool = false
@@ -772,6 +770,8 @@ var world_drops: Dictionary = {}  # "floor:x:y" -> {item_id, x, y, floor, target
 # run that died (str) → {floor, scene, apartment_id, x, y, notes:int, items:Array(serialized)}.
 # Survives advance_run (kept, not wiped) and save/load; cleared only by new_game.
 var player_corpses: Dictionary = {}
+# A fallen character's body once everything has been taken off it (round 72): it lies where it fell for the rest of the session, with nothing left to search. Same key and the same where-it-lies fields as its record had.
+var player_remains: Dictionary = {}
 
 # Dev tools
 var god_mode: bool = false
@@ -813,6 +813,12 @@ enum DoorState {
 
 var door_states: Dictionary = {}
 var door_keys_consumed: Dictionary = {}
+# flat -> the DoorState its door stood in before the player first opened, forced, unlocked or cleared it (cross-run, saved). What a flat holds follows this, not the door's state
+# now: the door is always OPEN by the time the flat is built, which is why the barricade and the locked-door loot bonuses never paid out until 2026-12-22.
+var door_was: Dictionary = {}
+# flat -> [node, item] the guaranteed piece of a barricaded flat (`room._stock_barricaded_flat`), or [] when its own deal held gear: decided on the first visit and kept, so neither a rest
+# (which re-rolls the seed) nor the next character can be given a second one (cross-run, saved)
+var flat_stock: Dictionary = {}
 var floor_states_seeded: Dictionary = {}
 # Live (unkilled) zombie positions captured at save time, keyed by spawn_key.
 var zombie_positions: Dictionary = {}
@@ -853,6 +859,12 @@ var barricade_progress: Dictionary = {}
 const STAIR_BLOCK_CHANCE := 0.18
 # `str(floor)+":"+str(run)` -> true once its barricade has been pried open (per-run).
 var stair_blocks_cleared: Dictionary = {}
+# "floor:run" -> 0..1, how much of that staircase's barricade has been pulled away (stairwell.gd banks it as the work goes; the heap shows it from both floors). Per run, saved.
+var stair_pry: Dictionary = {}
+# "<flat>:<slot>:<mess>:<x>" -> how the loose pieces of a turned-over room's pile lie once something has barged into it: [[x, y, rotation], ...] (scripts/upheaval.gd). It lies so for the rest of the game.
+var fallen_messes: Dictionary = {}
+# What the survivors the player helped have told them (scripts/survivor_word.gd): {"spots": {flat: {kind, items, nodes, found, run, from}}, "notes": {str(floor): [what]}} (cross-run, saved)
+var told: Dictionary = {}
 
 # --- Cross-floor noise pull ------------------------------------------------
 # Significant noise (gunfire / forcing — NOT running) made close to a stairwell
@@ -1252,6 +1264,7 @@ func new_game() -> void:
 	zombie_positions.clear()
 	world_drops.clear()
 	player_corpses.clear()
+	player_remains.clear()
 	run_chronicle.clear()          # a fresh playthrough starts a new chronicle (best_depth persists)
 	_ensure_chronicle()
 	_reset_run_journal_stats()     # journal tallies + map memory start blank
@@ -1266,9 +1279,14 @@ func new_game() -> void:
 	balcony_pending_injury = 0
 	door_states.clear()
 	door_keys_consumed.clear()
+	door_was.clear()
+	flat_stock.clear()
 	floor_states_seeded.clear()
 	barricade_progress.clear()
 	stair_blocks_cleared.clear()
+	fallen_messes.clear()
+	told.clear()
+	stair_pry.clear()
 	pending_stair_pulls.clear()
 	barricade_keeper_state.clear()
 	elevator_kit_placed.clear()
@@ -1283,6 +1301,9 @@ func new_game() -> void:
 	elevator_powered = false
 	elevator_fuses_loaded = 0
 	fire_dealt_with.clear()
+	floor_flooded.clear()
+	fire_origin_flooded.clear()
+	mist_said.clear()
 	fire_warned.clear()
 	fire_origin_x.clear()
 	fire_cells.clear()
@@ -1387,6 +1408,7 @@ func advance_run() -> bool:
 	# Door access shifts: some locks loosen, more rooms breach (seeded per run). This
 	# keeps the player-caused changes (opened/keyed doors) and decays from there.
 	mutate_door_states_for_new_run()
+	SurvivorWord.keep_doors()
 	# The dead RESHUFFLE — hours passed, more wandered in. Clear kill/position memory so
 	# every floor re-populates, and the run-salted spawn seed lands them in NEW spots.
 	# Loot depletion PERSISTS: searched_anchors, world_drops and consumed keys are left
@@ -1401,6 +1423,7 @@ func advance_run() -> bool:
 	elevator_kit_placed.clear()
 	bulb_sites.clear()                 # (the plants of the last run: this run's are decided afresh, keyed by the new run)
 	stair_blocks_cleared.clear()
+	stair_pry.clear()
 	pending_stair_pulls.clear()
 	pending_pry_arrival_floor = -1
 	barricade_progress.clear()
@@ -1439,11 +1462,6 @@ const TIME_SUBTITLES := [
 
 func time_of_day() -> String:
 	return run_name(current_run)
-
-
-func time_subtitle() -> String:
-	var i: int = clampi(current_run - 1, 0, TIME_SUBTITLES.size() - 1)
-	return TIME_SUBTITLES[i]
 
 
 # --- Ambient darkness + REAL 2D lighting -------------------------------------
@@ -1566,6 +1584,8 @@ func on_floor_arrived(floor_num: int) -> void:
 		else:
 			rest_available = true
 	seed_floor_door_states(floor_num)
+	QuestLift.on_floor(floor_num)
+	QuestWalk.on_floor(floor_num)
 
 
 # ITEM CODEX discovery (owner: a "???" entry until you've found the thing). PROFILE state — it
@@ -1618,6 +1638,44 @@ func ammo_pack_room(item_id: String) -> int:
 		if instance.item_id == item_id:
 			capacity += MAX_AMMO_PER_SLOT - instance.count
 	return maxi(capacity, 0)
+
+
+## Would a pickup go in RIGHT NOW? Read-only, and the same answer `_add_to_inventory` / `add_key_to_inventory` / `add_instance_to_inventory` / `take_found_ammo` would give (tests/click_claim_test holds it to them, item by item).
+## Used where several pickups lie together: the one that can be taken answers before one that would only say "Inventory full." (round 59).
+func has_room_for(item_id: String, amount: int = 0, target_apartment: String = "", instance_data: Dictionary = {}) -> bool:
+	var slot_free: bool = inventory.size() < get_inventory_slots()
+	if target_apartment != "":
+		for held in inventory:
+			if held.target_apartment == target_apartment:
+				return true
+		return slot_free
+	if slot_free:
+		return true                                  # (bullets too: what does not all fit goes into a gun or stays, but some of it is taken)
+	if not instance_data.is_empty():
+		var inst = instance_from_dict(instance_data)
+		for held in inventory:
+			if medical_stacks(held, inst) or _plain_stack_joins(held, inst):
+				return true
+		return false
+	var data: Dictionary = ItemData.get_item(item_id)
+	if item_id == "031" and not wallet_unlocked:
+		return true
+	if data.get("is_scrap", false):
+		return true
+	if item_id == "031" or data.get("is_money", false):
+		if wallet_unlocked:
+			return true
+		return inventory.any(func(held): return held.item_id == "033")
+	if data.get("is_ammo", false):
+		return ammo_pack_room(item_id) > 0 or not guns_with_room().is_empty()
+	var cap := 0
+	if data.get("is_throwable", false):
+		cap = throwable_cap(item_id)
+	elif data.get("is_fuse", false):
+		cap = MAX_FUSE_PER_SLOT
+	elif data.get("is_medical", false):
+		return inventory.any(func(held): return held.item_id == item_id and held.count < MAX_MEDICAL_PER_SLOT and held.heal_scale >= 0.999)
+	return inventory.any(func(held): return held.item_id == item_id and held.count < cap)
 
 
 func _add_to_inventory(item_id: String, amount: int = 0) -> bool:
@@ -2530,7 +2588,7 @@ const UPGRADE_POOL = {
 	"U_reserve_s": {"name": "Steady Breath", "desc": "+8 reserve stamina (the part that refills by itself)", "w": 4, "d": 3, "drawback": false, "mods": {"reserve_line": {"add": 8}}},
 	"U_reserve_m": {"name": "Deep Reserve", "desc": "+16 reserve stamina (the part that refills by itself)", "w": 2, "d": 4, "drawback": false, "mods": {"reserve_line": {"add": 16}}},
 	"U_walk": {"name": "Easy Pace", "desc": "Walking in combat stance costs half the stamina", "w": 3, "d": 3, "drawback": false, "mods": {"walk_cost": {"mult": 0.5}}},
-	"U_brace": {"name": "Brace", "desc": "Shoves and tearing off boards cost 25% less stamina", "w": 3, "d": 3, "drawback": false, "mods": {"push_cost": {"mult": 0.75}}},
+	"U_brace": {"name": "Brace", "desc": "Shoves cost 25% less stamina", "w": 3, "d": 3, "drawback": false, "mods": {"push_cost": {"mult": 0.75}}},
 	"U_cold": {"name": "Cold Hands", "desc": "Ice Packs restore 50% more stamina", "w": 3, "d": 3, "drawback": false, "mods": {"ice_potency": {"mult": 1.5}}},
 	# ---- Inventory (weighted more common per the doc) ----
 	"U_slot": {"name": "Deep Pockets", "desc": "+1 inventory slot", "w": 7, "d": 5, "drawback": false, "mods": {"inventory_slots": {"add": 1}}},
@@ -2596,7 +2654,7 @@ const CHARACTER_TRAITS := {
 	},
 	"blond_woman": {  # The Neighbour — endurance + quiet, but not quick: a deeper reserve (two emergency shoves), cheaper running
 		"tagline": "Endures and moves quietly — but she's no sprinter.",
-		"perks": ["Sprinting drains 20% less stamina", "A deeper emergency reserve: room for two shoves", "Moves 15% quieter"],
+		"perks": ["Sprinting drains 20% less stamina", "A deeper emergency reserve: nearly twice the size", "Moves 15% quieter"],
 		"flaws": ["Sprints 12% slower"],
 		"mods": {"sprint_drain": {"mult": 0.80}, "reserve_line": {"add": 16.0},
 			"noise_mult": {"mult": 0.85}, "sprint_speed": {"mult": 0.88}},
@@ -2627,7 +2685,12 @@ func character_traits(cid: String = "") -> Dictionary:
 
 
 func has_trait_flag(flag: String) -> bool:
-	return flag in character_traits().get("flags", [])
+	if flag in character_traits().get("flags", []):
+		return true
+	for id in quest_upgrades:                              # (quest 006 teaches the Super's ear)
+		if flag in Quests.UPGRADES.get(id, {}).get("flags", []):
+			return true
+	return false
 
 
 func _stat_mods_sources() -> Array:
@@ -2640,6 +2703,8 @@ func _stat_mods_sources() -> Array:
 		out.append(Progression.perk_info(id).get("mods", {}))
 	for id in quest_upgrades:                              # earned from a quest (scripts/quests.gd)
 		out.append(Quests.UPGRADES.get(id, {}).get("mods", {}))
+	if QuestBaby.carrying():                               # (quest 003: half the bar while the baby is on you)
+		out.append(QuestBaby.MOD)
 	return out
 
 
@@ -2718,6 +2783,18 @@ func take_backpack() -> void:
 	HUD.update_backpack_state()
 
 
+## Tearing a barricade off with bare hands (door.gd) stops the reserve refilling while it lasts. A moment, not a switch: whatever ends the work, the refill is back by itself.
+var _refill_hold_msec: int = -100000
+
+
+func hold_refill() -> void:
+	_refill_hold_msec = Time.get_ticks_msec()
+
+
+func refill_held() -> bool:
+	return Time.get_ticks_msec() - _refill_hold_msec < 150
+
+
 func get_stamina_regen_mult() -> float: return _upgrade_stat_mult("stamina_regen")      # (round 54c: it speeds up the RESERVE refill - the only refill there is)
 func get_sprint_drain_mult() -> float: return _upgrade_stat_mult("sprint_drain")        # (the RUN's cost only: a combat walk has its own, `walk_cost`)
 
@@ -2733,7 +2810,7 @@ func stamina_in_reserve() -> bool:
 	return StaminaRules.in_reserve(stamina, get_reserve_line())
 
 
-## What a shove costs (and the dive roll, and - bare-handed - tearing the boards off a flat's door): the Tenant 12, the Super 18, everyone else 16; Brace takes a quarter off.
+## What a shove costs (and the dive roll): the Tenant 12, the Super 18, everyone else 16; Brace takes a quarter off.
 func push_cost() -> float:
 	return StaminaRules.PUSH_COST * _upgrade_stat_mult("push_cost")
 
@@ -3052,6 +3129,13 @@ func get_listen_report_for_apartment(apt_id: String) -> Dictionary:
 			"resident": resident_for(apt_id).get("temper", "") if alive else "",
 		}
 	var breached := get_door_state(apt_id) == DoorState.BREACHED
+	var qb: Dictionary = QuestBreach.listen(apt_id) if breached else {}
+	if not qb.is_empty():                              # quest 006: the neighbour in there is what you hear
+		var said: String = str(qb["line"])
+		if has_trait_flag("exact_hearing") and int(qb["dead"]) > 0:
+			said = _exact_listen_line(int(qb["dead"]), "apartment") + " " + said
+		return {"count": int(qb["dead"]), "has_big": bool(qb["big"]), "category": _listen_category(int(qb["dead"]), bool(qb["big"])), "line": said,
+			"nearness": get_listen_nearness("apartment", apt_id), "event": "quest"}
 	var has_big = breached
 	var count: int
 	if has_big:
@@ -3092,6 +3176,7 @@ func get_listen_report_for_apartment(apt_id: String) -> Dictionary:
 		"has_big": has_big,
 		"category": category,
 		"line": line,
+		"near_line": flat_near_line(apt_id, count),   # its own key, like fire_line: the count line above is a fixed table other code matches
 		"nearness": get_listen_nearness("apartment", apt_id),
 		"event": str(ev["kind"]),
 	}
@@ -3122,13 +3207,83 @@ func get_listen_report_for_floor_below() -> Dictionary:
 	}
 
 
+## How close to the way in the nearest thing REALLY is, 0..1 (1 = right behind the door): it drives the ping tempo, and `flat_near_line` puts it into words. (It was a random number until
+## 2026-12-26; a playtest: "text that says whether an enemy sounds close also, that way it can give the player a little awareness of what might be on the other side".)
 func get_listen_nearness(kind: String, id: String) -> float:
-	# Seeded 0..1 "how close to the door/stairs the noise sits" — drives ping
-	# tempo (1.0 = right at the entrance = fast pings). Deterministic per
-	# target per run until interiors get fully pre-simulated positions.
-	var rng = RandomNumberGenerator.new()
-	rng.seed = hash(str(master_seed) + "listennear" + kind + id + str(current_run))
-	return rng.randf()
+	var gap: float = flat_nearest_gap(id) if kind == "apartment" else _below_nearest_gap(int(id))
+	return 0.0 if gap == INF else clampf(1.0 - (gap - LISTEN_AT_DOOR) / LISTEN_FAR, 0.0, 1.0)
+
+
+const LISTEN_AT_DOOR := 110.0      # px from where the player will stand: within an arm's length or two of the door
+const LISTEN_CLOSE := 240.0        # the first room
+const LISTEN_FAR := 500.0          # px past the door at which the pings are at their slowest
+# PLACEHOLDER lines, the owner's to word.
+const LISTEN_NEAR_LINES := {"door": "Something's right behind the door.", "close": "It sounds close.", "close_many": "One of them sounds close.", "far": "Further in, though. Not by the door."}
+
+
+## Px from where the player arrives by the door of flat `apt` to the nearest thing standing in it now; INF when there is none to place (an empty flat, or only a rescue's or a quest's own).
+## The same seeds as `room.gd`'s spawner, the killed left out, one met before where it was left. One out on the balcony is out of earshot of the door.
+func flat_nearest_gap(apt: String) -> float:
+	var at_x: float = 140.0 if get_entrance_side(apt) == "left" else ModuleGeo.right_x(apartment_span(apt)) - 23.0       # (room.ARRIVAL_X_LEFT / _arrival_x_right: listen_noise_test holds them together)
+	var f := _apartment_floor(apt)
+	var best := INF
+	var spots: Array = []                        # [key, x]
+	var out_there := -1
+	if get_door_state(apt) == DoorState.BREACHED:
+		if not QuestBreach.listen(apt).is_empty():
+			return INF
+		for e in get_breached_room_enemies(apt, 150.0, flat_x_hi(apt), 321.0):
+			spots.append(e["position"])
+	elif flat_lays_ordinary_dead(apt):
+		var count := get_apartment_zombie_count(apt)
+		if count > 0:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash(str(master_seed) + "aptpos" + apt)
+			spots = get_zombie_positions(count, rng, 150.0, flat_x_hi(apt), 321.0)
+			out_there = balcony_spawn_pick(apt, spots.size())
+	for i in spots.size():
+		var pos: Vector2 = spots[i]
+		var key := str(f) + ":" + str(snappedf(pos.x, 1.0)) + ":" + str(snappedf(pos.y, 1.0))
+		if killed_zombies.has(key):
+			continue
+		var x: float = pos.x
+		if zombie_positions.has(key):
+			if bool(zombie_positions[key].get("plane", false)):
+				continue
+			x = float(zombie_positions[key].get("x", x))
+		elif i == out_there:
+			continue
+		best = minf(best, absf(x - at_x))
+	var r := revenant_for(apt)
+	if not r.is_empty() and not killed_zombies.has(revenant_key(apt)):
+		best = minf(best, absf(float(zombie_positions.get(revenant_key(apt), r).get("x", 600.0)) - at_x))
+	return best
+
+
+## What that sounds like, "" when there is nothing to place. `count` = how many are heard in there.
+func flat_near_line(apt: String, count: int) -> String:
+	var gap := flat_nearest_gap(apt)
+	if count <= 0 or gap == INF:
+		return ""
+	if gap <= LISTEN_AT_DOOR:
+		return LISTEN_NEAR_LINES["door"]
+	if gap <= LISTEN_CLOSE:
+		return LISTEN_NEAR_LINES["close" if count == 1 else "close_many"]
+	return LISTEN_NEAR_LINES["far"]
+
+
+## The same for the floor below, from the foot of the stairs (`building_floors._spawn_zombies`' seed).
+func _below_nearest_gap(floor_num: int) -> float:
+	var count := get_floor_zombie_count(floor_num)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (master_seed ^ (floor_num * 2246822519) ^ (current_run * 40503)) & 0xFFFFFFFF
+	var at_x: float = 148.0 if canonical_stair_arrival_side(floor_num) == "left" else 1202.0
+	var best := INF
+	for pos in get_zombie_positions(count, rng, 265.0, 1105.0, 388.0):
+		var key := str(floor_num) + ":" + str(snappedf(pos.x, 1.0)) + ":" + str(snappedf(pos.y, 1.0))
+		if not killed_zombies.has(key) and not followed_away.has(key):
+			best = minf(best, absf(float(zombie_positions.get(key, {"x": pos.x}).get("x", pos.x)) - at_x))
+	return best
 
 
 func mark_shop_item_sold(floor_num: int, stock_index: int) -> void:
@@ -3181,6 +3336,7 @@ func dev_reset_tutorial() -> void:
 func mark_anchor_searched(apartment_id: String, anchor_name: String) -> void:
 	var key = apartment_id + ":" + anchor_name
 	searched_anchors[key] = true
+	SurvivorWord.note_searched(apartment_id, anchor_name)
 
 
 func is_anchor_searched(apartment_id: String, anchor_name: String) -> bool:
@@ -3247,7 +3403,7 @@ func get_apartment_layout(apartment_id: String) -> Array:
 
 
 # TWO-ROOM FLATS (owner round 49f: "I like the idea of two room apartments mixed among the three room seeds, so the building has more variety"). About three flats in ten have two rooms
-# instead of three: a pure function of the master seed and the flat's number (never of the run, so a flat is the same size all three runs). Never on Floor 30 (the tutorial's flats are fixed),
+# instead of three: a pure function of the GAME's seed (`fire_seed`: a rest re-rolls `master_seed`, and walls do not move while you sleep) and the flat's number (never of the run, so a flat is the same size all three runs). Never on Floor 30 (the tutorial's flats are fixed),
 # never in a balcony column (a balcony pair stacks down the building and its slot is one of three), and never breached (the breach pack is laid out for a long flat: `_may_breach`).
 const TWO_ROOM_CHANCE := 0.30
 
@@ -3257,7 +3413,9 @@ func _seeded_two_room(apartment_id: String) -> bool:
 		return false
 	if is_balcony_column(_apartment_column(apartment_id)):
 		return false
-	return float(posmod(hash(str(master_seed) + "aptspan" + apartment_id), 10000)) / 10000.0 < TWO_ROOM_CHANCE
+	if int(door_states.get(apartment_id, -1)) == DoorState.BREACHED:
+		return false                       # (a rest re-rolls the rooms and may move the balcony column: a flat already broken into keeps its three)
+	return float(posmod(hash(str(fire_seed()) + "aptspan" + apartment_id), 10000)) / 10000.0 < TWO_ROOM_CHANCE
 
 
 ## Two rooms from the shuffled pool — and a home has somewhere to sleep or sit: when neither a bedroom nor a living room was dealt, the second is one of them.
@@ -3282,7 +3440,7 @@ func apartment_span(apartment_id: String) -> int:
 
 ## Can this flat's door be breached? Floors 24 and below (BREACH_TOP_FLOOR) and only a three-room flat — the breach pack, its far-end placement and the nest story are laid out for the long one.
 func _may_breach(apartment_id: String) -> bool:
-	return _apartment_floor(apartment_id) <= BREACH_TOP_FLOOR and apartment_span(apartment_id) >= 3
+	return _apartment_floor(apartment_id) <= BREACH_TOP_FLOOR and apartment_span(apartment_id) >= 3 and not QuestBaby.keeps_whole(_apartment_floor(apartment_id)) and not QuestWalk.keeps_whole(_apartment_floor(apartment_id))
 
 
 func _apartment_column(apartment_id: String) -> int:
@@ -3414,19 +3572,34 @@ var _window_sides: Dictionary = {}
 var _window_sides_loaded: bool = false
 
 
-func baked_window_side(art_name: String) -> String:
+## What the table says of a room's window: "L" / "R" (which wall), "L59" (and the column its middle hangs on, where that is not the usual one), "" for a scene it does not know.
+func _baked_window(art_name: String) -> String:
 	if not _window_sides_loaded:
 		_window_sides_loaded = true
 		if FileAccess.file_exists(WINDOW_SIDES_PATH):
 			var parsed = JSON.parse_string(FileAccess.get_file_as_string(WINDOW_SIDES_PATH))
 			if parsed is Dictionary:
 				_window_sides = parsed
-	return {"L": "left", "R": "right"}.get(str(_window_sides.get(art_name, "")), "")
+	return str(_window_sides.get(art_name, ""))
+
+
+func baked_window_side(art_name: String) -> String:
+	var w := _baked_window(art_name)
+	return "" if w.begins_with("LR") else {"L": "left", "R": "right"}.get(w.left(1), "")
 
 
 func window_side_of(scene_path: String, apartment_id: String, slot: int) -> String:
 	var side := baked_window_side(scene_path.get_file().get_basename())
 	return side if side != "" else apartment_window_side(apartment_id, slot)
+
+
+## The column of the module (0 = its left edge) the middle of that window hangs on. A PAINTED room says so itself (`tools/art/pixlib.hang_window`, round 59): the usual place is right for the glass, but the
+## frame round it is wider and sliced the edge off a cabinet, two mirrors, a cupboard and a television, so a room hangs its window the few pixels along that leave them whole.
+func window_x_of(scene_path: String, apartment_id: String, slot: int) -> float:
+	var at := _baked_window(scene_path.get_file().get_basename()).substr(1)
+	if at.is_valid_int():
+		return float(at)
+	return ModuleGeo.WINDOW_INSET if window_side_of(scene_path, apartment_id, slot) == "left" else float(ModuleGeo.WIDTH) - ModuleGeo.WINDOW_INSET
 
 
 func module_variant_index(apartment_id: String, slot: int, room_type: String, count: int) -> int:
@@ -3551,6 +3724,7 @@ func descend_from_balcony(apartment_id: String) -> String:
 	var state = get_door_state(below)
 	if state in [DoorState.SHUT_LOCKED, DoorState.SHUT_FORCEABLE,
 			DoorState.BARRICADED_FORCEABLE, DoorState.BARRICADED_LOCKED]:
+		_note_door_was(below, DoorState.OPEN)
 		door_states[below] = DoorState.OPEN
 	on_floor_arrived(current_floor)
 	return below
@@ -3751,6 +3925,12 @@ const OPENING_COUNT_CAP := {29: 2, 28: 2, 27: 3}      # most dead the corridor m
 const OPENING_STAIR_CAP := {29: 0, 28: 0, 27: 1}      # most the dead on a staircase (the shaft of this floor's DOWN stairs)
 
 
+# ...AND SO ARE THEIR FLATS (owner 2026-12-26, a playtest: "way too many servant enemies on the 30th as she was still getting used to controls. So she kept dying on 30 and 29"). The caps above
+# only ever held the CORRIDORS: a flat up there rolled like any other, up to ten in a room, and on floor 30 the flats are all there is. The most that may stand in one flat, every run; a body
+# that would get up (`apartment_riser`) counts as one of them.
+const OPENING_FLAT_CAP := {30: 1, 29: 2, 28: 2, 27: 3}
+
+
 func _opening_capped(floor_num: int, count: int) -> int:
 	return mini(count, int(OPENING_COUNT_CAP[floor_num])) if OPENING_COUNT_CAP.has(floor_num) else count
 
@@ -3866,7 +4046,7 @@ func get_apartment_zombie_count(apartment_id: String) -> int:
 		n = 10
 	else:
 		n = rng.randi() % 4 + 1
-	return _scaled_to_span(n, apartment_id)
+	return mini(_scaled_to_span(n, apartment_id), int(OPENING_FLAT_CAP.get(_apartment_floor(apartment_id), 99)))
 
 
 ## The dead of a flat are dealt for a three-room flat (150..1030 px); a TWO-room flat is 320 px shorter, so the same count would crowd it (owner round 49f: "build in those
@@ -3907,6 +4087,8 @@ func is_stair_blocked(floor_num: int) -> bool:
 		return false
 	if is_stair_fire(floor_num):
 		return false   # a fire on this floor overrides a barricade (no doubling up)
+	if is_floor_flooded(floor_num) or int(fire_dealt_with.get(str(floor_num), 0)) == current_run:
+		return false   # ...and putting it out must not conjure one up where the flames stood
 	return _stair_barricade_seeded(floor_num)
 
 
@@ -3925,6 +4107,8 @@ func stair_enemy_count(floor_num: int) -> int:
 		return 1                       # (a dev / test switch is literal: one on every eligible stairwell, barricaded or not)
 	if is_stair_blocked(floor_num):
 		return 0                       # a BARRICADED staircase is full of debris — nothing lurks, rises or comes up it (owner playtest: "this enemy managed to come up the barricaded stairs")
+	if stair_in_fire(floor_num):
+		return 0                       # …and nobody waits on a BURNING one (round 59: two Servants stood in a stairwell's fire until it killed them)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(master_seed) + "stairenemycount" + str(floor_num) + str(current_run))
 	var r := rng.randf()
@@ -3946,6 +4130,10 @@ func stair_enemy_count(floor_num: int) -> int:
 # per run (light -> blaze -> charred). Dealing with (fully extinguishing) an
 # origin stops its whole chain for good. Laziness in an early run costs big.
 const FIRE_ORIGIN_CHANCE := 0.12   # floors that catch fire in the run-1 outbreak
+# NO FIRE EVER ON FLOORS 27-30 (owner 2026-12-22: "No need for a new run to start in the gates of hell, that's just not fair"): the building's fires live on these floors and
+# never creep past them - and it is what keeps the BLAZE wall fair, because the first maintenance room (27) is always above every fire.
+const FIRE_FLOOR_TOP := 26
+const FIRE_FLOOR_BOTTOM := 2
 const FIRE_ORIGIN_RUN := 1         # the outbreak run (age = current_run - this)
 const FIRE_LIGHT := 0     # a small fire near the stairwell (spreads if left)
 const FIRE_BLAZE := 1     # most of the floor alight
@@ -3958,7 +4146,10 @@ const FIRE_CHARRED := 2   # burnt-out ruin (no active fire, no loot)
 #     one: Player.receive_burn), so a stage costs 4.4 s in the fire — it was a whole stage every 1.1 s, five stages in five and a half seconds;
 #   • it only lands INSIDE the fire: FIRE_BURN_INSET px in from each end of what is drawn (the tapering licks at the ends hurt nothing), and
 #     nowhere there is no fire drawn (beside a door, in the stairwell's keep-out) — FireField.fire_hot_at / ApartmentFire.fire_hot_at;
-#   • running (sprint) through it takes none (Player.is_running) — in a corridor, an apartment and a Molotov splash alike.
+#   • THE TOLL (owner 2026-12-22, replacing round 49d's free sprint: "A light fire, yes, we can run through it but burn damage will hit for the toll"): the FIRST touch of flame burns
+#     at once, then every FIRE_BURN_INTERVAL while you stay in it, running or not, rolling or not. The clock runs on whether you are in the flames or not, so dashing across two patches
+#     inside one interval costs one tick and dithering at an edge cannot cost more than standing in it. One rule for a corridor, a flat and a Molotov splash: scripts/burn_clock.gd.
+#   • a BLAZE in a corridor cannot be crossed at all (FireField.hold).
 const FIRE_BURN_INTERVAL := 2.2
 const FIRE_BURN_POINTS_PER_STAGE := 2
 const FIRE_BURN_INSET := 14.0
@@ -3970,27 +4161,45 @@ var fire_dealt_with: Dictionary = {}
 
 func _fire_origin_seeded(floor_num: int) -> bool:
 	# Stable across the arc (NOT per-run): this floor is where a fire broke out in
-	# the run-1 outbreak. Floor 30 (tutorial) and floor 1 (lobby) never catch.
-	if floor_num >= 30 or floor_num <= 1:
+	# the run-1 outbreak. Only floors FIRE_FLOOR_BOTTOM..FIRE_FLOOR_TOP ever catch.
+	if floor_num > FIRE_FLOOR_TOP or floor_num < FIRE_FLOOR_BOTTOM:
 		return false
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(str(master_seed) + "fireorigin" + str(floor_num))
+	rng.seed = hash(str(fire_seed()) + "fireorigin" + str(floor_num))
 	return rng.randf() < FIRE_ORIGIN_CHANCE
 
 
-func _fire_origin_dead(floor_num: int) -> bool:
+## The seed every fire is drawn from: the playthrough's FIRST seed. `shift_building` (a rest, a pried barricade) re-rolls master_seed to re-shuffle the dead, and the fires used to
+## be re-dealt with it - a rest put a blaze out, or lit one on a floor just passed. A fire does not move because somebody slept (the same lock the cast has: `cast_seed`).
+func fire_seed() -> int:
+	return master_seed if cast_seed == -1 else cast_seed
+
+
+func _fire_origin_dead(floor_num: int, as_it_began: bool = false) -> bool:
 	# An origin the player has already put out no longer spreads or re-ignites
 	# (this run or any later one). Absent from the dict = still live.
-	return fire_dealt_with.has(str(floor_num))
+	return fire_dealt_with.has(str(floor_num)) and not (as_it_began and int(fire_dealt_with[str(floor_num)]) == current_run)
 
 
-func fire_intensity(floor_num: int) -> int:
+## Did the staircase going DOWN from this floor stand in the fire when the run began? Its top does in a light fire that broke out there, or in a blaze, which has the whole corridor; its foot does when the
+## floor below was lit at the stairs you arrive by (a blaze keeps those clear). Judged on the fire as it BEGAN, so that putting it out never conjures anybody up where the flames stood.
+func stair_in_fire(floor_num: int) -> bool:
+	var top: int = fire_intensity(floor_num, true)
+	if top == FIRE_BLAZE or (top == FIRE_LIGHT and fire_spawn_kind(floor_num) == FIRE_SPAWN_DOWN):
+		return true
+	return fire_intensity(floor_num - 1, true) == FIRE_LIGHT and fire_spawn_kind(floor_num - 1) == FIRE_SPAWN_ARRIVAL
+
+
+## `as_it_began`: before anything was put out THIS run (stair_in_fire).
+func fire_intensity(floor_num: int, as_it_began: bool = false) -> int:
 	# The fire stage on this floor THIS run: -1 none, else LIGHT/BLAZE/CHARRED.
 	# Each live origin contributes `age - distance` (clamped to CHARRED); a floor
 	# takes the worst contribution reaching it. `age` = runs since the outbreak, so
 	# the front creeps one floor further out and one stage hotter every run.
 	if floor_num >= 30 or floor_num <= 1:
 		return -1
+	if is_floor_flooded(floor_num) and not as_it_began:
+		return -1               # the sprinklers put this floor out for the run
 	if dev_hazard_mode == DEV_HAZARD_FIRE or dev_hazard_mode == DEV_HAZARD_FIRE2 or dev_hazard_mode == DEV_HAZARD_FIRE3:
 		# Dev fire: a SINGLE origin (the floor F2 was pressed on), with the LEVEL chosen
 		# straight from the F2 scroll instead of the run counter — lv1 (DEV_HAZARD_FIRE)
@@ -4012,13 +4221,19 @@ func fire_intensity(floor_num: int) -> int:
 		return mini(d_stage, FIRE_CHARRED)
 	if dev_hazard_mode != DEV_HAZARD_NONE:
 		return -1               # some other dev hazard is forced; no fire
+	if floor_num > FIRE_FLOOR_TOP or floor_num < FIRE_FLOOR_BOTTOM:
+		return -1               # (after the dev branch: F2 may still light any floor to look at it)
 	var age: int = current_run - FIRE_ORIGIN_RUN
 	if age < 0:
 		return -1
 	var best: int = -1
 	for d in range(0, age + 1):
 		for o in [floor_num - d, floor_num + d]:
-			if not _fire_origin_seeded(o) or _fire_origin_dead(o):
+			if not _fire_origin_seeded(o) or _fire_origin_dead(o, as_it_began):
+				continue
+			# an origin the SPRINKLERS drowned: its own fire is over for good, and it feeds no new floor - but the floors it had already lit burn on
+			var drowned: bool = fire_origin_flooded.has(str(o)) and not (as_it_began and int(fire_origin_flooded[str(o)]) == current_run)
+			if drowned and (d == 0 or d > int(fire_origin_flooded[str(o)]) - FIRE_ORIGIN_RUN):
 				continue
 			var stage: int = min(age - d, FIRE_CHARRED)
 			if stage > best:
@@ -4026,6 +4241,63 @@ func fire_intensity(floor_num: int) -> int:
 			if d == 0:
 				break        # floor itself: don't double-count
 	return best
+
+
+# --- fire suppression (docs/FIRE_SUPPRESSION.md) ----------------------------
+# The SPRINKLER panel in every maintenance room: one fuse floods one floor within FLOOD_RADIUS of the room. It deals with THAT floor's fire (its flats too) and with no other's:
+# flooding an origin ends the origin and stops it lighting anything new, while the neighbours it already lit keep burning. A floor the fire only crept onto can catch again next
+# run from its still-burning source - the rule the extinguisher has always had.
+const FLOOD_RADIUS := 5
+var floor_flooded: Dictionary = {}            # "floor:run" -> true. Saved.
+var mist_said: Dictionary = {}                # "floor:run" -> true: the line on walking into it; transient
+var fire_origin_flooded: Dictionary = {}      # origin floor (str) -> the run it was flooded in. Saved, cross-run.
+
+
+func is_floor_flooded(floor_num: int) -> bool:
+	return floor_flooded.get(str(floor_num) + ":" + str(current_run), false)
+
+
+## The floors the panel in the room on `here` can reach, top first.
+func flood_floors(here: int) -> Array:
+	var out: Array = []
+	for f in range(mini(29, here + FLOOD_RADIUS), maxi(FIRE_FLOOR_BOTTOM, here - FLOOD_RADIUS) - 1, -1):
+		out.append(f)
+	return out
+
+
+## Why floor `target` cannot be flooded from `here`, or "" when it can (the player's fuse is asked last, so the panel can still show the map to someone without one).
+func flood_refusal(here: int, target: int) -> String:
+	if absi(target - here) > FLOOD_RADIUS:
+		return "Out of reach. The pipes only run five floors."
+	if is_floor_flooded(target):
+		return "Already flooded."
+	var st := fire_intensity(target)
+	if st < 0:
+		return "Nothing burning there."
+	if st >= FIRE_CHARRED:
+		return "Burnt out. There's nothing left to save."
+	if fuse_count() < 1:
+		return "It needs a fuse."
+	return ""
+
+
+## Spend ONE fuse and flood `target`. False (and nothing spent) when flood_refusal gives a reason.
+func flood_floor(here: int, target: int) -> bool:
+	if flood_refusal(here, target) != "":
+		return false
+	var burned := fire_intensity(target)
+	if not consume_fuses(1):
+		return false
+	if _fire_origin_seeded(target):
+		fire_origin_flooded[str(target)] = current_run
+	floor_flooded[str(target) + ":" + str(current_run)] = true
+	fire_cells.erase(_fire_cells_key(target))
+	# what burned there still shows: a blaze blackens the whole corridor, a small fire the stretch it stood in
+	if burned >= FIRE_BLAZE:
+		fire_scars[str(target)] = 7
+	else:
+		note_fire_scar(target, get_fire_origin_x(target))
+	return true
 
 
 # --- fire placement + spread into apartments -------------------------------
@@ -4083,7 +4355,7 @@ func set_fire_cells(floor_num: int, states: Array, stage: int = -1) -> void:
 
 func fire_spawn_kind(floor_num: int) -> int:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(str(master_seed) + "firespawnkind" + str(floor_num))
+	rng.seed = hash(str(fire_seed()) + "firespawnkind" + str(floor_num))
 	var r := rng.randf()
 	if r < 0.40:
 		return FIRE_SPAWN_DOWN
@@ -4179,7 +4451,7 @@ func fire_stage(floor_num: int) -> int:
 # smelt as you step up to the steps. Worded by the stage of the fire on the floor below.
 const FIRE_WARN_LINES := {
 	FIRE_LIGHT: "Smoke. A thin, bitter thread of it, drifting up the stairwell.",
-	FIRE_BLAZE: "Heat on the stairs. Something below is burning — hard.",
+	FIRE_BLAZE: "Heat on the stairs. Something below is burning — hard. I won't get through that on foot.",
 	FIRE_CHARRED: "Cold ash on the air. Whatever burned down there burned out.",
 }
 var fire_warned: Dictionary = {}          # "floor:run" -> true; transient (a load simply warns once more)
@@ -4256,6 +4528,15 @@ func is_stair_block_cleared(floor_num: int) -> bool:
 
 func clear_stair_block(floor_num: int) -> void:
 	stair_blocks_cleared[str(floor_num) + ":" + str(current_run)] = true
+	stair_pry.erase(str(floor_num) + ":" + str(current_run))
+
+
+func stair_pry_done(floor_num: int) -> float:
+	return clampf(float(stair_pry.get(str(floor_num) + ":" + str(current_run), 0.0)), 0.0, 1.0)
+
+
+func bank_stair_pry(floor_num: int, done: float) -> void:
+	stair_pry[str(floor_num) + ":" + str(current_run)] = clampf(done, 0.0, 1.0)
 
 
 func note_cross_floor_pull(pos: Vector2, radius: float) -> void:
@@ -4314,12 +4595,9 @@ func shift_building() -> void:
 	master_seed = randi()
 	apartment_layouts.clear()
 	anchor_items.clear()
-	# The building rearranged: pending cross-floor pulls and any saved fire spread
-	# are stale now (the fire layout re-rolls with the new seed).
+	# The building rearranged: pending cross-floor pulls are stale now. The FIRES are not: they stay on their floors, as big and as beaten back as they were (fire_seed) —
+	# wiping their spread here put a blaze back at full strength behind a player who had spent a canister on it.
 	pending_stair_pulls.clear()
-	fire_cells.clear()
-	fire_origin_x.clear()
-	apartment_fire_out.clear()
 	# The seed re-rolled, so the old "left this floor" slots no longer map to anything.
 	followed_away.clear()
 	doors_ajar.clear()
@@ -4560,6 +4838,8 @@ func record_zombie(z: Node, at: Vector2 = Vector2.INF) -> void:
 	if spr != null:
 		facing = spr.flip_h
 	var here: Vector2 = z.global_position if at == Vector2.INF else at
+	if at == Vector2.INF and z.get("stair_mode") == true:
+		here.y = float(z.get("_stair_plane_y"))      # coming out of a stairwell as the game is saved: remembered on the corridor, never half way up the steps
 	var rec := {
 		"x": snappedf(here.x, 1.0),
 		"y": snappedf(here.y, 1.0),
@@ -4711,7 +4991,7 @@ func luck_weight(rarity: int) -> float:
 # the crowbar (the barricade tool — a stairwell must stay passable) and the keys. Pure functions of the floor; the rolls stay seeded.
 const LOOT_DEPTH_SPAN := 14.0           # floors from 29 down to full loot
 const LOOT_CHANCE_TOP := 0.70           # × the per-node chance on floor 29
-const LOOT_GEAR_TOP := 0.40             # × a gear item's weight on floor 29
+const LOOT_GEAR_TOP := 0.60             # × a gear item's weight on floor 29 (0.40 until 2026-12-26: seven buildings in eight had no weapon behind an open door there)
 const LOOT_GEAR_CAP_TOP := 1            # gear pieces one flat may hold: floors 25-29
 const LOOT_GEAR_CAP_UPPER := 2          # floors 17-24; deeper = no cap
 
@@ -4736,14 +5016,94 @@ func loot_gear_cap(floor_num: int) -> int:
 	return 99
 
 
-## Gear = what makes a character stronger rather than what keeps them going: any weapon, a fuse, a toolbox, a screwdriver,
-## the extinguisher. (The crowbar is deliberately NOT gear here — see above.)
+## Gear = what makes a character stronger rather than what keeps them going: any weapon, a fuse, a toolbox, the extinguisher.
+## (The crowbar is deliberately NOT gear here — see above — and nor, since 2026-12-26, is the screwdriver.)
 func is_gear_item(item_id: String) -> bool:
 	var d: Dictionary = ItemData.get_item(item_id)
-	if d.is_empty() or d.get("is_crowbar", false):
-		return false
+	if d.is_empty() or d.get("is_crowbar", false) or (d.get("can_force_lock", false) and not d.get("is_weapon", false)):
+		return false                 # (the crowbar and the screwdriver OPEN things: they are never thinned up top, and never take the place of a weapon under a flat's cap)
 	return bool(d.get("is_weapon", false) or d.get("is_fuse", false) or d.get("can_repair", false) \
-			or d.get("can_force_lock", false) or d.get("is_extinguisher", false))
+			or d.get("is_extinguisher", false))
+
+
+# WHAT A DOOR IS WORTH (owner 2026-12-22: "I rarely need to go into barricaded flats meaning a balance change is needed. Less high profile items and weapons being found in
+# unlocked apartments. They can still be there but certainly a higher percent chance of better loot and building loot in barricaded apartments"). By the door the flat had BEFORE the
+# player broke in (`door_was`):
+#   gear   x the weight of weapons        build  x the weight of BUILDING items (`is_building_item`)        junk  x the weight of junk
+#   fuse   the same for Fuses: moved behind barricades, but the building's total stays level (owner 2026-12-22: "not enough that players have more potential to ride the elevators")
+#   chance the least share of nodes that hold anything (0 = the run's own)        cap  extra gear pieces on top of the floor's cap (`loot_gear_cap`)
+# 2026-12-26 (owner: "we do need to increase the rates of weapons in those rooms too"): the weapons behind open and shut doors were 0.5 / 0.75 of the plain odds; the building items stay thinned.
+# A barricaded flat that would have dealt no gear at all always holds one piece (`room._stock_barricaded_flat`): nobody tears a barricade down for nothing.
+# A breached flat keeps the plain odds: its leader carries the reward. Floors 28-29 keep the plain odds behind open doors: a fresh character arrives there with nothing.
+const DOOR_LOOT := {
+	"open": {"gear": 1.0, "build": 0.5, "fuse": 0.25, "junk": 1.0, "chance": 0.0, "cap": 0},
+	"shut": {"gear": 1.1, "build": 0.75, "fuse": 0.5, "junk": 1.0, "chance": 0.0, "cap": 0},
+	"locked": {"gear": 1.25, "build": 1.25, "fuse": 1.0, "junk": 0.8, "chance": 0.50, "cap": 0},
+	"barricaded": {"gear": 2.0, "build": 3.0, "fuse": 1.75, "junk": 0.4, "chance": 0.62, "cap": 2},
+	"breached": {"gear": 1.0, "build": 1.0, "fuse": 1.0, "junk": 1.0, "chance": 0.0, "cap": 0},
+}
+const DOOR_LOOT_GRACE_FLOOR := 28
+
+
+func _note_door_was(apartment_id: String, new_state: int) -> void:
+	var old: int = get_door_state(apartment_id)
+	if old != new_state and old != DoorState.OPEN and not door_was.has(apartment_id):
+		door_was[apartment_id] = old
+
+
+## The flat on floor 30 where this run's character finds a first weapon (room._arm_opening_flat): one of the open ones, "" in the tutorial (it hands out its own).
+const OPENING_ARMS := ["002", "012", "013", "014"]      # hammer, golf club, cricket bat, baseball bat: plain, blunt, common
+
+
+func opening_arm_flat() -> String:
+	if is_first_run:
+		return ""
+	var open: Array = ["3002", "3003", "3004", "3005"].filter(func(a): return get_door_state(a) == DoorState.OPEN and apartment_fire_stage(30, int(a.right(1))) < 0)
+	return "" if open.is_empty() else str(open[posmod(hash(str(master_seed) + "armflat" + str(current_run)), open.size())])
+
+
+func door_loot_tier(apartment_id: String) -> String:
+	var now: int = get_door_state(apartment_id)
+	if now == DoorState.BREACHED:
+		return "breached"
+	match int(door_was.get(apartment_id, now)):
+		DoorState.BARRICADED_FORCEABLE, DoorState.BARRICADED_LOCKED:
+			return "barricaded"
+		DoorState.SHUT_LOCKED:
+			return "locked"
+		DoorState.SHUT_FORCEABLE:
+			return "shut"
+	return "open"
+
+
+func door_loot(apartment_id: String, key: String) -> float:
+	var row: Dictionary = DOOR_LOOT[door_loot_tier(apartment_id)]
+	var v := float(row[key])
+	if v < 1.0 and key in ["gear", "build", "fuse"] and _apartment_floor(apartment_id) >= DOOR_LOOT_GRACE_FLOOR:
+		return 1.0
+	return v
+
+
+## What you use on the BUILDING rather than on the things in it: fuses, the crowbar, toolboxes, screwdrivers, extinguishers, rope.
+func is_building_item(item_id: String) -> bool:
+	var d: Dictionary = ItemData.get_item(item_id)
+	return bool(d.get("is_fuse", false) or d.get("is_crowbar", false) or d.get("can_repair", false) or d.get("can_force_lock", false) or d.get("is_extinguisher", false)) \
+			and not bool(d.get("is_weapon", false)) or item_id == "018"
+
+
+## A pool weight's share for the flat's door. The crowbar is never made rarer (a stairwell must stay passable).
+func door_loot_weight(apartment_id: String, item_id: String) -> float:
+	var d: Dictionary = ItemData.get_item(item_id)
+	if d.get("is_fuse", false):
+		return door_loot(apartment_id, "fuse")
+	if is_building_item(item_id):
+		var b := door_loot(apartment_id, "build")
+		return maxf(b, 1.0) if d.get("is_crowbar", false) or d.get("can_force_lock", false) else b      # (what opens a way is never made rarer)
+	if d.get("is_weapon", false):
+		return door_loot(apartment_id, "gear")
+	if d.get("is_junk", false):
+		return door_loot(apartment_id, "junk")
+	return 1.0
 
 
 func get_items_for_anchor(anchor_name: String, apartment_id: String, room_type: String = "") -> Array:
@@ -4783,6 +5143,9 @@ func get_items_for_anchor(anchor_name: String, apartment_id: String, room_type: 
 		# The toolbox is half as common from floor 25 down (the descent ramp: the full weight above, a straight line between).
 		if item_id == "019":
 			weight *= toolbox_pool_scale(_apartment_floor(apartment_id))
+		if item_id == "020":
+			weight *= QuestLift.fuse_boost(_apartment_floor(apartment_id))      # (quest 004: he is waiting for them)
+		weight *= door_loot_weight(apartment_id, item_id)            # what the door was worth breaking down for
 		var whole = int(floor(weight))
 		for i in range(whole):
 			valid_items.append(item_id)
@@ -4952,6 +5315,7 @@ func set_door_state(apartment_id: String, state: int) -> void:
 	if door_states.get(apartment_id, -1) in [DoorState.SHUT_LOCKED, DoorState.BARRICADED_LOCKED] \
 			and not (state in [DoorState.SHUT_LOCKED, DoorState.BARRICADED_LOCKED]):
 		resident_for(apartment_id)
+	_note_door_was(apartment_id, state)
 	door_states[apartment_id] = state
 
 
@@ -5125,9 +5489,6 @@ const RESIDENT_TEMPERS := {
 	3: {"scared": 25, "trader": 25, "hostile": 50},
 }
 const RESIDENT_HP := {"scared": 3, "trader": 4, "hostile": 5}
-const RESIDENT_LOOKS := [1, 2, 3, 4, 5, 6]               # assets/homeless-character-pixel-art-pack/<n>
-const RESIDENT_STICK_LOOK := 2                           # look 2 carries a stick in its own art
-const RESIDENT_STICK_WEAPONS := ["012", "013", "014", "017"]   # club / bats: drawn by look 2's stick
 const RESIDENT_HOSTILE_WEAPONS := ["014", "013", "017", "012", "002", "001"]
 const RESIDENT_SIDE_WEAPONS := ["001", "002", "014"]     # what a scared / trader resident might keep to hand
 # What a resident has to trade (and what's in their pockets): id -> [weight, min amount, max amount].
@@ -5167,6 +5528,10 @@ func resident_for(apartment_id: String) -> Dictionary:
 			return r
 		if dev_residents == 0 or not resident_eligible(apartment_id):
 			return {}
+	var friend := ResidentWord.still_there(apartment_id)
+	if not friend.is_empty() and apartment_fire_stage(_apartment_floor(apartment_id), int(apartment_id.right(2))) < 0:
+		residents[k] = friend
+		return friend
 	if not resident_eligible(apartment_id):
 		return {}
 	var rec := _roll_resident(apartment_id)
@@ -5200,12 +5565,8 @@ func _roll_resident(apartment_id: String) -> Dictionary:
 		_:
 			if rng.randf() < 0.5:
 				weapon = RESIDENT_SIDE_WEAPONS[rng.randi() % RESIDENT_SIDE_WEAPONS.size()]
-	var look: int
-	if weapon in RESIDENT_STICK_WEAPONS:
-		look = RESIDENT_STICK_LOOK
-	else:
-		var others: Array = RESIDENT_LOOKS.filter(func(l): return l != RESIDENT_STICK_LOOK)
-		look = int(others[rng.randi() % others.size()])
+	var looks: Array = NeighbourRig.pool()
+	var look: int = looks[rng.randi() % looks.size()]
 	var goods: Array = []
 	var n_goods: int = (1 + rng.randi() % 2) if temper == "trader" else (1 if rng.randf() < 0.5 else 0)
 	for i in n_goods:
@@ -5343,13 +5704,13 @@ func haven_info(place: String) -> Dictionary:
 ## Is this corridor floor a safe haven NOW (earned in an earlier run)?
 func haven_floor(floor_num: int) -> bool:
 	var h := haven_info("f%d" % floor_num)
-	return not h.is_empty() and current_run > int(h.get("run", 99))
+	return (not h.is_empty() and current_run > int(h.get("run", 99))) or QuestBaby.safe_floor(floor_num)
 
 
 ## The same for one flat (a rescued hider's).
 func haven_flat(apartment_id: String) -> bool:
 	var h := haven_info(apartment_id)
-	return not h.is_empty() and current_run > int(h.get("run", 99))
+	return (not h.is_empty() and current_run > int(h.get("run", 99))) or QuestBaby.safe_floor(_apartment_floor(apartment_id)) or QuestWalk.safe_flat(apartment_id)
 
 
 # QUESTS (owner round 39 — "let's start on quest mechanics"; scripts/quests.gd, data/quests.json, docs/QUESTS.md).
@@ -5417,6 +5778,8 @@ func apartment_riser(apartment_id: String) -> bool:
 		return false
 	if not resident_for(apartment_id).is_empty():
 		return false                 # someone living here: the body stays a body (no zombies in with them)
+	if get_apartment_zombie_count(apartment_id) >= int(OPENING_FLAT_CAP.get(_apartment_floor(apartment_id), 99)):
+		return false                 # an opening floor's flat is full already: the body stays a body
 	# through an RNG: a bare hash of this key is correlated with apartment_corpse's (near-identical
 	# strings), which made risers all but vanish on some seeds
 	var rng := RandomNumberGenerator.new()
@@ -5492,6 +5855,8 @@ func gun_cabinet_slot(apartment_id: String) -> int:
 	rng.seed = hash(str(master_seed) + "cabinetfloor" + str(floor_num))
 	if rng.randf() >= CABINET_FLOOR_CHANCE:
 		return -1
+	if candidates.is_empty():
+		return -1                                    # (a flat this floor does not have)
 	return raw if candidates[rng.randi() % candidates.size()] == apartment_id else -1
 
 
@@ -5841,7 +6206,7 @@ func breach_entrant_delay(apartment_id: String, i: int) -> float:
 const FLAT_FOLLOW_CHANCE := {1: 0.5, 2: 0.6, 3: 0.7}
 const FLAT_FOLLOW_MAX := 2
 const FLAT_FOLLOW_RANGE := 170.0
-const FLAT_FOLLOW_KINDS := ["standard", "crawler", "longarm"]    # not the big (no follow), not the spitter (a turret in a short flat)
+const FLAT_FOLLOW_KINDS := ["standard", "crawler", "longarm", "rotten", "crawler_rotten"]    # not the big (no follow), not the spitter (a turret in a short flat)
 const FLAT_FOLLOW_MIN_DELAY := 1.5
 const FLAT_FOLLOW_MAX_DELAY := 4.5
 const FLAT_FOLLOW_GAP := 0.9
@@ -6174,12 +6539,6 @@ func add_key_to_inventory(target_apartment: String) -> bool:
 	return true
 
 
-func get_key_target_at(slot_index: int) -> String:
-	if slot_index < 0 or slot_index >= inventory.size():
-		return ""
-	return inventory[slot_index].target_apartment
-
-
 func set_anchor_key(apartment_id: String, anchor_name: String, target_apartment: String) -> void:
 	var key = apartment_id + ":" + anchor_name
 	anchor_items[key] = "KEY:" + target_apartment
@@ -6393,6 +6752,7 @@ func record_player_corpse(floor_num: int, scene: String, apartment: String, pos:
 			notes += int(entry.get("count", 1))   # a loose Bank Notes stack (wallet still locked)
 		else:
 			items.append(entry)
+	player_remains.erase(str(current_run))
 	player_corpses[str(current_run)] = {
 		"floor": floor_num,
 		"scene": scene,
@@ -6404,6 +6764,7 @@ func record_player_corpse(floor_num: int, scene: String, apartment: String, pos:
 		"notes": notes,
 		"scrap": scrap,           # their scrap total — MERGES into the finder's on recovery
 		"items": items,
+		"hand": str(get_item_id_at(HUD.selected_slot)),   # what they had out: of two long weapons, this is the one on their back (`body_worn`)
 	}
 
 
@@ -6412,17 +6773,34 @@ func get_player_corpse_for(floor_num: int, scene: String, apartment: String = ""
 	# A corridor query (apartment == "") must not match an apartment corpse, and vice-versa.
 	for key in player_corpses:
 		var data = player_corpses[key]
-		if int(data.get("floor", -999)) != floor_num:
-			continue
-		if scene != "" and str(data.get("scene", "")) != "" and str(data.get("scene", "")) != scene:
-			continue
-		var corpse_apt := str(data.get("apartment_id", ""))
-		if apartment != "" and corpse_apt != apartment:
-			continue
-		if apartment == "" and corpse_apt != "":
+		if not _lies_here(data, floor_num, scene, apartment):
 			continue
 		return {"key": key, "data": data}
 	return {}
+
+
+func _lies_here(data: Dictionary, floor_num: int, scene: String, apartment: String) -> bool:
+	if int(data.get("floor", -999)) != floor_num:
+		return false
+	if scene != "" and str(data.get("scene", "")) != "" and str(data.get("scene", "")) != scene:
+		return false
+	return str(data.get("apartment_id", "")) == apartment
+
+
+## What a body on the floor still wears, by place (`HandDrawnOverlay.worn_of`): off the things that are really on it, so a weapon taken from it is gone from its back the same moment.
+func body_worn(key: String) -> Dictionary:
+	var rec: Dictionary = player_corpses.get(key, {})
+	return HandDrawnOverlay.worn_of((rec.get("items", []) as Array).map(func(e): return str(e["item_id"])), str(rec.get("hand", "")))
+
+
+## Everything has been taken off a body: its record goes, the body stays where it lies.
+func _spend_body(key: String) -> void:
+	var rec: Dictionary = player_corpses[key]
+	player_corpses.erase(key)
+	player_remains[key] = {}
+	for f in ["floor", "scene", "apartment_id", "x", "y", "feet", "left"]:
+		if rec.has(f):
+			player_remains[key][f] = rec[f]
 
 
 func loot_body_valuables(key: String) -> Dictionary:
@@ -6472,7 +6850,7 @@ func recover_player_corpse(key: String) -> Dictionary:
 	HUD.refresh_inventory()
 	var notes_left: int = int(data.get("notes", 0))
 	if leftover.is_empty() and notes_left <= 0:
-		player_corpses.erase(key)              # body emptied — clear the record
+		_spend_body(key)                       # body emptied — clear the record
 	else:
 		player_corpses[key] = data             # partial: whatever didn't fit stays for a return trip
 	return {"notes": int(vals["notes"]), "notes_left": notes_left, "scrap": int(vals["scrap"]),
@@ -6490,12 +6868,12 @@ func body_items(key: String) -> Array:
 
 
 func _settle_body(key: String) -> void:
-	# A body with nothing left on it (no items, no notes, no scrap) is gone: the record clears and its body stops being an interactable.
+	# A body with nothing left on it (no items, no notes, no scrap): the record clears and it stops being an interactable. It still lies there (`player_remains`).
 	if not player_corpses.has(key):
 		return
 	var d = player_corpses[key]
 	if (d.get("items", []) as Array).is_empty() and int(d.get("notes", 0)) <= 0 and int(d.get("scrap", 0)) <= 0:
-		player_corpses.erase(key)
+		_spend_body(key)
 
 
 func take_body_item(key: String, idx: int) -> Dictionary:
@@ -6545,19 +6923,21 @@ func put_body_item(key: String, slot: int) -> Dictionary:
 
 
 func spawn_player_corpse_into(parent: Node, floor_num: int, scene: String, apartment: String = "") -> void:
-	# Place the recoverable body if one belongs HERE. Idempotent — never two of the same corpse
+	# Place every fallen character's body that belongs HERE, searched ones too. Idempotent — never two of the same corpse
 	# (a passive stair-pan backdrop and its go_live can both call in; the group guard dedupes).
-	var rec = get_player_corpse_for(floor_num, scene, apartment)
-	if rec.is_empty():
-		return
-	var key: String = rec["key"]
+	for lot in [player_corpses, player_remains]:
+		for key in lot:
+			if _lies_here(lot[key], floor_num, scene, apartment):
+				_place_body(parent, str(key), lot[key])
+
+
+func _place_body(parent: Node, key: String, data: Dictionary) -> void:
 	for existing in get_tree().get_nodes_in_group("player_corpse"):
-		if str(existing.get("corpse_key")) == key:
+		if str(existing.get("corpse_key")) == key and not existing.is_queued_for_deletion():
 			return
-	var data = rec["data"]
 	var corpse = load("res://scripts/player_corpse.gd").new()
 	corpse.corpse_key = key
-	corpse.character = run_character(int(key)) if key.is_valid_int() else ""      # (Joe's body is drawn from his death clip, set before it enters the tree)
+	corpse.character = run_character(int(key)) if key.is_valid_int() else ""      # (their body is drawn from their own death clip, set before it enters the tree)
 	corpse.face_left = bool(data.get("left", false))
 	# Corpses saved before feet-positioning stored the player's ORIGIN (~33px above the floor);
 	# ground them rather than drop them, so no remembered body is lost or left floating.
@@ -6574,18 +6954,14 @@ func spawn_player_corpse_into(parent: Node, floor_num: int, scene: String, apart
 # ~18% chance on standard zombie death. Biased toward consumables.
 
 const ZOMBIE_LOOT_POOL = [
-	"006", "006", "006",  # Bandages      weight 3
-	"007", "007",         # First Aid Kit weight 2
-	"009", "009",         # Ice Pack      weight 2
-	"010",                # Painkillers   weight 1
-	"011",                # Adrenaline    weight 1
+	"006", "006", "006",  # Bandages      weight 3   (healing only: the common one)
+	"011", "011",         # Ice Pack      weight 2   (stamina only: the other common one)
+	"009", "009",         # Torn Clothes  weight 2
+	"010",                # Painkillers   weight 1   (heal AND give stamina back, so they are the rarer finds: owner 2026-12-25)
+	"007",                # First Aid Kit weight 1
 	"033", "033", "033",  # Bank Notes    weight 3 (bundle rolled at pickup)
 ]
 const ZOMBIE_LOOT_CHANCE = 0.18
-
-
-func roll_zombie_loot_id(pos: Vector2, floor_num: int, scene_path: String = "") -> String:
-	return str(roll_zombie_loot(pos, floor_num, scene_path).get("id", ""))
 
 
 ## The loot a standard zombie drops ({} = none). `pos` must be the RESTED floor position (feet - REST_LIFT) — it is
@@ -6678,6 +7054,7 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		"door_visits": door_visits,
 		"world_drops": world_drops,
 		"player_corpses": player_corpses,
+		"player_remains": player_remains,
 		"run_chronicle": run_chronicle,
 		"run_kills": run_kills,
 		"run_scavenged": run_scavenged,
@@ -6690,8 +7067,13 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		"balcony_jump_warned": balcony_jump_warned,
 		"door_states": door_states,
 		"door_keys_consumed": door_keys_consumed,
+		"door_was": door_was,
+		"flat_stock": flat_stock,
 		"floor_states_seeded": floor_states_seeded,
 		"stair_blocks_cleared": stair_blocks_cleared,
+		"stair_pry": stair_pry,
+		"fallen_messes": fallen_messes,
+		"told": told,
 		"pending_stair_pulls": pending_stair_pulls,
 		"barricade_keeper_state": barricade_keeper_state,
 		"elevator_kit_placed": elevator_kit_placed,
@@ -6705,6 +7087,8 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		"elevator_powered": elevator_powered,
 		"elevator_fuses_loaded": elevator_fuses_loaded,
 		"fire_dealt_with": fire_dealt_with,
+		"floor_flooded": floor_flooded,
+		"fire_origin_flooded": fire_origin_flooded,
 		"fire_origin_x": fire_origin_x,
 		"fire_cells": fire_cells,
 		"fire_scars": fire_scars,
@@ -6722,10 +7106,18 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		"upgrade_offers": upgrade_offers,
 	}
 	save_profile()   # keep the slot summary (floor / run) in step with the save
-	var file = FileAccess.open(slot_save_path(), FileAccess.WRITE)
-	if file:
-		file.store_string(JSON.stringify(save_data))
-		file.close()
+	# Written beside the old save and swapped in whole: a crash or a power cut while writing leaves the last good save, never half of one.
+	var part: String = slot_save_path() + ".part"
+	var file = FileAccess.open(part, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify(save_data))
+	var whole: bool = file.get_error() == OK
+	file.close()
+	if not whole:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(part))        # (a full disk)
+		return
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(part), ProjectSettings.globalize_path(slot_save_path()))
 
 
 func load_game() -> String:
@@ -6804,6 +7196,7 @@ func load_game() -> String:
 	door_visits = data.get("door_visits", {})
 	world_drops = data.get("world_drops", {})
 	player_corpses = data.get("player_corpses", {})
+	player_remains = data.get("player_remains", {})
 	run_chronicle = data.get("run_chronicle", [])
 	_ensure_chronicle()
 	run_kills = int(data.get("run_kills", 0))
@@ -6818,7 +7211,12 @@ func load_game() -> String:
 	door_states = data["door_states"]
 	_drop_high_breaches()
 	door_keys_consumed = data["door_keys_consumed"]
+	door_was = data.get("door_was", {})
+	flat_stock = data.get("flat_stock", {})
 	stair_blocks_cleared = data.get("stair_blocks_cleared", {})
+	stair_pry = data.get("stair_pry", {})
+	fallen_messes = data.get("fallen_messes", {})
+	told = data.get("told", {})
 	pending_stair_pulls = data.get("pending_stair_pulls", {})
 	barricade_keeper_state = data.get("barricade_keeper_state", {})
 	elevator_kit_placed = data.get("elevator_kit_placed", {})
@@ -6832,6 +7230,8 @@ func load_game() -> String:
 	elevator_powered = bool(data.get("elevator_powered", false))
 	elevator_fuses_loaded = int(data.get("elevator_fuses_loaded", 0))
 	fire_dealt_with = data.get("fire_dealt_with", {})
+	floor_flooded = data.get("floor_flooded", {}) if data.get("floor_flooded", {}) is Dictionary else {}
+	fire_origin_flooded = data.get("fire_origin_flooded", {}) if data.get("fire_origin_flooded", {}) is Dictionary else {}
 	fire_origin_x = data.get("fire_origin_x", {})
 	fire_cells = data.get("fire_cells", {})
 	fire_scars = {}
@@ -6878,10 +7278,6 @@ func load_game() -> String:
 	_deserialize_inventory(data["inventory"])
 	_overloaded_last = is_overloaded()      # a saved load is not "becoming" overloaded (no notice)
 	return data["scene_path"]
-
-
-func save_exists() -> bool:
-	return FileAccess.file_exists(slot_save_path())
 
 
 func delete_save() -> void:
