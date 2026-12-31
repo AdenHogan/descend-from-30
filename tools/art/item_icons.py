@@ -890,6 +890,12 @@ def crowbar():
 
 
 def scrap_bag():
+    """Drawn by Pixel Lab (owner 2026-12-31: the hand-drawn sack "looks like a coconut cocktail"): tools/pixellab/scrap_bag.py, seed 2.
+    The source PNG is kept, so regenerating the icons gives the same bag. The old hand-drawn version is `scrap_bag_handdrawn`."""
+    return Image.open(os.path.join(ROOT, 'tools', 'art', 'item_src', 'scrap_bag_pixellab.png')).convert('RGBA')
+
+
+def scrap_bag_handdrawn():
     ic = Icon()
     ic.part(ic.line([(34, 16), (42, 5)], 3), STEEL, 'cyl', (8, -11), hl=0.3)              # a pipe
     ic.part(ic.ellipse((12, 6, 24, 18)), STEEL_DK, 'flat')                                # a cog

@@ -95,7 +95,9 @@ const TOP_AVATAR_PX = 4.0
 const TOP_PORTRAIT_W = 28.0 * TOP_AVATAR_PX
 const TOP_PORTRAIT_H = 27.0 * TOP_AVATAR_PX
 const TOP_PAD = 8.0
-const CURRENCY_X = SCREEN_W - CLUSTER_MARGIN - 124.0   # top-right: notes + scrap (icon, then the number)
+const CURRENCY_X = CLUSTER_MARGIN                      # top-LEFT (owner 2026-12-31: not stranded in the far corner): notes + scrap (icon, then the number)
+const CURRENCY_X_TOUCH = SCREEN_W - CLUSTER_MARGIN - 124.0   # a touch layout has its identity block up in the top-left, so the counts stay top-right there
+var _currency_x: float = CURRENCY_X
 const CURRENCY_Y = 12.0
 const CURRENCY_ROW = 34.0
 const PACK_BTN_W = 64.0
@@ -783,8 +785,8 @@ func _currency_icon(item_id: String, x: float) -> TextureRect:
 
 func _create_wallet_label() -> void:
 	# Notes: the wallet's balance, a small icon + the number, TOP-RIGHT (where the floor / time text used to be).
-	wallet_icon = _currency_icon("033", CURRENCY_X)
-	wallet_label = _hud_label("", 18, Color(0.56, 0.84, 0.54), Vector2(CURRENCY_X + 34.0, CURRENCY_Y + 2.0), Vector2(90, 24))
+	wallet_icon = _currency_icon("033", _currency_x)
+	wallet_label = _hud_label("", 18, Color(0.56, 0.84, 0.54), Vector2(_currency_x + 34.0, CURRENCY_Y + 2.0), Vector2(90, 24))
 	wallet_label.visible = false
 	update_wallet()
 
@@ -813,8 +815,8 @@ func _create_dev_menu() -> void:
 
 func _create_scrap_label() -> void:
 	# Scrap: the same treatment, on the row under the notes (docs/SCRAP_UPGRADES.md).
-	scrap_icon = _currency_icon("037", CURRENCY_X)
-	scrap_label = _hud_label("", 18, Color(0.85, 0.75, 0.5), Vector2(CURRENCY_X + 34.0, CURRENCY_Y + 2.0), Vector2(90, 24))
+	scrap_icon = _currency_icon("037", _currency_x)
+	scrap_label = _hud_label("", 18, Color(0.85, 0.75, 0.5), Vector2(_currency_x + 34.0, CURRENCY_Y + 2.0), Vector2(90, 24))
 	scrap_label.visible = false
 	update_scrap()
 
@@ -834,8 +836,11 @@ func _layout_currency() -> void:
 	if scrap_label == null or scrap_icon == null:
 		return
 	var row: float = 1.0 if WorldState.wallet_unlocked else 0.0
-	scrap_icon.position = Vector2(CURRENCY_X, CURRENCY_Y + CURRENCY_ROW * row)
-	scrap_label.position = Vector2(CURRENCY_X + 34.0, CURRENCY_Y + CURRENCY_ROW * row + 2.0)
+	if wallet_icon != null and wallet_label != null:
+		wallet_icon.position = Vector2(_currency_x, CURRENCY_Y)
+		wallet_label.position = Vector2(_currency_x + 34.0, CURRENCY_Y + 2.0)
+	scrap_icon.position = Vector2(_currency_x, CURRENCY_Y + CURRENCY_ROW * row)
+	scrap_label.position = Vector2(_currency_x + 34.0, CURRENCY_Y + CURRENCY_ROW * row + 2.0)
 
 
 func update_wallet() -> void:
@@ -1198,6 +1203,8 @@ const STANCE_COL_COMBAT := Words.COMBAT
 ## Put the identity block where the device wants it (re-run when the device / the touch setting changes).
 func apply_identity_layout() -> void:
 	ident_top = SettingsManager.touch_ui_wanted()
+	_currency_x = CURRENCY_X_TOUCH if ident_top else CURRENCY_X
+	_layout_currency()
 	if pack_button != null and is_instance_valid(pack_button) and pack_button.has_method("set_touch_pad"):
 		pack_button.set_touch_pad(ident_top)        # a bigger hit area for a thumb (the art stays put)
 	if portrait == null:
@@ -1220,6 +1227,9 @@ func apply_identity_layout() -> void:
 		equip_box.position = Vector2(pr.end.x + 4.0, pr.end.y - equip_box.size.y - (0.0 if ident_top else 8.0))
 	if stance_word != null:
 		stance_word.position = Vector2(pr.end.x + 8.0, equip_box.position.y - 22.0)
+	if pack_button != null and is_instance_valid(pack_button) and not ident_top:
+		# the backpack stands NEXT to the avatar (owner 2026-12-31: "so empty having it all the way to the right"): just right of the in-hand box
+		pack_button.position = Vector2(pr.end.x + 4.0 + (equip_box.size.x if equip_box != null else 64.0) + 12.0, SCREEN_H - PACK_BTN_H - 8.0)
 
 
 func _create_item_tip() -> void:
