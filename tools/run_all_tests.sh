@@ -204,6 +204,12 @@ else
 	echo "FAIL   avatars — run: python3 tools/art/avatars.py"; head -6 "$LOG_DIR/_avatars.log"
 	bad=$((bad + 1))
 fi
+if python3 tools/art/touch_icons.py --check >"$LOG_DIR/_touch.log" 2>&1; then
+	echo "ok     the signs on the touch buttons"
+else
+	echo "FAIL   the signs on the touch buttons — run: python3 tools/art/touch_icons.py"; head -6 "$LOG_DIR/_touch.log"
+	bad=$((bad + 1))
+fi
 if python3 tools/art/backpack_open.py --check >"$LOG_DIR/_backpack.log" 2>&1; then
 	echo "ok     the opening backpack ($(tail -1 "$LOG_DIR/_backpack.log" | sed 's/^the opening backpack: //'))"
 else

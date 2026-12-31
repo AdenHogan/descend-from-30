@@ -52,6 +52,21 @@ must stay a walk). Players who preferred the old way: Settings → Controls → 
 - Triggers are axes (`a:4+` LT, `a:5+` RT) and bind like buttons. Stick drift under half travel never counts as a press and
   never switches the game over to the pad.
 
+## Like the games people already play (2026-12-31)
+
+The owner: the touch buttons were "ugly and low quality"; make them "match the control schemes for touch on commonly played popular mobile games", and make every device "play a lot like" This War of Mine.
+
+- **Touch, the look:** dark glass, a thin edge in the game's pixels, a SIGN and a small word (`scripts/touch_stick.gd`, signs by `tools/art/touch_icons.py`, `--check` in the gate). The big button sits in the
+  thumb's corner and shows **the picture of what is in hand**; the rest stand round it in an arc. PAUSE is two bars, top right.
+- **The stance switch** is one switch with two halves, a hand and a blade; the lit half is the stance you are in.
+- **The stick comes to the thumb** (`stick_base`), within `STICK_SLOP` of its place, and goes home when let go.
+- **REST** has a button at last: up when a rest is owed, the breath is under half and nothing is after the player.
+- **Double click / double tap on the floor runs there**; searching, a right click does too (`Player.run_to`). It stops running at `RUN_TO_KEEPS` of the breath, so a click never ends in a collapse.
+- **Running works in both stances** (it was combat only). The dive roll is still combat only.
+- **Struck while searching, you come up in the combat stance** (`Player._guard_up`): the next press hits back.
+- **The pad's buttons were not moved:** A use, X hit, B shove, Y stance, LT run, RT hit, shoulders for items. What changed for it is running in both stances and the guard.
+- What was checked: This War of Mine on PC (click walks, double or right click runs, click an enemy to hit, scavenge / combat switch, a hit switches you to combat) from guides and forums. Its console button map was not found.
+
 ## Touch (Android first)
 
 `scripts/touch_overlay.gd` (a child of the HUD) draws a fixed thumb-stick bottom-left and a deliberately QUIET right hand

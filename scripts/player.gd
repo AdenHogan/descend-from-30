@@ -251,6 +251,8 @@ var _ache_t: float = 4.0
 # in combat mode clicking a far zombie walks over and swings once.
 var move_target_x: float = 0.0
 var has_move_target: bool = false
+var run_to := false                    # the clicked place is run to, not walked
+const RUN_TO_KEEPS := 0.2              # ... until this share of the breath is left
 var pending_anchor: Node = null
 var pending_attack: Node = null
 var auto_stance_was_crouching: bool = false
@@ -499,7 +501,10 @@ func _physics_process(delta: float) -> void:
 		direction = 0
 	# A run needs breath in the bar - anything above zero. It is spent a frame at a time (`_stamina_tick`) and the bar running out IS the collapse, so there is no floor to hover on.
 	var can_sprint_stamina = WorldState.stamina > 0.0 or WorldState.god_mode
-	var is_sprinting = Input.is_action_pressed("sprint") and not is_crouching and not WorldState.is_scavenge_mode and can_sprint_stamina
+	var is_sprinting = Input.is_action_pressed("sprint") and not is_crouching and can_sprint_stamina
+	# A double click / tap (or, searching, a right click) on the floor RUNS there, in either stance - as in This War of Mine (owner 2026-12-31). It never runs anybody into the ground: short of breath it walks the rest.
+	if run_to and has_move_target and not is_crouching and (WorldState.stamina > WorldState.get_max_stamina() * RUN_TO_KEEPS or WorldState.god_mode):
+		is_sprinting = true
 
 	if not WorldState.is_scavenge_mode:
 		if Input.is_action_just_pressed("push") and not is_pushing and hide_spot == null:
@@ -508,7 +513,7 @@ func _physics_process(delta: float) -> void:
 			# there made PUSH dead (owner phone playtest). Headless can't see it (`_is_mouse_over_hud` is false there).
 			if not push_blocked_by_hud(SettingsManager.last_device, _is_mouse_over_hud()):
 				_do_push()
-	elif Input.is_action_just_pressed("push"):
+	elif Input.is_action_just_pressed("push") and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):      # (searching, a right click on the floor runs there)
 		# Shoving is a combat move. Say so instead of doing nothing (a touch player has no other clue why PUSH is dead).
 		var now_s: float = Time.get_ticks_msec() / 1000.0
 		if now_s - _push_hint_at > 2.0:
@@ -1793,6 +1798,7 @@ func knock_door(door_global: Vector2, on_done: Callable = Callable()) -> void:
 func set_move_target(x: float, anchor: Node = null) -> void:
 	move_target_x = x
 	has_move_target = true
+	run_to = false
 	pending_anchor = anchor
 	pending_attack = null
 
@@ -1878,10 +1884,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	# (e.g. attack rebound to a mouse side button). Works in both modes.
 	if is_dead or is_dying or is_switching_mode or is_listening or is_cutscene or WorldState.loot_open:
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_LEFT or (event.button_index == MOUSE_BUTTON_RIGHT and WorldState.is_scavenge_mode)):
 		if _is_mouse_over_hud():
 			return
 		set_move_target(_mouse_world_pos().x)
+		run_to = event.double_click or event.button_index == MOUSE_BUTTON_RIGHT
 
 
 # --- Backpack (kneel → open → stand) ------------------------------------------------------------
@@ -2836,10 +2843,22 @@ func heal(states: int) -> bool:
 	return true
 
 
+## Struck while searching, the player comes up fighting: the stance is combat from that moment (as in This War of Mine; owner 2026-12-31), so the next press hits back. Not in the
+## tutorial before it has taught the stances, and not under an open search panel (that is left first).
+func _guard_up() -> void:
+	if not WorldState.is_scavenge_mode or WorldState.loot_open or TutorialManager.stairs_locked():
+		return
+	is_switching_mode = false
+	_reach_clip = ""
+	WorldState.is_scavenge_mode = false
+	HUD.update_mode_indicator()
+
+
 ## True when the hit LANDED (nothing lands on a rolling player): whoever threw it knows to make the sound of it (EnemyVoice.blow).
 func receive_hit(amount: int = 1) -> bool:
 	if not _begin_hit():
 		return false
+	_guard_up()
 	take_damage(amount)
 	return true
 

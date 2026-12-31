@@ -20,7 +20,7 @@ const TASKS := {
 	"look": {"title": "FIND MRS DELACROIX", "keys": ["move", "click"], "sub": "She must be further in."},
 	"shove": {"title": "SHOVE HER BACK", "keys": ["push"], "done": true, "sub": "A shove buys you a few seconds."},
 	"to_scavenge": {"title": "SWITCH TO SCAVENGE", "keys": ["mode_toggle"], "sub": "Scavenge is for searching. You can't fight in it."},
-	"to_combat": {"title": "SWITCH TO COMBAT", "keys": ["mode_toggle"], "sub": "Combat is for fighting and running. You can't search in it."},
+	"to_combat": {"title": "SWITCH TO COMBAT", "keys": ["mode_toggle"], "sub": "Combat is for fighting. You can't search in it."},
 	"goto_spot": {"title": "FIND A WEAPON", "keys": ["move", "click"], "sub": "Walk to a glowing spot. Something in here will do."},
 	"search": {"title": "SEARCH HERE", "keys": ["interact", "click"], "sub": "Stand still until the search is finished."},
 	"swing": {"title": "HIT HER", "keys": ["attack"], "done": true, "sub": "Get close, face her, and swing. Twice should do it."},
@@ -127,6 +127,14 @@ static func glyphs_of(id: String) -> Array:
 
 const FACE_COLORS := {"j:0": Color(0.35, 0.72, 0.33), "j:1": Color(0.83, 0.27, 0.24), "j:2": Color(0.25, 0.48, 0.85), "j:3": Color(0.90, 0.70, 0.18)}
 
+const TouchStick := preload("res://scripts/touch_stick.gd")
+
+## A sign off the touch buttons, so the card shows what is really on the glass.
+static func _sign(ci: CanvasItem, what: String, at: Vector2, col: Color) -> void:
+	var cell: int = TouchStick.CELL
+	ci.draw_texture_rect_region(TouchStick.SHEET, Rect2((at - Vector2(cell, cell)).round(), Vector2(cell, cell) * 2.0), Rect2(TouchStick.SIGNS.find(what) * cell, 0, cell, cell), col)
+
+
 static func action_glyph(action: String) -> Dictionary:
 	var word: String = SettingsManager.action_text(action)
 	if SettingsManager.last_device == "touch":
@@ -135,7 +143,7 @@ static func action_glyph(action: String) -> Dictionary:
 		if action == "item_use":               # the big button is named for what is in the hand; while searching it is the search, and the hand's own box is what to tap
 			return {"kind": "pill", "label": "HEAL" if not WorldState.is_scavenge_mode else "TAP IT"}
 		if str(SettingsManager.Scheme.entry(action).get("touch", "")) != "":
-			return {"kind": "pill", "label": word}
+			return {"kind": "pill", "label": word, "sign": {"attack": "hit", "interact": "use", "item_context": "force"}.get(action, action)}
 	var spec: String = SettingsManager.active_spec(action)
 	if spec.begins_with("m:"):
 		return {"kind": "mouse", "button": int(spec.substr(2)), "label": word}
@@ -163,7 +171,9 @@ static func glyph_w(g: Dictionary, h: float) -> float:
 		"face", "dpad": return h
 		"stick": return h * 1.55
 	var w: float = Lamp.font("head").get_string_size(str(g["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 26 if str(g["label"]).length() <= 2 else 21).x
-	return maxf(h, w + 26.0)
+	if bool(g.get("stance", false)):
+		return h * 1.95                        # (the switch itself: a hand and a blade)
+	return maxf(h, w + 26.0) + (54.0 if TouchStick.SIGNS.has(str(g.get("sign", ""))) else 0.0)
 
 
 ## The card's rectangle for what it is showing.
@@ -331,5 +341,19 @@ static func draw_glyph(ci: CanvasItem, g: Dictionary, r: Rect2, press: float, a:
 			var col2: Color = Color(0.95, 0.75, 0.3, a)
 			if bool(g.get("stance", false)):
 				col2 = Lamp.fade(Words.SCAVENGE if WorldState.is_scavenge_mode else Words.COMBAT, a)
+			if bool(g.get("stance", false)):       # the switch as it is on the glass: the half that is lit is the stance they are in
+				_plate(ci, r, Color(0.07, 0.055, 0.08, a), Color(0.5, 0.48, 0.45, a), int(r.size.y * 0.5))
+				var scav: bool = WorldState.is_scavenge_mode
+				for half in [-1.0, 1.0]:
+					var hc := c + Vector2(half * (r.size.x - r.size.y) * 0.5, press * 0.5)
+					var on: bool = (half < 0.0) == scav
+					if on:
+						ci.draw_circle(hc, r.size.y * 0.5 - 3.0, col2)
+					_sign(ci, "use" if half < 0.0 else "blade", hc, Color(1, 1, 1, a if on else a * 0.5))
+				return
 			_plate(ci, r, Color(col2.r * 0.28, col2.g * 0.28, col2.b * 0.28, a), col2, int(r.size.y * 0.5))
-			_word(ci, str(g["label"]), c + Vector2(0, press * 0.5), Color(1, 1, 1, a), 21)
+			var shift := 0.0
+			if TouchStick.SIGNS.has(str(g.get("sign", ""))):
+				shift = 24.0
+				_sign(ci, str(g["sign"]), Vector2(r.position.x + 32.0, c.y + press * 0.5), Color(1, 1, 1, a))
+			_word(ci, str(g["label"]), c + Vector2(shift, press * 0.5), Color(1, 1, 1, a), 21)

@@ -260,7 +260,7 @@ func _test_device_and_prompts() -> void:
 	SettingsManager._input(tap)
 	check(SettingsManager.last_device == "touch", "a touch puts the game on touch")
 	check(SettingsManager.action_text("interact") == "USE" and SettingsManager.localize("[{interact}] Enter") == "[USE] Enter", "touch: the on-screen button's name")
-	check(SettingsManager.action_text("rest") != "" and SettingsManager.action_text("rest") != "(unbound)", "an action with no touch button falls back to its key")
+	check(SettingsManager.action_text("whistle") != "" and SettingsManager.action_text("whistle") != "(unbound)", "an action with no touch button falls back to its key")
 	var mv := InputEventMouseMotion.new()
 	mv.relative = Vector2(1, 0)
 	SettingsManager._input(mv)
@@ -693,7 +693,7 @@ func _test_touch_layout(ov) -> void:
 	WorldState.is_scavenge_mode = true
 	ov.refresh()
 	check(not push.visible and ov.widget_at(push.centre) == null, "scavenging: PUSH goes (shoving is a combat move), nothing to tap there")
-	check(pill.label == "SCAVENGE" and pill.tint.g > pill.tint.r and big.tint == pill.tint and big.label == "USE",
+	check(pill.label == "SCAVENGE" and pill.searching and pill.tint.g > pill.tint.r and big.tint == pill.tint and big.label == "USE",
 		"scavenge: a GREEN pill that says SCAVENGE, the big button USE in the same green")
 	# a tap on the pill is the mode switch
 	WorldState.is_scavenge_mode = false
@@ -930,6 +930,7 @@ func _test_touch_overlay() -> void:
 	await _test_primary_button(ov)
 	await _test_touch_layout(ov)
 	await _test_touch_round37(ov)
+	await _test_like_war_of_mine()
 	# a paused strict teaching beat: ONLY the push button, pulsing, and pressing it carries on
 	var beat_done := [false]
 	TutorialManager.min_read_ms = 0          # (a beat ignores the first third of a second: tutorial_guide_test)
@@ -1214,6 +1215,19 @@ func _test_touch_round37(ov) -> void:
 		check(HUD.pack_button.pad.x > 0.0 and pr.size.x >= 90.0 and pr.size.y >= 110.0, "touch: the backpack button's hit area is bigger (%s)" % str(pr.size))
 		var near := Vector2(clampf(big.centre.x, pr.position.x, pr.end.x), clampf(big.centre.y, pr.position.y, pr.end.y))
 		check(near.distance_to(big.centre) > big.radius + 10.0, "…and clear of the big button (gap %.0f)" % (near.distance_to(big.centre) - big.radius))
+	# --- the signs: every button that has one names a cell of the sheet, and the sheet has as many
+	var unsigned: Array = []
+	for w in ov.widgets:
+		if w.kind == "button" and not w.is_pill() and not ov.Stick.SIGNS.has(w.sign_name):
+			unsigned.append("%s %s" % [w.name, w.sign_name])
+	check(unsigned.is_empty() and ov.Stick.SHEET.get_width() == ov.Stick.SIGNS.size() * ov.Stick.CELL, "every touch button has its sign %s" % str(unsigned))
+	# --- the stick comes to the thumb: off its middle, a still thumb walks nowhere, and it goes home when let go
+	var off_middle: Vector2 = ov.STICK_CENTRE + Vector2(70, -40)
+	_touch(0, off_middle, true)
+	check(ov.stick_base.is_equal_approx(off_middle) and ov.stick_vec == Vector2.ZERO, "the stick stands under the thumb that came down (%s)" % str(ov.stick_base))
+	_touch(0, off_middle, false)
+	check(ov.stick_base == ov.STICK_CENTRE, "…and goes back when it lifts")
+	await _after_hold()
 	# --- landing near a button counts: the NEAREST one wins, a near-miss is not a world tap
 	var miss: Vector2 = push.centre + Vector2(-(push.radius + 20.0), 0.0)
 	check(ov.widget_at(miss) == push and push.get_global_rect().has_point(miss), "a touch 20 px outside PUSH's rim still presses PUSH (and the world doesn't get its click)")
@@ -1330,3 +1344,39 @@ func _test_touch_round37(ov) -> void:
 	check(worst >= 8.0, "…and with all of them up nothing overlaps (tightest gap %.0f px)" % worst)
 	HUD.hide_world_prompt(self)
 	ov.refresh()
+
+
+## Owner 2026-12-31: "I want things to play a lot like the controls for something like This War of Mine".
+func _test_like_war_of_mine() -> void:
+	print("[a double click runs, in either stance; a blow puts the player in the fighting stance]")
+	var was_x: float = p.global_position.x
+	var god: bool = WorldState.god_mode
+	WorldState.god_mode = false
+	for scav in [false, true]:
+		WorldState.is_scavenge_mode = scav
+		WorldState.stamina = WorldState.get_max_stamina()
+		p.set_move_target(was_x + 200.0)
+		for i in range(6):
+			await get_tree().physics_frame
+		check(not p.is_running, "one click walks (searching %s)" % scav)
+		p.set_move_target(was_x + 200.0)
+		p.run_to = true
+		for i in range(6):
+			await get_tree().physics_frame
+		check(p.is_running, "two run (searching %s)" % scav)
+		WorldState.stamina = WorldState.get_max_stamina() * p.RUN_TO_KEEPS * 0.5
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		check(not p.is_running and p.has_move_target, "…and short of breath it walks the rest, it never runs them into the ground (running %s, going %s, breath %.0f, x %.0f)" % [p.is_running, p.has_move_target, WorldState.stamina, p.global_position.x - was_x])
+		p._clear_move_target()
+		p.global_position.x = was_x
+	WorldState.stamina = WorldState.get_max_stamina()
+	WorldState.is_scavenge_mode = true
+	var hp: int = WorldState.player_health
+	check(p.receive_hit(1) and not WorldState.is_scavenge_mode, "struck while searching, they come up fighting")
+	WorldState.god_mode = god
+	p.health_state = hp
+	WorldState.player_health = hp
+	WorldState.is_scavenge_mode = false
+	for i in range(40):
+		await get_tree().physics_frame

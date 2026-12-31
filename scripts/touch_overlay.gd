@@ -30,20 +30,24 @@ const Stick := preload("res://scripts/touch_stick.gd")
 # staircase is bottom-LEFT, right under the stick and the thumb that holds it).
 # Earlier (round 36d): no RUN button (the stick's far ring is run — see STICK_SPRINT_ON) and no tiny ITEM button (the big button IS it).
 # The bag is the HUD's own backpack button (bottom-right), not a copy here; tapping the in-hand box uses what is in hand.
+# Owner 2026-12-31 ("match the control schemes for touch on commonly played popular mobile games"): the thumb's corner holds the big button, showing WHAT IS IN HAND; the others stand
+# round it in one arc; each button is a sign with a small word under it (touch_stick.gd); the stick comes to the thumb (`stick_base`); PAUSE is two bars in the top corner.
 const BUTTONS := [
-	["attack", "HIT", Vector2(985, 440), 70.0, false, "primary"],
-	["push", "PUSH", Vector2(845, 468), 50.0, false, "combat"],
-	["mode_toggle", "COMBAT", Vector2(985, 316), 38.0, false, "always"],
-	["stairs", "STAIRS", Vector2(822, 340), 44.0, false, "stairs"],
-	["interact", "USE", Vector2(822, 340), 44.0, false, "prompt"],
-	["item_context", "FORCE", Vector2(822, 340), 44.0, false, "prompt"],
-	["listen", "LISTEN", Vector2(822, 340), 44.0, false, "prompt"],
-	["pause", "PAUSE", Vector2(1104, 50), 38.0, false, "always"],
+	["attack", "HIT", Vector2(1048, 536), 72.0, false, "primary"],
+	["push", "PUSH", Vector2(904, 566), 50.0, false, "combat"],
+	["mode_toggle", "COMBAT", Vector2(1052, 404), 38.0, false, "always"],
+	["stairs", "STAIRS", Vector2(914, 440), 44.0, false, "stairs"],
+	["interact", "USE", Vector2(914, 440), 44.0, false, "prompt"],
+	["item_context", "FORCE", Vector2(914, 440), 44.0, false, "prompt"],
+	["listen", "LISTEN", Vector2(914, 440), 44.0, false, "prompt"],
+	["rest", "REST", Vector2(914, 440), 44.0, false, "rest"],
+	["pause", "", Vector2(1100, 52), 38.0, false, "always"],
 ]
-const MODE_PILL_HALF_W := 84.0
+const MODE_PILL_HALF_W := 76.0
 ## Where the context buttons sit as they appear, nearest the thumb first (the first visible one takes slot 0, and so on).
-const PROMPT_SLOTS := [Vector2(822, 340), Vector2(985, 212), Vector2(822, 232), Vector2(700, 410)]
-const PROMPT_ORDER := ["stairs", "interact", "item_context", "listen"]
+const PROMPT_SLOTS := [Vector2(914, 440), Vector2(1052, 304), Vector2(928, 330), Vector2(800, 500)]
+const PROMPT_ORDER := ["stairs", "interact", "item_context", "listen", "rest"]
+const REST_BELOW := 0.5                 # REST is offered when the breath left is under this share of the bar
 const COL_SCAV := Words.SCAVENGE
 const COL_COMBAT := Words.COMBAT
 const STICK_CENTRE := Vector2(160, 484)
@@ -71,6 +75,7 @@ var _touch_widget: Dictionary = {}      # finger index -> widget
 var _held: Dictionary = {}              # action -> strength currently sent (so only changes are sent)
 var stick_vec: Vector2 = Vector2.ZERO   # -1..1 (clamped to the base), for tests
 var stick_raw: Vector2 = Vector2.ZERO   # the thumb's offset in stick radii, NOT clamped (sprint reads it; the knob is drawn from it)
+var stick_base: Vector2 = STICK_CENTRE  # where the stick stands now: under the thumb that came down, back in its place when it lifts
 var stick_down: bool = false
 var crouch_hint: bool = false           # the player is ducking (the stick's chevrons light)
 var _zone_down: bool = false            # the thumb is in the push-down zone (hysteresis)
@@ -137,17 +142,18 @@ func refresh() -> void:
 		if w.context == "primary":
 			w.label = String(ctx["label"])        # the big button names what it will do right now
 			w.tint = stance
+			w.sign_name = {"USE": "use", "HIT": "hit", "DRAW": "blade"}.get(w.label, "use")
+			w.item = HUD.equip_box.icon if not scav and HUD.equip_box != null and HUD.equip_box.has_item else null
 		elif w.action == "push":
 			w.tint = COL_COMBAT
 		elif w.action == "mode_toggle":
 			w.label = "SCAVENGE" if scav else "COMBAT"
-			w.sub_label = "TAP TO SWITCH"
+			w.searching = scav
 			w.tint = stance
 		elif w.action == "stairs":
 			var going: bool = stair != null and bool(stair.get("touch_auto"))
 			w.label = "STOP" if going else "STAIRS"
-			w.sub_label = "WALKING" if going else ""
-			w.tint = Color(0.95, 0.75, 0.3)
+			w.sign_name = "stop" if going else "stairs"
 			w.pulse = going
 		w.pulse = w.pulse if w.action == "stairs" else (beat != "" and _action_for(w, ctx) == beat)
 	_assign_prompt_slots()
@@ -183,6 +189,8 @@ func _widget_wanted(w: Control, beat: String, ctx: Dictionary, stair: Node = nul
 			return true
 		"stairs":
 			return stair != null
+		"rest":
+			return _can_rest()
 		"combat":
 			return not WorldState.is_scavenge_mode
 		"prompt":
@@ -203,6 +211,14 @@ func _assign_prompt_slots() -> void:
 			if not w.centre.is_equal_approx(at):
 				w.set_centre(at)
 			slot += 1
+
+
+## REST is offered on the glass when it would do some good: one is owed, the breath is low, and nothing is after the player.
+func _can_rest() -> bool:
+	var pl = get_tree().get_first_node_in_group("player")
+	if pl == null or not is_instance_valid(pl) or pl.is_dead or pl.is_dying or pl.is_cutscene or not WorldState.rest_available:
+		return false
+	return WorldState.stamina < WorldState.get_max_stamina() * REST_BELOW and Stealth.threats(pl).is_empty()
 
 
 ## This floor's live DOWN stairwell, or null: the STAIRS button is up only while there is one to go to and the player could use it
@@ -307,6 +323,7 @@ func _down(w: Control, pos: Vector2) -> void:
 	w.pressed_now = true
 	if w.kind == "stick":
 		stick_down = true
+		stick_base = Vector2(pos.x, minf(pos.y, 596.0))       # (low down there must be room left to push DOWN)
 		_stick_to(pos)
 	else:
 		var act: String = _action_for(w)
@@ -321,6 +338,7 @@ func _up(w: Control) -> void:
 	w.pressed_now = false
 	if w.kind == "stick":
 		stick_down = false
+		stick_base = STICK_CENTRE
 		stick_vec = Vector2.ZERO
 		stick_raw = Vector2.ZERO
 		_apply_stick()
@@ -332,7 +350,7 @@ func _up(w: Control) -> void:
 
 
 func _stick_to(pos: Vector2) -> void:
-	stick_raw = (pos - STICK_CENTRE) / STICK_R
+	stick_raw = (pos - stick_base) / STICK_R
 	stick_vec = stick_raw.limit_length(1.0)
 	_apply_stick()
 
@@ -452,6 +470,7 @@ func release_all() -> void:
 	_zone_down = false
 	_zone_up = false
 	stick_down = false
+	stick_base = STICK_CENTRE
 	sprinting = false
 	_down_action.clear()
 	for w in widgets:
