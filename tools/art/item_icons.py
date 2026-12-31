@@ -939,36 +939,49 @@ def scrap_bag():
     """A canvas sack standing open, its rim rolled down, heaped with metal: two cog wheels (steel and rusted), a coil spring, a big brass nut. Drawn by hand to match the set (owner
     2026-12-31). Wide, slumped and olive: a round brown sack with a thin pipe in it once read as a coconut cocktail."""
     ic = Icon()
+    # Drawn at the size of the banknotes (033): the two are counted side by side on the screen, so they cover about the same area (owner 2026-12-31).
+    # The numbers below are on a 56 px sheet; `X`, `Y` and `at` bring them down to this size, so it is drawn small and never a shrunken picture.
+    k, ox, oy = 0.74, 7.3, 10.0
     X, Y = pix()
+    X, Y = (X - ox) / k, (Y - oy) / k
+
+    def at(*pts):
+        return [(ox + k * x, oy + k * y) for (x, y) in pts]
+
+    def box(x0, y0, x1, y1):
+        return (ox + k * x0, oy + k * y0, ox + k * x1, oy + k * y1)
+
+    def dot(x, y, col):
+        ic.px(int(ox + k * x), int(oy + k * y), col)
+
     canvas = [rgb('2f2f22'), rgb('4b4a34'), rgb('6b6848'), rgb('8b875f'), rgb('aca67c')]
     steel = [rgb('2b3038'), rgb('4c5560'), rgb('77828e'), rgb('a7b2bc'), rgb('dbe3e8')]
     rust = [rgb('3d1c12'), rgb('6b3219'), rgb('994d25'), rgb('c2703a'), rgb('e09a5c')]
-    ic.paint(ic.ellipse((12, 17, 44, 29)), rgb('1c1b15'))                                 # the dark of the mouth
+    ic.paint(ic.ellipse(box(12, 17, 44, 29)), rgb('1c1b15'))                                 # the dark of the mouth
 
     def cog(gx, gy, r, teeth, turn, hole, ramp):
-        """A toothed wheel standing on its edge: a rim, a groove inside it, a bored hub."""
+        """A toothed wheel standing on its edge: few, square teeth (more turn to mush at this size) and a bored hub."""
         d, ang = np.hypot(X - gx, Y - gy), np.arctan2(Y - gy, X - gx)
-        m = ((d <= r) | ((d <= r + 2.6) & (np.cos(ang * teeth + turn) > 0.05))) & (d >= hole)
+        m = ((d <= r) | ((d <= r + 3.4) & (np.cos(ang * teeth + turn) > 0.1))) & (d >= hole)
         ramp_paint(ic, m, 0.62 - 0.035 * (X - gx) - 0.045 * (Y - gy), ramp)
-        ic.paint(m & (d > r * 0.58) & (d < r * 0.71), ramp[1])
         ic.paint(d < hole, rgb('16181c'))
 
-    cog(38.5, 14.5, 8.2, 9, 1.0, 2.4, rust)                                               # a rusted one behind
+    cog(38.5, 13.5, 7.4, 8, 0.0, 2.7, rust)                                               # a rusted one behind
     # the spring, leaning between them
-    for k in range(6):
-        y = 10 + k * 2.6
-        ic.paint(ic.line([(27, y + 1.6), (32, y)], 1), steel[4] if k % 2 == 0 else steel[3])
-        ic.paint(ic.line([(27, y + 2.6), (32, y + 1)], 1), steel[1])
+    for n in range(4):
+        y = 10 + n * 4.0
+        ic.paint(ic.line(at((26, y + 2.2), (32, y)), 1), steel[4])
+        ic.paint(ic.line(at((26, y + 4.2), (32, y + 2)), 1), steel[1])
     # the steel one in front
-    cog(18.0, 15.5, 7.6, 8, 0.4, 2.7, steel)
-    for (x, y) in ((13, 18), (14, 19), (22, 10), (23, 11), (12, 14)):
-        ic.px(x, y, rust[2])
+    cog(17.0, 14.5, 7.0, 8, 0.0, 2.7, steel)
+    for (x, y) in ((12, 18), (13, 19), (21, 11)):
+        dot(x, y, rust[2])
     # a nut lying on top at the front
-    ramp_paint(ic, ic.poly([(23, 21), (26, 18), (31, 18), (33, 21), (31, 25), (25, 25)]), 0.95 - 0.09 * (Y - 18), [rgb('4a3212'), rgb('7a5620'), rgb('ac8034'), rgb('d3a94f'), rgb('f0d486')])
-    ic.paint(ic.ellipse((26, 20, 30, 23)), rgb('16181c'))
+    ramp_paint(ic, ic.poly(at((23, 21), (26, 18), (31, 18), (33, 21), (31, 25), (25, 25))), 0.95 - 0.09 * (Y - 18), [rgb('4a3212'), rgb('7a5620'), rgb('ac8034'), rgb('d3a94f'), rgb('f0d486')])
+    ic.paint(ic.ellipse(box(26, 20, 30, 23)), rgb('16181c'))
 
     # the sack: slumped, wide at its foot, folds falling from the rim
-    body = ic.poly([(11, 25), (45, 25), (45, 30), (48, 36), (51, 42), (51, 47), (47, 50), (32, 50), (30, 49), (27, 50), (9, 50), (5, 48), (4, 43), (7, 36), (11, 30)])
+    body = ic.poly(at((11, 25), (45, 25), (45, 30), (48, 36), (51, 42), (51, 47), (47, 50), (32, 50), (30, 49), (27, 50), (9, 50), (5, 48), (4, 43), (7, 36), (11, 30)))
     u = (X - 28) / 23.0
     v = 0.72 - 0.26 * u - 0.10 * u * u - 0.24 * np.clip((Y - 40) / 10, 0, 1)
     for (x0, x1, y1, deep) in ((16, 11, 44, 0.30), (22, 22, 36, 0.24), (39, 45, 45, 0.30), (33, 34, 33, 0.24)):          # a crease: dark, with a lit ridge beside it
@@ -978,16 +991,16 @@ def scrap_bag():
     v = v - np.where((np.abs(Y - 45 - 2.2 * np.sin(X * 0.32)) < 0.7) & (np.abs(X - 28) < 19), 0.18, 0)          # it sags on its own weight
     v = v - np.where((X.astype(int) * 3 + Y.astype(int) * 5) % 17 == 0, 0.10, 0)                          # the coarse weave
     ramp_paint(ic, body, v, canvas)
-    patch = ic.poly([(27, 36), (37, 35), (38, 44), (28, 45)])                             # a darned patch
+    patch = ic.poly(at((27, 36), (37, 35), (38, 44), (28, 45)))                             # a darned patch
     ramp_paint(ic, patch, 0.52 - 0.02 * (X - 28), [rgb('4a3524'), rgb('6e5136'), rgb('8f6d4a')])
     for (x, y) in ((27, 38), (27, 41), (28, 44), (38, 37), (38, 40), (38, 43), (30, 35), (33, 35), (36, 34), (31, 46), (34, 45), (37, 45)):
-        ic.px(x, y, rgb('d8cfa8'))
+        dot(x, y, rgb('d8cfa8'))
     # the rolled rim: its near side, over everything in the mouth
     dip = 24.5 + 3.0 * np.sqrt(np.clip(1 - ((X - 28) / 20.0) ** 2, 0, 1))
     rim = (X > 8) & (X < 48) & (np.abs(Y - dip) <= 2.6 - 1.2 * np.clip(np.abs(X - 28) - 17, 0, 3) / 3)
     ic.darken(body & (Y > dip + 2.6) & (Y < dip + 4.2), 0.6)
     ramp_paint(ic, rim, 0.72 - 0.17 * (Y - dip) - 0.008 * (X - 28) - np.where(np.isin(X.astype(int), (14, 23, 33, 42)), 0.16, 0), canvas)
-    return ic.finish(shadow=(28, 51, 25, 2.5))
+    return ic.finish(shadow=(28, 47.5, 18.5, 2))
 
 
 def cabinet_key():
