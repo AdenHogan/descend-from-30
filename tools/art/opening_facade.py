@@ -519,7 +519,7 @@ def roof(c, meta, P=BRICK):
         c.vline(x1, y0, y1, shade(hexc('7e8794'), lo))
 
     # ---- a railing along the near edge, in three runs: a top rail, a mid rail and posts
-    for (rx0, rx1) in ((G.BX0 + 1, 86), (120, 126), (176, G.BX1 - 1)):
+    for (rx0, rx1) in ((G.BX0 + 1, 86), (122, 126), (176, 178), (G.BX1 - 6, G.BX1 - 1)):   # (round 54: no run crosses the ladder, the condensers or the mast's guy)
         c.hline(rx0, rx1, foot - 4, hexc('2d333d'))
         c.hline(rx0, rx1, foot - 2, hexc('3b424d'))
         for xx in range(rx0, rx1 + 1, 4):
@@ -540,12 +540,12 @@ def roof(c, meta, P=BRICK):
             c.put(pxx, top - 4, POT_RIM)
             c.put(pxx + 1, top - 5, hexc('6a6a70'))
     # ---- the water tank on a steel frame, with a ladder (the iconic rooftop one)
-    tx0, tx1 = 99, 118
-    tt, tb = foot - 13, foot - 7                              # the tank body rows
-    for lx in (tx0 + 1, tx0 + 6, tx1 - 6, tx1 - 1):          # legs with cross bracing
+    tx0, tx1 = 100, 113                                       # (round 54, owner: it read as a hut - narrower and taller, a barrel on legs)
+    tt, tb = foot - 16, foot - 8                              # the tank body rows
+    for lx in (tx0 + 1, tx0 + 5, tx1 - 5, tx1 - 1):          # legs with cross bracing
         c.vline(lx, tb + 1, foot, hexc('4a525e'))
-    for lx0, lx1 in ((tx0 + 1, tx0 + 6), (tx1 - 6, tx1 - 1)):
-        for i in range(0, 8):
+    for lx0, lx1 in ((tx0 + 1, tx0 + 5), (tx1 - 5, tx1 - 1)):
+        for i in range(0, 7):
             xx = lx0 + (lx1 - lx0) * i // 7
             c.put(xx, tb + 1 + i, hexc('5e6672'))
             c.put(lx1 - (lx1 - lx0) * i // 7, tb + 1 + i, hexc('5e6672'))
@@ -560,10 +560,10 @@ def roof(c, meta, P=BRICK):
     for hy in (tt + 1, tt + 4, tb - 1):                         # iron hoops
         c.hline(tx0 - 1, tx1 + 1, hy, hexc('2d2f36'))
         c.put(tx0 - 1, hy, hexc('4a4d56'))
-    for k in range(4):                                         # the conical lid, shingled
+    for k in range(3):                                         # the conical lid, shingled
         c.hline(tx0 + 1 + k * 2, tx1 - 1 - k * 2, tt - 1 - k, hexc('4e3a2e') if k % 2 else hexc('5e4838'))
-    c.vline((tx0 + tx1) // 2, tt - 6, tt - 5, hexc('2d2f36'))   # a finial
-    c.put((tx0 + tx1) // 2, tt - 6, hexc('c8c0a8'))
+    c.vline((tx0 + tx1) // 2, tt - 5, tt - 4, hexc('2d2f36'))   # a finial
+    c.put((tx0 + tx1) // 2, tt - 5, hexc('c8c0a8'))
     lad = tx1 + 3                                              # the ladder: two rails and rungs, up to the tank's hoop
     c.vline(lad, tt + 1, foot, hexc('3a414c'))
     c.vline(lad + 3, tt + 1, foot, hexc('4a525e'))
@@ -653,7 +653,7 @@ def roof(c, meta, P=BRICK):
     c.ellipse(mxx - 5, top_y + 14, 2.2, 2.2, hexc('cfcdc3'))
     c.put(mxx - 5, top_y + 14, hexc('5a5a58'))
     # ---- cables: guys from the mast to the parapet and a run to the stair head
-    for (x0, y0, x1, y1) in ((mxx + 3, top_y + 10, G.BX1 - 3, foot - 1), (mxx - 1, top_y + 10, 168, foot - 15)):
+    for (x0, y0, x1, y1) in ((mxx + 3, top_y + 10, 178, foot - 5), (mxx - 1, top_y + 10, 168, foot - 15)):
         n = max(abs(x1 - x0), abs(y1 - y0), 1)
         for i in range(n + 1):
             c.put(x0 + (x1 - x0) * i // n, y0 + (y1 - y0) * i // n, hexc('2d333d'))
