@@ -658,6 +658,41 @@ def apartment_key():
     return ic.finish()
 
 
+def broken_glass():
+    """The smashed lower half of a green bottle: one slanting, irregular break, the base, a few flat shards."""
+    ic = Icon()
+    g = rgb('4fa870')
+    wall = [(14, 47), (13, 19), (17, 17), (19, 26), (23, 22), (25, 31), (30, 27), (31, 34), (38, 31), (38, 47)]
+    ic.part(ic.poly(wall) | ic.ellipse((14, 41, 38, 52)), g, 'cyl', (0, 1), hl=0.5, alpha=0.95)
+    ic.paint(ic.poly([(14, 24), (17, 17), (19, 26), (23, 22), (25, 31), (30, 27), (31, 34), (38, 31), (38, 36), (14, 36)]) & ic.ellipse((13, 22, 39, 39)),
+             rgb('2b6c47'), a=0.7)                                                           # the dark inside of the bottle
+    for pts in ([(13, 19), (17, 17), (19, 26), (14, 24)], [(19, 26), (23, 22), (25, 31), (21, 29)],
+                [(25, 31), (30, 27), (31, 34), (27, 33)], [(31, 34), (38, 31), (38, 35), (33, 36)]):
+        ic.paint(ic.poly(pts), rgb('c2f2d3'), a=0.9)                                        # the cut glass faces
+    ic.paint(ic.line([(16, 38), (16, 46)], 1), rgb('e9fff2'))                               # the glare down the side
+    ic.paint(ic.line([(18, 39), (18, 42)], 1), rgb('e9fff2'), a=0.6)
+    ic.paint(ic.ellipse((21, 45, 33, 50)), rgb('2f7a4f'), a=0.7)                            # the punt in the base
+    for pts in ([(41, 48), (50, 47), (54, 50), (45, 51)], [(2, 50), (8, 48), (11, 51), (5, 53)], [(43, 53), (52, 53), (49, 55)]):
+        ic.part(ic.poly(pts), rgb('72c68d'), 'flat', light=1.3, alpha=0.92)                # flat shards
+    ic.px(47, 49, rgb('ffffff'))
+    ic.px(7, 50, rgb('ffffff'))
+    return ic.finish(shadow=(28, 52, 24, 2))
+
+
+def empty_bottle():
+    ic = Icon()
+    g = rgb('3f8f5a')
+    ic.part(ic.rect((17, 22, 37, 50), r=4), g, 'cyl', (0, 1), hl=0.6, alpha=0.9)          # body
+    ic.part(ic.poly([(18, 24), (23, 15), (31, 15), (36, 24)]), g, 'cyl', (0, 1), hl=0.6, alpha=0.9, contact=False)
+    ic.part(ic.rect((23, 5, 31, 16)), g, 'cyl', (0, 1), hl=0.6, alpha=0.9, contact=False)  # neck
+    ic.part(ic.rect((22, 3, 32, 7), r=1), rgb('5aa872'), 'cyl', (0, 1), hl=0.4)            # lip
+    ic.part(ic.rect((17, 30, 37, 42)), rgb('e9dfc4'), 'cyl', (0, 1), hl=0.1)               # torn label
+    ic.cut(ic.poly([(30, 30), (37, 30), (37, 36), (33, 33)]))
+    ic.part(ic.poly([(30, 30), (37, 30), (37, 36), (33, 33)]), g, 'flat', alpha=0.9)
+    ic.paint(ic.line([(20, 33), (29, 33)], 1), rgb('a33a2f'))
+    return ic.finish(shadow=(27, 51, 13, 2.5))
+
+
 def magazine():
     ic = Icon()
     ic.part(ic.poly([(12, 8), (44, 10), (44, 50), (10, 48)]), rgb('f1eadb'), 'v', strength=0.15)
@@ -671,6 +706,156 @@ def magazine():
         ic.paint(ic.line([(15, y), (37, y)], 1), rgb('8a8579'))
     ic.part(ic.poly([(44, 42), (44, 50), (36, 50)]), rgb('d7cfbd'), 'flat')                # dog-ear
     return ic.finish(shadow=(28, 51, 18, 2))
+
+
+def takeaway():
+    ic = Icon()
+    ic.part(ic.arc((16, 3, 40, 27), 200, 340, w=1), STEEL, 'flat')                        # wire handle
+    ic.part(ic.poly([(13, 20), (43, 20), (39, 49), (17, 49)]), rgb('f2efe6'), 'h', strength=0.3)
+    ic.part(ic.poly([(13, 20), (20, 12), (28, 18), (36, 12), (43, 20)]), rgb('e2ddd0'), 'flat')  # flaps
+    ic.paint(ic.line([(28, 18), (28, 20)], 1), rgb('b9b3a4'))
+    ic.part(ic.poly([(21, 30), (35, 30), (33, 42), (23, 42)]), rgb('c23b32'), 'flat', rim=False)  # the emblem
+    ic.paint(ic.line([(24, 34), (32, 34)], 1), rgb('f2efe6'))
+    ic.paint(ic.line([(25, 38), (31, 38)], 1), rgb('f2efe6'))
+    ic.part(ic.poly([(38, 44), (53, 30), (54, 31), (40, 46)]), rgb('c49a5c'), 'flat')      # chopsticks
+    ic.part(ic.poly([(40, 47), (54, 34), (55, 35), (42, 49)]), rgb('b08548'), 'flat')
+    return ic.finish(shadow=(28, 51, 16, 2.5))
+
+
+def dead_plant():
+    ic = Icon()
+    for pts in ([(26, 26), (22, 16), (15, 12), (10, 16)], [(28, 26), (31, 12), (35, 7)],
+                [(30, 26), (38, 18), (45, 21), (47, 29)], [(24, 26), (15, 24), (10, 31)]):
+        ic.part(ic.line(pts, 1), rgb('6b5232'), 'flat', rim=False)
+    for (x, y, c) in ((10, 17, '8a6a36'), (15, 12, '7a5a2c'), (35, 7, '94733c'), (47, 30, '8a6a36'),
+                      (10, 32, '7a5a2c'), (40, 18, '94733c'), (20, 19, '8f7a3a')):
+        ic.part(ic.ellipse((x - 2.5, y - 1.5, x + 2.5, y + 1.5)), rgb(c), 'flat')        # shrivelled leaves
+    ic.part(ic.poly([(14, 30), (42, 30), (38, 50), (18, 50)]), rgb('b85c38'), 'h', strength=0.35)  # pot
+    ic.part(ic.rect((12, 26, 44, 32), r=1), rgb('c96a44'), 'h', strength=0.3)             # rim
+    ic.part(ic.ellipse((15, 26, 41, 30)), rgb('4a3526'), 'flat', rim=False)               # dry soil
+    return ic.finish(shadow=(28, 51, 14, 2))
+
+
+def broken_remote():
+    ic = Icon()
+    ax = Axis((15, 50), 62)
+    ic.part(ic.poly(ax.band(0, 44, 7, 7)), rgb('2c2c31'), 'cyl', ax.dir, hl=0.3)
+    x, y = ax.at(40, -3)
+    ic.part(ic.ellipse((x - 2, y - 2, x + 2, y + 2)), rgb('d23a30'), 'dome')              # power
+    cols = (rgb('8a8f96'),) * 3
+    for i, t in enumerate((12, 17, 22, 27, 32)):
+        for o in (-3.5, 0, 3.5):
+            px, py = ax.at(t, o)
+            ic.paint(ic.rect((px - 1, py - 1, px + 1, py + 1)), cols[0] if t != 32 else rgb('d8b24a'))
+    crack = [ax.at(20, -7), ax.at(22, -2), ax.at(19, 2), ax.at(23, 7)]
+    ic.paint(ic.line(crack, 1), rgb('d7d9dc'))
+    ic.cut(ic.poly([ax.at(0, 2), ax.at(7, 7.5), ax.at(0, 7.5)]))                         # snapped corner
+    return ic.finish()
+
+
+def paperwork():
+    ic = Icon()
+    for (dx, dy, c) in ((6, 6, 'd8d2c3'), (3, 3, 'e6e0d2'), (0, 0, 'f4f0e6')):
+        ic.part(ic.poly([(10 + dx, 10 + dy), (40 + dx, 8 + dy), (42 + dx, 44 + dy), (12 + dx, 46 + dy)]),
+                rgb(c), 'flat', light=1.05)
+    for k in range(7):
+        y = 15 + k * 4
+        ic.paint(ic.line([(15, y + 1), (36 - (k % 3) * 4, y)], 1), rgb('8a8a8a'))
+    ic.part(ic.rect((24, 38, 38, 43)), rgb('c9443a'), 'flat', rim=False, alpha=0.85)      # the red stamp
+    ic.part(ic.poly([(34, 4), (37, 4), (37, 14), (34, 14)]), STEEL_LT, 'flat', rim=False)  # paperclip
+    ic.cut(ic.rect((35, 6, 36, 12)))
+    return ic.finish(shadow=(30, 52, 20, 2))
+
+
+def old_shoes():
+    """A faded-red canvas high-top, side-on and pillow-lit: white rubber sole + toe cap, an ankle patch, a laced
+    tongue, a padded dark collar, a scuffed toe worn through, and one lace dragging on the floor."""
+    ic = Icon()
+    X, Y = pix()
+    red = [rgb('3a1519'), rgb('641f26'), rgb('8f3035'), rgb('b54945'), rgb('d6705f')]
+    white = [rgb('9a96a2'), rgb('c8c4cc'), rgb('e9e6e8'), rgb('fbfaf8')]
+    upper = ic.poly([(6, 44), (5, 28), (6, 16), (13, 13), (20, 15), (24, 23), (30, 29), (38, 32), (47, 33), (53, 37), (55, 44)])
+    d = inner_dist(upper, 7)
+    h = np.sqrt(np.clip(d / 7.0, 0, 1)) * 0.9
+    val = 0.06 + 0.88 * lit_from_height(h)
+    ramp_paint(ic, upper, val, red)
+    # the padded collar band along the opening
+    collar = upper & (d <= 2.6) & (Y < 23) & (X < 21)
+    ramp_paint(ic, collar, np.full((S, S), 0.0, np.float32) + 0.1 + 0.3 * lit_from_height(h), [rgb('2a1316'), rgb('4a2024'), rgb('6d3034')])
+        # the laced throat: the tongue poking up, then the eyelet / lace line down to the toe
+    tongue = ic.poly([(15, 10), (21, 10), (25, 17), (20, 20), (15, 15)])
+    ramp_paint(ic, tongue, 0.35 + 0.5 * lit_from_height(inner_dist(tongue, 4) / 4.0), red)
+    ic.paint(ic.poly([(17, 12), (20, 12), (21, 14), (18, 15)]), rgb('efe6d6'))
+    lace_pts = [(20, 20), (23, 24), (27, 27.5), (31, 30.5), (36, 32.5)]
+    for (lx, ly) in lace_pts:
+        ic.paint(ic.line([(lx - 2.2, ly + 1.6), (lx + 1.4, ly - 1.8)], 1), rgb('f7f1e4'))
+        ic.paint(ic.line([(lx - 1.4, ly - 1.8), (lx + 2.2, ly + 1.6)], 1), rgb('d6cdb9'))
+    # the white rubber toe cap, a foxing stripe and the sole
+    toe = ic.poly([(45, 32), (50, 34), (54, 38), (55, 44), (42, 44), (43, 37)]) & upper
+    td = inner_dist(toe, 5)
+    ramp_paint(ic, toe, 0.25 + 0.75 * lit_from_height(np.sqrt(td / 5.0) * 0.9), white)
+    ic.paint(ic.line([(44, 39), (54, 40)], 1), rgb('8d3c3e'), a=0.9)                        # the cap's stitch line
+    ic.paint(ic.line([(9, 41), (55, 41)], 1), rgb('bdb9bf'))                                # foxing stripe
+    sole = ic.poly([(6, 49), (5, 44), (55, 44), (57, 47), (55, 50), (8, 50)])
+    sd = inner_dist(sole, 3)
+    ramp_paint(ic, sole, 0.35 + 0.6 * lit_from_height(np.sqrt(sd / 3.0) * 0.8), white)
+    ic.paint(ic.line([(7, 47), (54, 47)], 1), rgb('3b3940'))                                # the sole's dark stripe
+    ic.paint(ic.line([(8, 49), (54, 49)], 1), rgb('a9a5ae'))
+    # the ankle patch: a white disc with a dark star dot
+    patch = ic.ellipse((8, 21, 17, 30))
+    pv = 0.3 + 0.7 * lit_from_height(np.sqrt(inner_dist(patch, 5) / 5.0) * 0.8)
+    ramp_paint(ic, patch, pv, white)
+    ic.paint(ic.ellipse((11, 24, 14, 27)), rgb('b03c40'))
+    # heel tab + wear: scuffs, a dirty smudge, a hole worn through, one lace trailing
+    ic.paint(ic.line([(7, 38), (7, 43)], 1), rgb('2a1a1c'))
+    for (x, y) in ((20, 36), (25, 38), (13, 35)):
+        ic.px(x, y, rgb('5a2024'))
+    ic.paint(ic.poly([(32, 30), (39, 33), (41, 38), (34, 37)]), rgb('3a1519'), a=0.3)
+    ic.cut(ic.ellipse((35, 31, 37.4, 33.4)))
+    ic.px(36, 32, rgb('2a1a1c'))
+    drag = ic.line([(33, 33), (34, 36), (33, 44), (37, 49), (42, 50)], 1)
+    ic.paint(drag & ~upper, rgb('efe6d6'))
+    return ic.finish(shadow=(31, 52, 25, 2), outline=0.28)
+
+
+def empty_wallet():
+    """A worn leather billfold standing a little open: the taller back, the empty note slot gaping between the two, the front with its two bare card slots. Nothing in it."""
+    ic = Icon()
+    ic.part(ic.poly([(6, 14), (8, 11), (48, 11), (50, 14), (50, 40), (6, 40)]), rgb('5f3822'), 'v', strength=0.25)      # the back
+    ic.paint(ic.line([(9, 13), (47, 13)], 1), rgb('a06a42'))                                 # its worn top edge
+    ic.paint(ic.poly([(8, 16), (48, 16), (48, 22), (28, 25), (8, 22)]), rgb('1c0f09'))       # the note slot, sagging open
+    ic.paint(ic.line([(10, 17), (46, 17)], 1), rgb('3a2216'))                                # its lining
+    front = ic.poly([(5, 21), (16, 23), (28, 25), (40, 23), (51, 21), (52, 42), (49, 46), (7, 46), (4, 42)])
+    ic.part(front, rgb('7f4e2f'), 'v', strength=0.35)
+    ic.paint(ic.line([(6, 22), (16, 24), (28, 26), (40, 24), (50, 22)], 1), rgb('c08a58'))   # the lip, rubbed pale
+    for y in (30, 35):                                                                       # two card slots with nothing in them
+        ic.paint(ic.line([(29, y), (46, y)], 1), rgb('3b2215'))
+        ic.paint(ic.line([(29, y + 1), (46, y + 1)], 1), rgb('a87247'))
+    ic.paint(ic.line([(25, 27), (25, 45)], 1), rgb('55321e'))                                # the crease it folds on
+    ic.paint(ic.line([(26, 27), (26, 45)], 1), rgb('99653e'))
+    for x in range(8, 49, 3):                                                                # stitching
+        ic.px(x, 43, rgb('c9a06e'))
+    for y in range(27, 42, 3):
+        ic.px(7, y, rgb('c9a06e'))
+        ic.px(49, y, rgb('c9a06e'))
+    ic.paint(ic.line([(11, 31), (17, 30)], 1), rgb('9a663f'))                                # scuffs
+    ic.paint(ic.line([(13, 37), (20, 38)], 1), rgb('66402a'))
+    ic.paint(ic.line([(12, 38), (15, 38)], 1), rgb('66402a'))
+    return ic.finish(shadow=(28, 48, 23, 2.5))
+
+
+def broken_umbrella():
+    ic = Icon()
+    ic.part(ic.line([(28, 24), (29, 38), (31, 44)], 2), rgb('5e646b'), 'flat')            # bent shaft
+    ic.part(ic.arc((25, 40, 35, 52), 0, 180, w=3), rgb('6b4a30'), 'flat')                 # J handle
+    canopy = [(6, 26), (10, 17), (19, 10), (28, 8), (37, 10), (46, 17), (50, 26), (43, 23), (36, 27),
+              (28, 23), (20, 27), (13, 23)]
+    ic.part(ic.poly(canopy), rgb('2f3440'), 'dome', hl=0.25)
+    ic.cut(ic.poly([(36, 12), (46, 18), (48, 25), (43, 23), (39, 20)]))                   # torn panel
+    for pts in ([(28, 9), (40, 13), (47, 21), (52, 20)], [(28, 9), (37, 16), (41, 24)]):
+        ic.part(ic.line(pts, 1), STEEL, 'flat', rim=False)                               # bare ribs
+    ic.part(ic.rect((27, 5, 29, 9)), STEEL_DK, 'flat')                                    # ferrule
+    return ic.finish()
 
 
 def bank_notes():
@@ -711,11 +896,6 @@ def crowbar():
     ic.part(ic.poly([(19, 45), (23, 47), (21, 49)]), STEEL_DK, 'flat')                    # claw split
     ic.part(ic.poly([(43, 8), (49, 2), (53, 5), (47, 11)]), STEEL, 'flat', light=1.3)      # the flat chisel end
     return ic.finish()
-
-
-def junk(iid):
-    """The ten junk items, drawn by Pixel Lab (owner 2026-12-31: the shoes "are a bit squished"): tools/pixellab/junk_icons.py, the chosen takes kept in item_src."""
-    return lambda: Image.open(os.path.join(ROOT, 'tools', 'art', 'item_src', 'junk_%s.png' % iid)).convert('RGBA')
 
 
 def scrap_bag():
@@ -808,16 +988,16 @@ ICONS = {
     '020': (fuse, '020.png'),
     '021': (battery, '021.png'),
     '022': (apartment_key, '022.png'),
-    '023': (junk('023'), '023.png'),
-    '024': (junk('024'), '024.png'),
-    '025': (junk('025'), '025.png'),
-    '026': (junk('026'), '026.png'),
-    '027': (junk('027'), '027.png'),
-    '028': (junk('028'), '028.png'),
-    '029': (junk('029'), '029.png'),
-    '030': (junk('030'), '030.png'),
-    '031': (junk('031'), '031.png'),
-    '032': (junk('032'), '032.png'),
+    '023': (broken_glass, '023.png'),
+    '024': (empty_bottle, '024.png'),
+    '025': (magazine, '025.png'),
+    '026': (takeaway, '026.png'),
+    '027': (dead_plant, '027.png'),
+    '028': (broken_remote, '028.png'),
+    '029': (paperwork, '029.png'),
+    '030': (old_shoes, '030.png'),
+    '031': (empty_wallet, '031.png'),
+    '032': (broken_umbrella, '032.png'),
     '033': (bank_notes, '033.png'),
     '034': (screwdriver, '034 - Screwdriver.png'),
     '035': (crowbar, '035 - Crowbar.png'),
