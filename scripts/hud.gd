@@ -96,11 +96,16 @@ const TOP_PORTRAIT_W = 28.0 * TOP_AVATAR_PX
 const TOP_PORTRAIT_H = 27.0 * TOP_AVATAR_PX
 const TOP_PAD = 8.0
 const CURRENCY_X = CLUSTER_MARGIN                      # top-LEFT (owner 2026-12-31: not stranded in the far corner): notes + scrap (icon, then the number)
-const CURRENCY_TOUCH := Vector2(18.0, 154.0)             # under a touchscreen the avatar, what is in hand and the bag have the top-left (owner 2026-12-31), so the counts are one line under them: notes ...
-const CURRENCY_TOUCH_STEP := 84.0                        # ... and the scrap this far along
+const CURRENCY_TOUCH := Vector2(18.0, 158.0)             # under a touchscreen the avatar, what is in hand and the bag have the top-left (owner 2026-12-31), so the counts go under them
+# Each count is a picture, its word and the number, on a soft shade (owner 2026-12-31: "it should say cash and scrap... a little larger... a slight opaque background").
+const CURRENCY_BESIDE := false                           # false = scrap under cash; true = the two on one line
+const CURRENCY_CUT := Rect2(3.0, 9.0, 50.0, 40.0)        # the part of the 56 px icons both are drawn in, shown 1:1: every pixel of them whole
+const CURRENCY_WORD_X := 56.0                            # from the picture's left: the word ...
+const CURRENCY_NUM_X := 108.0                            # ... and the number, in one column
+const CURRENCY_W := 150.0
 var _currency_x: float = CURRENCY_X
 const CURRENCY_Y = 12.0
-const CURRENCY_ROW = 34.0
+const CURRENCY_ROW = 42.0
 const PACK_BTN_W = 64.0
 const PACK_BTN_H = 96.0
 const INK := Color(0.075, 0.07, 0.085, 1.0)
@@ -108,6 +113,9 @@ const AMBER := Color(0.89, 0.647, 0.247, 1.0)
 
 var wallet_icon: TextureRect = null
 var scrap_icon: TextureRect = null
+var wallet_word: Label = null
+var scrap_word: Label = null
+var currency_shade: Control = null       # the soft dark behind the counts
 var equip_box: Control = null            # the in-hand item box right of the name row (hud_equip_box.gd)
 var touch_overlay: Control = null        # on-screen stick + buttons (touch_overlay.gd)
 var tutorial_card: Control = null        # the first run's instruction card (tutorial_card.gd)
@@ -773,21 +781,29 @@ func _create_stamina_bar() -> void:
 func _currency_icon(item_id: String, x: float) -> TextureRect:
 	var t := TextureRect.new()
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t.texture = ItemData.get_texture(item_id)
+	var cut := AtlasTexture.new()
+	cut.atlas = ItemData.get_texture(item_id)
+	cut.region = CURRENCY_CUT
+	t.texture = cut
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	t.position = Vector2(x, CURRENCY_Y)
-	t.size = Vector2(28, 28)
+	t.size = CURRENCY_CUT.size
 	t.visible = false
 	$Control.add_child(t)
 	return t
 
 
 func _create_wallet_label() -> void:
-	# Notes: the wallet's balance, a small icon + the number, TOP-RIGHT (where the floor / time text used to be).
+	# Cash: the wallet's balance.
+	currency_shade = Control.new()
+	currency_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	currency_shade.draw.connect(_draw_currency_shade)
+	$Control.add_child(currency_shade)
 	wallet_icon = _currency_icon("033", _currency_x)
-	wallet_label = _hud_label("", 18, Color(0.56, 0.84, 0.54), Vector2(_currency_x + 34.0, CURRENCY_Y + 2.0), Vector2(90, 24))
+	wallet_label = _hud_label("", 20, Color(0.80, 0.72, 0.90), Vector2.ZERO, Vector2(60, 28))
+	wallet_word = _hud_label("Cash", 16, Words.CREAM, Vector2.ZERO, Vector2(50, 24))
 	wallet_label.visible = false
 	update_wallet()
 
@@ -817,7 +833,8 @@ func _create_dev_menu() -> void:
 func _create_scrap_label() -> void:
 	# Scrap: the same treatment, on the row under the notes (docs/SCRAP_UPGRADES.md).
 	scrap_icon = _currency_icon("037", _currency_x)
-	scrap_label = _hud_label("", 18, Color(0.85, 0.75, 0.5), Vector2(_currency_x + 34.0, CURRENCY_Y + 2.0), Vector2(90, 24))
+	scrap_label = _hud_label("", 20, Color(0.85, 0.75, 0.5), Vector2.ZERO, Vector2(60, 28))
+	scrap_word = _hud_label("Scrap", 16, Words.CREAM, Vector2.ZERO, Vector2(50, 24))
 	scrap_label.visible = false
 	update_scrap()
 
@@ -836,14 +853,28 @@ func update_scrap() -> void:
 func _layout_currency() -> void:
 	if scrap_label == null or scrap_icon == null:
 		return
-	var row: float = 1.0 if WorldState.wallet_unlocked else 0.0
 	var at := CURRENCY_TOUCH if ident_top else Vector2(_currency_x, CURRENCY_Y)
-	var step := Vector2(CURRENCY_TOUCH_STEP, 0.0) if ident_top else Vector2(0.0, CURRENCY_ROW)
-	if wallet_icon != null and wallet_label != null:
-		wallet_icon.position = at
-		wallet_label.position = at + Vector2(34.0, 2.0)
-	scrap_icon.position = at + step * row
-	scrap_label.position = scrap_icon.position + Vector2(34.0, 2.0)
+	var step := Vector2(CURRENCY_W + 14.0, 0.0) if CURRENCY_BESIDE else Vector2(0.0, CURRENCY_ROW)
+	var n := 0.0
+	for row in [[wallet_icon, wallet_word, wallet_label, WorldState.wallet_unlocked], [scrap_icon, scrap_word, scrap_label, WorldState.scrap_unlocked]]:
+		for part in row.slice(0, 3):
+			if part != null:
+				part.visible = row[3]
+		if row[0] != null:
+			row[0].position = at + step * n
+			row[1].position = row[0].position + Vector2(CURRENCY_WORD_X, 10.0)
+			row[2].position = row[0].position + Vector2(CURRENCY_NUM_X, 7.0)
+		if row[3]:
+			n += 1.0
+	if currency_shade != null:
+		currency_shade.visible = n > 0.0
+		currency_shade.position = at - Vector2(8.0, 4.0)
+		currency_shade.size = Vector2(CURRENCY_W, CURRENCY_CUT.size.y) + step * maxf(n - 1.0, 0.0) + Vector2(16.0, 8.0)
+		currency_shade.queue_redraw()
+
+
+func _draw_currency_shade() -> void:
+	Words.shade(currency_shade, Rect2(Vector2.ZERO, currency_shade.size), 0.42, 10)
 
 
 func update_wallet() -> void:

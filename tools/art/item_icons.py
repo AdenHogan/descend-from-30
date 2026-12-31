@@ -896,19 +896,38 @@ def broken_umbrella():
 
 
 def bank_notes():
-    ic = Icon()
-    note = rgb('8fb38a')
-    ic.part(ic.poly([(8, 30), (44, 26), (50, 36), (14, 41)]), scale(note, 0.7), 'flat')   # the stack's side
-    for k in range(4):
-        ic.paint(ic.line([(9 + k, 32 + k * 2), (46 + k, 28 + k * 2)], 1), rgb('d9e6d2'))
-    ic.part(ic.poly([(6, 22), (42, 18), (48, 28), (12, 33)]), note, 'flat', light=1.15)    # top note
-    ic.part(ic.poly([(9, 22), (40, 19), (45, 27), (14, 31)]), rgb('a9c7a2'), 'flat', rim=False, contact=False)
-    ic.part(ic.ellipse((22, 21, 31, 29)), rgb('6f9468'), 'flat', rim=False, contact=False)  # portrait
-    ic.paint(ic.line([(11, 24), (15, 24)], 1), rgb('4f7449'))                             # numerals
-    ic.paint(ic.line([(37, 23), (41, 22)], 1), rgb('4f7449'))
-    ic.part(ic.poly([(24, 20), (30, 19), (37, 38), (31, 39)]), rgb('e9e2cf'), 'flat')      # paper band
-    ic.paint(ic.line([(27, 20), (34, 38)], 1), rgb('c9443a'))
-    return ic.finish(shadow=(28, 45, 22, 2.5))
+    """One twenty-pound note, by Pixel Lab at the owner's asking (2026-12-31; tools/pixellab/bank_note.py, seed 1), with the lettering put right by hand: a square-cut 20 on the pale strip and a pound sign beside it.
+    A made-up note, not a copy of the real one. The source PNG is kept, so regenerating the icons gives the same note."""
+    im = Image.open(os.path.join(ROOT, 'tools', 'art', 'item_src', 'bank_note_pixellab.png')).convert('RGBA')
+    px = im.load()
+    ink = (43, 27, 58, 255)
+    pale, paper = px[12, 24], px[25, 27]
+
+    def fill(x0, y0, x1, y1, col):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                px[x, y] = col
+
+    def write(rows, x0, y0):
+        for j, row in enumerate(rows):
+            for i, c in enumerate(row):
+                if c == '#':
+                    px[x0 + i, y0 + j] = ink
+
+    left = px[8, 24]
+    fill(9, 25, 10, 33, left)                                                             # the old figures, off the strip and either side of it
+    fill(11, 25, 19, 33, pale)
+    write(['###.', '...#', '...#', '.##.', '#...', '#...', '####'], 11, 26)
+    write(['.##.', '#..#', '#..#', '#..#', '#..#', '#..#', '.##.'], 16, 26)
+    fill(21, 18, 28, 22, paper)
+    fill(21, 34, 28, 37, paper)                                                          # (a smudge)
+    write(['..##.', '.#..#', '.#...', '###..', '.#...', '#####'], 22, 18)
+    shadow = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    for y, x0, x1, al in ((42, 5, 51, 90), (43, 9, 47, 60)):
+        for x in range(x0, x1 + 1):
+            shadow.putpixel((x, y), (0, 0, 0, al))
+    shadow.alpha_composite(im)
+    return shadow
 
 
 def screwdriver():
