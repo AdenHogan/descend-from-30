@@ -1,9 +1,10 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2027-01-01, after round **89**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2027-01-01, after round **90**.
 
 ## Where things stand
 
+- **Round 90: a sword is carried out in front like a fencer's; everybody's eyes one width** (`tools/art/eyes.py`); LinkedIn banners in `docs/logo/studio/`.
 - **Round 89: the creatures move like animals** (`docs/ENEMY_MOVEMENT.md`, last section) **and the Rot Servant runs along the ceiling and drops behind the player** (`docs/ROT.md`). Unplayed: ask whether the drop is fair. The studio's logo, clean and pixel, is in `docs/logo/studio/`; not in the game.
 - **Round 88: breach flats are an onslaught, and each bat has its own weight** (`docs/ENEMY_TUNING.md` 2c). Measured with a test fighter, unplayed: ask whether it is too hard.
 - **Round 87: the owner's playtest list** (`docs/STATUS_LOG.md` "Round 87"): light, merchant, lane, crouching, weapons, rope on stairs, repairs at the bench. Seen in captures; nobody has felt the vibration or heard the forcing sounds. Ethel's husband's lines are placeholders.

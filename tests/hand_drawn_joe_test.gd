@@ -824,7 +824,7 @@ func _test_two_hands() -> void:
 	var pack: Array = WorldState.inventory.duplicate()
 	HUD.selected_slot = 0
 	# (the bats are longer than life on purpose: at 100 cm they read as clubs on these big-headed figures; the owner, twice, round 70c)
-	for row in [["001", "hold", "swing_knife", 0], ["002", "hold", "swing_sword", 0], ["003", "hold", "swing_sword", 100], ["012", "hold2", "swing_bat", 138], ["013", "hold2", "swing_bat", 141], ["014", "hold2", "swing_bat", 134], ["017", "hold2", "swing_bat", 134]]:
+	for row in [["001", "hold", "swing_knife", 0], ["002", "hold", "swing_sword", 0], ["003", "hold2", "swing_sword", 100], ["012", "hold2", "swing_bat", 138], ["013", "hold2", "swing_bat", 141], ["014", "hold2", "swing_bat", 134], ["017", "hold2", "swing_bat", 134]]:
 		WorldState.inventory.clear()
 		WorldState.add_to_inventory(row[0])
 		var kind: String = pl._get_equipped_weapon_type()

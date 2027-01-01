@@ -798,8 +798,9 @@ func _two_handed() -> bool:
 	return NeighbourRig.meta()["held"]["two_handed"].has(_held_id(_get_equipped_weapon_type()))
 
 
+## A sword is carried out in front, low and pointing ahead, like a fencer's (owner, round 90: "a lower angle and more sticking forward like a fencer"): the two-handed stance's own strips, the blade a step flatter (HandDrawnOverlay.turn_of).
 func _held_pose() -> String:
-	return "hold2" if _two_handed() else "hold"
+	return "hold2" if _two_handed() or _held_id(_get_equipped_weapon_type()) == HandDrawnOverlay.LEVELLED else "hold"
 
 
 ## The drawing of a blow: the two-handed swing is for what is held in two hands (a hammer comes down in one, as the sword's cut does).

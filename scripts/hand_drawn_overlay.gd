@@ -339,6 +339,14 @@ func _grip() -> Variant:
 	return list[frame] if list is Array and frame < list.size() else null
 
 
+const LEVELLED := "003"                         # the sword: in the stance with both arms out it points ahead (15 degrees up) where a bat is carried at 30
+
+
+## Which of held.png's turns this frame shows.
+func turn_of(g: Array) -> int:
+	return int(g[2]) + (1 if item == LEVELLED and String(animation).begins_with("hold2_") else 0)
+
+
 func _place_held() -> void:
 	if held == null:
 		return
@@ -352,7 +360,7 @@ func _place_held() -> void:
 	var c := float(NeighbourRig.meta()["held"]["cell"])
 	held.position = Vector2((float(g[0]) - float(CELL) * 0.5) * side, float(g[1]) - float(CELL) * 0.5)
 	held.flip_h = flip_h
-	held.region_rect = Rect2(float(g[2]) * c, float(row) * c, c, c)
+	held.region_rect = Rect2(float(turn_of(g)) * c, float(row) * c, c, c)
 
 
 ## Where the end of what is held is, `reach` px along it from the fist, from the player's own origin; null when nothing is seen in the hand. (The torch's lens.)

@@ -33,6 +33,7 @@ import cast_hair as HAIR                                                # noqa: 
 import cast_heads as HEADS                                              # noqa: E402
 import cast_parts as CP                                                 # noqa: E402
 import neighbours as NB                                                 # noqa: E402
+import eyes as EY                                                       # noqa: E402
 
 W, H, FEET, HIP = NB.W, NB.H, NB.FEET, NB.HIP
 R, NAME = NB.R, NB.NAME
@@ -1131,7 +1132,7 @@ def problems(pics, S):
 
 def main(argv):
     pics, S = strips()
-    made = files(pics, S)
+    made = {n: EY.even(im, n.split('_v2')[0]) for n, im in files(pics, S).items()}      # (every eye the same width, round 90)
     bad = ['PROBLEM ' + p for p in problems(pics, S)]
     if '--check' in argv:
         for path, im in sorted(made.items()):

@@ -22,6 +22,7 @@ import cast_order as O  # noqa: E402
 import joe_gait as G  # noqa: E402
 import back_look as BL  # noqa: E402
 import looked as LK  # noqa: E402
+import eyes as EY  # noqa: E402
 import joe_tidy as JT  # noqa: E402
 import walk_test as W  # noqa: E402
 import numpy as np  # noqa: E402
@@ -348,7 +349,9 @@ def wear(who, files, bad):
 def main(argv):
     bad = []
     for who in DONE:
-        files, faults = build(who); bad += faults; wear(who, files, bad)
+        files, faults = build(who); bad += faults
+        files = {n: EY.even(o, who) if n.endswith('.png') else o for n, o in files.items()}      # (every eye the same width, round 90)
+        wear(who, files, bad)
         for name, obj in files.items():
             p = os.path.join(PLAYERS, who + '_v2', name)
             if isinstance(obj, dict):

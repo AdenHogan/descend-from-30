@@ -430,3 +430,4 @@ Latest rounds (detail in the log): 49n the interact arbiter; 49o-49t hiding plac
 87 **days are lit, gloom is the night's** (`docs/LIGHT_AND_DEPTH.md`); a Toolbox mends, twice, only at a bench, and scrap never does; rope ties to a stairwell's banister; loud work goes through `Jolt.give`; a prompt on a person is `NeighbourRig.prompt_at`.
 88 **a breach is an onslaught** (`docs/ENEMY_TUNING.md` 2c): what stands in one gets `make_breach_body`; a melee weapon's speed and damage are `player.gd` `blow_time` / `blow_damage` (`BATS`); measure with `tools/breach_lab.tscn`.
 89 **the creatures move like animals** (`tools/art/creatures_moved.py`; they fall on their faces) and the Rot Servant uses the ceiling (`docs/ROT.md`): a place it can hang in answers `ceiling_span()`, and what is up there has a `wall_mode`.
+90 a sword is carried low and ahead (`_held_pose`, `HandDrawnOverlay.turn_of`); `tools/art/eyes.py` keeps every open eye of Vivianne, Amina and Alex 3 px wide.

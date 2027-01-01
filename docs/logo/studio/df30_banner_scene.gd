@@ -23,10 +23,12 @@ func _ready() -> void:
 	pl.process_mode = Node.PROCESS_MODE_DISABLED
 	var x0 := float(o.x)
 	# the four of them, left to right (front of the group nearest the things)
-	_person(bf, "amina", "torch_idle", 0, "torch", x0 + 178)
+	_person(bf, "amina", "torch_idle", 0, "torch", x0 + 184, true)
 	_person(bf, "alex", "hold_idle", 0, "014", x0 + 226)
 	_person(bf, "vivianne", "gun_shoot", 0, "004", x0 + 284)
-	_person(bf, "joe", "hold_idle", 0, "003", x0 + 346)
+	_person(bf, "joe", "hold2_idle", 0, "003", x0 + 338)
+	_beam(bf, Vector2(x0 + 150, 362.0), PI + 0.55)
+	_thing(bf, "flyer", "Attack", 3, x0 + 82, 330.0, 2)
 	_thing(bf, "big", "Attack", 3, x0 + 738, 374.0, 0)
 	_thing(bf, "standard", "Walk", 6, x0 + 640, 370.0, 0)
 	_thing(bf, "rotten", "Walk", 2, x0 + 682, 0.0, 1)
@@ -54,7 +56,7 @@ func _ready() -> void:
 	print("LIT ", best)
 	get_tree().quit()
 
-func _person(bf: Node, who: String, clip: String, f: int, item: String, x: float) -> void:
+func _person(bf: Node, who: String, clip: String, f: int, item: String, x: float, back := false) -> void:
 	var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/players/%s_v2/arms.json" % who))["clips"][clip]
 	var s := Sprite2D.new()
 	s.texture = load("res://assets/players/%s_v2/%s" % [who, c["file"]])
@@ -71,11 +73,12 @@ func _person(bf: Node, who: String, clip: String, f: int, item: String, x: float
 	held.texture = load(NeighbourRig.DIR + "held.png")
 	held.region_enabled = true
 	var k: float = NeighbourRig.meta()["held"]["cell"]
-	held.region_rect = Rect2(float(g[2]) * k, NeighbourRig.meta()["held"]["items"].find(item) * k, k, k)
+	held.region_rect = Rect2(fposmod(float(g[2]) + (1.0 if item == "003" else (-1.0 if item == "torch" else 0.0)), 24.0) * k, NeighbourRig.meta()["held"]["items"].find(item) * k, k, k)
 	held.scale = Vector2(1.75, 1.75)
 	held.position = Vector2(float(g[0]) - 54.0, float(g[1]) - 54.0)
 	held.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	s.add_child(held)
+	if back: s.scale.x = -1.0
 
 func _thing(bf: Node, kind: String, anim: String, f: int, x: float, y: float, up: int) -> void:
 	var z = load("res://scenes/enemy_zombie_%s.tscn" % kind).instantiate()
@@ -83,10 +86,20 @@ func _thing(bf: Node, kind: String, anim: String, f: int, x: float, y: float, up
 	z.process_mode = Node.PROCESS_MODE_DISABLED
 	z.global_position = Vector2(x, y)
 	var a: AnimatedSprite2D = z.animated_sprite
-	a.play(anim); a.pause(); a.frame = f; a.flip_h = true
+	a.play(anim); a.pause(); a.frame = f; a.flip_h = up != 2
 	z.modulate = Color(1.35, 1.35, 1.35)
 	if up == 1:
 		for c in z.get_children():
 			if c != a and c is CanvasItem: c.visible = false
 		a.flip_v = true
 		z.global_position.y = 306.0
+
+func _beam(bf: Node, at_: Vector2, turn: float) -> void:
+	var l := PointLight2D.new()
+	l.texture = load("res://scripts/floor_lighting.gd").torch_texture()
+	l.color = Color(1.0, 0.93, 0.74)
+	l.energy = 2.1
+	l.rotation = turn
+	bf.add_child(l)
+	l.global_position = at_
+	o["beam"] = l

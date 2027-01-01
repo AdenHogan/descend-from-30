@@ -3708,3 +3708,9 @@ The owner's playtest list, all of it built:
 - **Painted dead:** the Servant in breached rooms lies face down too (`nest.py`; 48 room files remade).
 - **Tests changed on purpose:** `pod_test` (walk speed the steps were drawn for), `breach_test` (a lying Servant is up to 152 px long), `rot_test` smell (kept on its feet), `enemy_wall_test` (the player is taken out of the flat: a Deep shoved them through the front door, which changed the scene and ended the suite).
 - **The studio's logo** (Mammoth Games) traced from the owner's LinkedIn picture, as a clean vector and as a pixel version: `docs/logo/studio/`. Not in the game yet.
+
+### Round 90 (2027-01-01): the sword out in front, eyes the same width, banners
+
+- **The sword** is carried like a fencer's: low, pointing ahead (`player.gd` `_held_pose`, `HandDrawnOverlay.LEVELLED` / `turn_of`): the two-handed stance's strips, standing, walking and running, for all four. The cut is as it was. Neighbours holding a sword are not changed.
+- **Eyes:** every open eye of Vivianne, Amina and Alex is 3 px wide, 4 apart (`tools/art/eyes.py`, the last step of `cast.py` and `cast_assemble.py`; their `--check` guards it). One frame of Vivianne's pistol had an eye of 6. Joe's are not changed (3 or 4 by the frame).
+- **Banners** for LinkedIn, the game's and the studio's: `docs/logo/studio/`.
