@@ -32,6 +32,7 @@ import pixellab_client as PL  # noqa: E402
 import joe_turnaround as T  # noqa: E402
 import walk_test as W  # noqa: E402
 import joe_gait as G  # noqa: E402
+import back_look as BL  # noqa: E402
 import joe_tidy as JT  # noqa: E402
 import walk_assemble as WA  # noqa: E402
 from PIL import Image  # noqa: E402
@@ -306,6 +307,8 @@ def motion(cells, fps, loop, loop_from=0):
 def build_cells(spec, resp):
     """One clip's cells: (cells, ox, oy, pinned, kept, frames)."""
     frames, pinned, kept = prepare(spec, resp)
+    for n in BL.STRIPS:
+        if n.startswith('clip_') and CLIPS.get(n[5:]) is spec: frames = [BL.better(f.convert('RGBA'), 'joe', n) for f in frames]      # (turned away: the far shoulder slopes)
     if spec['anchor'] == 'settle':
         frames = W.settle(frames)
         cells, ox, oy = WA.cell_frames(frames)

@@ -20,6 +20,7 @@ import cast as C  # noqa: E402
 import cast_grips as H  # noqa: E402
 import cast_order as O  # noqa: E402
 import joe_gait as G  # noqa: E402
+import back_look as BL  # noqa: E402
 import joe_tidy as JT  # noqa: E402
 import walk_test as W  # noqa: E402
 import numpy as np  # noqa: E402
@@ -118,6 +119,7 @@ def build(who):
     def strip(name, pics, direction, ground, air=(), at=None, after=None):
         if who == 'vivianne': pics = [C.jaw(p) for p in pics]                # (the scarf had most of her chin)
         if who == 'amina': pics = [C.tied(p) for p in pics]                  # (the nurse's watch off, the hair tie on)
+        if name[:-4] in BL.STRIPS: pics = [BL.better(p, who, name) for p in pics]  # (turned away: the eye at the front of the face, the far shoulder sloping)
         done = cells(pics, direction, ground, air, at)
         if after is not None: done = list(zip(AA.carried_on([c for c, _l in done], after.crop((after.width - CELL, 0, after.width, CELL))), [l for _c, l in done]))      # (it takes over in mid-air)
         s = Image.new('RGBA', (CELL * len(done), CELL), (0, 0, 0, 0))
