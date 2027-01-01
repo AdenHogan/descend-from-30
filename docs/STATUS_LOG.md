@@ -3716,6 +3716,7 @@ The owner's playtest list, all of it built:
 - **Banners** for LinkedIn, the game's and the studio's: `docs/logo/studio/`.
 
 **Round 90 (b) (2027-01-01): pictures to post, and what looking at them closely turned up.**
+- **The logo on any picture is `logo()` in `docs/promo/make_posts.py`** (the black shape, the hand, the lettering, as the opening stacks them; `logo_full_dark.png` alone lacks the black).
 - `docs/promo/`: five staged action stills, a three-floor poster and the tower's top at morning / afternoon / night, wide (LinkedIn) and square / 4:5 (Instagram), logo and studio circle on each. `make_posts.py raw/` lays them out again; `shots.gd.txt` + `scenes.py.txt` are the studio that staged them (copy to `tools/`, needs xvfb + GL).
 - **Neighbours hold a sword low and ahead** like the player (`neighbour_rig.gd` `LEVELLED`, `_turn_of`).
 - **Joe's clothes cleaned** (`tools/art/joe_look.py`): one colour a garment (the brown band at the jacket's hem is olive, the shirt one clear rust, no buttons or ticks), the far sleeve a quarter darker rather than half. His strips as drawn are kept in `tools/art/joe_raw/` (what the neighbours and the pose reader are measured on); `assets/players/joe_v2/` is what is shown. His portrait follows.
