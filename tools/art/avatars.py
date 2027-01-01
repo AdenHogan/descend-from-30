@@ -19,6 +19,14 @@ CELL_W, CELL_H, HEAD_X, TOP_Y = 28, 27, 15, 2
 # The three short-haired ones are given a head as big as Vivianne's with all her hair, by doubling rows and columns of their own picture (owner, 2026-12-31: "give them a bit more presence. Especially for
 # Joe, look at him compared to viviannes avatar"): which rows, which columns, counted in the true-size frame. Everybody's eyes are three rows tall, as hers are.
 GROW = {'joe': ((1, 5, 9), (6, 14)), 'amina': ((1, 6, 8), (14,)), 'alex': ((1, 5, 8), (6, 15))}
+# ... and the FAR side of those heads, drawn round again. Doubling a column that near the edge pushed the far ear / hair out as a square block with a flat top (owner, 2027-01-02, of Amina and Alex: "this strange
+# protrusion... hunchback of Notre Dame-ish and deformed"). row -> (the first column this speaks for, what stands there to the end of the row); letters are FAR_COL's, '.' is nothing. `lump` below keeps it so.
+FAR_COL = {'joe': {'a': (186, 140, 78), 'b': (136, 98, 52), 'f': (212, 176, 148)},
+           'amina': {'a': (51, 46, 64), 'c': (31, 27, 40), 'f': (134, 80, 46)},
+           'alex': {'a': (140, 90, 68), 'b': (168, 122, 92), 'c': (108, 66, 50), 'd': (76, 44, 34)}}
+FAR = {'joe': {1: (15, 'b.'), 10: (15, 'b.')},
+       'amina': {2: (12, 'aa'), 3: (13, 'ac'), 4: (13, 'ac...'), 5: (13, 'aac..'), 6: (14, 'ac.'), 7: (14, 'cc.'), 8: (14, 'cc.'), 9: (14, 'ff.'), 10: (13, 'ff..'), 11: (13, 'ff..')},
+       'alex': {0: (6, '..bbaaa..'), 1: (6, '.'), 2: (14, 'aac'), 3: (14, 'aac'), 4: (16, 'cc.'), 5: (16, 'cc.'), 6: (16, 'cc.'), 7: (16, 'cc.'), 8: (16, 'cc.'), 9: (16, 'cc.'), 10: (15, 'cc'), 13: (13, 'cc.')}}
 FRAMES = ['calm', 'calm_left', 'calm_right', 'blink', 'tired_in', 'tired_out', 'wince', 'scared', 'scream', 'grit', 'grit_left', 'grit_right', 'grit_blink', 'attack']
 STAGES = 6                                    # healthy, hurt, injured, wounded, severe (dying is this one, blinking red), dead
 PAD = 3
@@ -49,7 +57,17 @@ def native(name):
     m = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
     rows, cols = GROW.get(name, ((), ()))
     m = np.repeat(m, [2 if y in rows else 1 for y in range(m.shape[0])], 0)
-    return np.repeat(m, [2 if x in cols else 1 for x in range(m.shape[1])], 1).copy()
+    m = np.repeat(m, [2 if x in cols else 1 for x in range(m.shape[1])], 1).copy()
+    for y, (x0, row) in FAR.get(name, {}).items():
+        for i, q in enumerate(row):
+            m[y, x0 + i] = (0, 0, 0, 0) if q == '.' else (*FAR_COL[name][q], 255)
+    return m
+
+
+def lump(m):
+    """The steps of a head's far edge, top to chin, that are too big to be a round head: [(row, step)]. Out by 3 at most near the crown, by 1 below it; in by 2 at most."""
+    far = [int(np.nonzero(m[y, :, 3])[0][-1]) for y in range(14)]
+    return [(y, far[y] - far[y - 1]) for y in range(1, 14) if far[y] - far[y - 1] > (1 if y > 3 else 3) or far[y] - far[y - 1] < -2]
 
 
 class Face:
@@ -314,6 +332,8 @@ def main():
     bad, sheets = [], {}
     at = lambda o, s, f: o[s * CELL_H:(s + 1) * CELL_H, FRAMES.index(f) * CELL_W:(FRAMES.index(f) + 1) * CELL_W]
     for cid in WHO:
+        for y, n in lump(native(WHO[cid])):
+            bad.append('%s: the far side of the head jumps %+d at row %d: a head is round' % (cid, n, y))
         o = sheets[cid] = sheet(cid)
         for f in ('calm', 'grit', 'scared', 'tired_in'):       # the stages: never two that could be taken for one another
             for s in range(STAGES - 1):
