@@ -17,7 +17,7 @@ So this module draws the tower with a small, strict GRAMMAR instead of per-windo
   * The LOWER FLOORS grow sick over the three runs (the overgrowth rule: nothing wild above floor 12): ivy up the piers, bracket fungus on
     the sills, mould under them, a few windows lit a sickly green. Run 1 clean, run 2 a little, run 3 a lot — the SAME vines, longer.
   * The roof is a roof: a stair head with a door, louvres, a flat roof with a fascia; a water tank on a steel frame with a ladder;
-    chimney stacks with pots; condenser units with fans; a yagi aerial and dishes on a lattice mast with a beacon; railings and cables.
+    chimney stacks with pots; condenser units with fans; a yagi aerial on a lattice mast with a beacon; railings and cables.
 
 Geometry (bays, floor height, the building's x range) belongs to `opening.py`; it hands it over with `bind(globals())`.
 """
@@ -503,15 +503,13 @@ def roof(c, meta, P=BRICK):
     for yy in range(py + 3, G.TOP_Y - 1):
         if (yy - G.TOP_Y) % 3 == 2:
             c.hline(G.BX0 - 1, G.BX1 + 1, yy, P['course'])
-    c.hline(G.BX0 - 2, G.BX1 + 2, py, P['trim_hi'])
-    c.hline(G.BX0 - 2, G.BX1 + 2, py + 1, P['trim'])
-    c.hline(G.BX0 - 2, G.BX1 + 2, py + 2, P['trim_lo'])
+    c.hline(G.BX0 - 1, G.BX1 + 1, py, P['trim_hi'])
+    c.hline(G.BX0 - 1, G.BX1 + 1, py + 1, P['trim'])
+    c.hline(G.BX0 - 1, G.BX1 + 1, py + 2, P['trim_lo'])
     for a, yy in ((70, py + 3), (40, py + 4), (18, py + 5)):
         for xx in range(G.BX0 - 1, G.BX1 + 2):
             c.put(xx, yy, (8, 6, 12, a))
     c.hline(G.BX0 - 1, G.BX1 + 1, G.TOP_Y - 1, shade(P['dark'], 0.8))
-    c.vline(G.BX0 - 2, py, G.TOP_Y, P['trim_hi'])
-    c.vline(G.BX1 + 2, py, G.TOP_Y, shade(P['trim_lo'], 0.8))
 
     def steel(x0, y0, x1, y1, lo=0.7):
         c.rect(x0, y0, x1, y1, hexc('7e8794'))
@@ -519,7 +517,7 @@ def roof(c, meta, P=BRICK):
         c.vline(x1, y0, y1, shade(hexc('7e8794'), lo))
 
     # ---- a railing along the near edge, in three runs: a top rail, a mid rail and posts
-    for (rx0, rx1) in ((G.BX0 + 1, 86), (122, 126), (176, 178), (G.BX1 - 6, G.BX1 - 1)):   # (round 54: no run crosses the ladder, the condensers or the mast's guy)
+    for (rx0, rx1) in ((G.BX0 + 1, 86), (122, 126), (G.BX1 - 5, G.BX1 - 1)):   # every run ends ON a post, and the last stands as far in from its corner as the first (round 82)
         c.hline(rx0, rx1, foot - 4, hexc('2d333d'))
         c.hline(rx0, rx1, foot - 2, hexc('3b424d'))
         for xx in range(rx0, rx1 + 1, 4):
@@ -616,19 +614,21 @@ def roof(c, meta, P=BRICK):
     c.put(stk + 2, mt - 8, hexc('7a8290'))
     # ---- condenser units on a rail (right): a casing, a round grille with a fan, a pipe run
     for ax in (180, 192):
-        c.rect(ax, foot - 7, ax + 9, foot - 1, hexc('c9ccc6'))
-        c.vline(ax, foot - 7, foot - 1, hexc('e6e8e2'))
-        c.vline(ax + 9, foot - 7, foot - 1, hexc('8e928c'))
-        c.hline(ax, ax + 9, foot - 7, hexc('eceee8'))
-        c.hline(ax, ax + 9, foot - 1, hexc('6e726c'))
-        c.ellipse(ax + 4.5, foot - 4, 3.2, 3.0, hexc('3a3d44'))
-        for (fxx, fyy) in ((0, -2), (1, -1), (2, 0), (1, 1), (0, 2), (-1, 1), (-2, 0), (-1, -1)):
-            c.put(int(ax + 4.5) + fxx, foot - 4 + fyy, hexc('70757e'))
-        c.put(int(ax + 4.5), foot - 4, hexc('9aa0a8'))
+        c.rect(ax, foot - 8, ax + 9, foot - 1, hexc('8b95a1'))  # mid grey in a dark edge: a pale casing melted into the clouds going by behind it
+        c.hline(ax, ax + 9, foot - 8, hexc('2d333d'))
+        c.vline(ax, foot - 8, foot, hexc('2d333d'))
+        c.vline(ax + 9, foot - 8, foot, hexc('2d333d'))
+        c.hline(ax + 1, ax + 8, foot - 7, hexc('c3ccd6'))
+        c.vline(ax + 1, foot - 7, foot - 1, hexc('aab3be'))
+        c.vline(ax + 8, foot - 6, foot - 1, hexc('6a7480'))
+        for (k, row) in enumerate(('.####.', '#+##+#', '##++##', '##++##', '#+##+#', '.####.')):      # the fan: a round hole, four blades
+            for (q, ch) in enumerate(row):
+                if ch != '.':
+                    c.put(ax + 2 + q, foot - 6 + k, hexc('2a2f38' if ch == '#' else '8d98a6'))
         c.hline(ax, ax + 9, foot, hexc('2d333d'))               # its rail
     c.hline(190, 191, foot - 5, hexc('b87a4a'))                  # pipework between them
     c.hline(190, 191, foot - 4, hexc('8a5a38'))
-    # ---- the lattice mast with a yagi, two dishes and a beacon, standing on the main roof beside the stair head
+    # ---- the lattice mast with a yagi and a beacon, standing on the main roof beside the stair head
     mxx = 172
     top_y = 0
     for yy in range(top_y + 1, foot):                              # two legs with a zig-zag of bracing between them
@@ -640,21 +640,9 @@ def roof(c, meta, P=BRICK):
     c.hline(mxx - 1, mxx + 3, foot, hexc('2d333d'))                 # its foot plate
     c.rect(mxx - 1, top_y, mxx + 3, top_y + 1, hexc('8a1e1e'))      # the beacon's housing; the game blinks a light over it
     c.put(mxx + 1, top_y, hexc('e84a3a'))
-    for (yy, ln) in ((top_y + 4, 3), (top_y + 6, 4), (top_y + 8, 5)):        # a yagi: a boom with elements, the longest at the back
+    for (yy, ln) in ((top_y + 4, 1), (top_y + 6, 2), (top_y + 8, 3)):        # a yagi: a boom with elements, the longest at the back
         c.hline(mxx + 1 - ln, mxx + 1 + ln, yy, hexc('b4bcc6'))
         c.put(mxx + 1 - ln, yy, hexc('7a8290'))
     c.vline(mxx + 1, top_y + 3, top_y + 9, hexc('8a929e'))
-    c.hline(mxx + 3, mxx + 4, top_y + 12, hexc('5a6270'))            # a dish on a bracket, facing right
-    c.ellipse(mxx + 7, top_y + 12, 2.6, 2.6, hexc('dcdad0'))
-    c.ellipse(mxx + 7, top_y + 12, 1.4, 1.4, hexc('b4b2a8'))
-    c.put(mxx + 7, top_y + 12, hexc('5a5a58'))
-    c.put(mxx + 5, top_y + 9, hexc('3a3a3a'))
-    c.hline(mxx - 3, mxx - 1, top_y + 14, hexc('5a6270'))            # a smaller one on the left
-    c.ellipse(mxx - 5, top_y + 14, 2.2, 2.2, hexc('cfcdc3'))
-    c.put(mxx - 5, top_y + 14, hexc('5a5a58'))
-    # ---- cables: guys from the mast to the parapet and a run to the stair head
-    for (x0, y0, x1, y1) in ((mxx + 3, top_y + 10, 178, foot - 5), (mxx - 1, top_y + 10, 168, foot - 15)):
-        n = max(abs(x1 - x0), abs(y1 - y0), 1)
-        for i in range(n + 1):
-            c.put(x0 + (x1 - x0) * i // n, y0 + (y1 - y0) * i // n, hexc('2d333d'))
+    # (round 82: its two dishes and its guy cables are gone; at this size they read as flowers and stray pixels)
     meta['beacon'] = [{'x': mxx + 1, 'y': top_y}]
