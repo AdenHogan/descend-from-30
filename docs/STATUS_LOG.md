@@ -3657,3 +3657,5 @@ Painkillers in bathrooms 3 -> 2, so bandages are "a bit more common than painkil
 **Round 84u:** the keys at the front of Alex's right hip: a slice of them at the edge when he is turned away, none from behind (they were on the back of his jeans and missing from the other).
 
 **Round 84v:** Alex from the side: the front of the face is a curve (fullest at the brow and cheek, a pixel in above and below), no nose, the eye and brow a pixel further on with it ("it can't just have the flat slice of face").
+
+**Round 84w:** Alex from the side: the head a pixel back over the shoulders ("so it does not look so slouched and then it is perfect"). His look is settled.
