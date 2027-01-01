@@ -1255,8 +1255,6 @@ PEOPLE = {
     22: {'name': 'husband', 'head': 'tufts', 'hair': 'b6b0a8', 'skin': 'grey', 'top': 'shirt', 'main': 'aebccc', 'pattern': ('pin', '6e84a6'), 'collar': 'c8d2de', 'legs': 'aebccc', 'shoe': '6a4438', 'sole': 'c8b894', 'blood': True, 'build': {'legs': -1}},
     23: {'name': 'johnny', 'head': 'swept', 'hair': '4a3a34', 'skin': 'tan', 'top': 'open', 'main': '2e2a30', 'inner': 'a83c34', 'inner_pattern': ('check', '3a2a30'), 'buckle': 'd6b050', 'legs': '45587c', 'shoe': '7a5034', 'sole': '2c2420', 'build': {'legs': 1}},
     24: {'name': 'maintenance', 'head': 'cap', 'hair': '8e8a86', 'skin': 'tan', 'hat': '39434f', 'top': 'closed', 'main': '39597a', 'collar': 'e0b83a', 'buttons': 'c8ccd0', 'buckle': 'b8914a', 'legs': '33506f', 'shoe': '6e4c30', 'sole': '241e1c'},
-    25: {'name': 'merchant', 'head': 'trilby', 'hair': '2e2620', 'skin': 'tan', 'hat': '4a4038', 'top': 'closed', 'main': '5e564a', 'collar': '7a705e', 'buttons': 'b8965a', 'buckle': 'b8965a', 'legs': '2e2c32', 'shoe': '3a2a22', 'sole': '1c1816',
-         'skirt': {'len': 9}, 'build': {}},          # the man who trades from the lift (round 86): a long belted coat done up to the neck, a hat pulled down over his eyes
 }
 
 

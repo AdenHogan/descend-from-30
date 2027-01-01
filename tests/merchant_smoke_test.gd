@@ -397,8 +397,30 @@ func _test_scene_instantiation() -> void:
 	add_child(merchant)
 	check(merchant.get_node_or_null("MerchantSprite") != null, "merchant sprite node present")
 	var body = merchant.get_node("MerchantSprite")
-	check(body is NeighbourRig and body.look == 25 and body.sprite_frames.get_frame_texture("Idle", 0) != null, "he is a drawn person, not the colour-coded template (look %s)" % str(body.get("look")))
-	check(not (25 in NeighbourRig.pool()), "...and nobody else in the building has his look")
+	check(body is Sprite2D and body.hframes == 7 and body.texture.get_width() == 280 and body.scale == Vector2.ONE, "he is drawn whole at his own size, never a bigger figure made smaller (%s)" % [body.scale])
+	merchant._watch_them(0.1, -60.0)
+	var left_eyes: int = body.frame % 3
+	merchant._watch_them(0.1, 60.0)
+	check(left_eyes == 0 and body.frame % 3 == 2, "his eyes go where you go (%d, %d)" % [left_eyes, body.frame % 3])
+	merchant._shine(0.01)
+	check(merchant.lamp.energy < 0.01 and not merchant.lamp.visible, "shut, no light comes out of the lift")
+	merchant.door_right.position.x = merchant.DOOR_OPEN_X
+	merchant._dip_in = 5.0
+	merchant._dark = 0.0
+	merchant._shine(0.01)
+	check(merchant.lamp.energy > 0.3, "open, his tube is on (%.2f)" % merchant.lamp.energy)
+	merchant.door_right.position.x = merchant.DOOR_CLOSED_X
+	# the stutter: never three dips in any second, and with the option on it only sags
+	var dips := 0
+	var was := 1.0
+	for i in range(100):
+		var v: float = merchant.tube_level(maxf(0.0, merchant.DIP_GAP + merchant.DIP - i * 0.01), false)
+		dips += int(v < 0.5 and was >= 0.5)
+		was = v
+	var low := 1.0
+	for i in range(60):
+		low = minf(low, merchant.tube_level(i * 0.01, true))
+	check(dips in [1, 2] and low >= 0.74, "it stutters %d times, and only sags (%.2f) with flashing lights reduced" % [dips, low])
 	check(body.get_index() > merchant.get_node("Car").get_index() and body.get_index() < merchant.get_node("Stall").get_index() and merchant.get_node("Stall").get_index() < merchant.get_node("DoorLeft").get_index(), "car, man, stall, doors: drawn in that order")
 	check(merchant.get_node_or_null("DoorLeft") != null and merchant.get_node_or_null("DoorRight") != null,
 		"elevator door nodes present")

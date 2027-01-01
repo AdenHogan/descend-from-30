@@ -24,8 +24,8 @@ func _ready() -> void:
 	for slot in range(1, WorldState.SLOT_COUNT + 1):
 		var root := "Slot%d" % slot
 		chk(s.get_node_or_null(root) != null, "%s exists" % root)
-		for child in ["SelectBorder", "Card", "Name", "Emblem", "RunPlace", "RunName", "Playtime", "RunsMade", "RunsWon", "SelectButton", "MoneyIcon", "Money",
-				"SurvivorFace1", "SurvivorFace2", "SurvivorFace3", "SurvivorTag1", "SurvivorTag2", "SurvivorTag3"]:
+		for child in ["SelectBorder", "Card", "Name", "Place", "RunName", "Playtime", "RunsMade", "RunsWon", "SelectButton", "MoneyIcon", "Money", "ScrapIcon", "Scrap",
+				"Survivor1", "Survivor2", "Survivor3"]:
 			chk(s.get_node_or_null("%s/%s" % [root, child]) != null,
 				"%s/%s exists" % [root, child])
 	# Nothing in the scene may swallow world clicks the way HUD labels once did.
@@ -60,8 +60,44 @@ func _ready() -> void:
 	chk(s.slot_action(1) == "continue",
 		"slot with a save: double click RESUMES it, never overwrites (%s)" % s.slot_action(1))
 	s._refresh()
-	chk(s.get_node("Slot1/Emblem").texture != null and WorldState.slot_summary(1)["cast"][0] == WorldState.current_character(), "the slot shows the face of whoever is being played")
-	chk(s.get_node("Slot1/SurvivorFace2").modulate.v < 0.05, "...and somebody still to come only as a shape")
+	var me := WorldState.current_character()
+	var place = s.get_node("Slot1/Place")
+	chk(place.shown == {"floor": 30, "run": 1, "who": me} and place.has_node("World/Player") and place.has_node("World/FloorSigns"), "the picture: floor 30, in the morning, whoever is being played (%s)" % [place.shown])
+	chk(s.get_node("Slot1/Survivor1").get_meta("state") == "alive" and s.get_node("Slot1/Survivor1").get_meta("who") == me, "their box is the one being played")
+	chk(s.get_node("Slot1/Survivor2").get_meta("state") == "", "...and the next is still to come")
+	chk(s.get_node("Slot1/RunsMade").text == "Descents Made: 1" and s.get_node("Slot1/RunsWon").text == "Descents Completed: 0", "the two counts by their names")
+	# every word fits its place
+	for l in ["Name", "RunName", "RunsMade", "RunsWon"]:
+		var n: Label = s.get_node("Slot1/" + l)
+		chk(n.get_theme_font("font").get_string_size(n.text + ("0" if l.begins_with("Runs") else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, n.get_theme_font_size("font_size")).x <= n.size.x, "%s fits" % l)
+	# deep in the afternoon, the first one dead, scrap in hand
+	WorldState.set_run_outcome(1, "dead")
+	WorldState.current_run = 2
+	WorldState.current_floor = 14
+	WorldState.scrap = 37
+	WorldState.save_game("res://scenes/building_floors.tscn")
+	s._refresh()
+	chk(place.shown["floor"] == 14 and place.shown["run"] == 2 and place.shown["who"] == WorldState.run_character(2), "floor 14 in the afternoon, the second of them (%s)" % [place.shown])
+	chk(s.get_node("Slot1/Survivor1").get_meta("state") == "dead" and s.get_node("Slot1/Survivor2").get_meta("state") == "alive", "the first is struck through, the second is on")
+	chk(s.get_node("Slot1/Scrap").text == "37", "the scrap is counted")
+	# A SLOT FROM BEFORE ROUND 87: its small file has last time's three deaths and no cast, seed or scrap. The save itself knows better.
+	var want: Dictionary = WorldState.slot_summary(1)
+	var cfg := ConfigFile.new()
+	cfg.load(WorldState.profile_path(1))
+	for k in ["cast", "seed", "scrap"]:
+		cfg.erase_section_key("resume", k)
+	cfg.set_value("resume", "survivors", ["dead", "dead", "dead"])
+	cfg.set_value("stats", "run_outcomes", ["dead", "dead", "dead"])
+	cfg.save(WorldState.profile_path(1))
+	var got: Dictionary = WorldState.slot_summary(1)
+	chk(got["survivors"] == ["dead", "alive", ""] and got["cast"] == want["cast"] and got["seed"] == want["seed"] and got["scrap"] == 37, "an old slot is read right (%s, %s)" % [got["survivors"], got["cast"]])
+	WorldState.use_slot(1)
+	WorldState.load_game()
+	chk(WorldState.run_outcomes == ["dead", "", ""], "...and playing it puts it right for good (%s)" % [WorldState.run_outcomes])
+	WorldState.run_outcomes = ["dead", "dead", "dead"]
+	WorldState.new_game()
+	chk(WorldState.slot_summary(1)["survivors"] == ["alive", "", ""], "a new game starts with nobody dead (%s)" % [WorldState.slot_summary(1)["survivors"]])
+	s._refresh()
 	chk(not String(s.get_node("Slot1/Money").text).contains("$"), "no dollars in Britain")
 	WorldState.delete_slot(1)
 	s.get_parent().remove_child(s)

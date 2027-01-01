@@ -11,7 +11,7 @@ extends Control
 #
 # Node contract (rename in the scene → update here):
 #   Nav/Heading, Nav/Subheading, Nav/ContinueButton, Nav/NewGameButton, Nav/DeleteButton, Nav/BackButton, Nav/Hint
-#   Slot1..3/{Card, SelectBorder, Name, Playtime, Emblem, RunPlace, RunName, SurvivorFace1..3, SurvivorTag1..3, MoneyIcon, Money, RunsMade, RunsWon, SelectButton}
+#   Slot1..3/{Card, SelectBorder, Name, Playtime, RunName, Place (slot_scene.gd), Survivor1..3, MoneyIcon, Money, ScrapIcon, Scrap, RunsMade, RunsWon, SelectButton}
 
 const Avatar := preload("res://scripts/hud_avatar.gd")
 
@@ -70,11 +70,17 @@ func _dress() -> void:
 	for slot in range(1, WorldState.SLOT_COUNT + 1):
 		for l in get_node("Slot%d" % slot).get_children():
 			if l is Label:
-				MenuLook.label(l, MenuLook.TEXT, Words.CREAM if l.name in ["Name", "RunPlace", "Money"] else MenuLook.IDLE)
-		var icon := AtlasTexture.new()                # the same note, cut the same, as the count on the HUD
-		icon.atlas = ItemData.get_texture("033")
-		icon.region = HUD.CURRENCY_CUT
-		_node(slot, "MoneyIcon").texture = icon
+				var small: bool = l.name in ["RunsMade", "RunsWon"]
+				MenuLook.label(l, MenuLook.SMALL if small else MenuLook.TEXT, Words.CREAM if l.name in ["Name", "RunName", "Money", "Scrap"] else MenuLook.IDLE)
+		for pair in [["MoneyIcon", "033"], ["ScrapIcon", "037"]]:
+			var icon := AtlasTexture.new()            # the same note and the same scrap, cut the same, as the counts on the HUD
+			icon.atlas = ItemData.get_texture(pair[1])
+			icon.region = HUD.CURRENCY_CUT
+			_node(slot, pair[0]).texture = icon
+		for i in range(3):
+			var box: Control = _node(slot, "Survivor%d" % (i + 1))
+			box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			box.draw.connect(func(): _draw_survivor(box))
 		var card: Control = _node(slot, "Card")
 		card.draw.connect(func(): MenuLook.card(card))
 		var mark: Control = _node(slot, "SelectBorder")
@@ -185,20 +191,18 @@ func _fill_card(slot: int, info: Dictionary) -> void:
 			c.visible = not empty
 	if empty:
 		return
-	var who: int = clampi(int(info["run"]) - 1, 0, 2)
-	var face := _node(slot, "Emblem") as TextureRect
-	face.texture = _face(info, who) if info["has_save"] else null
-	if info["has_save"]:
-		_set_text(slot, "RunPlace", "Floor %d" % info["floor"] if int(info["floor"]) > 0 else "The lobby")
-		_set_text(slot, "RunName", WorldState.run_name(info["run"]))
-	else:
-		_set_text(slot, "RunPlace", "No game on")
-		_set_text(slot, "RunName", "")
+	var playing: bool = info["has_save"]
+	var run: int = clampi(int(info["run"]), 1, 3)
+	var cast: Array = info.get("cast", [])
+	_set_text(slot, "RunName", WorldState.run_name(run) if playing else "No game on")
+	var who: String = String(cast[run - 1]) if playing and cast.size() >= run else ""
+	_node(slot, "Place").show_place(int(info["floor"]) if playing else 30, run if playing else 3, int(info.get("seed", 0)), who)
 	_set_text(slot, "Playtime", _short_time(float(info["playtime_seconds"])))
 	_fill_survivors(slot, info)
 	_set_text(slot, "Money", "%d" % info["wallet"])
-	_set_text(slot, "RunsMade", "Runs  %d" % info["runs_made"])
-	_set_text(slot, "RunsWon", "Made it out  %d" % info["runs_successful"])
+	_set_text(slot, "Scrap", "%d" % int(info.get("scrap", 0)))
+	_set_text(slot, "RunsMade", "Descents Made: %d" % info["runs_made"])
+	_set_text(slot, "RunsWon", "Descents Completed: %d" % info["runs_successful"])
 
 
 ## "1h 24m", "24m".
@@ -207,37 +211,54 @@ static func _short_time(seconds: float) -> String:
 	return "%dh %02dm" % [m / 60, m % 60] if m >= 60 else "%dm" % m
 
 
-## The i-th of the arc as the game's own avatar: dead, or well. A slot saved before the cast was kept (or never played) has no face to show.
-func _face(info: Dictionary, i: int) -> Texture2D:
-	var cast: Array = info.get("cast", [])
-	if i >= cast.size() or not Avatar.SHEETS.has(String(cast[i])):
-		return null
-	var states: Array = info["survivors"]
-	var state: String = String(states[i]) if i < states.size() else ""
-	return _faces.cell(String(cast[i]), Avatar.ROW_DEAD if state == "dead" else 0, "calm")
-
-
-# The three of the arc - morning, afternoon, night - and how each one ended.
-const SURVIVOR_TAGS := {
-	"alive": "Now", "survived": "Out", "dead": "Dead", "": "",
-}
-const SURVIVOR_COLOURS := {
-	"alive": Words.GOLD, "survived": Words.FRIEND, "dead": Words.ANGRY, "": MenuLook.FAINT,
-}
+# THE THREE OF THE ARC - morning, afternoon, night - each a face in a box (owner round 87: "box and avatar is fine, gold box outline for active character, red diagonal line through for a dead
+# character"): gold round whoever is being played, a red stroke through the dead, green round one who got out, only a shape for somebody still to come.
+const NOBODY := "blond_man"                       # the shape a box shows when nobody knows who it was (a slot from before the cast was kept)
 
 
 func _fill_survivors(slot: int, info: Dictionary) -> void:
 	var states: Array = info["survivors"]
+	var cast: Array = info.get("cast", [])
 	for i in range(3):
 		var state: String = String(states[i]) if i < states.size() else ""
 		if state == "alive" and not info["has_save"]:
 			state = ""                              # nobody is playing in there now
-		var face := _node(slot, "SurvivorFace%d" % (i + 1)) as TextureRect
-		face.texture = _face(info, i)
-		face.modulate = Color(0.0, 0.0, 0.0, 0.75) if state == "" else (Color(0.55, 0.50, 0.52) if state == "dead" else Color.WHITE)      # somebody still to come is only a shape
-		var tag := _node(slot, "SurvivorTag%d" % (i + 1)) as Label
-		tag.text = SURVIVOR_TAGS.get(state, "")
-		tag.add_theme_color_override("font_color", SURVIVOR_COLOURS.get(state, MenuLook.FAINT))
+		var who: String = String(cast[i]) if i < cast.size() else ""
+		var box: Control = _node(slot, "Survivor%d" % (i + 1))
+		box.set_meta("state", state)
+		box.set_meta("who", who if Avatar.SHEETS.has(who) else "")
+		box.queue_redraw()
+
+
+func _draw_survivor(box: Control) -> void:
+	const P := 2.0                                  # one of the face's own pixels
+	var state: String = String(box.get_meta("state", ""))
+	var who: String = String(box.get_meta("who", ""))
+	var r := Rect2(Vector2.ZERO, box.size)
+	box.draw_rect(r, Color(0.05, 0.045, 0.065, 0.9))
+	if state != "" or who != "":
+		var tint := Color.WHITE
+		if who == "" or state == "":
+			tint = Color(0.16, 0.15, 0.19)          # somebody still to come, or nobody knows who
+		elif state == "dead":
+			tint = Color(0.62, 0.58, 0.60)
+		var face: Texture2D = _faces.cell(who if who != "" else NOBODY, Avatar.ROW_DEAD if state == "dead" and who != "" else 0, "calm")
+		var px := Vector2(Avatar.CELL) * P
+		if tint.v < 0.3:
+			tint = Color(tint.r * 0.25, tint.g * 0.25, tint.b * 0.25)
+			box.draw_rect(r.grow(-P), Color(0.16, 0.15, 0.19, 0.9))
+		box.draw_texture_rect(face, Rect2(Vector2(roundf((r.size.x - px.x) * 0.5), r.size.y - px.y - P), px), false, tint)
+	if state == "dead":                             # corner to corner, in the picture's own pixels
+		var n := int(r.size.x / P)
+		for pass_ in [[4, Words.INK], [2, Words.ANGRY.darkened(0.12)]]:
+			for k in range(1, n - 1):
+				var w: int = pass_[0]
+				var y := roundf(r.size.y * (1.0 - float(k) / n) / P) * P
+				box.draw_rect(Rect2(k * P, y - w * P * 0.5, P, w * P).intersection(r), pass_[1])
+	var edge: Color = {"alive": Words.GOLD, "survived": Words.FRIEND}.get(state, Color(0.34, 0.32, 0.36))
+	var thick: float = P * 2.0 if state in ["alive", "survived"] else P
+	for side in [Rect2(0, 0, r.size.x, thick), Rect2(0, r.size.y - thick, r.size.x, thick), Rect2(0, 0, thick, r.size.y), Rect2(r.size.x - thick, 0, thick, r.size.y)]:
+		box.draw_rect(side, edge)
 
 
 func _fill_nav(info: Dictionary) -> void:

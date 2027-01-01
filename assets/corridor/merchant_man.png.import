@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dd88towytjarc"
-path="res://.godot/imported/25.png-3d2c6212c6bada872f57b2da5a939698.ctex"
+uid="uid://ck3xrnn0pougr"
+path="res://.godot/imported/merchant_man.png-dc79deb0eb26c8390bc7e2057052a31c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/neighbours/25.png"
-dest_files=["res://.godot/imported/25.png-3d2c6212c6bada872f57b2da5a939698.ctex"]
+source_file="res://assets/corridor/merchant_man.png"
+dest_files=["res://.godot/imported/merchant_man.png-dc79deb0eb26c8390bc7e2057052a31c.ctex"]
 
 [params]
 
