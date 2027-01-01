@@ -131,6 +131,7 @@ func _ready() -> void:
 	_msg.custom_minimum_size = Vector2(_msg.size.x, 0)
 	_card.add_child(_msg)
 	visible = false
+	HUD.step_back_for(self)
 
 
 func _page() -> Control:

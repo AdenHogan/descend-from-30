@@ -82,6 +82,7 @@ func _ready() -> void:
 	_flood_btn.pressed.connect(press_flood)
 	_card.add_child(_flood_btn)
 	visible = false
+	HUD.step_back_for(self)
 
 
 func open() -> void:

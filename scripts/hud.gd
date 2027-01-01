@@ -1757,6 +1757,12 @@ func show_feedback(text: String, bad: bool = false) -> void:
 	call_deferred("_position_feedback")        # the label's wrapped height settles a frame later
 
 
+## A page that covers the screen and stops the game (the workbench, the sprinkler map) has the screen to itself: what the HUD was showing read through the dark behind its words (round 86).
+func step_back_for(page: CanvasLayer) -> void:
+	page.visibility_changed.connect(func(): $Control.visible = not page.visible)
+	page.tree_exiting.connect(func(): $Control.visible = true)
+
+
 ## Take the toast down NOW. Its 2.4 s is a courtesy, not a duty: a line about something that has just been dealt with ("press [W] again to jump", once they have) must not hang over what comes next.
 func hide_feedback() -> void:
 	feedback_timer = 0.0
