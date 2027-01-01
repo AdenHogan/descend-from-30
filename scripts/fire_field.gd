@@ -369,6 +369,14 @@ func carpet_stretch_at(x: float) -> Vector2:
 	return Vector2(x0, x1)
 
 
+## Are there flames to SEE at x? What the things and the living shy from (FireSense): a cell beside a door burns with nothing drawn on it, and they used to stop short of bare floor (round 86).
+func flames_at(x: float) -> bool:
+	if _in_stair_keepout(x):
+		return is_burning_at(x)
+	var st := carpet_stretch_at(x)
+	return st.x <= st.y
+
+
 ## The damage box of a stretch of carpet, as Vector2(from, to): the stretch pulled in FIRE_BURN_INSET from each end, but never narrower than
 ## 2 x BURN_CORE_HALF about its middle (a small fire still has a heart that burns).
 func burn_box(st: Vector2) -> Vector2:

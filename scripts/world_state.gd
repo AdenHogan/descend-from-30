@@ -3442,7 +3442,12 @@ func apartment_span(apartment_id: String) -> int:
 
 ## Can this flat's door be breached? Floors 24 and below (BREACH_TOP_FLOOR) and only a three-room flat — the breach pack, its far-end placement and the nest story are laid out for the long one.
 func _may_breach(apartment_id: String) -> bool:
-	return _apartment_floor(apartment_id) <= BREACH_TOP_FLOOR and apartment_span(apartment_id) >= 3 and not QuestBaby.keeps_whole(_apartment_floor(apartment_id)) and not QuestWalk.keeps_whole(_apartment_floor(apartment_id))
+	return _fits_breach(apartment_id) and not QuestBaby.keeps_whole(_apartment_floor(apartment_id)) and not QuestWalk.keeps_whole(_apartment_floor(apartment_id))
+
+
+## The building's half of that rule. A door ALREADY broken in answers only to this: a quest that settles on its floor later stops new ones, it does not mend the old (round 86: a load did).
+func _fits_breach(apartment_id: String) -> bool:
+	return _apartment_floor(apartment_id) <= BREACH_TOP_FLOOR and apartment_span(apartment_id) >= 3
 
 
 func _apartment_column(apartment_id: String) -> int:
@@ -5243,7 +5248,7 @@ func _no_high_breach(floor_num: int, state: int, apartment_id: String = "") -> i
 ## An old save may hold a breach above the line (or in a two-room flat); it becomes a shut door the way a new roll would (called by load).
 func _drop_high_breaches() -> void:
 	for apt in door_states.keys():
-		if int(door_states[apt]) == DoorState.BREACHED and not _may_breach(str(apt)):
+		if int(door_states[apt]) == DoorState.BREACHED and not _fits_breach(str(apt)):
 			door_states[apt] = DoorState.SHUT_FORCEABLE
 
 

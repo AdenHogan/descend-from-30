@@ -109,10 +109,10 @@ func _frames(n: int) -> void:
 
 func _burn_edges(ff, x_near: float) -> Vector2:
 	var l := x_near
-	while ff.is_burning_at(l - 1.0):
+	while ff.flames_at(l - 1.0):
 		l -= 1.0
 	var r := x_near
-	while ff.is_burning_at(r + 1.0):
+	while ff.flames_at(r + 1.0):
 		r += 1.0
 	return Vector2(l, r)
 
@@ -141,7 +141,7 @@ func _test_hold() -> void:
 	var bf = await _floor()
 	var ff = await _fire(bf, FIRE_FROM, FIRE_TO)
 	var edges := _burn_edges(ff, 650.0)
-	check(edges.x > 540.0 and edges.x < 640.0 and edges.y > edges.x + 60.0, "the fixture's fire is a stretch about %.0f-%.0f" % [edges.x, edges.y])
+	check(edges.x > 540.0 and edges.x < 640.0 and edges.y > edges.x + 50.0, "the fixture's fire is a stretch about %.0f-%.0f" % [edges.x, edges.y])
 	var s = await _creature(bf, "standard", 330.0)
 	var d = await _creature(bf, "big", 300.0)
 	var row: Dictionary = EnemyTraits._kinds["big"]
@@ -287,8 +287,9 @@ func _test_panic() -> void:
 	print("[panic: alight, it runs for the nearer edge and does not swing]")
 	for side in [-1.0, 1.0]:
 		var bf = await _floor()
-		var ff = await _fire(bf, FIRE_FROM, FIRE_TO)
-		var edges := _burn_edges(ff, 650.0)
+		var ff = await _fire(bf, 900.0, 1020.0)          # (clear of every flat's door: a stretch wide enough to have a nearer edge)
+		var edges := _burn_edges(ff, 960.0)
+		check(edges.y - edges.x > 80.0, "side %+d: the fire is a wide stretch (%.0f-%.0f)" % [int(side), edges.x, edges.y])
 		var start_x: float = edges.x + 24.0 if side < 0.0 else edges.y - 24.0        # 24 px in from the nearer edge
 		var s = await _creature(bf, "standard", start_x)
 		var pl = bf.get_node_or_null("Player")

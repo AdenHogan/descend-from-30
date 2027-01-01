@@ -80,6 +80,19 @@ func _test_breach_rules() -> void:
 		"loading an old save turns a floor-27 breach into a shut door and leaves floor 24's (%s)" % line_apt)
 	WorldState.door_states.erase("2703")
 	WorldState.door_states.erase(line_apt)
+	# a quest settling on a floor stops NEW breaches there; a door already broken in stays broken through a save and a load (round 86, found by tools/monkey: 1703)
+	var rule_was: bool = WorldState.survivor_rule
+	var quests_was: Dictionary = WorldState.quests
+	WorldState.survivor_rule = true
+	for who in [[QuestWalk.qid(), {"to": 24, "apt": line_apt}], [QuestBaby.qid(), {"floor": 24, "apt": line_apt}]]:
+		WorldState.quests = {who[0]: {"site": who[1]}}
+		check(not WorldState._may_breach(line_apt), "quest %s keeps new breaches off its floor" % who[0])
+		WorldState.door_states[line_apt] = WorldState.DoorState.BREACHED
+		WorldState._drop_high_breaches()
+		check(WorldState.door_states[line_apt] == WorldState.DoorState.BREACHED, "...and a load does not mend one that was there first (quest %s)" % who[0])
+	WorldState.door_states.erase(line_apt)
+	WorldState.quests = quests_was
+	WorldState.survivor_rule = rule_was
 	# the pack: 30% smaller (the old 4..9 → 3..6), and at the far end from where the player arrives
 	WorldState.dev_seed = 5151
 	WorldState.new_game()

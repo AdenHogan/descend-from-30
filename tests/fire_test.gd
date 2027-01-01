@@ -131,6 +131,7 @@ func _test_fire_hot_at() -> void:
 	# the owner's case: a cell that is ALIGHT beside a door, where no carpet is drawn — it lit the cell but must not burn the player
 	var door_x: float = float(WorldState.APARTMENT_X[3])
 	check(ff.is_burning_at(door_x) and ff._near_door(door_x) and not ff.fire_hot_at(door_x), "at a door the cell is lit but nothing is drawn: no burn")
+	check(not ff.flames_at(door_x), "...and nothing that fears fire stops for it: no flames to see there")
 	check(not ff.fire_hot_at(door_x - 20.0) and not ff.fire_hot_at(door_x + 20.0), "…nor within the door's 36 px either side")
 	# the ends of a stretch: the tapering licks
 	var st0: Vector2 = stretches[0]

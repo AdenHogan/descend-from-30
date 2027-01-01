@@ -154,6 +154,11 @@ func _build_spots() -> void:
 
 # --- interface shared with fire_field (extinguisher + burn code call these) ---
 
+## Are there flames to SEE at x? (FireSense.) In a flat every burning spot is drawn to its edge, so it is the same question.
+func flames_at(x: float) -> bool:
+	return is_burning_at(x)
+
+
 func is_burning_at(x: float) -> bool:
 	for s in _spots:
 		if absf(float(s["x"]) - x) <= SPOT_RADIUS:

@@ -11,7 +11,7 @@ extends RefCounted
 #                attack while it runs. It can still burn to death - it is not saved, only no longer stupid.
 #   CORNERED     a creature with a wall behind it has nowhere to go: it stands and fights as it always did (never stranded in a dead end doing nothing).
 #
-# What it reads: every fire in the creature's own scene - the corridor's FireField and a flat's ApartmentFire (group "fire_field", `is_burning_at(x)`) and each Molotov splash (group "molotov_fire", `in_fire`).
+# What it reads: every fire in the creature's own scene - the corridor's FireField and a flat's ApartmentFire (group "fire_field", `flames_at(x)`) and each Molotov splash (group "molotov_fire", `in_fire`).
 # One question for all three: `burning_at(creature, x)`. Two hooks in enemy_zombie_standard._physics_process: `before` (sense, cancel an attack while panicking) and `after` (override this frame's walk).
 # Fire does NOT fear the creature back out of an attack that is already landing on the player unless the creature is itself alight.
 #
@@ -54,7 +54,7 @@ static func burning_at(e: Node2D, x: float) -> bool:
 	var root: Node = WorldState.owning_scene_root(e)
 	var tree := e.get_tree()
 	for f in tree.get_nodes_in_group("fire_field"):
-		if is_instance_valid(f) and f.has_method("is_burning_at") and WorldState.owning_scene_root(f) == root and f.is_burning_at(x):
+		if is_instance_valid(f) and WorldState.owning_scene_root(f) == root and f.flames_at(x):
 			return true
 	for m in tree.get_nodes_in_group("molotov_fire"):
 		if is_instance_valid(m) and WorldState.owning_scene_root(m) == root and m.in_fire(x, m.global_position.y):
