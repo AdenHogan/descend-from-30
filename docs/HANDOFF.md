@@ -1,16 +1,17 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2027-01-01, after round **85**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2027-01-01, after round **86**.
 
 ## Where things stand
 
+- **Round 86: the bug list worked through, a visual sweep, the merchant drawn, the creatures animated at Pixel Lab and WAITING FOR THE OWNER'S PICK** (three GIFs sent, `tools/pixellab/creature_order.py`, `docs/STATUS_LOG.md` "Round 86"). Next once they pick: wire the chosen takes (strips, reach and blow timing in `tools/art/creatures.py` / `monsters.json`), then the Overgrown / Rotten pair, deaths and hurts. The full suite run was started this session.
 - **Round 84: Space searches and takes, E hides / opens / talks** while scavenging (`docs/CONTROLS.md`); untried on a real pad or phone.
 - **Round 85: Amina and Alex are animated in their new looks and in the game** (`docs/STATUS_LOG.md` "Round 85"); waiting for the owner's eye on them in play.
 - **Rounds 84b-84c:** the portraits' heads rounded, Vivianne given a chin and a neck (no scarf, an off-white T-shirt), Joe's stray tuft gone.
-- **Rounds 80-83: controls and looks.** Touch buttons as signs, every menu and every word of the game in one pixel face (`MenuLook`), cash / scrap / junk redrawn, the opening's title on black, its roof tidied. The full gate has NOT been run since (only suites by name). Next when the owner says: the barricade-keeper quest, then 005 the Prepper; more sound effects (ambience, heartbeat) offered.
+- **Rounds 80-83: controls and looks.** Touch buttons as signs, every menu and every word of the game in one pixel face (`MenuLook`), cash / scrap / junk redrawn, the opening's title on black, its roof tidied. The full gate has NOT been run since (only suites by name). The barricade-keeper quest is ON HOLD (owner, 2027-01-01); after it 005 the Prepper; more sound effects (ambience, heartbeat) offered.
 - **The owner's order: enemies, then hazards, then the NPC overhaul.** Built: per-kind numbers and cadence (55), fear of fire for every kind that walks (55a, 59), flanking (58), the first biome enemy, the **Overgrown
   Servant**, floors 12-6 (59), **enemy tuning: the things take turns** (60); fire rebuilt and the sprinkler panel (55b-55d); survivors' fights that end and pay (58).
-- **Pixel Lab: Tier 1, about 1102.5 of 2,000 left. All four are drawn by it and in the game, weapons, gun and torch in their hands** (rounds 70 and 70b, the owner's look review: Amina's legs, two-handed bats at a real length, the tumble; `docs/PIXELLAB.md` "All four, made"): unplayed by the owner. **Round 71:** weapons are put away on the back or the hip while searching and drawn on the switch (`docs/PIXELLAB.md` "Round 71"). **Round 72:** they show in the roll, the vault and on the body of a dead character, which now stays for good; what is taken from it goes onto the next one.
+- **Pixel Lab: Tier 1, about 1084.5 of 2,000 left. All four are drawn by it and in the game, weapons, gun and torch in their hands** (rounds 70 and 70b, the owner's look review: Amina's legs, two-handed bats at a real length, the tumble; `docs/PIXELLAB.md` "All four, made"): unplayed by the owner. **Round 71:** weapons are put away on the back or the hip while searching and drawn on the switch (`docs/PIXELLAB.md` "Round 71"). **Round 72:** they show in the roll, the vault and on the body of a dead character, which now stays for good; what is taken from it goes onto the next one.
 - **Round 60** was round 59's "still to do" list: the living have bodies of their own (`docs/NEIGHBOURS.md`), recorded sounds for every creature and the fire (`docs/AUDIO.md`), the fights measured and tuned (`docs/ENEMY_TUNING.md`), a play checklist (`docs/PLAYTEST_CHECKLIST.md`, 28 lines now).
 - **Round 63: the Rot is built** (`docs/ROT.md`): floors 20-13 go off, thinning to 10 under the plants, corridors and flats; a **Rot Servant** that comes to a hurt player by smell and a **Rot Bloated** that swells and bursts. Round 62 finished the Overgrown floors (`docs/OVERGROWTH.md`).
 - **Round 64: the NPC overhaul has begun** (its scope was never written down by anybody; the order is mine). Built: residents you can talk to, help and haggle with, the living's fear of fire (`docs/RESIDENTS.md` "Talking to them", `docs/NPC_AI.md`).
@@ -27,7 +28,7 @@
 - **F1 → Quests** (69b): any quest, at any point of its story, in the flat you choose (`docs/QUESTS.md`). A new quest needs its row in `QuestDev.MOMENTS`.
 - **The owner is writing the quests' text** in `docs/writing/quest_text.xlsx`: when it comes back, `tools/quest_text.py --apply` (`docs/QUESTS.md`). Keep their words exactly.
 - **Next, in the order the owner approved (2026-12-26):** the barricade-keeper (`docs/STAIR_BARRICADES.md` has its groundwork); 005 the Prepper is KEPT, as a joke (`docs/QUEST_LIST.md`). Biomes left: the Hotel (30-21) and the Nest (5-1), and rot or plants in the stairwells.
-- **Waits for the owner's yes to spend at Pixel Lab:** biome art, boss set pieces, and everything in the order above. The merchant in the lift is the last figure in the building still drawn as the coloured
+- **Waits for the owner's yes to spend at Pixel Lab:** biome art, boss set pieces, and everything in the order above.
   template: a person row in `tools/art/neighbours.py` would dress them (offered, not asked for).
 - **None of rounds 54-64, nor 68-76 (bits of 69 and 76 apart), has been played by the owner, and nobody has listened to round 60's sounds.** Everything about feel is a first guess.
 
