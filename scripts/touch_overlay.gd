@@ -147,7 +147,7 @@ func refresh() -> void:
 			w.label = String(ctx["label"])        # the big button names what it will do right now
 			w.tint = stance
 			w.quiet = scav and beat == "" and not w.pressed_now and not _anything_to_use()
-			w.sign_name = {"USE": "use", "HIT": "hit", "DRAW": "blade"}.get(w.label, "use")
+			w.sign_name = {"USE": "use", "SEARCH": "search", "HIT": "hit", "DRAW": "blade"}.get(w.label, "use")
 			w.item = HUD.equip_box.icon if not scav and HUD.equip_box != null and HUD.equip_box.has_item else null
 		elif w.action == "push":
 			w.tint = COL_COMBAT
@@ -168,7 +168,10 @@ func refresh() -> void:
 ## in combat it follows the hand (HIT with nothing, SHOOT, HEAL …).
 func _primary_ctx() -> Dictionary:
 	if WorldState.is_scavenge_mode:
-		return {"label": "USE", "action": "interact"}
+		# the search first; a door, a hiding place or a person when that is all there is (with both, [USE] stands beside it)
+		if InteractArbiter.search_target(get_tree().get_first_node_in_group("player")) == null and _use_offered():
+			return {"label": "USE", "action": "interact"}
+		return {"label": "SEARCH", "action": "search"}
 	var ctx: Dictionary = HUD.hand_context()
 	if ctx.is_empty():
 		ctx = {"label": "HIT", "action": "attack"}
@@ -200,7 +203,7 @@ func _widget_wanted(w: Control, beat: String, ctx: Dictionary, stair: Node = nul
 			return not WorldState.is_scavenge_mode
 		"prompt":
 			# the big button already IS interact while scavenging — no second USE
-			if w.action == "interact" and WorldState.is_scavenge_mode:
+			if w.action == "interact" and WorldState.is_scavenge_mode and String(ctx.get("action", "")) == "interact":
 				return false
 			return HUD.world_prompt_mentions("[%s]" % SettingsManager.action_text(w.action))
 	return true
@@ -224,6 +227,15 @@ func _near(what: Node2D, reach: float) -> bool:
 
 
 ## Is there anything the USE button would answer to just now? While searching with nothing in reach the big button is only a faint ring (it still works: a thumb must not miss for want of it).
+func _use_offered() -> bool:
+	if HUD.world_prompt_mentions("[%s]" % SettingsManager.action_text("interact")):
+		return true
+	for n in get_tree().get_nodes_in_group(InteractArbiter.GROUP):
+		if not InteractArbiter.searches(n) and InteractArbiter.answers(n):
+			return true
+	return false
+
+
 func _anything_to_use() -> bool:
 	if HUD.world_prompt_mentions("[%s]" % SettingsManager.action_text("interact")):
 		return true

@@ -74,7 +74,7 @@ func _test_table() -> void:
 		for spec in a["kb"] + a["pad"]:
 			if spec == "":
 				continue
-			if seen.has(spec) and seen[spec] != a["id"]:
+			if seen.has(spec) and seen[spec] != a["id"] and not (seen[spec] in Scheme.MAY_SHARE.get(a["id"], [])):
 				dup.append("%s: %s / %s" % [spec, seen[spec], a["id"]])
 			seen[spec] = a["id"]
 	check(dup.is_empty(), "no button is bound to two actions %s" % str(dup))
@@ -581,7 +581,7 @@ func _test_primary_button(ov) -> void:
 	check(big.visible and big.label == "HIT", "bare-handed in combat: the big button is HIT (%s)" % big.label)
 	WorldState.is_scavenge_mode = true
 	ov.refresh()
-	check(big.visible and big.label == "USE" and ov._action_for(big) == "interact", "scavenging: the big button is USE on interact (%s / %s)" % [big.label, ov._action_for(big)])
+	check(big.visible and big.label == "SEARCH" and ov._action_for(big) == "search", "scavenging: the big button is SEARCH (%s / %s)" % [big.label, ov._action_for(big)])
 	WorldState.is_scavenge_mode = false
 	# a first aid kit → HEAL, pressing item_use (not attack)
 	var kit := ItemInstance.new()
@@ -616,7 +616,7 @@ func _test_primary_button(ov) -> void:
 	check(big.label == "HIT" and ov._action_for(big) == "attack", "a club in hand in combat: HIT on attack")
 	WorldState.is_scavenge_mode = true
 	ov.refresh()
-	check(big.visible and big.label == "USE" and ov._action_for(big) == "interact", "…and USE while scavenging (a tap on the in-hand box draws it)")
+	check(big.visible and big.label == "SEARCH" and ov._action_for(big) == "search", "…and SEARCH while scavenging (a tap on the in-hand box draws it)")
 	WorldState.is_scavenge_mode = false
 	# an extinguisher / a can name what they do
 	var ext := ItemInstance.new()
@@ -693,8 +693,8 @@ func _test_touch_layout(ov) -> void:
 	WorldState.is_scavenge_mode = true
 	ov.refresh()
 	check(not push.visible and ov.widget_at(push.centre) == null, "scavenging: PUSH goes (shoving is a combat move), nothing to tap there")
-	check(pill.label == "SCAVENGE" and pill.searching and pill.tint.g > pill.tint.r and big.tint == pill.tint and big.label == "USE",
-		"scavenge: a GREEN pill that says SCAVENGE, the big button USE in the same green")
+	check(pill.label == "SCAVENGE" and pill.searching and pill.tint.g > pill.tint.r and big.tint == pill.tint and big.label == "SEARCH",
+		"scavenge: a GREEN pill that says SCAVENGE, the big button SEARCH in the same green")
 	# a tap on the pill is the mode switch
 	WorldState.is_scavenge_mode = false
 	ov.refresh()
@@ -888,13 +888,13 @@ func _test_touch_overlay() -> void:
 	var catcher := Node.new()
 	catcher.set_script(load("res://tests/controls_catcher.gd"))
 	add_child(catcher)
-	catcher.action = "interact"
+	catcher.action = "search"
 	TutorialManager.guard_interact()      # (the player stands in a real corridor: don't let this press also open a door)
-	WorldState.is_scavenge_mode = true    # (scavenging, the big button IS USE)
+	WorldState.is_scavenge_mode = true    # (scavenging, the big button is the search)
 	ov.refresh()
 	_touch(4, _btn_pos("attack"), true)
 	await _flush()
-	check(catcher.got, "a tap on USE arrives as an input EVENT for interact")
+	check(catcher.got, "a tap on SEARCH arrives as an input EVENT for search")
 	_touch(4, _btn_pos("attack"), false)
 	WorldState.is_scavenge_mode = false
 	catcher.queue_free()

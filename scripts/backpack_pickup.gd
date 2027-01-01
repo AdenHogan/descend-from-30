@@ -53,7 +53,7 @@ func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group("player"):
 		player = body
 		player_nearby = true
-		HUD.show_world_prompt(self, "Backpack   [{interact}] Pick up", global_position)
+		HUD.show_world_prompt(self, "Backpack   [{take}] Pick up", global_position)
 
 
 func _on_body_exited(body: Node2D) -> void:
@@ -84,13 +84,17 @@ func _process(delta: float) -> void:
 		_light.texture_scale = 0.045 + 0.03 * maxf(lvl, pulse)
 	if not player_nearby:
 		return
-	if Input.is_action_just_pressed("interact") and not TutorialManager.interact_guarded() and InteractArbiter.take(self):
+	if not TutorialManager.interact_guarded() and InteractArbiter.take_pressed(self):
 		take()
 
 
 ## An [interact] member (InteractArbiter): the pack on the floor, the player at it.
 func interact_ready() -> bool:
 	return player_nearby
+
+
+func interact_searches() -> bool:
+	return true
 
 
 func interact_x() -> float:

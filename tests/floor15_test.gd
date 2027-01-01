@@ -716,6 +716,7 @@ func _test_one_rule_for_the_rest() -> void:
 	# ---- the lint: every script that reads the press must ask the rule (or say why it need not)
 	var allowed: Dictionary = {
 		"player.gd": "it only CANCELS things (a listen, the pack) on the press - it answers nothing",
+		"interact_arbiter.gd": "it is the rule",
 		"hud.gd": "it only closes its own context menu on the press",
 		"loot_ui.gd": "the loot panel is modal: its own take-key; the arbiter holds every other answerer back while it is open (loot_open)",
 		"resident_npc.gd": "a trader's [Trade] offer is a modal bubble - NOT arbitrated (listed in docs/BUG_LEDGER.md as read, not fixed)",
@@ -728,13 +729,13 @@ func _test_one_rule_for_the_rest() -> void:
 		if not f.ends_with(".gd"):
 			continue
 		var src := FileAccess.get_file_as_string("res://scripts/" + f)
+		if (src.find("InteractArbiter.take(") != -1 or src.find("InteractArbiter.take_pressed(") != -1) and src.find("InteractArbiter.GROUP") == -1:
+			blind.append(f)
 		if src.find("is_action_just_pressed(\"interact\")") == -1 and src.find("is_action_pressed(\"interact\")") == -1:
 			continue
 		seen += 1
 		if src.find("InteractArbiter.take(") == -1 and src.find("InteractArbiter.answers(") == -1 and not allowed.has(f):
 			offenders.append(f)
-		if src.find("InteractArbiter.take(") != -1 and src.find("InteractArbiter.GROUP") == -1:
-			blind.append(f)
 	check(offenders.is_empty() and seen >= 12, "every script that answers the [interact] press asks InteractArbiter, or is listed with a reason (%d read; not: %s)" % [seen, str(offenders)])
 	check(blind.is_empty(), "…and every script that asks it also joins its group, so the others can see it (not: %s)" % str(blind))
 	WorldState.has_backpack = true

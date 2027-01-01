@@ -121,7 +121,7 @@ func rebind_slot(action: String, slot: int, spec: String) -> Dictionary:
 	var old: String = row[slot]
 	var swapped: Array = []
 	for other in bindings:
-		if other == action:
+		if other == action or other in Scheme.MAY_SHARE.get(action, []):
 			continue
 		var orow: Array = bindings[other]
 		for s in range(4):
@@ -272,9 +272,12 @@ func action_short(action: String) -> String:
 ## Prompt text is written with the ACTION in braces — "[{interact}] Enter" — and becomes whatever the player
 ## really presses on the device they're using: "[E] Enter", "[A] Enter", "[USE] Enter". (HUD.show_world_prompt /
 ## show_dialogue / show_feedback run every line through this.) Braces that aren't an action are left alone.
+##
+## "{take}" is the key that searches and picks up RIGHT NOW: search while scavenging, interact in combat (InteractArbiter.take_action).
 func localize(text: String) -> String:
 	if not text.contains("{"):
 		return text
+	text = text.replace("{take}", "{%s}" % InteractArbiter.take_action())
 	for action in bindings:
 		var token := "{%s}" % action
 		if text.contains(token):
@@ -438,6 +441,12 @@ func _load() -> void:
 				var okay: bool = spec == "" or (Scheme.spec_to_event(spec) != null and Scheme.family_of(spec) == (1 if i >= 2 else 0))
 				row.append(spec if okay else Scheme.defaults_for(id)[i])
 			bindings[id] = row
+		# A file from before search had its own key, whose Space (or X) is now something else's: search goes where it used to be, on interact's.
+		if not cfg.has_section_key("binds2", "search"):
+			for i in [0, 2]:
+				for other in bindings:
+					if other != "search" and not (other in Scheme.MAY_SHARE["search"]) and bindings["search"][i] in bindings[other]:
+						bindings["search"][i] = bindings["interact"][i]
 	elif cfg.has_section("binds"):
 		_migrate_v1(cfg)
 

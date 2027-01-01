@@ -396,7 +396,7 @@ func _fill_tag(parts: Dictionary, item_id: String, key_target: String, apt: Stri
 	fl.add_theme_color_override("font_color", fact_col)
 	_fit_label(nm, NAME_MAX)
 	_fit_label(fl, NAME_MAX)
-	parts["hint"].text = SettingsManager.localize("[{interact}]  TAKE")
+	parts["hint"].text = SettingsManager.localize("[{take}]  TAKE")
 	_fill_compare(parts["compare"], d, item_id, key_target, cabinet)
 
 
@@ -698,7 +698,7 @@ func _input(event: InputEvent) -> void:
 	if is_revealing or not has_item:
 		return
 	# E / interact takes.
-	if event.is_action_pressed("interact"):
+	if (event.is_action_pressed("search") or event.is_action_pressed("interact")) and not event.is_echo():
 		get_viewport().set_input_as_handled()
 		_take()
 		return
@@ -882,7 +882,7 @@ func _is_rounds() -> bool:
 
 
 func _rounds_hint() -> String:
-	return "[{interact}]  TAKE\n[{item_use}]  LOAD"
+	return "[{take}]  TAKE\n[{item_use}]  LOAD"
 
 
 ## "Which gun?": a row for each gun with room in its magazine, keyed 1, 2, 3 - the number key or a click loads it. The one in hand is first.
@@ -925,7 +925,7 @@ func _close_choice() -> void:
 		for c in _choice_box.get_children():
 			c.queue_free()
 	if has_item and _is_rounds():
-		hint_label.text = SettingsManager.localize(_rounds_hint()) if not WorldState.guns_with_room().is_empty() else SettingsManager.localize("[{interact}]  TAKE")
+		hint_label.text = SettingsManager.localize(_rounds_hint()) if not WorldState.guns_with_room().is_empty() else SettingsManager.localize("[{take}]  TAKE")
 		_show_panel(true)
 
 

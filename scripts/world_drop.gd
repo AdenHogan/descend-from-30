@@ -189,11 +189,13 @@ var _compare_text: String = ""
 
 
 func _prompt_text() -> String:
+	# (the key while the press would be this drop's; beside something nearer, the click still is)
+	var how: String = "   [Click] Take" if InteractArbiter.beaten(self) else "   [{take}] Take"
 	if target_apartment != "":
-		return WorldState.key_display(target_apartment) + "   [Click] Take"
+		return WorldState.key_display(target_apartment) + how
 	var item_data = ItemData.get_item(item_id)
 	var display_name = item_data.get("name", "Item") if not item_data.is_empty() else "Item"
-	var text: String = display_name + "   [Click] Take"
+	var text: String = display_name + how
 	if item_data.get("is_weapon", false):                                    # what it is against the weapon in hand, in a line (ItemCompare)
 		var held = ItemCompare.held_weapon()
 		var key: String = "%s|%s|%d|%d" % [item_id, "" if held == null else held.item_id, 0 if held == null else held.current_durability, 0 if held == null else held.level]
@@ -262,7 +264,7 @@ func _process(delta: float) -> void:
 		HUD.show_world_prompt(self, _prompt_text(), global_position)
 	else:
 		HUD.hide_world_prompt(self)
-	if focused and Input.is_action_just_pressed("interact") and InteractArbiter.take(self):
+	if focused and InteractArbiter.take_pressed(self):
 		_try_pickup()
 
 
@@ -274,6 +276,10 @@ func interact_ready() -> bool:
 ## With a pack that cannot take it, a press here would only say so: the door (or body, or lift) in reach answers instead.
 func interact_aside() -> bool:
 	return not fits_now()
+
+
+func interact_searches() -> bool:
+	return true
 
 
 func interact_x() -> float:

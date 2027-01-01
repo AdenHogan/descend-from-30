@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'assets', 'ui', 'touch_icons.png')
 N, K = 24, 16
-ICONS = ['use', 'hit', 'push', 'stairs', 'listen', 'force', 'pause', 'stop', 'blade', 'rest']
+ICONS = ['use', 'hit', 'push', 'stairs', 'listen', 'force', 'pause', 'stop', 'blade', 'rest', 'search']
 LIT, MID, LOW, INK = (252, 247, 234), (226, 217, 198), (166, 154, 138), (18, 14, 20)
 
 
@@ -79,6 +79,9 @@ def draw(name):
     elif name == 'rest':                                # a moon
         p.d.ellipse((3 * K, 3.5 * K, 20 * K, 20.5 * K), fill=255)
         p.d.ellipse((8.6 * K, 0.6 * K, 23.6 * K, 15.6 * K), fill=0)
+    elif name == 'search':                              # a magnifying glass
+        p.arc(10, 9.6, 6.2, 0, 360, 2.5)
+        p.line([(14.8, 14.6), (20.2, 20.2)], 3.2)
     a = np.asarray(p.im.resize((N, N), Image.BOX)) > 118
     out = np.zeros((N, N, 4), np.uint8)
     up = np.roll(a, 1, 0); up[0] = False

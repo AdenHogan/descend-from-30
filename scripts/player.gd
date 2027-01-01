@@ -2257,6 +2257,14 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("attack") or event.is_action_pressed("push"):
 			return
 
+	# SEARCHING, Space is the search (round 84): what it would search or take has it, and a press straight after one (somebody tapping their way through a cupboard) does nothing else.
+	if WorldState.is_scavenge_mode and event.is_action("search") and event.is_action_pressed("attack") and hide_spot == null:
+		if WorldState.loot_open or InteractArbiter.search_target(self) != null:
+			_searched_msec = Time.get_ticks_msec()
+			return
+		if Time.get_ticks_msec() - _searched_msec < SEARCH_SPENT_MSEC:
+			return
+
 	# The fire extinguisher SPRAYS on the attack key (default Space) in EITHER mode —
 	# "use what's in your hand". It's not a weapon, so it never swings; handling it here
 	# and consuming the event keeps the attack key from also swinging, and works in
@@ -2268,7 +2276,7 @@ func _input(event: InputEvent) -> void:
 		var sel := HUD.selected_slot
 		if sel >= 0 and sel < WorldState.inventory.size():
 			var sel_inst = WorldState.get_instance_at(sel)
-			if sel_inst != null and (sel_inst.get_data().get("is_extinguisher", false) or sel_inst.get_data().get("is_molotov", false)):
+			if sel_inst != null and (sel_inst.get_data().get("is_extinguisher", false) or (sel_inst.get_data().get("is_molotov", false) and not (WorldState.is_scavenge_mode and event.is_action("search") and not _something_to_hit()))):
 				use_item(sel)
 				get_viewport().set_input_as_handled()
 				return
@@ -2294,6 +2302,19 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("whistle"):
 		_whistle()
 
+
+## Is there anything close enough that the search key could mean a blow? One that is up and near, or one asleep within a few steps.
+func _something_to_hit() -> bool:
+	if Stealth.threat_near(self):
+		return true
+	for z in get_tree().get_nodes_in_group("zombie"):
+		if z is Node2D and z.get("is_dead") != true and absf(z.global_position.x - global_position.x) <= 140.0 and InteractArbiter.world_of(z) == InteractArbiter.world_of(self):
+			return true
+	return false
+
+
+const SEARCH_SPENT_MSEC := 700
+var _searched_msec: int = -100000
 
 const WHISTLE_RADIUS := 420.0        # a whistle carries as far as door work (WorldState.NOISE_RADIUS), a little under a gunshot's whole floor
 const WHISTLE_WINDOW := 10.0         # whistles inside this many seconds are "too much"...
@@ -2426,6 +2447,8 @@ func _handle_attack_press(event: InputEvent) -> bool:
 		# with a weapon in hand draws it: switch to combat and swing as soon as the stance lands.
 		if pointer or weapon == null:
 			return false
+		if event.is_action("search") and not _something_to_hit():
+			return false                  # the search key with nothing to search: it only becomes a blow when there is something near to hit
 		if request_mode_toggle():
 			_buffer_attack(MODE_SWITCH_TIME)
 			return true

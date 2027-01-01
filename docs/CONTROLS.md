@@ -22,7 +22,8 @@ keyboard/mouse, a keyboard/mouse alternate, a gamepad button, a gamepad alternat
 | Combat / Scavenge | **F** | | **Y** | |
 | Listen | **R** | | D-pad left | |
 | Rest | **T** | | R3 | |
-| Interact / Enter | **E** | | **A** | |
+| Interact / Enter | **E** | | **A** | hide, doors, talk, lifts, benches; picks up too when nothing else here wants the key |
+| Search / Take | **Space** (Scavenge) | | **X** | the attack key's mirror: what you search or take while scavenging (round 84, below) |
 | Force / Barricade | **X** | | D-pad right | |
 | Backpack | **B** | I | D-pad up | opens from anywhere you can stand — up at set-back furniture and out on a balcony too (the bag is drawn at the plane's scale; S stands you up first, the next S steps down) |
 | Use item | **Q** | | D-pad down | |
@@ -33,6 +34,12 @@ keyboard/mouse, a keyboard/mouse alternate, a gamepad button, a gamepad alternat
 
 Menus: A accepts, B goes back, LB / RB turn the journal's bookmarks (`ui_page_up/down`), the stick / D-pad move the
 focus, the Android Back key is Back. **B only ever closes** (it is push in play), so it can never open the pause menu.
+
+**Two keys, search and use (round 84, owner: "right in front of a hiding spot... the game prioritises hide... search to the space bar, which then acts as the mirror to combat").** While scavenging, Space searches
+and takes (search spots, drops, bodies, the pack on the floor: members of the arbiter whose `interact_searches()` is true) and E does the rest; the two never compete, each has its own prompt, and a search spot names its key
+only when something beside it is asking for the other one. `{take}` in a prompt is whichever key takes things in the stance you are in: Space scavenging, E in combat (where Space is the blow). Space with nothing to search does
+nothing, unless one of them is near: then it draws and strikes as before. Just after a search it does nothing for 0.7 s, so tapping through a cupboard never ends in a swing. Bind both actions to one key and the
+old nearest-wins rule is back. `tests/search_key_test`.
 
 **The one deliberate change from before:** attack used to default to Space alone so the left button stayed free for
 click-to-move. It is now **Left-click + Space** (plus X / RT on a pad). Click-to-move survives because the left button is
@@ -80,7 +87,7 @@ and so is the journal button (the framed avatar top-left IS the journal button).
 - **The stance pill** (`Btn_mode_toggle`, a pill-shaped `touch_stick.gd` widget) shows the CURRENT stance in its colour (`COL_SCAV` green / `COL_COMBAT` red)
   and says "TAP TO SWITCH"; it presses `mode_toggle`. The big button and PUSH wear the same colour, so in a tight spot one glance says which stance you are
   in. The HUD's text SCAVENGE / COMBAT pill is hidden under touch (this one replaces it).
-- **The big button follows the stance, then the hand** (`touch_overlay._primary_ctx`): **SCAVENGING it is USE** (`interact` — open / search / take; nodes and doors can
+- **The big button follows the stance, then the hand** (`touch_overlay._primary_ctx`): **SCAVENGING it is SEARCH** (`search`), or USE (`interact`) when a door, a hiding place or a person is all there is; with both, a small USE stands beside it (round 84; nodes and doors can
   also just be tapped in the world). **In COMBAT** it follows `HUD.hand_context()` (label + the action it presses): a weapon is **HIT** (a gun **SHOOT**);
   a first aid kit **HEAL**, an extinguisher **SPRAY**, a can / bottle / molotov **THROW**, a stamina boost **DRINK**, a toolbox **FIX** — those press `item_use`;
   empty hands (or a key / junk / a worn-out thing) = **HIT**, the bare-handed swing. The press lets go of the action it sent even if the hand changes mid-press.
@@ -153,7 +160,7 @@ Never write a literal `[E]` into a prompt again.
 
 Every action in four columns; click (or A on) a slot, press the key / mouse button (wheel and side buttons included) / pad button / trigger.
 **Del** clears, **Esc** cancels. A button another action already holds on the same kind of device is **swapped** (that action takes the slot's
-old button) and the screen says so; essentials (move left / right, interact, attack, pause) can't be left with no binding on a kind of device.
+old button) and the screen says so (the exception is `InputScheme.MAY_SHARE`: search may share a button with attack or with interact); essentials (move left / right, interact, attack, pause) can't be left with no binding on a kind of device.
 Options: controller button style (auto / Xbox / PlayStation / Nintendo) and touch controls (auto / on / off). `keybinds.cfg` (through
 `WorldState.data_dir()`) saves **only what differs from the defaults** (`[binds2]`, four strings per action) so a later better default
 reaches everyone who never changed it; the old v1 file is migrated (a changed binding becomes the first keyboard slot; one equal to the old

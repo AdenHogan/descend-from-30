@@ -184,3 +184,5 @@ Round 59 (`docs/BOT_RUNS.md` "Round 59"; five human-style playthroughs, two invu
 * **FIXED (round 68) - [Talk] sat on people's faces**: it hangs at their belt now (`NeighbourRig.PROMPT_Y`).
 * **OPEN, small - a touchscreen has no REST button** (seen in round 67; the wall says REST with no button under it).
 * **OPEN, small - `resident_talk_test` "survivor" fails on about 1 building in 100** ("no darting back to the post", "then goes back to it"), the same before and after round 67. Reproduce with `WorldState.dev_seed` 1508228914 (x 412..475) or 2374658023 (x 805..868). Floor 17 has no fire of its own there; guess, not checked: the bottle's fire spreads further than the test allows and the survivor backs off from it.
+
+- **OPEN (round 84, found by `tools/monkey -- --seed=7 --minutes=1`, game seed 4193871653, run 3): a breached flat becomes an ordinary shut door after a save and a load** (1703: state 5 -> 1). `_drop_high_breaches` on load turns away a breach `_may_breach` refuses; something had put that one there. Not traced: every roll read (`mutate_door_states_for_new_run`, the cabinet floors, `quest_breach`) asks `_may_breach` first.

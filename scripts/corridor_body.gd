@@ -39,7 +39,7 @@ func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group("player") and not is_searched():
 		player = body
 		player_nearby = true
-		HUD.show_world_prompt(self, "Body   [{interact}] Search", global_position)
+		HUD.show_world_prompt(self, "Body   [{take}] Search", global_position)
 
 
 func _on_body_exited(body: Node2D) -> void:
@@ -49,13 +49,17 @@ func _on_body_exited(body: Node2D) -> void:
 
 
 func _process(_delta: float) -> void:
-	if player_nearby and Input.is_action_just_pressed("interact") and InteractArbiter.take(self):
+	if player_nearby and InteractArbiter.take_pressed(self):
 		search()
 
 
 ## An [interact] member (InteractArbiter): a body lying in the corridor, the player at it and it not yet searched.
 func interact_ready() -> bool:
 	return player_nearby and not is_searched()
+
+
+func interact_searches() -> bool:
+	return true
 
 
 func interact_x() -> float:

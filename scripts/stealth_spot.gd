@@ -404,7 +404,7 @@ func rank() -> int:
 
 ## Would a search take the [interact] press here right now? (a scavenge-stance player, a back-plane spot with a live node in reach)
 func search_owns_the_key(p: Node2D) -> bool:
-	if not yield_to_search or not WorldState.is_scavenge_mode:
+	if not yield_to_search or not WorldState.is_scavenge_mode or InteractArbiter.apart():      # (two keys since round 84: nothing to give way to)
 		return false
 	for sp in get_tree().get_nodes_in_group("back_plane_spot"):
 		if is_instance_valid(sp) and sp.has_method("player_near") and sp.has_live_node() and sp.player_near(p):

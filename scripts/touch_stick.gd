@@ -22,7 +22,7 @@ var tint: Color = Color(0.89, 0.647, 0.247)   # the rim colour: amber by default
 var pulse: bool = false                 # a teaching beat is waiting for THIS button: breathe so it can't be missed
 var pressed_now: bool = false
 
-const SIGNS := ["use", "hit", "push", "stairs", "listen", "force", "pause", "stop", "blade", "rest"]      # the sheet's cells, in order (tools/art/touch_icons.py)
+const SIGNS := ["use", "hit", "push", "stairs", "listen", "force", "pause", "stop", "blade", "rest", "search"]      # the sheet's cells, in order (tools/art/touch_icons.py)
 const SHEET := preload("res://assets/ui/touch_icons.png")
 const CELL := 24
 const EquipBox := preload("res://scripts/hud_equip_box.gd")
@@ -42,7 +42,7 @@ func setup(what: String, text: String, at: Vector2, r: float) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_to_group("hud_widget_extra")
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sign_name = {"attack": "hit", "interact": "use", "item_context": "force"}.get(action, action)
+	sign_name = {"attack": "hit", "interact": "use", "search": "search", "item_context": "force"}.get(action, action)
 
 
 ## Make this button a pill: `hw` is its half-width, the setup radius its half-height.

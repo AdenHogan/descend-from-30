@@ -22,18 +22,18 @@ const TASKS := {
 	"to_scavenge": {"title": "Switch to Scavenge", "keys": ["mode_toggle"], "sub": "Scavenge is for searching. You can't fight in it."},
 	"to_combat": {"title": "Switch to Combat", "keys": ["mode_toggle"], "sub": "Combat is for fighting. You can't search in it."},
 	"goto_spot": {"title": "Find a weapon", "keys": ["move", "click"], "sub": "Walk to a glowing spot. Something in here will do."},
-	"search": {"title": "Search here", "keys": ["interact", "click"], "sub": "Stand still until the search is finished."},
+	"search": {"title": "Search here", "keys": ["take", "click"], "sub": "Stand still until the search is finished."},
 	"swing": {"title": "Hit her", "keys": ["attack"], "done": true, "sub": "Get close, face her, and swing. Twice should do it."},
-	"backpack": {"title": "Pick up the backpack", "keys": ["interact", "click"], "done": true, "sub": "It's by the door. You can carry more with it."},
+	"backpack": {"title": "Pick up the backpack", "keys": ["take", "click"], "done": true, "sub": "It's by the door. You can carry more with it."},
 	"heal": {"title": "Patch yourself up", "keys": ["item_use"], "done": true, "sub": "The bandages are in your hand."},
-	"take_key": {"title": "Pick up the key", "keys": ["interact", "click"], "done": true, "sub": "She dropped it."},
+	"take_key": {"title": "Pick up the key", "keys": ["take", "click"], "done": true, "sub": "She dropped it."},
 	"leave": {"title": "Leave the flat", "keys": ["move", "click"], "sub": "Walk back out of the front door."},
 	"get_key": {"title": "Go back for the key", "keys": ["move", "click"], "sub": "It's still in 3003."},
 	"goto_3002": {"title": "Go to flat 3002", "keys": ["move", "click"], "sub": "You have the key to it now."},
 	"door_scavenge": {"title": "Switch to Scavenge", "keys": ["mode_toggle"], "done": true, "sub": "Locks and boards need both hands. Doors are worked in Scavenge."},
 	"use_key": {"title": "Use the key", "keys": ["item_context", "click"], "done": true, "sub": "Doors like this want a key, or force."},
 	"enter_3002": {"title": "Go in", "keys": ["interact", "click"], "sub": "It's unlocked."},
-	"search_room": {"title": "Search the flat", "keys": ["interact", "click"], "sub": "Glowing spots can be searched. Take what helps."},
+	"search_room": {"title": "Search the flat", "keys": ["take", "click"], "sub": "Glowing spots can be searched. Take what helps."},
 	"hall_fight": {"title": "Hit it, or shove and run", "keys": ["attack", "push"], "done": true, "sub": "You don't have to fight everything."},
 	"free": {"title": "Search more, or go down", "keys": [], "sub": "The stairs are at the left end. There's no coming back up."},
 }
@@ -136,6 +136,8 @@ static func _sign(ci: CanvasItem, what: String, at: Vector2, col: Color) -> void
 
 
 static func action_glyph(action: String) -> Dictionary:
+	if action == "take":
+		action = InteractArbiter.take_action()
 	var word: String = SettingsManager.action_text(action)
 	if SettingsManager.last_device == "touch":
 		if action == "mode_toggle":            # the on-screen switch is labelled with the stance you are IN
@@ -143,7 +145,7 @@ static func action_glyph(action: String) -> Dictionary:
 		if action == "item_use":               # the big button is named for what is in the hand; while searching it is the search, and the hand's own box is what to tap
 			return {"kind": "pill", "label": "HEAL" if not WorldState.is_scavenge_mode else "TAP IT"}
 		if str(SettingsManager.Scheme.entry(action).get("touch", "")) != "":
-			return {"kind": "pill", "label": word, "sign": {"attack": "hit", "interact": "use", "item_context": "force"}.get(action, action)}
+			return {"kind": "pill", "label": word, "sign": {"attack": "hit", "interact": "use", "search": "search", "item_context": "force"}.get(action, action)}
 	var spec: String = SettingsManager.active_spec(action)
 	if spec.begins_with("m:"):
 		return {"kind": "mouse", "button": int(spec.substr(2)), "label": word}

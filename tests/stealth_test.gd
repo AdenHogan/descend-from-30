@@ -930,7 +930,12 @@ func _test_prompt() -> void:
 	bf.add_child(bps)
 	bps.add_to_group("back_plane_spot")
 	await _pframes(4)
-	check(spot.search_owns_the_key(p) and spot.prompt_text() == "", "a wardrobe you can still search, in scavenge stance: the search owns [interact], no hide prompt")
+	check(not spot.search_owns_the_key(p) and spot.prompt_text() != "", "a wardrobe you can still search, in scavenge stance: search has its own key (round 84), so hiding is still offered")
+	var search_row: Array = SettingsManager.bindings["search"].duplicate()
+	SettingsManager.bindings["search"] = SettingsManager.bindings["interact"].duplicate()
+	await _pframes(4)
+	check(spot.search_owns_the_key(p) and spot.prompt_text() == "", "…and with both put on ONE key by the player, the search owns it and there is no hide prompt")
+	SettingsManager.bindings["search"] = search_row
 	WorldState.is_scavenge_mode = false
 	await _pframes(4)
 	check(not spot.search_owns_the_key(p) and spot.prompt_text() != "", "…and in combat stance it hides")

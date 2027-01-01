@@ -88,6 +88,9 @@ func _check_should_hide() -> void:
 
 
 func _hide_permanently() -> void:
+	if _says_key:
+		_says_key = false
+		HUD.hide_world_prompt(self)
 	visible = false
 	set_process(false)
 	is_in_range = false
@@ -124,6 +127,8 @@ func _process(delta: float) -> void:
 		WorldState.interaction_handled = false
 	if has_meta("ruin_scrap"):
 		_ruin_prompt(is_in_range)
+	else:
+		_search_prompt()
 	# Drive the real light to match the orb, with the same gentle pulse; colour follows the
 	# orb's state (hot pink while unsearched, near-white once searched-but-not-emptied).
 	var lvl = _activity()
@@ -262,6 +267,10 @@ func interact_ready() -> bool:
 	return is_selected and visible and WorldState.is_scavenge_mode and not WorldState.loot_open
 
 
+func interact_searches() -> bool:
+	return true
+
+
 func interact_x() -> float:
 	return global_position.x
 
@@ -306,11 +315,33 @@ func _take_ruin_scrap() -> void:
 	_hide_permanently()
 
 
+## A node says its key only when something else in reach is asking for the other one (a hiding place, a door): then both are named and each has its own. On its own the glow is enough.
+func _search_prompt() -> void:
+	var say: bool = interact_ready() and InteractArbiter.apart() and InteractArbiter.answers(self, true) and _other_key_wanted()
+	if say == _says_key:
+		return
+	_says_key = say
+	if say:
+		HUD.show_world_prompt(self, "[{take}] Search", global_position + Vector2(0, -6))
+	else:
+		HUD.hide_world_prompt(self)
+
+
+var _says_key: bool = false
+
+
+func _other_key_wanted() -> bool:
+	for n in get_tree().get_nodes_in_group(InteractArbiter.GROUP):
+		if is_instance_valid(n) and n != self and not InteractArbiter.searches(n) and InteractArbiter.world_of(n) == InteractArbiter.world_of(self) and InteractArbiter.answers(n):
+			return true
+	return false
+
+
 func _ruin_prompt(in_reach: bool) -> void:
 	if not is_ruin_scrap():
 		return
 	if in_reach and WorldState.is_scavenge_mode and not WorldState.loot_open:
-		HUD.show_world_prompt(self, "Scrap   [{interact}] Take", global_position + Vector2(0, -6))
+		HUD.show_world_prompt(self, "Scrap   [{take}] Take", global_position + Vector2(0, -6))
 	else:
 		HUD.hide_world_prompt(self)
 

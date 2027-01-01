@@ -3586,11 +3586,14 @@ func _input(event: InputEvent) -> void:
 			return
 
 	# The interact key (whatever it is bound to — it used to be a hard-coded E).
-	if event.is_action_pressed("interact") and not event.is_echo():
+	# Search first: Space (round 84); [interact] when nothing of its own is in reach.
+	var press: String = "search" if event.is_action_pressed("search") else ("interact" if event.is_action_pressed("interact") else "")
+	if press != "" and not event.is_echo():
 		WorldState.interaction_handled = false
 		var chosen = nearby[clamp(selected_index, 0, nearby.size() - 1)]
-		if InteractArbiter.take(chosen, true):         # a body / drop / door / [Talk] nearer than this node answers the press instead
+		if InteractArbiter.take(chosen, true, press):         # a body / drop / door / [Talk] nearer than this node answers the press instead
 			chosen.try_interact()
+			get_viewport().set_input_as_handled()
 		return
 
 

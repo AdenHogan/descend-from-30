@@ -378,6 +378,7 @@ func show_world_prompt(prompt_owner: Node, text: String, world_pos: Vector2) -> 
 	if not _world_prompts.has(id):
 		_world_prompts[id] = _make_world_prompt()
 	var e = _world_prompts[id]
+	e["raw"] = text
 	e["label"].text = SettingsManager.localize(text)
 	e["line"].text = e["label"].text
 	e["pos"] = world_pos
@@ -430,7 +431,9 @@ func _update_world_prompt() -> void:
 		panel.modulate.a = 0.0 if hush else 1.0
 		# ONE KEY, ONE MEANING (owner round 77, a door and a body each saying [E]: "two opportunities to press E, but when doing so enters the room. It's confusing"): only the thing the press would
 		# really go to (InteractArbiter) shows it. The other keeps what else it offers (a door's Listen), or steps aside.
-		var says: String = answer_free(e["label"].text) if _press_goes_elsewhere(instance_from_id(id)) else e["label"].text
+		if String(e["raw"]).contains("{take}"):            # the key that takes changes with the stance
+			e["label"].text = SettingsManager.localize(e["raw"])
+		var says: String = answer_free(e["label"].text, InteractArbiter.action_of(instance_from_id(id) as Node)) if _press_goes_elsewhere(instance_from_id(id)) else e["label"].text
 		e["line"].text = says
 		if says == "":
 			panel.modulate.a = 0.0
@@ -458,8 +461,8 @@ func _press_goes_elsewhere(who: Object) -> bool:
 
 
 ## A prompt without its [interact] key and what that key would do; "" when no other key is left in it.
-static func answer_free(text: String) -> String:
-	var key := "[%s]" % SettingsManager.action_text("interact")
+static func answer_free(text: String, action: String = "interact") -> String:
+	var key := "[%s]" % SettingsManager.action_text(action)
 	var a: int = text.find(key)
 	if a < 0:
 		return text

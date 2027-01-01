@@ -6,7 +6,7 @@ extends Node
 
 const EnemyFeet = preload("res://scripts/enemy_feet.gd")
 const KIT := ["002", "035", "030", "015", "016", "021", "003", "010", "012", "020"]
-const PRESS := {"interact": 14, "move_up": 9, "attack": 9, "push": 4, "mode_toggle": 6, "item_context": 9, "listen": 3, "crouch_toggle": 3, "whistle": 1, "rest": 1, "open_pack": 4, "item_use": 4, "item_next": 3,
+const PRESS := {"interact": 14, "search": 9, "move_up": 9, "attack": 9, "push": 4, "mode_toggle": 6, "item_context": 9, "listen": 3, "crouch_toggle": 3, "whistle": 1, "rest": 1, "open_pack": 4, "item_use": 4, "item_next": 3,
 	"item_prev": 2, "item_slot_1": 2, "item_slot_2": 2, "item_slot_3": 1, "move_down": 4, "open_journal": 1, "pause": 1, "ui_cancel": 2, "ui_accept": 3, "ui_focus_next": 2, "ui_left": 1, "ui_right": 1}
 
 var rng := RandomNumberGenerator.new()

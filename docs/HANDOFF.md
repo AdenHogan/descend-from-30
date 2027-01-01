@@ -1,9 +1,10 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2027-01-01, after round **83**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2027-01-01, after round **84**.
 
 ## Where things stand
 
+- **Round 84: Space searches and takes, E hides / opens / talks** while scavenging (`docs/CONTROLS.md`); untried on a real pad or phone.
 - **Rounds 80-83: controls and looks.** Touch buttons as signs, every menu and every word of the game in one pixel face (`MenuLook`), cash / scrap / junk redrawn, the opening's title on black, its roof tidied. The full gate has NOT been run since (only suites by name). Next when the owner says: the barricade-keeper quest, then 005 the Prepper; more sound effects (ambience, heartbeat) offered.
 - **The owner's order: enemies, then hazards, then the NPC overhaul.** Built: per-kind numbers and cadence (55), fear of fire for every kind that walks (55a, 59), flanking (58), the first biome enemy, the **Overgrown
   Servant**, floors 12-6 (59), **enemy tuning: the things take turns** (60); fire rebuilt and the sprinkler panel (55b-55d); survivors' fights that end and pay (58).

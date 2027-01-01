@@ -681,7 +681,7 @@ func _pickup_drops(p, scene: Node, reach: float) -> bool:
 					return false
 				bot._anomaly("DROP_NOT_TAKEN", "floor %d: pressed [interact] on a %s drop %d times and it stayed on the floor (bag %s, free slots %d, drop x=%d, player x=%d, hidden=%s, who would answer a press here (the nearest does - InteractArbiter): %s)" % [WorldState.current_floor, bid, tries - 1, _inv_signature(), free_slots(), int(best.global_position.x), int(p.global_position.x), str(p.hide_spot.name) if p.hide_spot != null and is_instance_valid(p.hide_spot) else "no", bot.interact_members_text(p, 160.0)])
 				return false
-			bot.tap("interact")
+			bot.tap(InteractArbiter.take_action())
 			count("drops_picked")
 			bot.after(0.3, func(): _note_drop(before))
 		return true

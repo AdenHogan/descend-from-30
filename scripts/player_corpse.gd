@@ -65,7 +65,7 @@ func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group("player") and not spent:
 		player = body
 		player_nearby = true
-		HUD.show_world_prompt(self, "Fallen survivor   [{interact}] Recover", global_position)
+		HUD.show_world_prompt(self, "Fallen survivor   [{take}] Recover", global_position)
 
 
 func _on_body_exited(body: Node2D) -> void:
@@ -100,7 +100,7 @@ func _process(delta: float) -> void:
 		_light.texture_scale = 0.04 + 0.03 * lvl
 	if not player_nearby:
 		return
-	if Input.is_action_just_pressed("interact") and InteractArbiter.take(self):
+	if InteractArbiter.take_pressed(self):
 		_recover()
 
 
@@ -114,6 +114,10 @@ func _other_is_nearer() -> bool:
 ## An [interact] member (InteractArbiter): the body, the player at it.
 func interact_ready() -> bool:
 	return player_nearby
+
+
+func interact_searches() -> bool:
+	return true
 
 
 func interact_x() -> float:

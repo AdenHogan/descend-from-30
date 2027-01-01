@@ -23,6 +23,11 @@ extends RefCounted
 # first, then a fallen character's body, then a door, then a lift, then everything else; equal on all of those, the older node.
 # `beaten(self)` is the read-only form ("would another member answer instead?") the tests and the older helper names use.
 
+# TWO KEYS (round 84, owner: "when I have an item I want to search or take, but then it's right in front of a hiding spot... the game prioritises hide"). What is SEARCHED or TAKEN (a scavenge node, a drop, a
+# body, the pack on the floor: a member whose `interact_searches()` is true) answers [search] (Space) while scavenging; everything else (hide, doors, talk, lifts, benches) answers [interact] (E). The two kinds no
+# longer compete: nearest-wins is settled inside each. [interact] still searches when nothing of its own is in reach, so E alone beside a drop picks it up as it always did. In combat Space is the blow, so
+# there both kinds are on [interact] and the one rule above holds over all of them; so it does when the player has bound both actions to one key.
+
 const GROUP := "interact_answer"
 
 const RANK_TALK := 0
@@ -36,10 +41,54 @@ static var _claimed_msec: int = -100000
 const CLAIM_MSEC := 50        # a press claimed by the player themself is spent for this long (one frame's physics step and idle step are a few ms apart; nobody presses twice in 50 ms)
 
 
+## Are search and interact on different keys just now?
+static func apart() -> bool:
+	if not WorldState.is_scavenge_mode:
+		return false
+	if SettingsManager.last_device == "touch":
+		return true
+	for spec in SettingsManager.bindings.get("search", []):
+		if spec != "" and spec in SettingsManager.bindings.get("interact", []):
+			return false
+	return true
+
+
+## The action that searches and takes in the stance the player is in.
+static func take_action() -> String:
+	return "search" if WorldState.is_scavenge_mode else "interact"
+
+
+static func searches(n: Node) -> bool:
+	return n != null and n.has_method("interact_searches") and bool(n.call("interact_searches"))
+
+
+## The action `me` answers (what its prompt names).
+static func action_of(me: Node) -> String:
+	return take_action() if searches(me) else "interact"
+
+
+## A search / take member's press, polled: [search], or [interact] when no door / hiding place / person would have it.
+static func take_pressed(me: Node) -> bool:
+	var first: String = take_action()
+	if Input.is_action_just_pressed(first) and take(me, false, first):
+		return true
+	return first != "interact" and Input.is_action_just_pressed("interact") and take(me, false, "interact")
+
+
+## The thing a [search] press would go to in `player`'s world, or null (player.gd asks before the same key swings).
+static func search_target(player: Node) -> Node:
+	if player == null or not player.is_inside_tree() or not WorldState.is_scavenge_mode:
+		return null
+	for n in player.get_tree().get_nodes_in_group(GROUP):
+		if is_instance_valid(n) and searches(n) and _world(n) == _world(player) and answers(n, false, "search"):
+			return n
+	return null
+
+
 ## The nearest ready member answers; true for `me` only (and only once a frame). `assume_ready` = `me` is the node a caller has already
 ## chosen (the Tab-selected scavenge node): its own readiness is not asked again.
-static func take(me: Node, assume_ready: bool = false) -> bool:
-	if not answers(me, assume_ready):
+static func take(me: Node, assume_ready: bool = false, action: String = "") -> bool:
+	if not answers(me, assume_ready, action):
 		return false
 	var frame: int = Engine.get_process_frames()
 	if _taken_frame == frame or Time.get_ticks_msec() - _claimed_msec < CLAIM_MSEC:
@@ -57,7 +106,7 @@ static func claim() -> void:
 
 
 ## Would `me` be the one to answer right now? (Read-only: claims nothing.)
-static func answers(me: Node, assume_ready: bool = false) -> bool:
+static func answers(me: Node, assume_ready: bool = false, action: String = "") -> bool:
 	if me == null or not is_instance_valid(me):
 		return false
 	if WorldState.loot_open:
@@ -68,7 +117,7 @@ static func answers(me: Node, assume_ready: bool = false) -> bool:
 		return false                     # out of breath, on the floor (player.is_exhausted, docs/STAMINA.md): nothing answers a press until they are up
 	if not assume_ready and not _ready(me):
 		return false
-	return _better_than(me) == null
+	return _better_than(me, action) == null
 
 
 ## Is there another member that would answer instead of `me`? (`me` need not be ready itself — the helper names the tests use.)
@@ -78,7 +127,7 @@ static func beaten(me: Node) -> bool:
 
 ## A member that outranks `me`, or null. Only members of the SAME world compete (a floor, a flat, the hallway…: the nearest ancestor with a Player child), each
 ## measured from that world's own player — a stair pan's backdrop floor, or a floor left in the tree, is another world and never answers for this one.
-static func _better_than(me: Node) -> Node:
+static func _better_than(me: Node, action: String = "") -> Node:
 	var tree: SceneTree = me.get_tree()
 	if tree == null:
 		return null
@@ -87,11 +136,14 @@ static func _better_than(me: Node) -> Node:
 	if p == null or not is_instance_valid(p):
 		return null
 	var px: float = p.global_position.x
+	var split: bool = apart()
+	var mine_searches: bool = searches(me)
+	var on_interact: bool = split and mine_searches and action == "interact"      # a searched thing asked about the OTHER key: anything of that key's own comes first
 	# A BODY COMES BEFORE A DOOR (owner round 77: standing at a body beside flat 2905, [E] went into the flat). It is searched once and is then out of the way; the door is still there after. So while a body
 	# would answer, no door counts as nearer than it. (One floor under every door's distance, not a rule between pairs: three things in reach can then never each lose to another.)
 	var body_at := -1.0
 	for n in tree.get_nodes_in_group(GROUP):
-		if is_instance_valid(n) and not n.is_queued_for_deletion() and n.is_inside_tree() and _rank(n) == RANK_BODY and _world(n) == world and _ready(n):
+		if not split and is_instance_valid(n) and not n.is_queued_for_deletion() and n.is_inside_tree() and _rank(n) == RANK_BODY and _world(n) == world and _ready(n):
 			var kb := _key(n, px, -1.0)
 			if int(kb[0]) == 0 and (body_at < 0.0 or float(kb[1]) < body_at):
 				body_at = float(kb[1])
@@ -101,8 +153,12 @@ static func _better_than(me: Node) -> Node:
 			continue
 		if _world(n) != world:
 			continue
+		if split and searches(n) != mine_searches and not on_interact:
+			continue
 		if not _ready(n):
 			continue
+		if on_interact and not searches(n):
+			return n
 		if _less(_key(n, px, body_at), mine):
 			return n
 	return null

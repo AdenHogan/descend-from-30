@@ -39,6 +39,7 @@ const ACTIONS := [
 	{"id": "rest", "label": "Rest", "group": "Combat", "kb": ["k:T", ""], "pad": ["j:8", ""], "touch": "REST"},
 
 	{"id": "interact", "label": "Interact / Enter", "group": "Interact", "kb": ["k:E", ""], "pad": ["j:0", ""], "touch": "USE"},
+	{"id": "search", "label": "Search / Take (Scavenge)", "group": "Interact", "kb": ["k:Space", ""], "pad": ["j:2", ""], "touch": "SEARCH"},
 	{"id": "item_context", "label": "Force / Barricade", "group": "Interact", "kb": ["k:X", ""], "pad": ["j:14", ""], "touch": "FORCE"},
 
 	{"id": "open_pack", "label": "Backpack", "group": "Items", "kb": ["k:B", "k:I"], "pad": ["j:11", ""], "touch": "PACK"},
@@ -55,9 +56,13 @@ const ACTIONS := [
 	{"id": "pause", "label": "Pause", "group": "Menus", "kb": ["k:Escape", ""], "pad": ["j:6", ""], "touch": "PAUSE"},
 ]
 
+# The one button two actions may hold (owner 2027-01-01: "search to the space bar, which then acts as the mirror to combat"): the attack key IS the search key while scavenging, where nobody swings.
+# Search may also be put on the interact key; the two then share it by distance as they used to (InteractArbiter.apart()).
+const MAY_SHARE := {"search": ["attack", "interact"], "attack": ["search"], "interact": ["search"]}
+
 # Actions the game cannot be played without: a rebind that would leave one with NO binding on a
 # device family is refused (it swaps instead — see SettingsManager.rebind_slot).
-const ESSENTIAL := ["move_left", "move_right", "interact", "attack", "pause"]
+const ESSENTIAL := ["move_left", "move_right", "interact", "search", "attack", "pause"]
 
 # What the pad's menus do (added to Godot's ui_* actions by SettingsManager; the keyboard side of
 # those is Godot's own and is not remappable). A / B follow the platform's accept / back.
