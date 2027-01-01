@@ -87,7 +87,7 @@ func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "ElevatorUI"
 	add_child(layer)
-	var font := preload("res://assets/fonts/PixelOperator8.ttf")
+	var font := preload("res://assets/fonts/menu/Jersey10.ttf")
 
 	# UI lives in the black margins AROUND the narrow car: readout above, controls below —
 	# the cramped car itself stays clear (the rider nearly fills it).
@@ -98,21 +98,21 @@ func _build_ui() -> void:
 	# Big floor readout above the car (ticks through floors during the ride).
 	_floor_label = Label.new()
 	_floor_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_floor_label.offset_top = car_top - 42.0
+	_floor_label.offset_top = car_top - 58.0
 	_floor_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_floor_label.add_theme_font_override("font", font)
-	_floor_label.add_theme_font_size_override("font_size", 26)
+	_floor_label.add_theme_font_size_override("font_size", 48)
 	_floor_label.add_theme_color_override("font_color", Color(0.95, 0.82, 0.35))
 	layer.add_child(_floor_label)
 
 	_title_label = Label.new()
 	_title_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_title_label.offset_top = car_top - 62.0
+	_title_label.offset_top = car_top - 78.0
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.add_theme_font_override("font", font)
-	_title_label.add_theme_font_size_override("font_size", 12)
+	_title_label.add_theme_font_size_override("font_size", 24)
 	_title_label.add_theme_color_override("font_color", Color(0.7, 0.72, 0.78))
-	_title_label.text = "LIFT"
+	_title_label.text = "Lift"
 	layer.add_child(_title_label)
 
 	# Direction choices below the car (idle only).
@@ -120,16 +120,16 @@ func _build_ui() -> void:
 	_choices.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_choices.offset_top = car_bot + 14.0
 	_choices.alignment = BoxContainer.ALIGNMENT_CENTER
-	_choices.add_theme_constant_override("separation", 6)
+	_choices.add_theme_constant_override("separation", -2)
 	layer.add_child(_choices)
 
 	var up_dest := _dest(1)
 	var down_dest := _dest(-1)
 	if WorldState.can_ride_elevator():
-		_choices.add_child(_choice_label(font, "[ ↑ ]  Go UP to floor %d" % up_dest, up_dest != _origin_floor))
-	_choices.add_child(_choice_label(font, "[ ↓ ]  Go DOWN to floor %d" % down_dest, down_dest != _origin_floor))
+		_choices.add_child(_choice_label(font, "[ ↑ ]  Go up to floor %d" % up_dest, up_dest != _origin_floor))
+	_choices.add_child(_choice_label(font, "[ ↓ ]  Go down to floor %d" % down_dest, down_dest != _origin_floor))
 	var hint := _choice_label(font, "The maintenance worker is holding it on: one trip down." if _offered() else "3 fuses fitted — this ride spends them.", false)
-	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_font_size_override("font_size", 24)
 	_choices.add_child(hint)
 
 	_refresh_floor_readout()
@@ -150,7 +150,7 @@ func _choice_label(font: Font, text: String, enabled: bool) -> Label:
 	lb.size_flags_horizontal = Control.SIZE_FILL
 	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lb.add_theme_font_override("font", font)
-	lb.add_theme_font_size_override("font_size", 14)
+	lb.add_theme_font_size_override("font_size", 24)
 	lb.add_theme_color_override("font_color", Color(0.86, 0.9, 0.95) if enabled else Color(0.5, 0.5, 0.54))
 	return lb
 
@@ -218,7 +218,7 @@ func _arrive() -> void:
 	_direction = 0
 	WorldState.current_floor = _dest_floor
 	_floor_label.text = "Floor %d" % _dest_floor
-	_title_label.text = "LIFT"
+	_title_label.text = "Lift"
 	_choices.visible = _his_ride
 	# Commit the ride now (single-use: 3 more fuses for the next trip).
 	if _his_ride:
@@ -260,7 +260,7 @@ func _over_the_speaker(moment: String) -> void:
 	for c in _choices.get_children():
 		_choices.remove_child(c)
 		c.queue_free()
-	_choices.add_child(_choice_label(preload("res://assets/fonts/PixelOperator8.ttf"), "\u201c%s\u201d" % line, true))
+	_choices.add_child(_choice_label(preload("res://assets/fonts/menu/Jersey10.ttf"), "\u201c%s\u201d" % line, true))
 	_choices.visible = true
 
 

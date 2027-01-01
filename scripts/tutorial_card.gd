@@ -13,37 +13,37 @@ class_name TutorialCard
 ## `keys`: what to press - an input action, "move" (left / right together) or "click" (mouse only: "or" + a left-click). `sub` may be one line, or one a device.
 ## `done`: leaving this task means it was done (the card ticks it off); without it the task can also just be stepped away from.
 const TASKS := {
-	"move": {"title": "WALK", "keys": ["move", "click"], "done": true,
+	"move": {"title": "Walk", "keys": ["move", "click"], "done": true,
 		"sub": {"kbm": "Go left. You can also click where you want to go.", "pad": "Go left, along the corridor.", "touch": "Go left. You can also tap where you want to go."}},
-	"goto_3003": {"title": "GO TO FLAT 3003", "keys": ["move", "click"], "sub": "Your neighbour has your spare key."},
-	"enter_3003": {"title": "GO IN", "keys": ["interact", "click"], "sub": "The door is open."},
-	"look": {"title": "FIND MRS DELACROIX", "keys": ["move", "click"], "sub": "She must be further in."},
-	"shove": {"title": "SHOVE HER BACK", "keys": ["push"], "done": true, "sub": "A shove buys you a few seconds."},
-	"to_scavenge": {"title": "SWITCH TO SCAVENGE", "keys": ["mode_toggle"], "sub": "Scavenge is for searching. You can't fight in it."},
-	"to_combat": {"title": "SWITCH TO COMBAT", "keys": ["mode_toggle"], "sub": "Combat is for fighting. You can't search in it."},
-	"goto_spot": {"title": "FIND A WEAPON", "keys": ["move", "click"], "sub": "Walk to a glowing spot. Something in here will do."},
-	"search": {"title": "SEARCH HERE", "keys": ["interact", "click"], "sub": "Stand still until the search is finished."},
-	"swing": {"title": "HIT HER", "keys": ["attack"], "done": true, "sub": "Get close, face her, and swing. Twice should do it."},
-	"backpack": {"title": "PICK UP THE BACKPACK", "keys": ["interact", "click"], "done": true, "sub": "It's by the door. You can carry more with it."},
-	"heal": {"title": "PATCH YOURSELF UP", "keys": ["item_use"], "done": true, "sub": "The bandages are in your hand."},
-	"take_key": {"title": "PICK UP THE KEY", "keys": ["interact", "click"], "done": true, "sub": "She dropped it."},
-	"leave": {"title": "LEAVE THE FLAT", "keys": ["move", "click"], "sub": "Walk back out of the front door."},
-	"get_key": {"title": "GO BACK FOR THE KEY", "keys": ["move", "click"], "sub": "It's still in 3003."},
-	"goto_3002": {"title": "GO TO FLAT 3002", "keys": ["move", "click"], "sub": "You have the key to it now."},
-	"door_scavenge": {"title": "SWITCH TO SCAVENGE", "keys": ["mode_toggle"], "done": true, "sub": "Locks and boards need both hands. Doors are worked in Scavenge."},
-	"use_key": {"title": "USE THE KEY", "keys": ["item_context", "click"], "done": true, "sub": "Doors like this want a key, or force."},
-	"enter_3002": {"title": "GO IN", "keys": ["interact", "click"], "sub": "It's unlocked."},
-	"search_room": {"title": "SEARCH THE FLAT", "keys": ["interact", "click"], "sub": "Glowing spots can be searched. Take what helps."},
-	"hall_fight": {"title": "HIT IT, OR SHOVE AND RUN", "keys": ["attack", "push"], "done": true, "sub": "You don't have to fight everything."},
-	"free": {"title": "SEARCH MORE, OR GO DOWN", "keys": [], "sub": "The stairs are at the left end. There's no coming back up."},
+	"goto_3003": {"title": "Go to flat 3003", "keys": ["move", "click"], "sub": "Your neighbour has your spare key."},
+	"enter_3003": {"title": "Go in", "keys": ["interact", "click"], "sub": "The door is open."},
+	"look": {"title": "Find Mrs Delacroix", "keys": ["move", "click"], "sub": "She must be further in."},
+	"shove": {"title": "Shove her back", "keys": ["push"], "done": true, "sub": "A shove buys you a few seconds."},
+	"to_scavenge": {"title": "Switch to Scavenge", "keys": ["mode_toggle"], "sub": "Scavenge is for searching. You can't fight in it."},
+	"to_combat": {"title": "Switch to Combat", "keys": ["mode_toggle"], "sub": "Combat is for fighting. You can't search in it."},
+	"goto_spot": {"title": "Find a weapon", "keys": ["move", "click"], "sub": "Walk to a glowing spot. Something in here will do."},
+	"search": {"title": "Search here", "keys": ["interact", "click"], "sub": "Stand still until the search is finished."},
+	"swing": {"title": "Hit her", "keys": ["attack"], "done": true, "sub": "Get close, face her, and swing. Twice should do it."},
+	"backpack": {"title": "Pick up the backpack", "keys": ["interact", "click"], "done": true, "sub": "It's by the door. You can carry more with it."},
+	"heal": {"title": "Patch yourself up", "keys": ["item_use"], "done": true, "sub": "The bandages are in your hand."},
+	"take_key": {"title": "Pick up the key", "keys": ["interact", "click"], "done": true, "sub": "She dropped it."},
+	"leave": {"title": "Leave the flat", "keys": ["move", "click"], "sub": "Walk back out of the front door."},
+	"get_key": {"title": "Go back for the key", "keys": ["move", "click"], "sub": "It's still in 3003."},
+	"goto_3002": {"title": "Go to flat 3002", "keys": ["move", "click"], "sub": "You have the key to it now."},
+	"door_scavenge": {"title": "Switch to Scavenge", "keys": ["mode_toggle"], "done": true, "sub": "Locks and boards need both hands. Doors are worked in Scavenge."},
+	"use_key": {"title": "Use the key", "keys": ["item_context", "click"], "done": true, "sub": "Doors like this want a key, or force."},
+	"enter_3002": {"title": "Go in", "keys": ["interact", "click"], "sub": "It's unlocked."},
+	"search_room": {"title": "Search the flat", "keys": ["interact", "click"], "sub": "Glowing spots can be searched. Take what helps."},
+	"hall_fight": {"title": "Hit it, or shove and run", "keys": ["attack", "push"], "done": true, "sub": "You don't have to fight everything."},
+	"free": {"title": "Search more, or go down", "keys": [], "sub": "The stairs are at the left end. There's no coming back up."},
 }
 
 const TOP := 14.0
 const GLYPH_H := 46.0
 const PAD := 18.0
-const PX_TITLE := 30
-const PX_SUB := 20
-const SUB_W := 470.0             # the longest a line under the title may be before it is shrunk to fit
+const PX_TITLE := MenuLook.TEXT
+const PX_SUB := MenuLook.SMALL
+const SUB_W := 470.0             # the longest a line under the title may be before it takes two rows
 const TICK_TIME := 0.7           # a finished task stays this long with its tick on
 const IN_TIME := 0.22
 const EDGE := 54.0               # the arrow's distance from the screen edge when what it points at is off the screen
@@ -160,17 +160,22 @@ static func action_glyph(action: String) -> Dictionary:
 
 # ---------------------------------------------------------------------------------------------------------------------------------- drawing
 
+## The line under the title, on two rows when it is a long one (never shrunk: it is read by somebody who has never played).
+func _sub_lines() -> Array:
+	return Array(Lamp.wrap_two("body", sub_of(shown_id), PX_SUB, SUB_W)["lines"])
+
+
 func _text_w(kind: String, s: String, px: int) -> float:
 	return Lamp.font(kind).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 
 
 static func glyph_w(g: Dictionary, h: float) -> float:
 	match str(g["kind"]):
-		"or": return Lamp.font("body").get_string_size("or", HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		"or": return Lamp.font("body").get_string_size("or", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 		"mouse": return h * 0.72
 		"face", "dpad": return h
 		"stick": return h * 1.55
-	var w: float = Lamp.font("head").get_string_size(str(g["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 26 if str(g["label"]).length() <= 2 else 21).x
+	var w: float = Lamp.font("head").get_string_size(str(g["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 32 if str(g["label"]).length() <= 2 else 24).x
 	if bool(g.get("stance", false)):
 		return h * 1.95                        # (the switch itself: a hand and a blade)
 	return maxf(h, w + 26.0) + (54.0 if TouchStick.SIGNS.has(str(g.get("sign", ""))) else 0.0)
@@ -184,9 +189,9 @@ func card_rect() -> Rect2:
 	var gw := 0.0
 	for g in gs:
 		gw += glyph_w(g, GLYPH_H) + 8.0
-	var tw: float = maxf(_text_w("head", title_of(shown_id), PX_TITLE), minf(_text_w("body", sub_of(shown_id), PX_SUB), SUB_W))
+	var tw: float = maxf(_text_w("head", title_of(shown_id), PX_TITLE), _sub_lines().map(func(l): return _text_w("body", l, PX_SUB)).max())
 	var w: float = PAD * 2.0 + gw + (10.0 if gw > 0.0 else 0.0) + tw
-	return Rect2(roundf((1152.0 - w) * 0.5), TOP, w, 80.0)
+	return Rect2(roundf((1152.0 - w) * 0.5), TOP, w, 80.0 + 22.0 * float(_sub_lines().size() - 1))
 
 
 func _draw() -> void:
@@ -207,8 +212,11 @@ func _draw() -> void:
 	if x > r.position.x + PAD:
 		x += 10.0
 	var tw: float = r.end.x - PAD - x + 2.0
-	Lamp.text(self, "head", Vector2(x, cy - 5.0), title_of(shown_id), PX_TITLE, Lamp.fade(Lamp.GREEN if done else Lamp.TEXT, a), tw)
-	Lamp.text(self, "body", Vector2(x, cy + 24.0), "Done" if done else sub_of(shown_id), PX_SUB, Lamp.fade(Lamp.BODY, a), tw)
+	var rows: Array = ["Done"] if done else _sub_lines()
+	var ty: float = cy - 11.0 * float(_sub_lines().size() - 1)
+	Lamp.text(self, "head", Vector2(x, ty - 5.0), title_of(shown_id), PX_TITLE, Lamp.fade(Lamp.GREEN if done else Lamp.TEXT, a), tw)
+	for i in rows.size():
+		Lamp.text(self, "body", Vector2(x, ty + 21.0 + 22.0 * float(i)), rows[i], PX_SUB, Lamp.fade(Lamp.BODY, a), tw)
 	if done:
 		var c := Vector2(r.end.x - 6.0, r.position.y + 6.0)
 		draw_circle(c, 15.0, Lamp.fade(Lamp.GREEN, a), true, -1.0, true)
@@ -273,13 +281,13 @@ static func draw_glyph(ci: CanvasItem, g: Dictionary, r: Rect2, press: float, a:
 	var lit := Lamp.fade(Lamp.BRASS_HI, a)
 	match str(g["kind"]):
 		"or":
-			Lamp.text(ci, "body", Vector2(r.position.x, c.y + 7.0), "or", 20, Lamp.fade(Lamp.SOFT, a), r.size.x + 2.0)
+			Lamp.text(ci, "body", Vector2(r.position.x, c.y + 7.0), "or", 24, Lamp.fade(Lamp.SOFT, a), r.size.x + 2.0)
 		"key":
 			_plate(ci, r, Color(0.48, 0.45, 0.39, a), dark, 8)                                   # the cap's side
 			var top := Rect2(r.position + Vector2(0, press), r.size - Vector2(0, 6.0))
 			_plate(ci, top, pale, dark, 8)
 			_plate(ci, top.grow(-5.0), Color(1.0, 0.98, 0.93, a), Color(0.80, 0.76, 0.67, a), 5)
-			_word(ci, str(g["label"]), top.get_center(), dark, 26 if str(g["label"]).length() <= 2 else 21)
+			_word(ci, str(g["label"]), top.get_center(), dark, 32 if str(g["label"]).length() <= 2 else 24)
 		"mouse":
 			_plate(ci, r, pale, dark, int(r.size.x * 0.5))
 			var half := Rect2(r.position + Vector2(3, 3), Vector2(r.size.x * 0.5 - 4.0, r.size.y * 0.42 - 3.0))

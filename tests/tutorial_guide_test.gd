@@ -131,7 +131,7 @@ func _test_lines_wait() -> void:
 	check(TutorialManager._queue.size() == 1, "the same words are never queued twice")
 	check(get_tree().paused and HUD.dialogue_panel.visible and HUD.dialogue_label.text == "first", "a line stops the game and stays up")
 	check(HUD.dialogue_hint.visible and HUD.dialogue_hint.text == "Click to continue", "…and says how to go on (%s)" % HUD.dialogue_hint.text)
-	check(HUD.dialogue_label.get_theme_font_size("font_size") >= 20 and HUD.dialogue_label.get_theme_font("font") != HUD.DIALOGUE_FONT, "…in the large reading face")
+	check(HUD.dialogue_label.get_theme_font_size("font_size") >= MenuLook.TEXT and HUD.BUBBLE_PX < MenuLook.TEXT, "…a size larger than a passing line")
 	await _press_key(KEY_K)
 	check(TutorialManager.is_waiting() and HUD.dialogue_label.text == "first", "a press in the first instant does not throw it away")
 	for i in 200:

@@ -16,7 +16,7 @@ var revealing: bool = false        # the last part of `to_scene`: the new scene 
 
 # The big-word card (`end_card`: a heading over one line, centred), in the game's pixel font.
 const TITLE_FONT := MenuLook.FONT
-const SUB_FONT := preload("res://assets/fonts/PixelOperator8.ttf")
+const SUB_FONT := preload("res://assets/fonts/menu/Jersey10.ttf")
 # Warm gold morning → deep orange afternoon → cold blue night (the word's colour).
 const TIME_WORD_COLORS := [
 	Color(1.00, 0.86, 0.45),
@@ -42,7 +42,7 @@ func _ready() -> void:
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 24)
+	label.add_theme_font_size_override("font_size", MenuLook.TEXT)
 	label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9, 1.0))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.modulate.a = 0.0
@@ -69,7 +69,7 @@ func _build_survive_card() -> void:
 	add_child(survive_box)
 	survive_title = _card_label(TITLE_FONT, 64, SURVIVE_HEADING)
 	survive_box.add_child(survive_title)
-	survive_sub = _card_label(SUB_FONT, 22, SURVIVE_INK)
+	survive_sub = _card_label(SUB_FONT, 32, SURVIVE_INK)
 	survive_box.add_child(survive_sub)
 	# The stats: a two-column table (labels right-aligned, values left) centred under the heading.
 	var centre := CenterContainer.new()
@@ -81,7 +81,7 @@ func _build_survive_card() -> void:
 	survive_stats.add_theme_constant_override("v_separation", 8)
 	survive_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	centre.add_child(survive_stats)
-	survive_hint = _card_label(SUB_FONT, 14, SURVIVE_DIM)
+	survive_hint = _card_label(SUB_FONT, 24, SURVIVE_DIM)
 	survive_hint.text = "[continue]"
 	survive_box.add_child(survive_hint)
 
@@ -114,11 +114,11 @@ func survived_card(heading: String, line: String, stats: Array, art: Texture2D =
 		survive_stats.remove_child(c)
 		c.queue_free()
 	for row in stats:
-		var k := _card_label(SUB_FONT, 18, SURVIVE_DIM)
+		var k := _card_label(SUB_FONT, 24, SURVIVE_DIM)
 		k.text = String(row[0])
 		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		survive_stats.add_child(k)
-		var v := _card_label(SUB_FONT, 18, SURVIVE_INK)
+		var v := _card_label(SUB_FONT, 24, SURVIVE_INK)
 		v.text = String(row[1])
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		survive_stats.add_child(v)

@@ -113,7 +113,7 @@ const ARRIVAL_MARGIN := 14.0            # + clear air between them and a body st
 const MODULE_WINDOW_Y := 262.0
 const MODULE_WINDOW_INSET := ModuleGeo.WINDOW_INSET
 const CLICK_RADIUS = 10.0
-const UI_FONT = preload("res://assets/fonts/PixelOperator8.ttf")
+const UI_FONT = preload("res://assets/fonts/menu/Jersey10.ttf")
 const BalconyGeo = preload("res://scripts/balcony_geo.gd")
 
 # The apartment interior in world space (tilemap measured y 207..367 = 160px
@@ -1192,7 +1192,7 @@ func _build_modules(entrance_side: String, live: bool) -> void:
 		var room_label = instance.get_node_or_null("ColorRect/Label")
 		if room_label != null:
 			room_label.add_theme_font_override("font", UI_FONT)
-			room_label.add_theme_font_size_override("font_size", 10)
+			room_label.add_theme_font_size_override("font_size", 16)
 		# Study/dining modules carry a Balcony node; reveal it only on a real
 		# balcony slot (seeded pairs). Art shows on BOTH halves of a pair; only
 		# the TOP gets a descent trigger, so descent is one-and-done.

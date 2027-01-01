@@ -423,3 +423,4 @@ Latest rounds (detail in the log): 49n the interact arbiter; 49o-49t hiding plac
 80 **controls like the games people know**: a touch button is a sign and a small word (`tools/art/touch_icons.py`, `SIGNS`), the big one shows what is in hand; double click / tap runs, in either stance; a blow while searching brings up combat.
 81 **the menus match**: every menu's words go through `scripts/menu_look.gd` (`MenuLook`, a pixel face, sizes in multiples of 16); the logo's lettering is the logo's alone.
 82 the shop, the workbench, the sprinkler map, Legacy and the door are on `MenuLook` too; **the handprint is finished: add nothing round it**.
+83 **one face for every word** (`MenuLook.FONT`, the project's default font too; 24 and 32 over the live game, sentence case): a new screen never brings another (`lamp_test` refuses it); only the journal's paper, the blood and the logo differ.

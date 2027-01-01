@@ -92,6 +92,6 @@ func _draw() -> void:
 	# the key hint under it
 	var font: Font = get_theme_default_font()
 	var col: Color = AMBER if (hovered or is_pack_open) else Color(0.64, 0.61, 0.53)
-	var y: float = h + 14.0
-	draw_string_outline(font, Vector2(ox, y), "[%s]" % key_text, HORIZONTAL_ALIGNMENT_CENTER, w, 13, 4, Color(0, 0, 0, 0.9))
-	draw_string(font, Vector2(ox, y), "[%s]" % key_text, HORIZONTAL_ALIGNMENT_CENTER, w, 13, col)
+	var y: float = h + 15.0
+	draw_string_outline(font, Vector2(ox, y), "[%s]" % key_text, HORIZONTAL_ALIGNMENT_CENTER, w, MenuLook.SMALL, 4, Color(0, 0, 0, 0.9))
+	draw_string(font, Vector2(ox, y), "[%s]" % key_text, HORIZONTAL_ALIGNMENT_CENTER, w, MenuLook.SMALL, col)

@@ -28,7 +28,7 @@ func _ready() -> void:
 # fixed-size, non-wrapping labels grew rightward from their left edge — the run lines ran off the screen and the block sat off-centre).
 const SIDE_MARGIN := 146.0
 const HEAD_FONT := MenuLook.FONT
-const BODY_FONT := preload("res://assets/fonts/PixelOperator8.ttf")
+const BODY_FONT := preload("res://assets/fonts/menu/Jersey10.ttf")
 
 
 func _build_ui() -> void:
@@ -90,7 +90,7 @@ func _build_ui() -> void:
 				extra.append("%d aided" % int(r["npcs"]))
 		_line(column, line, MenuLook.TEXT, Words.CREAM, HEAD_FONT)
 		if not extra.is_empty():
-			_line(column, ", ".join(extra), 16, MenuLook.FAINT.lightened(0.15), BODY_FONT)
+			_line(column, ", ".join(extra), 24, MenuLook.FAINT.lightened(0.15), BODY_FONT)
 	if not scored.is_empty():
 		_gap(column, 14)
 		_line(column, "Descent Valour  +%d   (banked %d)" % [int(WorldState.last_valour.get("total", 0)), WorldState.valour], MenuLook.TEXT, Words.GOLD, HEAD_FONT)
@@ -99,7 +99,7 @@ func _build_ui() -> void:
 		for d in WorldState.carry_items:
 			names.append(WorldState._handoff_label(WorldState.instance_from_dict(d)))
 		_gap(column, 6)
-		_line(column, "The shopkeeper keeps for your next game: %s" % ", ".join(names), 16, MenuLook.FAINT.lightened(0.15), BODY_FONT)
+		_line(column, "The shopkeeper keeps for your next game: %s" % ", ".join(names), 24, MenuLook.FAINT.lightened(0.15), BODY_FONT)
 	_gap(column, 18)
 
 	var btn = _button(column, "Return to Title")

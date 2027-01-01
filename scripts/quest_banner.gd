@@ -6,8 +6,7 @@ extends PanelContainer
 # Pure display (never swallows a click), runs while the game is paused so a
 # line that pauses can't strand it. `show_banner` is the one entry (HUD.show_quest_banner → here).
 
-const FONT := preload("res://assets/fonts/PixelOperator8.ttf")
-const FONT_BOLD := preload("res://assets/fonts/PixelOperator8-Bold.ttf")
+const FONT := MenuLook.FONT
 const WIDTH := 480.0
 const MIDDLE := 252.0            # where its middle comes to rest: just above the screen's own (324), over the heads of whoever stands in a corridor
 const FADE := 0.45
@@ -31,11 +30,11 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(WIDTH, 0)
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 7)
+	box.add_theme_constant_override("separation", -11)
 	add_child(box)
-	kicker_label = _label(FONT, 16, Words.GOLD)
-	title_label = _label(FONT_BOLD, 24, Words.CREAM)
-	objective_label = _label(FONT, 16, Words.PALE)
+	kicker_label = _label(FONT, MenuLook.SMALL, Words.GOLD)
+	title_label = _label(FONT, MenuLook.TEXT, Words.CREAM)
+	objective_label = _label(FONT, MenuLook.SMALL, Words.PALE)
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	objective_label.custom_minimum_size = Vector2(WIDTH - 18.0, 0)
 	for l in [kicker_label, title_label, objective_label]:
@@ -56,7 +55,7 @@ func _label(font: Font, size: int, col: Color) -> Label:
 
 
 func show_banner(kicker: String, title_text: String, objective: String) -> void:
-	kicker_label.text = SettingsManager.localize(kicker)
+	kicker_label.text = MenuLook.said(SettingsManager.localize(kicker))
 	title_label.text = SettingsManager.localize(title_text)
 	objective_label.text = SettingsManager.localize(objective)
 	age = 0.0

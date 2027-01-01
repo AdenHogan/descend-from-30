@@ -11,7 +11,7 @@ extends Node2D
 # Purely visual: no collision, no input, never in a group anything queries. Add one per actor with `attach`;
 # call `show_mark(kind)` when the behaviour changes — a repeated call with the same kind just keeps it up.
 
-const FONT := preload("res://assets/fonts/PixelOperator8.ttf")
+const FONT := preload("res://assets/fonts/menu/Jersey10.ttf")
 const EnemyFeet := preload("res://scripts/enemy_feet.gd")
 const GAP := 5.0                 # world px between the top of the drawn head and the foot of the mark (owner round 54b: it hung ~58 px over a Servant, at the top of the screen)
 const KINDS := {
@@ -103,7 +103,7 @@ func _draw() -> void:
 	var col: Color = spec["color"]
 	col.a = a * pop
 	var shadow := Color(0, 0, 0, 0.7 * a * pop)
-	var s := 14
+	var s := 16
 	var pos := Vector2(-4, lift)
 	draw_string(FONT, pos + Vector2(1, 1), spec["glyph"], HORIZONTAL_ALIGNMENT_LEFT, -1, s, shadow)
 	draw_string(FONT, pos, spec["glyph"], HORIZONTAL_ALIGNMENT_LEFT, -1, s, col)

@@ -28,7 +28,7 @@ const CLICK_NODE_SLOP := 64.0              # screen px: a click this close to a 
 const PANEL_W = 168.0                  # the chip's least width (it grows to its words)
 const PAD := 10.0                      # the chip's margin round its contents (a little more on the rounded end)
 const ICON_BOX := 60.0                 # the 56-px icon at exactly 1x on a round dark well
-const NAME_PX := 22                    # the item's name (the board's 26 is for a whole screen)
+const NAME_PX := MenuLook.TEXT                    # the item's name (the board's 26 is for a whole screen)
 const NAME_MAX := 176.0                # a name or a line of fact wraps beyond this width
 const COMPARE_W := 176.0               # a weapon's two numbers (LampRows) need this much
 const TAG_GAP := 34.0                  # screen px between the node and the tag beside it (clear of the hand the player reaches to it with)
@@ -180,12 +180,12 @@ func _make_tag(host: Control) -> Dictionary:
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", 1)
 	row.add_child(col)
-	var kind := _lamp_label("", "label", Lamp.PX_LABEL - 2, Lamp.LABEL)
+	var kind := _lamp_label("", "label", Lamp.PX_LABEL, Lamp.LABEL)
 	kind.visible = false
 	col.add_child(kind)
 	var nm := _lamp_label("", "head", NAME_PX, Lamp.TEXT)
 	col.add_child(nm)
-	var fact := _lamp_label("", "body", Lamp.PX_LABEL - 2, Lamp.BODY)
+	var fact := _lamp_label("", "body", Lamp.PX_LABEL, Lamp.BODY)
 	fact.visible = false
 	col.add_child(fact)
 	var hint := KeyLabel.new()                          # the keys, drawn: "[E]  TAKE"

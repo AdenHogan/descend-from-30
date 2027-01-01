@@ -14,4 +14,10 @@ func _draw() -> void:
 	var rows: PackedStringArray = text.split("\n")
 	var h: float = size.y / float(rows.size())
 	for i in rows.size():
-		HUD.PromptLine.paint(self, get_theme_default_font(), rows[i], 0.0, h * (float(i) + 0.5))
+		HUD.PromptLine.paint(self, get_theme_default_font(), plain(rows[i]), 0.0, h * (float(i) + 0.5))
+
+
+## The words in sentence case, as everywhere else ("[E]  TAKE" is drawn "[E]  Take"); the key keeps its own.
+static func plain(row: String) -> String:
+	var at: int = row.rfind("]") + 1
+	return row.substr(0, at) + row.substr(at, row.length() - at - row.substr(at).strip_edges().length()) + MenuLook.said(row.substr(at).strip_edges())

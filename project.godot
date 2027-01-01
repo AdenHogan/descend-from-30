@@ -33,6 +33,10 @@ BalconyPan="*res://scripts/balcony_pan.gd"
 
 window/stretch/mode="canvas_items"
 
+[gui]
+
+theme/custom_font="res://assets/fonts/menu/Jersey10.ttf"
+
 [input]
 
 ui_cancel={

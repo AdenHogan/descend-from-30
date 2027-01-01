@@ -101,8 +101,8 @@ const CURRENCY_TOUCH := Vector2(18.0, 158.0)             # under a touchscreen t
 const CURRENCY_BESIDE := false                           # false = scrap under cash; true = the two on one line
 const CURRENCY_CUT := Rect2(3.0, 9.0, 50.0, 40.0)        # the part of the 56 px icons both are drawn in, shown 1:1: every pixel of them whole
 const CURRENCY_WORD_X := 56.0                            # from the picture's left: the word ...
-const CURRENCY_NUM_X := 108.0                            # ... and the number, in one column
-const CURRENCY_W := 150.0
+const CURRENCY_NUM_X := 120.0                            # ... and the number, in one column
+const CURRENCY_W := 170.0
 const CURRENCY_X := SCREEN_W - CURRENCY_W - 20.0 if CURRENCY_RIGHT else 20.0
 var _currency_x: float = CURRENCY_X
 const CURRENCY_Y = 12.0
@@ -208,7 +208,7 @@ func _hud_label(text: String, size: int, col: Color, pos: Vector2, dim: Vector2,
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_constant_override("outline_size", Words.line(size))
 	l.position = pos
 	l.size = dim
 	l.horizontal_alignment = align
@@ -234,7 +234,7 @@ func _create_cluster() -> void:
 	equip_box = preload("res://scripts/hud_equip_box.gd").new()
 	$Control.add_child(equip_box)
 	equip_box.tapped.connect(use_equipped)
-	stance_word = _hud_label("", 16, Color.WHITE, Vector2.ZERO, Vector2(140, 22))
+	stance_word = _hud_label("", 24, Color.WHITE, Vector2.ZERO, Vector2(140, 22))
 	stance_word.visible = false
 
 
@@ -536,8 +536,8 @@ func world_prompt_panel(prompt_owner: Node) -> Panel:
 ## not be at the top of the screen… it should be one of those text bubbles like NPCs have. This is a necessary change please" - and it used to sit over the
 ## [E] Talk pill). The same dark bordered bubble, the same pixel face; `_position_dialogue` pins it above the head and steps it clear of any pill or other bubble.
 const DIALOGUE_FONT := Words.SPEECH_FONT
-const BEAT_PX := 24                     # a line that WAITS to be read (a paused beat) is set in the interface's own reading face, big: a first player could not read the pixel face quickly (round 67)
-const BEAT_HINT_PX := 18
+const BEAT_PX := MenuLook.TEXT           # a line that WAITS to be read (a paused beat) is set a size up: a first player could not read the small one quickly (round 67)
+const BEAT_HINT_PX := MenuLook.SMALL
 const BEAT_W := 430.0
 const DIALOGUE_W := 290.0               # the words' column
 const BUBBLE_PAD := 6.0                 # room round them
@@ -708,7 +708,7 @@ func show_dialogue(text: String, hint: String = "", persist: bool = false, secon
 
 ## The bubble's two dresses: a passing line in the pixel face every bubble has, and a line that waits for a press - larger, in the reading face, no wider than its words need.
 func _dress_dialogue(beat: bool) -> void:
-	var face: Font = Lamp.font("body") if beat else DIALOGUE_FONT
+	var face: Font = DIALOGUE_FONT
 	var px: int = BEAT_PX if beat else BUBBLE_PX
 	var col_w: float = DIALOGUE_W
 	if beat:
@@ -803,8 +803,8 @@ func _create_wallet_label() -> void:
 	# Cash: the wallet's balance.
 	currency_shade = _soft_shade()
 	wallet_icon = _currency_icon("033", _currency_x)
-	wallet_label = _hud_label("", 20, Color(0.80, 0.72, 0.90), Vector2.ZERO, Vector2(60, 28))
-	wallet_word = _hud_label("Cash", 16, Words.CREAM, Vector2.ZERO, Vector2(50, 24))
+	wallet_label = _hud_label("", 32, Color(0.80, 0.72, 0.90), Vector2.ZERO, Vector2(60, 28))
+	wallet_word = _hud_label("Cash", 24, Words.CREAM, Vector2.ZERO, Vector2(50, 24))
 	wallet_label.visible = false
 	update_wallet()
 
@@ -834,8 +834,8 @@ func _create_dev_menu() -> void:
 func _create_scrap_label() -> void:
 	# Scrap: the same treatment, on the row under the notes (docs/SCRAP_UPGRADES.md).
 	scrap_icon = _currency_icon("037", _currency_x)
-	scrap_label = _hud_label("", 20, Color(0.85, 0.75, 0.5), Vector2.ZERO, Vector2(60, 28))
-	scrap_word = _hud_label("Scrap", 16, Words.CREAM, Vector2.ZERO, Vector2(50, 24))
+	scrap_label = _hud_label("", 32, Color(0.85, 0.75, 0.5), Vector2.ZERO, Vector2(60, 28))
+	scrap_word = _hud_label("Scrap", 24, Words.CREAM, Vector2.ZERO, Vector2(50, 24))
 	scrap_label.visible = false
 	update_scrap()
 
@@ -863,8 +863,8 @@ func _layout_currency() -> void:
 				part.visible = row[3]
 		if row[0] != null:
 			row[0].position = at + step * n
-			row[1].position = row[0].position + Vector2(CURRENCY_WORD_X, 10.0)
-			row[2].position = row[0].position + Vector2(CURRENCY_NUM_X, 7.0)
+			row[1].position = row[0].position + Vector2(CURRENCY_WORD_X, 7.0)
+			row[2].position = row[0].position + Vector2(CURRENCY_NUM_X, 0.0)
 		if row[3]:
 			n += 1.0
 	if currency_shade != null:
@@ -1283,7 +1283,7 @@ func apply_identity_layout() -> void:
 	if equip_box != null:
 		equip_box.position = Vector2(pr.end.x + (0.0 if ident_top else -8.0), pr.end.y - equip_box.size.y - (0.0 if ident_top else 8.0))
 	if stance_word != null:
-		stance_word.position = Vector2(equip_box.position.x + 4.0, equip_box.position.y - 22.0)
+		stance_word.position = Vector2(equip_box.position.x + 4.0, equip_box.position.y - 30.0)
 	if pack_button != null and is_instance_valid(pack_button) and not ident_top:
 		# the backpack stands NEXT to the avatar (owner 2026-12-31: "so empty having it all the way to the right"): just right of the in-hand box
 		pack_button.position = Vector2((equip_box.position.x + equip_box.size.x if equip_box != null else pr.end.x + 64.0) + 12.0, SCREEN_H - PACK_BTN_H - 8.0)
@@ -1303,10 +1303,10 @@ func _create_item_tip() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 3)
 	item_tip.add_child(box)
-	_tip_title = _tip_label(box, 17, Words.CREAM)
-	_tip_stats = _tip_label(box, 14, Color(0.80, 0.86, 0.92))
-	_tip_desc = _tip_label(box, 14, Color(0.80, 0.77, 0.72))
-	_tip_hint = _tip_label(box, 14, Words.GOLD)
+	_tip_title = _tip_label(box, 32, Words.CREAM)
+	_tip_stats = _tip_label(box, 24, Color(0.80, 0.86, 0.92))
+	_tip_desc = _tip_label(box, 24, Color(0.80, 0.77, 0.72))
+	_tip_hint = _tip_label(box, 24, Words.GOLD)
 	$Control.add_child(item_tip)
 
 
@@ -1316,6 +1316,7 @@ func _tip_label(box: Node, size: int, col: Color) -> Label:
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
 	Words.ink(l, size)
+	l.add_theme_constant_override("line_spacing", Words.LEADING)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(TIP_W, 0)
 	box.add_child(l)
@@ -1900,7 +1901,7 @@ func update_mode_indicator() -> void:
 	_stance_shown = now
 	if first:
 		return
-	stance_word.text = "SCAVENGE" if now == 1 else "COMBAT"
+	stance_word.text = "Scavenge" if now == 1 else "Combat"
 	stance_word.add_theme_color_override("font_color", STANCE_COL_SCAV if now == 1 else STANCE_COL_COMBAT)
 	_stance_t = STANCE_WORD_TIME
 	stance_word.visible = true

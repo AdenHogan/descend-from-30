@@ -16,15 +16,17 @@ const FRIEND := Color(0.68, 0.94, 0.66)           # somebody on your side
 const SCAVENGE := Color(0.44, 0.76, 0.42)         # the two stances, one green and one red everywhere: the line round the avatar, the word beside it, the touch buttons, the tutorial card
 const COMBAT := Color(0.86, 0.32, 0.27)
 
-const SPEECH_FONT := preload("res://assets/fonts/PixelOperator8.ttf")
-const SPEECH_PX := 16                             # the pixel face at twice its own 8: every pixel of it whole
+const SPEECH_FONT := preload("res://assets/fonts/menu/Jersey10.ttf")
+const SPEECH_PX := 24                             # MenuLook.SMALL: what is said and read over the live game (its capitals 15 px tall)
+
+const LEADING := -8                               # the face carries a lot of air above its capitals: lines are set this much closer
 
 static var _shade: StyleBoxFlat = null
 
 
 ## How thick the dark line is for letters `px` tall.
 static func line(px: int) -> int:
-	return clampi(int(round(float(px) * 0.36)), 5, 10)
+	return maxi(4, int(round(float(px) * 0.25)))
 
 
 ## Give a Label (or a Button) the dark line.
@@ -41,6 +43,7 @@ static func spoken(col: Color, width: float) -> Label:
 	l.add_theme_font_size_override("font_size", SPEECH_PX)
 	l.add_theme_color_override("font_color", col)
 	ink(l, SPEECH_PX)
+	l.add_theme_constant_override("line_spacing", LEADING)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(width, 0)

@@ -14,7 +14,7 @@ extends Node2D
 # room.gd builds one per cluster of flagged nodes (Marker2D metadata `back_plane = true`) that
 # actually spawned this seed. Position = (the cluster's centre x, the plane's feet line), room-local.
 
-const ARROW_FONT = preload("res://assets/fonts/PixelOperator8.ttf")
+const ARROW_FONT = preload("res://assets/fonts/menu/Jersey10.ttf")
 const REACH := 26.0            # how close (horizontally, beyond the cluster) W / the arrow work
 const ARROW_BASE_Y := -70.0
 

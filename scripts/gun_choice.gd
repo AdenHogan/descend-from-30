@@ -1,7 +1,7 @@
 class_name GunChoice
 extends PanelContainer
 
-## "WHICH GUN?" for found bullets (owner round 49f: "when you take to load, you have the choice available of which gun to load"). The found-item tag in loot_ui has its own copy of this
+## "Which gun?" for found bullets (owner round 49f: "when you take to load, you have the choice available of which gun to load"). The found-item tag in loot_ui has its own copy of this
 ## question for a scavenge node; this is the same question for a BULLET PICKUP LYING ON THE FLOOR (world_drop.gd): the pockets cannot take the bundle and two or more guns carried
 ## could, so the first gun no longer takes them without asking. A small dark-glass panel hangs over the drop, one row a gun (the one in hand first) — the number key or a click loads it;
 ## Esc / the use key / a click anywhere else puts it away and nothing is taken. It only ASKS: the caller loads the gun it is told about (`chosen`).
@@ -50,7 +50,7 @@ func _ready() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 4)
 	pad.add_child(box)
-	box.add_child(_label("WHICH GUN?", "head", Lamp.PX_LABEL, Lamp.BRASS))
+	box.add_child(_label("Which gun?", "head", Lamp.PX_LABEL, Lamp.BRASS))
 	for i in range(guns.size()):
 		var row := _label(row_text(i, guns[i]), "body", Lamp.PX_BODY, Lamp.TEXT)
 		row.name = "Gun%d" % (i + 1)

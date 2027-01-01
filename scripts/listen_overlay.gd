@@ -86,9 +86,10 @@ void fragment() {
 	margin.add_theme_constant_override("margin_bottom", 8)
 	report_panel.add_child(margin)
 	report_label = Label.new()
-	report_label.add_theme_font_size_override("font_size", 17)
+	report_label.add_theme_font_size_override("font_size", MenuLook.SMALL)
+	report_label.add_theme_constant_override("line_spacing", Words.LEADING)
 	report_label.add_theme_color_override("font_color", Words.CREAM)
-	Words.ink(report_label, 17)
+	Words.ink(report_label, MenuLook.SMALL)
 	report_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	margin.add_child(report_label)
 	add_child(report_panel)

@@ -9,10 +9,10 @@ extends RefCounted
 ##   * gold is what is YOURS, chosen, or can be pressed; green / red are better / worse, and only that; a cool steel blue marks a body's things, so two rings side by side are never mistaken;
 ##   * a key to press is drawn as a key; the ONE action of a screen is drawn like a key too, in gold (LampButton.solid);
 ##   * the journal stays paper (scripts/ledger.gd — it is the character's own diary); EVERYTHING ELSE the player operates is this look (owner round 48l: "there's a big UI disconnect");
-##   * ONE type scale (the PX_* constants below): four sizes, nothing under 16 px, two faces, no handwriting;
+##   * ONE type scale (the PX_* constants below): the sizes of MenuLook, one face, no handwriting;
 ##   * words are short and say what to DO or what it MEANS: a cost is shown against what you have, a refusal says exactly what is missing;
 ##   * drawing only: every function paints on the CanvasItem it is handed and returns; nothing here owns state or decides anything the rings did before.
-## The type is the logo's Barlow Condensed (heads and letter-spaced labels) over Barlow (plain), from scripts/ledger.gd — one set of faces for the whole game.
+## The type is the menus' pixel face (MenuLook.FONT; round 83: one face for the whole game, the journal's paper apart).
 
 const WELL := Color(0.17, 0.15, 0.19)                    # an unlit big pixel, the empty part of a bar
 const EDGE := Color(0.46, 0.42, 0.44)                    # a thin drawn line (the sprinkler map's corridors)
@@ -29,42 +29,25 @@ const RED := Color(1.0, 0.45, 0.38)
 const STEEL := Color(0.47, 0.74, 0.98)                 # a body's things
 const ON_BRASS := Color(0.102, 0.071, 0.031)              # #1a1208 — text on a brass fill
 
-## THE TYPE SCALE (px at the 1152 x 648 screen). Every Lamplight screen uses these four and nothing else — the owner's "too many font styles… small and tough to read".
-const PX_TITLE := 32        # a screen's name (WORKBENCH), a big number (scrap)
-const PX_NAME := 26         # an item's / perk's / weapon's name
-const PX_BODY := 20         # every sentence and every figure in a sentence
-const PX_LABEL := 18        # letter-spaced capitals: tabs, buttons, captions
+## THE TYPE SCALE (px at the 1152 x 648 screen): a name, and everything else. 16 is only where `fit` has nothing bigger left.
+const PX_NAME := MenuLook.TEXT         # a thing's name
+const PX_BODY := MenuLook.SMALL       # everything else that is read over the live game
+const PX_LABEL := MenuLook.SMALL
 
-static var _label_font: Font = null
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------- type
-## `kind`: "head" (Barlow Condensed Bold), "label" (the same, letter-spaced — for a one-word caption), "body" (Barlow).
-static func font(kind: String) -> Font:
-	match kind:
-		"label":
-			if _label_font == null:
-				var v := FontVariation.new()
-				v.base_font = load(Ledger.FONT_HEAD)
-				v.spacing_glyph = 2
-				_label_font = v
-			return _label_font
-		"menu":
-			return MenuLook.FONT                     # the pages you stop and read (the merchant, the workbench, the sprinkler map): the menus' own pixel face
-		"head":
-			return Ledger.font("head")
-		_:
-			return Ledger.font("body")
+## ONE FACE (round 83, the owner: "get it all looking uniform"): the menus' pixel face for every word of the game. `kind` still says what a word is FOR ("head", "label", "body", "menu").
+static func font(_kind: String = "") -> Font:
+	return MenuLook.FONT
 
 
-## The biggest size (<= px) at which `s` fits in `width`; it stops at 8 rather than loop.
+## The biggest size (<= px) at which `s` fits in `width`; the face has only these sizes, and 16 is the last of them.
 static func fit(f: Font, s: String, px: int, width: float) -> int:
-	var size := px
-	if f == MenuLook.FONT:                           # a pixel face has only whole sizes
-		return px if f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width else maxi(16, px - 16)
-	while size > 8 and f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
-		size -= 1
-	return size
+	for size in [MenuLook.ENDING, MenuLook.HEAD, MenuLook.WORD, MenuLook.TEXT, MenuLook.SMALL]:
+		if size <= px and f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= width:
+			return size
+	return 16
 
 
 ## Text on a baseline, shrunk to fit `width`. `align` is a HORIZONTAL_ALIGNMENT_*; the string is placed in [baseline.x, baseline.x + width].
@@ -268,7 +251,7 @@ static func slot(ci: CanvasItem, rect: Rect2, inst, o: Dictionary) -> void:
 	var c := rect.get_center().round()
 	if inst == null:
 		if num > 0:
-			text(ci, "label", Vector2(rect.position.x, c.y + 7.0), str(num), 20, fade(TEXT if on else DIM, (1.0 if on else 0.75) * t), rect.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+			text(ci, "label", Vector2(rect.position.x, c.y + 7.0), str(num), 24, fade(TEXT if on else DIM, (1.0 if on else 0.75) * t), rect.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			ci.draw_rect(Rect2(c - Vector2(3, 3), Vector2(6, 6)), fade(DIM, 0.6 * t))
 		return
@@ -286,21 +269,21 @@ static func slot(ci: CanvasItem, rect: Rect2, inst, o: Dictionary) -> void:
 		var broken: bool = inst.is_depleted and inst.get_max_durability() > 0
 		thing(ci, tex, c + up, SLOT_ICON, Color(0.62, 0.45, 0.45, t) if broken else Color(1, 1, 1, t), ring)
 	if num > 0:
-		text(ci, "label", Vector2(rect.position.x - 6.0, rect.position.y + 14.0), str(num), 18, fade(ring if held else TEXT, 0.9 * t), 24.0)
+		text(ci, "label", Vector2(rect.position.x - 6.0, rect.position.y + 14.0), str(num), 24, fade(ring if held else TEXT, 0.9 * t), 24.0)
 	var max_d: int = inst.get_max_durability()
 	if max_d > 1 and not inst.is_depleted:
 		wear(ci, Vector2(c.x, rect.end.y + 1.0), clampf(float(inst.current_durability) / float(max_d), 0.0, 1.0), t)
 	if inst.count > 1:
-		text(ci, "head", Vector2(rect.end.x - 40.0, rect.end.y), "x%d" % inst.count, 21, fade(TEXT, t), 44.0, HORIZONTAL_ALIGNMENT_RIGHT)
+		text(ci, "head", Vector2(rect.end.x - 40.0, rect.end.y), "x%d" % inst.count, 24, fade(TEXT, t), 44.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	if held:
-		tab(ci, Vector2(c.x, rect.position.y - 9.0), "HELD", ring, t)
+		tab(ci, Vector2(c.x, rect.position.y - 9.0), "Held", ring, t)
 
 
 ## One word standing over a thing (HELD; whose body this is), centred on `at`.
 static func tab(ci: CanvasItem, at: Vector2, word: String, col: Color, t: float = 1.0) -> Rect2:
-	var w := font("label").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0
+	var w := font("label").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 14.0
 	var r := Rect2(at - Vector2(w * 0.5, 9.0), Vector2(w, 18.0))
-	text(ci, "label", Vector2(r.position.x + 1.0, r.end.y - 3.0), word, 17, fade(col, t), w, HORIZONTAL_ALIGNMENT_CENTER)
+	text(ci, "label", Vector2(r.position.x + 1.0, r.end.y - 3.0), word, 24, fade(col, t), w, HORIZONTAL_ALIGNMENT_CENTER)
 	return r
 
 
@@ -308,15 +291,15 @@ static func tab(ci: CanvasItem, at: Vector2, word: String, col: Color, t: float 
 ## The readout in the middle of a ring (owner round 48l, on two screenshots of the ring: "this text needs optimising. It's way too small and unreadable"): every size is from the type scale
 ## — a name 22, a figure 20, a note 18, a caption 16 — so the card is read at a glance from where the player sits; it WRAPS a long name onto a second line rather than shrinking it to nothing,
 ## and the ring is sized to leave it room (pack_wheel.RING_R; tests/lamp_test measures it never touches a slot).
-const ROW_H := 26.0                  # a stat row (20 px figures)
+const ROW_H := 23.0                  # a stat row
 const INFO_PAD := 12.0
 const INFO_W := 168.0                # a card of words
-const INFO_W_ROWS := 200.0           # a card with stat rows: label | figure | the ▲ / ▼
-const PX_INFO_TITLE := 22
-const PX_INFO_NOTE := 18
-const PX_INFO_WORD := 16
-const PX_INFO_BIG := 30
-const INFO_LINE_MIN := 15            # the smallest a line is ever shrunk to when even two lines will not hold it
+const INFO_W_ROWS := 212.0           # a card with stat rows: label | figure | the ▲ / ▼
+const PX_INFO_TITLE := 24
+const PX_INFO_NOTE := 24
+const PX_INFO_WORD := 24
+const PX_INFO_BIG := 32
+const INFO_LINE_MIN := 16            # the smallest a line is ever shrunk to when even two lines will not hold it
 
 ## Which of an ItemCompare card's rows are worth a glance: the ones that differ from the weapon in hand first, then the usual three — at most `n`.
 static func pick_rows(rows: Array, n: int = 3) -> Array:
@@ -342,11 +325,11 @@ static func pick_rows(rows: Array, n: int = 3) -> Array:
 
 ## One stat row: the label soft, the value in the bright head face, then the ▲ / ▼ and the difference in green (better) or red (worse). Draws in [x, x + w]; `y` is the row's top, the
 ## row is `row_h` tall and `big` is the value's size (the label and the mark follow it).
-static func row(ci: CanvasItem, x: float, y: float, w: float, r: Dictionary, t: float = 1.0, label_w: float = 52.0, big: int = 15, row_h: float = ROW_H) -> void:
+static func row(ci: CanvasItem, x: float, y: float, w: float, r: Dictionary, t: float = 1.0, label_w: float = 52.0, big: int = 24, row_h: float = ROW_H) -> void:
 	var base := y + row_h * 0.5 + float(big) * 0.33
-	var k := float(big) / 15.0
-	text(ci, "body", Vector2(x, base), String(r["label"]), int(round(float(big) * 0.78)), fade(SOFT, t), label_w)
-	text(ci, "head", Vector2(x + label_w, base), String(r["text"]), big, fade(TEXT, t), 44.0 * k)
+	var k := 1.3
+	text(ci, "body", Vector2(x, base), String(r["label"]), big, fade(SOFT, t), label_w)
+	text(ci, "head", Vector2(x + label_w, base), String(r["text"]).replace(" /s", "/s").replace(" / ", "/"), big, fade(TEXT, t), 44.0 * k)
 	var d: String = String(r.get("delta", ""))
 	if d == "":
 		return
@@ -354,8 +337,8 @@ static func row(ci: CanvasItem, x: float, y: float, w: float, r: Dictionary, t: 
 	var col: Color = GREEN if tone > 0 else (RED if tone < 0 else DIM)
 	var f := font("head")
 	var num: String = d.substr(1).strip_edges()                    # "▲ +18" -> "+18"
-	var nw := f.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, big - 2).x
-	Words.write(ci, f, Vector2(x + w - nw, base), num, big - 2, fade(col, t))
+	var nw := f.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	Words.write(ci, f, Vector2(x + w - nw, base), num, big, fade(col, t))
 	arrow(ci, Vector2(x + w - nw - 3.0 - 3.5 * k, base - 4.0 * k - 1.0), d.begins_with("▲"), fade(col, t), 3.5 * k)
 
 
@@ -379,14 +362,14 @@ static func wrap_two(kind: String, s: String, px: int, width: float) -> Dictiona
 		return {"lines": PackedStringArray([s.substr(0, best), s.substr(best + 1)]), "px": px}
 	var small := maxi(INFO_LINE_MIN, fit(f, s, px, width))
 	if best >= 0:
-		var two := wrap_two(kind, s, maxi(INFO_LINE_MIN, px - 2), width) if px - 2 >= INFO_LINE_MIN else {}
+		var two := wrap_two(kind, s, maxi(INFO_LINE_MIN, px - 8), width) if px - 8 >= INFO_LINE_MIN else {}
 		if not two.is_empty() and (two["lines"] as PackedStringArray).size() == 2:
 			return two
 	return {"lines": PackedStringArray([s]), "px": small}
 
 
 static func _line_h(px: int) -> float:
-	return float(px) * 1.2
+	return float(px) * 0.95
 
 
 ## The info card in the middle of a ring (and the heart of any small readout). `info_size` is its size for `lines` (pure); `info` draws it, centred. `lines`:
@@ -435,19 +418,19 @@ static func info(ci: CanvasItem, centre: Vector2, lines: Array, t: float = 1.0) 
 	var y := rect.position.y + INFO_PAD - 1.0
 	for l in lines:
 		if l.has("row"):
-			row(ci, x, y, inner, l, t, 78.0, 20, ROW_H)
+			row(ci, x, y, inner, l, t, 98.0, 24, ROW_H)
 			y += ROW_H
 		elif l.has("big"):
-			text(ci, "head", Vector2(x, y + 29.0), String(l["big"]), PX_INFO_BIG, fade(l.get("col", TEXT), t), inner, HORIZONTAL_ALIGNMENT_CENTER)
+			text(ci, "head", Vector2(x, y + 29.0), MenuLook.said(String(l["big"])), PX_INFO_BIG, fade(l.get("col", TEXT), t), inner, HORIZONTAL_ALIGNMENT_CENTER)
 			y += 38.0
 		elif l.has("word"):
-			text(ci, "label", Vector2(x, y + 17.0), String(l["word"]), PX_INFO_WORD, fade(l.get("col", LABEL), t), inner, HORIZONTAL_ALIGNMENT_CENTER)
+			text(ci, "label", Vector2(x, y + 17.0), MenuLook.said(String(l["word"])), PX_INFO_WORD, fade(l.get("col", LABEL), t), inner, HORIZONTAL_ALIGNMENT_CENTER)
 			y += 24.0
 		else:
 			var b := _line_block(l, inner)
 			var px: int = int(b["w"]["px"])
 			for ln in (b["w"]["lines"] as PackedStringArray):
-				text(ci, String(b["kind"]), Vector2(x, y + float(px) * 0.92), String(ln), px, fade(b["col"], t), inner, HORIZONTAL_ALIGNMENT_CENTER)
+				text(ci, String(b["kind"]), Vector2(x, y + float(px) * 0.78), String(ln), px, fade(b["col"], t), inner, HORIZONTAL_ALIGNMENT_CENTER)
 				y += _line_h(px)
 			y += float(b["gap"])
 	return rect
@@ -462,7 +445,7 @@ static func menu(ci: CanvasItem, pos: Vector2, w: float, row_h: float, rows: Arr
 		if i == hot:
 			col = col.lerp(Color.WHITE, 0.6)
 			Words.pointer(ci, Vector2(pos.x + 15.0, y + row_h * 0.5), col, 2.0)
-		text(ci, "label", Vector2(pos.x + 22.0, y + row_h - 6.0), String(rows[i][0]).to_upper(), 18, col, w - 28.0)
+		text(ci, "label", Vector2(pos.x + 22.0, y + row_h - 6.0), MenuLook.said(String(rows[i][0]).to_upper()), 24, col, w - 28.0)
 
 
 ## What the middle of a ring says about an item under the pointer: its name, then the few numbers that matter — a weapon's (set against the one in hand when it is another weapon:

@@ -13,7 +13,7 @@ extends Area2D
 var apartment_id: String = ""
 var slot: int = 0
 
-const ARROW_FONT = preload("res://assets/fonts/PixelOperator8.ttf")
+const ARROW_FONT = preload("res://assets/fonts/menu/Jersey10.ttf")
 const ARROW_BASE_Y = -85.0
 
 const PLANE_PROMPT_RISE := 46.0          # the pill floats this far above the player's origin

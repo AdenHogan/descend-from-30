@@ -162,8 +162,8 @@ func _draw() -> void:
 	else:
 		_sign(sign_name, at, 3.0 if big else 2.0, Color(1, 1, 1, loud))
 	if worded:
-		var fs: int = 17 if big else 14
-		Words.write(self, Lamp.font("head"), Vector2(c.x - radius, c.y + radius * (0.70 if big else 0.72)), label, fs, Color(CREAM, loud), radius * 2.0, HORIZONTAL_ALIGNMENT_CENTER)
+		var fs: int = MenuLook.SMALL
+		Words.write(self, Lamp.font("head"), Vector2(c.x - radius, c.y + radius * (0.70 if big else 0.72)), MenuLook.said(label), fs, Color(CREAM, loud), radius * 2.0, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_stick(down: bool) -> void:

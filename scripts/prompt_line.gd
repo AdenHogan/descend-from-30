@@ -4,7 +4,7 @@ extends Control
 # straight on the picture with a dark line round every letter, and the KEY to press is drawn as a key. It reads the prompt's own text ("2509 - [E] Enter"): what is in square brackets is a key.
 # HUD.show_world_prompt owns the text, the place and the stacking; this only draws it and says how wide it is.
 
-const SIZE := 17
+const SIZE := MenuLook.SMALL
 const GAP := 7.0                          # between a word and a key
 const CAP_PAD := 7.0
 const CAP_H := 23.0

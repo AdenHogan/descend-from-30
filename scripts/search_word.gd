@@ -7,8 +7,8 @@ extends Control
 ## it RESOLVES where it hangs: found = the whole word flares warm white and lifts away (the panel appears); nothing = the letters go grey and sink (a line says so). Drawing only: how long a
 ## search takes, what it finds and whether it was cancelled are loot_ui's, as they always were.
 
-const WORD := "SEARCHING"
-const PX := 20
+const WORD := "Searching"
+const PX := 32
 const PLATE_H := 28.0                # the word's row
 const PLATE_PAD := 14.0              # room either side of the letters
 const RESOLVE_TIME := 0.5

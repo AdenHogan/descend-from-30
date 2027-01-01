@@ -3,7 +3,7 @@ extends Control
 
 ## A found weapon's numbers, set beside the one in hand (ItemCompare.card): "Damage 3 ▲ +2" per row under a small caption ("VS KNIFE"). Drawn here, with drawn ▲ / ▼, so the marks are the same on every machine. `text` is a plain dump of what it says (tests, and anything that wants to read it).
 
-const ROW_H := 26.0
+const ROW_H := 23.0
 const HEAD_H := 28.0
 
 var rows: Array = []
@@ -40,7 +40,7 @@ func _draw() -> void:
 		return
 	var y := 3.0
 	if versus != "":
-		Lamp.text(self, "label", Vector2(2.0, 20.0), "VS " + versus.to_upper(), 16, Lamp.LABEL, size.x - 24.0)
+		Lamp.text(self, "label", Vector2(2.0, 20.0), "vs " + versus, 24, Lamp.LABEL, size.x - 24.0)
 		y = HEAD_H - 3.0
 	for i in range(rows.size()):
-		Lamp.row(self, 2.0, y + ROW_H * float(i), size.x - 6.0, rows[i], 1.0, 98.0, 20, ROW_H)
+		Lamp.row(self, 2.0, y + ROW_H * float(i), size.x - 6.0, rows[i], 1.0, 104.0, 24, ROW_H)

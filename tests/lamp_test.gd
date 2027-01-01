@@ -73,12 +73,21 @@ func _test_kit() -> void:
 	check(dim.is_empty(), "…and is bright enough on the dark (%s)" % ", ".join(dim))
 	var shape: Texture2D = Lamp.shape_of(ItemData.get_texture("013"))
 	check(shape != null and shape == Lamp.shape_of(ItemData.get_texture("013")) and shape.get_size() == ItemData.get_texture("013").get_size(), "a thing's own shape is made once, its own size, to draw the line round it")
-	check(Lamp.font("label") != Lamp.font("head") and Lamp.font("head") != Lamp.font("body"), "heads, letter-spaced captions and plain text are three different settings of the type")
-	check((Lamp.font("label") as FontVariation).spacing_glyph > (Lamp.font("head") as FontVariation).spacing_glyph, "a caption is letter-spaced wider than a head")
+	check(Lamp.font("label") == MenuLook.FONT and Lamp.font("head") == MenuLook.FONT and Lamp.font("body") == MenuLook.FONT and Words.SPEECH_FONT == MenuLook.FONT
+		and HUD.scrap_label.get_theme_default_font().get_font_name() == MenuLook.FONT.get_font_name(), "one face for every word of the game: the rings, the speech, the prompts and whatever names no face of its own")
+	# ...and no script brings another (the journal's paper and hands, the blood on the walls and the developers' own things apart)
+	var others: Array = []
+	for fn in DirAccess.get_files_at("res://scripts"):
+		if fn.ends_with(".gd") and not fn.begins_with("dev_") and not fn in ["character_panel.gd", "building_map.gd", "blood_text.gd", "ledger.gd", "menu_look.gd"]:
+			var src: String = FileAccess.get_file_as_string("res://scripts/" + fn)
+			for at in RegEx.create_from_string("fonts/[A-Za-z0-9_/-]+\\.ttf").search_all(src):
+				if at.get_string() != "fonts/menu/Jersey10.ttf":
+					others.append("%s: %s" % [fn, at.get_string()])
+	check(others.is_empty(), "no screen sets its words in another face (%s)" % ", ".join(others))
 	var f: Font = Lamp.font("body")
-	var big: int = Lamp.fit(f, "Baseball Bat Mk2", 20, 90.0)
-	check(big < 20 and big >= 8 and f.get_string_size("Baseball Bat Mk2", HORIZONTAL_ALIGNMENT_LEFT, -1, big).x <= 90.0, "text is shrunk to fit, never run over the edge (%d px)" % big)
-	check(Lamp.fit(f, "A rather long name for a small card", 20, 40.0) == 8 and Lamp.fit(f, "Bat", 20, 90.0) == 20, "…it stops at 8 px rather than loop, and a short word keeps its size")
+	var big: int = Lamp.fit(f, "Baseball Bat Mk2", 24, 140.0)
+	check(big == 16 and f.get_string_size("Baseball Bat Mk2", HORIZONTAL_ALIGNMENT_LEFT, -1, big).x <= 140.0, "text that does not fit takes the next size down, never runs over the edge (%d px)" % big)
+	check(Lamp.fit(f, "A rather long name for a small card", 24, 40.0) == 16 and Lamp.fit(f, "Bat", 24, 90.0) == 24, "…16 is the last of the sizes, and a short word keeps its own")
 	# the rows worth a glance
 	var rows: Array = [{"label": "Damage", "text": "3", "delta": "", "tone": 0}, {"label": "Speed", "text": "1.2 /s", "delta": "", "tone": 0}, {"label": "Reach", "text": "65", "delta": "▲ +33", "tone": 1},
 		{"label": "Stamina", "text": "26", "delta": "▲ +18", "tone": -1}, {"label": "Durability", "text": "8 / 8", "delta": "", "tone": 0}]
@@ -369,7 +378,7 @@ func _test_tag_leash() -> void:
 	await _frames(3)
 	check(loot.visible and loot.has_item and WorldState.loot_open, "the tag is up for the node the player is at")
 	var node_screen: Vector2 = get_viewport().get_canvas_transform() * a.global_position
-	check(loot.panel.size.x <= 240.0 and loot.panel.size.y <= 100.0, "…a small chip, not a window: %dx%d (the old tag was 300 wide and 125 tall)" % [int(loot.panel.size.x), int(loot.panel.size.y)])
+	check(loot.panel.size.x <= 270.0 and loot.panel.size.y <= 100.0, "…a small chip, not a window: %dx%d (the old tag was 300 wide and 125 tall)" % [int(loot.panel.size.x), int(loot.panel.size.y)])
 	check(loot.panel.position.x > node_screen.x and loot.panel.position.y + loot.panel.size.y <= node_screen.y + 0.5,
 		"the player stands on its left: the tag is on its right (away from them) and above its middle, never on top of the orb (tag %d..%d, %d..%d; node %d, %d)" % [
 		int(loot.panel.position.x), int(loot.panel.position.x + loot.panel.size.x), int(loot.panel.position.y), int(loot.panel.position.y + loot.panel.size.y), int(node_screen.x), int(node_screen.y)])

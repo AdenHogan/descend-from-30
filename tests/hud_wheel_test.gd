@@ -123,7 +123,7 @@ func _test_identity_and_stamina() -> void:
 	WorldState.is_scavenge_mode = false
 	HUD.update_mode_indicator()
 	var wr: Rect2 = Rect2(HUD.stance_word.global_position, HUD.stance_word.size)
-	check(HUD.stance_word.visible and HUD.stance_word.text == "COMBAT" and wr.position.x >= eb.position.x and wr.end.y <= eb.position.y + 2.0, "a switch says the word once, over what is in hand (%s)" % str(wr))
+	check(HUD.stance_word.visible and HUD.stance_word.text == "Combat" and wr.position.x >= eb.position.x and wr.end.y <= eb.position.y + 2.0, "a switch says the word once, over what is in hand (%s)" % str(wr))
 	HUD.update_mode_indicator()
 	for i in range(20):
 		HUD._process(0.1)
@@ -132,7 +132,7 @@ func _test_identity_and_stamina() -> void:
 	check(not HUD.stance_word.visible, "…and being told the same stance again says nothing")
 	WorldState.is_scavenge_mode = true
 	HUD.update_mode_indicator()
-	check(HUD.stance_word.visible and HUD.stance_word.text == "SCAVENGE", "…back to scavenge: that word")
+	check(HUD.stance_word.visible and HUD.stance_word.text == "Scavenge", "…back to scavenge: that word")
 	HUD._process(3.0)
 	WorldState.is_scavenge_mode = false
 	HUD.update_mode_indicator()

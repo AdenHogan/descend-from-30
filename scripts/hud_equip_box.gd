@@ -236,7 +236,7 @@ class _Overlay extends Control:
 				draw_rect(pr, col if i < lit else Color(0.17, 0.15, 0.19))
 		if box.ammo_text != "":
 			var font: Font = get_theme_default_font()
-			var fs := 14
+			var fs := MenuLook.SMALL
 			var tw: float = font.get_string_size(box.ammo_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			var p := Vector2((sz - tw) * 0.5, sz - 2.0)
 			draw_string_outline(font, p, box.ammo_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, 0.9))

@@ -204,7 +204,7 @@ func _test_quest_lifecycle() -> void:
 		check(WorldState.run_story_stage == -1 and not CharacterStory.flag("cat_seen"), "%s: hooks do nothing before the quest begins (and don't spend their flag)" % cid)
 		CharacterStory.begin_run_quest()
 		check(WorldState.run_story_stage == 0, "%s: begin_run_quest -> stage 0" % cid)
-		check(HUD.quest_banner.active and HUD.quest_banner.kicker_label.text.contains("NEW QUEST"), "%s: the NEW QUEST banner shows" % cid)
+		check(HUD.quest_banner.active and HUD.quest_banner.kicker_label.text.contains("New quest"), "%s: the NEW QUEST banner shows" % cid)
 		check(HUD.quest_banner.title_label.text == CharacterStory.quest(cid)["title"], "%s: …with the quest's title (%s)" % [cid, HUD.quest_banner.title_label.text])
 		var q: Dictionary = CharacterStory.current_quest()
 		check(q["stage"] == 0 and q["objective"] == CharacterStory.quest_objective(cid, 0) and q["earlier"].is_empty(), "%s: the journal shows the opening objective" % cid)
@@ -223,7 +223,7 @@ func _test_quest_lifecycle() -> void:
 				check(TutorialManager._awaiting, "Alex: reaching Mr Hale is a paused beat")
 				check(WorldState.run_story_stage == 0, "…the quest turns over once it is dismissed, not before")
 				TutorialManager._resume()
-				check(WorldState.run_story_stage == 1 and HUD.quest_banner.kicker_label.text.contains("UPDATED"), "Alex: …then OBJECTIVE UPDATED")
+				check(WorldState.run_story_stage == 1 and HUD.quest_banner.kicker_label.text.contains("updated"), "Alex: …then OBJECTIVE UPDATED")
 				CharacterStory.on_alex_body()
 				check(not TutorialManager._awaiting, "Alex: the beat plays once a run")
 			CharacterStory.VIVIANNE:

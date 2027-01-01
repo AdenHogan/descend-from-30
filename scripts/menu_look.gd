@@ -7,9 +7,10 @@ extends RefCounted
 # Used by the title, the save slots, the pause menu, the settings, Legacy, the door (choice_panel.gd), the two ends of a life (transition.gd, game_over.gd), and through Lamp.label / LampButton / LampCard
 # by the merchant, the workbench and the sprinkler map.
 #
-# SIZES ARE MULTIPLES OF 16: the face's pixel is then a whole number of screen pixels (32 = 2, the same grain as the game's spoken words; 48 = 3; 64 = 4; 96 = 6). Nothing in between.
+# SIZES ARE MULTIPLES OF 16: the face's pixel is then a whole number of screen pixels (32 = 2, the same grain as the game's spoken words; 48 = 3; 64 = 4; 96 = 6). Between them only SMALL (24), for what is read over the live game: speech, prompts, the rings, the counts. One face for every word of the game (round 83).
 
 const FONT := preload("res://assets/fonts/menu/Jersey10.ttf")
+const SMALL := 24
 const TEXT := 32
 const WORD := 48
 const HEAD := 64
@@ -30,7 +31,7 @@ static func label(l: Label, px: int = TEXT, col: Color = Words.CREAM) -> Label:
 
 ## The dark line round the letters: two of the letters' own pixels.
 static func outline(px: int) -> int:
-	return (px / 16) * 4
+	return Words.line(px)
 
 
 static func _face(b: Button, px: int) -> void:
