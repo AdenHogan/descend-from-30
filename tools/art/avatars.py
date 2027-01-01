@@ -48,6 +48,7 @@ PAD = 3
 RED, DARK = (178, 30, 34), (112, 16, 24)
 PUR, PUR2 = (104, 48, 104), (142, 76, 124)
 BAN, BAN2, BAN3 = (240, 242, 240), (188, 196, 204), (120, 126, 140)      # a cold white, so it is never taken for fair hair or pale skin (the owner, of Joe and Vivianne)
+BONE, BONE2, BONE3 = (232, 222, 196), (186, 170, 138), (128, 110, 84)
 INK, EYE, WHITE, TONGUE = (18, 14, 20), (8, 6, 10), (240, 236, 226), (168, 62, 66)
 SWEAT = (150, 206, 232)
 
@@ -153,7 +154,7 @@ class Face:
                 for x in range(c - 1, d + 2):
                     if (x - c + 1) + (y - self.neck) < 5 + (x % 2):
                         p(x, y, RED if (x + y) % 4 else DARK)
-        if s >= 4:                            # a bandage over the brow and one eye, the wound showing through
+        if s == 4:                            # a bandage over the brow and one eye, the wound showing through
             self.pale(.06, (212, 204, 190))
             x0, x1 = a - 4, d + 2
             for x in range(x0, x1 + 1):       # the hair and the face darken along both edges of it: it is wound ROUND them
@@ -252,21 +253,19 @@ class Face:
                               'grit': ('open', 'set', 'angry'), 'grit_left': ('<', 'set', 'angry'), 'grit_right': ('>', 'set', 'angry'), 'grit_blink': ('shut', 'set', 'angry'),
                               'attack': ('open', 'shout', 'angry')}[f]
         if s == 5:
-            # dead: the picture before it, gone further (owner, 2027-01-02: a grey one "doesn't really show anything"; a pale one was "a mime with white face paint"). Their own skin, the bandage soaked through, the eye
-            # that was left shut and bruised, blood from the nose and the mouth and all down the front
+            # dead (owner, 2027-01-02: a grey one showed nothing, a pale one was a mime, a slumped one "looks melted": "show some skull and bone through broken flesh. Don't melt them"). The head stands up, whole and
+            # in its own colours; the far side of the face is torn off the bone: brow, an empty socket, the cheekbone, the hole of the nose, teeth, and raw flesh all round it. The other eye is open and sees nothing
             a, b, c, d, y0, y1, n, p, box = self.a, self.b, self.c, self.d, self.y0, self.y1, self.neck, self.p, self.box
-            box(b + 1, y0, d, y1 - 1, self.skin * .86)
-            box(c, y0, d, y1 - 1, self.skin * .74)
-            box(c - 1, y1, d, y1, INK)
-            box(c, y1 + 1, d - 1, y1 + 1, PUR2 if self.skin.mean() > 150 else PUR)
-            for x, y, k in ((b - 1, y0 - 3, RED), (b, y0 - 2, RED), (b + 1, y0 - 2, RED), (b + 1, y0 - 1, RED), (c - 1, y0 - 1, DARK)):
-                p(x, y, k)
-            box(b + 1, y1 + 2, b + 2, y1 + 2, INK)               # the mouth, a little open
-            p(b + 2, y1 + 3, RED)
-            box(b + 2, y1 + 4, b + 2, n - 1, DARK)
-            for y in range(n, min(n + 6, self.m.shape[0])):
-                box(c - 1 if y < n + 4 else c, y, d, y, RED)
-                p(c + (y % 2), y, DARK)
+            T = {'R': RED, 'D': DARK, 'B': BONE, 'S': BONE2, 'K': BONE3, 'E': INK}
+            rows = ['....RD.', '..DRRRD', '..RBBRR', '.DRBKBS'] + ['.RBEES.'] * (y1 - y0) + ['.DBEESR', '.RBBBSR', '.RESBR.', 'RBEBED.', 'DEBERR.', '.RDR...']
+            for k, row in enumerate(rows):
+                for m, q in enumerate(row):
+                    if q != '.' and y0 - 4 + k < n: p(c - 3 + m, y0 - 4 + k, T[q])
+            box(a, y0, b, y0, self.skin * .66)                               # a heavy lid
+            box(a, y0 + 1, b, y1, EYE)
+            p(b, y0 + 1, BAN3)                                               # and the light gone flat in it
+            for x, y, q in ((c - 1, n, RED), (c, n, RED), (d, n, DARK), (c, n + 1, RED), (d, n + 1, RED), (c, n + 2, DARK), (d, n + 2, RED), (d, n + 3, RED), (d, n + 4, DARK)):
+                p(x, y, q)
             return
         if s >= 4 and eyes in ('open', '<', '>') and brows != 'angry':      # weary; on guard the eye that is left opens again
             eyes = {'open': 'half'}.get(eyes, eyes + 'half')
@@ -314,10 +313,10 @@ def cell(src, s, f):
     cx, top = g.cx, g.top
     g.wounds(s)
     g.express(f, s)
-    dx, dy, heave = POSE.get(f, (0, 0, 0)) if s < 5 else (0, 3, 0)
+    dx, dy, heave = POSE.get(f, (0, 0, 0)) if s < 5 else (0, 1, 0)
     if s == 4:
         dy += 1
-    g.pose(dx, dy, tilt=s == 5, heave=heave)
+    g.pose(dx, dy, heave=heave)
     o = np.zeros((CELL_H, CELL_W, 4), 'uint8')
     ox, oy = HEAD_X - cx, TOP_Y - top
     for y in range(CELL_H):
