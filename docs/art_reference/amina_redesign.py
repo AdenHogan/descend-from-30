@@ -143,8 +143,77 @@ DEN='''
 .......ppr.pppq...
 .......ppq.ppq....'''.strip('\n').split('\n')+['.......ppq.ppq....']*8+['.......ssp.ssp....','.......vgg.vvgg...','.......hhh.hhhhh..']
 def whole(*parts,pal=P):
-    m=im(HEAD+TOP+sum(parts,[]),pal); assert m.height in (46,),m.height; return m
-opts=[('Joe',None),('1: skirt, tights',whole(STRAIGHT,SLIM,pal=den)),('2: shorts, tights',whole(SHORTS,SLIM,pal=den)),('3: skirt, boots',whole(STRAIGHT,TALLB)),('4: slim jeans',whole(DEN))]
+    m=im(HEAD+TOP+sum(parts,[]),pal); assert m.height==46,m.height; return m
+# fourth look (owner: "skirt is too tight now like booty shorts. Hate it"): loose, pleated, to just above the knee; or jeans with room in them
+PLEAT='''
+.......mmmmmmn....
+......lmmnmmnmn...
+......lmmnmmnmn...
+......lmmnmmnmmn..
+......lmmnmmnmmn..
+......lmmnmmnmmn..
+......lmmnmmnmmn..
+.....lmmnmmmnmmn..
+.....lmmnmmmnmmn..
+......nn.nnn.nn...'''.strip('\n').split('\n')
+LOOSE='''
+.......spppqqq....
+......sppppqqqq...
+......spppqpqqq...
+......spppqpppq...
+......spppr.pppq..
+......spppr.pppq..
+......spppr.pppq..
+......spppr.pppq..
+......spppr.pppq..
+......spppr.pppq..
+......spppr.pppq..
+......spppr.pppq..
+......spppr.pppq..
+......spppr.pppq..
+......sssp..sssp..
+.......vgg..vvgg..
+.......hhh..hhhhh.'''.strip('\n').split('\n')
+def legs(n,rows): return rows[-n:]
+# fifth look (owner: "don't make her so slim"): a fuller build, still her own, and the bigger jacket they asked for
+FULL='''
+.........iiii.....
+.......j.ffff.j...
+......jkoffffokK..
+.....jkkkoQQokkKK.
+....jkkKkkooOkkKK.
+...jkkkKkkooOkkKKJ
+...jkkkKkkooOkkKKJ
+...kkkKkkkooOkkKKJ
+...kkkKJkkooOkkJKJ
+...kkKKJkkooOkkJKJ
+...kkKKJkxooOkkJKJ
+...kKKKJkkooOkkJKJ
+...KKKJJKKooOKKJJJ
+...fddJJJJooOJJJff
+...fdd.oooooOO..ff'''.strip('\n').split('\n')
+J1='''
+......sppppqqqq...
+......spppqqqqqq..
+......spppqqpppq..
+......spppr.pppq..
+......spppr.sppq..'''.strip('\n').split('\n')
+JL=['......spppr.pppq..']
+SHOE=['.......vvgg.vvgg..','.......hhhh.hhhhh.']
+BOOT=['......tttuu.ttuu..']*3+['......tttuu.ttuuu.','......XXXXX.XXXXX.']
+SK='''
+......lmmmmmmnn...
+......lmmmmmmmnn..
+......lmmmnmmmnn..
+.....lmmmmnmmmmnn.
+.....lmmmnmmmmmnn.
+.....lmmmnmmmmmnn.
+.....nnnnnnnnnnnn.'''.strip('\n').split('\n')
+TI=['......yyyz..yyyz..']
+def full(*parts,pal=P):
+    m=im(HEAD+FULL+sum(parts,[]),pal); assert m.height==46,m.height; return m
+dk=dict(P); dk.update({'p':'3e4e78','q':'2b3758','r':'1e2640','s':'566a9a'})
+opts=[('Joe',None),('1: blue jeans',full(J1,JL*9,['......ssssp.sssp..'],SHOE)),('2: jeans, boots',full(J1,JL*7,BOOT)),('3: dark jeans',full(J1,JL*10,SHOE,pal=dk)),('4: denim skirt',full(SK,TI*8,SHOE,pal=den))]
 joe=Image.open('assets/players/joe_v2/idle_native.png').convert('RGBA').crop((0,0,18,46)); opts[0]=('Joe',joe)
 from PIL import ImageDraw,ImageFont
 F=ImageFont.truetype(__import__('glob').glob('assets/fonts/**/Jersey10*.ttf',recursive=True)[0],32)
