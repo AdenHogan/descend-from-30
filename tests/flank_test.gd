@@ -182,6 +182,9 @@ func _test_others() -> void:
 
 # --- refusals ---
 
+const FIRE_PX := 730.0                                # the floor 88-100 px to the left of here is between two flats' doors, so its flames are drawn (beside a door nothing is, and nothing shies from it)
+
+
 func _refuses(floor_num: int, px: float, fire: bool) -> bool:
 	var bf = await _corridor(floor_num, px)
 	if fire:
@@ -190,6 +193,7 @@ func _refuses(floor_num: int, px: float, fire: bool) -> bool:
 		await get_tree().physics_frame
 		ff.set_process(false)
 		ff.ignite_span(px - 100.0, px - 88.0)         # (far enough that the pack itself is not yet afraid of it)
+		check(ff.flames_at(px - 94.0), "(the far side's fire is one that can be seen)")
 	var zs := []
 	for dx in [50.0, 72.0, 94.0]:
 		zs.append(_spawn(bf, "standard", px + dx))
@@ -206,7 +210,8 @@ func _test_refuse() -> void:
 	check(not await _refuses(12, PX, false), "(the same pack in the open does pass: the refusals below can fail)")
 	check(await _refuses(29, PX, false), "nobody goes round on the easy floors")
 	check(await _refuses(12, 135.0, false), "nor with a wall at the player's back")
-	check(await _refuses(12, PX, true), "nor into a fire on the far side")
+	check(await _refuses(12, FIRE_PX, true), "nor into a fire on the far side")
+	check(not await _refuses(12, FIRE_PX, false), "(the same spot without the fire: they do)")
 
 
 func _test_shoved() -> void:
