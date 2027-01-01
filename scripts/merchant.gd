@@ -5,7 +5,7 @@ extends Area2D
 # sprites (left/right halves of Elevator.png) slide open when the player
 # approaches, revealing the merchant inside. The static hallway Elevator
 # sprite is hidden on merchant floors (see building_floors.gd).
-# Merchant body reuses the player idle sheet as a stand-in — art task open.
+# He is one of the building's drawn people (NeighbourRig, look 25), behind a stall, in the lift's own steel (tools/art/merchant_stall.py).
 # TODO(store step 6): first interaction each visit must lead with the
 # upgrade pair BEFORE the shop opens — blocked on the upgrade pool design.
 
@@ -23,8 +23,10 @@ const DOOR_CLOSED_X = 15.75
 const DOOR_OPEN_X = 29.0
 const DOOR_CLOSED_SCALE_X = 0.95454395
 const DOOR_OPEN_SCALE_X = 0.06
-const IDLE_FPS = 8.0
-const IDLE_FRAME_COUNT = 10
+const LOOK := 25                      # tools/art/neighbours.py PEOPLE
+const BACK_SCALE := 0.74              # he stands at the back of the car, well behind the doorway: smaller than whoever is in the corridor
+const STAND_Y := 27.5                 # his feet, just behind the crates' (merchant_stall.py STAND)
+const PROMPT_Y := -62.0               # over the lift's doors
 
 const DING_STREAM = preload("res://assets/audio/elevator_ding.wav")
 
@@ -32,23 +34,23 @@ var player_nearby: bool = false
 var shop_ui: CanvasLayer = null
 var doors_open: bool = false
 var door_tween: Tween = null
-var idle_timer: float = 0.0
 var ding_player: AudioStreamPlayer2D = null
 
-@onready var proximity_label: Label = $ProximityLabel
 @onready var door_left: Sprite2D = $DoorLeft
 @onready var door_right: Sprite2D = $DoorRight
-@onready var merchant_sprite: Sprite2D = $MerchantSprite
+var merchant_sprite: NeighbourRig = null
 
 
 func _ready() -> void:
 	add_to_group(InteractArbiter.GROUP)
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
-	# Crisp pixel font (default font blurs when the hallway camera zooms in).
-	proximity_label.add_theme_font_override("font", preload("res://assets/fonts/menu/Jersey10.ttf"))
-	proximity_label.add_theme_font_size_override("font_size", 16)
-	proximity_label.visible = false
+	merchant_sprite = NeighbourRig.make(LOOK)
+	merchant_sprite.name = "MerchantSprite"
+	merchant_sprite.scale *= BACK_SCALE
+	merchant_sprite.position = Vector2(0.0, STAND_Y)
+	add_child(merchant_sprite)
+	move_child(merchant_sprite, $Stall.get_index())          # in the car, behind his stall
 	ding_player = AudioStreamPlayer2D.new()
 	ding_player.stream = DING_STREAM
 	ding_player.volume_db = -8.0
@@ -72,28 +74,31 @@ func get_greeting() -> String:
 func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group("player"):
 		player_nearby = true
-		proximity_label.text = SettingsManager.localize("[{interact}] Talk to Merchant")
-		proximity_label.visible = true
 
 
 func _on_body_exited(body: Node2D) -> void:
 	if body.is_in_group("player"):
 		player_nearby = false
-		proximity_label.visible = false
+		HUD.hide_world_prompt(self)
 		if shop_ui != null and shop_ui.visible:
 			shop_ui.close()
 
 
+func _exit_tree() -> void:
+	HUD.hide_world_prompt(self)
+
+
 func _process(_delta: float) -> void:
-	# The merchant sprite is a plain Sprite2D over the idle sheet; step its
-	# frame here so he breathes instead of freezing on frame 0.
-	idle_timer += _delta
-	merchant_sprite.frame = int(idle_timer * IDLE_FPS) % IDLE_FRAME_COUNT
 	var player = get_tree().get_first_node_in_group("player")
 	if player != null:
 		var near = global_position.distance_to(player.global_position) <= DOOR_OPEN_DISTANCE
 		if near != doors_open:
 			_set_doors_open(near)
+		merchant_sprite.face(player.global_position.x - global_position.x)
+	if player_nearby and not InteractArbiter.beaten(self) and (shop_ui == null or not shop_ui.visible):
+		HUD.show_world_prompt(self, "Merchant [{interact}] Trade", global_position + Vector2(0.0, PROMPT_Y))
+	else:
+		HUD.hide_world_prompt(self)
 	if player_nearby and Input.is_action_just_pressed("interact") and InteractArbiter.take(self):
 		if shop_ui == null or not shop_ui.visible:
 			_open_shop()

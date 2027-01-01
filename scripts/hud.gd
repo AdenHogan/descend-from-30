@@ -417,6 +417,7 @@ func _update_world_prompt() -> void:
 	# so each comes straight back when the ring closes.
 	var hush: bool = pack_wheel != null and pack_wheel.is_visible_in_tree()
 	var ceiling_y: float = _prompt_ceiling_y()
+	var face := _player_face(cam)
 	var shown: Array = []
 	for id in _world_prompts.keys():
 		# Owner gone (scene change, freed drop): drop its pill so nothing leaks.
@@ -450,9 +451,23 @@ func _update_world_prompt() -> void:
 			+ Vector2(SCREEN_W, SCREEN_H) / 2.0
 		var x: float = clampf(screen.x - pw / 2.0, 6.0, SCREEN_W - pw - 6.0)
 		var y: float = clampf(screen.y - ph - WORLD_PROMPT_GAP, 6.0, SCREEN_H - 6.0 - ph)
+		if face.size.x > 0.0 and face.intersects(Rect2(x, y, pw, ph)):
+			y = maxf(6.0, face.position.y - ph - 4.0)      # never across the player's own face (round 86: the extinguisher's on the wall hangs at head height)
 		panel.position = Vector2(x, y)      # (`_separate_world_prompts`, next, has the last word: it puts it on whole pixels)
 		shown.append({"id": id, "panel": panel, "sx": screen.x})
 	_separate_world_prompts(shown)
+
+
+const FACE := Vector2(26.0, 27.0)      # world px: the player's head as drawn, from the top of the hair to the chin
+
+
+## Where the player's face is on the screen (an empty Rect2 with nobody there).
+func _player_face(cam: Camera2D) -> Rect2:
+	var p = get_tree().get_first_node_in_group("player")
+	if p == null or not is_instance_valid(p) or not p.has_method("drawn_head_top_position") or p.get("hide_spot") != null:
+		return Rect2()
+	var top: Vector2 = (p.drawn_head_top_position() - cam.get_screen_center_position()) * cam.zoom + Vector2(SCREEN_W, SCREEN_H) / 2.0
+	return Rect2(top.x - FACE.x * 0.5 * cam.zoom.x, top.y, FACE.x * cam.zoom.x, FACE.y * cam.zoom.y)
 
 
 ## Would an [interact] press go to something other than `who` right now?

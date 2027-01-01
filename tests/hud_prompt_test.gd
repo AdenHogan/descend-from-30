@@ -109,6 +109,7 @@ func _ready() -> void:
 
 	await _test_dialogue_bubble()
 	await _test_prompt_ceiling()
+	await _test_prompt_off_face()
 	print("=== %s (%d failures) ===" % ["ALL PASSED" if fails == 0 else "FAILED", fails])
 	get_tree().quit(1 if fails > 0 else 0)
 
@@ -149,6 +150,34 @@ func _test_prompt_ceiling() -> void:
 
 # Owner round 49f: the player's lines are a speech bubble over their head (like the residents'), not a banner at the top of the screen. Round 49q: the bubble sits RIGHT over the head with a tail
 # (it was ~130 screen px above it: "far too high, I don't like how disconnected it is"), and it is the world pills that step round a bubble, never the bubble that climbs above a pill.
+## A prompt whose anchor is at head height (a fire extinguisher on the wall) steps up over the player's own face (round 86).
+func _test_prompt_off_face() -> void:
+	WorldState.new_game()
+	WorldState.current_floor = 21
+	var bf = load("res://scenes/building_floors.tscn").instantiate()
+	add_child(bf)
+	for i in 6:
+		await get_tree().physics_frame
+	var p = bf.get_node("Player")
+	p.global_position.x = 700.0
+	var cam := p.find_children("*", "Camera2D", true, false)[0] as Camera2D
+	cam.make_current()
+	cam.reset_smoothing()
+	for i in 3:
+		await get_tree().process_frame
+	var who := Node2D.new()
+	bf.add_child(who)
+	for dx in [-30.0, 0.0, 40.0]:
+		HUD.show_world_prompt(who, "Fire Extinguisher [E] Take", p.drawn_head_top_position() + Vector2(dx, 24.0))
+		HUD._update_world_prompt()
+		var face: Rect2 = HUD._player_face(get_viewport().get_camera_2d())
+		var pill = HUD.world_prompt_panel(who)
+		chk(Rect2(0, 0, HUD.SCREEN_W, HUD.SCREEN_H).encloses(face) and absf(pill.position.x + pill.size.x * 0.5 - face.get_center().x) < 160.0 and not face.intersects(Rect2(pill.position, pill.size)), "a prompt %d px to the side at head height is clear of the face (%s, face %s)" % [int(dx), str(Rect2(pill.position, pill.size)), str(face)])
+	HUD.hide_world_prompt(who)
+	bf.free()
+	await get_tree().process_frame
+
+
 func _head_of(node: Node2D) -> Vector2:
 	# the HUD's own fallback for a "player" with no head_top_position: 26 world px over the origin
 	return get_viewport().get_canvas_transform() * (node.global_position + Vector2(0, -26))

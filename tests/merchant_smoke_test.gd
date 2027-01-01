@@ -396,7 +396,10 @@ func _test_scene_instantiation() -> void:
 	var merchant = load("res://scenes/merchant.tscn").instantiate()
 	add_child(merchant)
 	check(merchant.get_node_or_null("MerchantSprite") != null, "merchant sprite node present")
-	check(merchant.get_node("MerchantSprite").texture != null, "merchant sprite texture loads")
+	var body = merchant.get_node("MerchantSprite")
+	check(body is NeighbourRig and body.look == 25 and body.sprite_frames.get_frame_texture("Idle", 0) != null, "he is a drawn person, not the colour-coded template (look %s)" % str(body.get("look")))
+	check(not (25 in NeighbourRig.pool()), "...and nobody else in the building has his look")
+	check(body.get_index() > merchant.get_node("Car").get_index() and body.get_index() < merchant.get_node("Stall").get_index() and merchant.get_node("Stall").get_index() < merchant.get_node("DoorLeft").get_index(), "car, man, stall, doors: drawn in that order")
 	check(merchant.get_node_or_null("DoorLeft") != null and merchant.get_node_or_null("DoorRight") != null,
 		"elevator door nodes present")
 	check(merchant.get_node("DoorLeft").position.x == -merchant.get_node("DoorRight").position.x,
