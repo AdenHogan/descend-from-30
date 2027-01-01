@@ -432,7 +432,7 @@ func _say_ok(t: String) -> String:
 
 func _hint_for_tab() -> String:
 	if tab == "repair":
-		return "The same scrap pays for the next upgrade."
+		return "One use mends one weapon in full. Upgrading never mends."
 	return ""
 
 
