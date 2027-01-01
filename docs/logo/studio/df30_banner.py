@@ -1,0 +1,15 @@
+from PIL import Image,ImageDraw,ImageFilter,ImageChops
+import sys
+S='/tmp/claude-0/s/827288229082/scratchpad/'; R='/home/user/descend-from-30/'
+g=Image.open(S+'ban_b.png').convert('RGB')
+# the floor is 192 tall: the six rows over go to the dark of the slab
+d=ImageDraw.Draw(g); d.rectangle((0,0,792,3),fill=(6,5,6)); d.rectangle((0,195,792,198),fill=(6,5,6))
+g.paste(g.crop((428,44,446,74)),(404,44))
+b=g.resize((3168,792),Image.NEAREST)
+def dark(mask,k):
+    global b; b=Image.composite(Image.new('RGB',b.size,(7,5,7)),b,mask.point(lambda v:int(v*k)))
+m=Image.new('L',(792,198),0); ImageDraw.Draw(m).ellipse((395,-30,640,172),fill=255); dark(m.filter(ImageFilter.GaussianBlur(22)).resize(b.size,Image.BICUBIC),1.0)
+v=Image.new('L',(792,198),255); ImageDraw.Draw(v).rectangle((26,8,766,190),fill=0); dark(v.filter(ImageFilter.GaussianBlur(20)).resize(b.size,Image.BICUBIC),.6)
+l=Image.open(R+'assets/logo/logo_full_dark.png').convert('RGBA'); l=l.crop(l.getchannel('A').getbbox()); w=930; l=l.resize((w,round(l.height*w/l.width)),Image.LANCZOS)
+b=b.convert('RGBA'); b.alpha_composite(l,(1500,34))
+p=Image.open(S+'mam/final/mammoth_pin_clear.png').resize((264,264),Image.LANCZOS); b.alpha_composite(p,(3168-264-18,20)); b.convert('RGB').save(S+'mam/final/df30_linkedin.png',optimize=True); print(l.size)
