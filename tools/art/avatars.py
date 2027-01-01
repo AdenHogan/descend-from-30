@@ -23,10 +23,25 @@ GROW = {'joe': ((1, 5, 9), (6, 14)), 'amina': ((1, 6, 8), (14,)), 'alex': ((1, 5
 # protrusion... hunchback of Notre Dame-ish and deformed"). row -> (the first column this speaks for, what stands there to the end of the row); letters are FAR_COL's, '.' is nothing. `lump` below keeps it so.
 FAR_COL = {'joe': {'a': (186, 140, 78), 'b': (136, 98, 52), 'f': (212, 176, 148)},
            'amina': {'a': (51, 46, 64), 'c': (31, 27, 40), 'f': (134, 80, 46)},
-           'alex': {'a': (140, 90, 68), 'b': (168, 122, 92), 'c': (108, 66, 50), 'd': (76, 44, 34)}}
+           'alex': {'a': (140, 90, 68), 'b': (168, 122, 92), 'c': (108, 66, 50), 'd': (76, 44, 34), 'e': (0, 0, 0)}}
 FAR = {'joe': {1: (15, 'b.'), 10: (15, 'b.')},
        'amina': {2: (12, 'aa'), 3: (13, 'ac'), 4: (13, 'ac...'), 5: (13, 'aac..'), 6: (14, 'ac.'), 7: (14, 'cc.'), 8: (14, 'cc.'), 9: (14, 'ff.'), 10: (13, 'ff..'), 11: (13, 'ff..')},
-       'alex': {0: (6, '..bbaaa..'), 1: (6, '.'), 2: (14, 'aac'), 3: (14, 'aac'), 4: (16, 'cc.'), 5: (16, 'cc.'), 6: (16, 'cc.'), 7: (16, 'cc.'), 8: (16, 'cc.'), 9: (16, 'cc.'), 10: (15, 'cc'), 13: (13, 'cc.')}}
+       # His whole head is drawn here (owner, the next day: "still looking a bit deformed and bulbous"): straight sides, a jaw, and an ear that is an ear.
+       'alex': {0: (0, '.........bbaaa......'),
+                1: (0, '.......abbaaaaaa....'),
+                2: (0, '......aabbaaaaaac...'),
+                3: (0, '......aabaaaaaaac...'),
+                4: (0, '......aabaddaaddc...'),
+                5: (0, '.....caaaaaaaaaac...'),
+                6: (0, '.....caaaaeeaaeec...'),
+                7: (0, '....cccaaaeeaaeec...'),
+                8: (0, '....cdcaaaeeaaeec...'),
+                9: (0, '....ccdaaaaaaaaac...'),
+                10: (0, '.....ccaaaaaaaaac...'),
+                11: (0, '......ccaaaaaaac....'),
+                12: (0, '......cccaaaaaac....'),
+                13: (0, '.......cccaaaac.....'),
+                14: (0, '.........ccccc......')}}
 FRAMES = ['calm', 'calm_left', 'calm_right', 'blink', 'tired_in', 'tired_out', 'wince', 'scared', 'scream', 'grit', 'grit_left', 'grit_right', 'grit_blink', 'attack']
 STAGES = 6                                    # healthy, hurt, injured, wounded, severe (dying is this one, blinking red), dead
 PAD = 3
