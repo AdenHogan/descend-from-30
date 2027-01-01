@@ -15,15 +15,15 @@ extends CanvasLayer
 # UPGRADE — on the button, in the messages and on every page (the old button said REINFORCE / TEMPER where the rest said upgrade). A button that cannot act yet is drawn dim but stays
 # pressable, and pressing it says why in red ("if I press, it doesn't say if I have enough scrap"). The logic below is the previous screen's, unchanged.
 
-const W := 1000.0
-const H := 560.0
-const PAD := 28.0
-const LEFT_W := 300.0
-const RIGHT_X := 360.0
-const RIGHT_W := W - RIGHT_X - PAD     # 612
+const W := 1072.0
+const H := 628.0
+const PAD := 24.0                       # (the words start at x 64, as on the save slots)
+const LEFT_W := 330.0
+const RIGHT_X := 384.0
+const RIGHT_W := W - RIGHT_X - PAD     # 664
 const FORGE_STEP := 25                 # "Put in 25" at the heirloom forge
-const BTN_W := 210.0
-const BTN_H := 46.0
+const BTN_W := 230.0
+const BTN_H := 56.0
 var selected_slot: int = -1
 var chosen_perk: String = ""
 var _prev_paused := false
@@ -70,54 +70,48 @@ func _ready() -> void:
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_card)
 
-	var title := Lamp.label("WORKBENCH", "head", Lamp.PX_TITLE, Lamp.TEXT)
-	title.position = Vector2(PAD, 16)
+	var title := Lamp.label("Workbench", MenuLook.HEAD, Lamp.TEXT)
+	title.position = Vector2(PAD, 2)
 	_card.add_child(title)
 	var x := LampButton.new()
 	x.text = "×"
-	x.px = Lamp.PX_TITLE
+	x.px = MenuLook.WORD
 	x.position = Vector2(W - PAD - 40.0, 14)
 	x.size = Vector2(40, 40)
 	x.custom_minimum_size = Vector2(40, 40)
 	x.pressed.connect(close)
 	_card.add_child(x)
-	_scrap_label = Lamp.label("", "head", Lamp.PX_TITLE, Lamp.BRASS)
-	_scrap_label.position = Vector2(W - PAD - 40.0 - 14.0 - 130.0, 14)
-	_scrap_label.size = Vector2(130, 40)
+	_scrap_label = Lamp.label("", MenuLook.WORD, Lamp.BRASS)
+	_scrap_label.position = Vector2(W - PAD - 150.0, 14)
+	_scrap_label.size = Vector2(100, 40)
 	_scrap_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_scrap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_card.add_child(_scrap_label)
-	var scrap_cap := Lamp.label("SCRAP", "label", Lamp.PX_LABEL, Lamp.LABEL)
-	scrap_cap.position = Vector2(W - PAD - 40.0 - 14.0 - 130.0 - 76.0, 14)
-	scrap_cap.size = Vector2(70, 40)
-	scrap_cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	scrap_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_card.add_child(scrap_cap)
+	_card.add_child(Lamp.coin("037", Vector2(W - PAD - 210.0, 14)))      # the same bag as the count on the HUD
 
-	_tab_up = _tab_button("UPGRADE", Vector2(PAD, 66))
+	_tab_up = _tab_button("Upgrade", Vector2(PAD - 14.0, 78))
 	_tab_up.pressed.connect(func(): show_tab("upgrade"))
-	_tab_repair = _tab_button("REPAIR", Vector2(PAD + 156.0, 66))
+	_tab_repair = _tab_button("Repair", Vector2(PAD + 142.0, 78))
 	_tab_repair.pressed.connect(func(): show_tab("repair"))
-	_tab_salv = _tab_button("SALVAGE", Vector2(PAD + 312.0, 66))
+	_tab_salv = _tab_button("Salvage", Vector2(PAD + 298.0, 78))
 	_tab_salv.pressed.connect(func(): show_tab("salvage"))
 
 	# The weapon list (the Upgrade page).
-	_list_hint = Lamp.label("YOUR WEAPONS", "label", Lamp.PX_LABEL, Lamp.LABEL)
+	_list_hint = Lamp.label("Your weapons", MenuLook.TEXT, Lamp.LABEL)
 	_list_hint.position = Vector2(PAD, 128)
 	_card.add_child(_list_hint)
 	_list = VBoxContainer.new()
-	_list.position = Vector2(PAD, 158)
-	_list.size = Vector2(LEFT_W, H - 158.0 - 76.0)
+	_list.position = Vector2(PAD, 168)
+	_list.size = Vector2(LEFT_W, H - 168.0 - 76.0)
 	_list.add_theme_constant_override("separation", 8)
 	_card.add_child(_list)
 
 	# The name + level of the weapon shown (Upgrade).
-	_w_name = Lamp.label("", "head", Lamp.PX_NAME, Lamp.TEXT)
-	_w_name.position = Vector2(RIGHT_X, 124)
+	_w_name = Lamp.label("", MenuLook.TEXT, Lamp.TEXT)
+	_w_name.position = Vector2(RIGHT_X, 128)
 	_w_name.size = Vector2(RIGHT_W - 180.0, 36)
 	_w_name.clip_text = true
 	_card.add_child(_w_name)
-	_w_tier = Lamp.label("", "label", Lamp.PX_LABEL, Lamp.LABEL)
+	_w_tier = Lamp.label("", MenuLook.TEXT, Lamp.LABEL)
 	_w_tier.position = Vector2(RIGHT_X + RIGHT_W - 180.0, 128)
 	_w_tier.size = Vector2(180, 30)
 	_w_tier.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -131,9 +125,9 @@ func _ready() -> void:
 	_build_salvage_page()
 	_build_name_row()
 
-	_msg = Lamp.label("", "body", Lamp.PX_BODY, Lamp.SOFT, true)
-	_msg.position = Vector2(PAD, H - 62.0)
-	_msg.size = Vector2(W - 2.0 * PAD - BTN_W - 24.0, 52)
+	_msg = Lamp.label("", MenuLook.TEXT, Lamp.SOFT, true)
+	_msg.position = Vector2(PAD, H - 68.0)
+	_msg.size = Vector2(W - 2.0 * PAD - BTN_W - 24.0, 68)
 	_msg.custom_minimum_size = Vector2(_msg.size.x, 0)
 	_card.add_child(_msg)
 	visible = false
@@ -159,33 +153,35 @@ func _tab_button(text: String, pos: Vector2) -> LampButton:
 
 
 func _build_upgrade_page() -> void:
-	_up_perks = Lamp.label("", "body", Lamp.PX_BODY, Lamp.BODY, true)
+	_up_perks = Lamp.label("", MenuLook.TEXT, Lamp.BODY, true)
 	_up_perks.position = Vector2(RIGHT_X, 160)
-	_up_perks.size = Vector2(RIGHT_W, 28)
+	_up_perks.max_lines_visible = 2
+	_up_perks.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_up_perks.size = Vector2(RIGHT_W, 40)
 	_up_perks.custom_minimum_size = Vector2(RIGHT_W, 0)
 	_upgrade_page.add_child(_up_perks)
-	_next_caption = Lamp.label("", "label", Lamp.PX_LABEL, Lamp.BRASS)
-	_next_caption.position = Vector2(RIGHT_X, 192)
-	_next_caption.size = Vector2(RIGHT_W, 24)
+	_next_caption = Lamp.label("", MenuLook.TEXT, Lamp.BRASS)
+	_next_caption.position = Vector2(RIGHT_X, 194)
+	_next_caption.size = Vector2(RIGHT_W, 36)
 	_upgrade_page.add_child(_next_caption)
 	_perk_box = HBoxContainer.new()
-	_perk_box.position = Vector2(RIGHT_X, 220)
-	_perk_box.size = Vector2(RIGHT_W, 200)
+	_perk_box.position = Vector2(RIGHT_X, 232)
+	_perk_box.size = Vector2(RIGHT_W, 244)
 	_perk_box.add_theme_constant_override("separation", 14)
 	_upgrade_page.add_child(_perk_box)
 	_forge_box = VBoxContainer.new()
-	_forge_box.position = Vector2(RIGHT_X, 220)
+	_forge_box.position = Vector2(RIGHT_X, 236)
 	_forge_box.size = Vector2(RIGHT_W, 200)
 	_forge_box.add_theme_constant_override("separation", 10)
 	_upgrade_page.add_child(_forge_box)
 	_needs = LampNeeds.new()
-	_needs.position = Vector2(RIGHT_X, 430)
+	_needs.position = Vector2(RIGHT_X, 486)
 	_needs.size = Vector2(RIGHT_W, 60)
 	_upgrade_page.add_child(_needs)
 	_upgrade_btn = LampButton.new()
-	_upgrade_btn.text = "UPGRADE"
+	_upgrade_btn.text = "Upgrade"
 	_upgrade_btn.solid = true
-	_upgrade_btn.px = Lamp.PX_NAME
+	_upgrade_btn.px = MenuLook.WORD
 	_upgrade_btn.position = Vector2(W - PAD - BTN_W, H - 62.0)
 	_upgrade_btn.size = Vector2(BTN_W, BTN_H)
 	_upgrade_btn.custom_minimum_size = Vector2(BTN_W, BTN_H)
@@ -205,8 +201,8 @@ func _build_name_row() -> void:
 	_name_edit.max_length = WeaponUpgrades.TITLE_MAX_LEN
 	_name_edit.custom_minimum_size = Vector2(RIGHT_W - 180.0 - 120.0, 38)
 	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name_edit.add_theme_font_override("font", Lamp.font("body"))
-	_name_edit.add_theme_font_size_override("font_size", Lamp.PX_BODY)
+	_name_edit.add_theme_font_override("font", MenuLook.FONT)
+	_name_edit.add_theme_font_size_override("font_size", MenuLook.TEXT)
 	_name_edit.add_theme_color_override("font_color", Lamp.BRASS_HI)
 	_name_edit.add_theme_color_override("caret_color", Lamp.BRASS_HI)
 	var well := StyleBoxFlat.new()                   # only a gold line to write on
@@ -221,19 +217,19 @@ func _build_name_row() -> void:
 	_name_edit.text_submitted.connect(func(t): rename(t))
 	_name_row.add_child(_name_edit)
 	var nb := LampButton.new()
-	nb.text = "RENAME"
+	nb.text = "Rename"
 	nb.custom_minimum_size = Vector2(112, 38)
 	nb.pressed.connect(func(): rename(_name_edit.text))
 	_name_row.add_child(nb)
 
 
 func _build_repair_page() -> void:
-	var rhint := Lamp.label("Scrap mends a worn weapon. Upgrading does not.", "body", Lamp.PX_BODY, Lamp.SOFT)
+	var rhint := Lamp.label("Scrap mends a worn weapon. Upgrading does not.", MenuLook.TEXT, Lamp.SOFT)
 	rhint.position = Vector2(PAD, 128)
 	_repair_page.add_child(rhint)
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(PAD, 166)
-	scroll.size = Vector2(W - 2.0 * PAD, H - 166.0 - 76.0)
+	scroll.position = Vector2(PAD, 172)
+	scroll.size = Vector2(W - 2.0 * PAD, H - 172.0 - 76.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_repair_page.add_child(scroll)
 	_repair_grid = VBoxContainer.new()
@@ -243,12 +239,12 @@ func _build_repair_page() -> void:
 
 
 func _build_salvage_page() -> void:
-	var shint := Lamp.label("Break things down for scrap. Worn ones give less.", "body", Lamp.PX_BODY, Lamp.SOFT)
+	var shint := Lamp.label("Break things down for scrap. Worn ones give less.", MenuLook.TEXT, Lamp.SOFT)
 	shint.position = Vector2(PAD, 128)
 	_salvage_page.add_child(shint)
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(PAD, 166)
-	scroll.size = Vector2(W - 2.0 * PAD, H - 166.0 - 76.0)
+	scroll.position = Vector2(PAD, 172)
+	scroll.size = Vector2(W - 2.0 * PAD, H - 172.0 - 76.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_salvage_page.add_child(scroll)
 	_salvage_grid = VBoxContainer.new()
@@ -434,7 +430,7 @@ func _say_ok(t: String) -> String:
 
 func _hint_for_tab() -> String:
 	if tab == "repair":
-		return "A repair is paid in scrap, and it competes with the next upgrade."
+		return "The same scrap pays for the next upgrade."
 	return ""
 
 
@@ -486,7 +482,7 @@ func _refresh_head() -> void:
 	_name_row.visible = false
 	_w_name.visible = tab == "upgrade"
 	if inst == null or not WeaponUpgrades.can_upgrade(inst.item_id):
-		_w_name.text = "NO WEAPON" if upgradable_slots().is_empty() else "PICK A WEAPON"
+		_w_name.text = "No weapon" if upgradable_slots().is_empty() else "Pick a weapon"
 		_w_name.add_theme_color_override("font_color", Lamp.DIM)
 		_w_tier.text = ""
 		return
@@ -503,9 +499,9 @@ func _refresh_head() -> void:
 ## "LV 3" / "LEGENDARY" / "LEGENDARY +" — `mixed` gives "Lv 3" for a sentence.
 func _tier_word(inst, mixed: bool) -> String:
 	if inst.level < WeaponUpgrades.LEGENDARY_LEVEL:
-		return ("Lv %d" if mixed else "LV %d") % inst.level
+		return "Lv %d" % inst.level
 	var w: String = WeaponUpgrades.tier_name(inst.level)
-	return w if mixed else w.to_upper()
+	return w
 
 
 func _clear(box: Node) -> void:
@@ -522,6 +518,7 @@ func _refresh_upgrade() -> void:
 	_needs.set_rows([])
 	_next_caption.text = ""
 	_up_perks.text = ""
+	_up_perks.max_lines_visible = 2
 	_upgrade_btn.visible = true
 	_upgrade_btn.looks_off = true
 	var slots := upgradable_slots()
@@ -533,8 +530,9 @@ func _refresh_upgrade() -> void:
 		_up_perks.text = "Pick a weapon on the left."
 		return
 	_up_perks.text = _perks_line(inst)
+	_up_perks.max_lines_visible = 1
 	if inst.level >= WeaponUpgrades.MAX_LEVEL:
-		_next_caption.text = "FULLY UPGRADED"
+		_next_caption.text = "Fully upgraded"
 		_upgrade_btn.visible = false
 		return
 	var chk: Dictionary = WeaponUpgrades.check(inst, WorldState.inventory, WorldState.scrap)
@@ -542,7 +540,7 @@ func _refresh_upgrade() -> void:
 		_refresh_forge(inst)
 		return
 	var to: int = inst.level + 1
-	var caption := "NEXT   LV %d" % to if to < WeaponUpgrades.LEGENDARY_LEVEL else "NEXT   " + WeaponUpgrades.tier_name(to).to_upper()
+	var caption := "Next: Lv %d" % to if to < WeaponUpgrades.LEGENDARY_LEVEL else "Next: " + WeaponUpgrades.tier_name(to)
 	_next_caption.text = caption
 	var choices: Array = WeaponUpgrades.next_choices(inst)
 	var k := 0
@@ -552,16 +550,16 @@ func _refresh_upgrade() -> void:
 	if choices.is_empty():
 		if WeaponUpgrades.is_plain_step(to):
 			var rd: Dictionary = WeaponUpgrades.perk(WeaponUpgrades.auto_perk(inst.item_id, to))
-			_perk_box.add_child(_info_card("UPGRADE", String(rd.get("name", "Reinforced")), String(rd.get("desc", ""))))
+			_perk_box.add_child(_info_card("", String(rd.get("name", "Reinforced")), String(rd.get("desc", ""))))
 		else:
-			_perk_box.add_child(_info_card("UPGRADE", "Nothing new to take", "Every upgrade it can have is taken. This level only toughens it (+15% durability ceiling)."))
+			_perk_box.add_child(_info_card("", "Nothing new to take", "Every upgrade it can have is taken. This level only toughens it (+15% durability ceiling)."))
 	# What it needs, ticked or crossed against what you have.
 	var rows: Array = []
 	var scrap_need: int = int(chk["scrap"])
-	rows.append({"label": "SCRAP", "need": str(scrap_need), "have": "you have %d" % WorldState.scrap, "ok": WorldState.scrap >= scrap_need})
+	rows.append({"label": "Scrap", "need": str(scrap_need), "have": "you have %d" % WorldState.scrap, "ok": WorldState.scrap >= scrap_need})
 	if int(chk["feed_level"]) > 0:
 		var fi: int = int(chk["feed_index"])
-		rows.append({"label": "SPARE", "need": WeaponUpgrades.feed_short(inst, int(chk["feed_level"])),
+		rows.append({"label": "Spare", "need": WeaponUpgrades.feed_short(inst, int(chk["feed_level"])),
 			"have": ("your " + WorldState.inventory[fi].get_display_name()) if fi >= 0 else "none in your pack", "ok": fi >= 0})
 	_needs.set_rows(rows)
 	var needs_pick: bool = not choices.is_empty() and chosen_perk == ""
@@ -590,19 +588,20 @@ func _perk_card(inst, pid: String, _index: int) -> Control:
 	var special: bool = WeaponUpgrades.is_mod(pid)
 	var card := LampCard.new()
 	card.name = "Card_" + pid
-	card.custom_minimum_size = Vector2((RIGHT_W - 14.0) * 0.5, 200)
+	card.custom_minimum_size = Vector2((RIGHT_W - 14.0) * 0.5, 244)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.held = pid == chosen_perk
-	var caption := "A SPECIAL" if special else "AN UPGRADE"
+	var caption := "Special" if special else ""
 	if WeaponUpgrades.is_stat(pid):
-		caption = "A STAT   ·   RANK %d OF %d" % [WeaponUpgrades.rank_of(inst, pid) + 1, WeaponUpgrades.cap_at(inst.level + 1, pid)]
-	card.content.add_child(Lamp.label(caption, "label", Lamp.PX_LABEL, Lamp.BRASS_HI if special else Lamp.LABEL))
-	var nm := Lamp.label(String(d.get("name", pid)), "head", Lamp.PX_NAME, Lamp.TEXT)
+		caption = "Rank %d of %d" % [WeaponUpgrades.rank_of(inst, pid) + 1, WeaponUpgrades.cap_at(inst.level + 1, pid)]
+	var nm := Lamp.label(String(d.get("name", pid)), MenuLook.TEXT, Lamp.TEXT)
 	nm.clip_text = true
 	card.content.add_child(nm)
-	var ds := Lamp.label(WeaponUpgrades.describe(inst, pid), "body", Lamp.PX_BODY, Lamp.BODY, true)
+	var ds := Lamp.label(WeaponUpgrades.describe(inst, pid), MenuLook.TEXT, Lamp.BODY, true)
 	ds.custom_minimum_size = Vector2(card.custom_minimum_size.x - 2.0 * card.margin, 0)
 	card.content.add_child(ds)
+	if caption != "":
+		card.content.add_child(Lamp.label(caption, MenuLook.TEXT, Words.GOLD if special else Lamp.LABEL))
 	card.chosen.connect(choose_perk.bind(pid))
 	return card
 
@@ -615,9 +614,10 @@ func _info_card(caption: String, name_text: String, desc: String) -> Control:
 	card.custom_minimum_size = Vector2(RIGHT_W, 130)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	card.content.add_child(Lamp.label(caption, "label", Lamp.PX_LABEL, Lamp.LABEL))
-	card.content.add_child(Lamp.label(name_text, "head", Lamp.PX_NAME, Lamp.TEXT))
-	var ds := Lamp.label(desc, "body", Lamp.PX_BODY, Lamp.BODY, true)
+	if caption != "":
+		card.content.add_child(Lamp.label(caption, MenuLook.TEXT, Lamp.LABEL))
+	card.content.add_child(Lamp.label(name_text, MenuLook.TEXT, Lamp.TEXT))
+	var ds := Lamp.label(desc, MenuLook.TEXT, Lamp.BODY, true)
 	ds.custom_minimum_size = Vector2(RIGHT_W - 2.0 * card.margin, 0)
 	card.content.add_child(ds)
 	return card
@@ -630,7 +630,7 @@ func _refresh_forge(inst) -> void:
 	var to: int = inst.level + 1
 	var need: Dictionary = WeaponUpgrades.HEIRLOOM[to]
 	var total: int = int(need["scrap"])
-	_next_caption.text = "THE FORGE   ·   %s" % WeaponUpgrades.tier_name(to).to_upper()
+	_next_caption.text = "The forge: %s" % WeaponUpgrades.tier_name(to)
 	var bar := ProgressBar.new()
 	bar.min_value = 0
 	bar.max_value = total
@@ -650,25 +650,25 @@ func _refresh_forge(inst) -> void:
 	_forge_box.add_child(bar)
 	var owed: int = total - inst.forge_paid
 	_needs.set_rows([
-		{"label": "SCRAP", "need": "%d put in" % total, "have": "%d in so far" % mini(inst.forge_paid, total), "ok": owed <= 0},
-		{"label": "DOOR", "need": "carried out through the lobby door %d×" % int(need["crossings"]), "have": "done %d×" % inst.crossings, "ok": inst.crossings >= int(need["crossings"])},
+		{"label": "Scrap", "need": "%d put in" % total, "have": "%d in so far" % mini(inst.forge_paid, total), "ok": owed <= 0},
+		{"label": "Door", "need": "out the lobby door %d×" % int(need["crossings"]), "have": "done %d×" % inst.crossings, "ok": inst.crossings >= int(need["crossings"])},
 	])
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	_forge_box.add_child(row)
 	var b1 := LampButton.new()
 	b1.custom_minimum_size = Vector2(170, 44)
-	b1.text = "PUT IN %d" % mini(FORGE_STEP, maxi(owed, 0))
+	b1.text = "Put in %d" % mini(FORGE_STEP, maxi(owed, 0))
 	b1.looks_off = owed <= 0 or WorldState.scrap <= 0
 	b1.pressed.connect(func(): if forge(FORGE_STEP) != "": b1.refuse())
 	row.add_child(b1)
 	var b2 := LampButton.new()
-	b2.custom_minimum_size = Vector2(260, 44)
-	b2.text = "PUT IN ALL I CAN (%d)" % mini(WorldState.scrap, maxi(owed, 0))
+	b2.custom_minimum_size = Vector2(330, 44)
+	b2.text = "Put in all I can (%d)" % mini(WorldState.scrap, maxi(owed, 0))
 	b2.looks_off = owed <= 0 or WorldState.scrap <= 0
 	b2.pressed.connect(func(): if forge(owed) != "": b2.refuse())
 	row.add_child(b2)
-	_forge_box.add_child(Lamp.label("Scrap put in stays in the weapon — whoever carries it next can add more.", "body", Lamp.PX_BODY, Lamp.SOFT, true))
+	_forge_box.add_child(Lamp.label("Scrap put in stays in the weapon, whoever carries it next.", MenuLook.TEXT, Lamp.SOFT, true))
 	# The tier completes the moment it's paid AND crossed (forge_heirloom) — no separate button.
 	_upgrade_btn.visible = false
 
@@ -688,23 +688,23 @@ func _refresh_repair() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 16)
 		_repair_grid.add_child(row)
-		var n := Lamp.label(disp_name, "head", Lamp.PX_BODY, Lamp.BRASS_HI if inst.level >= WeaponUpgrades.LEGENDARY_LEVEL else Lamp.TEXT)
-		n.custom_minimum_size = Vector2(330, 44)
+		var n := Lamp.label(disp_name, MenuLook.TEXT, Lamp.BRASS_HI if inst.level >= WeaponUpgrades.LEGENDARY_LEVEL else Lamp.TEXT)
+		n.custom_minimum_size = Vector2(380, 44)
 		n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		n.clip_text = true
 		row.add_child(n)
-		var st := Lamp.label(_condition(inst), "body", Lamp.PX_BODY, Lamp.RED if inst.is_depleted else Lamp.SOFT)
-		st.custom_minimum_size = Vector2(250, 44)
+		var st := Lamp.label(_condition(inst), MenuLook.TEXT, Lamp.RED if inst.is_depleted else Lamp.SOFT)
+		st.custom_minimum_size = Vector2(330, 44)
 		st.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(st)
 		var b := LampButton.new()
-		b.custom_minimum_size = Vector2(240, 44)
-		b.text = "REPAIR   %d SCRAP" % cost
+		b.custom_minimum_size = Vector2(260, 44)
+		b.text = "Repair  %d scrap" % cost
 		b.looks_off = WorldState.scrap < cost             # dim but pressable: pressing says what is short, in red
 		b.pressed.connect(func(): if repair(i) != "": b.refuse())
 		row.add_child(b)
 	if not any:
-		_repair_grid.add_child(Lamp.label("Nothing you're carrying needs mending.", "body", Lamp.PX_BODY, Lamp.DIM))
+		_repair_grid.add_child(Lamp.label("Nothing you're carrying needs mending.", MenuLook.TEXT, Lamp.DIM))
 
 
 # --- SALVAGE ---------------------------------------------------------------------------
@@ -724,25 +724,25 @@ func _refresh_salvage() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 16)
 		_salvage_grid.add_child(row)
-		var n := Lamp.label(disp_name, "head", Lamp.PX_BODY, Lamp.BRASS_HI if inst.level >= WeaponUpgrades.LEGENDARY_LEVEL else Lamp.TEXT)
-		n.custom_minimum_size = Vector2(330, 44)
+		var n := Lamp.label(disp_name, MenuLook.TEXT, Lamp.BRASS_HI if inst.level >= WeaponUpgrades.LEGENDARY_LEVEL else Lamp.TEXT)
+		n.custom_minimum_size = Vector2(380, 44)
 		n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		n.clip_text = true
 		row.add_child(n)
-		var st := Lamp.label(_condition(inst), "body", Lamp.PX_BODY, Lamp.SOFT)
-		st.custom_minimum_size = Vector2(250, 44)
+		var st := Lamp.label(_condition(inst), MenuLook.TEXT, Lamp.SOFT)
+		st.custom_minimum_size = Vector2(330, 44)
 		st.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(st)
 		var b := LampButton.new()
-		b.custom_minimum_size = Vector2(240, 44)
+		b.custom_minimum_size = Vector2(260, 44)
 		var v: int = Salvage.value_of(inst)
-		b.text = ("SURE?   +%d SCRAP" if _confirm_salvage == inst else "BREAK DOWN   +%d") % v
+		b.text = ("Sure?  +%d scrap" if _confirm_salvage == inst else "Break down  +%d") % v
 		if _confirm_salvage == inst:
 			b.solid = true
 		b.pressed.connect(salvage.bind(i))
 		row.add_child(b)
 	if not any:
-		_salvage_grid.add_child(Lamp.label("Nothing you're carrying is worth breaking down.", "body", Lamp.PX_BODY, Lamp.DIM))
+		_salvage_grid.add_child(Lamp.label("Nothing you're carrying is worth breaking down.", MenuLook.TEXT, Lamp.DIM))
 
 
 func _condition(inst) -> String:

@@ -5,8 +5,8 @@ extends Control
 ## Green when you have it, red when you do not ("you have 20 — need 10 more" is the owner's own ask: "if I press, it doesn't say if I have enough scrap").
 ## Rows are plain dictionaries {label, need, have, ok}; drawing only (scripts/lamp.gd), no logic. `text` is a plain dump of what it says (tests, and anything that wants to read it).
 
-const ROW_H := 30.0
-const HAVE_W := 200.0                # the right-hand column: what you have
+const ROW_H := 34.0
+const HAVE_W := 330.0                # the right-hand column: what you have
 
 var rows: Array = []
 var text: String = ""
@@ -38,7 +38,7 @@ func _draw() -> void:
 		else:
 			draw_line(mid + Vector2(-5, -5), mid + Vector2(5, 5), col, 3.0)
 			draw_line(mid + Vector2(-5, 5), mid + Vector2(5, -5), col, 3.0)
-		var base := y + ROW_H * 0.5 + 6.0
-		Lamp.text(self, "label", Vector2(30.0, base), String(r["label"]), Lamp.PX_LABEL, Lamp.LABEL, 96.0)
-		Lamp.text(self, "body", Vector2(134.0, base), String(r["need"]), Lamp.PX_BODY, Lamp.TEXT, size.x - 134.0 - HAVE_W - 12.0)
-		Lamp.text(self, "body", Vector2(size.x - HAVE_W, base), String(r["have"]), Lamp.PX_BODY, col, HAVE_W, HORIZONTAL_ALIGNMENT_RIGHT)
+		var base := y + ROW_H * 0.5 + 10.0
+		Lamp.text(self, "menu", Vector2(30.0, base), MenuLook.said(String(r["label"])), MenuLook.TEXT, Lamp.LABEL, 96.0)
+		Lamp.text(self, "menu", Vector2(116.0, base), String(r["need"]), MenuLook.TEXT, Lamp.TEXT, size.x - 116.0 - HAVE_W - 12.0)
+		Lamp.text(self, "menu", Vector2(size.x - HAVE_W, base), String(r["have"]), MenuLook.TEXT, col, HAVE_W, HORIZONTAL_ALIGNMENT_RIGHT)

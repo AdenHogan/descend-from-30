@@ -8,13 +8,14 @@ extends CanvasLayer
 
 const SCREEN_W = 1152.0
 const SCREEN_H = 648.0
-const PANEL_W = 1040.0
-const PANEL_H = 600.0
-const PAD := 36.0
+const PANEL_W = 1072.0
+const PANEL_H = 620.0
+const PANEL_Y := 14.0
+const PAD := 24.0                            # (the words start at x 64, as on the save slots)
 const STAMP_BEAT := 0.55                    # seconds a chosen card sits lit before the page moves on
-const WARES_W := 620.0                      # the wares column; the sell column takes the rest
-const ROW_H := 60.0
-const SELL_ROW_H := 40.0
+const WARES_W := 590.0                      # the wares column; the sell column takes the rest
+const ROW_H := 52.0
+const SELL_ROW_H := 42.0
 
 # The band of a ware sets its name's colour: plain cream, brass, bright brass (the kit has no neon; green / red only ever mean better / worse).
 const BAND_COLORS = {
@@ -65,58 +66,52 @@ func _build_ui() -> void:
 
 	sheet = Control.new()
 	sheet.name = "Panel"
-	sheet.position = Vector2((SCREEN_W - PANEL_W) / 2.0, 30)
+	sheet.position = Vector2((SCREEN_W - PANEL_W) / 2.0, PANEL_Y)
 	sheet.size = Vector2(PANEL_W, PANEL_H)
 	sheet.custom_minimum_size = Vector2(PANEL_W, PANEL_H)
 	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(sheet)
 
 	# the head: the merchant, the floor, the player's notes; the two tabs on the same line
-	var title := Lamp.label("MERCHANT", "head", Lamp.PX_TITLE, Lamp.TEXT)
-	title.position = Vector2(PAD, 16)
+	var title := Lamp.label("Merchant", MenuLook.HEAD, Lamp.TEXT)
+	title.position = Vector2(PAD, 6)
 	sheet.add_child(title)
-	floor_label = Lamp.label("", "label", Lamp.PX_LABEL, Lamp.LABEL)
-	floor_label.position = Vector2(PAD, 56)
+	floor_label = Lamp.label("", MenuLook.TEXT, Words.GOLD)
+	floor_label.position = Vector2(PAD, 78)
 	sheet.add_child(floor_label)
-	tab_upg_btn = _tab_button("THE OFFER", "upgrades", Vector2(300, 18))
-	tab_shop_btn = _tab_button("WARES", "shop", Vector2(456, 18))
+	tab_upg_btn = _tab_button("The offer", "upgrades", Vector2(340, 24))
+	tab_shop_btn = _tab_button("Wares", "shop", Vector2(500, 24))
 	var close_btn := LampButton.new()
 	close_btn.text = "×"
-	close_btn.px = Lamp.PX_TITLE
+	close_btn.px = MenuLook.WORD
 	close_btn.position = Vector2(PANEL_W - PAD - 40.0, 16)
 	close_btn.size = Vector2(40, 40)
 	close_btn.custom_minimum_size = Vector2(40, 40)
 	close_btn.pressed.connect(close)
 	sheet.add_child(close_btn)
-	money_label = Lamp.label("", "head", Lamp.PX_TITLE, Lamp.BRASS)
-	money_label.position = Vector2(PANEL_W - PAD - 40.0 - 14.0 - 130.0, 16)
-	money_label.size = Vector2(130, 40)
+	money_label = Lamp.label("", MenuLook.WORD, Lamp.BRASS)
+	money_label.position = Vector2(PANEL_W - PAD - 150.0, 16)
+	money_label.size = Vector2(100, 40)
 	money_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	money_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	sheet.add_child(money_label)
-	var notes_cap := Lamp.label("NOTES", "label", Lamp.PX_LABEL, Lamp.LABEL)
-	notes_cap.position = Vector2(PANEL_W - PAD - 40.0 - 14.0 - 130.0 - 76.0, 16)
-	notes_cap.size = Vector2(70, 40)
-	notes_cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	notes_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	sheet.add_child(notes_cap)
+	sheet.add_child(Lamp.coin("033", Vector2(PANEL_W - PAD - 210.0, 16)))      # the same note as the count on the HUD
 
-	dialogue_label = Lamp.label("", "body", Lamp.PX_BODY, Lamp.SOFT, true)
-	dialogue_label.position = Vector2(PAD, 80)
+	dialogue_label = Lamp.label("", MenuLook.TEXT, Lamp.SOFT, true)
+	dialogue_label.position = Vector2(PAD, 112)
 	dialogue_label.size = Vector2(PANEL_W - 2.0 * PAD, 24)
 	dialogue_label.custom_minimum_size = Vector2(PANEL_W - 2.0 * PAD, 0)       # wrap within the panel — a long line (the handoff gift) must never stretch the shop off-screen
 	sheet.add_child(dialogue_label)
 	# Upgrades tab content
 	upgrades_box = VBoxContainer.new()
-	upgrades_box.position = Vector2(PAD, 140)
-	upgrades_box.size = Vector2(PANEL_W - 2.0 * PAD, PANEL_H - 140.0 - 24.0)
+	upgrades_box.position = Vector2(PAD, 184)
+	upgrades_box.size = Vector2(PANEL_W - 2.0 * PAD, PANEL_H - 184.0 - 10.0)
 	upgrades_box.add_theme_constant_override("separation", 14)
 	sheet.add_child(upgrades_box)
 
 	# Shop tab content: the wares on the left, what you can sell on the right
 	shop_content = HBoxContainer.new()
-	shop_content.position = Vector2(PAD, 136)
-	shop_content.size = Vector2(PANEL_W - 2.0 * PAD, PANEL_H - 136.0 - 20.0)
+	shop_content.position = Vector2(PAD, 184)
+	shop_content.size = Vector2(PANEL_W - 2.0 * PAD, 282.0)
 	shop_content.add_theme_constant_override("separation", 28)
 	sheet.add_child(shop_content)
 	var left := VBoxContainer.new()
@@ -124,23 +119,35 @@ func _build_ui() -> void:
 	shop_content.add_child(left)
 	rows_box = VBoxContainer.new()
 	rows_box.custom_minimum_size = Vector2(WARES_W, 0)
-	rows_box.add_theme_constant_override("separation", 3)
+	rows_box.add_theme_constant_override("separation", 1)
 	left.add_child(rows_box)
-	detail_label = Lamp.label("", "body", Lamp.PX_BODY, Lamp.BODY, true)          # the whole description of the ware under the pointer (the rows keep one line each)
-	detail_label.custom_minimum_size = Vector2(WARES_W, 52)
-	left.add_child(detail_label)
+	detail_label = Lamp.label("", MenuLook.TEXT, Lamp.BODY, true)          # the whole description of the ware under the pointer (the rows keep one line each)
+	detail_label.position = Vector2(0, 288)                     # right across the page, under both columns
+	detail_label.custom_minimum_size = Vector2(PANEL_W - 2.0 * PAD, 0)
+	detail_label.size = Vector2(PANEL_W - 2.0 * PAD, 130)
+	detail_label.max_lines_visible = 3
+	detail_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var foot := Control.new()
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foot.position = shop_content.position
+	foot.add_child(detail_label)
+	sheet.add_child(foot)
 	sell_box = VBoxContainer.new()
 	sell_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sell_box.add_theme_constant_override("separation", 6)
-	shop_content.add_child(sell_box)
+	sell_box.add_theme_constant_override("separation", 2)
+	var roll := ScrollContainer.new()                  # a full backpack is longer than the page
+	roll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	roll.add_child(sell_box)
+	shop_content.add_child(roll)
 
 
 func _tab_button(label: String, tab: String, pos: Vector2) -> LampButton:
 	var b := LampButton.new()
 	b.text = label
 	b.position = pos
-	b.size = Vector2(146, 40)
-	b.custom_minimum_size = Vector2(146, 40)
+	b.size = Vector2(150, 42)
+	b.custom_minimum_size = Vector2(150, 42)
 	b.toggle_mode = true
 	b.pressed.connect(func(): _show_tab(tab, true))
 	sheet.add_child(b)
@@ -155,7 +162,7 @@ func open(floor_num: int, greeting: String) -> void:
 	# over once this visit's upgrade is settled.
 	if WorldState.handoff_pending() and not WorldState.is_upgrade_offer_resolved(floor_num):
 		dialogue_label.text += "\nSomething was left for you by the lobby door. It is yours once you have chosen."
-	floor_label.text = ("FLOOR %d%s" % [floor_num, "" if WorldState.is_upgrade_offer_resolved(floor_num) else "   ·   FIRST VISIT"])
+	floor_label.text = ("Floor %d" % floor_num)
 	pending_confirm = -1
 	refuse_armed = false
 	_stamping = ""
@@ -170,7 +177,7 @@ func open(floor_num: int, greeting: String) -> void:
 ## The panel arrives: it settles a few px and the room dims behind it. A touch of sound; nothing that waits on the player.
 func _arrive() -> void:
 	Ledger.play("sheet", -7.0)
-	var base_y := 30.0
+	var base_y := PANEL_Y
 	sheet.position.y = base_y + 14.0
 	sheet.modulate.a = 0.0
 	backdrop.modulate.a = 0.0
@@ -190,6 +197,7 @@ func _show_tab(tab: String, user: bool = false) -> void:
 	refuse_armed = false
 	upgrades_box.visible = tab == "upgrades"
 	shop_content.visible = tab == "shop"
+	detail_label.visible = tab == "shop"
 	tab_upg_btn.button_pressed = tab == "upgrades"
 	tab_shop_btn.button_pressed = tab == "shop"
 	if tab == "upgrades":
@@ -240,13 +248,13 @@ func _refresh_upgrades() -> void:
 		return
 
 	var offer: Array = WorldState.get_upgrade_offer(current_floor)
-	var intro := Lamp.label("", "label", Lamp.PX_LABEL, Lamp.BRASS)
+	var intro := Lamp.label("", MenuLook.TEXT, Lamp.BRASS)
 	if offer.is_empty():
-		intro.text = "NOTHING LEFT TO OFFER"
+		intro.text = "Nothing left to offer"
 		upgrades_box.add_child(intro)
-		_add_upgrade_button("CONTINUE TO THE WARES", func(): WorldState.resolve_upgrade_offer(current_floor, ""); _show_tab("shop"))
+		_add_upgrade_button("On to the wares", func(): WorldState.resolve_upgrade_offer(current_floor, ""); _show_tab("shop"))
 		return
-	intro.text = "TAKE ONE OF THREE   ·   YOU KEEP IT FOR THE WHOLE DESCENT"
+	intro.text = "Take one. You keep it for the whole descent."
 	upgrades_box.add_child(intro)
 
 	var cards := HBoxContainer.new()
@@ -260,7 +268,7 @@ func _refresh_upgrades() -> void:
 	# Refusal is a live choice (drawbacks make skipping sometimes right).
 	var refuse := LampButton.new()
 	refuse.custom_minimum_size = Vector2(230, 44)
-	refuse.text = "TAKE NONE"
+	refuse.text = "Take none"
 	refuse.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	refuse.pressed.connect(_on_refuse)
 	upgrades_box.add_child(refuse)
@@ -270,15 +278,15 @@ func _refresh_upgrades() -> void:
 ## The word printed on a card: how rare the perk is, or that it costs you something. (Rarity is the merchant's own weight `w` — docs/PERKS.md.)
 static func rarity_word(up: Dictionary) -> String:
 	if up.get("drawback", false):
-		return "TRADE-OFF"
+		return "Trade-off"
 	if up.get("kind", "") == "boon":
-		return "A GOOD TURN"
+		return "A good turn"
 	var w := int(up.get("w", 3))
 	if w >= 4:
-		return "COMMON"
+		return "Common"
 	if w == 3:
-		return "UNCOMMON"
-	return "RARE"
+		return "Uncommon"
+	return "Rare"
 
 
 ## Its colour: a trade-off is the red the kit uses for "worse", a good turn the green for "better", the rest a brass that brightens with rarity.
@@ -299,19 +307,18 @@ func _make_upgrade_card(id: String, index: int = 0) -> Control:
 	var up: Dictionary = Progression.perk_info(id)
 	var card := LampCard.new()
 	card.name = "Card_" + id
-	card.custom_minimum_size = Vector2((PANEL_W - 2.0 * PAD - 40.0) / 3.0, 230)
+	card.custom_minimum_size = Vector2((PANEL_W - 2.0 * PAD - 40.0) / 3.0, 292)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.margin = 18
-	card.content.add_theme_constant_override("separation", 8)
-	card.content.add_child(Lamp.label(rarity_word(up), "label", Lamp.PX_LABEL, rarity_ink(up)))
-	var name_l := Lamp.label(String(up.get("name", id)), "head", Lamp.PX_NAME, Lamp.TEXT, true)
+	card.content.add_theme_constant_override("separation", 2)
+	card.content.add_child(Lamp.label(rarity_word(up), MenuLook.TEXT, rarity_ink(up)))
+	var name_l := Lamp.label(String(up.get("name", id)), MenuLook.TEXT, Lamp.TEXT, true)
 	name_l.custom_minimum_size = Vector2(card.custom_minimum_size.x - 2.0 * card.margin, 0)
 	card.content.add_child(name_l)
-	var desc := Lamp.label(String(up.get("desc", "")), "body", Lamp.PX_BODY, Lamp.BODY, true)
+	var desc := Lamp.label(String(up.get("desc", "")), MenuLook.TEXT, Lamp.BODY, true)
 	desc.custom_minimum_size = Vector2(card.custom_minimum_size.x - 2.0 * card.margin, 0)    # a wrapping label needs a width to measure its height against
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	card.content.add_child(desc)
-	card.content.add_child(Lamp.label("CLICK TO TAKE", "label", Lamp.PX_LABEL, Lamp.BRASS))
 	card.chosen.connect(func(): _on_card_chosen(id, card))
 	return card
 
@@ -343,14 +350,14 @@ func _on_take_upgrade(id: String) -> void:
 	HUD.show_feedback("Upgrade: " + String(Progression.perk_info(id).get("name", id)))
 	_show_tab("shop")
 	Ledger.play("pen", -9.0)                       # the choice is written down
-	floor_label.text = ("FLOOR %d   ·   %s" % [current_floor, String(Progression.perk_info(id).get("name", id))]).to_upper()
+	floor_label.text = "Floor %d  ·  %s" % [current_floor, String(Progression.perk_info(id).get("name", id))]
 
 
 func _on_refuse() -> void:
 	if not refuse_armed:
 		refuse_armed = true
 		if _refuse_btn != null:
-			_refuse_btn.text = "TAKE NONE — SURE?"
+			_refuse_btn.text = "Take none: sure?"
 			_refuse_btn.tone = Lamp.RED
 			_refuse_btn.queue_redraw()
 		HUD.show_feedback("Click again to take none of them.")
@@ -360,19 +367,19 @@ func _on_refuse() -> void:
 
 
 func _render_owned_upgrades() -> void:
-	upgrades_box.add_child(Lamp.label("YOURS THIS DESCENT", "label", Lamp.PX_LABEL, Lamp.BRASS))
+	upgrades_box.add_child(Lamp.label("Yours this descent", MenuLook.TEXT, Lamp.BRASS))
 	if WorldState.active_upgrades.is_empty():
-		upgrades_box.add_child(Lamp.label("Nothing yet.", "body", Lamp.PX_BODY, Lamp.DIM))
+		upgrades_box.add_child(Lamp.label("Nothing yet.", MenuLook.TEXT, Lamp.DIM))
 	for id in WorldState.active_upgrades:
 		var up: Dictionary = Progression.perk_info(id)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 16)
 		upgrades_box.add_child(row)
-		var nm := Lamp.label(String(up.get("name", id)), "head", Lamp.PX_NAME, Lamp.TEXT)
+		var nm := Lamp.label(String(up.get("name", id)), MenuLook.TEXT, Lamp.TEXT)
 		nm.custom_minimum_size = Vector2(280, 0)
 		nm.clip_text = true
 		row.add_child(nm)
-		var ds := Lamp.label(String(up.get("desc", "")), "body", Lamp.PX_BODY, Lamp.SOFT)
+		var ds := Lamp.label(String(up.get("desc", "")), MenuLook.TEXT, Lamp.SOFT)
 		ds.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ds.clip_text = true
 		ds.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -406,8 +413,8 @@ func _refresh() -> void:
 		var room := StyleBoxEmpty.new()
 		room.content_margin_left = 6
 		room.content_margin_right = 10
-		room.content_margin_top = 2
-		room.content_margin_bottom = 2
+		room.content_margin_top = 0
+		room.content_margin_bottom = 0
 		holder.add_theme_stylebox_override("panel", room)
 		holder.draw.connect(func(): Lamp.lit_row(holder, Rect2(Vector2.ZERO, holder.size), 0.8 if _over == i else 0.0))
 		holder.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -426,41 +433,48 @@ func _refresh() -> void:
 		text_box.alignment = BoxContainer.ALIGNMENT_CENTER
 		text_box.add_theme_constant_override("separation", -2)
 		row.add_child(text_box)
-		var name_label := Lamp.label(ware_title(entry), "head", Lamp.PX_NAME, ink)
+		var name_label := Lamp.label(ware_title(entry), MenuLook.TEXT, ink)
 		name_label.clip_text = true
 		text_box.add_child(name_label)
-		var desc_label := Lamp.label(String(item_data.get("description", "")), "body", Lamp.PX_LABEL, Lamp.SOFT)
-		desc_label.clip_text = true                                    # one line about it; a longer one is trimmed, never wrapped over the next ware
-		desc_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		text_box.add_child(desc_label)
 
-		var price_label := Lamp.label(str(int(entry["price"])), "head", Lamp.PX_NAME, Lamp.BRASS if not sold else Lamp.DIM)
+		var price_label := Lamp.label(str(int(entry["price"])), MenuLook.TEXT, Lamp.BRASS if not sold else Lamp.DIM)
 		price_label.custom_minimum_size = Vector2(60, 0)
 		price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(price_label)
 
 		var buy_btn := LampButton.new()
-		buy_btn.custom_minimum_size = Vector2(110, 40)
+		buy_btn.custom_minimum_size = Vector2(100, 40)
 		buy_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		buy_btn.focus_entered.connect(_show_ware_detail.bind(i))
 		if sold:
-			buy_btn.text = "SOLD"
+			buy_btn.text = "Sold"
 			buy_btn.disabled = true
 			name_label.add_theme_color_override("font_color", Lamp.DIM)
-			desc_label.add_theme_color_override("font_color", Lamp.DIM)
 			holder.modulate = Color(1, 1, 1, 0.55)
 			if i == _fresh_sold:                                       # the sale just made: it dims live, from lit
 				_fresh_sold = -1
 				holder.modulate = Color(1.5, 1.25, 0.8, 1.0)
 				create_tween().tween_property(holder, "modulate", Color(1, 1, 1, 0.55), 0.4)
 		else:
-			buy_btn.text = "BUY"
+			buy_btn.text = "Buy"
 			buy_btn.pressed.connect(_on_buy_pressed.bind(i))
 		row.add_child(buy_btn)
 		buy_buttons.append(buy_btn)
 
 	_refresh_sell_section()
 	_update_money_label()
+	_place_detail(stock.size())
+	if not stock.is_empty():
+		_show_ware_detail(0)                       # (a finger has no hover: the first one is explained until another is pressed)
+
+
+## The description stands under however many wares there are (six at most), in the lines that are left.
+func _place_detail(wares: int) -> void:
+	var y: float = maxf(288.0, float(wares) * 57.0 + 4.0)
+	detail_label.position.y = y
+	detail_label.max_lines_visible = 2 if y > 320.0 else 3
+	detail_label.size = Vector2(PANEL_W - 2.0 * PAD, PANEL_H - 184.0 - y)
 
 
 ## A ware's title: its name and - for a weapon - its level (the merchant sells plain ones: Lv1). He sells no bundles any more (no bullets).
@@ -468,7 +482,7 @@ func ware_title(entry: Dictionary) -> String:
 	var id: String = String(entry.get("item_id", ""))
 	var t: String = String(ItemData.get_item(id).get("name", "???"))
 	if WeaponUpgrades.can_upgrade(id):
-		t += "  ·  %s" % WeaponUpgrades.tier_name(1)
+		t += "  %s" % WeaponUpgrades.tier_name(1)
 	return t
 
 
@@ -476,7 +490,7 @@ func ware_title(entry: Dictionary) -> String:
 func sell_title(inst) -> String:
 	var t: String = inst.get_display_name()
 	if WeaponUpgrades.can_upgrade(inst.item_id):
-		t += "  ·  %s" % WeaponUpgrades.tier_name(inst.level)
+		t += "  %s" % WeaponUpgrades.tier_name(inst.level)
 	elif inst.count > 1:
 		t += " x%d" % inst.count
 	return t
@@ -498,14 +512,14 @@ func _refresh_sell_section() -> void:
 	pending_sell_confirm = -1
 
 	var remaining = WorldState.get_sales_remaining(current_floor)
-	sell_box.add_child(Lamp.label("SELL", "label", Lamp.PX_LABEL, Lamp.BRASS))
-	var note := Lamp.label("", "body", Lamp.PX_BODY, Lamp.SOFT, true)
+	sell_box.add_child(Lamp.label("Sell", MenuLook.TEXT, Lamp.BRASS))
+	var note := Lamp.label("", MenuLook.TEXT, Lamp.SOFT, true)
 	note.custom_minimum_size = Vector2(300, 0)
 	sell_box.add_child(note)
 	if remaining <= 0:
 		note.text = "He has bought all he will this visit."
 		return
-	note.text = "He buys up to %d things a visit. %d left." % [WorldState.SELL_LIMIT_PER_VISIT, remaining]
+	note.text = "He will buy %d more." % remaining
 
 	for i in range(WorldState.inventory.size()):
 		var instance = WorldState.get_instance_at(i)
@@ -517,16 +531,16 @@ func _refresh_sell_section() -> void:
 		row.add_theme_constant_override("separation", 10)
 		row.custom_minimum_size = Vector2(0, SELL_ROW_H)
 		sell_box.add_child(row)
-		var name_label := Lamp.label(sell_title(instance), "head", Lamp.PX_BODY, Lamp.TEXT)
+		var name_label := Lamp.label(sell_title(instance), MenuLook.TEXT, Lamp.TEXT)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		name_label.clip_text = true
 		row.add_child(name_label)
-		var price_label := Lamp.label(str(price), "head", Lamp.PX_BODY, Lamp.GREEN)
+		var price_label := Lamp.label(str(price), MenuLook.TEXT, Lamp.GREEN)
 		price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(price_label)
 		var btn := LampButton.new()
-		btn.text = "SELL"
+		btn.text = "Sell"
 		btn.custom_minimum_size = Vector2(88, 36)
 		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		btn.pressed.connect(_on_sell_pressed.bind(i))
@@ -538,10 +552,10 @@ func _on_sell_pressed(slot_index: int) -> void:
 	if pending_sell_confirm != slot_index:
 		if pending_sell_confirm >= 0 and pending_sell_confirm < sell_buttons.size() \
 				and sell_buttons[pending_sell_confirm] != null:
-			sell_buttons[pending_sell_confirm].text = "SELL"
+			sell_buttons[pending_sell_confirm].text = "Sell"
 		pending_sell_confirm = slot_index
 		if slot_index < sell_buttons.size() and sell_buttons[slot_index] != null:
-			sell_buttons[slot_index].text = "SURE?"
+			sell_buttons[slot_index].text = "Sure?"
 		return
 	pending_sell_confirm = -1
 	var why: String = WorldState.sell_blocker(slot_index)
@@ -560,12 +574,13 @@ func _update_money_label() -> void:
 
 func _on_buy_pressed(index: int) -> void:
 	# Two-click confirm: first press arms the purchase, second commits it.
+	_show_ware_detail(index)
 	if pending_confirm != index:
 		if pending_confirm >= 0 and pending_confirm < buy_buttons.size() and \
 				not buy_buttons[pending_confirm].disabled:
-			buy_buttons[pending_confirm].text = "BUY"
+			buy_buttons[pending_confirm].text = "Buy"
 		pending_confirm = index
-		buy_buttons[index].text = "SURE?"
+		buy_buttons[index].text = "Sure?"
 		return
 
 	pending_confirm = -1
@@ -574,13 +589,13 @@ func _on_buy_pressed(index: int) -> void:
 
 	if WorldState.get_money_total() < price:
 		HUD.show_feedback("Not enough notes.", true)
-		buy_buttons[index].text = "BUY"
+		buy_buttons[index].text = "Buy"
 		if buy_buttons[index].has_method("refuse"):
 			buy_buttons[index].refuse()
 		return
 	if not WorldState.add_to_inventory(entry["item_id"]):
 		HUD.show_feedback("Inventory full.", true)
-		buy_buttons[index].text = "BUY"
+		buy_buttons[index].text = "Buy"
 		if buy_buttons[index].has_method("refuse"):
 			buy_buttons[index].refuse()
 		return
@@ -588,7 +603,7 @@ func _on_buy_pressed(index: int) -> void:
 	WorldState.spend_money(price)
 	WorldState.mark_shop_item_sold(current_floor, index)
 	HUD.refresh_inventory()
-	HUD.show_feedback(ware_title(entry).split("  ·")[0] + " bought.")
+	HUD.show_feedback(ware_title(entry).split("  ")[0] + " bought.")
 	Ledger.play("notes", -8.0)
 	_fresh_sold = index
 	_refresh()

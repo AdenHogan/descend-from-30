@@ -197,6 +197,13 @@ else
 	echo "FAIL   logo — run: python3 tools/art/logo.py"; head -6 "$LOG_DIR/_logo.log"
 	bad=$((bad + 1))
 fi
+# THE OPENING TITLE'S BLACK GROUND (round 82): solid under DESCEND FROM, none round the handprint, exactly what the script draws.
+if python3 tools/art/logo_backing.py --check >"$LOG_DIR/_logo_backing.log" 2>&1; then
+	echo "ok     $(tail -1 "$LOG_DIR/_logo_backing.log")"
+else
+	echo "FAIL   logo backing — run: python3 tools/art/logo_backing.py"; head -3 "$LOG_DIR/_logo_backing.log"
+	bad=$((bad + 1))
+fi
 # THE AVATARS (round 75): assets/ui/avatar_*.png are exactly what tools/art/avatars.py makes of the characters' own in-game heads, and every face at every stage is there and unlike the rest.
 if python3 tools/art/avatars.py --check >"$LOG_DIR/_avatars.log" 2>&1; then
 	echo "ok     avatars ($(tail -1 "$LOG_DIR/_avatars.log" | sed 's/^avatars: //'))"

@@ -49,6 +49,8 @@ static func font(kind: String) -> Font:
 				v.spacing_glyph = 2
 				_label_font = v
 			return _label_font
+		"menu":
+			return MenuLook.FONT                     # the pages you stop and read (the merchant, the workbench, the sprinkler map): the menus' own pixel face
 		"head":
 			return Ledger.font("head")
 		_:
@@ -58,6 +60,8 @@ static func font(kind: String) -> Font:
 ## The biggest size (<= px) at which `s` fits in `width`; it stops at 8 rather than loop.
 static func fit(f: Font, s: String, px: int, width: float) -> int:
 	var size := px
+	if f == MenuLook.FONT:                           # a pixel face has only whole sizes
+		return px if f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width else maxi(16, px - 16)
 	while size > 8 and f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
 		size -= 1
 	return size
@@ -69,18 +73,29 @@ static func text(ci: CanvasItem, kind: String, baseline: Vector2, s: String, px:
 	Words.write(ci, f, baseline, s, fit(f, s, px, width), col, width, align)
 
 
-## A Label in the kit's faces and colours (never a different font or size by accident). `kind`: "head" / "label" / "body".
-static func label(text: String, kind: String, px: int, col: Color, wrap: bool = false) -> Label:
+## A Label of a PAGE (merchant, workbench, sprinkler map): the menus' face, in one of its sizes (MenuLook.TEXT / WORD / HEAD).
+static func label(text: String, px: int, col: Color, wrap: bool = false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_override("font", font(kind))
-	l.add_theme_font_size_override("font_size", px)
-	l.add_theme_color_override("font_color", col)
-	Words.ink(l, px)
+	MenuLook.label(l, px, col)
+	l.add_theme_constant_override("line_spacing", -4)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if wrap:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
+
+
+## Cash or Scrap as the HUD shows it (the same picture, cut the same), to stand before a number.
+static func coin(item_id: String, at: Vector2) -> TextureRect:
+	var cut := AtlasTexture.new()
+	cut.atlas = ItemData.get_texture(item_id)
+	cut.region = Rect2(3.0, 9.0, 50.0, 40.0)                 # (HUD.CURRENCY_CUT)
+	var t := TextureRect.new()
+	t.texture = cut
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.position = at
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
 
 
 ## A RichTextLabel set up the same way: Barlow at the body size in the body colour, bold = Barlow Condensed. Colour a word with [color=#hex] (use the `hex` helper).

@@ -4,7 +4,8 @@ extends RefCounted
 # HOW EVERY MENU LOOKS (owner 2027-01-01: "an improved font that matches our pixel work in the save select screen too, and for play settings and exit. I'm not sure I like the font for the title being used
 # for other buttons and text too"... "those options buttons are so bland and small"). The logo's lettering is the logo's alone; the menus are set in Jersey 10 (OFL, assets/fonts/menu), a pixel face.
 # One place for: the face and its sizes, a WORD you press (no box: it goes gold with the game's own pointer beside it), a FIELD you set (a soft dark patch), the veil a menu lies on.
-# Used by the title, the save slots, the pause menu, the settings and the two ends of a life (transition.gd, game_over.gd).
+# Used by the title, the save slots, the pause menu, the settings, Legacy, the door (choice_panel.gd), the two ends of a life (transition.gd, game_over.gd), and through Lamp.label / LampButton / LampCard
+# by the merchant, the workbench and the sprinkler map.
 #
 # SIZES ARE MULTIPLES OF 16: the face's pixel is then a whole number of screen pixels (32 = 2, the same grain as the game's spoken words; 48 = 3; 64 = 4; 96 = 6). Nothing in between.
 
@@ -77,6 +78,27 @@ static func _patch(alpha: float, warm: bool = false) -> StyleBoxFlat:
 	sb.content_margin_top = 2.0
 	sb.content_margin_bottom = 2.0
 	return sb
+
+
+## Small capitals said as the menus say them: "TAKE NONE" -> "Take none" (a name or a sentence is left alone).
+static func said(s: String) -> String:
+	return s.substr(0, 1) + s.substr(1).to_lower() if s == s.to_upper() else s
+
+
+## The one you are on, where a whole card is what you choose: four corners in the game's own big pixels, not a frame.
+static func corners(c: Control, out: float = 6.0) -> void:
+	const P := 4.0
+	const LONG := 24.0
+	var r := Rect2(Vector2.ZERO, c.size).grow(out)
+	for cx in [0.0, 1.0]:
+		for cy in [0.0, 1.0]:
+			var at := r.position + Vector2(cx * r.size.x, cy * r.size.y)
+			var sx: float = 1.0 - 2.0 * cx
+			var sy: float = 1.0 - 2.0 * cy
+			for grown in [2.0, 0.0]:
+				var col: Color = Words.INK if grown > 0.0 else Words.GOLD
+				c.draw_rect(Rect2(at, Vector2(sx * LONG, sy * P)).abs().grow(grown), col)
+				c.draw_rect(Rect2(at, Vector2(sx * P, sy * LONG)).abs().grow(grown), col)
 
 
 ## The soft patch a save slot's facts lie on.

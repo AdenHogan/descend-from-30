@@ -1,7 +1,7 @@
 class_name LampCard
 extends Control
 
-## A card you can choose (an upgrade on offer): words on the dark, a warm light behind it and the pointer beside it when you are on it, and CHOSEN over it once it is. Put what it says into `content`
+## A card you can choose (an upgrade on offer): words on a soft dark patch, gold corners round it when you are on it, and Chosen at its foot once it is. Put what it says into `content`
 ## (a VBoxContainer inset by `margin`); a click, or Enter / the pad's accept while it has focus, emits `chosen`. `clickable = false` makes it a plain information card (nothing to pick).
 ## Drawing only — what choosing MEANS is the screen's (workbench_ui.choose_perk / shop_ui._on_card_chosen).
 
@@ -12,7 +12,7 @@ var held: bool = false:
 		held = v
 		queue_redraw()
 var clickable: bool = true
-var tag_word: String = "CHOSEN"
+var tag_word: String = "Chosen"
 var margin: int = 14
 var content: VBoxContainer = null
 var _hover := false
@@ -64,9 +64,9 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	var lit: bool = clickable and (_hover or has_focus())
+	MenuLook.card(self)
 	if held or lit:
-		Lamp.lit_row(self, Rect2(Vector2.ZERO, size), 1.6 if held else 1.0)
-		draw_rect(Rect2(0, 0, 3, size.y), Lamp.BRASS_HI)
-	if held:
-		var w := Lamp.font("label").get_string_size(tag_word, HORIZONTAL_ALIGNMENT_LEFT, -1, Lamp.PX_LABEL).x + 4.0
-		Lamp.text(self, "label", Vector2(size.x - w - 10.0, 22.0), tag_word, Lamp.PX_LABEL, Color.WHITE, w)
+		MenuLook.corners(self, 2.0)
+	if held and tag_word != "":
+		var w := MenuLook.FONT.get_string_size(tag_word, HORIZONTAL_ALIGNMENT_LEFT, -1, MenuLook.TEXT).x + 4.0
+		Lamp.text(self, "menu", Vector2(size.x - w - 14.0, size.y - 16.0), tag_word, MenuLook.TEXT, Words.GOLD, w)

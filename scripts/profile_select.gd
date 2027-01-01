@@ -78,7 +78,7 @@ func _dress() -> void:
 		var card: Control = _node(slot, "Card")
 		card.draw.connect(func(): MenuLook.card(card))
 		var mark: Control = _node(slot, "SelectBorder")
-		mark.draw.connect(func(): _draw_corners(mark))
+		mark.draw.connect(func(): MenuLook.corners(mark, 0.0))
 		var btn: Button = _node(slot, "SelectButton")
 		for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
 			btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
@@ -89,21 +89,6 @@ func _exit_tree() -> void:
 	if _faces != null and is_instance_valid(_faces):
 		_faces.free()
 	_faces = null
-
-
-## The card you are on: four corners in the game's own big pixels, not a frame.
-func _draw_corners(c: Control) -> void:
-	const P := 4.0
-	const LONG := 24.0
-	for cx in [0.0, 1.0]:
-		for cy in [0.0, 1.0]:
-			var at := Vector2(cx * c.size.x, cy * c.size.y)
-			var sx: float = 1.0 - 2.0 * cx
-			var sy: float = 1.0 - 2.0 * cy
-			for grown in [2.0, 0.0]:
-				var col: Color = Words.INK if grown > 0.0 else Words.GOLD
-				c.draw_rect(Rect2(at, Vector2(sx * LONG, sy * P)).abs().grow(grown), col)
-				c.draw_rect(Rect2(at, Vector2(sx * P, sy * LONG)).abs().grow(grown), col)
 
 
 # LEGACY (docs/PROGRESSION.md, Descent Valour): the selected slot's permanent perks — its

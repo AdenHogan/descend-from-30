@@ -10,32 +10,30 @@ extends ChoicePanel
 
 signal decided(slot: int)
 
-const W := 700.0
-const H := 350.0
+const W := 1072.0
+const H := 620.0
 var _done := false
 var _grid: GridContainer = null
 var _all: Button = null
 
 
 func _ready() -> void:
-	build_card("THE DOOR", W, H)
-	var sub := label("Your kit is scrapped at the door for Valour. Or leave ONE thing by the door for your NEXT game: you lose its worth, and the bonus for leaving nothing behind.", 12, DIM)
-	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART     # before the size, or it grows to one line
-	sub.position = Vector2(24, 52)
-	sub.size = Vector2(W - 48, 52)
+	build_card("The door", W, H)
+	var sub := label("Your kit is scrapped here for Valour. Or leave ONE thing for your next game, and lose its worth and the bonus for leaving nothing.", DIM, MenuLook.TEXT, W - 48)
+	sub.position = Vector2(24, 82)
 	card.add_child(sub)
+	var roll := ScrollContainer.new()                 # a full backpack is longer than the page
+	roll.position = Vector2(24, 168)
+	roll.size = Vector2(W - 48, H - 168 - 66)
+	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	card.add_child(roll)
 	_grid = GridContainer.new()
-	_grid.columns = 2
-	_grid.position = Vector2(24, 116)
-	_grid.add_theme_constant_override("h_separation", 10)
-	_grid.add_theme_constant_override("v_separation", 8)
-	card.add_child(_grid)
-	_all = Button.new()
-	dress(_all)
-	_all.position = Vector2(24, H - 56)
-	_all.size = Vector2(W - 48, 34)
+	_grid.columns = 1
+	_grid.add_theme_constant_override("v_separation", 0)
+	roll.add_child(_grid)
+	_all = word("", card, Vector2(24, H - 54), W - 48)
+	_all.add_theme_color_override("font_color", GOLD)
 	_all.pressed.connect(choose.bind(-1))
-	card.add_child(_all)
 
 
 func open() -> void:
@@ -56,17 +54,13 @@ func open() -> void:
 		elif max_d > 0 and not inst.get_data().get("single_use", false):
 			t += "  %d/%d" % [inst.current_durability, max_d]
 		var keep_v: int = Progression.door_valour(inv, slot)
-		t += "\nLeave it: +%d Valour" % keep_v
-		var b := Button.new()
-		b.text = t
+		t += ":  leave it, +%d Valour" % keep_v
+		var b := word(t, _grid, Vector2.ZERO, W - 62.0)
 		b.clip_text = true
-		b.custom_minimum_size = Vector2((W - 58) * 0.5, 44)
-		dress(b)
 		if inst.level >= WeaponUpgrades.LEGENDARY_LEVEL:
 			b.add_theme_color_override("font_color", Color(1.0, 0.62, 0.25))
 		b.pressed.connect(choose.bind(slot))
-		_grid.add_child(b)
-	_all.text = "Scrap it all, brave the unknown: +%d Valour" % Progression.door_valour(inv, -1)
+	_all.text = "Scrap it all, brave the unknown:  +%d Valour" % Progression.door_valour(inv, -1)
 	show_panel()
 
 

@@ -56,37 +56,8 @@ const LOGO_TEXT := LOGO_DIR + "logo_layer_text_dark.png"     # the worn letterin
 const LOGO_SCALE := 0.25                # 2400 px wide -> 600 px on the 1152 x 648 screen
 const LOGO_CENTRE := Vector2(576.0, 195.0)
 const TEXT_RISE := 10.0                 # the words settle this far (px) as they fade in
-const SHADOW_DROP := 3.0                # the lettering casts a soft shadow (no panel behind the logo): cream words would wash into a bright morning sky and its clouds
-const BORDER := 7.0                     # how far (screen px) the lettering's black border stands out round it ...
-const BORDER_HEAVY := 4.0               # ... and how much further on the side away from the light, below and to the right
-const SHADOW_SHADER_CODE := "shader_type canvas_item;
-// THE LETTERING'S BLACK BORDER (owner 2027-01-01: 'a black stylised thick border around the back of the logo text so it pops... it's a bit beige and melts a little into the sky'): the letters' own
-// shape grown by `reach` texels all round and swept a little down and right, so it is heavier there, like a cut-out; then a faint soft edge (mipmaps: level 5 is ~8 px of screen).
-// It is only ever AROUND the letters: it is taken out under their solid bodies (sampled where the lettering really stands, `drop_texels` above this
-// sprite), so while the words fade in the cream is never laid over something dark (that read as black letters that then turned cream).
-uniform float reach = 28.0;
-uniform float heavy = 16.0;
-uniform float wide_lod = 5.0;
-uniform float halo = 0.35;
-uniform float drop_texels = 12.0;
-float grown(vec2 at, vec2 px, sampler2D tex) {
-	float m = textureLod(tex, at, 1.0).a;
-	for (int i = 0; i < 16; i++) {
-		float a = float(i) * 0.3926991;
-		vec2 d = vec2(cos(a), sin(a)) * px;
-		m = max(m, max(textureLod(tex, at + d * reach, 1.0).a, textureLod(tex, at + d * reach * 0.55, 1.0).a));
-	}
-	return m;
-}
-void fragment() {
-	vec2 px = TEXTURE_PIXEL_SIZE;
-	vec2 at = UV + vec2(0.0, drop_texels * px.y);
-	float edge = max(grown(at, px, TEXTURE), max(grown(at - vec2(heavy * 0.5) * px, px, TEXTURE), grown(at - vec2(heavy) * px, px, TEXTURE)));
-	float wide = clamp(textureLod(TEXTURE, UV, wide_lod).a * 1.6, 0.0, 1.0);
-	float body = smoothstep(0.80, 1.0, textureLod(TEXTURE, at, 2.0).a);
-	COLOR = vec4(0.025, 0.015, 0.03, max(smoothstep(0.35, 0.65, edge), wide * halo) * (1.0 - body));
-}
-"
+const LOGO_BLACK := "res://assets/title/logo_backing.png"     # one solid black shape behind all the letters, with the handprint's own inky edge (owner 2027-01-01; tools/art/logo_backing.py). Under the hand.
+const BLACK_SCALE := LOGO_SCALE * 2.0   # (drawn at half the layers' size, with room round it: the same middle)
 # THE GROWTH WRITHES (owner round 49d: "those vines on the night exterior… make them sort of wriggle, as if they are trying to consume the building"). The sick
 # lower floors' ivy / flesh is its own transparent picture (`growth_<run>.png`, laid over the facade and under everything the game puts on it) and this shader
 # moves it — in WHOLE TEXELS, so it stays pixel art: every output texel takes the texel `d` away, where `d` is a travelling wave (it crawls UP the building, a
@@ -131,7 +102,7 @@ var layers: Dictionary = {}             # name -> {"node": Node2D, "p": float, "
 var clouds: Array = []                  # [{"node": Sprite2D, "x": float, "y": float, "p": float, "v": float, "w": float}]
 var title: Control = null               # the logo: the group's alpha is its fade to black; the two layers carry their own fade-in
 var title_hand: Sprite2D = null         # behind
-var title_shadow: Sprite2D = null       # the lettering's soft shadow, over the hand and under the words
+var title_black: Sprite2D = null        # the black behind all the letters, under the hand
 var title_words: Sprite2D = null        # in front
 var shade: ColorRect = null
 var flash: ColorRect = null
@@ -224,12 +195,6 @@ static func text_alpha(tt: float, wt: bool = true) -> float:
 
 static func hand_alpha(tt: float, wt: bool = true) -> float:
 	return _ease((tt - t_hand_in(true)) / T_HAND_FADE) if wt else 0.0
-
-
-## The lettering's shadow comes in BEHIND the words (the square of their fade): it only holds the words up against a bright sky, so it must never lead them.
-static func shadow_alpha(tt: float, wt: bool = true) -> float:
-	var a := text_alpha(tt, wt)
-	return a * a
 
 
 ## How much of the title is up: 1 once the last part of it (the hand) has landed.
@@ -402,16 +367,9 @@ func _build() -> bool:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.visible = with_title
 	add_child(title)
+	title_black = _logo_layer("TitleBlack", LOGO_BLACK)
+	title_black.scale = Vector2(BLACK_SCALE, BLACK_SCALE)
 	title_hand = _logo_layer("TitleHand", LOGO_HAND)
-	title_shadow = _logo_layer("TitleShadow", LOGO_TEXT)
-	var sh_mat := ShaderMaterial.new()
-	var sh_code := Shader.new()
-	sh_code.code = SHADOW_SHADER_CODE
-	sh_mat.shader = sh_code
-	sh_mat.set_shader_parameter("drop_texels", SHADOW_DROP / LOGO_SCALE)
-	sh_mat.set_shader_parameter("reach", BORDER / LOGO_SCALE)
-	sh_mat.set_shader_parameter("heavy", BORDER_HEAVY / LOGO_SCALE)
-	title_shadow.material = sh_mat
 	title_words = _logo_layer("TitleText", LOGO_TEXT)
 
 	shade = ColorRect.new()
@@ -943,8 +901,8 @@ func _apply(dt: float) -> void:
 	var wa := text_alpha(t, with_title)
 	title_words.modulate.a = wa
 	title_words.position = LOGO_CENTRE + Vector2(0.0, TEXT_RISE * (1.0 - wa))
-	title_shadow.modulate.a = shadow_alpha(t, with_title)
-	title_shadow.position = title_words.position + Vector2(0.0, SHADOW_DROP)
+	title_black.modulate.a = wa                       # the black comes up with the words, and they never leave it
+	title_black.position = title_words.position
 	title_hand.modulate.a = hand_alpha(t, with_title)
 	# the failing lamps
 	for f in flickers:

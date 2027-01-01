@@ -7,7 +7,7 @@ extends CanvasLayer
 
 signal flooded(floor_num: int)
 
-const W := 700.0
+const W := 860.0
 const PAD := 26.0
 const ROW_H := 34.0
 const ROW_GAP := 4.0
@@ -41,10 +41,10 @@ func _ready() -> void:
 	_card.position = Vector2((1152.0 - W) * 0.5, maxf(8.0, (648.0 - h) * 0.5))
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_card)
-	var title := Lamp.label("SPRINKLERS", "head", Lamp.PX_TITLE, Lamp.TEXT)
-	title.position = Vector2(PAD, 16)
+	var title := Lamp.label("Sprinklers", MenuLook.WORD, Lamp.TEXT)
+	title.position = Vector2(PAD, 6)
 	_card.add_child(title)
-	_fuses = Lamp.label("", "label", Lamp.PX_LABEL, Lamp.BRASS)
+	_fuses = Lamp.label("", MenuLook.TEXT, Lamp.BRASS)
 	_fuses.position = Vector2(W - PAD - 40.0 - 14.0 - 200.0, 14)
 	_fuses.size = Vector2(200, 40)
 	_fuses.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -52,7 +52,7 @@ func _ready() -> void:
 	_card.add_child(_fuses)
 	var x := LampButton.new()
 	x.text = "×"
-	x.px = Lamp.PX_TITLE
+	x.px = MenuLook.WORD
 	x.position = Vector2(W - PAD - 40.0, 14)
 	x.size = Vector2(40, 40)
 	x.custom_minimum_size = Vector2(40, 40)
@@ -67,15 +67,15 @@ func _ready() -> void:
 		r.pressed.connect(select.bind(r.floor_num))
 		_card.add_child(r)
 		rows[r.floor_num] = r
-	_msg = Lamp.label("", "body", Lamp.PX_BODY, Lamp.SOFT, true)
+	_msg = Lamp.label("", MenuLook.TEXT, Lamp.SOFT, true)
 	_msg.position = Vector2(PAD, h - FOOT + 18.0)
 	_msg.size = Vector2(W - 2.0 * PAD - 190.0, 50)
 	_msg.custom_minimum_size = Vector2(_msg.size.x, 0)
 	_card.add_child(_msg)
 	_flood_btn = LampButton.new()
-	_flood_btn.text = "FLOOD"
+	_flood_btn.text = "Flood"
 	_flood_btn.solid = true
-	_flood_btn.px = Lamp.PX_NAME
+	_flood_btn.px = MenuLook.WORD
 	_flood_btn.position = Vector2(W - PAD - 170.0, h - FOOT + 18.0)
 	_flood_btn.size = Vector2(170, 46)
 	_flood_btn.custom_minimum_size = Vector2(170, 46)
@@ -128,7 +128,7 @@ func select(floor_num: int) -> void:
 
 func refresh() -> void:
 	var n := WorldState.fuse_count()
-	_fuses.text = "FUSES %d" % n
+	_fuses.text = "Fuses %d" % n
 	for f in rows:
 		rows[f].chosen = f == selected
 		rows[f].read()
@@ -160,7 +160,7 @@ func _say(text: String, col: Color) -> void:
 class FloorRow extends Button:
 	const MAP := preload("res://scripts/building_map.gd")
 	const NUM_W := 50.0
-	const WORD_W := 128.0
+	const WORD_W := 150.0
 	var floor_num := 0
 	var here := false
 	var chosen := false
@@ -189,8 +189,8 @@ class FloorRow extends Button:
 
 	func word() -> String:
 		if wet:
-			return "FLOODED"
-		return {-1: "CLEAR", WorldState.FIRE_LIGHT: "FIRE", WorldState.FIRE_BLAZE: "BLAZE", WorldState.FIRE_CHARRED: "BURNT OUT"}.get(stage, "CLEAR")
+			return "Flooded"
+		return {-1: "Clear", WorldState.FIRE_LIGHT: "Fire", WorldState.FIRE_BLAZE: "Blaze", WorldState.FIRE_CHARRED: "Burnt out"}.get(stage, "Clear")
 
 	func colour() -> Color:
 		if wet:
@@ -209,8 +209,8 @@ class FloorRow extends Button:
 		Lamp.lit_row(self, Rect2(Vector2.ZERO, size), 1.3 if chosen else (0.7 if lit else 0.0))
 		if chosen:
 			Words.pointer(self, Vector2(8, size.y * 0.5), Lamp.BRASS_HI, 2.0)
-		var by := size.y * 0.5 + float(Lamp.PX_LABEL) * 0.33
-		Lamp.text(self, "head", Vector2(16, by + 1), str(floor_num), Lamp.PX_BODY, Lamp.BRASS_HI if here else Lamp.TEXT, NUM_W - 16.0)
+		var by := size.y * 0.5 + float(MenuLook.TEXT) * 0.33
+		Lamp.text(self, "menu", Vector2(16, by + 1), str(floor_num), MenuLook.TEXT, Lamp.BRASS_HI if here else Lamp.TEXT, NUM_W - 16.0)
 		# the corridor: a lit strip between two walls, its floor line, five doors, the stairs at either end
 		var bx := NUM_W + 4.0
 		var bw := size.x - NUM_W - WORD_W - 8.0
@@ -251,7 +251,7 @@ class FloorRow extends Button:
 			draw_rect(Rect2(ax - 4.0, y1 - 14.0, 8.0, 14.0), line, false, 1.0)
 		if here:
 			draw_circle(Vector2(to_x.call(959.0), y1 - 6.0), 4.0, Lamp.BRASS_HI)
-		Lamp.text(self, "label", Vector2(size.x - WORD_W + 4.0, by), word(), Lamp.PX_LABEL, colour(), WORD_W - 14.0, HORIZONTAL_ALIGNMENT_RIGHT)
+		Lamp.text(self, "menu", Vector2(size.x - WORD_W + 4.0, by), word(), MenuLook.TEXT, colour(), WORD_W - 14.0, HORIZONTAL_ALIGNMENT_RIGHT)
 
 	func _flame(cx: float, base: float, h: float) -> void:
 		var w := h * 0.62

@@ -375,12 +375,12 @@ func _test_workbench_ui() -> void:
 	check(ui.confirm().contains("30 scrap"), "can't afford the gun's step → says why")
 	ui.show_tab("upgrade")
 	var needs_txt: String = ui._needs.text
-	check(needs_txt.contains("SCRAP") and needs_txt.contains("30") and needs_txt.contains("you have 20"),
+	check(needs_txt.contains("Scrap") and needs_txt.contains("30") and needs_txt.contains("you have 20"),
 		"the checklist names the scrap it NEEDS against what you HAVE (%s)" % needs_txt.replace("\n", " | "))
 	ui.select_weapon(1)
 	var cap_txt: String = ui._next_caption.text
-	check(cap_txt.contains("LV 4") and not cap_txt.contains("TUNING"), "what the next level is is the caption, and there are no tuning points any more (%s)" % cap_txt)
-	check(ui._needs.text.contains("SPARE") and ui._needs.text.contains("none in your pack") and ui._upgrade_btn.looks_off, "a missing spare is a crossed row, and the button looks off (but stays pressable)")
+	check(cap_txt.contains("Lv 4") and not cap_txt.contains("TUNING"), "what the next level is is the caption, and there are no tuning points any more (%s)" % cap_txt)
+	check(ui._needs.text.contains("Spare") and ui._needs.text.contains("none in your pack") and ui._upgrade_btn.looks_off, "a missing spare is a crossed row, and the button looks off (but stays pressable)")
 	WorldState.scrap = 60
 	ui.close()
 	check(not get_tree().paused and not ui.visible, "closing restores play")
@@ -941,7 +941,7 @@ func _test_bench_repair_and_forge_ui() -> void:
 	var row: Node = ui._repair_grid.get_child(0)
 	var btn: LampButton = row.get_child(2)
 	var price: int = WeaponUpgrades.repair_cost(h)
-	check(btn.text == "REPAIR   %d SCRAP" % price and not btn.looks_off, "the button carries the price (%s) and is lit with the scrap in hand" % btn.text)
+	check(btn.text == "Repair  %d scrap" % price and not btn.looks_off, "the button carries the price (%s) and is lit with the scrap in hand" % btn.text)
 	check(ui.repair(0) == "" and h.current_durability == h.get_max_durability() and WorldState.scrap == 100 - price, "pressing it mends in full and spends %d" % price)
 	check(ui._msg_kind == "ok" and ui._msg.text.contains("mended"), "…and says so in green (%s)" % ui._msg.text)
 	check(ui._repair_grid.get_child_count() == 1 and ui._repair_grid.get_child(0) is Label, "…and the list now says nothing needs mending")

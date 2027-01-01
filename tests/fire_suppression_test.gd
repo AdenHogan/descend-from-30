@@ -466,7 +466,7 @@ func _test_panel() -> void:
 	room.open_sprinklers()
 	var ui = room._sprinkler_ui
 	check(ui.visible and get_tree().paused and ui.is_in_group("modal_panel"), "the map opens and pauses the game")
-	check(ui.rows.size() == 11 and ui.rows[15].word() == "BLAZE" and ui.rows[14].word() == "FIRE" and ui.rows[20].word() == "CLEAR", "it reads each floor: 15 BLAZE, 14 FIRE, 20 CLEAR")
+	check(ui.rows.size() == 11 and ui.rows[15].word() == "Blaze" and ui.rows[14].word() == "Fire" and ui.rows[20].word() == "Clear", "it reads each floor: 15 BLAZE, 14 FIRE, 20 CLEAR")
 	check(ui.selected == 15, "it opens on the blaze (%d)" % ui.selected)
 	ui.press_flood()
 	check(ui.visible and "fuse" in ui._msg.text and WorldState.fire_intensity(15) == 1, "without a fuse it says so: \"%s\"" % ui._msg.text)
@@ -484,7 +484,7 @@ func _test_panel() -> void:
 		heard = heard or (c is AudioStreamPlayer and c.stream == room.SPRINKLER_SOUND)
 	check(heard, "...and the pump is heard")
 	room.open_sprinklers()
-	check(ui.rows[15].word() == "FLOODED", "opened again, 15 reads FLOODED")
+	check(ui.rows[15].word() == "Flooded", "opened again, 15 reads FLOODED")
 	# the way out, with the real key: once with the HUD up (Game shuts it), once without (the panel does it itself) - a paused game nobody can leave is the worst thing a panel can do
 	HUD.show_hud()
 	await _esc()

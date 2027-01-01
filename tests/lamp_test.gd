@@ -62,7 +62,7 @@ func _test_kit() -> void:
 			boxed.append(f0)
 	check(boxed.is_empty(), "no plate and no frame anywhere in it (%s)" % ", ".join(boxed))
 	var line_ok := true
-	for l0 in [Lamp.label("x", "head", Lamp.PX_NAME, Lamp.TEXT), Lamp.label("x", "body", Lamp.PX_BODY, Lamp.BODY), Words.spoken(Words.CREAM, 100.0), WordButton.new()]:
+	for l0 in [Lamp.label("x", MenuLook.WORD, Lamp.TEXT), Lamp.label("x", MenuLook.TEXT, Lamp.BODY), Words.spoken(Words.CREAM, 100.0), WordButton.new()]:
 		line_ok = line_ok and l0.get_theme_constant("outline_size") >= 5 and l0.get_theme_color("font_outline_color") == Words.INK
 		l0.free()
 	check(line_ok, "every word has a dark line round it, so it reads on any wall")
@@ -617,7 +617,7 @@ func _test_rings() -> void:
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------- round 48l: the workbench, the merchant, the message line
-const SCALE := [32, 26, 20, 18]
+const SCALE := [MenuLook.TEXT, MenuLook.WORD, MenuLook.HEAD]
 
 
 func _all(n: Node, out: Array = []) -> Array:
@@ -630,7 +630,7 @@ func _all(n: Node, out: Array = []) -> Array:
 ## Every Label / button / text box under `root`: its face must be one of the kit's three and its size one of the four on the scale (nothing falls back to the default font, nothing is a one-off size).
 func _type_audit(root: Node) -> String:
 	var bad: PackedStringArray = []
-	var faces := [Lamp.font("head"), Lamp.font("label"), Lamp.font("body")]
+	var faces := [MenuLook.FONT]
 	for n in _all(root):
 		if n is Label:
 			var f: Font = n.get_theme_font("font")
@@ -677,14 +677,14 @@ func _test_workbench() -> void:
 		wb.show_tab(tab)
 		await _frames(3)
 		var t: String = _type_audit(wb._card)
-		check(t == "", "%s: only the kit's three faces, only the four sizes (%s)" % [tab, t])
+		check(t == "", "%s: only the menus' face, only the sizes (%s)" % [tab, t])
 		var o: String = _outside(wb._card)
 		check(o == "", "%s: everything lies inside the panel (%s)" % [tab, o])
 	wb.show_tab("upgrade")
 	await _frames(2)
 	# the checklist, against what you have
-	check(wb._upgrade_btn.text == "UPGRADE" and wb._upgrade_btn.solid, "Lv1 -> 2: the button says UPGRADE")
-	check(wb._needs.rows.size() == 1 and wb._needs.rows[0]["label"] == "SCRAP" and not wb._needs.rows[0]["ok"] and String(wb._needs.rows[0]["have"]).contains("20"),
+	check(wb._upgrade_btn.text == "Upgrade" and wb._upgrade_btn.solid, "Lv1 -> 2: the button says UPGRADE")
+	check(wb._needs.rows.size() == 1 and wb._needs.rows[0]["label"] == "Scrap" and not wb._needs.rows[0]["ok"] and String(wb._needs.rows[0]["have"]).contains("20"),
 		"with 20 scrap the SCRAP row is crossed and says what you have (%s)" % wb._needs.text)
 	check(wb._upgrade_btn.looks_off and not wb._upgrade_btn.disabled, "…the button looks off, but stays pressable")
 	wb._on_upgrade_pressed()
@@ -695,7 +695,7 @@ func _test_workbench() -> void:
 	wb._on_upgrade_pressed()
 	check(h1.level == 2 and wb._msg_kind == "ok" and wb._msg.text.contains("Upgraded to Lv 2"), "it upgrades, and says so in green (%s)" % wb._msg.text)
 	# Lv2 -> 3: a pick of two
-	check(wb._upgrade_btn.text == "UPGRADE" and not wb._next_caption.text.contains("REINFORCE") and not wb._next_caption.text.contains("TEMPER"), "Lv2 -> 3: still UPGRADE (the old button said REINFORCE here)")
+	check(wb._upgrade_btn.text == "Upgrade" and not wb._next_caption.text.contains("REINFORCE") and not wb._next_caption.text.contains("TEMPER"), "Lv2 -> 3: still UPGRADE (the old button said REINFORCE here)")
 	var cards: Array = wb._perk_box.find_children("Card_*", "LampCard", true, false)
 	check(cards.size() == 2 and wb._upgrade_btn.looks_off, "two cards to choose from, and the button waits for a choice")
 	wb._on_upgrade_pressed()
@@ -709,17 +709,17 @@ func _test_workbench() -> void:
 	wb._on_upgrade_pressed()
 	check(h1.level == 3 and wb._msg.text.contains("Upgraded to Lv 3") and not wb._msg.text.contains("tuning"), "Lv3, and the message is just what was done - there are no tuning points to point at (%s)" % wb._msg.text)
 	# Lv3 -> 4: a spare is stripped for parts
-	check(wb._needs.rows.size() == 2 and wb._needs.rows[1]["label"] == "SPARE" and wb._needs.rows[1]["ok"] and String(wb._needs.rows[1]["have"]).begins_with("your "), "the spare is a row of its own, ticked when you carry one (%s)" % wb._needs.text)
-	check(wb._next_caption.text.contains("LV 4") and not wb._next_caption.text.contains("TUNING"), "the caption names the level (%s)" % wb._next_caption.text)
+	check(wb._needs.rows.size() == 2 and wb._needs.rows[1]["label"] == "Spare" and wb._needs.rows[1]["ok"] and String(wb._needs.rows[1]["have"]).begins_with("your "), "the spare is a row of its own, ticked when you carry one (%s)" % wb._needs.text)
+	check(wb._next_caption.text.contains("Lv 4") and not wb._next_caption.text.contains("TUNING"), "the caption names the level (%s)" % wb._next_caption.text)
 	# the repair page: one line of guidance, a row for what is worn, the price on the button
 	h1.current_durability = 3
 	WorldState.scrap = 5
 	wb.show_tab("repair")
 	await _frames(3)
-	check(wb._msg.text.contains("competes with the next upgrade"), "REPAIR says in one line what it costs you (%s)" % wb._msg.text)
+	check(wb._msg.text.contains("the next upgrade"), "REPAIR says in one line what it costs you (%s)" % wb._msg.text)
 	check(wb._repair_grid.get_child_count() == 1, "one row for the worn weapon (%d)" % wb._repair_grid.get_child_count())
 	var rbtn: LampButton = wb._repair_grid.get_child(0).get_child(2)
-	check(rbtn.text.begins_with("REPAIR") and rbtn.text.ends_with("SCRAP") and rbtn.looks_off, "the price is on the button, and it looks off with 5 scrap (%s)" % rbtn.text)
+	check(rbtn.text.begins_with("Repair") and rbtn.text.ends_with("scrap") and rbtn.looks_off, "the price is on the button, and it looks off with 5 scrap (%s)" % rbtn.text)
 	var ro: String = _outside(wb._card)
 	check(ro == "", "the repair rows lie inside the panel (%s)" % ro)
 	check(wb._repair_grid.get_global_rect().end.y <= wb._card.get_global_rect().end.y, "…and the list ends above the foot of the panel")
@@ -744,8 +744,8 @@ func _test_shop() -> void:
 	var offer: Array = WorldState.get_upgrade_offer(20)
 	check(cards.size() == offer.size() and cards.size() > 0, "one card for every perk on offer (%d of %d)" % [cards.size(), offer.size()])
 	var t: String = _type_audit(shop.sheet)
-	check(t == "", "the offer: only the kit's three faces and four sizes (%s)" % t)
-	check(shop.rarity_word({"w": 1}) == "RARE" and shop.rarity_ink({"drawback": true}) == Lamp.RED and shop.rarity_ink({"kind": "boon"}) == Lamp.GREEN, "a card names its rarity; a trade-off is the kit's red, a good turn its green")
+	check(t == "", "the offer: only the menus' face and sizes (%s)" % t)
+	check(shop.rarity_word({"w": 1}) == "Rare" and shop.rarity_ink({"drawback": true}) == Lamp.RED and shop.rarity_ink({"kind": "boon"}) == Lamp.GREEN, "a card names its rarity; a trade-off is the kit's red, a good turn its green")
 	var c0: LampCard = cards[0]
 	var before_upgrades: int = WorldState.active_upgrades.size()
 	var id: String = c0.name.substr(5)
@@ -758,30 +758,35 @@ func _test_shop() -> void:
 	check(WorldState.active_upgrades.has(id) and WorldState.active_upgrades.size() == before_upgrades + 1, "after the beat the SAME `_on_take_upgrade` ran, once (a second click mid-beat did nothing)")
 	check(shop.active_tab == "shop", "and the page moved on to the wares")
 	await _frames(3)
-	check(shop.money_label.get_theme_font("font") == Lamp.font("head"), "the notes are in the kit's head face, not a hand")
+	check(shop.money_label.get_theme_font("font") == MenuLook.FONT, "the notes are in the menus' face, not a hand")
 	var tw: String = _type_audit(shop.sheet)
-	check(tw == "", "the wares: only the kit's three faces and four sizes (%s)" % tw)
+	check(tw == "", "the wares: only the menus' face and sizes (%s)" % tw)
 	var ow: String = _outside(shop.sheet)
 	check(ow == "", "the wares and the sell column lie inside the panel (%s)" % ow)
 	check(shop.rows_box.get_global_rect().end.x <= shop.sell_box.get_global_rect().position.x + 1.0, "wares on the left, what you can sell on the right, side by side")
 	# the rows keep one line of the description each; the whole of it stands under the list for the ware the pointer is on
 	shop.rows_box.get_child(0).mouse_entered.emit()
 	var full0: String = String(ItemData.get_item(shop.stock[0]["item_id"]).get("description", ""))
+	for n_wares in [4, 5, 6]:
+		shop._place_detail(n_wares)
+		var foot_y: float = shop.detail_label.global_position.y + float(shop.detail_label.max_lines_visible) * (MenuLook.FONT.get_height(MenuLook.TEXT) - 4.0)
+		check(shop.detail_label.position.y >= float(n_wares) * (shop.rows_box.get_child(0).size.y + 1.0) and foot_y <= 648.0, "%d wares: what one is stands under them, on the screen (foot %.0f)" % [n_wares, foot_y])
+	shop._place_detail(shop.stock.size())
 	check(shop.detail_label.text == full0 and full0 != "", "pointing at a ware shows its whole description under the list")
 	# a purchase: the first press asks, the second pays
 	WorldState.wallet_unlocked = true
 	WorldState.wallet_balance = 5000
 	WorldState.inventory.clear()
 	shop._on_buy_pressed(0)
-	check(shop.buy_buttons[0].text == "SURE?", "the first press on BUY asks (SURE?)")
+	check(shop.buy_buttons[0].text == "Sure?", "the first press on BUY asks (SURE?)")
 	shop._on_buy_pressed(0)
 	await _frames(3)
-	check(shop.stock[0]["sold"] and shop.buy_buttons[0].text == "SOLD" and shop.buy_buttons[0].disabled, "the second pays, and the row reads SOLD")
+	check(shop.stock[0]["sold"] and shop.buy_buttons[0].text == "Sold" and shop.buy_buttons[0].disabled, "the second pays, and the row reads SOLD")
 	WorldState.wallet_balance = 0
 	WorldState.inventory.clear()
 	shop._on_buy_pressed(1)
 	shop._on_buy_pressed(1)
-	check(not shop.stock[1]["sold"] and shop.buy_buttons[1].text == "BUY", "without the notes the second press refuses and the button is BUY again")
+	check(not shop.stock[1]["sold"] and shop.buy_buttons[1].text == "Buy", "without the notes the second press refuses and the button is BUY again")
 	shop.close()
 	check(not shop.visible, "the page puts away")
 	shop.queue_free()
