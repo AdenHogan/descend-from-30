@@ -8,7 +8,7 @@
 # (no figure pixel beyond the edge, and the figure was seen); exit 1 = a LEAK, a BLIND watch (it never saw him - that proves nothing) or a script error.
 #
 #   tools/stair_border_check.sh [seed [crossing ...]]     (about 50 s a crossing; needs xvfb-run + a GL driver - not part of the headless gate;
-#                                                          crossings: descent_right descent_left climb_right climb_left vault_right vault_left vault_soft_right vault_soft_left, default all eight)
+#                                                          crossings: descent_right descent_left climb_right climb_left vault_right vault_left vault_soft_right vault_soft_left rope_right rope_left, default all ten)
 #
 # CAST=vivianne|alex|amina draws the player as that character for the run (round 61: a coat and long hair are wider than he is; they climb and fall with his own strips, so the same post has to hold them).
 #
@@ -35,6 +35,7 @@ cross() {   # name floor x face side edge(down|up) [presses: 1 = the stairs, 2 =
 	[ "$ONLY" != "  " ] && [[ "$ONLY" != *" $name "* ]] && return
 	local steps; steps=$(printf "$LOAD" "$floor" "$x" "$face"),god:$god,borderwatch:$side:$edge,w:20,a:move_up
 	[ "$presses" -ge 2 ] && steps="$steps,w:4,a:move_up"      # (soon: the second press has 4 s of REAL time, and a busy machine takes longer than that over 20 drawn frames - the watch was BLIND)
+	[ "$presses" -eq 0 ] && steps="${steps/,god:/,give:018,god:},w:80"      # a rope in the pack: one press ties it (two and a half seconds) and climbs down (round 87)
 	steps="$steps,rec:270:30"
 	local log="$OUT/$name.log"
 	(cd "$ROOT" && timeout 420 xvfb-run -a -s "-screen 0 1152x648x24" godot --rendering-driver opengl3 --fixed-fps 30 res://tools/scene_capture.tscn -- --out="$OUT/$name" --tutorial=0 --seed="$SEED" --steps="$steps" > "$log" 2>&1)
@@ -54,6 +55,8 @@ cross vault_right    15  1162 right  right  down  2  # the jump over the baniste
 cross vault_left     14  188  left   left   down  2
 cross vault_soft_right 15 1162 right right  down  2 1  # the same two jumps in god mode, which costs nothing: the landing is the squat (round 53r) - the fall that does not hurt
 cross vault_soft_left  14 188  left  left   down  2 1
+cross rope_right 15 1162 right right  down  0 1      # down a rope tied to the banister (round 87)
+cross rope_left  14 188  left  left   down  0 1
 # NOT watched, on purpose: the floor the jump LEAVES (measured: the figure steps up to the banister in front of an open rail and a dark well - no louvred wall to be behind, the same arm that is 6 px over the rail's
 # post there is simply in front of it) - and the floor a climb ARRIVES on and the floor a descent LEAVES (no post is defined there; docs/Y_PLANES.md "THE POST"). The lobby's and the hallway's own stairs are not run either.
 [ "$status" -eq 0 ] && echo "STAIR BORDER: every crossing CLEAN${CAST:+ ($CAST)}" || echo "STAIR BORDER: FAILED (see above)"

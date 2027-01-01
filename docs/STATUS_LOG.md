@@ -3675,3 +3675,21 @@ Owner: "go through the bug list and make fixes and then check for more bugs and 
 - **The merchant** was the last rainbow template figure, with a giant "[E] Talk to Merchant". He is look 25 in `tools/art/neighbours.py` (head `trilby`), never dealt to anybody else; the lift's inside and his suitcase on crates are `tools/art/merchant_stall.py` (`--check` in the gate). Owner's notes on the first try (a red cloth "like books on legs", a badly fitted open coat, too far forward, "a bit shady"): a closed long coat, a hat over the eyes, the car given depth, he and the case at its back wall.
 - **The creatures at Pixel Lab:** `tools/pixellab/creature_order.py` sends each one's own standing frame and asks only for motion; answers in `docs/art_reference/creatures_pixellab/`. Twelve takes, 18 generations (1,084.5 left); wider pictures cost more than one each. **NOT in the game: waiting for the owner's pick.** Mine: every walk, the Servant's claw-down, the Chimera's slam; keep our own Pod / Bulb attacks (the service lost the purple flush the owner asked for) and the Deep's bite (its mouth came back empty). Not asked for yet: deaths, hurts, idles, the Overgrown / Rotten pair, the half Bloated. The Seam is light, not a body: left alone.
 
+
+(Correction to round 86: the merchant is no longer look 25 with a trilby; round 87 replaced him.)
+
+## Round 87 (2027-01-01) - lit days, the merchant redrawn, a lane along the wall, loud work felt, rope on the stairs, repairs at the bench only
+
+The owner's playtest list, all of it built:
+- **Light:** "it's so dark and gloomy... utilise our lamps and ceiling lights too, even in the day". `AMBIENT_BASE_BY_RUN`, a flat's own ambient (`FLAT_AMBIENT_BY_RUN`, `ambient_color(floor, flat)`), window pools, lamps and ceiling lights that are on by day; a powered room is never left unlit by day. Dials: `docs/LIGHT_AND_DEPTH.md` "Round 87".
+- **The merchant** made at Pixel Lab from our cast (`tools/pixellab/merchant_order.py`, `tools/art/merchant_stall.py`): a hood, a scarf, a tray of goods, as big as Joe. His prompt is `[E] Talk`, like anybody's. The old figure and the giant text the owner saw were from before round 86.
+- **Low nodes are crouched to** (`player.dip_for`, `LOW_BELOW`; `low_search_test`). **The step-up plane is a lane** (`room._lay_lanes`, `back_plane_spot.gd`): walk along the wall, step down at its end.
+- **Maintenance room:** the furniture stands on its floor (`docs/Y_PLANES.md` 8c).
+- **Weapons:** a bat hits harder, slower and lasts; a sword is quick and wears; a wide swing does half to everybody but the first (`docs/ENEMY_TUNING.md` 2b).
+- **Talk:** bubbles sit 9 screen px over the head, the music dips 9 dB under a voice (`Game.TALK_DIP_DB`), `[E] Talk` hangs over the head and follows (`NeighbourRig.prompt_at`). A trader offers a swap only once spoken to (`resident_npc.talk`).
+- **Ethel** sits still while she pleads; her husband says it hurts, and thank you (`patient` in `data/survivor_dialogue.json`, placeholders).
+- **Settings is its own screen** (`one_screen_test`). New option: Shake and vibration.
+- **Forcing and clearing** are heard, shaken and felt (`scripts/jolt.gd`, `Jolt.give`). A phone needs the VIBRATE permission ticked in the Android export.
+- **Rope on a stairwell's banister** (`scripts/stair_rope.gd`, `stairwell._rope_down`, `WorldState.is_stair_roped`; `stair_rope_test`, and two roped crossings in `tools/stair_border_check.sh`).
+- **Repairs:** a Toolbox holds two, everywhere, and works only at a bench; scrap buys none (`WorldState.repair_weapon`, `docs/SCRAP_UPGRADES.md`).
+- **A test that failed by luck:** `controls_test` asked for SEARCH while standing by a door on some floors; it now stands clear first.

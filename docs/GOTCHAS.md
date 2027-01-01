@@ -77,3 +77,5 @@ standing one.
 - Frame 1 stays close to the agreed Joe; the belt, seat and crotch are agreed — the lower body must not drift from the torso ("it looks like a magic trick to cut the man in half"). Never redraw the agreed asset.
 - Always show a candidate NEXT TO the base Joe. Check each change against the owner's note and the reference, not against the previous go.
 - Why not generated: it failed on straight knees, legs driven by the opposite side's motion, and the pelvis row overwritten by the hem. Hand-editing from the owner's notes against the template's walk works.
+
+- **Redrawing a picture the owner's Godot 4.8 already knows makes it rewrite the `.import`** (three new lines: `compress/high_quality_mode`, `mipmaps/preserve_alpha_test_coverage`, `mipmaps/alpha_test_threshold`), and the owner's Git shows it as their change. When a commit changes a `.png`, bring its `.import` from a 4.8 import along (round 87: 36 of them, from rounds 70-85).

@@ -1,9 +1,10 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2027-01-01, after round **86**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2027-01-01, after round **87**.
 
 ## Where things stand
 
+- **Round 87: the owner's playtest list** (`docs/STATUS_LOG.md` "Round 87"): light, merchant, lane, crouching, weapons, rope on stairs, repairs at the bench. Seen in captures; nobody has felt the vibration or heard the forcing sounds. Ethel's husband's lines are placeholders.
 - **Round 86: the bug list worked through, a visual sweep, the merchant drawn, the creatures animated at Pixel Lab and WAITING FOR THE OWNER'S PICK** (three GIFs sent, `tools/pixellab/creature_order.py`, `docs/STATUS_LOG.md` "Round 86"). Next once they pick: wire the chosen takes (strips, reach and blow timing in `tools/art/creatures.py` / `monsters.json`), then the Overgrown / Rotten pair, deaths and hurts. The full suite run was started this session.
 - **Round 84: Space searches and takes, E hides / opens / talks** while scavenging (`docs/CONTROLS.md`); untried on a real pad or phone.
 - **Round 85: Amina and Alex are animated in their new looks and in the game** (`docs/STATUS_LOG.md` "Round 85"); waiting for the owner's eye on them in play.
@@ -35,7 +36,7 @@
 ## Checks
 
 - **The owner opens the project in Godot 4.8** (seen 2026-12-26), and their `.import` files are 4.8's now: **run 4.8 here too** (the container's own `godot` is 4.6, whose `--import` strips three lines from every `.import`: `git checkout` them, never commit that). Fetch 4.8-stable from the Godot releases and put it first on PATH. A first open prints "Could not find script for class" until the editor is relaunched: the class list is not written yet. The owner is committing the `.import` files 4.8 rewrites (three added lines each): pull them, do not revert them.
-- **Last FULL gate:** 2026-12-26 (Saturday), round 66, the first on **Godot 4.8**: all 132 suites and all 34 art / sound / wording checks. One red, `stamina_test`, cured the same night: the test asked for an exact stamina while a live player was catching their breath.
+- **Last FULL gate:** 2027-01-01, 139 suites, before round 87.
 - It is a weekend check (`CLAUDE.md` Robustness rule 1); between, run the suites of what you touched, by name. Three suites at a time, each with its own `XDG_DATA_HOME`, takes about 18 minutes on the cloud box; `furniture_test` runs in five parts (`-- --only=rooms_b`).
 - **Fights are measured, not guessed:** `tools/fight_lab.tscn` (about a minute a table) before and after any change to an enemy, a weapon or what a swing costs.
 - `tools/monkey` (random keys) and `tools/bot_run` / `bot_sweep.py` (playthroughs: `docs/BOT_RUNS.md`) are not in the gate: run them after touching the shared core. `tools/stair_border_check.sh` (rendered) only when the stairs' clipping changes.
@@ -57,7 +58,8 @@
 - Nothing ever opens a closed door or removes a barricade. The Bloated, the Seam and the Pod may enter an open room or a door ajar.
 - Fires continue, spread a floor a run, get worse, burn out; no fuel; a blaze is a wall on foot; no fire on 27-30; no reserve fuse.
 - Breath comes back only by rest, items and the reserve; keys and bank notes take a slot.
-- The gloom is the owner's (50h): depth comes from shadow and shape, never from raising a light.
+- Days are lit; gloom belongs to the night (owner, round 87). "Our darkness should be atmospheric by design."
+- A Toolbox has two uses and works only at a workbench; scrap never mends. A trade is offered only once the player speaks.
 - Small physical truth matters most to them in art: contents IN the hole of their container, bare feet that are feet, nothing cut in half, what lies by somebody is theirs.
 - Buy, don't build: say what an outside service does better before hand-making a lot of art or audio.
 

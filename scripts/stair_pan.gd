@@ -758,7 +758,9 @@ func _vault(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector2
 		fall.tween_property(sprite, "scale", base_scale, t_land)
 	if drawn:
 		# His drawing of the drop: its first frame is up the frame the body lets go, its last when the body is wholly behind the rail (`vault_swap_y`), where `_vault_drop_pose` hands him over to the idle.
-		var t_swap: float = minf(sqrt(2.0 * maxf(vault_swap_y() - top_y, 1.0) / VAULT_GRAVITY), t_land) * (1.6 if by_rope and injury <= 0 else 1.0)
+		var t_swap: float = minf(sqrt(2.0 * maxf(vault_swap_y() - top_y, 1.0) / VAULT_GRAVITY), t_land)
+		if by_rope and injury <= 0:                     # (when a body eased down the rope has gone that far: the sine's own inverse)
+			t_swap = t_land / PI * acos(clampf(1.0 - 2.0 * (vault_swap_y() - top_y) / maxf(dest_y - top_y, 1.0), -1.0, 1.0))
 		_vault_drop_pose(0.0, sprite, post)
 		fall.tween_method(_vault_drop_pose.bind(sprite, post), 0.0, 1.0, t_swap)
 	await fall.finished
