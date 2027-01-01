@@ -896,7 +896,8 @@ def broken_umbrella():
 
 
 def bank_notes():
-    """One twenty-pound note, by Pixel Lab at the owner's asking (2026-12-31; tools/pixellab/bank_note.py, seed 1), with the lettering put right by hand: a square-cut 20 on the pale strip and a pound sign beside it.
+    """One twenty-pound note, by Pixel Lab at the owner's asking (2026-12-31; tools/pixellab/bank_note.py, seed 1), with the lettering done by hand: one big pound sign
+    and NO figure on it (owner: "we don't want players getting confused thinking they are actually paying for things with 20s"; the count is a count of notes, not pounds).
     A made-up note, not a copy of the real one. The source PNG is kept, so regenerating the icons gives the same note."""
     im = Image.open(os.path.join(ROOT, 'tools', 'art', 'item_src', 'bank_note_pixellab.png')).convert('RGBA')
     px = im.load()
@@ -917,11 +918,12 @@ def bank_notes():
     left = px[8, 24]
     fill(9, 25, 10, 33, left)                                                             # the old figures, off the strip and either side of it
     fill(11, 25, 19, 33, pale)
-    write(['###.', '...#', '...#', '.##.', '#...', '#...', '####'], 11, 26)
-    write(['.##.', '#..#', '#..#', '#..#', '#..#', '#..#', '.##.'], 16, 26)
+    for y in range(28, 31):                                                               # a plain foil diamond where they were
+        for x in range(15 - (1 if y == 29 else 0), 17 + (1 if y == 29 else 0)):
+            px[x, y] = px[15, 20]
     fill(21, 18, 28, 22, paper)
     fill(21, 34, 28, 37, paper)                                                          # (a smudge)
-    write(['..##.', '.#..#', '.#...', '###..', '.#...', '#####'], 22, 18)
+    write(['...###.', '..##.##', '..##...', '..##...', '######.', '######.', '..##...', '..##...', '.##....', '#######', '#######'], 21, 22)
     shadow = Image.new('RGBA', im.size, (0, 0, 0, 0))
     for y, x0, x1, al in ((42, 5, 51, 90), (43, 9, 47, 60)):
         for x in range(x0, x1 + 1):
