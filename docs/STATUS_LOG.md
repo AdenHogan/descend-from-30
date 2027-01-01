@@ -3661,3 +3661,5 @@ Painkillers in bathrooms 3 -> 2, so bandages are "a bit more common than painkil
 **Round 84w:** Alex from the side: the head a pixel back over the shoulders ("so it does not look so slouched and then it is perfect"). His look is settled.
 
 **Round 84x:** Alex turned away and from behind: the shirt a row lower, level with his usual view (collar, stripe, cuffs, hands), sloped shoulders, a neck showing, the head over the body ("hulking shoulders").
+
+**Round 84y:** Alex from behind: the back of the head narrows to the SAME neck as from the front (four pixels; it was eight), the same collar and shoulder line.
