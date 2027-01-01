@@ -3,15 +3,13 @@
   eyes      "Alex and Vivianne, their eyes are a bit too left. It looks like they are looking behind them at the player": ONE clean eye at the FRONT of the face, as Joe's and Amina's is, and Alex's brow with it.
             It also mends the frames in which the service broke an eye up or drew a second one.
   shoulder  "reduce the left shoulder a fraction on Joe, Alex and Amina... a bit too prominent and angular": the far shoulder slopes off the neck, a pixel less a row, in place of a square corner.
-  head      Alex's alone ("a stray blue pixel, it's not entirely round and looks a bit melty... the whole right side just looks flat. Soften it but don't make it mannish jawish"): one head drawn for this view and
-            laid on every frame: round, an ear that is an ear, and the front of the face rounded by its outline alone (a shaded rim down it was tried: "bad colouring").
-Amina's own are drawn so in amina_look.py."""
+Alex's and Amina's own are drawn so (alex_look.py, amina_look.py)."""
 
 STRIPS = ('clip_walk_up_diag', 'clip_grab_up', 'clip_crouch_grab_up', 'arm_listen', 'arm_knock')      # (upright or crouched; a body tumbling over a rail is left alone)
 EYE = (0, 0, 0)
-SKIN = {'vivianne': ('f3c9a6', 'dc9484', 'dca07c'), 'alex': ('8c5a44', 'a87a5c', '6c4232')}            # the first is the plain one
-BROW = {'alex': '4c2c22'}
-JACKET = {'joe': ('3c321c', '76683a', '584c2a'), 'alex': ('48392e', '8a7058', '695442')}               # the first is its dark edge
+SKIN = {'vivianne': ('f3c9a6', 'dc9484', 'dca07c')}            # the first is the plain one
+BROW = {}
+JACKET = {'joe': ('3c321c', '76683a', '584c2a')}               # the first is its dark edge
 SLOPE = (4, 3, 2, 1)                                                         # how far in from the far arm the silhouette starts, row by row from the collar
 BARE = (2, 1, 0, 0)                                                          # ... when the arm is hidden and it is the back alone
 
@@ -61,46 +59,6 @@ def shoulder(f, who):
     return f
 
 
-HEAD = """
-...aaaaa...
-..abbaaaa..
-.abbaaaaaa.
-.abaaaaaaa.
-aabaaaaacca
-aaaaaaaaaaa
-aaabcaaaeea
-aaabcaaaeea
-daadcaaaaaa
-.daaaaaaaa.
-..ddaaaaa..
-...ddddd...
-""".strip().split('\n')
-INK = {'a': '8c5a44', 'b': 'a87a5c', 'c': '4c2c22', 'd': '6c4232', 'e': '000000'}
-OLD_HEAD = ('8c5a44', 'a87a5c', '6c4232', '4c2c22', '000000', '3a5564')     # (the last is the shirt's blue, a speck of it behind his neck)
-
-
-def head(f, who):
-    if who != 'alex': return f
-    f = f.copy(); px = f.load(); box = f.getbbox()
-    if not box: return f
-    top = box[1]
-    far = lambda c, hexes: min(sum(abs(a - b) for a, b in zip(c, _rgb(h))) for h in hexes)
-    his = lambda x, y: px[x, y][3] >= 128 and far(px[x, y], OLD_HEAD) <= min(45, far(px[x, y], JACKET['alex']))      # (his skin and the jacket are close browns: whichever is nearer)
-    bent = box[3] - top < 42
-    if bent:                                                                 # bent over: nothing stands in front of the face, so it is laid by its front
-        left = max(x for y in range(top + 3, top + 8) for x in range(box[0], box[2]) if his(x, y)) - len(HEAD[3]) + 1
-    else: left = min(x for y in range(top + 2, top + 7) for x in range(box[0], box[2]) if his(x, y))
-    for y in range(top, top + len(HEAD) + 1):
-        for x in range(left - 2, min(left + (12 if bent else 10), f.width)):
-            if not his(x, y) and (bent or y >= top + 6 or px[x, y][3] == 0): continue      # (upright, nothing but his head is that high)
-            if y < top + len(HEAD): px[x, y] = (0, 0, 0, 0)
-            elif far(px[x, y], OLD_HEAD[5:]) <= 45: px[x, y] = _rgb(INK['d']) + (255,)
-    for y, row in enumerate(HEAD):
-        for x, k in enumerate(row):
-            if k != '.': px[left + x, top + y] = _rgb(INK[k]) + (255,)
-    return f
-
-
 def better(f, who, strip=''):
-    f = head(f, who) if who == 'alex' else eyes(f, who)
+    f = eyes(f, who)
     return f if 'crouch' in strip else shoulder(f, who)                      # (bent over, the back slopes already)

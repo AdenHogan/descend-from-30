@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "5374fb94-8d93-480d-8ecf-87f79235832b",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "running forward and leaning slightly forward, both hands together held close in front of the chest, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "86dd1062-3a56-4f7f-bcc2-ddff28f8761c"
+}

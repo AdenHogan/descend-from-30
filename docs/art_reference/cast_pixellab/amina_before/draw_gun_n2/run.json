@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "c95bc884-2199-42be-99cf-df1127439e97",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "first the elbow on the left of the picture pushing out backwards to the left with that closed fist at the waist, then that same arm pushed forward across the chest until it is straight out to the right of the picture at shoulder height, its sleeve in front of the chest, the other arm never lifted, the feet staying where they are, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "6b8c5667-b1d3-42c1-9189-87b0c03ebb9f"
+}

@@ -164,7 +164,7 @@ def ink(h): return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
 
 def picture(d):
     """His whole figure from one side, on the service's 64 px canvas."""
-    f = H.still('alex', d).copy(); px = f.load(); x0 = f.getbbox()[0]; y0, rows = VIEWS[d]; rows = rows.strip('\n').split('\n')
+    f = H.still('alex_before', d).copy(); px = f.load(); x0 = f.getbbox()[0]; y0, rows = VIEWS[d]; rows = rows.strip('\n').split('\n')
     for y, r in enumerate(rows):
         assert len(r) == len(rows[0]), (d, y, r)
         for x in range(f.width): px[x, y0 + y] = (0, 0, 0, 0)

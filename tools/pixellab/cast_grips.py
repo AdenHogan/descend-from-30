@@ -14,6 +14,7 @@ sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art')]
 import anim_assemble as AA  # noqa: E402
 import cast_order as O  # noqa: E402
 import joe_gait as G  # noqa: E402
+import looked as LK  # noqa: E402
 from PIL import Image, ImageChops, ImageDraw, ImageStat  # noqa: E402
 
 SKIN = {'joe': ('f0d8be', 'd4b094', 'b08c72'), 'vivianne': ('f3c9a6', 'dca07c'), 'amina': ('aa6a3e', '86502e', '623522'), 'alex': ('8c5a44', '6c4232', 'a87a5c')}
@@ -53,17 +54,19 @@ ARMS = {
     'hide_upright': {'src': 'hide_upright', 'frames': [1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2], 'fps': 4.0, 'loop': True, 'what': 'hidden, shut in'},
     'hide_flat': {'src': 'hide_flat', 'frames': [3, 4, 5, 6, 7, 8, 7, 6, 5, 4], 'fps': 4.0, 'loop': True, 'what': 'hidden, flat to the wall'},
 }
-FIX = {}                                                                     # (who, take, frame): (x, y) on the service's canvas
+FIX = {('alex', 'swing_heavy_n', 5): (30, 21), ('alex', 'swing_heavy_n', 6): (30, 21)}                                                                     # (who, take, frame): (x, y) on the service's canvas
 OTHER = {'joe': {'torch_run_n': 'torch_run_n2', 'swing_stab': 'swing_stab_n'},      # {who: {take: the second take that is used}}
          'vivianne': {'hold_idle': 'hold_idle_b', 'swing_slash': 'swing_slash_b', 'hide_flat': 'hide_flat_b', 'swing_heavy_n': 'swing_heavy_n2'},
-         'amina': {'draw_gun': 'draw_gun_n2', 'swing_heavy_n': 'swing_heavy_n2'}, 'alex': {'draw_gun': 'draw_gun_n2', 'listen': 'listen_b', 'swing_heavy_n': 'swing_heavy_n2', 'swing_stab': 'swing_stab_n'}}
-INSTEAD = {'joe': {'gun_shoot': [2, 3, 4, 5, 6, 6], 'throw': [4, 5, 6, 7], 'air_spin': [1, 3, 4, 5, 6, 7, 8]}, 'vivianne': {'kick': [2, 5, 6, 6, 7], 'draw_gun': [2, 3, 5, 6, 8], 'torch_run': [2, 3, 4, 5], 'swing_bat': [4, 5, 6, 7, 8]}, 'alex': {'draw_back': [1, 2, 6, 7, 8], 'torch_run': [5, 6, 7, 8], 'torch_idle': [5, 6, 7, 8, 7, 6], 'swing_knife': [2, 3, 4, 5], 'throw': [4, 5, 6, 7], 'swing_sword': [4, 5, 6, 7, 8], 'gun_shoot': [4, 5, 6, 5, 7, 8]}, 'amina': {'kick': [2, 5, 6, 6, 7], 'draw_gun': [1, 3, 5, 6, 7], 'swing_bat': [4, 5, 6, 7, 8], 'swing_sword': [3, 5, 6, 7, 8], 'swing_knife': [4, 5, 4, 5], 'torch_run': [5, 6, 7, 8], 'hold_run': [5, 6, 7, 8], 'gun_shoot': [2, 3, 4, 5, 6, 6], 'throw': [4, 5, 6, 7]}}      # {who: {clip: other frames of their take}}: a hand let drop, a longer wind-up, a streak painted across one frame
+         'amina': {'draw_gun': 'draw_gun_n2', 'swing_heavy_n': 'swing_heavy_n2', 'torch_walk_n': 'torch_walk_n2', 'torch_run_n': 'torch_run_n2', 'hold_walk': 'hold_walk_n', 'hold_run': 'torch_run_n2', 'hold2_walk': 'hold2_walk_n'},
+         'alex': {'draw_gun': 'draw_gun_n2', 'listen': 'listen_b', 'swing_stab': 'swing_stab_n', 'torch_walk_n': 'torch_walk_n2', 'torch_run_n': 'torch_run_n2', 'hold_walk': 'hold_walk_n', 'hold_run': 'torch_run_n2', 'hold2_walk': 'hold2_walk_n'}}
+INSTEAD = {'joe': {'gun_shoot': [2, 3, 4, 5, 6, 6], 'throw': [4, 5, 6, 7], 'air_spin': [1, 3, 4, 5, 6, 7, 8]}, 'vivianne': {'kick': [2, 5, 6, 6, 7], 'draw_gun': [2, 3, 5, 6, 8], 'torch_run': [2, 3, 4, 5], 'swing_bat': [4, 5, 6, 7, 8]}, 'alex': {'torch_walk': [1, 2, 3, 4, 5, 6], 'hold_walk': [1, 2, 3, 4, 5, 6], 'hold2_walk': [1, 2, 3, 4, 5, 6], 'kick': [2, 3, 4, 5, 7], 'air_spin': [2, 3, 4, 6, 7, 8], 'draw_gun': [1, 3, 5, 6, 7], 'swing_knife': [6, 4, 5, 6], 'swing_sword': [4, 5, 6, 7, 8], 'gun_shoot': [3, 5, 5, 6, 7, 8]},
+           'amina': {'torch_walk': [1, 2, 3, 4, 5, 6], 'hold_walk': [1, 2, 3, 4, 5, 6], 'hold_run': [2, 3, 4, 5], 'kick': [2, 4, 5, 6, 7], 'draw_gun': [1, 3, 5, 6, 7], 'swing_bat': [4, 5, 6, 7, 8], 'gun_shoot': [2, 3, 4, 5, 8, 8], 'throw': [4, 5, 6, 7]}}      # {who: {clip: other frames of their take}}: a hand let drop, a longer wind-up, a streak painted across one frame
 TURNS = 24                                                                   # held.png's angles (tools/art/neighbours.py ANGLES)
 
 
 def frames_of(who, take):
-    p = os.path.join(O.OUT, who, OTHER.get(who, {}).get(take, take), 'response.json')
-    return [swept(f.convert('RGBA')) for f in AA.raw_frames(json.load(open(p, encoding='utf-8')))] if os.path.exists(p) else None
+    take = OTHER.get(who, {}).get(take, take); p = os.path.join(O.OUT, who, take, 'response.json')
+    return [LK.mended(swept(f.convert('RGBA')), who, O.takes(who)[take]['dir'], take) for f in AA.raw_frames(json.load(open(p, encoding='utf-8')))] if os.path.exists(p) else None
 
 
 def still(who, d):
@@ -100,7 +103,27 @@ def hands(who, f):
     if eyes:
         ex, ey = sum(e[0] for e in eyes) / len(eyes), sum(e[1] for e in eyes) / len(eyes)
         parts = [p for p in parts if min(abs(x - ex) + abs(y - ey) for x, y in p) > 6]
+    if who in LEGS:                                                          # bare legs are skin too: what runs into a boot, or begins in the bottom third of them, is no hand
+        boot = {tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in LEGS[who]}
+        near = lambda p: any(f.getpixel((x + i, y + 1))[:3] in boot for x, y in p for i in (-1, 0, 1) if x + i >= 0 and y + 1 < h)
+        parts = [p for p in parts if min(y for _x, y in p) < box[1] + (box[3] - box[1]) * (0.58 if near(p) else 0.68)]
     return [p for p in parts if len(p) >= 4]
+
+
+LEGS = {'amina': ('3c261e', '5a3a2c', '1c1412')}
+BARE = {'alex': ('438299', '62a4b8', '306379', '22475a', '8cc4d0')}          # his sleeves end at the elbow: the cloth they are of
+
+
+def hand_of(who, f, part, which):
+    """The fist at the end of a bare arm: what is furthest from where it comes out of its sleeve. A sleeved arm's skin is its hand already."""
+    if who not in BARE or len(part) <= 12: return part
+    cloth = {tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in BARE[who]}; px = f.load()
+    top = [(x, y) for x, y in part if sum(0 <= x + i < f.width and 0 <= y + j < f.height and px[x + i, y + j][3] >= 128 and px[x + i, y + j][:3] in cloth for i in (-1, 0, 1) for j in (-1, 0, 1)) >= 3]
+    if which in (AHEAD, BOTH) and max(x for x, _y in part) - min(x for x, _y in part) >= 7: top = [q for q in top if q[0] <= min(x for x, _y in part) + 2] or top      # (an arm across the chest has the shirt all along it)
+    if not top: return part
+    sx, sy = sum(q[0] for q in top) / len(top), sum(q[1] for q in top) / len(top)
+    end = max(part, key=lambda q: ((q[0] - sx) ** 2 + (q[1] - sy) ** 2, q))
+    return [q for q in part if (q[0] - end[0]) ** 2 + (q[1] - end[1]) ** 2 <= 11]
 
 
 def fist(who, take, i, f, which):
@@ -113,6 +136,7 @@ def fist(who, take, i, f, which):
         mx, my = sum(q[0] for q in h) / len(h), sum(q[1] for q in h) / len(h)
         return min(h, key=lambda q: (abs(q[0] - mx) + abs(q[1] - my), q))
     h = min(hs, key=lambda p: min(q[1] for q in p)) if which == HIGH else max(hs, key=lambda p: max(q[0] for q in p)) if which == AHEAD else min(hs, key=lambda p: min(q[0] for q in p))
+    h = hand_of(who, f, h, which)
     mx, my = sum(q[0] for q in h) / len(h), sum(q[1] for q in h) / len(h)
     return min(h, key=lambda q: (abs(q[0] - mx) + abs(q[1] - my), q))
 

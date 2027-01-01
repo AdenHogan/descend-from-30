@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "a21915b8-f2b2-4842-945e-a4732ca1dba4",
+ "params": {
+  "character_id": "07ff4dea-df00-41bf-931a-53f34d663c93",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "running forward with long strides, the arm on the right of the picture held out in front with the elbow bent and the closed fist in front of the chest, that arm completely still in every frame, only the other arm pumping behind the back, the chest turned the same way the whole time, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "27a7c57a-a995-4959-bbc1-519bfc2119cc"
+}

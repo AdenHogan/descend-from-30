@@ -3,31 +3,31 @@
   "type": "generations",
   "generations": 0.25
  },
- "id": "6f2214ed-8662-4039-8245-291f80778cd2",
+ "id": "d7b6ea96-82c8-4aca-8d65-1f25a4b43d8f",
  "status": "completed",
- "created_at": "2026-12-28T17:15:20.435068+00:00",
+ "created_at": "2027-01-01T15:07:01.151661+00:00",
  "last_response": {
   "status": "completed",
-  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "character_id": "07ff4dea-df00-41bf-931a-53f34d663c93",
   "storage_urls": {
-   "east": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/rotations/east.png",
-   "west": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/rotations/west.png",
-   "north": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/rotations/north.png",
-   "south": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/rotations/south.png",
-   "north-east": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/rotations/north-east.png",
-   "north-west": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/rotations/north-west.png",
-   "south-east": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/rotations/south-east.png",
-   "south-west": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/83f8cb1a-fef9-468d-b057-6953b684f82b/rotations/south-west.png"
+   "east": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/07ff4dea-df00-41bf-931a-53f34d663c93/rotations/east.png",
+   "west": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/07ff4dea-df00-41bf-931a-53f34d663c93/rotations/west.png",
+   "north": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/07ff4dea-df00-41bf-931a-53f34d663c93/rotations/north.png",
+   "south": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/07ff4dea-df00-41bf-931a-53f34d663c93/rotations/south.png",
+   "north-east": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/07ff4dea-df00-41bf-931a-53f34d663c93/rotations/north-east.png",
+   "north-west": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/07ff4dea-df00-41bf-931a-53f34d663c93/rotations/north-west.png",
+   "south-east": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/07ff4dea-df00-41bf-931a-53f34d663c93/rotations/south-east.png",
+   "south-west": "https://backblaze.pixellab.ai/file/pixellab-characters/4f30291d-b83f-4f46-9d4c-2ae902bae69e/07ff4dea-df00-41bf-931a-53f34d663c93/rotations/south-west.png"
   },
   "billing_usage": {
    "usd": 0.0,
    "type": "generations",
    "generations": 0.25
   },
-  "character_name": "a woman with black hair in a low bun and small whi",
+  "character_name": "a woman with black hair in two round buns high on ",
   "directions_type": "8-directions",
   "generation_mode": "v3",
   "directions_count": 8,
-  "character_description": "a woman with black hair in a low bun and small white earrings, a navy sweatshirt with a small watch pinned to it over teal trousers, white trainers, arms at the sides; pixel art character for a side-scroller"
+  "character_description": "a woman with black hair in two round buns high on the head tied with coral ribbons and small white earrings, a short open red jacket with buttons over an orange top, a plain black knee-length skirt, bare brown legs and brown ankle boots, arms at the sides; pixel art character for a side-scroller"
  }
 }

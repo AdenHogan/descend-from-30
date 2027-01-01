@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "835b8ac0-7422-459c-9f71-cdda10cec786",
+ "params": {
+  "character_id": "bf47a0a8-3553-4604-ac7f-8f919a840cc5",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "walking forward with long open strides, one foot planted far out in front and the other far behind on its toes at every step, both arms reaching forward at the height of the belly with the elbows bent, both closed fists pressed together well out in front of the body, to the right of the chest and clear of it the whole time, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "c0580679-a461-49aa-b8fb-f0f414fa756a"
+}

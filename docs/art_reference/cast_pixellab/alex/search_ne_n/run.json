@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "ab6ff7f7-8d57-45a6-8527-6575edbb35cf",
+ "params": {
+  "character_id": "bf47a0a8-3553-4604-ac7f-8f919a840cc5",
+  "directions": [
+   "north-east"
+  ],
+  "seed": 1,
+  "action_description": "the near arm stretched out to the right at chest height with the elbow a little bent, its hand moving slowly up, down and along, picking about, the far arm hanging straight down out of sight, the head still and held up, the feet staying where they are",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "21e5cf04-3c17-413a-9fc6-10fe0f6df317"
+}

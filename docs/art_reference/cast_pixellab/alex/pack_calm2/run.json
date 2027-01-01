@@ -1,8 +1,8 @@
 {
  "endpoint": "/animate-character",
- "job": "89c05f3b-88a1-4325-8e2e-1d8a64a0a9b8",
+ "job": "ba325637-6807-4f47-990c-67c860eda33b",
  "params": {
-  "character_id": "7efb3f4b-43d0-45c1-a454-5711e05916cf",
+  "character_id": "bf47a0a8-3553-4604-ac7f-8f919a840cc5",
   "directions": [
    "south-east"
   ],
@@ -16,5 +16,5 @@
   "type": "generations",
   "generations": 1.0
  },
- "animation_group_id": "34fdc5a3-9e23-4aab-9de5-c2038a26fd57"
+ "animation_group_id": "2b6e8f86-b9b9-4e92-ac0d-9a43cc4dab74"
 }

@@ -42,8 +42,8 @@ MIRRORED = {'north-west': 'north-east', 'west': 'east', 'south-west': 'south-eas
 DOWN = CP.FEET - G.FEET_ROW                                              # a still's row in the drawing cell (feet on 59) under its row on the service's canvas (57)
 DESCRIPTION = {
     'vivianne': 'a young woman with long loose blonde hair, a belted dark green coat to the calf over a beige roll-neck jumper, dark trousers and brown boots, arms at the sides; pixel art character for a side-scroller',
-    'amina': 'a woman with black hair in a low bun and small white earrings, a navy sweatshirt with a small watch pinned to it over teal trousers, white trainers, arms at the sides; pixel art character for a side-scroller',
-    'alex': 'a bald man in a brown work jacket over a blue patterned roll-neck jumper, dark trousers, tan boots and a ring of keys on the belt, arms at the sides; pixel art character for a side-scroller',
+    'amina': 'a woman with black hair in two round buns high on the head tied with coral ribbons and small white earrings, a short open red jacket with buttons over an orange top, a plain black knee-length skirt, bare brown legs and brown ankle boots, arms at the sides; pixel art character for a side-scroller',
+    'alex': 'a bald man in a plain blue short-sleeved shirt with one cream and orange stripe across the chest, bare brown forearms, dark grey trousers, tan boots and a few keys at the front of the hip, arms at the sides; pixel art character for a side-scroller',
 }
 HAIR = ', the long loose hair swinging with the body'                    # Vivianne's own words after each take's (the service gave even Joe's short hair a stream when he ran: "a good idea though for the girls")
 
@@ -168,10 +168,17 @@ def takes(who):
         out['hurt2'] = _new('south-east', 'the head and shoulders jerking backwards and to one side, one foot stepping back, both arms lifting a little, the face blank and calm, then settling back upright', 'hurt')
         out['swing_stab'] = dict(STAB)
         out['hold_walk'] = _new('south-east', 'walking forward with steady strides, the arm on the right of the picture bent sharply at the elbow with the closed fist held up in front of the shoulder, that arm completely still in every frame, only the other arm swinging at the side, the head held up', 'a weapon in the fist, walking (the first never raised it)')
+    if who == 'alex':
+        out['search_ne_n'] = _new('north-east', 'the near arm stretched out to the right at chest height with the elbow a little bent, its hand moving slowly up, down and along, picking about, the far arm hanging straight down out of sight, the head still and held up, the feet staying where they are', 'searching something tall again: the first put the far hand under his chin, a beard')
     if who in ('joe', 'alex'):
         out['swing_stab_n'] = dict(STAB)
-    if who == 'joe':
+    if who != 'vivianne':
         out['torch_run_n2'] = _new('south-east', 'running forward with long strides, the arm on the right of the picture held out in front with the elbow bent and the closed fist in front of the chest, that arm completely still in every frame, only the other arm pumping behind the back, the chest turned the same way the whole time, the head held up', 'running with the torch again: the first swapped arms')
+    if who in LOOKS:
+        far = 'walking forward with long open strides, one foot planted far out in front and the other far behind on its toes at every step, '
+        out['hold_walk_n'] = _new('south-east', far + 'the arm on the right of the picture bent sharply at the elbow with the closed fist held up in front of the shoulder, that arm completely still in every frame, only the other arm swinging at the side, the head held up', 'walking with a weapon up again: the first shuffled')
+        out['hold2_walk_n'] = _new('south-east', far + TWO + ' the whole time, the head held up', 'walking with a bat in both hands again: the first shuffled')
+        out['torch_walk_n2'] = _new('south-east', 'walking forward with long open strides, one foot planted far out in front and the other far behind on its toes at every step, the arm on the right of the picture held out in front with the elbow bent and the closed fist in front of the chest, that arm completely still in every frame, only the other arm swinging at the side, the head held up', 'walking with the torch again: the first shuffled')
     if who == 'vivianne':
         for r in out.values():
             if r['how'] == 'custom':
@@ -180,8 +187,24 @@ def takes(who):
 
 
 # ---- the stills ------------------------------------------------------------------------------------------------------------------------------------------
+LOOKS = ('amina', 'alex')                                                    # drawn whole since round 84 (amina_look.py, alex_look.py), not on Joe's: the answers before that are in <who>_before/
+
+
+def looked(who, direction):
+    """The settled drawing on the service's canvas: the feet on its row, the chest over the middle Joe's is over."""
+    import alex_look
+    import amina_look
+    side = MIRRORED.get(direction, direction)
+    f = {'amina': amina_look, 'alex': alex_look}[who].picture(side).convert('RGBA'); f = f.crop(f.getbbox())
+    mid = lambda im: (lambda b: (b[0] + b[2] - 1) / 2.0)(im.crop((0, im.getbbox()[1] + 15, im.width, im.getbbox()[1] + 30)).getbbox())
+    out = Image.new('RGBA', (G.CANVAS, G.CANVAS), (0, 0, 0, 0))
+    out.paste(f, (round(mid(G.turn_canvas(side)) - mid(f)), G.FEET_ROW + 1 - f.height))
+    return out.transpose(Image.FLIP_LEFT_RIGHT) if direction in MIRRORED else out
+
+
 def still(who, direction):
     """One of them, standing, from that side: the design (tools/art/cast.py) on Joe's own approved still, on the service's canvas."""
+    if who in LOOKS: return looked(who, direction)
     src = G.turn_canvas(MIRRORED.get(direction, direction))
     g = np.full((CP.H, CP.W), '.', dtype='<U1')
     letters = CP._letters(src)

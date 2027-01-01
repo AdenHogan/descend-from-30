@@ -9,31 +9,31 @@
   "se2": {
    "file": "walk_se2.png",
    "what": "the walk on their own skeleton, stride and arms turned up",
-   "job": "bbff951a-22b2-472b-b793-b06b7934a426",
+   "job": "7862551f-e3f1-4c2e-93ce-ce17d5c4a9f1",
    "frames": 6,
    "fps": 9.0,
-   "step_px": 26.25,
-   "design_speed": 78.8
+   "step_px": 25.38,
+   "design_speed": 89.8
   },
   "e": {
    "file": "walk_e.png",
    "what": "the walk seen from the side: a landing of the stairs",
-   "job": "e196b50e-1977-4f87-9b7d-05fa0b0202c1",
+   "job": "3330b0b3-8477-485e-bfe6-65c596fb8dd7",
    "frames": 8,
    "fps": 12.0,
-   "step_px": 21.0,
-   "design_speed": 63.0
+   "step_px": 32.38,
+   "design_speed": 97.1
   }
  },
  "runs": {
   "se": {
    "file": "run_se.png",
    "what": "the run",
-   "job": "ce82542f-4cf4-4326-aa0b-e9e043b771ea",
+   "job": "aad785f8-18de-43b6-8f36-520214b898a3",
    "frames": 8,
    "fps": 14.0,
-   "step_px": 35.0,
-   "design_speed": 122.5
+   "step_px": 0.0,
+   "design_speed": 159.8
   }
  }
 }

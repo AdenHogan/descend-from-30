@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "6661d017-aa29-42c2-a4d9-f937f67be859",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "throwing overarm: drawing one closed fist back behind the head, stepping forward and whipping the arm over and forward with the hand opening, then coming back upright, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "c5ef0c5f-bef6-403f-b36c-6dadeb19dbf5"
+}

@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "5c1f0f97-ead9-4af6-b7f5-abed164e2ed4",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "lifting one arm bent at the elbow until the closed fist is held up beside the shoulder, then staying on guard with the fist raised, the knees slightly bent, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "a9ba8a15-ec16-4263-a495-ac9bf0fce0f7"
+}

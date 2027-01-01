@@ -1,9 +1,9 @@
 {
  "endpoint": "/create-character-v3",
- "job": "6f2214ed-8662-4039-8245-291f80778cd2",
- "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+ "job": "d7b6ea96-82c8-4aca-8d65-1f25a4b43d8f",
+ "character_id": "07ff4dea-df00-41bf-931a-53f34d663c93",
  "params": {
-  "description": "a woman with black hair in a low bun and small white earrings, a navy sweatshirt with a small watch pinned to it over teal trousers, white trainers, arms at the sides; pixel art character for a side-scroller",
+  "description": "a woman with black hair in two round buns high on the head tied with coral ribbons and small white earrings, a short open red jacket with buttons over an orange top, a plain black knee-length skirt, bare brown legs and brown ankle boots, arms at the sides; pixel art character for a side-scroller",
   "reference_image": "<image>",
   "direction_images": "<images: east,north,north-east,north-west,south-east,south-west,west>",
   "n_directions": 8,
@@ -16,6 +16,6 @@
   "type": "generations",
   "generations": 0.25
  },
- "generations_before": 1797.25,
- "generations_after": 1796.0
+ "generations_before": 1221.0,
+ "generations_after": 1220.5
 }

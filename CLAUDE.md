@@ -425,3 +425,4 @@ Latest rounds (detail in the log): 49n the interact arbiter; 49o-49t hiding plac
 82 the shop, the workbench, the sprinkler map, Legacy and the door are on `MenuLook` too; **the handprint is finished: add nothing round it**.
 83 **one face for every word** (`MenuLook.FONT`, the project's default font too; 24 and 32 over the live game, sentence case): a new screen never brings another (`lamp_test` refuses it); only the journal's paper, the blood and the logo differ.
 84 **Space searches, E does the rest** while scavenging: a thing that is searched or taken has `interact_searches()`, asks `InteractArbiter.take_pressed(self)` and writes `{take}` in its prompt (`docs/CONTROLS.md`).
+85 Amina and Alex animated in their new looks: a change to either starts in `tools/art/amina_look.py` / `alex_look.py`, and what the service smudges is put back in `tools/art/looked.py`.

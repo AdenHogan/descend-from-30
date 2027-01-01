@@ -81,7 +81,7 @@
    "fps": 9.0,
    "loop": true,
    "drive": "own",
-   "design_speed": 50.4,
+   "design_speed": 53.9,
    "grips": [
     [
      76.4,
@@ -220,7 +220,7 @@
    "fps": 9.0,
    "loop": true,
    "drive": "own",
-   "design_speed": 50.4,
+   "design_speed": 53.9,
    "grips": [
     [
      88.6,
@@ -502,7 +502,7 @@
    "fps": 9.0,
    "loop": true,
    "drive": "own",
-   "design_speed": 51.2,
+   "design_speed": 53.9,
    "grips": [
     [
      85.1,
@@ -700,7 +700,7 @@
    "fps": 9.0,
    "loop": true,
    "drive": "own",
-   "design_speed": 50.4,
+   "design_speed": 53.9,
    "grips": [
     [
      76.4,

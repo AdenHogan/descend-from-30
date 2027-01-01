@@ -21,6 +21,7 @@ import cast_grips as H  # noqa: E402
 import cast_order as O  # noqa: E402
 import joe_gait as G  # noqa: E402
 import back_look as BL  # noqa: E402
+import looked as LK  # noqa: E402
 import joe_tidy as JT  # noqa: E402
 import walk_test as W  # noqa: E402
 import numpy as np  # noqa: E402
@@ -29,16 +30,16 @@ from PIL import Image, ImageDraw  # noqa: E402
 PLAYERS = os.path.join(O.REPO, 'assets', 'players')
 CELL, SCALE, HIP_COL = AA.CELL, AA.SCALE, AA.HIP_COL
 DONE = ('joe', 'vivianne', 'amina', 'alex')
-INSTEAD = {'vivianne': {'dying_idle': 'dying_idle_b', 'vault_over': 'vault_over_n2'}, 'amina': {'vault_over': 'vault_over_n'}, 'alex': {'vault_over': 'vault_over_n'}}                       # {who: {the take Joe's table names: the one of theirs that is used}}
+INSTEAD = {'vivianne': {'dying_idle': 'dying_idle_b', 'vault_over': 'vault_over_n2'}, 'amina': {'vault_over': 'vault_over_n'}, 'alex': {'vault_over': 'vault_over_n', 'search_ne': 'search_ne_n'}}                       # {who: {the take Joe's table names: the one of theirs that is used}}
 GAITS = {'vivianne': {'walks': {'se2': ('walk_se_c', 'walk_se2.png', 9.0), 'e': ('walk_e', 'walk_e.png', 12.0)}, 'runs': {'se': ('run_se', 'run_se.png', 14.0)}}}        # take, file, fps
 GAITS.update({w: {'walks': dict(GAITS['vivianne']['walks'], se2=('walk_se', 'walk_se2.png', 9.0)), 'runs': GAITS['vivianne']['runs']} for w in ('amina', 'alex')})
-FRAMES = {('amina', 'vault_over'): [2, 3, 2, 7, 8], ('vivianne', 'vault_over'): [1, 2, 6, 7, 8]}                                                                  # {(who, clip): other frames of their take, as many as his}
+FRAMES = {('amina', 'vault_over'): [2, 3, 6, 7, 8], ('alex', 'vault_over'): [2, 3, 5, 7, 8], ('vivianne', 'vault_over'): [1, 2, 6, 7, 8]}                                                                  # {(who, clip): other frames of their take, as many as his}
 NOT_OURS = {'idle'}                                                          # the strips tools/art/cast.py still draws for them
 
 
 def frames_of(who, take):
     resp = json.load(open(os.path.join(O.OUT, who, take, 'response.json'), encoding='utf-8'))
-    return [H.swept(f.convert('RGBA')) for f in AA.raw_frames(resp)], resp
+    return [LK.mended(H.swept(f.convert('RGBA')), who, O.takes(who)[take]['dir'], take) for f in AA.raw_frames(resp)], resp
 
 
 def own_colours(who):
@@ -115,10 +116,8 @@ def build(who):
     """({file: picture or table}, faults)"""
     files, bad, pal = {}, [], own_colours(who)
     if who == 'vivianne': pal |= set(C.SCARF_V.values()) | {C.NECK_V}
-    if who == 'amina': pal |= {C.TIE, C.TIE_D}
     def strip(name, pics, direction, ground, air=(), at=None, after=None):
         if who == 'vivianne': pics = [C.jaw(p) for p in pics]                # (the scarf had most of her chin)
-        if who == 'amina': pics = [C.tied(p) for p in pics]                  # (the nurse's watch off, the hair tie on)
         if name[:-4] in BL.STRIPS: pics = [BL.better(p, who, name) for p in pics]  # (turned away: the eye at the front of the face, the far shoulder sloping)
         done = cells(pics, direction, ground, air, at)
         if after is not None: done = list(zip(AA.carried_on([c for c, _l in done], after.crop((after.width - CELL, 0, after.width, CELL))), [l for _c, l in done]))      # (it takes over in mid-air)
@@ -136,7 +135,7 @@ def build(who):
             for y in range(s.height):
                 for x in range(s.width):
                     if px[x, y][3] >= 128 and px[x, y][:3] in near: px[x, y] = near[px[x, y][:3]] + (255,)
-        files[name] = JT.tidy(C.repaint(s, who)) if who == 'joe' else C.repaint(s, who)
+        files[name] = JT.tidy(s) if who == 'joe' else s
     recipes = O.takes(who)
     if who == 'joe':                                                         # his own strips are anim_assemble.py's and walk_assemble.py's: only what he holds is built here
         files['arms.json'] = arms_file(arms(who, strip, recipes, json.load(open(os.path.join(PLAYERS, 'joe_v2', 'walk.json'), encoding='utf-8'))))
@@ -145,11 +144,12 @@ def build(who):
         take = INSTEAD.get(who, {}).get(spec['src'], spec['src']); fr, _r = frames_of(who, take)
         strip('clip_%s.png' % key, [fr[i] for i in FRAMES.get((who, key), spec['frames'])], recipes[take]['dir'], 'frame' if spec['anchor'] == 'settle' or key in LEAPS else spec.get('ground', 'clip'), airborne(key) if key in LEAPS else (), None, files['clip_%s.png' % AA.CARRIES_ON[key]] if key in AA.CARRIES_ON else None)
     table = {'cell': [CELL, CELL], 'scale': SCALE, 'note': 'tools/pixellab/cast_assemble.py; design_speed as in joe_v2/walk.json', 'walks': {}, 'runs': {}}
+    JOES = json.load(open(os.path.join(PLAYERS, 'joe_v2', 'walk.json'), encoding='utf-8'))
     for group, rows in GAITS[who].items():
         for key, (take, name, fps) in rows.items():
             fr, resp = frames_of(who, take); step = stride(fr)
             strip(name, fr, recipes[take]['dir'], 'frame')
-            table[group][key] = {'file': name, 'what': recipes[take]['note'], 'job': resp.get('id'), 'frames': len(fr), 'fps': fps, 'step_px': round(step * SCALE, 2), 'design_speed': round(2 * step * SCALE * fps / len(fr), 1)}
+            table[group][key] = {'file': name, 'what': recipes[take]['note'], 'job': resp.get('id'), 'frames': len(fr), 'fps': fps, 'step_px': round(step * SCALE, 2), 'design_speed': max(round(2 * step * SCALE * fps / len(fr), 1), round(0.9 * JOES[group][key]['design_speed'], 1))}      # (both boots off the floor at the widest: no measuring it. They are as tall as he is)
     files['walk.json'] = table
     files['arms.json'] = arms_file(arms(who, strip, recipes, table))
     return files, bad
@@ -165,23 +165,23 @@ SPINES = {
     'arm_roll': (False, {
         'joe': {0: (68, 68, 44, 76), 1: (69, 84, 52, 64), 2: (62, 94, 66, 70), 3: (46, 92, 74, 94), 4: (46, 80, 64, 94)},
         'vivianne': {0: (66, 62, 50, 76), 1: (72, 84, 50, 74), 2: (57, 86, 60, 65), 3: (46, 80, 68, 78), 4: (42, 66, 58, 84)},
-        'amina': {0: (66, 58, 50, 78), 1: (74, 86, 52, 78), 2: (65, 88, 60, 70), 3: (53, 92, 69, 80), 4: (50, 90, 68, 94)},
-        'alex': {0: (72, 68, 46, 76), 1: (68, 88, 60, 68), 2: (62, 92, 74, 76), 3: (50, 84, 66, 92)}}),
+        'amina': {0: (66, 58, 52, 78), 1: (76, 74, 56, 74), 2: (76, 88, 74, 66), 3: (58, 92, 78, 76), 4: (54, 92, 74, 94), 5: (52, 74, 60, 92)},
+        'alex': {0: (70, 60, 48, 74), 1: (74, 86, 58, 64), 2: (66, 94, 78, 76), 3: (54, 94, 76, 94), 4: (48, 78, 52, 96)}}),
     'clip_vault_over': (True, {
         'joe': {0: (48, 32, 72, 37), 1: (54, 50, 68, 34), 2: (45, 46, 71, 54), 3: (51, 46, 59, 70), 4: (50, 60, 60, 84)},
         'vivianne': {0: (46, 23, 64, 37), 1: (45, 37, 62, 32), 2: (44, 41, 62, 49), 3: (45, 49, 62, 66), 4: (54, 50, 58, 76)},
-        'amina': {0: (48, 30, 70, 38), 1: (49, 45, 68, 36), 2: (48, 48, 70, 56), 3: (56, 56, 48, 78), 4: (52, 56, 52, 82)},
-        'alex': {0: (46, 27, 71, 36), 1: (47, 43, 67, 36), 2: (46, 46, 68, 58), 3: (51, 54, 60, 78), 4: (51, 54, 60, 78)}}),
+        'amina': {0: (46, 40, 66, 44), 1: (50, 50, 70, 50), 2: (50, 62, 70, 58), 3: (48, 64, 68, 70), 4: (57, 56, 58, 80)},
+        'alex': {0: (48, 26, 70, 42), 1: (48, 36, 74, 40), 2: (50, 52, 72, 38), 3: (52, 46, 68, 72), 4: (57, 46, 60, 78)}}),
     'clip_vault_up': (True, {
         'joe': {5: (54, 38, 62, 68), 6: (52, 32, 70, 58), 7: (50, 24, 73, 48), 8: (45, 25, 74, 30)},
         'vivianne': {5: (60, 40, 64, 61), 6: (56, 36, 66, 50), 7: (54, 34, 69, 38), 8: (48, 28, 65, 27)},
-        'amina': {5: (54, 40, 60, 68), 6: (52, 36, 68, 58), 7: (50, 32, 71, 50), 8: (47, 32, 73, 36)},
-        'alex': {5: (50, 34, 62, 60), 6: (50, 28, 68, 50), 7: (46, 24, 74, 40), 8: (39, 28, 70, 28)}}),
+        'amina': {5: (56, 46, 58, 68), 6: (54, 42, 62, 62), 7: (50, 38, 68, 52), 8: (46, 34, 70, 34)},
+        'alex': {5: (56, 40, 62, 70), 6: (58, 34, 72, 58), 7: (56, 28, 80, 44), 8: (52, 32, 78, 32)}}),
     'clip_death': (True, {                                                    # (they fall on their face: from there on it is the back that is seen)
         'joe': {5: (74, 96, 46, 96), 6: (74, 98, 44, 98), 7: (74, 98, 44, 98), 8: (74, 98, 44, 98)},
         'vivianne': {4: (72, 98, 50, 98), 5: (74, 98, 50, 98), 6: (74, 98, 52, 98), 7: (74, 98, 52, 98), 8: (74, 98, 52, 98)},
-        'amina': {5: (74, 94, 48, 94), 6: (72, 96, 46, 96), 7: (72, 96, 46, 96), 8: (72, 96, 46, 96)},
-        'alex': {5: (74, 97, 46, 97), 6: (72, 96, 44, 96), 7: (72, 96, 44, 96), 8: (72, 96, 44, 96)}}),
+        'amina': {5: (70, 96, 50, 97), 6: (68, 96, 48, 97), 7: (68, 96, 48, 97), 8: (68, 96, 48, 97)},
+        'alex': {6: (70, 96, 46, 97), 7: (70, 96, 46, 97), 8: (70, 96, 46, 97)}}),
 }
 
 

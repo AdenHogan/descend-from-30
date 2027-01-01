@@ -1,13 +1,13 @@
 {
  "endpoint": "/animate-character",
- "job": "cdc02d7c-74d0-482e-a08e-bf1077a2b6bf",
+ "job": "55401ad5-b520-4845-a133-e957391da92d",
  "params": {
-  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "character_id": "07ff4dea-df00-41bf-931a-53f34d663c93",
   "directions": [
    "south-east"
   ],
   "seed": 1,
-  "action_description": "kicking forward hard and low: one knee lifts up in front of the belly, then that leg shoots out straight ahead with the foot at knee height and the body leans back a little, both arms bent at the sides for balance, then the foot comes back down to the ground, standing upright, the head held up",
+  "action_description": "kicking forward hard and low: one knee lifts up in front of the belly, then that leg shoots out straight ahead with the foot at knee height and the body leans back a little, both arms bent at the sides for balance, then the foot comes back down, standing upright, the head held up",
   "mode": "pixminimax",
   "frame_count": 8,
   "keep_first_frame": false
@@ -16,5 +16,5 @@
   "type": "generations",
   "generations": 1.0
  },
- "animation_group_id": "30ca55c3-24de-4046-9116-8fad41449571"
+ "animation_group_id": "ed24afe4-3b0b-452f-970e-54030fee3b57"
 }

@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "2827a057-35c1-44a2-b27e-3ddd16ffeb4b",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "south-east"
+  ],
+  "seed": 1,
+  "action_description": "jabbing one closed fist forward at the height of the ribs, the elbow staying a little bent and the shoulder turning in behind it, one foot stepping forward, then pulling the fist back to the ribs, the head held up",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "86f2ea3b-cdfd-4e5a-a4b5-60f0f48cb0b1"
+}

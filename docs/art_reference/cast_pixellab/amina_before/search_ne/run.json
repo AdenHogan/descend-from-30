@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "41ac8a1b-8c43-44fd-9438-c86c30988c8a",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "north-east"
+  ],
+  "seed": 1,
+  "action_description": "standing and reaching forward with both hands, slowly feeling and sorting through things in front of the body, the head tilting down and turning slightly from side to side as they look, small gentle movements",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "05c7170f-63cb-4d05-b501-dd9a3a6601cf"
+}

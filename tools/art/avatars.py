@@ -18,30 +18,30 @@ SCALE = 1.75                                  # how far the in-game sheets are b
 CELL_W, CELL_H, HEAD_X, TOP_Y = 28, 27, 15, 2
 # The three short-haired ones are given a head as big as Vivianne's with all her hair, by doubling rows and columns of their own picture (owner, 2026-12-31: "give them a bit more presence. Especially for
 # Joe, look at him compared to viviannes avatar"): which rows, which columns, counted in the true-size frame. Everybody's eyes are three rows tall, as hers are.
-GROW = {'joe': ((1, 5, 9), (6, 14)), 'amina': ((1, 6, 8), (14,)), 'alex': ((1, 5, 8), (6, 15)), 'vivianne': ((11,), (5,))}      # (hers: a fuller cheek, since her scarf is gone and there is a face to see)
+GROW = {'joe': ((1, 5, 9), (6, 14)), 'amina': ((3, 9), (2, 13)), 'alex': ((1, 5, 8), (6, 15)), 'vivianne': ((11,), (5,))}      # (hers: a fuller cheek, since her scarf is gone and there is a face to see)
 # ... and the FAR side of those heads, drawn round again. Doubling a column that near the edge pushed the far ear / hair out as a square block with a flat top (owner, 2027-01-02, of Amina and Alex: "this strange
 # protrusion... hunchback of Notre Dame-ish and deformed"). row -> (the first column this speaks for, what stands there to the end of the row); letters are FAR_COL's, '.' is nothing. `lump` below keeps it so.
 FAR_COL = {'joe': {'a': (186, 140, 78), 'b': (136, 98, 52), 'f': (212, 176, 148)},
-           'amina': {'a': (51, 46, 64), 'c': (31, 27, 40), 'f': (134, 80, 46)},
+           'amina': {'f': (134, 80, 46)},
            'alex': {'a': (140, 90, 68), 'b': (168, 122, 92), 'c': (108, 66, 50), 'd': (76, 44, 34), 'e': (0, 0, 0)}}
 FAR = {'joe': {1: (15, 'b.'), 10: (15, 'b.')},
-       'amina': {2: (12, 'aa'), 3: (13, 'ac'), 4: (13, 'ac...'), 5: (13, 'aac..'), 6: (14, 'ac.'), 7: (14, 'cc.'), 8: (14, 'cc.'), 9: (14, 'ff.'), 10: (13, 'ff..'), 11: (13, 'ff..')},
+       'amina': {13: (13, 'f')},                                             # (the jaw runs up into the hair beside it)
        # His whole head is drawn here (owner, the next day: "still looking a bit deformed and bulbous"): straight sides, a jaw, and an ear that is an ear.
-       'alex': {0: (0, '.........bbaaa......'),
-                1: (0, '.......abbaaaaaa....'),
-                2: (0, '......aabbaaaaaac...'),
-                3: (0, '......aabaaaaaaac...'),
-                4: (0, '......aabaddaaddc...'),
-                5: (0, '.....caaaaaaaaaac...'),
-                6: (0, '.....caaaaeeaaeec...'),
-                7: (0, '....cccaaaeeaaeec...'),
-                8: (0, '....cdcaaaeeaaeec...'),
-                9: (0, '....ccdaaaaaaaaac...'),
-                10: (0, '.....ccaaaaaaaaac...'),
-                11: (0, '......ccaaaaaaac....'),
-                12: (0, '......cccaaaaaac....'),
-                13: (0, '.......cccaaaac.....'),
-                14: (0, '.........ccccc......')}}
+       'alex': {0: (0, '.........bbaaa.....'),
+                1: (0, '.......abbaaaaaa...'),
+                2: (0, '......aabbaaaaaac..'),
+                3: (0, '......aabaaaaaaac..'),
+                4: (0, '......aabaddaaddc..'),
+                5: (0, '.....caaaaaaaaaac..'),
+                6: (0, '.....caaaaeeaaeec..'),
+                7: (0, '....cccaaaeeaaeec..'),
+                8: (0, '....cdcaaaeeaaeec..'),
+                9: (0, '....ccdaaaaaaaaac..'),
+                10: (0, '.....ccaaaaaaaaac..'),
+                11: (0, '......ccaaaaaaac...'),
+                12: (0, '......cccaaaaaac...'),
+                13: (0, '.......cccaaaac....'),
+                14: (0, '.........ccccc.....')}}
 FRAMES = ['calm', 'calm_left', 'calm_right', 'blink', 'tired_in', 'tired_out', 'wince', 'scared', 'scream', 'grit', 'grit_left', 'grit_right', 'grit_blink', 'attack']
 STAGES = 6                                    # healthy, hurt, injured, wounded, severe (dying is this one, blinking red), dead
 PAD = 3

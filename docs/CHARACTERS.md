@@ -31,14 +31,14 @@ go through pixel lab to get clear and clean animation sprites".
 | | From their portrait | Size beside Joe (80 rows standing in the 108 cell) |
 |---|---|---|
 | Vivianne | long loose fair hair in many fine strands to the middle of the chest, that swings with the step; a dark green belted coat to the calf over a roll-neck, brown boots | 82 (her hair) |
-| Amina | black hair in a low bun, small earrings, INTERIM: a mustard jumper, cream collar, blue jeans, white trainers, a coral hair tie (a redesign is waiting: `docs/art_reference/amina_redesign.png`) | 77: smaller and slighter |
-| Alex | bald, a brown work jacket over a patterned blue roll-neck, dark trousers, tan boots, a ring of keys at the belt | 83: taller and broader |
+| Amina | black hair in two high buns on coral ribbons, small white earrings, a short open red jacket with pale buttons over an orange top, a plain black skirt, bare legs, brown ankle boots (`tools/art/amina_look.py`) | 81 with her buns, about 74 without |
+| Alex | bald, a blue short-sleeved T-shirt with one cream and orange stripe round the body, dark trousers, tan boots, a few keys at the hip (`tools/art/alex_look.py`) | 84: taller |
 
 - **Drawn by** `tools/art/cast.py` (`cast_parts.py` takes Joe's frames to pieces, `cast_heads.py` the heads view by view, `cast_hair.py` the hair that moves) into `assets/players/{vivianne,amina,alex}_v2/`: 25 strips each, 197 frames, the same names, sizes and timings as
   `joe_v2` (`walk.json` and `clips.json` there serve all four). Never hand-edit the strips. `--check` (in the gate) refuses a frame in pieces, off the floor, cut by its cell or with one of Joe's colours left on it, and any two of the four who are more than 30 % alike.
 - **In the game:** `HandDrawnOverlay` and `PlayerRig.drawn(key)`; the body a later character finds is the last frame of their own death. **One switch back:** `PlayerRig.hand_drawn_cast = false` (Joe's own is `hand_drawn_joe`). Locked by `hand_drawn_joe_test`, `corpse_art_test`, `marker_place_test`.
 - **What they hold is a real length beside them** (round 70b; `neighbours.py` `HELD`, checked in cm by `hand_drawn_joe_test`): sword 99 cm; the bats and the golf club about 135, LONGER THAN LIFE on purpose (round 70c: at 100 cm the owner twice read them as clubs; go by the eye, not the tape). The bats and the golf club take two hands (`held.two_handed`), the knife, the sword and the hammer one. Only the rope still shows the grey mannequin.
-- **Amina's legs** are 15 of her 44 rows (Joe's 12 of 46): she is the short one because of her body, never her legs.
+- **(Before round 85) Amina's legs** were 15 of her 44 rows (Joe's 12 of 46): she is the short one because of her body, never her legs.
 - To look at them: `python3 tools/art/cast.py --sheet out.png`; in the real light the capture steps `cast:<name>` and `lineup[:<animation>[:<gap>]]` (`tools/scene_capture.gd`).
 
 **Stories (owner round 37):** each character also opens their run on their own cue and carries a personal quest — Joe is

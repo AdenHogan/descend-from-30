@@ -972,7 +972,7 @@ def strips(names=None):
     """{who: {strip: [picture of the 64 x 60 cell, ...]}} and the shots they stand on. Every strip is its own job, shared out over the machine's cores."""
     if not _SHOTS:
         _SHOTS.update(CP.shots())
-    jobs = [(who, name) for who in CAST for name in _SHOTS if (not names or name in names) and (name == 'idle' or who not in PIXELLAB)]
+    jobs = [(who, name) for who in CAST if who not in LOOKED for name in _SHOTS if (not names or name in names) and (name == 'idle' or who not in PIXELLAB)]
     jobs.sort(key=lambda q: -len(_SHOTS[q[1]]))
     n = min(4, os.cpu_count() or 1)
     if n > 1 and len(jobs) > 3:
@@ -984,51 +984,6 @@ def strips(names=None):
     for (who, name), pics in zip(jobs, done):
         out[who][name] = [Image.fromarray(p) for p in pics]
     return out, _SHOTS
-
-
-# The far sleeve was the darkest step of its cloth, and held out it read as another garment (owner, round 70b, of Alex). The stills that were sent keep the old step; whatever reaches the game is repainted, here and in cast_assemble.py.
-REPAINT = {'alex': {'48392e': '5b4939'},
-           # (a mustard jumper with a cream T-shirt at its neck, and blue jeans, where a navy sweatshirt and teal scrubs were: owner, 2027-01-02, "her hair colour and clothes colouring are similar"... "like a nurse")
-           'amina': {'6576a2': 'e6d8b8', '4c5a84': 'cc9a3e', '394464': 'a07230', '282f48': '7a5526', '74beb4': '6a84b0', '4f9d95': '4a6290', '387874': '364a70', '275652': '263450'}}
-
-
-def repaint(im, who):
-    a = np.array(im.convert('RGBA'))
-    for old, new in REPAINT.get(who, {}).items():
-        o, n = ([int(h[i:i + 2], 16) for i in (0, 2, 4)] for h in (old, new)); a[(a[:, :, :3] == o).all(axis=2) & (a[:, :, 3] > 0), :3] = n
-    return Image.fromarray(a)
-
-
-# Amina's shorter body squashed her far hand to one row of pixels at the hip (round 70b). The still that was sent keeps it (no answer copied it); standing in the game she has a whole hand, his size: column, row, wide, high in the cell.
-FAR_HAND = {('amina', 'idle'): (67, 4, (3, 5), (134, 80, 46))}               # the squashed row's first column and width, the hand's size, its tone; its row is found (she breathes)
-
-
-def far_hand(im, who, name):
-    if (who, name) in FAR_HAND:
-        x, n, (w, h), tone = FAR_HAND[(who, name)]
-        for c in range(0, im.width, CP.CELL):
-            rows = [y for y in range(60, 80) if all(im.getpixel((c + i, y)) == tone + (255,) for i in range(x, x + n))]
-            assert rows, 'frame %d: the squashed hand is not where FAR_HAND says: look at her and move it' % (c // CP.CELL)
-            im.paste((0, 0, 0, 0), (c + x, rows[0], c + x + n, rows[-1] + 1)); im.paste(tone + (255,), (c + x, rows[0], c + x + w, rows[0] + h))
-    return im
-
-
-def shoulder(pic):
-    """Alex standing: his near shoulder was a flat ledge with a square corner (owner, round 75: "too rectangular... missing some pixels to round it"). A slope off the collar, and the corners taken off."""
-    a = np.array(pic.convert('RGBA'))
-    x0 = int(np.nonzero(a[:, :, 3])[1].min()); top = int(np.nonzero(a[:, :, 3])[0].min())
-    y = next(y for y in range(top + 12, top + 22) if a[y, x0 + 1, 3])
-    m = a[:, x0:]
-    jacket = m[y, 2].copy()
-    m[y, 1] = 0
-    m[y - 1, 3:5] = jacket
-    m[y - 1, 3, :3] = (jacket[:3] * 1.12).clip(0, 255)
-    m[y - 2, 4] = jacket
-    m[y, 2, :3] = (jacket[:3] * 1.10).clip(0, 255)
-    x = int(np.nonzero(m[y - 2, :, 3])[0][-1])
-    m[y - 2, x] = 0
-    m[y - 1, x, :3] = (m[y - 1, x, :3] * .85).astype('uint8')
-    return Image.fromarray(a)
 
 
 SKIN_V, SHADE_V, NECK_V = (243, 201, 166), (220, 160, 124), (184, 122, 92)
@@ -1077,61 +1032,34 @@ def topped(a):
     return Image.fromarray(a)
 
 
-HAIR_A = ((87, 80, 105), (51, 46, 64), (31, 27, 40))                          # Amina's: lit, plain, dark
-TIE, TIE_D = (216, 96, 74), (158, 62, 52)
 def _is(a, c, near=14):
     return (a[:, :, 3] > 0) & (np.abs(a[:, :, :3].astype(int) - c).max(axis=2) <= near)
 
 
-def tied(pic):
-    """Amina out of uniform (owner, 2027-01-02: "they make her look like a nurse, which I know is unintentional"; "improve Amina's hairband"). The fob watch goes, and the dark line between her head and her bun becomes a
-    coral hair tie. Her colours are changed after this, by REPAINT. The earring is the watch's white too, so only a white that touches the watch's red or grey is the watch."""
-    a = np.array(pic.convert('RGBA')); h, w = a.shape[:2]; c = a[:, :, :3].astype(int); on = a[:, :, 3] > 0
-    dye = [tuple(int(t[i:i + 2], 16) for i in (0, 2, 4)) for k in ('hair', 'coat', 'legs') for t in CAST['amina'][k]]      # navy and her black hair were near enough for an answer to mix them up: a speck of one in the middle of the other is put right
-    cool = on & (c[:, :, 2] > c[:, :, 0]) & (c.max(2) > 14) & (c.min(2) < 120)
-    near = np.array([np.abs(c - t).sum(2) for t in dye]).argmin(0); kind = np.where(cool, near // 4, -1)
-    for y, x in zip(*np.nonzero(cool & (kind < 2))):
-        box = kind[max(y - 2, 0):y + 3, max(x - 2, 0):x + 3]; k = kind[y, x]; mine, other = (box == k).sum(), (box == 1 - k).sum()
-        if other > 2 * mine: a[y, x, :3] = dye[1 if k else 6]
-    todo = {(y, x) for y, x in zip(*np.nonzero(kind == 0))}; parts = []      # ... and a far sleeve that came back as dark as her hair, all of it: a patch of hair that is nowhere near her head
-    while todo:
-        new, part = [todo.pop()], []
-        while new:
-            y, x = new.pop(); part.append((y, x))
-            for q in ((y + i, x + j) for i in (-1, 0, 1) for j in (-1, 0, 1)):
-                if q in todo: todo.discard(q); new.append(q)
-        parts.append(part)
-    if parts:
-        head = max(parts, key=len)
-        for part in parts:
-            if part is not head and min(y for y, _x in part) > min(y for y, _x in head) + 9:
-                for y, x in part: a[y, x, :3] = dye[6 if near[y, x] < 2 else 7]
-    c = a[:, :, :3].astype(int)
-    cloth = on & (c[:, :, 2] > c[:, :, 0] + 20) & (c[:, :, 2] > c[:, :, 1] + 15) & (c.max(2) > 50)
-    pale = on & (c.min(2) > 120) & (c.max(2) - c.min(2) < 42) | on & (c[:, :, 0] > 150) & (c[:, :, 1] < 90)
-    was = a.copy()
-    for y, x in zip(*np.nonzero(pale)):
-        box = (slice(max(y - 2, 0), y + 3), slice(max(x - 2, 0), x + 3)); rest = on[box] & ~pale[box]
-        if rest.any() and cloth[box].sum() * 2 > rest.sum():
-            tones = [tuple(t) for t in was[box][cloth[box]]]; a[y, x] = max(sorted(set(tones)), key=tones.count)
-    lit, dark = _is(a, HAIR_A[0]) | _is(a, HAIR_A[1]), _is(a, HAIR_A[2])
-    hair = lit | dark
-    if hair.sum() < 30: return Image.fromarray(a)
-    top = int(np.nonzero(hair.any(1))[0][0]); black = np.nonzero(on[:top + 14] & (c[:top + 14].max(2) < 12)); hit = []
-    if len(black[0]) >= 2:                                                   # her face to be seen: the tie is at the back of it, between the head and the bun
-        y, l = int(black[0].max()), int(black[1].min())
-        for r in range(y, min(y + 6, h)):
-            row = [x for x in range(max(l - 9, 2), l) if dark[r, x] and lit[r, x - 2:x].any() and hair[r, :x].sum() >= 2 and (not hit or abs(x - hit[-1][1]) <= 1)]
-            if row: hit.append((r, row[0] if not hit else min(row, key=lambda x: abs(x - hit[-1][1] - 0.5))))
-            elif hit: break
-    else:                                                                    # from behind: the top of the bun
-        mid = np.nonzero(hair)[1].mean()
-        for x in range(max(int(mid) - 3, 1), min(int(mid) + 5, w - 1)):
-            col = [r for r in range(top + 5, min(top + 12, h - 2)) if dark[r, x] and lit[r + 1, x] and hair[r - 1, x]]
-            if col: hit.append((col[0], x))
-    if len(hit) >= 2:
-        for k, (r, x) in enumerate(hit): a[r, x, :3] = TIE_D if k == len(hit) - 1 else TIE
-    return Image.fromarray(a)
+LOOKED = ('amina', 'alex')                                                   # drawn whole since round 84 (amina_look.py, alex_look.py): the designs of them above are the ones before
+HEM = {'amina': 35, 'alex': 32}                                              # the first row of their legs, counted from the top of their head: the breath takes it
+
+
+def looked_idle(who):
+    """Their settled drawing breathing as Joe does (joe_v2/idle.json): three frames up, a blink, four with everything above the legs a pixel lower."""
+    sys.path[:0] = [os.path.join(ROOT, 'tools', 'pixellab')]
+    import cast_order as O
+    f = O.still(who, 'south-east'); a = np.asarray(f); top, left = f.getbbox()[1], f.getbbox()[0]
+    eyes = (a[:, :, 3] > 0) & (a[:, :, :3].max(axis=2) < 12); eyes[top + 20:] = False
+    rows = np.nonzero(eyes.any(axis=1))[0]
+    shut = a.copy()
+    for y in rows[:-1]:                                                      # the lids are the skin between the eyes; the lashes stay, on the lowest row
+        xs = np.nonzero(eyes[y])[0]; gap = next(x for x in range(xs[0], xs[-1]) if not eyes[y, x])
+        shut[y, xs] = a[y, gap]
+    low = a.copy(); cut = top + HEM[who]
+    low[top + 1:cut + 1] = a[top:cut]; low[top] = 0
+    import joe_gait as G
+    w = CP.WT.upper_centre(f) + 0.5
+    big = int(round(G.CANVAS * CP.SCALE)); out = Image.new('RGBA', (CP.CELL * 8, CP.CELL), (0, 0, 0, 0))
+    for i, p in enumerate((a, a, a, shut, low, low, low, low)):
+        b = Image.fromarray(p).resize((big, big), Image.NEAREST)
+        c = Image.new('RGBA', (CP.CELL, CP.CELL), (0, 0, 0, 0)); c.paste(b, (round(54 - w * CP.SCALE), CP.CELL - b.getbbox()[3])); out.paste(c, (i * CP.CELL, 0))
+    return out
 
 
 def files(pics, S):
@@ -1141,14 +1069,11 @@ def files(pics, S):
         for name, ps in row.items():
             im = Image.new('RGBA', (CP.CELL * len(ps), CP.CELL), (0, 0, 0, 0))
             for i, (pic, shot) in enumerate(zip(ps, S[name])):
-                if (who, name) == ('alex', 'idle'):
-                    pic = shoulder(pic)
                 if who == 'vivianne':
                     pic = jaw(pic)
-                if who == 'amina':
-                    pic = tied(pic)
                 im.paste(CP.back(pic, shot), (i * CP.CELL, 0))
-            out['%s/%s' % (FOLDER[who], CP.file_of(name))] = far_hand(repaint(im, who), who, name)
+            out['%s/%s' % (FOLDER[who], CP.file_of(name))] = im
+    out.update({'%s/idle.png' % FOLDER[who]: looked_idle(who) for who in LOOKED})
     return out
 
 

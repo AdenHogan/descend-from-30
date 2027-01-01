@@ -745,7 +745,7 @@ func _test_cast(his: SpriteFrames, tmpl_frames: SpriteFrames) -> void:
 		check(again != null and again.who == key and String((again.sprite_frames.get_frame_texture("idle", 0) as AtlasTexture).atlas.resource_path).contains("/%s_v2/" % key), "%s: a player who was Joe a moment ago is them now, not a mixture" % key)
 		pl.free()
 	print("  rows drawn standing: ", tall)
-	check(tall.get("amina", 0) < tall["joe"] and tall.get("alex", 0) > tall["joe"] and absi(tall.get("vivianne", 0) - tall["joe"]) <= 3, "Alex stands over Joe and Amina under him; Vivianne, with her hair, is about his height (%s)" % str(tall))
+	check(tall.get("amina", 0) <= tall["joe"] + 3 and tall.get("alex", 0) > tall["joe"] and absi(tall.get("vivianne", 0) - tall["joe"]) <= 3, "Alex stands over Joe; Amina, with her two buns, and Vivianne, with her hair, are about his height (%s)" % str(tall))
 	var ks := stills.keys()
 	for a in range(ks.size()):
 		for b in range(a + 1, ks.size()):

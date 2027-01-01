@@ -1,0 +1,20 @@
+{
+ "endpoint": "/animate-character",
+ "job": "c552bc73-0ade-4387-b662-c59ee02db9d8",
+ "params": {
+  "character_id": "83f8cb1a-fef9-468d-b057-6953b684f82b",
+  "directions": [
+   "south"
+  ],
+  "seed": 1,
+  "action_description": "standing very straight with both arms held out low and wide at the sides, the open palms turned backwards, the chin lifted and the head turned to one side, holding very still",
+  "mode": "pixminimax",
+  "frame_count": 8,
+  "keep_first_frame": false
+ },
+ "usage": {
+  "type": "generations",
+  "generations": 1.0
+ },
+ "animation_group_id": "b6df8479-5d0a-4a08-ac73-c3b03d75c683"
+}
