@@ -84,7 +84,10 @@ func _test_identity_and_stamina() -> void:
 		"no condition word, no FLOOR / 30 / time-of-day text, no run pips")
 	check(not HUD.floor_label.visible, "the floor numeral never shows")
 	var wi: Rect2 = Rect2(HUD.wallet_icon.global_position, HUD.wallet_icon.size)
-	check(wi.position.x < HUD.SCREEN_W * 0.2 and wi.position.y < 60.0, "the wallet + notes count sit top-LEFT, away from the far corner (owner 2026-12-31) (%s)" % str(wi))
+	check(wi.position.x > HUD.SCREEN_W * 0.8 and wi.position.y < 60.0, "the cash and scrap counts sit in the top-RIGHT corner (owner 2027-01-01) (%s)" % str(wi))
+	HUD._layout_currency()
+	var cs: Rect2 = Rect2(HUD.currency_shade.global_position, HUD.currency_shade.size)
+	check(cs.end.x <= HUD.SCREEN_W and cs.position.y >= 0.0, "…all of it on the screen (%s)" % str(cs))
 	# the stamina arc lies round the head, on the avatar's own grid; what is in hand is beside it
 	var sb: Rect2 = Rect2(HUD.stamina_bar.global_position, HUD.stamina_bar.size)
 	check(sb.is_equal_approx(pr.grow_side(SIDE_LEFT, 2.0 * HUD.AVATAR_PX)) and HUD.stamina_bar.get_index() > HUD.portrait.get_index(), "the stamina crescent shares the avatar's grid, two of its pixels out to the left, and lies IN FRONT of the shoulder (%s)" % str(sb))

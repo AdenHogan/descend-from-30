@@ -95,7 +95,7 @@ const TOP_AVATAR_PX = 5.0
 const TOP_PORTRAIT_W = 28.0 * TOP_AVATAR_PX
 const TOP_PORTRAIT_H = 27.0 * TOP_AVATAR_PX
 const TOP_PAD = 8.0
-const CURRENCY_X = CLUSTER_MARGIN                      # top-LEFT (owner 2026-12-31: not stranded in the far corner): notes + scrap (icon, then the number)
+const CURRENCY_RIGHT := true                             # mouse, keyboard and pad: the counts in the top-RIGHT corner (owner 2027-01-01); false = top-left
 const CURRENCY_TOUCH := Vector2(18.0, 158.0)             # under a touchscreen the avatar, what is in hand and the bag have the top-left (owner 2026-12-31), so the counts go under them
 # Each count is a picture, its word and the number, on a soft shade (owner 2026-12-31: "it should say cash and scrap... a little larger... a slight opaque background").
 const CURRENCY_BESIDE := false                           # false = scrap under cash; true = the two on one line
@@ -103,6 +103,7 @@ const CURRENCY_CUT := Rect2(3.0, 9.0, 50.0, 40.0)        # the part of the 56 px
 const CURRENCY_WORD_X := 56.0                            # from the picture's left: the word ...
 const CURRENCY_NUM_X := 108.0                            # ... and the number, in one column
 const CURRENCY_W := 150.0
+const CURRENCY_X := SCREEN_W - CURRENCY_W - 20.0 if CURRENCY_RIGHT else 20.0
 var _currency_x: float = CURRENCY_X
 const CURRENCY_Y = 12.0
 const CURRENCY_ROW = 42.0
