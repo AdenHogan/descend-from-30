@@ -3636,3 +3636,5 @@ Painkillers in bathrooms 3 -> 2, so bandages are "a bit more common than painkil
 **Round 84k:** the skirt is one pixel wider on the left, so it hangs a pixel past the leg on both sides (the owner).
 
 **Round 84l (Amina settled: B):** black straight skirt, bare legs, brown boots. Her face redrawn (the far eye off her hair, one clean edge of shade, a smooth jaw), three buttons on the jacket. Her five views by hand in `tools/art/amina_look.py` (`docs/art_reference/amina_turn.png`); the other three are mirrors. NEXT, once the owner OKs the turn and the spend (60-120 generations): these become `cast_order.py` stills for her (on the 64 canvas, feet row 57), store, her takes, `cast_assemble` (drop `tied` and her REPAINT, new idle), the avatar sheet from the new idle, wear places, neighbours check.
+
+**Round 84m (her side view):** "looks a little gormless": the far-back bun (same height, two pixels further back), a nose and a chin, the head over the body, an upright back with a slim arm in place of the big lit shoulder.
