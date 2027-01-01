@@ -3659,3 +3659,5 @@ Painkillers in bathrooms 3 -> 2, so bandages are "a bit more common than painkil
 **Round 84v:** Alex from the side: the front of the face is a curve (fullest at the brow and cheek, a pixel in above and below), no nose, the eye and brow a pixel further on with it ("it can't just have the flat slice of face").
 
 **Round 84w:** Alex from the side: the head a pixel back over the shoulders ("so it does not look so slouched and then it is perfect"). His look is settled.
+
+**Round 84x:** Alex turned away and from behind: the shirt a row lower, level with his usual view (collar, stripe, cuffs, hands), sloped shoulders, a neck showing, the head over the body ("hulking shoulders").
