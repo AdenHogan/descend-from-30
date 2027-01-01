@@ -213,12 +213,14 @@ func _test_owner_balance_2026_11_04() -> void:
 	WorldState.is_first_run = false
 	WorldState.current_run = 1
 	WorldState.dev_ramp_override = 1.0
-	# --- the toolbox: one use, then gone
+	# --- the toolbox: two uses, then gone (round 87)
 	var tb := ItemInstance.new()
 	tb.setup("019")
-	check(tb.charge_cap == 1 and tb.get_max_durability() == 1 and tb.current_durability == 1, "a Toolbox made at full ramp holds one repair (cap %d, durability %d)" % [tb.charge_cap, tb.current_durability])
+	check(tb.charge_cap == 2 and tb.get_max_durability() == 2 and tb.current_durability == 2, "a Toolbox holds two repairs (cap %d, durability %d)" % [tb.charge_cap, tb.current_durability])
 	tb.use()
-	check(tb.is_depleted, "…and one repair spends it")
+	check(not tb.is_depleted, "...one leaves one")
+	tb.use()
+	check(tb.is_depleted, "…and the second spends it")
 	# --- half as common: the pool weights, and the copies the game really deals into nodes
 	var pool: Dictionary = ItemData.room_spawn_pools["Toolbox"]
 	var weights_ok := true
@@ -321,21 +323,13 @@ func _test_descent_ramp() -> void:
 	check(WorldState.descent_ramp(30) == 1.0 and WorldState.descent_ramp(29) == 1.0, "...and the new numbers everywhere (even the tutorial's floor)")
 	WorldState.dev_ramp_override = -1.0
 
-	# --- toolbox charges: 3 on the easy floors, 1 from floor 25 down, the same made at any ramp in between
-	var charges := {30: 3, 29: 3, 28: 3, 27: 2, 26: 2, 25: 1, 12: 1}
+	# --- toolbox charges: two, wherever it is made (round 87)
+	var charges := {30: 2, 29: 2, 25: 2, 12: 2}
 	for f in charges:
 		WorldState.current_floor = f
 		var t := ItemInstance.new()
 		t.setup("019")
 		check(t.charge_cap == charges[f] and t.current_durability == charges[f] and t.get_max_durability() == charges[f], "a Toolbox made on floor %d holds %d repairs (cap %d, has %d)" % [f, charges[f], t.charge_cap, t.current_durability])
-	WorldState.current_floor = 29
-	var three := ItemInstance.new()
-	three.setup("019")
-	for i in range(2):
-		three.use()
-	check(not three.is_depleted and three.current_durability == 1, "a floor-29 Toolbox survives two repairs...")
-	three.use()
-	check(three.is_depleted, "...and is spent by the third")
 	var tools := []
 	for id in ItemData.items:
 		if ItemInstance.is_toolbox_data(ItemData.items[id]):
@@ -350,7 +344,7 @@ func _test_descent_ramp() -> void:
 	check(back.charge_cap == 2 and back.current_durability == 1 and back.get_max_durability() == 2, "a saved Toolbox keeps its own ceiling (cap %d, has %d)" % [back.charge_cap, back.current_durability])
 	var old_single: ItemInstance = WorldState.instance_from_dict({"item_id": "019", "current_durability": 1, "is_depleted": false})
 	var old_three: ItemInstance = WorldState.instance_from_dict({"item_id": "019", "current_durability": 3, "is_depleted": false})
-	check(old_single.charge_cap == 1 and old_three.charge_cap == 3, "a Toolbox saved before the cap keeps what it held (%d and %d)" % [old_single.charge_cap, old_three.charge_cap])
+	check(old_single.charge_cap == 1 and old_three.charge_cap == 2, "a Toolbox saved before the cap keeps what it held, two at most (%d and %d)" % [old_single.charge_cap, old_three.charge_cap])
 
 	# --- the toolbox in node pools: the full weight on the easy floors, half from floor 25 down
 	check(is_equal_approx(WorldState.toolbox_pool_scale(29), 1.0) and is_equal_approx(WorldState.toolbox_pool_scale(27), 0.75) and is_equal_approx(WorldState.toolbox_pool_scale(25), 0.5) and is_equal_approx(WorldState.toolbox_pool_scale(3), 0.5), "the toolbox's pool weight is 1 / .75 / .5 on floors 29 / 27 / 25")

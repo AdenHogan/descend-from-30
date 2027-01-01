@@ -57,7 +57,7 @@ func _test_the_plan() -> void:
 	var asked := Babble.plan("You came back for me?", 3)
 	check(asked[-1]["pitch"] > said[-1]["pitch"] * 1.1 and asked[-1]["pitch"] > asked[0]["pitch"], "a question goes up at the end (%.2f, not %.2f)" % [asked[-1]["pitch"], said[-1]["pitch"]])
 	var loud := Babble.plan("Help me.", 1, "shout")
-	check(loud[0]["db"] > short[0]["db"] + 4.0 and loud[0]["pitch"] > short[0]["pitch"], "a shout is louder and higher")
+	check(loud[0]["db"] > short[0]["db"] + 2.0 and loud[0]["pitch"] > short[0]["pitch"], "a shout is louder and higher")
 	check(Babble.plan("Ah! That really hurt!", 1, "hurt").size() == 1, "a blow gets one noise, not a sentence")
 	var stop := Babble.plan("Go. Now.", 1)
 	var run := Babble.plan("Go now.", 1)

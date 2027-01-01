@@ -2,7 +2,9 @@
 
 [ext_resource type="Script" uid="uid://byrpios1j1a8u" path="res://scripts/merchant.gd" id="1_mrcht"]
 [ext_resource type="Texture2D" uid="uid://btvcbwg3jsh3t" path="res://assets/Elevator.png" id="2_elev"]
-[ext_resource type="Texture2D" uid="uid://booon54q06bfu" path="res://assets/2D-Pixel-Art-Character-Template/Idle/Player Idle 48x48.png" id="3_idle"]
+[ext_resource type="Texture2D" path="res://assets/corridor/merchant_car.png" id="3_car"]
+[ext_resource type="Texture2D" path="res://assets/corridor/merchant_stall.png" id="4_stall"]
+[ext_resource type="Texture2D" path="res://assets/corridor/merchant_man.png" id="5_man"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_mrcht"]
 radius = 60.0
@@ -14,36 +16,36 @@ script = ExtResource("1_mrcht")
 position = Vector2(0, 31.5)
 shape = SubResource("CircleShape2D_mrcht")
 
-[node name="Interior" type="Polygon2D" parent="." unique_id=317159336]
-color = Color(0.09, 0.09, 0.11, 1)
-polygon = PackedVector2Array(-29, -40, 29, -40, 29, 42, -29, 42)
+[node name="Car" type="Sprite2D" parent="."]
+texture_filter = 1
+position = Vector2(0, 0.5)
+texture = ExtResource("3_car")
 
-[node name="MerchantSprite" type="Sprite2D" parent="." unique_id=1479510035]
-position = Vector2(0, 1)
-scale = Vector2(1.8, 1.8)
-texture = ExtResource("3_idle")
-flip_h = true
-hframes = 10
+[node name="Tube" type="ColorRect" parent="."]
+offset_left = -10.0
+offset_top = -37.0
+offset_right = 10.0
+offset_bottom = -34.0
+mouse_filter = 2
+color = Color(1, 0.95, 0.8, 1)
 
-[node name="TableTop" type="Polygon2D" parent="." unique_id=2016521094]
-color = Color(0.42, 0.28, 0.14, 1)
-polygon = PackedVector2Array(-24, 14, 24, 14, 24, 20, -24, 20)
+[node name="MerchantSprite" type="Sprite2D" parent="."]
+texture_filter = 1
+position = Vector2(0, 1.5)
+scale = Vector2(1.4, 1.4)
+texture = ExtResource("5_man")
+hframes = 7
+frame = 1
 
-[node name="TableLegLeft" type="Polygon2D" parent="." unique_id=1142575079]
-color = Color(0.3, 0.19, 0.09, 1)
-polygon = PackedVector2Array(-21, 20, -17, 20, -17, 44, -21, 44)
+[node name="Lamp" type="PointLight2D" parent="."]
+position = Vector2(0, -8)
+color = Color(1, 0.86, 0.62, 1)
+texture_scale = 0.62
 
-[node name="TableLegRight" type="Polygon2D" parent="." unique_id=1907767758]
-color = Color(0.3, 0.19, 0.09, 1)
-polygon = PackedVector2Array(17, 20, 21, 20, 21, 44, 17, 44)
-
-[node name="WareBoxA" type="Polygon2D" parent="." unique_id=382250546]
-color = Color(0.5, 0.32, 0.2, 1)
-polygon = PackedVector2Array(-15, 7, -6, 7, -6, 14, -15, 14)
-
-[node name="WareBoxB" type="Polygon2D" parent="." unique_id=1373368006]
-color = Color(0.35, 0.4, 0.32, 1)
-polygon = PackedVector2Array(3, 9, 12, 9, 12, 14, 3, 14)
+[node name="Stall" type="Sprite2D" parent="."]
+texture_filter = 1
+position = Vector2(1, 18)
+texture = ExtResource("4_stall")
 
 [node name="DoorLeft" type="Sprite2D" parent="." unique_id=725544573]
 position = Vector2(-15.75, 0)
@@ -58,12 +60,3 @@ scale = Vector2(0.95454395, 0.95454395)
 texture = ExtResource("2_elev")
 region_enabled = true
 region_rect = Rect2(33, 0, 33, 88)
-
-[node name="ProximityLabel" type="Label" parent="." unique_id=2000411955]
-offset_left = -90.0
-offset_top = -75.0
-offset_right = 90.0
-offset_bottom = -55.0
-theme_override_font_sizes/font_size = 12
-text = "[E] Talk to Merchant"
-horizontal_alignment = 1

@@ -414,5 +414,6 @@ func _test_head() -> void:
 	var head: Vector2 = s.get_global_transform_with_canvas() * Vector2(0.0, s.animated_sprite.head_top())
 	var gap: float = head.y - (s._bubble.position.y + s._bubble.size.y)
 	check(absf(gap - Survivor.BUBBLE_GAP) < 1.5, "the bubble's foot is %.1f px over the head (wants %.0f)" % [gap, Survivor.BUBBLE_GAP])
+	check(absf(s.animated_sprite.prompt_at().y - (s.global_position.y + s.animated_sprite.head_top())) < 0.01, "[Talk] hangs over the head, not on them")
 	holder.free()
 	await get_tree().process_frame

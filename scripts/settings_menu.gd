@@ -24,6 +24,7 @@ var note_label: Label = null
 var pad_style_pick: OptionButton = null
 var touch_pick: OptionButton = null
 var flash_check: CheckBox = null
+var shake_check: CheckBox = null
 var first_focus: Control = null
 var pad_override = null                # tests only: an axis event stands in for the pad
 const AXIS_CAPTURE := 0.6
@@ -40,7 +41,7 @@ func _ready() -> void:
 func _build() -> void:
 	var dim = ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(MenuLook.VEIL, 0.95)
+	dim.color = Color(MenuLook.VEIL, 1.0)      # its own screen (round 87): nothing of the one before shows through
 	add_child(dim)
 
 	# the whole screen, no panel: big words (owner 2027-01-01: "those options buttons are so bland and small too")
@@ -84,12 +85,21 @@ func _build() -> void:
 	MenuLook.field(touch_pick)
 	touch_pick.custom_minimum_size = Vector2(160, ROW_H)
 	opts.add_child(touch_pick)
+	opts = HBoxContainer.new()                         # (a row of their own: five things in one ran off the screen)
+	opts.add_theme_constant_override("separation", 24)
+	vbox.add_child(opts)
 	flash_check = CheckBox.new()                       # round 50u: the Seam's colours go round slower, its slash animates at half speed, its death flash is capped
 	flash_check.text = "Reduce flashing lights"
 	flash_check.tooltip_text = "Slows the colours of the glowing things and softens their flashes."
 	flash_check.toggled.connect(func(on: bool): SettingsManager.set_reduce_flashing(on))
 	MenuLook.tick_box(flash_check)
 	opts.add_child(flash_check)
+	shake_check = CheckBox.new()
+	shake_check.text = "Shake and vibration"
+	shake_check.tooltip_text = "The screen's small kick, and the controller's or phone's buzz, when something heavy gives."
+	shake_check.toggled.connect(func(on: bool): SettingsManager.set_shake(on))
+	MenuLook.tick_box(shake_check)
+	opts.add_child(shake_check)
 	var hint = Label.new()
 	hint.text = "Pick one, then press the new button.  Del clears it, Esc cancels."
 	MenuLook.label(hint, MenuLook.TEXT, MenuLook.FAINT)
@@ -280,6 +290,8 @@ func _refresh_labels() -> void:
 		touch_pick.select(["auto", "on", "off"].find(SettingsManager.touch_mode))
 	if flash_check != null:
 		flash_check.set_pressed_no_signal(SettingsManager.reduce_flashing)
+	if shake_check != null:
+		shake_check.set_pressed_no_signal(SettingsManager.shake)
 
 
 func _on_reset() -> void:

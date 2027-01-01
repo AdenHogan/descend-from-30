@@ -96,6 +96,13 @@ with the opening's sky and buildings, in three rows with the air between them:
 - The rooms' own light at night is still the cool one it was: no light's number or colour was changed inside. The one hue changed is the glow at the lobby's way out (from a moon's blue to the fires' amber, no brighter: 0.702 against 0.705).
 - `tools/art/outside_check.py` (in the gate) redraws all of it in memory and compares; it also refuses a fire with no roof under it and a near row you can see through at its foot. `apartment_window_test`, `stair_visuals_test`, `run_bookends_test` hold the game's side: no edge of a picture in any glass at any slide on any floor.
 
+## Round 87: days are lit (owner: "it's day and morning run but it's so dark and gloomy")
+
+**The rule now: gloom belongs to the night.** Morning and afternoon flats and corridors must read as lit, by their windows first and by lamps and ceiling lights as well. This replaces the older rule that depth is never bought by raising a light.
+- `WorldState`: `AMBIENT_BASE_BY_RUN` .80 / .46 / .07 (was .58 / .32 / .07), `AMBIENT_DEPTH_DIM`, and a flat's own `FLAT_AMBIENT_BY_RUN` .88 / .54 / .09 with `FLAT_DEPTH_DIM`.
+- `apartment_lights.gd`: `POWER_CHANCE`, `ON_CHANCE`, `ENERGY_ROUND`, `ENERGY_CONE`; `day_light()` turns the ceiling light on in a powered room nothing else lights.
+- `floor_lighting.gd`: `ROOM_WINDOW_GAIN`, `ROOM_WINDOW_REACH`, `LAMP_ENERGY_BY_RUN`, `DEAD_BY_RUN`. `room_depth.gd`: `FALLOFF_BY_RUN` .10 / .20 / .30.
+
 ## Not built
 
 - ~~**Baked rooms** get the shade only~~ - **built in round 59** (above). Left as they are: a burnt room (its char is its own dark), and in the birthday room about 430 px of shadow under the gift table, which its own FRONT layer repaints.

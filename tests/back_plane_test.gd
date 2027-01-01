@@ -145,17 +145,26 @@ func _test_back_plane() -> void:
 		if not a.is_in_range:
 			all_reach = false
 	check(all_reach, "up here every node of the spot is in reach (%d)" % spot.anchors.size())
-	var front_reach := false
-	for i in room.interactables:
-		if is_instance_valid(i) and i.get("back_spot") == null and i.is_in_range:
-			front_reach = true
-	check(not front_reach, "…and no walking-line node is")
-	# Not a walking plane: A / D don't walk along it — they step you back DOWN (then walk on).
+	# A LANE along the wall (round 87): left / right walk along it, and the cupboards beside each other are searched without stepping down between them.
+	check(spot.lane.x <= spot.global_position.x - spot.half_span and spot.lane.y >= spot.global_position.x + spot.half_span and spot.lane.y - spot.lane.x > 40.0, "the lane runs past the furniture on both sides (%s)" % str(spot.lane))
+	var far_end: bool = spot.lane.y - p.global_position.x > p.global_position.x - spot.lane.x
+	var key := "move_right" if far_end else "move_left"
 	var x0: float = p.global_position.x
-	await _tap("move_left")
+	Input.action_press(key)
+	for i in 12:
+		await get_tree().physics_frame
+	check(p.back_spot != null and absf(p.global_position.x - x0) > 6.0 and absf(p.global_position.y - (lane_y - spot.rise)) < 0.5, "walking up here stays up here (%.1f px along)" % (p.global_position.x - x0))
+	var off := true
+	for i in 300:
+		await get_tree().physics_frame
+		if p.back_spot != null:
+			off = off and p.global_position.x >= spot.lane.x - 0.6 and p.global_position.x <= spot.lane.y + 0.6
+		else:
+			break
+	Input.action_release(key)
 	await _settle(30)
-	check(p.back_spot == null and absf(p.global_position.y - lane_y) < 0.5 and absf(p.global_position.x - x0) < 12.0,
-		"A up here steps DOWN to the walking line, not along the furniture (moved %.1f)" % absf(p.global_position.x - x0))
+	check(off, "never past the lane's end while up")
+	check(p.back_spot == null and absf(p.global_position.y - lane_y) < 0.5, "walking on against its end steps down")
 	p.global_position.x = spot.global_position.x
 	await _settle(4)
 	await _tap("move_up")
@@ -231,7 +240,7 @@ func _test_full_inventory_escape(room: Node, spot: Node, lane_y: float) -> void:
 	while guard < 20 and WorldState.add_to_inventory("002", 1):
 		guard += 1
 	check(not WorldState.add_to_inventory("002", 1), "the pockets are full (%d items)" % WorldState.inventory.size())
-	var ways := [["S", "move_down"], ["D", "move_right"], ["A", "move_left"], ["a click in the room", ""]]
+	var ways := [["S", "move_down"], ["D", "move_right"], ["A", "move_left"], ["a click in the room", ""]]      # (A and D walk along the lane: the panel closes, and they are still up)
 	for w in ways:
 		p.global_position.x = spot.global_position.x
 		if p.back_spot == null:
@@ -264,10 +273,14 @@ func _test_full_inventory_escape(room: Node, spot: Node, lane_y: float) -> void:
 			up.position = at
 			get_viewport().push_input(up)
 		var frames := 0
-		while frames < 120 and (p.back_spot != null or p.get("_back_stepping")):
+		while frames < (5 if w[0] in ["A", "D"] else 120) and (p.back_spot != null or p.get("_back_stepping")):
 			await get_tree().physics_frame
 			frames += 1
 		check(not WorldState.loot_open and not loot.visible, "…%s closes the panel" % w[0])
+		if w[0] in ["A", "D"]:
+			check(p.back_spot != null, "…and the player walks on up here (%s)" % w[0])
+			p.exit_back_plane()
+			await _settle(30)
 		check(p.back_spot == null and absf(p.global_position.y - lane_y) < 0.5, "…and steps the player back down (%s)" % w[0])
 		p._clear_move_target()
 		await _settle(4)
@@ -283,6 +296,8 @@ class Tub extends Node2D:
 class Shelf extends Node2D:
 	var rise := 14.0
 	var plane_scale := 0.9
+	var half_span := 0.0
+	var lane := Vector2(-1e6, 1e6)
 
 
 ## Round 59 (found by tools/monkey's random keys). W at a bookshelf or a balcony answered while the player was HIDDEN beside it, and in the third of a second it takes to climb out of a bath: the height

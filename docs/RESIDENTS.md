@@ -27,7 +27,7 @@ trade stock / pockets), `hp`, `dead`, `x`, `violent`, `warned`, `traded`, `offer
 |---|---|---|---|
 | **Scared** (3 hp, 35% a knife) | keeps away; RUNS for the far wall when you come within 150; cornered it cowers. Cornered ~2.2 s: 40% (`lash`) snap and swing ONCE then run again, else bolt past you to the other side | begs (`scavenge_beg`), sobs when you take (`item_taken`) | flees, or snaps (`lash`) |
 | **Hostile** (5 hp, always armed) | squares up ~72 px from you on its side and PACES; brandishes the weapon every 6-9 s (`threaten`); crowd it (<44 px) → `too_close`, stay 1.6 s more → attacks | first search: ONE warning (`scavenge_warn`); a second search or taking anything → attacks for good | fights |
-| **Trader** (4 hp, 50% armed) | keeps ~92 px off; with a deal on the table walks up to arm's length | offers a swap: one of its goods for the best thing it wants in your pack (`trade_offer`); `[Trade]` / `[No]` in its bubble or the interact key. Nothing it wants → `no_trade`. Take something after it spoke → `trade_refused`, and 50% (`turn`) turn hostile | turns hostile |
+| **Trader** (4 hp, 50% armed) | keeps ~92 px off; with a deal on the table walks up to arm's length | going through its things only gets you told off (`leave_demand`); SPEAK to it and it offers a swap: one of its goods for the best thing it wants in your pack (`trade_offer`, round 87: never before you speak); `[Trade]` / `[No]` in its bubble or the interact key. Take something after it spoke → `trade_refused`, and 50% (`turn`) turn hostile | turns hostile |
 
 Everyone shouts `leave_demand` every 4.5-7.5 s; after 4 with nothing happening they go quiet (`calm`). Any
 search / hit / crowding starts the shouting over. Re-entry: `enter_again`; walked in with their key: `enter_key`.

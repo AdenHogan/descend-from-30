@@ -92,6 +92,21 @@ Eight goes a cell: read the rows, not a single number. With a hammer the deep fl
 (The lab's person never walks up to something that strikes from further than their arm, so a pair that does always wins: read the last row as "do not stand there", not as a balance fault.) The mixed crowds were measured because the playthroughs' Seams bit twice as often for each one met
 as before (31 blows from 44 Seams, 16 from 43): in the lab no mixture with a Seam in it costs more health than it did, rested or beginning with 20 breath (12 to 16 goes a cell), so that was who happened to meet them.
 
+## 2b. Bats and swords (round 87)
+
+Owner: "A sword attack should be faster than a bat attack... Damage though should be more for the bat... durability higher on a bat... that slow attack should really hinder it", and of a Cleave bat against three, "It felt a little unfair".
+Bats: 4 damage, one swing in 1.25 s, the blow lands 0.4 s in. Sword: one in 0.45 s. Uses: sword 12, cricket bat 16, baseball 14, aluminium 20. A swing that catches several does half to all but the first (`SECOND_SHARE`).
+Floor 14, cricket bat with Cleave, health stages lost (measured at 1.35 s a swing, before it was eased to 1.25):
+
+| | before | after |
+|---|---|---|
+| two Servants and a Deep, one side | 0.0 | 0.3 |
+| the same, both sides | 0.7 | 3.3 (down in 4 of 6) |
+| three Servants, one side / both | - | 0.0 / 0.8 |
+| four Servants, both sides | - | 2.3 |
+
+Sword at 0.45 s: three on one side 0.2, four on one side 1.8, three on both 0.7.
+
 ## 3. Breath
 
 **What a run dies of is breath, not blows.** A bot spends about 400 breath in a life, 10 to 12 a kill, so a life has about 38 kills in it; of the nine things it meets on a floor it kills five or six, and that is seven or eight floors. It spends 55 to 60 % of its

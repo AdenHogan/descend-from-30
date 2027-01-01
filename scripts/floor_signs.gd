@@ -89,6 +89,7 @@ static func floor_label(f: int) -> String:
 	return "LOBBY" if f <= 0 else str(f)
 
 
+var wiped := false                      # a save slot's picture: the number and nothing over it (slot_scene.gd)
 var front: Node2D = null                # the STAIRS signs' own layer (StairSignsFront)
 
 
@@ -434,7 +435,7 @@ func _floor_number(cx: float, side: String = "left") -> void:
 	var box := Rect2(at - Vector2(NUM_PAD, NUM_PAD), Vector2(tex.get_size()) / NUM_SS)
 	draw_texture_rect(tex, Rect2(box.position + Vector2(0.0, 0.55), box.size), false, Color(1, 1, 1, 0.6))   # the lip
 	draw_texture_rect(tex, box, false, ENGRAVE)                                                               # the cut
-	if wear["blood"]:
+	if wear["blood"] and not wiped:
 		_blood_smear(r, int(wear["seed"]), ang == 0.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

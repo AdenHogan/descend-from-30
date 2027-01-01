@@ -59,7 +59,8 @@ func _ready() -> void:
 		var hung := Rect2(win.position - win.glass_size * 0.5, win.glass_size)
 		chk(hole.size.x > 40 and hung.encloses(Rect2(hole)), "the glass hung behind covers every see-through pixel (hole %s, hung %s)" % [hole, hung])
 		chk(win.glass_size.x <= 72.0 and win.glass_size.y <= win.view.texture.get_height(), "the view and its rain are big enough for the glass %s" % win.glass_size)
-	chk(m._workbench_pos == Vector2(190, 352) and m._fuse_box_pos == Vector2(312, 290), "the stations keep their positions")
+	chk(m._workbench_pos == Vector2(190, 344) and m._fuse_box_pos == Vector2(312, 282), "the stations keep their positions")
+	chk(m.ROOM_FEET_Y - m._workbench_pos.y >= 7.0 and m.ROOM_FEET_Y < m.MAINTENANCE_ART_POS.y + 160.0, "people walk in front of what stands in it, and on its floor")
 	m.free()
 	await get_tree().process_frame
 	# The window lights the room in every run as a flat's does, under the actors, and only the night run has a storm to flash it.

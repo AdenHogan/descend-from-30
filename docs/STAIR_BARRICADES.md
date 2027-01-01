@@ -98,6 +98,8 @@ of the stairs, so where and when you cross is a real decision.
    - **Paid only on crossing** (`_cross_barricade`): the crowbar, or the hand-pry's shift + rest slot + spent bar, go once the last piece is down. Whoever stops or dies first has paid nothing.
    - The bill is the finisher's: work begun by crowbar and finished by hand is a hand crossing, and the other way round.
    - `barricade_fall_test` (all six heaps), `stair_block_test` `_pry_rules`; look: `tools/scene_capture` step `pry:<down|up>[:<seconds left>]`.
+2d. **A rope on the banister (round 87, owner: "Rope should be able to be tied at stairwells too, not just balconies").** With a Rope, or three Clothes, `[W]` at the banister ties it (2.5 s, a hit breaks it off and spends nothing) and climbs down: no injury unless
+   they are too tired to hold on (the balcony's own rule and price), past a barricade as the jump is. It stays tied for the rest of this character's run (`roped_balconies["stair:<floor>"]`), for going down only. A follower is left behind, as by the jump.
 2c. **The banister jump goes over a barricade (owner 2026-12-11, round 54c — "the issue here is the potential for softlock"; no crowbar is added to the maintenance rooms).**
    A DOWN stairwell has a banister beside its steps (round 31e, `stairwell.gd`); until round 54c a barricade refused the jump ("the well's choked
    with the barricade's junk"). Now the pile sits **ON THE STEPS**: on a down stairwell it is one narrow stack, its centre 4 px off the stair trigger toward the wall

@@ -544,7 +544,7 @@ func _build_codex() -> void:
 	var intro := _ink_rich()
 	intro.fit_content = true
 	intro.scroll_active = false
-	intro.text = "[i]The box by your name shows what you're holding. Its colour is the item's condition — it drifts a little with every use, and once it runs out the item is broken.[/i]"
+	intro.text = "[i]The row of marks under what you're holding is its condition. There are fewer with every use, and once they run out the item is broken.[/i]"
 	codex_box.add_child(intro)
 	var counts: Array = ItemCodex.found_counts()
 	var tally := _ink_label("Found %d of %d items" % [counts[0], counts[1]], 13, INK_SOFT)

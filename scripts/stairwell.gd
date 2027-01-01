@@ -42,6 +42,11 @@ func _ready() -> void:
 		arrow.visible = false
 	if direction == "down":
 		_make_banister()
+	var rope := StairRope.new()
+	rope.name = "Rope"
+	rope.down = direction == "down"
+	rope.place(self, stair_side)
+	add_child(rope)
 	# Down-stairwells offer a listen read of the floor below (SOUND_STEALTH.md).
 	# The prompt (and the pry countdown) render through the crisp screen-space HUD
 	# system (HUD.show_world_prompt), same as door/loot prompts — no world-space
@@ -61,6 +66,7 @@ func _prompt_anchor() -> Vector2:
 # up HINT_TEACH_TIME. A hint that's up stays up until you step out of its zone. The keys always work, hint or not.
 const HINT_LISTEN := "stair_listen"
 const HINT_JUMP := "stair_jump"
+const HINT_ROPE := "stair_rope"      # a line to climb by: said every time there is one to use or one in the pack
 const HINT_TEACH_TIME := 3.0
 # At a BARRICADED stairwell the pill says what the key will do, every time (as a flat door's does), and with what; it takes the listen hint's place there.
 const HINT_PRY := "stair_pry"
@@ -80,6 +86,9 @@ func wanted_hint() -> String:
 		if _hint_kept == HINT_LISTEN or not WorldState.hint_taught(HINT_LISTEN):
 			return HINT_LISTEN
 	elif player_on_banister:
+		if can_rope():
+			var who = get_tree().get_first_node_in_group("player")
+			return "" if StairPan.panning or who == null or who.is_cutscene or who.is_lashing else HINT_ROPE
 		if _hint_kept == HINT_JUMP or (WorldState.hint_taught(HINT_LISTEN) and not WorldState.hint_taught(HINT_JUMP)):
 			return HINT_JUMP
 	return ""
@@ -96,6 +105,9 @@ func _update_hint(delta: float) -> void:
 		elif want == HINT_JUMP and banister != null:
 			HUD.show_world_prompt(banister, "[%s] Jump over the wall" % TutorialManager.key("move_up"),
 				Vector2(banister_x(), global_position.y - 34))
+		elif want == HINT_ROPE:
+			HUD.show_world_prompt(banister, "[%s] %s" % [TutorialManager.key("move_up"), "Climb down the rope" if WorldState.is_stair_roped(_my_floor()) else "Tie a rope and climb down"],
+				Vector2(banister_x(), global_position.y - 34))
 		elif want != "":
 			var again: bool = WorldState.stair_pry_done(_choke_floor()) > 0.0
 			var words: String = ("Keep prying" if again else "Pry it open") if want == HINT_PRY else ("Keep tearing at it" if again else "Tear it down by hand")
@@ -109,7 +121,7 @@ func _update_hint(delta: float) -> void:
 
 
 func _hide_hint() -> void:
-	if _hint_up == HINT_JUMP:
+	if _hint_up == HINT_JUMP or _hint_up == HINT_ROPE:
 		if banister != null:
 			HUD.hide_world_prompt(banister)
 	elif _hint_up != "":
@@ -140,7 +152,7 @@ func _on_body_exited(body: Node2D) -> void:
 			arrow.visible = false
 		if _hint_kept == HINT_LISTEN:
 			_hint_kept = ""
-		if _hint_up != "" and _hint_up != HINT_JUMP:
+		if _hint_up != "" and _hint_up != HINT_JUMP and _hint_up != HINT_ROPE:
 			_hide_hint()
 		else:
 			HUD.hide_world_prompt(self)
@@ -556,6 +568,12 @@ func _tick_pry(delta: float) -> void:
 		if _heave_t <= 0.0:
 			_heave_t = HEAVE_EVERY
 			heap.heave()
+			Jolt.give(self, 0.4)
+			if HUD.listen_overlay != null:
+				HUD.listen_overlay.noise_ping(heap.global_position)
+			var hands = get_tree().get_first_node_in_group("player")
+			if hands is Node2D and randf() < Foley.EFFORT_CHANCE:
+				Foley.say(hands, "heave")
 		heap.set_progress(done)
 	_show_pry()
 	if pry_timer <= 0.0:
@@ -684,7 +702,7 @@ func _on_banister_exited(body: Node2D) -> void:
 	_vault_confirm_time = -100.0
 	if _hint_kept == HINT_JUMP:
 		_hint_kept = ""
-	if _hint_up == HINT_JUMP:
+	if _hint_up == HINT_JUMP or _hint_up == HINT_ROPE:
 		_hide_hint()
 
 
@@ -718,6 +736,9 @@ func vault_banister() -> bool:
 		"tutorial":
 			_herd_back(who)
 			return false
+	if can_rope():
+		_rope_down(who)
+		return true
 	# A real drop: a DELIBERATE second press within the window, as at a balcony with no rope.
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _vault_confirm_time > VAULT_CONFIRM_WINDOW:
@@ -734,9 +755,34 @@ func vault_banister() -> bool:
 	return true
 
 
-func _perform_vault(who) -> void:
+## THE ROPE (round 87): tied here, or one to tie (a Rope, or three Clothes knotted: the balcony's own rule). Tying takes the same two and a half silent seconds and a hit breaks it off; the climb costs
+## breath and hurts only if they were too tired to hold on. The rope stays for the rest of this character's run.
+func can_rope() -> bool:
+	return WorldState.is_stair_roped(_my_floor()) or WorldState.has_descent_rope()
+
+
+func _my_floor() -> int:
+	return WorldState.current_floor
+
+
+func _rope_down(who) -> void:
+	_hide_hint()
+	var from: int = _my_floor()
+	if not WorldState.is_stair_roped(from):
+		who.velocity.x = 0.0
+		who.global_position.x = banister_x()
+		if not await who.tie_line("the banister") or not is_inside_tree() or WorldState.current_floor != from:
+			return
+		WorldState.rope_stair(from)
+		if vault_refusal(who) != "":
+			return
+	_perform_vault(who, who.climb_line())
+
+
+func _perform_vault(who, roped: int = -1) -> void:
 	who.global_position.x = banister_x()
-	WorldState.note_hint_taught(HINT_JUMP)
+	if roped < 0:
+		WorldState.note_hint_taught(HINT_JUMP)
 	_hide_hint()
 	HUD.hide_feedback()                     # the "press [W] again to jump" bubble was following the body down the well and fading after the landing
 	if banister != null:
@@ -747,9 +793,9 @@ func _perform_vault(who) -> void:
 	WorldState.spawn_source = "stair"
 	WorldState.follower_streak = 0          # nothing follows you over a banister
 	var target_floor: int = WorldState.current_floor - 1
-	var injury := vault_injury()
+	var injury: int = (0 if WorldState.god_mode else roped) if roped >= 0 else vault_injury()
 	if StairPan.can_pan(target_floor, stair_side, "down"):
-		StairPan.pan_to_floor(target_floor, "down", injury)
+		StairPan.pan_to_floor(target_floor, "down", injury, roped >= 0)
 		return
 	# No pan (it can't run here): hurt now, then the plain fade — never a dead end.
 	if injury > 0:

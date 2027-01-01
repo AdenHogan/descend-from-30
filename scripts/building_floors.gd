@@ -113,15 +113,15 @@ static func corridor_wear(floor_num: int) -> int:
 	return clampi((29 - floor_num) / 6, 0, 4)
 
 
-static func corridor_variant(floor_num: int) -> String:
+static func corridor_variant(floor_num: int, of_seed: int = WorldState.master_seed) -> String:
 	# Three near-identical versions of each look (palette shift, picture order, one extra
 	# fixture), seeded per floor so neighbouring floors aren't copies. Stable across runs.
-	var h := hash(str(WorldState.master_seed) + "corridor_variant" + str(floor_num))
+	var h := hash(str(of_seed) + "corridor_variant" + str(floor_num))
 	return CORRIDOR_VARIANTS[posmod(h, CORRIDOR_VARIANTS.size())]
 
 
-static func corridor_base_name(floor_num: int) -> String:
-	return "corridor_%s_w%d%s" % [corridor_section(floor_num), corridor_wear(floor_num), corridor_variant(floor_num)]
+static func corridor_base_name(floor_num: int, of_seed: int = WorldState.master_seed) -> String:
+	return "corridor_%s_w%d%s" % [corridor_section(floor_num), corridor_wear(floor_num), corridor_variant(floor_num, of_seed)]
 
 
 static func corridor_art_path(floor_num: int, run: int) -> String:

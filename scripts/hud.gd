@@ -417,6 +417,7 @@ func _update_world_prompt() -> void:
 	# so each comes straight back when the ring closes.
 	var hush: bool = pack_wheel != null and pack_wheel.is_visible_in_tree()
 	var ceiling_y: float = _prompt_ceiling_y()
+	var face := _player_face(cam)
 	var shown: Array = []
 	for id in _world_prompts.keys():
 		# Owner gone (scene change, freed drop): drop its pill so nothing leaks.
@@ -450,9 +451,23 @@ func _update_world_prompt() -> void:
 			+ Vector2(SCREEN_W, SCREEN_H) / 2.0
 		var x: float = clampf(screen.x - pw / 2.0, 6.0, SCREEN_W - pw - 6.0)
 		var y: float = clampf(screen.y - ph - WORLD_PROMPT_GAP, 6.0, SCREEN_H - 6.0 - ph)
+		if face.size.x > 0.0 and face.intersects(Rect2(x, y, pw, ph)):
+			y = maxf(6.0, face.position.y - ph - 4.0)      # never across the player's own face (round 86: the extinguisher's on the wall hangs at head height)
 		panel.position = Vector2(x, y)      # (`_separate_world_prompts`, next, has the last word: it puts it on whole pixels)
 		shown.append({"id": id, "panel": panel, "sx": screen.x})
 	_separate_world_prompts(shown)
+
+
+const FACE := Vector2(26.0, 27.0)      # world px: the player's head as drawn, from the top of the hair to the chin
+
+
+## Where the player's face is on the screen (an empty Rect2 with nobody there).
+func _player_face(cam: Camera2D) -> Rect2:
+	var p = get_tree().get_first_node_in_group("player")
+	if p == null or not is_instance_valid(p) or not p.has_method("drawn_head_top_position") or p.get("hide_spot") != null:
+		return Rect2()
+	var top: Vector2 = (p.drawn_head_top_position() - cam.get_screen_center_position()) * cam.zoom + Vector2(SCREEN_W, SCREEN_H) / 2.0
+	return Rect2(top.x - FACE.x * 0.5 * cam.zoom.x, top.y, FACE.x * cam.zoom.x, FACE.y * cam.zoom.y)
 
 
 ## Would an [interact] press go to something other than `who` right now?
@@ -1337,7 +1352,7 @@ func item_tip_content(inst) -> Dictionary:
 	var max_d: int = inst.get_max_durability()
 	if inst.is_depleted and max_d > 0:
 		broken = true
-		stats.append("BROKEN — repair it with a toolbox or at a workbench")
+		stats.append("BROKEN — mend it at a workbench, with a toolbox")
 	elif d.get("is_weapon", false) and _is_gun_data(d):
 		stats.append("Magazine %d / %d" % [inst.mag_count, inst.get_mag_cap()])
 		if inst.is_damaged:
@@ -1379,8 +1394,10 @@ func item_tip_content(inst) -> Dictionary:
 	elif d.get("is_weapon", false):
 		hint = "Click to equip · double-click to use"
 	elif d.get("is_health_item", false) or d.get("is_speed_boost", false) or d.get("is_extinguisher", false) \
-			or d.get("is_throwable", false) or d.get("can_repair", false):
+			or d.get("is_throwable", false):
 		hint = "Double-click to use"
+	elif d.get("can_repair", false):
+		hint = "Use it at a workbench: one use mends one thing"
 	var key_tgt: String = str(inst.target_apartment) if d.get("is_key", false) else ""
 	return {"title": inst.get_display_name(), "stats": stats, "desc": str(d.get("description", "")),
 		"hint": hint, "broken": broken, "legendary": inst.level >= WeaponUpgrades.LEGENDARY_LEVEL,
@@ -1569,8 +1586,6 @@ func hand_context() -> Dictionary:
 				return {"label": "THROW", "action": "item_use"}
 			if d.get("is_speed_boost", false):
 				return {"label": "USE", "action": "item_use"}              # (an Ice Pack: it is pressed on, not drunk)
-			if d.get("can_repair", false):
-				return {"label": "FIX", "action": "item_use"}
 	if not WorldState.is_scavenge_mode:
 		return {"label": "HIT", "action": "attack"}
 	return {}
@@ -1755,6 +1770,12 @@ func show_feedback(text: String, bad: bool = false) -> void:
 	feedback_pill.modulate = Color(1, 1, 1, 1)
 	_position_feedback()
 	call_deferred("_position_feedback")        # the label's wrapped height settles a frame later
+
+
+## A page that covers the screen and stops the game (the workbench, the sprinkler map) has the screen to itself: what the HUD was showing read through the dark behind its words (round 86).
+func step_back_for(page: CanvasLayer) -> void:
+	page.visibility_changed.connect(func(): $Control.visible = not page.visible)
+	page.tree_exiting.connect(func(): $Control.visible = true)
 
 
 ## Take the toast down NOW. Its 2.4 s is a courtesy, not a duty: a line about something that has just been dealt with ("press [W] again to jump", once they have) must not hang over what comes next.

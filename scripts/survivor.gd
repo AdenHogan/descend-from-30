@@ -44,7 +44,7 @@ const BOUNDS_CORRIDOR := Vector2(150.0, 1190.0)
 const HURT_TIME := 0.35
 const WAVE_TIME := 1.6             # calling for help: this long with an arm up over the head
 const BUBBLE_MIN := 1.6
-const BUBBLE_GAP := 9.0            # px between the drawn head and what they are saying
+const BUBBLE_GAP := 9.0           # SCREEN px between the drawn head and what they are saying: the tail and a sliver . It was 9 of the world's, 25 on screen
 const TALK_RANGE := 66.0
 const CORNERED_GAP := 52.0         # a zombie this close forces a fight, whatever the nerve
 # --- defender ---
@@ -377,7 +377,7 @@ func _update_bubble(delta: float) -> void:
 	if _bubble_t <= 0.0:
 		_bubble.visible = false
 		return
-	var head := get_global_transform_with_canvas() * Vector2(0, animated_sprite.head_top() - BUBBLE_GAP)
+	var head := get_global_transform_with_canvas() * Vector2(0, animated_sprite.head_top()) - Vector2(0, BUBBLE_GAP)
 	var sz := _bubble.size
 	var vp := get_viewport().get_visible_rect().size
 	_bubble.position = Vector2(clampf(head.x - sz.x * 0.5, 8.0, vp.x - sz.x - 8.0), clampf(head.y - sz.y, 8.0, vp.y - sz.y - 8.0))
@@ -488,7 +488,7 @@ func _physics_process(delta: float) -> void:
 			"hider": _tick_hider(delta)
 			"waiter": _tick_waiter(delta)
 			"host": _tick_host(delta)
-			"patient": _tick_patient()
+			"patient": _tick_patient(delta)
 			"walker": QuestWalk.tick(self, delta)
 			_: _set_behaviour("hold")
 	_tick_choices()
@@ -1290,9 +1290,39 @@ func _tick_host(_delta: float) -> void:
 	_play("Plead" if g < 280.0 else "Idle")
 
 
-func _tick_patient() -> void:
+const ACHE_EVERY := Vector2(9.0, 15.0)
+const ACHE_NEAR := 230.0
+var _ache_t := 4.0
+var _thanked := false
+
+
+## He hurts, now and then, out loud; and when something has been given for him he says so, once, after whoever asked for it has (round 87). Never over somebody else's words.
+func _tick_patient(delta: float) -> void:
 	_set_behaviour("lie")
 	_play("Sit")
+	if _player_gap() > ACHE_NEAR or _somebody_talking():
+		_ache_t = maxf(_ache_t, 1.2)
+		return
+	_ache_t -= delta
+	if _ache_t > 0.0:
+		return
+	_ache_t = _rng.randf_range(ACHE_EVERY.x, ACHE_EVERY.y)
+	var helped: bool = Quests.outcome(QUEST_OF_PATIENT) == "supplied"
+	if not helped:
+		say("ache")
+	elif not _thanked:
+		_thanked = true
+		say("thanks")
+
+
+const QUEST_OF_PATIENT := "ethel"
+
+
+func _somebody_talking() -> bool:
+	for b in get_tree().get_nodes_in_group("speech_bubble"):
+		if b != _bubble and b is Control and b.is_visible_in_tree():
+			return true
+	return false
 
 
 ## Put an end to it (a quest choice): the patient dies without a fight, the way it was asked for.
@@ -1406,10 +1436,10 @@ func _update_prompt() -> void:
 	var pill: bool = near and not _answers.open and not (_bubble.visible and last_moment == "quest")      # (not under a conversation that is already going on)
 	if pill != _talk_pill:
 		_talk_pill = pill
-		if pill:
-			HUD.show_world_prompt(self, "[{interact}] Talk", global_position + Vector2(0, NeighbourRig.PROMPT_Y))
-		else:
+		if not pill:
 			HUD.hide_world_prompt(self)
+	if pill:
+		HUD.show_world_prompt(self, "[{interact}] Talk", animated_sprite.prompt_at())
 	_answers.light_for_pad()
 	if near:
 		WorldState.claim_interact_for_talk()      # this press is mine — not the door's or the lift's behind me

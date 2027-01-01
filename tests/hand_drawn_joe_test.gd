@@ -574,7 +574,7 @@ func _test_pose_wiring() -> void:
 	check(po.pose == &"" and p.on_balcony_plane, "...let go once he is out there")
 	await p.exit_balcony_plane()
 	var stub := GDScript.new()
-	stub.source_code = "extends Node2D\nvar rise: float = 25.0\nvar plane_scale: float = 0.88\n"
+	stub.source_code = "extends Node2D\nvar rise: float = 25.0\nvar plane_scale: float = 0.88\nvar half_span: float = 0.0\nvar lane := Vector2(0, 2000)\nfunc nearest_to(_x):\n\treturn self\n"
 	stub.reload()
 	var spot := Node2D.new()
 	spot.set_script(stub)
@@ -999,6 +999,9 @@ func _test_turned_search(p: Node, ps: AnimatedSprite2D, po: HandDrawnOverlay) ->
 	node_l.global_position = p.global_position + Vector2(-60.0, -40.0)
 	p.is_crouching = true
 	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(po.pose == &"crouch_down", "a search from a crouch goes down first (round 87)")
+	await get_tree().create_timer(po.clip_seconds(&"crouch_down") + 0.1).timeout
 	await get_tree().physics_frame
 	po._process(0.0)
 	check(po.pose == &"crouch_grab_up" and po.animation == "crouch_grab_up" and po.visible and ps.flip_h, "crouched, the same: the low reach turned toward the node on his left (crouch_grab_up)")

@@ -139,7 +139,7 @@ living portrait in the bottom-left: the character's own head, six stages (round 
   icons and a hover tooltip.
 
 ### 4.5 Durability, repair and breakage (BUILT)
-Weapons and tools wear and **stay as BROKEN items** (not deleted); a Toolbox repairs the first repairable item; forcing
+Weapons and tools wear and **stay as BROKEN items** (not deleted); a Toolbox (two uses) mends one at a workbench, and only there (round 87); forcing
 doors and tearing barricades cost durability; a gun loses a mark per 6 rounds. What is in hand shows beside the
 avatar: five pips are its condition (green → red), dim when put away.
 

@@ -144,12 +144,11 @@ func _process(delta: float) -> void:
 
 
 func _plane_ok() -> bool:
-	# A node set back on furniture is only in reach from ITS back-plane spot; every other node only
-	# from the walking line (never while stepped up at the bookshelf).
+	# A node set back on furniture is only in reach from up on its own lane; every other node from the floor AND from up there (round 87: the oven beside the fridge, without stepping down for it).
 	var ps = player.get("back_spot") if player != null else null
 	if back_spot != null:
-		return ps == back_spot
-	return ps == null
+		return ps != null and back_spot.same_lane(ps)
+	return true
 
 
 func _palette() -> Dictionary:
@@ -306,6 +305,7 @@ func _take_ruin_scrap() -> void:
 		remove_meta("ruin_scrap")
 		_hide_permanently()
 		return
+	get_tree().call_group("player", "dip_for", global_position.y)
 	WorldState.add_to_inventory("037", amount)        # a scrap bag never takes a slot: it just adds to the counter
 	WorldState.mark_anchor_searched(apartment_id, name)
 	WorldState.clear_anchor_item(apartment_id, name)

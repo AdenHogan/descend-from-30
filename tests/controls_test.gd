@@ -511,6 +511,18 @@ func _setup() -> void:
 	await get_tree().physics_frame
 
 
+## Stand where no door, hiding place or person would take an [interact] (the floor is rolled afresh every run): the big button is USE beside one of those, and rightly.
+func _stand_clear(ov) -> void:
+	WorldState.is_scavenge_mode = true
+	for x in range(220, 1140, 40):
+		p.global_position.x = float(x)
+		for i in 4:
+			await get_tree().physics_frame
+		await get_tree().process_frame
+		if not ov._use_offered():
+			return
+
+
 func _clear_the_dead() -> void:
 	for z in get_tree().get_nodes_in_group("zombie"):
 		if is_instance_valid(z):
@@ -579,7 +591,7 @@ func _test_primary_button(ov) -> void:
 	WorldState.is_scavenge_mode = false
 	ov.refresh()
 	check(big.visible and big.label == "HIT", "bare-handed in combat: the big button is HIT (%s)" % big.label)
-	WorldState.is_scavenge_mode = true
+	await _stand_clear(ov)
 	ov.refresh()
 	check(big.visible and big.label == "SEARCH" and ov._action_for(big) == "search", "scavenging: the big button is SEARCH (%s / %s)" % [big.label, ov._action_for(big)])
 	WorldState.is_scavenge_mode = false
@@ -890,7 +902,7 @@ func _test_touch_overlay() -> void:
 	add_child(catcher)
 	catcher.action = "search"
 	TutorialManager.guard_interact()      # (the player stands in a real corridor: don't let this press also open a door)
-	WorldState.is_scavenge_mode = true    # (scavenging, the big button is the search)
+	await _stand_clear(ov)                # (scavenging, the big button is the search)
 	ov.refresh()
 	_touch(4, _btn_pos("attack"), true)
 	await _flush()

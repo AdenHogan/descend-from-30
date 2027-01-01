@@ -76,8 +76,8 @@ func _process(delta: float) -> void:
 			return
 		visible = true
 		reset_size()
-	elif age < FADE + HOLD and _somebody_asks():
-		age = FADE + HOLD                    # a question has opened while it was up: it makes way
+	elif age < FADE + HOLD and (_somebody_asks() or _under_words()):
+		age = FADE + HOLD                    # a question has opened, or somebody has spoken, while it was up: it makes way
 	age += delta
 	var a: float = clampf(age / FADE, 0.0, 1.0)
 	if age > FADE + HOLD:
@@ -99,6 +99,11 @@ func _in_the_way() -> bool:
 		return true
 	if waited >= PATIENCE:
 		return false
+	return _under_words()
+
+
+## A spoken line is up where this is (round 87: one came up through it).
+func _under_words() -> bool:
 	var mine := Rect2(position, size).grow(8.0)
 	return HUD._bubble_rects().any(func(r): return r.intersects(mine))
 

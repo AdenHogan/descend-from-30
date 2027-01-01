@@ -720,15 +720,15 @@ func _test_workbench() -> void:
 	# Lv3 -> 4: a spare is stripped for parts
 	check(wb._needs.rows.size() == 2 and wb._needs.rows[1]["label"] == "Spare" and wb._needs.rows[1]["ok"] and String(wb._needs.rows[1]["have"]).begins_with("your "), "the spare is a row of its own, ticked when you carry one (%s)" % wb._needs.text)
 	check(wb._next_caption.text.contains("Lv 4") and not wb._next_caption.text.contains("TUNING"), "the caption names the level (%s)" % wb._next_caption.text)
-	# the repair page: one line of guidance, a row for what is worn, the price on the button
+	# the repair page: one line of guidance, a row for what is worn
 	h1.current_durability = 3
 	WorldState.scrap = 5
 	wb.show_tab("repair")
 	await _frames(3)
-	check(wb._msg.text.contains("the next upgrade"), "REPAIR says in one line what it costs you (%s)" % wb._msg.text)
+	check(wb._msg.text.contains("One use mends"), "REPAIR says in one line what it costs you (%s)" % wb._msg.text)
 	check(wb._repair_grid.get_child_count() == 1, "one row for the worn weapon (%d)" % wb._repair_grid.get_child_count())
 	var rbtn: LampButton = wb._repair_grid.get_child(0).get_child(2)
-	check(rbtn.text.begins_with("Repair") and rbtn.text.ends_with("scrap") and rbtn.looks_off, "the price is on the button, and it looks off with 5 scrap (%s)" % rbtn.text)
+	check(rbtn.text == "Repair" and rbtn.looks_off, "with no Toolbox in the pack the button looks off, whatever scrap there is (%s)" % rbtn.text)
 	var ro: String = _outside(wb._card)
 	check(ro == "", "the repair rows lie inside the panel (%s)" % ro)
 	check(wb._repair_grid.get_global_rect().end.y <= wb._card.get_global_rect().end.y, "…and the list ends above the foot of the panel")

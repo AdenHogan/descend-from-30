@@ -12,7 +12,7 @@ extends Area2D
 #             long, some lash out once or dash past you to the other side); begs when you search.
 #   HOSTILE — armed; squares up at arm's length, paces, shouts, brandishes the weapon. Searching
 #             gets ONE warning; a second search, taking anything, or crowding them = they attack.
-#   TRADER  — wary, keeps its distance; when you start going through their things it offers a swap
+#   TRADER  — wary, keeps its distance; speak to them and they offer a swap (never before you do)
 #             (their goods for something in your pack) — [Trade] / [No] in its speech bubble, or the
 #             interact key. Rob them after an offer and some turn on you.
 # Hit any of them and they react (scared flee or snap, the others fight). They can die; they drop
@@ -58,7 +58,7 @@ const THREAT_MAX := 9.0
 const OFFER_RANGE := 140.0         # how close you must be to take a trade
 const OFFER_NEAR := 56.0           # a trader with a deal on comes this close to make it
 const BUBBLE_MIN_TIME := 1.8
-const BUBBLE_GAP := 9.0            # px between the drawn head and what they are saying
+const BUBBLE_GAP := Survivor.BUBBLE_GAP     # SCREEN px between the drawn head and what they are saying
 const SHAKE_TIME := 1.1            # a threat: the thing in the hand shaken at you over the head, this long
 const ENTER_DELAY := 0.45
 const WANT_SCORE := {"007": 9, "006": 8, "016": 7, "010": 7, "005": 6, "011": 5, "036": 5, "035": 5,
@@ -283,7 +283,7 @@ func _update_bubble(delta: float) -> void:
 	if _bubble_t <= 0.0:
 		_bubble.visible = false
 		return
-	var head := get_global_transform_with_canvas() * Vector2(0, animated_sprite.head_top() - BUBBLE_GAP)
+	var head := get_global_transform_with_canvas() * Vector2(0, animated_sprite.head_top()) - Vector2(0, BUBBLE_GAP)
 	var sz := _bubble.size
 	var vp := get_viewport().get_visible_rect().size
 	_bubble.position = Vector2(clampf(head.x - sz.x * 0.5, 8.0, vp.x - sz.x - 8.0), clampf(head.y - sz.y, 8.0, vp.y - sz.y - 8.0))
@@ -680,7 +680,10 @@ func _react_to_search(phase: String) -> void:
 			if bool(rec.get("traded", false)):
 				say("leave_demand")
 				return
-			make_offer()
+			# A swap is something you talk about (round 87, the owner: "I don't think it should pop up until you speak to them"): going through their things only gets you told so, and the
+			# first word with them after it is the swap they had in mind (`talk`).
+			rec["offered"] = true                    # they've had their say: taking anything now is robbing them
+			say("leave_demand")
 
 
 ## A trader puts a swap on the table: one of its goods for the best thing in your pack it wants.
@@ -799,10 +802,10 @@ func _update_prompt() -> void:
 	var word: String = "" if not near or _answers.open else ("[{interact}] Talk" if offer.is_empty() else "[{interact}] Trade")
 	if word != _prompt:
 		_prompt = word
-		if word != "":
-			HUD.show_world_prompt(self, word, global_position + Vector2(0, NeighbourRig.PROMPT_Y))
-		else:
+		if word == "":
 			HUD.hide_world_prompt(self)
+	if word != "":
+		HUD.show_world_prompt(self, word, animated_sprite.prompt_at())
 	_answers.light_for_pad()
 	if near:
 		WorldState.claim_interact_for_talk()
@@ -827,6 +830,10 @@ func talk() -> String:
 	settled = true                                 # you spoke, when you could have swung
 	_set_state("wary")
 	var line := ""
+	if temper == "trader" and bool(rec.get("offered", false)) and not bool(rec.get("traded", false)) and not bool(rec.get("swap_put", false)) and want_from_player() != null:
+		rec["swap_put"] = true                     # (once: turn it down and the next word is an ordinary one)
+		make_offer()
+		return last_line
 	if ResidentWord.is_friend(rec):
 		line = say("word_owed" if SurvivorWord.owed(rec) else "friend_chat")
 	elif bool(rec.get("asked", false)):

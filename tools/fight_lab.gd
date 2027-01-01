@@ -5,7 +5,7 @@ extends Node
 # Sections:
 #   stand    a player who does NOTHING, 1-5 Servants (one side / both sides) and one, two, three of every other kind (or a mixed crowd: --kinds=standard+flyer): how long from the first blow to Dying, how many blows land at once
 #   groups   the same groups against a player who FIGHTS (`person`: swings at what is in reach, shoves when two are on them, steps back when they are out of breath): who wins, how hurt, what it cost
-#            (`--weapon=001|003|002|none`: a Knife, a Sword, a Hammer, nothing; `--breath=20`: every fight begins with that much breath instead of a full bar, and the person then goes into the quiet stance and
+#            (`--weapon=001|003|002|none`: a Knife, a Sword, a Hammer, nothing; `--perks=X_cleave`: what the workbench put on it; `--breath=20`: every fight begins with that much breath instead of a full bar, and the person then goes into the quiet stance and
 #            gives ground until there is a swing in them again)
 #   kill     one body, one weapon: swings, uses and breath a kill, by weapon and by floor (the arithmetic of the bag: no physics, thousands of kills)
 #   bar      how many bodies a FULL bar of breath kills with each weapon, before the player has to stop
@@ -22,6 +22,7 @@ var _speed := 8
 var _floor := 24
 var _kinds: Array = []
 var _json := ""
+var _perks: Array = []                   # workbench perks / mods on it (--perks=X_cleave)
 var _weapon := "002"                    # what the person in `groups` holds ("none" = bare hands)
 var _breath: float = -1.0                  # what each fight begins with (-1 = a full bar). A bot spends more than half its life at the bottom of the bar: 20 is the fight it mostly has
 var _out := {}
@@ -45,6 +46,8 @@ func _ready() -> void:
 			_kinds = Array(a.trim_prefix("--kinds=").split(","))
 		elif a.begins_with("--weapon="):
 			_weapon = a.trim_prefix("--weapon=")
+		elif a.begins_with("--perks="):
+			_perks = Array(a.trim_prefix("--perks=").split(","))
 		elif a.begins_with("--breath="):
 			_breath = float(a.trim_prefix("--breath="))
 		elif a.begins_with("--json="):
@@ -146,6 +149,7 @@ func _reset_player(p: Node, weapon: String) -> void:
 	HUD.selected_slot = -1
 	if weapon != "":
 		WorldState.add_to_inventory(weapon)
+		WorldState.inventory[0].perks.append_array(_perks)
 		HUD.select_slot(0)
 
 
@@ -388,7 +392,7 @@ func _kill_numbers(id: String, floor_num: int, bonus: int) -> Dictionary:
 		var h: int = [hp[0], int((hp[0] + hp[1]) / 2.0), hp[1]][k % 3]
 		while true:
 			swings += 1
-			h -= maxi(1, int(_probe.WEAPON_DAMAGE.get(ty, 1)) + bonus)
+			h -= maxi(1, int(_probe.blow_damage(ty, d)) + bonus)
 			if h <= 0:
 				if z.get("BLADE_FINISH") != null:
 					if ty == "bat" or rng.randf() < float(z.get("BLADE_FINISH")):

@@ -30,6 +30,8 @@ var touch_mode: String = "auto"            # auto | on | off
 ## 2.5x slower, the slash's own animation runs at half speed, and the burst of its death is capped. (Either way the LIGHT the Seam throws on the world only ramps - its colour never steps, its shriek swells over 0.7 s;
 ## what crackles frame to frame is the small drawing itself. No flash rate has been measured against any guideline: the option is there so a player who needs less can have less. Nothing else reads it yet.)
 var reduce_flashing: bool = false
+## The camera's kick and the pad's / phone's buzz when something heavy gives (scripts/jolt.gd, round 87).
+var shake: bool = true
 
 # --- the device in use right now (not saved) -----------------------------------------------------
 var last_device: String = "kbm"
@@ -413,6 +415,7 @@ func _save() -> void:
 	cfg.set_value("options", "pad_style", pad_style_setting)
 	cfg.set_value("options", "touch_mode", touch_mode)
 	cfg.set_value("options", "reduce_flashing", reduce_flashing)
+	cfg.set_value("options", "shake", shake)
 	cfg.save(_save_path())
 
 
@@ -428,6 +431,8 @@ func _load() -> void:
 		touch_mode = "auto"
 	var rf = cfg.get_value("options", "reduce_flashing", false)
 	reduce_flashing = rf if rf is bool else false
+	var sh = cfg.get_value("options", "shake", true)
+	shake = sh if sh is bool else true
 	if cfg.has_section("binds2"):
 		for id in cfg.get_section_keys("binds2"):
 			if not bindings.has(id):
@@ -489,6 +494,11 @@ func set_touch_mode(m: String) -> void:
 	touch_mode = m
 	_save()
 	device_changed.emit(last_device)
+
+
+func set_shake(on: bool) -> void:
+	shake = on
+	_save()
 
 
 func set_reduce_flashing(on: bool) -> void:

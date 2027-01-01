@@ -1067,6 +1067,8 @@ func save_profile() -> void:
 	cfg.set_value("resume", "floor", current_floor)
 	cfg.set_value("resume", "run", current_run)
 	cfg.set_value("resume", "wallet", wallet_balance)
+	cfg.set_value("resume", "scrap", scrap)
+	cfg.set_value("resume", "seed", str(master_seed))         # which of a floor's corridors the slot's picture shows
 	cfg.set_value("resume", "survivors", current_survivor_state())
 	cfg.set_value("resume", "cast", [run_character(1), run_character(2), run_character(3)])      # whose faces the save slot shows
 	cfg.save(profile_path())
@@ -1098,7 +1100,7 @@ func slot_summary(slot: int) -> Dictionary:
 	var out := {
 		"slot": slot, "exists": false, "tutorial_completed": false,
 		"runs_made": 0, "runs_successful": 0, "playtime_seconds": 0.0,
-		"wallet": 0, "survivors": ["", "", ""], "cast": [],
+		"wallet": 0, "scrap": 0, "seed": 0, "survivors": ["", "", ""], "cast": [],
 		"has_save": false, "floor": 0, "run": 1, "valour": 0, "permanent": 0,
 	}
 	var cfg := ConfigFile.new()
@@ -1115,11 +1117,42 @@ func slot_summary(slot: int) -> Dictionary:
 		out["wallet"] = int(cfg.get_value("resume", "wallet", 0))
 		out["survivors"] = cfg.get_value("resume", "survivors", ["", "", ""])
 		out["cast"] = cfg.get_value("resume", "cast", [])
+		out["scrap"] = int(cfg.get_value("resume", "scrap", 0))
+		out["seed"] = int(str(cfg.get_value("resume", "seed", "0")))
 		out["floor"] = int(cfg.get_value("resume", "floor", 0))
 		out["run"] = int(cfg.get_value("resume", "run", 1))
 		out["valour"] = int(cfg.get_value("valour", "points", cfg.get_value("legacy", "points", 0)))
 		out["permanent"] = Array(cfg.get_value("valour", "perks", [])).size()
 	out["has_save"] = have_save
+	if have_save and not (have_cfg and cfg.has_section_key("resume", "seed")):
+		_summary_from_save(out, slot)             # a slot last written before the small file held all of this (the next save writes it)
+	return out
+
+
+## What the small file did not hold yet, read once out of the save itself.
+func _summary_from_save(out: Dictionary, slot: int) -> void:
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(slot_save_path(slot))) != OK or not (json.data is Dictionary):
+		return
+	var d: Dictionary = json.data
+	out["scrap"] = int(d.get("scrap", 0))
+	out["seed"] = int(d.get("master_seed", 0))
+	var drawn_from: int = int(d.get("cast_seed", -1))
+	out["cast"] = cast_of(int(out["seed"]) if drawn_from == -1 else drawn_from, bool(d.get("joe_opens", false)))
+	var ends := outcomes_of(d.get("run_chronicle", []))
+	if not ends.is_empty():
+		var now: int = clampi(int(d.get("current_run", 1)) - 1, 0, 2)
+		ends[now] = "alive" if ends[now] == "" else ends[now]
+		out["survivors"] = ends
+
+
+## How each of the three ended, by the playthrough's own chronicle ([] = it has none): a fresh playthrough starts a fresh one, so nobody from the last one is in it.
+static func outcomes_of(chronicle) -> Array:
+	if not (chronicle is Array) or chronicle.is_empty():
+		return []
+	var out := ["", "", ""]
+	for i in range(mini(3, chronicle.size())):
+		out[i] = {"fell": "dead", "escaped": "survived"}.get(String(chronicle[i].get("outcome", "")), "")
 	return out
 
 
@@ -1187,18 +1220,22 @@ func run_cast() -> Array:
 	var key: int = master_seed if cast_seed == -1 else cast_seed
 	if _cast_cache_seed == key and _cast_cache_joe == joe_opens and not _cast_cache.is_empty():
 		return _cast_cache.duplicate()
+	_cast_cache = cast_of(key, joe_opens)
+	_cast_cache_seed = key
+	_cast_cache_joe = joe_opens
+	return _cast_cache.duplicate()
+
+
+static func cast_of(key: int, joe_first: bool) -> Array:
 	var pool: Array = CHARACTERS.duplicate()
-	if joe_opens:
+	if joe_first:
 		pool.erase(TUTORIAL_CHARACTER)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(key) + "cast")
 	for i in range(pool.size() - 1, 0, -1):
 		var j: int = rng.randi_range(0, i)
 		var t = pool[i]; pool[i] = pool[j]; pool[j] = t
-	_cast_cache = ([TUTORIAL_CHARACTER] + pool.slice(0, 2)) if joe_opens else pool.slice(0, 3)
-	_cast_cache_seed = key
-	_cast_cache_joe = joe_opens
-	return _cast_cache.duplicate()
+	return ([TUTORIAL_CHARACTER] + pool.slice(0, 2)) if joe_first else pool.slice(0, 3)
 
 
 func run_character(run: int) -> String:
@@ -1215,6 +1252,9 @@ func new_game() -> void:
 	# tutorial gets taught it again.
 	is_first_run = not tutorial_completed
 	joe_opens = story_rule and is_first_run            # the tutorial's character opens the playthrough (set before any cast read)
+	run_outcomes = ["", "", ""]                        # nobody in this playthrough has died or got out yet
+	current_run = 1
+	current_floor = 30
 	record_run_started()
 	master_seed = dev_seed if dev_seed != 0 else randi()
 	cast_seed = -1                                     # a fresh playthrough draws a fresh cast (from this seed)
@@ -1483,7 +1523,7 @@ func time_of_day() -> String:
 # warm pools begin to matter) and dominates at NIGHT (near-black, only the lights reveal
 # the scene). This staged ramp is the intended arc. (Owner 2026-11-29: "we need more increased gloom and dynamic lighting across the building. More flickering, more gloom" — this
 # REVERSES the old "don't gloom out the morning": the morning and afternoon are darker (night was already near-black and stays at 0.07), so the lamps' pools matter from the first run. Was [0.95, 0.42, 0.07] / depth dim 0.28.)
-const AMBIENT_BASE_BY_RUN := [0.58, 0.32, 0.07]   # morning / afternoon / night: unlit brightness
+const AMBIENT_BASE_BY_RUN := [0.80, 0.46, 0.07]   # morning / afternoon / night: unlit brightness
 # The ambient FILL: morning is a NEUTRAL bright daylight (true colours, no gloom); afternoon
 # and night go cool so the warm lamp pools read as COZY islands against a colder dark
 # ("cozy horror" — safe amber pools, cold gloom between). Night is a deep cool blue.
@@ -1492,7 +1532,12 @@ const AMBIENT_CAST := [
 	Color(0.74, 0.79, 0.96),   # afternoon: cool dusk (lamps warm against it)
 	Color(0.50, 0.60, 1.00),   # night: deep cool blue
 ]
-const AMBIENT_DEPTH_DIM := 0.45   # how much darker the very bottom is than the top (was 0.28)
+const AMBIENT_DEPTH_DIM := [0.30, 0.34, 0.45]   # how much darker the very bottom is than the top, by run (0.45 in all three until round 87: the gloom belongs to the night)
+# INSIDE A FLAT (round 87, owner: "apartments are pretty gloomy, we need more artificial light too, and more natural light from the windows... Our darkness should be atmospheric by design, not because we didn't
+# appreciate our dynamic lighting"): homes have windows, so they are lighter than the corridor outside them and lose less of it on the way down. The night stays a night.
+const FLAT_AMBIENT_BY_RUN := [0.88, 0.54, 0.09]
+const FLAT_AMBIENT_CAST := [Color(1.00, 0.97, 0.92), Color(0.86, 0.82, 0.92), Color(0.50, 0.60, 1.00)]      # a day coming in; a warm dusk; moonlight
+const FLAT_DEPTH_DIM := [0.20, 0.25, 0.28]
 
 
 func infection_depth(floor_num: int) -> float:
@@ -1507,15 +1552,15 @@ func time_modulate_color() -> Color:
 	return AMBIENT_CAST[i]
 
 
-func ambient_color(floor_num: int = -1) -> Color:
+func ambient_color(floor_num: int = -1, flat: bool = false) -> Color:
 	# The CanvasModulate the real lights show through: the per-run cast, dimmed by the run
 	# (night darkest) and by DEPTH (the failing lower building is darker). The "Night Eyes"
 	# upgrade lifts the dark a little, most at night. Alpha stays 1.
 	var f: int = floor_num if floor_num >= 0 else current_floor
 	var i: int = clampi(current_run - 1, 0, AMBIENT_CAST.size() - 1)
-	var base: float = AMBIENT_BASE_BY_RUN[i] * (1.0 - infection_depth(f) * AMBIENT_DEPTH_DIM)
+	var base: float = (FLAT_AMBIENT_BY_RUN if flat else AMBIENT_BASE_BY_RUN)[i] * (1.0 - infection_depth(f) * (FLAT_DEPTH_DIM if flat else AMBIENT_DEPTH_DIM)[i])
 	base += get_night_vision() * 0.05 * float(current_run - 1)   # +0 run1, +0.05 run2, +0.10 run3 per point
-	var c: Color = AMBIENT_CAST[i]
+	var c: Color = (FLAT_AMBIENT_CAST if flat else AMBIENT_CAST)[i]
 	return Color(minf(c.r * base, 1.0), minf(c.g * base, 1.0), minf(c.b * base, 1.0), 1.0)
 
 
@@ -1560,7 +1605,7 @@ func apply_time_tint(scene: Node, floor_num: int = -1) -> void:
 		cm = CanvasModulate.new()
 		cm.name = "WorldGrade"
 		scene.add_child(cm)
-	cm.color = ambient_color(f)
+	cm.color = ambient_color(f, "ROOM_FEET_Y" in scene)      # (a flat or a maintenance room)
 
 
 # Where the current character is, in words, for the end card ("on Floor 17", "in flat
@@ -2035,20 +2080,35 @@ func upgrade_weapon(slot: int, perk_id: String = "") -> String:
 	return ""
 
 
-# REPAIR AT THE BENCH (owner 2026-11-04): scrap mends a worn, broken or damaged weapon in full - the price is
-# WeaponUpgrades.repair_cost. "" on success, else why not (also what the bench says in red).
+# REPAIR AT THE BENCH (round 87): one use of a Toolbox mends one worn, broken or damaged weapon in full. "" on success, else why not (also what the bench says in red).
 func repair_weapon(slot: int) -> String:
 	if slot < 0 or slot >= inventory.size():
 		return "Nothing there."
 	var inst = inventory[slot]
-	var err: String = WeaponUpgrades.repair_error(inst, scrap)
+	var err: String = WeaponUpgrades.repair_error(inst, toolbox_uses())
 	if err != "":
 		return err
-	scrap -= WeaponUpgrades.repair_cost(inst)
+	# the emptiest Toolbox first, so two part-used ones never both sit in the pack
+	var kit: ItemInstance = null
+	for other in inventory:
+		if ItemInstance.is_toolbox_data(other.get_data()) and not other.is_depleted and (kit == null or other.current_durability < kit.current_durability):
+			kit = other
+	kit.use()
+	if kit.is_depleted:
+		inventory.erase(kit)
+		HUD.selected_slot = -1
 	inst.repair_full()
-	HUD.update_scrap()
 	HUD.refresh_inventory()
 	return ""
+
+
+## How many repairs the Toolboxes in the pack hold between them.
+func toolbox_uses() -> int:
+	var n := 0
+	for inst in inventory:
+		if ItemInstance.is_toolbox_data(inst.get_data()) and not inst.is_depleted:
+			n += maxi(0, inst.current_durability)
+	return n
 
 
 # HEIRLOOM INSTALMENT: pour up to `amount` scrap into a legendary weapon's next heirloom tier. The
@@ -3695,6 +3755,15 @@ func is_balcony_roped(apartment_id: String, slot: int) -> bool:
 	return roped_balconies.has(balcony_key(apartment_id, slot))
 
 
+## A rope tied to the banister of a floor's down stairwell (stairwell.gd): kept with the balconies' ropes, so it is saved, and gone with the next character, as theirs are.
+func is_stair_roped(floor_num: int) -> bool:
+	return roped_balconies.has("stair:%d" % floor_num)
+
+
+func rope_stair(floor_num: int) -> void:
+	roped_balconies["stair:%d" % floor_num] = true
+
+
 func rope_balcony(apartment_id: String, slot: int) -> void:
 	roped_balconies[balcony_key(apartment_id, slot)] = true
 
@@ -3872,7 +3941,7 @@ const RAMP_EASY_FLOOR := 29     # this floor and above: the old numbers
 const RAMP_FULL_FLOOR := 25     # this floor and below: the new numbers
 const REACH_BONUS_PX := 8.0     # every melee type's extra reach at full ramp (round 49m)
 const TOOLBOX_POOL_DEEP := 0.5  # a node pool's toolbox weight at full ramp (was 1)
-const TOOLBOX_CHARGES_EASY := 3 # a toolbox found at ramp 0 mends this many times; at full ramp one
+const TOOLBOX_CHARGES := 2      # a toolbox mends twice, wherever it is found (round 87, the owner: "take that down to just two uses, otherwise repair kits and one weapon become super OP"; it was 3 down to 1 by floor)
 const MAINT_TOOLBOX_EASY := 0.36    # a maintenance node's chance of a toolbox at ramp 0 ...
 const MAINT_TOOLBOX_DEEP := 0.18    # ... and at full ramp (the fuse / scrap / notes shares keep their widths either way)
 # THE SHOVE COSTS STAMINA, FROM THE FIRST FLOOR (owner rounds 49q / 49r: "it needs to be baked in from go otherwise players will feel a bait and switch for no reason, like they are being
@@ -3894,10 +3963,6 @@ func reach_bonus_for(floor_num: int) -> float:
 
 func toolbox_pool_scale(floor_num: int) -> float:
 	return lerpf(1.0, TOOLBOX_POOL_DEEP, descent_ramp(floor_num))
-
-
-func toolbox_charges_for(floor_num: int) -> int:
-	return maxi(1, roundi(lerpf(float(TOOLBOX_CHARGES_EASY), 1.0, descent_ramp(floor_num))))
 
 
 func maintenance_toolbox_share(floor_num: int) -> float:
@@ -7205,6 +7270,9 @@ func load_game() -> String:
 	player_corpses = data.get("player_corpses", {})
 	player_remains = data.get("player_remains", {})
 	run_chronicle = data.get("run_chronicle", [])
+	var ends := outcomes_of(run_chronicle)
+	if not ends.is_empty():
+		run_outcomes = ends                     # (a profile from before round 87 still held the last playthrough's three deaths)
 	_ensure_chronicle()
 	run_kills = int(data.get("run_kills", 0))
 	run_scavenged = int(data.get("run_scavenged", 0))
@@ -7347,6 +7415,9 @@ func instance_from_dict(entry: Dictionary) -> ItemInstance:
 	instance.charge_cap = int(entry.get("charge_cap", 0))
 	if instance.charge_cap <= 0 and ItemInstance.is_toolbox_data(instance.get_data()):
 		instance.charge_cap = maxi(1, instance.current_durability)
+	if ItemInstance.is_toolbox_data(instance.get_data()):
+		instance.charge_cap = mini(instance.charge_cap, TOOLBOX_CHARGES)            # (one saved with three holds two)
+		instance.current_durability = mini(instance.current_durability, instance.charge_cap)
 	# A torch's battery (round 49t). A save from before torches worked holds none: it gets what a found torch has.
 	if bool(instance.get_data().get("is_torch", false)):
 		instance.charge = clampf(float(entry.get("charge", TORCH_FULL * TORCH_FOUND)), 0.0, TORCH_FULL)

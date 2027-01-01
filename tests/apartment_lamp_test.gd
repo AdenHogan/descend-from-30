@@ -104,10 +104,10 @@ func _test_states() -> void:
 						lantern_on_unpowered = true
 			if run == 3:
 				patterns[pattern] = patterns.get(pattern, 0) + 1
-	check(lit_morning == 0, "the MORNING is daylight — no lamp is on (%d)" % lit_morning)
+	check(lit_morning > 200, "people left lamps on in the MORNING (round 87: the flats were gloomy) (%d)" % lit_morning)
 	var f2: float = float(counts[2][0]) / counts[2][1]
 	var f3: float = float(counts[3][0]) / counts[3][1]
-	check(f2 > 0.20 and f2 < 0.60, "the afternoon lights some of them (%.2f)" % f2)
+	check(f2 > 0.45 and f2 < 0.85, "the afternoon lights most of them (%.2f)" % f2)
 	check(f3 > 0.25 and f3 < 0.70, "the night lights some of them (%.2f)" % f3)
 	var cut2: float = float(modes[2].get("cutout", 0)) / maxi(counts[2][0], 1)
 	var cut3: float = float(modes[3].get("cutout", 0)) / maxi(counts[3][0], 1)
@@ -124,7 +124,7 @@ func _test_states() -> void:
 			top_lit = maxi(top_lit, patterns[p])
 	check(patterns.size() >= 30, "flats don't light alike (%d distinct night patterns of 64)" % patterns.size())
 	@warning_ignore("integer_division")
-	check(top_lit <= apts.size() / 10, "no lit pattern repeats flat after flat (most common: %d of %d)" % [top_lit, apts.size()])
+	check(top_lit <= apts.size() / 7, "no lit pattern repeats flat after flat (most common: %d of %d)" % [top_lit, apts.size()])
 	var burnt_powered := 0
 	for apt in apts:
 		burnt_powered += int(AL.flat_powered(apt, 3, WorldState.FIRE_BLAZE)) + int(AL.flat_powered(apt, 3, WorldState.FIRE_CHARRED))
@@ -242,11 +242,11 @@ func _test_room_lit_at_night() -> void:
 	var room_apt: String = room.apartment_id
 	room.free()
 	await get_tree().process_frame
-	# The same flat in the MORNING: daylight, nothing on.
+	# The same flat in the MORNING: what lamps are on are softer than the night's.
 	var morning = await _room(room_apt, 1)
 	var lit := 0
 	for n in _lamp_nodes(morning):
 		lit += n.lamp_count()
-	check(lit == 0, "the same flat in the MORNING lights nothing (%d)" % lit)
+	check(lit > 0 and AL.ENERGY_ROUND[0] < AL.ENERGY_ROUND[2], "the same flat in the MORNING has a lamp on, softer than at night (%d)" % lit)
 	morning.free()
 	await get_tree().process_frame

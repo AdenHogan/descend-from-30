@@ -603,7 +603,7 @@ func _maintenance_loot(rng: RandomNumberGenerator, floor_num: int = -1) -> Strin
 	var fuses: float = MAINT_FUSE_SHARE + QuestLift.maintenance_extra(f)       # (quest 004: a few more near a man who needs them)
 	var r := rng.randf()
 	if r < t:
-		return "019"   # Toolbox (repairs; one use from floor 25 down, `WorldState.toolbox_charges_for`)
+		return "019"   # Toolbox (two repairs at a workbench, `WorldState.TOOLBOX_CHARGES`)
 	elif r < t + fuses:
 		return "020"   # Fuse (powers the elevator)
 	elif r < t + fuses + 0.16:
@@ -638,9 +638,9 @@ func _setup_maintenance() -> void:
 			# stations (workbench + fuse box) so their [E] never collides with a
 			# station's [E]. Room spans x96..512; anchors sit on the floor (y315).
 			if child.name == "anchor_maint_a":
-				child.position = Vector2(408, 340)
+				child.position = Vector2(408, 332)
 			elif child.name == "anchor_maint_b":
-				child.position = Vector2(472, 340)
+				child.position = Vector2(472, 332)
 			child.set_script(interactable_script)
 			child.apartment_id = apartment_id
 			child._ready()
@@ -668,9 +668,9 @@ func _setup_maintenance() -> void:
 # the walkable floor top is ~y352. Keep both stations on the CLEAR left-centre wall,
 # well apart, and leave the floor in front of the window for the loot anchors.
 const _WORKBENCH_X := 190.0
-const _FLOOR_Y := 352.0               # floor surface the player stands on
+const _FLOOR_Y := 344.0               # where the bench, the crate and the chest stand: 9 px BEHIND the line people walk (353), as in a flat (round 87: they stood on the walker's own line, who seemed to float over them)
 const _FUSE_BOX_X := 312.0
-const _FUSE_BOX_Y := 290.0            # mid-wall, above the floor (reached horizontally)
+const _FUSE_BOX_Y := 282.0            # mid-wall, above the floor (reached horizontally)
 const _SPRINKLER_X := 264.0           # the red sprinkler panel, between the bench and the lift's box (tools/art/sprinkler_panel.py)
 const _STATION_REACH := 50.0          # how close (horizontally) the [E] prompt shows
 var _fuse_box_pos: Vector2 = Vector2.ZERO
@@ -682,7 +682,7 @@ var _fuse_fx: Node2D = null           # the painted box's live layer: its fuses,
 const MAINTENANCE_ART := "res://assets/rooms/maintenance.png"   # tools/art/maintenance.py
 const MAINTENANCE_WINDOW_ENERGY := 1.3        # a flat's own (apartment_window.gd): one window, and no lamp in here
 const MAINTENANCE_META := "res://assets/rooms/maintenance.json"  # where its window's glass is
-const MAINTENANCE_ART_POS := Vector2(97, 208)                     # the tilemap's used rect (416 x 176)
+const MAINTENANCE_ART_POS := Vector2(97, 200)                     # the tilemap's used rect (416 x 176), 8 px up: see _FLOOR_Y
 const FUSE_BOX_FX := preload("res://scripts/fuse_box_fx.gd")       # tools/art/fuse_box.py paints the cabinet + writes the numbers this reads
 
 
@@ -729,6 +729,7 @@ func _build_maintenance_props() -> void:
 		var tm = get_node_or_null("TileMapLayer")
 		if tm != null:
 			move_child(art, tm.get_index() + 1)
+			tm.visible = false                      # (only its collisions are wanted: the painted room is all there is to see)
 		RoomDepth.add_to_maintenance(art)
 		_add_maintenance_view(art)
 		_workbench_pos = Vector2(_WORKBENCH_X, _FLOOR_Y)
@@ -2164,6 +2165,52 @@ func _build_back_plane_spots() -> void:
 			for i in group:
 				cluster.append(nodes[i])
 			_add_back_spot(cluster, plane_feet, plane_scale)
+		_lay_lanes(m, nodes)
+
+
+const LANE_BODY := 8.0              # half a body, kept clear of what stands out on the floor
+const LANE_STANDS_PROUD := 2.0       # px a piece must stand nearer than the lane's own feet to be in the way of it
+const LANE_WALL := 18.0             # px a lane keeps from its room's two walls
+const LANE_PAST := 72.0             # in a PAINTED room nobody knows what stands forward of the wall: a lane runs this far past its outermost spot (the next cupboard along) and no further
+
+
+## THE LANE along the wall behind a room's set-back spots (round 87). In a room laid out piece by piece it runs from wall to wall, broken only by what stands out on the floor (a table, a bath).
+func _lay_lanes(m: Node2D, nodes: Array) -> void:
+	var spots: Array = []
+	for a in nodes:
+		if a.back_spot != null and not a.back_spot in spots:
+			spots.append(a.back_spot)
+	var left: float = m.global_position.x + LANE_WALL
+	var right: float = m.global_position.x + float(MODULE_WIDTH) - LANE_WALL
+	if spots.is_empty():
+		return
+	var planned := false
+	var solid: Array = []
+	for s in m.get_children():
+		if s is Sprite2D and s.has_meta("furniture"):
+			planned = true
+			if String(s.get_meta("plane", "")) in ["front", "floor"] and s.texture != null and s.global_position.y + s.texture.get_height() > spots[0].global_position.y + LANE_STANDS_PROUD:
+				solid.append(Vector2(s.global_position.x, s.global_position.x + s.texture.get_width()))
+	for spot in spots:
+		var x: float = spot.global_position.x
+		var lo: float = left if planned else maxf(left, x - spot.half_span - LANE_PAST)
+		var hi: float = right if planned else minf(right, x + spot.half_span + LANE_PAST)
+		for b in solid:
+			if b.y <= x:
+				lo = maxf(lo, b.y + LANE_BODY)
+			elif b.x >= x:
+				hi = minf(hi, b.x - LANE_BODY)
+		spot.lane = Vector2(minf(lo, x - spot.half_span), maxf(hi, x + spot.half_span))
+	# spots whose lanes meet are one lane
+	for i in range(1, spots.size()):
+		var p = spots[i - 1]
+		var q = spots[i]
+		if p.lane.y >= q.lane.x:
+			var both := Vector2(minf(p.lane.x, q.lane.x), maxf(p.lane.y, q.lane.y))
+			var all: Array = p.lane_spots + q.lane_spots
+			for s in all:
+				s.lane = both
+				s.lane_spots = all
 
 
 ## Which set-back nodes share a back-plane spot. `points` are the nodes' GLOBAL positions, sorted by x; returns groups of indices. A node joins the previous group when it is within BACK_SPOT_CLUSTER of the
@@ -3553,8 +3600,6 @@ func _input(event: InputEvent) -> void:
 			if player != null:
 				_node_pick.pin(nearby[selected_index], player.global_position.x)
 			WorldState.interaction_handled = false
-			if player != null and player.has_method("auto_stance_for_anchor"):
-				player.auto_stance_for_anchor(nearby[selected_index].global_position.y)
 			nearby[selected_index].try_interact()
 			get_viewport().set_input_as_handled()
 			return

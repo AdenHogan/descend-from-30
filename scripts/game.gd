@@ -352,7 +352,13 @@ func _process(_delta: float) -> void:
 			span = BED_DRAIN
 		g = move_toward(g, want, dt * music_fade_scale / span)
 		_mood_gain[mood] = g
+	_talk_dip = move_toward(_talk_dip, TALK_DIP_DB if Babble.anyone_speaking() else 0.0, dt * (40.0 if Babble.anyone_speaking() else 9.0))
 	_apply_music_levels()
+
+
+# The music steps back while somebody is talking (round 87, owner: "the NPC voices are too low under the music").
+const TALK_DIP_DB := -9.0
+var _talk_dip := 0.0
 
 
 func _is_bed(mood: String) -> bool:
@@ -404,7 +410,7 @@ func _apply_music_levels() -> void:
 			if mood != "calm" and mood != bed_mood and p.playing:
 				p.stop()                                                      # the pulse starts again from its first beat on the next entry
 			continue
-		p.volume_db = float(MUSIC_MOODS[mood]["db"]) + linear_to_db(g)
+		p.volume_db = float(MUSIC_MOODS[mood]["db"]) + linear_to_db(g) + _talk_dip
 
 
 ## Start a pulse-family loop: beside a sibling that is already sounding, on the very beat it is on (they share a tempo, a grid and a length); alone, from its first beat.

@@ -494,6 +494,11 @@ collision planes) but live here so any move is measured, not eyeballed.
 The corridor generator keeps these spots free of baked damage (`tools/art/corridor.py SIGNS`) and the
 per-floor decals keep off them too (`floor_signs.taken_local`) — keep the three in step.
 
+## 8c. The maintenance room, and the lane along a flat's wall (round 87)
+
+- Maintenance room: the art stands at (97, 200), its furniture's feet on **344**, the fuse box at 282, the scavenge anchors at 332; the player's feet on **353**.
+- A flat's step-up plane is a LANE, not a spot: `room._lay_lanes` measures the clear stretch along the wall (median ~117 px, up to 204), and the player walks it at the plane's own y.
+
 ## 9. FUTURE — placement grid overlay (AGREED, not built)
 
 To end eyeballing for good: on request, generate a **dev grid overlay** so the
