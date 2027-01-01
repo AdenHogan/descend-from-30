@@ -58,9 +58,10 @@ func _make_label(pos: Vector2, width: float, size: int) -> Label:
 	return l
 
 
-# One quiet line the first time a session meets a balcony (the ↑ arrow is tutorial-only now — see
+# A prompt (words and a drawn key, like a door's) the first time a session meets a balcony, for as long as they stand there (the ↑ arrow is tutorial-only now — see
 # _refresh), so W is discoverable without a bobbing arrow in the doorway.
 static var _hint_shown := false
+var _hint_due := false
 
 
 func _on_body_entered(body: Node2D) -> void:
@@ -68,13 +69,15 @@ func _on_body_entered(body: Node2D) -> void:
 		player_nearby = true
 		_refresh()
 		if not _hint_shown and not TutorialManager.is_active() and not bool(body.get("on_balcony_plane")):
-			_hint_shown = true
-			HUD.show_feedback("[%s] Step out onto the balcony" % TutorialManager.key("move_up"))
+			_hint_due = true
 
 
 func _on_body_exited(body: Node2D) -> void:
 	if body.name == "Player":
 		player_nearby = false
+		if _hint_due:
+			_hint_due = false
+			_hint_shown = true
 		arrow.visible = false
 		prompt.visible = false
 		listen_label.visible = false
@@ -91,19 +94,22 @@ func _hide_plane_prompt() -> void:
 	_plane_prompt_up = false
 
 
-## What the pill beside a player standing out on this balcony says, "" for nothing. Pure of the world: a top balcony names its way
+## What the prompt at a balcony says, "" for nothing: how to step out (the first one met), then what a player standing out on it can do. Pure of the world: a top balcony names its way
 ## down (a line to climb, or the jump, and after the first press the second one that commits it); the dead-end bottom of a pair says so.
 func plane_prompt_text(player: Node) -> String:
-	if player == null or not bool(player.get("on_balcony_plane")):
+	if player == null:
 		return ""
+	if not bool(player.get("on_balcony_plane")):
+		return "Balcony [%s] Step out" % TutorialManager.key("move_up") if _hint_due else ""
+	var back := "  [%s] Back in" % TutorialManager.key("move_down")
 	if not WorldState.is_balcony_descendable(apartment_id, slot):
-		return "I can see a balcony upstairs, but nothing below. · [%s] back inside" % TutorialManager.key("move_down")
+		return "I can see a balcony upstairs, but nothing below." + back
 	var up := TutorialManager.key("move_up")
 	if WorldState.is_balcony_roped(apartment_id, slot) or WorldState.has_descent_rope():
-		return "[%s] Climb down" % up
+		return "[%s] Climb down" % up + back
 	if player.has_method("balcony_jump_armed") and player.balcony_jump_armed():
 		return "[%s] again to jump" % up
-	return "[%s] Jump down" % up
+	return "[%s] Jump down" % up + back
 
 
 func _update_plane_prompt(player: Node) -> void:
@@ -141,6 +147,9 @@ func _process(delta: float) -> void:
 	var player = get_tree().get_first_node_in_group("player")
 	if player == null:
 		return
+	if _hint_due and bool(player.get("on_balcony_plane")):
+		_hint_due = false                                    # they have done it: never said again this session
+		_hint_shown = true
 	_refresh()   # live prompt: stepping out / back in changes the options
 	_update_plane_prompt(player)
 	var descendable := WorldState.is_balcony_descendable(apartment_id, slot)

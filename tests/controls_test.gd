@@ -1124,7 +1124,7 @@ func _test_push_in_scavenge_says_why() -> void:
 	Input.parse_input_event(ev)
 	for i in range(4):
 		await get_tree().physics_frame
-	check(HUD.feedback_label.text.to_lower().contains("shove") and HUD.feedback_label.text.contains("["),
+	check(HUD.feedback_label.text.to_lower().contains("shove") and HUD.feedback_label.text.contains("press %s for combat" % SettingsManager.action_text("mode_toggle")),
 		"scavenge mode + push → \"%s\"" % HUD.feedback_label.text)
 	var up := InputEventAction.new()
 	up.action = "push"

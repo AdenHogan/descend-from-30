@@ -20,7 +20,7 @@ const PRY_TIME := 6.0   # long enough that the floor's roused dead can close in
 const HAND_PRY_TIME := 18.0
 const HAND_CONFIRM_WINDOW := 4.0    # the first press says what it costs; a deliberate second press inside this starts it
 const HAND_CONFIRM_MIN := 0.35      # ...but not the SAME press twice (a touch walk calls the stairs on arrival and again a frame later)
-const HAND_PRY_LINE := "No crowbar. I could tear it apart with my hands - it would take ages and wear me out, and everything on this floor would hear. [{interact}] again to start."
+const HAND_PRY_LINE := "No crowbar. I could tear it apart with my hands - it would take ages and wear me out, and everything on this floor would hear. Press {interact} again to start."
 var is_prying: bool = false
 var pry_by_hand: bool = false
 var pry_timer: float = 0.0
@@ -725,9 +725,9 @@ func vault_banister() -> bool:
 		if WorldState.is_first_run and WorldState.current_floor == 30:
 			TutorialManager.say(TutorialManager.LINES["stairs_choice"], func(): _vault_confirm_time = Time.get_ticks_msec() / 1000.0)
 		if WorldState.is_stair_blocked(_choke_floor()):
-			HUD.show_feedback("The stairs are choked, but the banister's clear. A long drop - press [%s] again to jump." % TutorialManager.key("move_up"))
+			HUD.show_feedback("The stairs are choked, but the banister's clear. A long drop - press %s again to jump." % TutorialManager.key("move_up"))
 		else:
-			HUD.show_feedback("A long drop down the well — press [%s] again to jump." % TutorialManager.key("move_up"))
+			HUD.show_feedback("A long drop down the well — press %s again to jump." % TutorialManager.key("move_up"))
 		return false
 	_vault_confirm_time = -100.0
 	_perform_vault(who)

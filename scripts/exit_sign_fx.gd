@@ -9,8 +9,7 @@ extends Node2D
 ## stays dead in runs 2 and 3.
 
 const RECT := Rect2(860, 40, 13, 11)            # the sign, in the corridor art's local space
-const FACE_DEAD := Color(0.055, 0.085, 0.065, 0.96)
-const FACE_RIM := Color(0.02, 0.04, 0.03, 1.0)
+const FACE_DEAD := Color(0.055, 0.085, 0.065, 0.74)      # a sign with its lamp out, not a hole in the wall: the running figure still shows through, grey (round 86)
 
 var state: String = "steady"                    # steady | flicker | dead
 var lit: bool = true
@@ -74,5 +73,4 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if lit:
 		return
-	draw_rect(RECT.grow(1.0), FACE_RIM)
 	draw_rect(RECT, FACE_DEAD)

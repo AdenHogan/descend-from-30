@@ -421,6 +421,8 @@ func enter_stairwell_mode(rest_y: float, plane_y: float, bob_amp: float, cut_y: 
 	set_collision_mask_value(1, false)
 	if animated_sprite != null:
 		_stair_base_scale = animated_sprite.scale
+		if animated_sprite.sprite_frames != null and animated_sprite.sprite_frames.has_animation(animated_sprite.animation):      # ...nor breathe in step: three in one pose read as copies
+			animated_sprite.set_frame_and_progress(randi() % maxi(1, animated_sprite.sprite_frames.get_frame_count(animated_sprite.animation)), randf())
 	_apply_stair_slice()
 	_update_stair_draw()
 

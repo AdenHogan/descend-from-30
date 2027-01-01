@@ -518,7 +518,7 @@ func _physics_process(delta: float) -> void:
 		var now_s: float = Time.get_ticks_msec() / 1000.0
 		if now_s - _push_hint_at > 2.0:
 			_push_hint_at = now_s
-			HUD.show_feedback("Can't shove while searching — switch to combat [{mode_toggle}].")
+			HUD.show_feedback("Can't shove while searching — press {mode_toggle} for combat.")
 
 	if is_pushing:
 		push_timer -= delta
@@ -2979,12 +2979,7 @@ func enter_balcony_plane(center_x: float, below_apartment: String = "", slot: in
 	await t.finished
 	_set_pose("")
 	is_cutscene = false
-	on_balcony_plane = true
-	if below_apartment != "":
-		HUD.show_feedback("Out on the balcony — [%s] climb down · [%s] back inside" % [
-			TutorialManager.key("move_up"), TutorialManager.key("move_down")])
-	else:
-		HUD.show_feedback("Out on the balcony — [%s] back inside" % TutorialManager.key("move_down"))
+	on_balcony_plane = true		# (what they can do from here is balcony_zone.gd's standing prompt)
 
 
 func enter_back_plane(spot: Node, then_search: Node = null) -> void:

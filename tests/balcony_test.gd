@@ -352,6 +352,7 @@ func _test_standing_prompt() -> void:
 	WorldState.apartment_layouts.clear()
 	var top := _apt(int(found["floor"]), int(found["col"]))
 	var bottom := WorldState.balcony_below(top)
+	preload("res://scripts/balcony_zone.gd")._hint_shown = false
 	var room := _plane_room(top)
 	for i in range(6):
 		await get_tree().physics_frame
@@ -366,7 +367,7 @@ func _test_standing_prompt() -> void:
 		await get_tree().physics_frame
 	check(zone.player_nearby, "the player is in the balcony's zone")
 	var pill = HUD.world_prompt_panel(zone)
-	check(pill == null or not pill.visible, "standing inside, nothing says anything yet")
+	check(pill != null and pill.visible and zone.plane_prompt_text(p).contains("Step out"), "the first balcony of a session: a prompt says how to step out, for as long as they stand there")
 	# W steps out (the zone's own press), and the pill is up well after the old two-second toast would have gone
 	Input.action_press("move_up")
 	await get_tree().process_frame
@@ -378,6 +379,7 @@ func _test_standing_prompt() -> void:
 	check(pill != null and pill.visible, "…and a pill is still up beside them 2.8 s later")
 	var said: String = zone.plane_prompt_text(p)
 	check(said.contains("Jump") and said.contains(TutorialManager.key("move_up")), "no rope: it names the jump and the key (%s)" % said)
+	check(said.contains("Back in") and said.contains(TutorialManager.key("move_down")), "...and the way back in (%s)" % said)
 	if pill != null:
 		check(String(pill.get_child(0).text if pill.get_child_count() > 0 and pill.get_child(0) is Label else said).contains("Jump"), "…and it is that text on the pill")
 	# the first press arms the jump: the pill asks for the second
