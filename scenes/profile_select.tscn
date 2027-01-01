@@ -1,7 +1,6 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://scripts/profile_select.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/Health_Bar/blond_man - 1 - Healthy.png" id="2"]
 
 [node name="ProfileSelect" type="Control"]
 layout_mode = 3
@@ -17,1002 +16,603 @@ offset_left = 0.0
 offset_top = 0.0
 offset_right = 1152.0
 offset_bottom = 648.0
-color = Color(0.04, 0.04, 0.05, 1)
 mouse_filter = 2
+color = Color(0.03, 0.03, 0.035, 1)
 
 [node name="Nav" type="Control" parent="."]
 layout_mode = 0
 offset_left = 64.0
-offset_top = 60.0
-offset_right = 400.0
-offset_bottom = 608.0
+offset_top = 44.0
+offset_right = 404.0
+offset_bottom = 624.0
 mouse_filter = 2
 
-[node name="Heading" type="Label" parent="./Nav"]
+[node name="Heading" type="Label" parent="Nav"]
 layout_mode = 0
 offset_left = 0.0
 offset_top = 0.0
 offset_right = 336.0
-offset_bottom = 52.0
-theme_override_font_sizes/font_size = 40
-text = "PLAY"
-vertical_alignment = 1
+offset_bottom = 72.0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.92, 0.92, 0.93, 1)
+text = "Play"
 
-[node name="Subheading" type="Label" parent="./Nav"]
+[node name="Subheading" type="Label" parent="Nav"]
 layout_mode = 0
 offset_left = 0.0
-offset_top = 54.0
+offset_top = 76.0
 offset_right = 336.0
-offset_bottom = 82.0
-theme_override_font_sizes/font_size = 20
-text = "SAVE SLOT 1"
-vertical_alignment = 1
+offset_bottom = 114.0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.79, 0.19, 0.19, 1)
+text = "Slot 1"
 
-[node name="NavLabel" type="Label" parent="./Nav"]
+[node name="ContinueButton" type="Button" parent="Nav"]
 layout_mode = 0
 offset_left = 0.0
-offset_top = 120.0
-offset_right = 336.0
-offset_bottom = 150.0
-theme_override_font_sizes/font_size = 17
-text = "> SELECT SAVE SLOT"
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="ContinueButton" type="Button" parent="./Nav"]
-layout_mode = 0
-offset_left = 0.0
-offset_top = 176.0
-offset_right = 250.0
-offset_bottom = 214.0
-text = "CONTINUE"
+offset_top = 150.0
+offset_right = 320.0
+offset_bottom = 192.0
+text = "Continue"
 flat = true
 alignment = 0
 
-[node name="NewGameButton" type="Button" parent="./Nav"]
+[node name="NewGameButton" type="Button" parent="Nav"]
 layout_mode = 0
 offset_left = 0.0
-offset_top = 216.0
-offset_right = 250.0
-offset_bottom = 254.0
-text = "NEW GAME"
+offset_top = 194.0
+offset_right = 320.0
+offset_bottom = 236.0
+text = "New game"
 flat = true
 alignment = 0
 
-[node name="DeleteButton" type="Button" parent="./Nav"]
+[node name="DeleteButton" type="Button" parent="Nav"]
 layout_mode = 0
 offset_left = 0.0
-offset_top = 256.0
-offset_right = 250.0
-offset_bottom = 294.0
-text = "DELETE"
+offset_top = 238.0
+offset_right = 320.0
+offset_bottom = 280.0
+text = "Delete"
 flat = true
 alignment = 0
 
-[node name="Hint" type="Label" parent="./Nav"]
+[node name="Hint" type="Label" parent="Nav"]
 layout_mode = 0
 offset_left = 0.0
-offset_top = 312.0
-offset_right = 336.0
-offset_bottom = 336.0
-theme_override_font_sizes/font_size = 14
-text = "DOUBLE-CLICK A SLOT TO PLAY IT"
-vertical_alignment = 1
+offset_top = 360.0
+offset_right = 330.0
+offset_bottom = 436.0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.45, 0.45, 0.47, 1)
+text = "Double-click a slot to play it"
+autowrap_mode = 3
 
-[node name="BackButton" type="Button" parent="./Nav"]
+[node name="BackButton" type="Button" parent="Nav"]
 layout_mode = 0
 offset_left = 0.0
-offset_top = 460.0
+offset_top = 508.0
 offset_right = 250.0
-offset_bottom = 498.0
-text = "BACK"
+offset_bottom = 550.0
+text = "Back"
 flat = true
 alignment = 0
 
 [node name="Slot1" type="Control" parent="."]
 layout_mode = 0
-offset_left = 418.0
-offset_top = 108.0
-offset_right = 638.0
-offset_bottom = 578.0
+offset_left = 428.0
+offset_top = 60.0
+offset_right = 648.0
+offset_bottom = 588.0
 mouse_filter = 2
 
-[node name="SelectBorder" type="ColorRect" parent="./Slot1"]
-layout_mode = 0
-offset_left = -3.0
-offset_top = -3.0
-offset_right = 223.0
-offset_bottom = 473.0
-color = Color(0.79, 0.19, 0.19, 1)
-mouse_filter = 2
-visible = false
-
-[node name="Card" type="ColorRect" parent="./Slot1"]
+[node name="Card" type="Control" parent="Slot1"]
 layout_mode = 0
 offset_left = 0.0
 offset_top = 0.0
 offset_right = 220.0
-offset_bottom = 470.0
-color = Color(0.16, 0.16, 0.17, 1)
+offset_bottom = 528.0
 mouse_filter = 2
 
-[node name="HeaderBg" type="ColorRect" parent="./Slot1"]
+[node name="SelectBorder" type="Control" parent="Slot1"]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 220.0
-offset_bottom = 52.0
-color = Color(0.20, 0.20, 0.21, 1)
+offset_left = -6.0
+offset_top = -6.0
+offset_right = 226.0
+offset_bottom = 534.0
 mouse_filter = 2
 
-[node name="Name" type="Label" parent="./Slot1"]
+[node name="Name" type="Label" parent="Slot1"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 8.0
-offset_right = 204.0
-offset_bottom = 44.0
-theme_override_font_sizes/font_size = 19
-text = "EMPTY"
-vertical_alignment = 1
+offset_top = 10.0
+offset_right = 126.0
+offset_bottom = 48.0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.92, 0.92, 0.93, 1)
+text = "Empty"
 
-[node name="Rule" type="ColorRect" parent="./Slot1"]
+[node name="Playtime" type="Label" parent="Slot1"]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 50.0
+offset_left = 110.0
+offset_top = 10.0
 offset_right = 204.0
-offset_bottom = 52.0
-color = Color(0.32, 0.32, 0.34, 1)
+offset_bottom = 48.0
 mouse_filter = 2
-
-[node name="Emblem" type="TextureRect" parent="./Slot1"]
-layout_mode = 0
-offset_left = 58.0
-offset_top = 62.0
-offset_right = 162.0
-offset_bottom = 166.0
-expand_mode = 1
-stretch_mode = 5
-mouse_filter = 2
-
-[node name="RunCaption" type="Label" parent="./Slot1"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 176.0
-offset_right = 204.0
-offset_bottom = 192.0
-theme_override_font_sizes/font_size = 11
-text = "CURRENT RUN"
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="RunPlace" type="Label" parent="./Slot1"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 194.0
-offset_right = 204.0
-offset_bottom = 218.0
-theme_override_font_sizes/font_size = 17
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.79, 0.19, 0.19, 1)
-
-[node name="RunName" type="Label" parent="./Slot1"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 220.0
-offset_right = 204.0
-offset_bottom = 240.0
-theme_override_font_sizes/font_size = 12
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.92, 0.92, 0.93, 1)
-
-[node name="Playtime" type="Label" parent="./Slot1"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 242.0
-offset_right = 204.0
-offset_bottom = 260.0
-theme_override_font_sizes/font_size = 12
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
 horizontal_alignment = 2
 
-[node name="Divider" type="ColorRect" parent="./Slot1"]
+[node name="Emblem" type="TextureRect" parent="Slot1"]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 270.0
-offset_right = 220.0
-offset_bottom = 272.0
-color = Color(0.24, 0.24, 0.26, 1)
+offset_left = 54.0
+offset_top = 58.0
+offset_right = 166.0
+offset_bottom = 166.0
 mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 1
 
-[node name="SurvivorCaption" type="Label" parent="./Slot1"]
+[node name="RunPlace" type="Label" parent="Slot1"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 174.0
+offset_right = 212.0
+offset_bottom = 212.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="RunName" type="Label" parent="Slot1"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 208.0
+offset_right = 212.0
+offset_bottom = 246.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="SurvivorFace1" type="TextureRect" parent="Slot1"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 262.0
+offset_right = 70.0
+offset_bottom = 316.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 1
+
+[node name="SurvivorTag1" type="Label" parent="Slot1"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 316.0
+offset_right = 76.0
+offset_bottom = 354.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="SurvivorFace2" type="TextureRect" parent="Slot1"]
+layout_mode = 0
+offset_left = 82.0
+offset_top = 262.0
+offset_right = 138.0
+offset_bottom = 316.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 1
+
+[node name="SurvivorTag2" type="Label" parent="Slot1"]
+layout_mode = 0
+offset_left = 76.0
+offset_top = 316.0
+offset_right = 144.0
+offset_bottom = 354.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="SurvivorFace3" type="TextureRect" parent="Slot1"]
+layout_mode = 0
+offset_left = 150.0
+offset_top = 262.0
+offset_right = 206.0
+offset_bottom = 316.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 1
+
+[node name="SurvivorTag3" type="Label" parent="Slot1"]
+layout_mode = 0
+offset_left = 144.0
+offset_top = 316.0
+offset_right = 212.0
+offset_bottom = 354.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="MoneyIcon" type="TextureRect" parent="Slot1"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 280.0
-offset_right = 204.0
-offset_bottom = 296.0
-theme_override_font_sizes/font_size = 11
-text = "SURVIVORS"
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="Survivor1" type="ColorRect" parent="./Slot1"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 300.0
-offset_right = 68.0
-offset_bottom = 352.0
-color = Color(0.22, 0.22, 0.24, 1)
-mouse_filter = 2
-
-[node name="SurvivorFace1" type="TextureRect" parent="./Slot1"]
-layout_mode = 0
-offset_left = 18.0
-offset_top = 302.0
+offset_top = 372.0
 offset_right = 66.0
-offset_bottom = 350.0
+offset_bottom = 412.0
+mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
-mouse_filter = 2
-texture = ExtResource("2")
+texture_filter = 1
 
-[node name="SurvivorTag1" type="Label" parent="./Slot1"]
+[node name="Money" type="Label" parent="Slot1"]
+layout_mode = 0
+offset_left = 78.0
+offset_top = 372.0
+offset_right = 204.0
+offset_bottom = 410.0
+mouse_filter = 2
+
+[node name="RunsMade" type="Label" parent="Slot1"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 354.0
-offset_right = 68.0
-offset_bottom = 370.0
-theme_override_font_sizes/font_size = 10
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-horizontal_alignment = 1
-
-[node name="Survivor2" type="ColorRect" parent="./Slot1"]
-layout_mode = 0
-offset_left = 84.0
-offset_top = 300.0
-offset_right = 136.0
-offset_bottom = 352.0
-color = Color(0.22, 0.22, 0.24, 1)
-mouse_filter = 2
-
-[node name="SurvivorFace2" type="TextureRect" parent="./Slot1"]
-layout_mode = 0
-offset_left = 86.0
-offset_top = 302.0
-offset_right = 134.0
-offset_bottom = 350.0
-expand_mode = 1
-stretch_mode = 5
-mouse_filter = 2
-
-[node name="SurvivorTag2" type="Label" parent="./Slot1"]
-layout_mode = 0
-offset_left = 84.0
-offset_top = 354.0
-offset_right = 136.0
-offset_bottom = 370.0
-theme_override_font_sizes/font_size = 10
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-horizontal_alignment = 1
-
-[node name="Survivor3" type="ColorRect" parent="./Slot1"]
-layout_mode = 0
-offset_left = 152.0
-offset_top = 300.0
+offset_top = 424.0
 offset_right = 204.0
-offset_bottom = 352.0
-color = Color(0.22, 0.22, 0.24, 1)
+offset_bottom = 462.0
 mouse_filter = 2
 
-[node name="SurvivorFace3" type="TextureRect" parent="./Slot1"]
-layout_mode = 0
-offset_left = 154.0
-offset_top = 302.0
-offset_right = 202.0
-offset_bottom = 350.0
-expand_mode = 1
-stretch_mode = 5
-mouse_filter = 2
-
-[node name="SurvivorTag3" type="Label" parent="./Slot1"]
-layout_mode = 0
-offset_left = 152.0
-offset_top = 354.0
-offset_right = 204.0
-offset_bottom = 370.0
-theme_override_font_sizes/font_size = 10
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-horizontal_alignment = 1
-
-[node name="Money" type="Label" parent="./Slot1"]
+[node name="RunsWon" type="Label" parent="Slot1"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 378.0
+offset_top = 460.0
 offset_right = 204.0
-offset_bottom = 398.0
-theme_override_font_sizes/font_size = 15
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.92, 0.92, 0.93, 1)
-
-[node name="StatRule" type="ColorRect" parent="./Slot1"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 406.0
-offset_right = 204.0
-offset_bottom = 407.0
-color = Color(0.30, 0.30, 0.32, 1)
+offset_bottom = 498.0
 mouse_filter = 2
 
-[node name="Status" type="Label" parent="./Slot1"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 410.0
-offset_right = 204.0
-offset_bottom = 430.0
-theme_override_font_sizes/font_size = 12
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="RunsMade" type="Label" parent="./Slot1"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 430.0
-offset_right = 204.0
-offset_bottom = 448.0
-theme_override_font_sizes/font_size = 11
-text = "NUMBER OF RUNS: 0"
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="RunsWon" type="Label" parent="./Slot1"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 448.0
-offset_right = 204.0
-offset_bottom = 466.0
-theme_override_font_sizes/font_size = 11
-text = "SUCCESSFUL RUNS: 0"
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="SelectButton" type="Button" parent="./Slot1"]
+[node name="SelectButton" type="Button" parent="Slot1"]
 layout_mode = 0
 offset_left = 0.0
 offset_top = 0.0
 offset_right = 220.0
-offset_bottom = 470.0
+offset_bottom = 528.0
 flat = true
-text = ""
 
 [node name="Slot2" type="Control" parent="."]
 layout_mode = 0
-offset_left = 660.0
-offset_top = 108.0
-offset_right = 880.0
-offset_bottom = 578.0
+offset_left = 670.0
+offset_top = 60.0
+offset_right = 890.0
+offset_bottom = 588.0
 mouse_filter = 2
 
-[node name="SelectBorder" type="ColorRect" parent="./Slot2"]
-layout_mode = 0
-offset_left = -3.0
-offset_top = -3.0
-offset_right = 223.0
-offset_bottom = 473.0
-color = Color(0.79, 0.19, 0.19, 1)
-mouse_filter = 2
-visible = false
-
-[node name="Card" type="ColorRect" parent="./Slot2"]
+[node name="Card" type="Control" parent="Slot2"]
 layout_mode = 0
 offset_left = 0.0
 offset_top = 0.0
 offset_right = 220.0
-offset_bottom = 470.0
-color = Color(0.16, 0.16, 0.17, 1)
+offset_bottom = 528.0
 mouse_filter = 2
 
-[node name="HeaderBg" type="ColorRect" parent="./Slot2"]
+[node name="SelectBorder" type="Control" parent="Slot2"]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 220.0
-offset_bottom = 52.0
-color = Color(0.20, 0.20, 0.21, 1)
+offset_left = -6.0
+offset_top = -6.0
+offset_right = 226.0
+offset_bottom = 534.0
 mouse_filter = 2
 
-[node name="Name" type="Label" parent="./Slot2"]
+[node name="Name" type="Label" parent="Slot2"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 8.0
-offset_right = 204.0
-offset_bottom = 44.0
-theme_override_font_sizes/font_size = 19
-text = "EMPTY"
-vertical_alignment = 1
+offset_top = 10.0
+offset_right = 126.0
+offset_bottom = 48.0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.92, 0.92, 0.93, 1)
+text = "Empty"
 
-[node name="Rule" type="ColorRect" parent="./Slot2"]
+[node name="Playtime" type="Label" parent="Slot2"]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 50.0
+offset_left = 110.0
+offset_top = 10.0
 offset_right = 204.0
-offset_bottom = 52.0
-color = Color(0.32, 0.32, 0.34, 1)
+offset_bottom = 48.0
 mouse_filter = 2
-
-[node name="Emblem" type="TextureRect" parent="./Slot2"]
-layout_mode = 0
-offset_left = 58.0
-offset_top = 62.0
-offset_right = 162.0
-offset_bottom = 166.0
-expand_mode = 1
-stretch_mode = 5
-mouse_filter = 2
-
-[node name="RunCaption" type="Label" parent="./Slot2"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 176.0
-offset_right = 204.0
-offset_bottom = 192.0
-theme_override_font_sizes/font_size = 11
-text = "CURRENT RUN"
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="RunPlace" type="Label" parent="./Slot2"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 194.0
-offset_right = 204.0
-offset_bottom = 218.0
-theme_override_font_sizes/font_size = 17
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.79, 0.19, 0.19, 1)
-
-[node name="RunName" type="Label" parent="./Slot2"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 220.0
-offset_right = 204.0
-offset_bottom = 240.0
-theme_override_font_sizes/font_size = 12
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.92, 0.92, 0.93, 1)
-
-[node name="Playtime" type="Label" parent="./Slot2"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 242.0
-offset_right = 204.0
-offset_bottom = 260.0
-theme_override_font_sizes/font_size = 12
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
 horizontal_alignment = 2
 
-[node name="Divider" type="ColorRect" parent="./Slot2"]
+[node name="Emblem" type="TextureRect" parent="Slot2"]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 270.0
-offset_right = 220.0
-offset_bottom = 272.0
-color = Color(0.24, 0.24, 0.26, 1)
+offset_left = 54.0
+offset_top = 58.0
+offset_right = 166.0
+offset_bottom = 166.0
 mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 1
 
-[node name="SurvivorCaption" type="Label" parent="./Slot2"]
+[node name="RunPlace" type="Label" parent="Slot2"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 174.0
+offset_right = 212.0
+offset_bottom = 212.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="RunName" type="Label" parent="Slot2"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 208.0
+offset_right = 212.0
+offset_bottom = 246.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="SurvivorFace1" type="TextureRect" parent="Slot2"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 262.0
+offset_right = 70.0
+offset_bottom = 316.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 1
+
+[node name="SurvivorTag1" type="Label" parent="Slot2"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 316.0
+offset_right = 76.0
+offset_bottom = 354.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="SurvivorFace2" type="TextureRect" parent="Slot2"]
+layout_mode = 0
+offset_left = 82.0
+offset_top = 262.0
+offset_right = 138.0
+offset_bottom = 316.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 1
+
+[node name="SurvivorTag2" type="Label" parent="Slot2"]
+layout_mode = 0
+offset_left = 76.0
+offset_top = 316.0
+offset_right = 144.0
+offset_bottom = 354.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="SurvivorFace3" type="TextureRect" parent="Slot2"]
+layout_mode = 0
+offset_left = 150.0
+offset_top = 262.0
+offset_right = 206.0
+offset_bottom = 316.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 1
+
+[node name="SurvivorTag3" type="Label" parent="Slot2"]
+layout_mode = 0
+offset_left = 144.0
+offset_top = 316.0
+offset_right = 212.0
+offset_bottom = 354.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="MoneyIcon" type="TextureRect" parent="Slot2"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 280.0
-offset_right = 204.0
-offset_bottom = 296.0
-theme_override_font_sizes/font_size = 11
-text = "SURVIVORS"
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="Survivor1" type="ColorRect" parent="./Slot2"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 300.0
-offset_right = 68.0
-offset_bottom = 352.0
-color = Color(0.22, 0.22, 0.24, 1)
-mouse_filter = 2
-
-[node name="SurvivorFace1" type="TextureRect" parent="./Slot2"]
-layout_mode = 0
-offset_left = 18.0
-offset_top = 302.0
+offset_top = 372.0
 offset_right = 66.0
-offset_bottom = 350.0
+offset_bottom = 412.0
+mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
-mouse_filter = 2
-texture = ExtResource("2")
+texture_filter = 1
 
-[node name="SurvivorTag1" type="Label" parent="./Slot2"]
+[node name="Money" type="Label" parent="Slot2"]
+layout_mode = 0
+offset_left = 78.0
+offset_top = 372.0
+offset_right = 204.0
+offset_bottom = 410.0
+mouse_filter = 2
+
+[node name="RunsMade" type="Label" parent="Slot2"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 354.0
-offset_right = 68.0
-offset_bottom = 370.0
-theme_override_font_sizes/font_size = 10
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-horizontal_alignment = 1
-
-[node name="Survivor2" type="ColorRect" parent="./Slot2"]
-layout_mode = 0
-offset_left = 84.0
-offset_top = 300.0
-offset_right = 136.0
-offset_bottom = 352.0
-color = Color(0.22, 0.22, 0.24, 1)
-mouse_filter = 2
-
-[node name="SurvivorFace2" type="TextureRect" parent="./Slot2"]
-layout_mode = 0
-offset_left = 86.0
-offset_top = 302.0
-offset_right = 134.0
-offset_bottom = 350.0
-expand_mode = 1
-stretch_mode = 5
-mouse_filter = 2
-
-[node name="SurvivorTag2" type="Label" parent="./Slot2"]
-layout_mode = 0
-offset_left = 84.0
-offset_top = 354.0
-offset_right = 136.0
-offset_bottom = 370.0
-theme_override_font_sizes/font_size = 10
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-horizontal_alignment = 1
-
-[node name="Survivor3" type="ColorRect" parent="./Slot2"]
-layout_mode = 0
-offset_left = 152.0
-offset_top = 300.0
+offset_top = 424.0
 offset_right = 204.0
-offset_bottom = 352.0
-color = Color(0.22, 0.22, 0.24, 1)
+offset_bottom = 462.0
 mouse_filter = 2
 
-[node name="SurvivorFace3" type="TextureRect" parent="./Slot2"]
-layout_mode = 0
-offset_left = 154.0
-offset_top = 302.0
-offset_right = 202.0
-offset_bottom = 350.0
-expand_mode = 1
-stretch_mode = 5
-mouse_filter = 2
-
-[node name="SurvivorTag3" type="Label" parent="./Slot2"]
-layout_mode = 0
-offset_left = 152.0
-offset_top = 354.0
-offset_right = 204.0
-offset_bottom = 370.0
-theme_override_font_sizes/font_size = 10
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-horizontal_alignment = 1
-
-[node name="Money" type="Label" parent="./Slot2"]
+[node name="RunsWon" type="Label" parent="Slot2"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 378.0
+offset_top = 460.0
 offset_right = 204.0
-offset_bottom = 398.0
-theme_override_font_sizes/font_size = 15
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.92, 0.92, 0.93, 1)
-
-[node name="StatRule" type="ColorRect" parent="./Slot2"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 406.0
-offset_right = 204.0
-offset_bottom = 407.0
-color = Color(0.30, 0.30, 0.32, 1)
+offset_bottom = 498.0
 mouse_filter = 2
 
-[node name="Status" type="Label" parent="./Slot2"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 410.0
-offset_right = 204.0
-offset_bottom = 430.0
-theme_override_font_sizes/font_size = 12
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="RunsMade" type="Label" parent="./Slot2"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 430.0
-offset_right = 204.0
-offset_bottom = 448.0
-theme_override_font_sizes/font_size = 11
-text = "NUMBER OF RUNS: 0"
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="RunsWon" type="Label" parent="./Slot2"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 448.0
-offset_right = 204.0
-offset_bottom = 466.0
-theme_override_font_sizes/font_size = 11
-text = "SUCCESSFUL RUNS: 0"
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="SelectButton" type="Button" parent="./Slot2"]
+[node name="SelectButton" type="Button" parent="Slot2"]
 layout_mode = 0
 offset_left = 0.0
 offset_top = 0.0
 offset_right = 220.0
-offset_bottom = 470.0
+offset_bottom = 528.0
 flat = true
-text = ""
 
 [node name="Slot3" type="Control" parent="."]
 layout_mode = 0
-offset_left = 902.0
-offset_top = 108.0
-offset_right = 1122.0
-offset_bottom = 578.0
+offset_left = 912.0
+offset_top = 60.0
+offset_right = 1132.0
+offset_bottom = 588.0
 mouse_filter = 2
 
-[node name="SelectBorder" type="ColorRect" parent="./Slot3"]
-layout_mode = 0
-offset_left = -3.0
-offset_top = -3.0
-offset_right = 223.0
-offset_bottom = 473.0
-color = Color(0.79, 0.19, 0.19, 1)
-mouse_filter = 2
-visible = false
-
-[node name="Card" type="ColorRect" parent="./Slot3"]
+[node name="Card" type="Control" parent="Slot3"]
 layout_mode = 0
 offset_left = 0.0
 offset_top = 0.0
 offset_right = 220.0
-offset_bottom = 470.0
-color = Color(0.16, 0.16, 0.17, 1)
+offset_bottom = 528.0
 mouse_filter = 2
 
-[node name="HeaderBg" type="ColorRect" parent="./Slot3"]
+[node name="SelectBorder" type="Control" parent="Slot3"]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 220.0
-offset_bottom = 52.0
-color = Color(0.20, 0.20, 0.21, 1)
+offset_left = -6.0
+offset_top = -6.0
+offset_right = 226.0
+offset_bottom = 534.0
 mouse_filter = 2
 
-[node name="Name" type="Label" parent="./Slot3"]
+[node name="Name" type="Label" parent="Slot3"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 8.0
-offset_right = 204.0
-offset_bottom = 44.0
-theme_override_font_sizes/font_size = 19
-text = "EMPTY"
-vertical_alignment = 1
+offset_top = 10.0
+offset_right = 126.0
+offset_bottom = 48.0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.92, 0.92, 0.93, 1)
+text = "Empty"
 
-[node name="Rule" type="ColorRect" parent="./Slot3"]
+[node name="Playtime" type="Label" parent="Slot3"]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 50.0
+offset_left = 110.0
+offset_top = 10.0
 offset_right = 204.0
-offset_bottom = 52.0
-color = Color(0.32, 0.32, 0.34, 1)
+offset_bottom = 48.0
 mouse_filter = 2
-
-[node name="Emblem" type="TextureRect" parent="./Slot3"]
-layout_mode = 0
-offset_left = 58.0
-offset_top = 62.0
-offset_right = 162.0
-offset_bottom = 166.0
-expand_mode = 1
-stretch_mode = 5
-mouse_filter = 2
-
-[node name="RunCaption" type="Label" parent="./Slot3"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 176.0
-offset_right = 204.0
-offset_bottom = 192.0
-theme_override_font_sizes/font_size = 11
-text = "CURRENT RUN"
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="RunPlace" type="Label" parent="./Slot3"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 194.0
-offset_right = 204.0
-offset_bottom = 218.0
-theme_override_font_sizes/font_size = 17
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.79, 0.19, 0.19, 1)
-
-[node name="RunName" type="Label" parent="./Slot3"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 220.0
-offset_right = 204.0
-offset_bottom = 240.0
-theme_override_font_sizes/font_size = 12
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.92, 0.92, 0.93, 1)
-
-[node name="Playtime" type="Label" parent="./Slot3"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 242.0
-offset_right = 204.0
-offset_bottom = 260.0
-theme_override_font_sizes/font_size = 12
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
 horizontal_alignment = 2
 
-[node name="Divider" type="ColorRect" parent="./Slot3"]
+[node name="Emblem" type="TextureRect" parent="Slot3"]
 layout_mode = 0
-offset_left = 0.0
-offset_top = 270.0
-offset_right = 220.0
-offset_bottom = 272.0
-color = Color(0.24, 0.24, 0.26, 1)
+offset_left = 54.0
+offset_top = 58.0
+offset_right = 166.0
+offset_bottom = 166.0
 mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 1
 
-[node name="SurvivorCaption" type="Label" parent="./Slot3"]
+[node name="RunPlace" type="Label" parent="Slot3"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 174.0
+offset_right = 212.0
+offset_bottom = 212.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="RunName" type="Label" parent="Slot3"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 208.0
+offset_right = 212.0
+offset_bottom = 246.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="SurvivorFace1" type="TextureRect" parent="Slot3"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 262.0
+offset_right = 70.0
+offset_bottom = 316.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 1
+
+[node name="SurvivorTag1" type="Label" parent="Slot3"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 316.0
+offset_right = 76.0
+offset_bottom = 354.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="SurvivorFace2" type="TextureRect" parent="Slot3"]
+layout_mode = 0
+offset_left = 82.0
+offset_top = 262.0
+offset_right = 138.0
+offset_bottom = 316.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 1
+
+[node name="SurvivorTag2" type="Label" parent="Slot3"]
+layout_mode = 0
+offset_left = 76.0
+offset_top = 316.0
+offset_right = 144.0
+offset_bottom = 354.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="SurvivorFace3" type="TextureRect" parent="Slot3"]
+layout_mode = 0
+offset_left = 150.0
+offset_top = 262.0
+offset_right = 206.0
+offset_bottom = 316.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 1
+
+[node name="SurvivorTag3" type="Label" parent="Slot3"]
+layout_mode = 0
+offset_left = 144.0
+offset_top = 316.0
+offset_right = 212.0
+offset_bottom = 354.0
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="MoneyIcon" type="TextureRect" parent="Slot3"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 280.0
-offset_right = 204.0
-offset_bottom = 296.0
-theme_override_font_sizes/font_size = 11
-text = "SURVIVORS"
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="Survivor1" type="ColorRect" parent="./Slot3"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 300.0
-offset_right = 68.0
-offset_bottom = 352.0
-color = Color(0.22, 0.22, 0.24, 1)
-mouse_filter = 2
-
-[node name="SurvivorFace1" type="TextureRect" parent="./Slot3"]
-layout_mode = 0
-offset_left = 18.0
-offset_top = 302.0
+offset_top = 372.0
 offset_right = 66.0
-offset_bottom = 350.0
+offset_bottom = 412.0
+mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
-mouse_filter = 2
-texture = ExtResource("2")
+texture_filter = 1
 
-[node name="SurvivorTag1" type="Label" parent="./Slot3"]
+[node name="Money" type="Label" parent="Slot3"]
+layout_mode = 0
+offset_left = 78.0
+offset_top = 372.0
+offset_right = 204.0
+offset_bottom = 410.0
+mouse_filter = 2
+
+[node name="RunsMade" type="Label" parent="Slot3"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 354.0
-offset_right = 68.0
-offset_bottom = 370.0
-theme_override_font_sizes/font_size = 10
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-horizontal_alignment = 1
-
-[node name="Survivor2" type="ColorRect" parent="./Slot3"]
-layout_mode = 0
-offset_left = 84.0
-offset_top = 300.0
-offset_right = 136.0
-offset_bottom = 352.0
-color = Color(0.22, 0.22, 0.24, 1)
-mouse_filter = 2
-
-[node name="SurvivorFace2" type="TextureRect" parent="./Slot3"]
-layout_mode = 0
-offset_left = 86.0
-offset_top = 302.0
-offset_right = 134.0
-offset_bottom = 350.0
-expand_mode = 1
-stretch_mode = 5
-mouse_filter = 2
-
-[node name="SurvivorTag2" type="Label" parent="./Slot3"]
-layout_mode = 0
-offset_left = 84.0
-offset_top = 354.0
-offset_right = 136.0
-offset_bottom = 370.0
-theme_override_font_sizes/font_size = 10
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-horizontal_alignment = 1
-
-[node name="Survivor3" type="ColorRect" parent="./Slot3"]
-layout_mode = 0
-offset_left = 152.0
-offset_top = 300.0
+offset_top = 424.0
 offset_right = 204.0
-offset_bottom = 352.0
-color = Color(0.22, 0.22, 0.24, 1)
+offset_bottom = 462.0
 mouse_filter = 2
 
-[node name="SurvivorFace3" type="TextureRect" parent="./Slot3"]
-layout_mode = 0
-offset_left = 154.0
-offset_top = 302.0
-offset_right = 202.0
-offset_bottom = 350.0
-expand_mode = 1
-stretch_mode = 5
-mouse_filter = 2
-
-[node name="SurvivorTag3" type="Label" parent="./Slot3"]
-layout_mode = 0
-offset_left = 152.0
-offset_top = 354.0
-offset_right = 204.0
-offset_bottom = 370.0
-theme_override_font_sizes/font_size = 10
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-horizontal_alignment = 1
-
-[node name="Money" type="Label" parent="./Slot3"]
+[node name="RunsWon" type="Label" parent="Slot3"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 378.0
+offset_top = 460.0
 offset_right = 204.0
-offset_bottom = 398.0
-theme_override_font_sizes/font_size = 15
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.92, 0.92, 0.93, 1)
-
-[node name="StatRule" type="ColorRect" parent="./Slot3"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 406.0
-offset_right = 204.0
-offset_bottom = 407.0
-color = Color(0.30, 0.30, 0.32, 1)
+offset_bottom = 498.0
 mouse_filter = 2
 
-[node name="Status" type="Label" parent="./Slot3"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 410.0
-offset_right = 204.0
-offset_bottom = 430.0
-theme_override_font_sizes/font_size = 12
-text = ""
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="RunsMade" type="Label" parent="./Slot3"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 430.0
-offset_right = 204.0
-offset_bottom = 448.0
-theme_override_font_sizes/font_size = 11
-text = "NUMBER OF RUNS: 0"
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="RunsWon" type="Label" parent="./Slot3"]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 448.0
-offset_right = 204.0
-offset_bottom = 466.0
-theme_override_font_sizes/font_size = 11
-text = "SUCCESSFUL RUNS: 0"
-vertical_alignment = 1
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.62, 0.62, 0.64, 1)
-
-[node name="SelectButton" type="Button" parent="./Slot3"]
+[node name="SelectButton" type="Button" parent="Slot3"]
 layout_mode = 0
 offset_left = 0.0
 offset_top = 0.0
 offset_right = 220.0
-offset_bottom = 470.0
+offset_bottom = 528.0
 flat = true
-text = ""
-

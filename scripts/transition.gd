@@ -15,7 +15,7 @@ var busy: bool = false
 var revealing: bool = false        # the last part of `to_scene`: the new scene is up and only the black is still lifting
 
 # The big-word card (`end_card`: a heading over one line, centred), in the game's pixel font.
-const TITLE_FONT := preload("res://assets/fonts/PixelOperator8-Bold.ttf")
+const TITLE_FONT := MenuLook.FONT
 const SUB_FONT := preload("res://assets/fonts/PixelOperator8.ttf")
 # Warm gold morning → deep orange afternoon → cold blue night (the word's colour).
 const TIME_WORD_COLORS := [
@@ -186,7 +186,7 @@ func _build_run_card() -> void:
 	run_box = VBoxContainer.new()
 	run_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	run_box.alignment = BoxContainer.ALIGNMENT_CENTER          # vertically centred
-	run_box.add_theme_constant_override("separation", 18)
+	run_box.add_theme_constant_override("separation", 26)
 	run_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	run_box.modulate.a = 0.0
 	run_box.visible = false
@@ -195,17 +195,19 @@ func _build_run_card() -> void:
 	run_title = Label.new()
 	run_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	run_title.add_theme_font_override("font", TITLE_FONT)
-	run_title.add_theme_font_size_override("font_size", 78)
+	run_title.add_theme_font_size_override("font_size", MenuLook.ENDING)
 	run_title.add_theme_constant_override("outline_size", 10)
 	run_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	run_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	run_box.add_child(run_title)
+	MenuLook.hand_behind(run_title, "DIED", 330.0)        # only when the heading has that word in it
 
 	run_sub = Label.new()
 	run_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	run_sub.add_theme_font_override("font", SUB_FONT)
-	run_sub.add_theme_font_size_override("font_size", 20)
+	run_sub.add_theme_font_override("font", TITLE_FONT)
+	run_sub.add_theme_font_size_override("font_size", MenuLook.TEXT)
 	run_sub.add_theme_color_override("font_color", Color(0.78, 0.80, 0.86, 1.0))
+	Words.ink(run_sub, MenuLook.TEXT)
 	run_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	run_box.add_child(run_sub)
 
@@ -250,7 +252,7 @@ var survive_max_wait := 20.0       # …then a key continues; after this it cont
 var _continue_pressed := false
 var _awaiting_continue := false
 
-const END_DIED_COLOR := Color(0.78, 0.08, 0.06)
+const END_DIED_COLOR := Words.CREAM          # the blood is the handprint behind it (red on red could not be read)
 
 
 func end_card(heading: String, line: String, heading_color: Color, hold: float = 2.4) -> bool:
@@ -260,6 +262,7 @@ func end_card(heading: String, line: String, heading_color: Color, hold: float =
 	rect.visible = true
 	await _fade(1.0, 1.1)                                  # slower than a door fade — it's an ending
 	run_title.text = heading
+	MenuLook.place_hand(run_title, "DIED")
 	run_title.add_theme_color_override("font_color", heading_color)
 	run_sub.text = line
 	run_box.visible = true

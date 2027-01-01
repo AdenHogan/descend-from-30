@@ -1068,6 +1068,7 @@ func save_profile() -> void:
 	cfg.set_value("resume", "run", current_run)
 	cfg.set_value("resume", "wallet", wallet_balance)
 	cfg.set_value("resume", "survivors", current_survivor_state())
+	cfg.set_value("resume", "cast", [run_character(1), run_character(2), run_character(3)])      # whose faces the save slot shows
 	cfg.save(profile_path())
 
 
@@ -1097,7 +1098,7 @@ func slot_summary(slot: int) -> Dictionary:
 	var out := {
 		"slot": slot, "exists": false, "tutorial_completed": false,
 		"runs_made": 0, "runs_successful": 0, "playtime_seconds": 0.0,
-		"wallet": 0, "survivors": ["", "", ""],
+		"wallet": 0, "survivors": ["", "", ""], "cast": [],
 		"has_save": false, "floor": 0, "run": 1, "valour": 0, "permanent": 0,
 	}
 	var cfg := ConfigFile.new()
@@ -1113,6 +1114,7 @@ func slot_summary(slot: int) -> Dictionary:
 		out["playtime_seconds"] = float(cfg.get_value("stats", "playtime_seconds", 0.0))
 		out["wallet"] = int(cfg.get_value("resume", "wallet", 0))
 		out["survivors"] = cfg.get_value("resume", "survivors", ["", "", ""])
+		out["cast"] = cfg.get_value("resume", "cast", [])
 		out["floor"] = int(cfg.get_value("resume", "floor", 0))
 		out["run"] = int(cfg.get_value("resume", "run", 1))
 		out["valour"] = int(cfg.get_value("valour", "points", cfg.get_value("legacy", "points", 0)))

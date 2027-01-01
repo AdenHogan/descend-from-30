@@ -9,6 +9,7 @@ func _ready() -> void:
 	save_quit_submenu.visible = false
 	$Control/PanelContainer/VBoxContainer/Resume.pressed.connect(_on_resume)
 	_add_settings_button()
+	_dress()
 	$Control/PanelContainer/VBoxContainer/"Save and Quit".pressed.connect(_on_save_quit)
 	$Control/PanelContainer/VBoxContainer/"Quit Without Saving".pressed.connect(_on_quit_without_saving)
 
@@ -25,6 +26,21 @@ func _add_settings_button() -> void:
 	$Control/SaveQuitSubmenu/VBoxContainer/"Return to Title".pressed.connect(_on_save_to_title)
 	$Control/SaveQuitSubmenu/VBoxContainer/"Exit to Desktop".pressed.connect(_on_save_to_desktop)
 	$Control/SaveQuitSubmenu/VBoxContainer/Cancel.pressed.connect(_on_submenu_cancel)
+
+## The menus' own look (menu_look.gd): words down the left of the darkened game, no box round them.
+func _dress() -> void:
+	for panel in [$Control/PanelContainer, $Control/SaveQuitSubmenu]:
+		panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		panel.get_node("VBoxContainer").add_theme_constant_override("separation", 4)
+		for c in panel.get_node("VBoxContainer").get_children():
+			if c is Button:
+				c.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				c.custom_minimum_size = Vector2(0, 44)
+				MenuLook.word(c)
+			elif c is Label:
+				MenuLook.label(c, MenuLook.HEAD)
+				c.custom_minimum_size = Vector2(0, 92)
+
 
 func toggle(should_show: bool) -> void:
 	visible = should_show

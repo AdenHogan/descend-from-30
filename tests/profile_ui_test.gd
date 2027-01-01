@@ -24,12 +24,8 @@ func _ready() -> void:
 	for slot in range(1, WorldState.SLOT_COUNT + 1):
 		var root := "Slot%d" % slot
 		chk(s.get_node_or_null(root) != null, "%s exists" % root)
-		for child in ["SelectBorder", "Card", "Name", "Emblem", "RunCaption",
-				"RunPlace", "RunName", "Playtime", "Status", "RunsMade",
-				"RunsWon", "SelectButton", "SurvivorCaption", "Money",
-				"Survivor1", "Survivor2", "Survivor3",
-				"SurvivorFace1", "SurvivorFace2", "SurvivorFace3",
-				"SurvivorTag1", "SurvivorTag2", "SurvivorTag3"]:
+		for child in ["SelectBorder", "Card", "Name", "Emblem", "RunPlace", "RunName", "Playtime", "RunsMade", "RunsWon", "SelectButton", "MoneyIcon", "Money",
+				"SurvivorFace1", "SurvivorFace2", "SurvivorFace3", "SurvivorTag1", "SurvivorTag2", "SurvivorTag3"]:
 			chk(s.get_node_or_null("%s/%s" % [root, child]) != null,
 				"%s/%s exists" % [root, child])
 	# Nothing in the scene may swallow world clicks the way HUD labels once did.
@@ -63,6 +59,10 @@ func _ready() -> void:
 	WorldState.save_game("res://scenes/hallway.tscn")
 	chk(s.slot_action(1) == "continue",
 		"slot with a save: double click RESUMES it, never overwrites (%s)" % s.slot_action(1))
+	s._refresh()
+	chk(s.get_node("Slot1/Emblem").texture != null and WorldState.slot_summary(1)["cast"][0] == WorldState.current_character(), "the slot shows the face of whoever is being played")
+	chk(s.get_node("Slot1/SurvivorFace2").modulate.v < 0.05, "...and somebody still to come only as a shape")
+	chk(not String(s.get_node("Slot1/Money").text).contains("$"), "no dollars in Britain")
 	WorldState.delete_slot(1)
 	s.get_parent().remove_child(s)
 

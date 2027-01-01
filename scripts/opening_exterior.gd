@@ -57,22 +57,34 @@ const LOGO_SCALE := 0.25                # 2400 px wide -> 600 px on the 1152 x 6
 const LOGO_CENTRE := Vector2(576.0, 195.0)
 const TEXT_RISE := 10.0                 # the words settle this far (px) as they fade in
 const SHADOW_DROP := 3.0                # the lettering casts a soft shadow (no panel behind the logo): cream words would wash into a bright morning sky and its clouds
+const BORDER := 7.0                     # how far (screen px) the lettering's black border stands out round it ...
+const BORDER_HEAVY := 4.0               # ... and how much further on the side away from the light, below and to the right
 const SHADOW_SHADER_CODE := "shader_type canvas_item;
-// the lettering's own shape, blurred by sampling its mipmaps (the texture is 2400 px shown at ~600, so level 3 is ~2 px of screen and level 5 ~8 px), tinted night-dark.
-// The shadow is only ever AROUND the letters: it is taken out under their solid bodies (sampled where the lettering really stands, `drop_texels` above this
+// THE LETTERING'S BLACK BORDER (owner 2027-01-01: 'a black stylised thick border around the back of the logo text so it pops... it's a bit beige and melts a little into the sky'): the letters' own
+// shape grown by `reach` texels all round and swept a little down and right, so it is heavier there, like a cut-out; then a faint soft edge (mipmaps: level 5 is ~8 px of screen).
+// It is only ever AROUND the letters: it is taken out under their solid bodies (sampled where the lettering really stands, `drop_texels` above this
 // sprite), so while the words fade in the cream is never laid over something dark (that read as black letters that then turned cream).
-uniform float tight_lod = 3.0;
+uniform float reach = 28.0;
+uniform float heavy = 16.0;
 uniform float wide_lod = 5.0;
-uniform float tight_gain = 1.5;
-uniform float wide_gain = 1.6;
-uniform float strength = 0.62;
-uniform float halo = 0.30;
+uniform float halo = 0.35;
 uniform float drop_texels = 12.0;
+float grown(vec2 at, vec2 px, sampler2D tex) {
+	float m = textureLod(tex, at, 1.0).a;
+	for (int i = 0; i < 16; i++) {
+		float a = float(i) * 0.3926991;
+		vec2 d = vec2(cos(a), sin(a)) * px;
+		m = max(m, max(textureLod(tex, at + d * reach, 1.0).a, textureLod(tex, at + d * reach * 0.55, 1.0).a));
+	}
+	return m;
+}
 void fragment() {
-	float tight = clamp(textureLod(TEXTURE, UV, tight_lod).a * tight_gain, 0.0, 1.0);
-	float wide = clamp(textureLod(TEXTURE, UV, wide_lod).a * wide_gain, 0.0, 1.0);
-	float body = smoothstep(0.80, 1.0, textureLod(TEXTURE, UV + vec2(0.0, drop_texels * TEXTURE_PIXEL_SIZE.y), 2.0).a);
-	COLOR = vec4(0.02, 0.012, 0.035, clamp(tight * strength + wide * halo, 0.0, 0.85) * (1.0 - body));
+	vec2 px = TEXTURE_PIXEL_SIZE;
+	vec2 at = UV + vec2(0.0, drop_texels * px.y);
+	float edge = max(grown(at, px, TEXTURE), max(grown(at - vec2(heavy * 0.5) * px, px, TEXTURE), grown(at - vec2(heavy) * px, px, TEXTURE)));
+	float wide = clamp(textureLod(TEXTURE, UV, wide_lod).a * 1.6, 0.0, 1.0);
+	float body = smoothstep(0.80, 1.0, textureLod(TEXTURE, at, 2.0).a);
+	COLOR = vec4(0.025, 0.015, 0.03, max(smoothstep(0.35, 0.65, edge), wide * halo) * (1.0 - body));
 }
 "
 # THE GROWTH WRITHES (owner round 49d: "those vines on the night exterior… make them sort of wriggle, as if they are trying to consume the building"). The sick
@@ -397,6 +409,8 @@ func _build() -> bool:
 	sh_code.code = SHADOW_SHADER_CODE
 	sh_mat.shader = sh_code
 	sh_mat.set_shader_parameter("drop_texels", SHADOW_DROP / LOGO_SCALE)
+	sh_mat.set_shader_parameter("reach", BORDER / LOGO_SCALE)
+	sh_mat.set_shader_parameter("heavy", BORDER_HEAVY / LOGO_SCALE)
 	title_shadow.material = sh_mat
 	title_words = _logo_layer("TitleText", LOGO_TEXT)
 

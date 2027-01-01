@@ -421,3 +421,4 @@ Latest rounds (detail in the log): 49n the interact arbiter; 49o-49t hiding plac
 78 **sound**: every blow, body, grunt, step and handled thing goes through `scripts/foley.gd` (a swing is the air; `Foley.hit` when it lands); a new recording needs a recipe and a caller (`fight_sound_test`).
 79 **music for places**: `Game.place_mood` picks the bed, `music_claim` is for what is louder than a place, `music_sting` for a phrase; a new scene needs a line in `place_mood` (`tools/gen_music_places.py`).
 80 **controls like the games people know**: a touch button is a sign and a small word (`tools/art/touch_icons.py`, `SIGNS`), the big one shows what is in hand; double click / tap runs, in either stance; a blow while searching brings up combat.
+81 **the menus match**: every menu's words go through `scripts/menu_look.gd` (`MenuLook`, a pixel face, sizes in multiples of 16); the logo's lettering is the logo's alone.

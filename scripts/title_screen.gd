@@ -55,6 +55,7 @@ func _ready() -> void:
 func _connect(path: String, fn: Callable) -> void:
 	var n := get_node_or_null(path)
 	if n != null:
+		MenuLook.word(n, MenuLook.WORD)
 		n.pressed.connect(fn)
 
 

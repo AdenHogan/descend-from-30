@@ -9,8 +9,11 @@ const Scheme := preload("res://scripts/input_scheme.gd")
 
 const SCREEN_W = 1152.0
 const SCREEN_H = 648.0
-const COL_W := 150.0
-const LABEL_W := 220.0
+const COLS := [176.0, 140.0, 224.0, 130.0]          # the four slots, as wide as their longest word ("Left stick right")
+const HEADS := ["Keyboard", "Or", "Gamepad", "Or"]
+const LABEL_W := 356.0
+const ROW_H := 38.0
+const EDGE := 40.0
 
 var rows: VBoxContainer = null
 var listening_action: String = ""
@@ -37,61 +40,60 @@ func _ready() -> void:
 func _build() -> void:
 	var dim = ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.02, 0.03, 0.03, 0.97)
+	dim.color = Color(MenuLook.VEIL, 0.95)
 	add_child(dim)
 
-	var panel = PanelContainer.new()
-	panel.position = Vector2(SCREEN_W / 2 - 480, 22)
-	panel.custom_minimum_size = Vector2(960, SCREEN_H - 44)
-	add_child(panel)
-
+	# the whole screen, no panel: big words (owner 2027-01-01: "those options buttons are so bland and small too")
 	var margin = MarginContainer.new()
-	for side in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, 18)
-	for side in ["top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12)
-	panel.add_child(margin)
+	margin.position = Vector2(EDGE, 14)
+	margin.custom_minimum_size = Vector2(SCREEN_W - EDGE * 2.0, SCREEN_H - 26)
+	margin.size = margin.custom_minimum_size
+	add_child(margin)
 
 	var vbox = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 4)
 	margin.add_child(vbox)
 
 	var title = Label.new()
-	title.text = "CONTROLS"
-	title.add_theme_font_size_override("font_size", 22)
+	title.text = "Settings"
+	MenuLook.label(title, MenuLook.HEAD)
 	vbox.add_child(title)
-	var hint = Label.new()
-	hint.text = "Pick a slot, then press the key, mouse button or pad button you want.   Del clears it · Esc cancels · a button another action uses is swapped."
-	hint.add_theme_font_size_override("font_size", 11)
-	hint.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6, 1.0))
-	vbox.add_child(hint)
-
 	# --- options -------------------------------------------------------------------------------
 	var opts = HBoxContainer.new()
 	opts.add_theme_constant_override("separation", 12)
 	vbox.add_child(opts)
 	var l1 = Label.new()
-	l1.text = "Controller buttons"
+	l1.text = "Controller"
+	MenuLook.label(l1)
 	opts.add_child(l1)
 	pad_style_pick = OptionButton.new()
 	for t in ["Auto-detect", "Xbox", "PlayStation", "Nintendo"]:
 		pad_style_pick.add_item(t)
 	pad_style_pick.item_selected.connect(func(i: int): SettingsManager.set_pad_style(["auto", "xbox", "playstation", "nintendo"][i]))
+	MenuLook.field(pad_style_pick)
+	pad_style_pick.custom_minimum_size = Vector2(190, ROW_H)
 	opts.add_child(pad_style_pick)
 	var l2 = Label.new()
-	l2.text = "   Touch controls"
+	l2.text = "  Touch"
+	MenuLook.label(l2)
 	opts.add_child(l2)
 	touch_pick = OptionButton.new()
 	for t in ["Auto", "Always on", "Off"]:
 		touch_pick.add_item(t)
 	touch_pick.item_selected.connect(func(i: int): SettingsManager.set_touch_mode(["auto", "on", "off"][i]))
+	MenuLook.field(touch_pick)
+	touch_pick.custom_minimum_size = Vector2(160, ROW_H)
 	opts.add_child(touch_pick)
 	flash_check = CheckBox.new()                       # round 50u: the Seam's colours go round slower, its slash animates at half speed, its death flash is capped
 	flash_check.text = "Reduce flashing lights"
 	flash_check.tooltip_text = "Slows the colours of the glowing things and softens their flashes."
 	flash_check.toggled.connect(func(on: bool): SettingsManager.set_reduce_flashing(on))
+	MenuLook.tick_box(flash_check)
 	opts.add_child(flash_check)
-	vbox.add_child(HSeparator.new())
+	var hint = Label.new()
+	hint.text = "Pick one, then press the new button.  Del clears it, Esc cancels."
+	MenuLook.label(hint, MenuLook.TEXT, MenuLook.FAINT)
+	vbox.add_child(hint)
 
 	# --- column heads ----------------------------------------------------------------------------
 	var head = HBoxContainer.new()
@@ -102,19 +104,20 @@ func _build() -> void:
 	head.add_child(spacer)
 	for s in Scheme.SLOTS:
 		var h = Label.new()
-		h.text = Scheme.SLOT_TITLES[s]
-		h.custom_minimum_size = Vector2(COL_W, 0)
-		h.add_theme_font_size_override("font_size", 12)
-		h.add_theme_color_override("font_color", Color(0.89, 0.647, 0.247))
+		h.text = HEADS[Scheme.SLOTS.find(s)]
+		h.custom_minimum_size = Vector2(COLS[Scheme.SLOTS.find(s)], 0)
+		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		h.clip_text = true
+		MenuLook.label(h, MenuLook.TEXT, Words.GOLD)
 		head.add_child(h)
 
 	var scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(0, SCREEN_H - 250)
+	scroll.custom_minimum_size = Vector2(0, 200)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vbox.add_child(scroll)
 	rows = VBoxContainer.new()
-	rows.add_theme_constant_override("separation", 2)
+	rows.add_theme_constant_override("separation", 4)
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(rows)
 
@@ -123,20 +126,21 @@ func _build() -> void:
 		if a["group"] != group:
 			group = a["group"]
 			var g = Label.new()
-			g.text = group.to_upper()
-			g.add_theme_font_size_override("font_size", 12)
-			g.add_theme_color_override("font_color", Color(0.55, 0.75, 0.6))
+			g.text = group
+			MenuLook.label(g, MenuLook.TEXT, Words.GOLD)
 			rows.add_child(g)
 		var row = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
 		var label = Label.new()
 		label.text = a["label"]
-		label.add_theme_font_size_override("font_size", 13)
+		MenuLook.label(label)
+		label.clip_text = true
 		label.custom_minimum_size = Vector2(LABEL_W, 0)
 		row.add_child(label)
 		for slot in range(4):
 			var btn = Button.new()
-			btn.custom_minimum_size = Vector2(COL_W, 24)
+			MenuLook.field(btn)
+			btn.custom_minimum_size = Vector2(COLS[slot], ROW_H)
 			btn.clip_text = true
 			btn.pressed.connect(_on_bind_pressed.bind(a["id"], slot, btn))
 			row.add_child(btn)
@@ -146,25 +150,26 @@ func _build() -> void:
 		rows.add_child(row)
 
 	note_label = Label.new()
-	note_label.add_theme_font_size_override("font_size", 12)
-	note_label.add_theme_color_override("font_color", Color(0.95, 0.8, 0.45))
+	MenuLook.label(note_label, MenuLook.TEXT, Words.GOLD)
 	note_label.text = " "
-	vbox.add_child(note_label)
 
 	var footer = HBoxContainer.new()
-	footer.add_theme_constant_override("separation", 10)
+	footer.add_theme_constant_override("separation", 30)
 	vbox.add_child(footer)
-	var reset = Button.new()
-	reset.text = "Reset to Defaults"
-	reset.custom_minimum_size = Vector2(180, 30)
-	reset.pressed.connect(_on_reset)
-	footer.add_child(reset)
 	var back = Button.new()
-	back.text = "Back"
-	back.custom_minimum_size = Vector2(120, 30)
-	back.pressed.connect(close)
-	footer.add_child(back)
 	back.name = "BackButton"
+	back.text = "Back"
+	back.pressed.connect(close)
+	var reset = Button.new()
+	reset.text = "Reset to defaults"
+	reset.pressed.connect(_on_reset)
+	for b in [back, reset]:
+		MenuLook.word(b)
+		b.custom_minimum_size = Vector2(150, 40)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		footer.add_child(b)
+	reset.custom_minimum_size.x = 260
+	footer.add_child(note_label)                     # what just happened, beside the two words
 	_refresh_labels()
 
 
@@ -191,7 +196,7 @@ func _on_bind_pressed(action: String, slot: int, btn: Button) -> void:
 	listening_action = action
 	listening_slot = slot
 	listening_button = btn
-	btn.text = "press…" if slot < 2 else "press a pad button…"
+	btn.text = "press…" if slot < 2 else "press one…"
 	note_label.text = " "
 
 

@@ -27,7 +27,7 @@ func _ready() -> void:
 # WRAPS, so no line can run off an edge however the window is shaped (owner round 49d: on a full-screen fit-to-aspect window the
 # fixed-size, non-wrapping labels grew rightward from their left edge — the run lines ran off the screen and the block sat off-centre).
 const SIDE_MARGIN := 146.0
-const HEAD_FONT := preload("res://assets/fonts/PixelOperator8-Bold.ttf")
+const HEAD_FONT := MenuLook.FONT
 const BODY_FONT := preload("res://assets/fonts/PixelOperator8.ttf")
 
 
@@ -50,18 +50,19 @@ func _build_ui() -> void:
 	column.name = "Column"
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", 4)
 	margin.add_child(column)
 
 	var headline: Label
 	if final_survived:
-		headline = _line(column, "YOU MADE IT OUT", 48, Color(0.55, 0.85, 0.55), HEAD_FONT)
+		headline = _line(column, "YOU MADE IT OUT", MenuLook.HEAD, Color(0.55, 0.85, 0.55), HEAD_FONT)
 	elif any_survived:
-		headline = _line(column, "THE BUILDING TAKES ITS DUE", 48, Color(0.85, 0.72, 0.45), HEAD_FONT)
+		headline = _line(column, "THE BUILDING TAKES ITS DUE", MenuLook.HEAD, Color(0.85, 0.72, 0.45), HEAD_FONT)
 	else:
-		headline = _line(column, "YOU DIED", 48, Color(0.82, 0.30, 0.30), HEAD_FONT)
+		headline = _line(column, "YOU DIED", MenuLook.ENDING, Words.CREAM, HEAD_FONT)
+		MenuLook.hand_behind(headline, "DIED", 300.0)
 	headline.name = "Headline"
-	_gap(column, 22)
+	_gap(column, 14)
 
 	# The three characters' fates, morning → afternoon → night — and the Descent Valour each
 	# run's depth earned (WorldState.finish_session scored it on the way here). Each run is a line of its own
@@ -87,19 +88,19 @@ func _build_ui() -> void:
 				extra.append("%d quest%s" % [int(r["quests"]), "" if int(r["quests"]) == 1 else "s"])
 			if int(r.get("npcs", 0)) > 0:
 				extra.append("%d aided" % int(r["npcs"]))
-		_line(column, line, 18, Color(0.82, 0.83, 0.88), BODY_FONT)
+		_line(column, line, MenuLook.TEXT, Words.CREAM, HEAD_FONT)
 		if not extra.is_empty():
-			_line(column, ", ".join(extra), 14, Color(0.58, 0.60, 0.66), BODY_FONT)
+			_line(column, ", ".join(extra), 16, MenuLook.FAINT.lightened(0.15), BODY_FONT)
 	if not scored.is_empty():
 		_gap(column, 14)
-		_line(column, "DESCENT VALOUR  +%d   (banked %d)" % [int(WorldState.last_valour.get("total", 0)), WorldState.valour], 18, Color(0.82, 0.83, 0.88), BODY_FONT)
+		_line(column, "Descent Valour  +%d   (banked %d)" % [int(WorldState.last_valour.get("total", 0)), WorldState.valour], MenuLook.TEXT, Words.GOLD, HEAD_FONT)
 	if not WorldState.carry_items.is_empty():
 		var names: Array = []
 		for d in WorldState.carry_items:
 			names.append(WorldState._handoff_label(WorldState.instance_from_dict(d)))
 		_gap(column, 6)
-		_line(column, "The shopkeeper keeps for your next game: %s" % ", ".join(names), 14, Color(0.58, 0.60, 0.66), BODY_FONT)
-	_gap(column, 34)
+		_line(column, "The shopkeeper keeps for your next game: %s" % ", ".join(names), 16, MenuLook.FAINT.lightened(0.15), BODY_FONT)
+	_gap(column, 18)
 
 	var btn = _button(column, "Return to Title")
 	btn.name = "TitleButton"
@@ -132,6 +133,8 @@ func _line(parent: Control, text: String, size: int, color: Color, font: Font) -
 	l.add_theme_font_override("font", font)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
+	l.add_theme_constant_override("outline_size", MenuLook.outline(size))
+	l.add_theme_color_override("font_outline_color", Words.INK)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
 	return l
@@ -147,7 +150,8 @@ func _gap(parent: Control, h: float) -> void:
 func _button(parent: Control, text: String) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(220, 44)
+	MenuLook.word(b)
+	b.custom_minimum_size = Vector2(260, 40)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	parent.add_child(b)
 	return b

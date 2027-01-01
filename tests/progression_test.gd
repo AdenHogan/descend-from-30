@@ -3,7 +3,7 @@ extends Node
 # PROGRESSION tiers 2 + 3 (docs/PROGRESSION.md):
 #  - RUN BOONS: this character's first visit to each merchant (25/20/15/10/5) offers a pick-1-of-2
 #    boon in the merchant's window, after the upgrade (round 33); it lasts until the time skip.
-#  - DESCENT VALOUR: the end of a 3-run session scores each run's depth into Valour (profile) and
+#  - Descent Valour: the end of a 3-run session scores each run's depth into Valour (profile) and
 #    offers up to 3 perks ACQUIRED that session (random, unweighted); buy one to keep forever (max
 #    10, tradeable). A permanent perk applies to every new game and leaves the temporary pools.
 # Run: godot --headless res://tests/progression_test.tscn
@@ -674,7 +674,7 @@ func _test_game_over_screen() -> void:
 	var txt := ""
 	for c in go.find_children("*", "Label", true, false):
 		txt += c.text + "\n"
-	check(txt.contains("DESCENT VALOUR") and txt.contains("+%d" % int(WorldState.last_valour["total"])), "the Valour total is on screen")
+	check(txt.contains("Descent Valour") and txt.contains("+%d" % int(WorldState.last_valour["total"])), "the Valour total is on screen")
 	go.open_legacy()
 	var ui = go.legacy_ui
 	check(ui != null and ui.visible and ui.tab == "offer", "the offer tab opens")

@@ -889,9 +889,11 @@ func _layout_kit_shade() -> void:
 	if kit_shade == null:
 		kit_shade = _soft_shade()
 		$Control.move_child(kit_shade, portrait.get_index())       # behind the avatar too
-	var r := Rect2(equip_box.position, equip_box.size)
-	if pack_button != null and is_instance_valid(pack_button) and pack_button.visible:
-		r = r.merge(Rect2(pack_button.position + Vector2(0.0, KIT_BAG_TOP), Vector2(PACK_BTN_W, KIT_BAG_FOOT - KIT_BAG_TOP)))
+	var r := Rect2(equip_box.position, equip_box.size) if equip_box.has_item else Rect2()          # with empty hands there is only the bag to lie behind
+	var bag: bool = pack_button != null and is_instance_valid(pack_button) and pack_button.visible
+	kit_shade.visible = bag or equip_box.has_item
+	if bag:
+		r = Rect2(pack_button.position + Vector2(0.0, KIT_BAG_TOP), Vector2(PACK_BTN_W, KIT_BAG_FOOT - KIT_BAG_TOP)) if not equip_box.has_item else r.merge(Rect2(pack_button.position + Vector2(0.0, KIT_BAG_TOP), Vector2(PACK_BTN_W, KIT_BAG_FOOT - KIT_BAG_TOP)))
 	r = r.grow_individual(2.0, 6.0, 8.0, 4.0)
 	kit_shade.position = r.position
 	kit_shade.size = r.size
@@ -1515,6 +1517,7 @@ func _update_equipped_chip() -> void:
 	var inst = WorldState.get_instance_at(selected_slot) if selected_slot >= 0 and selected_slot < WorldState.inventory.size() else null
 	if inst == null:
 		equip_box.clear_item()
+		_layout_kit_shade()
 		return
 	var d: Dictionary = inst.get_data()
 	var max_d: int = inst.get_max_durability()
@@ -1531,6 +1534,7 @@ func _update_equipped_chip() -> void:
 	if d.get("is_torch", false):
 		frac = WorldState.torch_fraction(inst)          # the vial is the battery: it drains as the torch burns, and is empty when the torch is dead
 	equip_box.set_item(ItemData.get_texture(inst.item_id), frac, broken, ammo, d.get("is_weapon", false))
+	_layout_kit_shade()
 
 
 ## What the player's hand can DO right now, for the touch overlay's big contextual button and the in-hand box's tap
