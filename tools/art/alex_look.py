@@ -148,6 +148,11 @@ STRIPE = {'south-east': 28, 'south': 28, 'east': 28, 'north-east': 27, 'north': 
 BODY = {'south-east': range(5, 15), 'south': range(5, 15), 'east': (1, 2, 7, 8, 9, 10, 11), 'north-east': range(3, 13), 'north': range(5, 15)}         # ... and the columns it is on: the body, never the sleeves ("it just looks like one unbroken line")
 BANDS = ({'H': 'W', 'L': 'W', 'T': 'W', 'D': 'X', 'K': 'Y'}, {'H': 'O', 'L': 'O', 'T': 'O', 'D': 'P', 'K': 'Q'})
 
+KEYS = ('d0a644', 'f6dc84', 'e4eaee', '9aa8b2')
+
+
+def ink(h): return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+
 
 def picture(d):
     """His whole figure from one side, on the service's 64 px canvas."""
@@ -157,7 +162,13 @@ def picture(d):
         for x in range(f.width): px[x, y0 + y] = (0, 0, 0, 0)
         if 0 <= y0 + y - STRIPE[d] < 2: r = ''.join(BANDS[y0 + y - STRIPE[d]].get(k, k) if x in BODY[d] else k for x, k in enumerate(r))
         for x, k in enumerate(r):
-            if k != '.': px[x0 + x, y0 + y] = tuple(int(PAL[k][i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+            if k != '.': px[x0 + x, y0 + y] = ink(PAL[k])
+    if d in ('north', 'north-east'):                                         # the keys at the front of his right hip: hidden by him from behind, their edge alone when he is turned away
+        for y in range(42, 48):
+            for x in range(x0, x0 + 19):
+                if px[x, y][3] and '%02x%02x%02x' % px[x, y][:3] in KEYS: px[x, y] = ink(PAL['t'])
+        if d == 'north-east':
+            for y, k in ((43, 'd0a644'), (44, 'e4eaee'), (45, '9aa8b2')): px[max(x for x in range(x0, x0 + 16) if px[x, y][3]), y] = ink(k)
     return f
 
 
