@@ -3642,3 +3642,5 @@ Painkillers in bathrooms 3 -> 2, so bandages are "a bit more common than painkil
 **Round 84n (her turned-away view):** the owner: "the NE profile, the arms are incorrectly positioned". Facing away to the right, the NEAR arm is the one on the RIGHT of the picture and lies over the back; the far one is a dark edge on the left, and the far leg is darker with its foot a row higher. Redrawn so, with the eye showing as in the others. The stills of Joe, Vivianne and Alex were looked at in all five views: right already. Their animations were not re-looked at for this.
 
 **Round 84o (her side view again):** no nose, and the chin halfway between the two ("a bit manic jawish"): the face drops straight to the mouth and rounds in by a pixel a row.
+
+**Round 84p (her arms like the others, every view):** turned away: the near arm bends at the elbow with the hand forward at the waist, the far one is a dark sleeve two pixels wide with its hand. From the front side: the far hand three rows higher than the near one. Front and back: hands a pixel wider. Side: the far sleeve a dark edge behind the back.
