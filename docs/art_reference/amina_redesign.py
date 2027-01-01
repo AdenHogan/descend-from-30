@@ -216,7 +216,7 @@ dk=dict(P); dk.update({'p':'3e4e78','q':'2b3758','r':'1e2640','s':'566a9a'})
 opts=[('Joe',None),('1: blue jeans',full(J1,JL*9,['......ssssp.sssp..'],SHOE)),('2: jeans, boots',full(J1,JL*7,BOOT)),('3: dark jeans',full(J1,JL*10,SHOE,pal=dk)),('4: denim skirt',full(SK,TI*8,SHOE,pal=den))]
 # sixth look (owner: "previous designs were fine just the skirt was looking too triangular"): the SECOND look's body, jacket and legs exactly as they were, and a skirt that hangs straight
 def worn(legs,pal=P):
-    sk=['...fdd.mmmmmmmnnff','....ff.mmmmmmmnnf.']+['......lmmmmmmmnn..','......lmnmmmnmnn..','......lmnmmmnmnn..','......lmnmmmnmnn..']+['......nnnnnnnnnn..']
+    sk=['...fddmmmmmmmmnnff','....fflmmmmmmmnnf.','.....lmmmmmmmmnn..']+['.....lmnmmmmnmnn..']*3+['.....nnnnnnnnnnn..']      # a pixel past the leg on both sides (owner)
     return im(HEAD+BODY[:14]+sk+legs,pal)
 bden=dict(den); bden.update({'y':'aa6a3e','z':'86502e'})
 opts=[('Joe',None),('A: black, tights',worn(LEGS)),('B: black, boots',worn(BOOTS,bare)),('C: denim, tights',worn(LEGS,den)),('D: denim, boots',worn(BOOTS,bden))]

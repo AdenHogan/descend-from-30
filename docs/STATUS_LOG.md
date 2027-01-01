@@ -3632,3 +3632,5 @@ Painkillers in bathrooms 3 -> 2, so bandages are "a bit more common than painkil
 **Round 84i (Amina, fifth drawings):** "skirt is too tight now like booty shorts. Hate it"; "Don't make her so slim". Loose pleated skirts were drawn and dropped (they ballooned). Now a fuller build (still hers: smaller shoulders than Joe, hips, legs together) and a bigger red jacket: 1 blue jeans with turn-ups, 2 jeans and boots, 3 dark jeans, 4 denim skirt and tights. Waiting on the pick.
 
 **Round 84j (Amina, sixth drawings):** "Previous designs were fine just the skirt was looking too triangular": back to the SECOND look (84f: its body, cropped red jacket, legs) with only the skirt changed: it hangs straight, two pleats, never a line down the middle (that reads as shorts). A black and tights, B black and boots, C denim and tights, D denim and boots. The fuller and slimmer builds (84h, 84i) are not wanted. Waiting on A to D and the spend.
+
+**Round 84k:** the skirt is one pixel wider on the left, so it hangs a pixel past the leg on both sides (the owner).
