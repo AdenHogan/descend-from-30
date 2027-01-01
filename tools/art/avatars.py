@@ -50,14 +50,30 @@ PUR, PUR2 = (104, 48, 104), (142, 76, 124)
 BAN, BAN2, BAN3 = (240, 242, 240), (188, 196, 204), (120, 126, 140)      # a cold white, so it is never taken for fair hair or pale skin (the owner, of Joe and Vivianne)
 BONE, BONE2, BONE3 = (232, 222, 196), (186, 170, 138), (128, 110, 84)
 INK, EYE, WHITE, TONGUE = (18, 14, 20), (8, 6, 10), (240, 236, 226), (168, 62, 66)
+EYE_GROWS = True                                  # to the left: where eyes.py took it from
 SWEAT = (150, 206, 232)
+
+
+def open_eyes(a, left=EYE_GROWS):
+    """Their eyes are 3 px wide on the body (eyes.py), which is between one true pixel and two; up close they are two, as Joe's are. Each grows back by a pixel."""
+    a = a.copy(); black = (a[..., :3] == 0).all(-1) & (a[..., 3] > 0)
+    for y in range(a.shape[0]):
+        x = 1
+        while x < a.shape[1] - 4:
+            if black[y, x] and not black[y, x - 1]:
+                n = 1
+                while black[y, x + n]: n += 1
+                if n == 3: a[y, x - 1 if left else x + 3] = a[y, x]
+                x += n
+            x += 1
+    return a
 
 
 def native(name):
     """The first idle frame at its true pixel size. The sheet is a 1.75x nearest blow-up: the phase is the one that rebuilds it best."""
     b = Image.open(os.path.join(ROOT, 'assets/players', name + '_v2', 'idle.png')).convert('RGBA')
     k = b.height
-    a = np.array(b.crop((0, 0, k, k)))
+    a = open_eyes(np.array(b.crop((0, 0, k, k)))) if name != 'joe' else np.array(b.crop((0, 0, k, k)))
     n = int(k / SCALE)
     best = None
     for oy in np.arange(-1, 1, .125):

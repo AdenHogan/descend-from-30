@@ -126,7 +126,7 @@ def shots(tidy=True):
     if tidy:
         for name, i in sorted({(n, v[0]) for table in (AA.STRAYS, AA.FILLS) for n, vs in table.items() for v in vs}):
             s = out[name][i]
-            strip = Image.open(os.path.join(ROOT, 'assets', 'players', 'joe_v2', file_of(name))).convert('RGBA')
+            strip = Image.open(os.path.join(HERE, 'joe_raw', file_of(name))).convert('RGBA')
             s.g = _tidied(name, i, s, strip.crop((i * CELL, 0, (i + 1) * CELL, CELL)))
     return out
 
@@ -397,7 +397,7 @@ def _main(argv):
     pal = {k: tuple(v)[:3] + (255,) for k, v in J.PAL.items() if v}
     bad = 0
     for name, row in all_.items():
-        want = Image.open(os.path.join(ROOT, 'assets', 'players', 'joe_v2', file_of(name))).convert('RGBA')
+        want = Image.open(os.path.join(HERE, 'joe_raw', file_of(name))).convert('RGBA')
         for i, s in enumerate(row):
             im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
             for y, x in zip(*np.nonzero(s.g != '.')):

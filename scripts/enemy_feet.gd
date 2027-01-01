@@ -111,6 +111,49 @@ static func _top_of_anim(sf: SpriteFrames, anim: StringName) -> Vector2:
 
 
 ## The animations a creature stands and walks in: "Idle" and every "Walk…" (art with neither: its first animation - Godot lists the names alphabetically).
+static var _skylines: Dictionary = {}          # SpriteFrames instance id -> {"anim#frame": PackedVector2Array of (column, first opaque row), texels from the frame's centre}
+
+
+const SOLID := 14                               # texels: a part of the body less deep or less wide than this (a raised claw, a finger) carries nothing
+
+
+## Is the drawing at least SOLID texels across here? (an arm straight up is deep enough, and still only an arm)
+static func _wide(img: Image, x: int, y: int) -> bool:
+	var n := 1
+	for way in [-1, 1]:
+		var q: int = x + way
+		while q >= 0 and q < img.get_width() and n < SOLID and img.get_pixel(q, y).a > 0.5:
+			n += 1
+			q += way
+	return n >= SOLID
+
+
+## The upper edge of the SOLID parts of the body in the frame `spr` is showing, one point a column, in texels from the frame's CENTRE (as drawn in the file, facing right). Empty when it cannot be read.
+static func skyline(spr: AnimatedSprite2D) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if spr == null or spr.sprite_frames == null or not spr.sprite_frames.has_animation(spr.animation):
+		return out
+	var key := "%s#%d" % [spr.animation, spr.frame]
+	var mine: Dictionary = _skylines.get_or_add(spr.sprite_frames.get_instance_id(), {})
+	if mine.has(key):
+		return mine[key]
+	var tex: Texture2D = spr.sprite_frames.get_frame_texture(spr.animation, spr.frame)
+	var img: Image = tex.get_image() if tex != null else null
+	if img != null and not img.is_empty():
+		if img.is_compressed():
+			img.decompress()
+		var mid := Vector2(img.get_width(), img.get_height()) * 0.5
+		for x in img.get_width():
+			var run := 0
+			for y in img.get_height():
+				run = run + 1 if img.get_pixel(x, y).a > 0.5 else 0
+				if run >= SOLID and _wide(img, x, y - SOLID / 2):
+					out.append(Vector2(x, y - (SOLID - 1 if run == SOLID else SOLID / 2)) - mid)
+					break
+	mine[key] = out
+	return out
+
+
 static func stance_animations(sf: SpriteFrames) -> Array:
 	var out: Array = []
 	if sf == null:

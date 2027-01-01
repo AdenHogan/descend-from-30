@@ -23,7 +23,9 @@ import joe_gait as G  # noqa: E402
 import back_look as BL  # noqa: E402
 import looked as LK  # noqa: E402
 import eyes as EY  # noqa: E402
+import hands as HA  # noqa: E402
 import joe_tidy as JT  # noqa: E402
+import joe_look as JL  # noqa: E402
 import walk_test as W  # noqa: E402
 import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
@@ -54,7 +56,7 @@ LEAPS = ('vault_up', 'vault_land', 'vault_fall')                             # t
 
 
 def airborne(key):
-    s = Image.open(os.path.join(PLAYERS, 'joe_v2', 'clip_%s.png' % key)).convert('RGBA')
+    s = Image.open(os.path.join(JL.RAW, 'clip_%s.png' % key)).convert('RGBA')
     return tuple(i for i in range(s.width // CELL) if s.crop((i * CELL, 0, (i + 1) * CELL, CELL)).getbbox()[3] < CELL)
 
 
@@ -280,7 +282,7 @@ def _arm(f, who, hip, side):
         cx, cy = sum(q[0] for q in hand) / len(hand), sum(q[1] for q in hand) / len(hand); sx, sy = f['chest'] - side * 12, f['top'] + 24 + 12 * f['full']
         ImageDraw.Draw(out).line([(cx, cy), (sx, sy)], fill=255, width=9)
         for q in hand: out.putpixel(q, 255)
-    keep = Image.new('RGBA', (CELL, CELL)); keep.paste(f['im'], (0, 0), Image.composite(f['im'].getchannel('A'), Image.new('L', (CELL, CELL)), out))
+    keep = Image.new('RGBA', (CELL, CELL)); keep.paste(f.get('shown', f['im']), (0, 0), Image.composite(f['im'].getchannel('A'), Image.new('L', (CELL, CELL)), out))
     return keep.crop((x - WINDOW // 2, y - WINDOW // 2, x + WINDOW // 2, y + WINDOW // 2))
 
 
@@ -313,6 +315,10 @@ def worn(strip, back, steady, who, name, bad):
     over, eye = SPINES.get(name[:-4], (False, {})); eye = eye.get(who, {})
     fs = [None if i in eye else _read(strip, i, who) for i in range(strip.width // CELL)]; seen = [f for f in fs if f]; rows, arms = [_laid(eye[i], name, over, CELL) if i in eye else None for i in range(len(fs))], [None] * len(fs)
     if not seen: return rows, arms
+    if who == 'joe':                                                          # (read off the drawing, shown in the clothes of the strip it lies over)
+        shown = JL.clean(strip)
+        for i, f in enumerate(fs):
+            if f: f['shown'] = shown.crop((i * CELL, 0, (i + 1) * CELL, CELL))
     pick = {}
     for group in ([seen] if steady else [[f] for f in seen]):                # one way of wearing it for the whole strip, or it twitches as they walk
         lean = sorted(f['head'] - f['chest'] for f in group)[len(group) // 2]
@@ -334,8 +340,8 @@ def wear(who, files, bad):
     folder, out, pieces = os.path.join(PLAYERS, who + '_v2'), {}, {}
     names = {n for n in os.listdir(folder) if n.endswith('.png')} | {n for n in files if n.endswith('.png')}
     for n in sorted(names):
-        if not n.startswith(('clip_', 'arm_', 'walk_', 'run_', 'idle')) or n.startswith(NOT_WORN) or 'preview' in n: continue
-        im = files.get(n) or Image.open(os.path.join(folder, n)).convert('RGBA')
+        if not n.startswith(('clip_', 'arm_', 'walk_', 'run_', 'idle')) or n.startswith(NOT_WORN) or 'preview' in n or 'native' in n: continue
+        im = files.get(n) or Image.open(os.path.join(JL.RAW if who == 'joe' else folder, n)).convert('RGBA')
         if im.height == CELL and im.width % CELL == 0: out[n], pieces[n] = worn(im, n.startswith(BACKS), not n.startswith(MOVING), who, n, bad)
     sheet = Image.new('RGBA', (WINDOW * max(len(p) for p in pieces.values()), WINDOW * len(pieces)))
     for y, n in enumerate(sorted(pieces)):
@@ -350,17 +356,18 @@ def main(argv):
     bad = []
     for who in DONE:
         files, faults = build(who); bad += faults
-        files = {n: EY.even(o, who) if n.endswith('.png') else o for n, o in files.items()}      # (every eye the same width, round 90)
+        files = {n: EY.even(HA.whole(o, who, n), who) if n.endswith('.png') else o for n, o in files.items()}      # (every eye the same width, round 90)
         wear(who, files, bad)
         for name, obj in files.items():
             p = os.path.join(PLAYERS, who + '_v2', name)
             if isinstance(obj, dict):
                 same = os.path.exists(p) and json.load(open(p, encoding='utf-8')) == json.loads(json.dumps(obj))
             else:
-                same = os.path.exists(p) and Image.open(p).size == obj.size and Image.open(p).convert('RGBA').tobytes() == obj.tobytes()
+                same = JL.same(name, obj) if who == 'joe' else os.path.exists(p) and Image.open(p).size == obj.size and Image.open(p).convert('RGBA').tobytes() == obj.tobytes()
             if same: continue
             if '--check' in argv: bad.append('STALE %s_v2/%s' % (who, name))
             elif isinstance(obj, dict): json.dump(obj, open(p, 'w', encoding='utf-8'), indent=1)
+            elif who == 'joe': JL.save(name, obj)
             else: obj.save(p)
         if '--sheet' in argv:
             pics = [(n, o) for n, o in files.items() if not isinstance(o, dict)]

@@ -211,6 +211,13 @@ else
 	echo "FAIL   logo backing — run: python3 tools/art/logo_backing.py"; head -3 "$LOG_DIR/_logo_backing.log"
 	bad=$((bad + 1))
 fi
+# JOE'S CLOTHES (round 90): his strips are shown with one colour a garment (tools/art/joe_look.py), made from the ones kept in tools/art/joe_raw; the idle is checked here, the rest by the assemblers below.
+if python3 tools/art/joe_look.py --check >"$LOG_DIR/_joelook.log" 2>&1; then
+	echo "ok     joe's look"
+else
+	echo "FAIL   joe's look — run: python3 tools/art/joe_look.py"
+	bad=$((bad + 1))
+fi
 # THE AVATARS (round 75): assets/ui/avatar_*.png are exactly what tools/art/avatars.py makes of the characters' own in-game heads, and every face at every stage is there and unlike the rest.
 if python3 tools/art/avatars.py --check >"$LOG_DIR/_avatars.log" 2>&1; then
 	echo "ok     avatars ($(tail -1 "$LOG_DIR/_avatars.log" | sed 's/^avatars: //'))"

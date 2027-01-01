@@ -39,6 +39,7 @@ import joe_turnaround as T  # noqa: E402
 import walk_test as W  # noqa: E402
 import joe_gait as G  # noqa: E402
 import joe_tidy as JT  # noqa: E402
+import joe_look as JL  # noqa: E402
 from PIL import Image  # noqa: E402
 
 SRC = os.path.join(REPO, 'docs', 'art_reference', 'joe_walk_pixellab')
@@ -181,9 +182,9 @@ def main(argv):
                 with open(path, 'w', encoding='utf-8') as fh:
                     json.dump(obj, fh, indent=1)
         else:
-            ok = same_image(path, obj)
+            ok = JL.same(name, obj)
             if not check:
-                obj.save(path)
+                JL.save(name, obj)
         if not ok:
             stale.append(name)
     if check:

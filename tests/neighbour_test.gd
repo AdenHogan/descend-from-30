@@ -350,6 +350,11 @@ func _test_what_they_do() -> void:
 	gunman._face = 1.0
 	gunman._back_off(z, 0.016)
 	check(gunman.animated_sprite.speed_scale < 0.0 and not gunman.animated_sprite.flip_h, "giving ground, a gun-holder steps back and keeps facing it (x%.2f)" % gunman.animated_sprite.speed_scale)
+	var fencer: Survivor = Survivor.spawn(holder, _rec("defender", "003"), FLOOR, 420.0)
+	fencer.set_physics_process(false)
+	fencer._show_weapon(true)
+	fencer._stand(true)
+	check(_pose_of(fencer) == "Aim" and fencer.animated_sprite._turn_of([0, 0, 0]) == NeighbourRig.LEVEL_TURN, "a sword is levelled low and ahead, as the player's is (%s, turn %s)" % [_pose_of(fencer), fencer.animated_sprite._turn_of([0, 0, 0])])
 	var fists: Survivor = Survivor.spawn(holder, _rec("defender"), FLOOR, 450.0)
 	fists.set_physics_process(false)
 	fists._stand(true)

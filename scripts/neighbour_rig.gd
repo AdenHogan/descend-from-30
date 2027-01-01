@@ -125,6 +125,15 @@ func holding() -> bool:
 	return held != null and held.visible
 
 
+## A sword is held low and pointing ahead, like the player's (owner, round 90: "like a fencer"): on guard it is the arm-out stance a pistol is aimed in, and on the move the blade comes down to the same angle.
+const LEVELLED := "003"
+const LEVEL_TURN := 23                                                      # of the sheet's 24: 15 degrees up from straight ahead
+
+
+func _turn_of(g: Array) -> int:
+	return LEVEL_TURN if item == LEVELLED and String(animation) in ["Aim", "Guard", "Advance", "Charge"] else int(g[2])
+
+
 func _place_held() -> void:
 	if held == null:
 		return
@@ -138,7 +147,7 @@ func _place_held() -> void:
 	var hc := float(meta()["held"]["cell"])
 	held.position = Vector2((float(g[0]) + 0.5 - float(cell[0]) * 0.5) * side, float(g[1]) + 0.5 - float(cell[1]))
 	held.flip_h = flip_h
-	held.region_rect = Rect2(float(g[2]) * hc, float(meta()["held"]["items"].find(item)) * hc, hc, hc)
+	held.region_rect = Rect2(float(_turn_of(g)) * hc, float(meta()["held"]["items"].find(item)) * hc, hc, hc)
 
 
 # --- which way, and what they are doing -----------------------------------------------------------
@@ -156,6 +165,8 @@ func acting() -> bool:
 
 
 func pose(anim: String, restart: bool = false) -> void:
+	if anim == "Guard" and item == LEVELLED:
+		anim = "Aim"
 	if not sprite_frames.has_animation(anim):
 		return
 	var at_once: bool = restart or anim in ["Hurt", "Death", "Slump"]

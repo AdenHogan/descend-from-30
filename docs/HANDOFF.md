@@ -5,6 +5,7 @@
 ## Where things stand
 
 - **Round 90: a sword is carried out in front like a fencer's; everybody's eyes one width** (`tools/art/eyes.py`); LinkedIn banners in `docs/logo/studio/`.
+- **Round 90 (b): pictures to post in `docs/promo/`** (17 JPGs, 11 MB); Joe's jacket and shirt cleaned (`tools/art/joe_look.py`), throwing hands made whole, body flames no longer float, neighbours hold a sword low. The DF30 LinkedIn banner still shows Joe's old shirt.
 - **Round 89: the creatures move like animals** (`docs/ENEMY_MOVEMENT.md`, last section) **and the Rot Servant runs along the ceiling and drops behind the player** (`docs/ROT.md`). Unplayed: ask whether the drop is fair. The studio's logo, clean and pixel, is in `docs/logo/studio/`; not in the game.
 - **Round 88: breach flats are an onslaught, and each bat has its own weight** (`docs/ENEMY_TUNING.md` 2c). Measured with a test fighter, unplayed: ask whether it is too hard.
 - **Round 87: the owner's playtest list** (`docs/STATUS_LOG.md` "Round 87"): light, merchant, lane, crouching, weapons, rope on stairs, repairs at the bench. Seen in captures; nobody has felt the vibration or heard the forcing sounds. Ethel's husband's lines are placeholders.

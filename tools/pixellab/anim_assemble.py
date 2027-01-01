@@ -34,6 +34,7 @@ import walk_test as W  # noqa: E402
 import joe_gait as G  # noqa: E402
 import back_look as BL  # noqa: E402
 import joe_tidy as JT  # noqa: E402
+import joe_look as JL  # noqa: E402
 import walk_assemble as WA  # noqa: E402
 from PIL import Image  # noqa: E402
 
@@ -646,9 +647,9 @@ def main(argv):
                 with open(path, 'w', encoding='utf-8') as fh:
                     json.dump(obj, fh, indent=1)
         else:
-            ok = WA.same_image(path, obj)
+            ok = JL.same(name, obj)
             if not check:
-                obj.save(path)
+                JL.save(name, obj)
         if not ok:
             stale.append(name)
     # a clip taken out of the table must not leave its strip (or its Godot .import) behind: the overlay loads whatever clips.json names, but a stray file is still an asset nobody can account for
@@ -658,6 +659,7 @@ def main(argv):
     for f in orphans:
         if not check:
             os.remove(os.path.join(OUT, f))
+            if os.path.exists(os.path.join(JL.RAW, f)): os.remove(os.path.join(JL.RAW, f))
             print('removed the orphan %s (no clip of the table builds it)' % f)
     for line in report:
         print(line)

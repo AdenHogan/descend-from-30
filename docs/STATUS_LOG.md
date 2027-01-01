@@ -3711,6 +3711,15 @@ The owner's playtest list, all of it built:
 
 ### Round 90 (2027-01-01): the sword out in front, eyes the same width, banners
 
-- **The sword** is carried like a fencer's: low, pointing ahead (`player.gd` `_held_pose`, `HandDrawnOverlay.LEVELLED` / `turn_of`): the two-handed stance's strips, standing, walking and running, for all four. The cut is as it was. Neighbours holding a sword are not changed.
+- **The sword** is carried like a fencer's: low, pointing ahead (`player.gd` `_held_pose`, `HandDrawnOverlay.LEVELLED` / `turn_of`): the two-handed stance's strips, standing, walking and running, for all four. The cut is as it was. Neighbours holding a sword: changed since, see (b).
 - **Eyes:** every open eye of Vivianne, Amina and Alex is 3 px wide, 4 apart (`tools/art/eyes.py`, the last step of `cast.py` and `cast_assemble.py`; their `--check` guards it). One frame of Vivianne's pistol had an eye of 6. Joe's are not changed (3 or 4 by the frame).
 - **Banners** for LinkedIn, the game's and the studio's: `docs/logo/studio/`.
+
+**Round 90 (b) (2027-01-01): pictures to post, and what looking at them closely turned up.**
+- `docs/promo/`: five staged action stills, a three-floor poster and the tower's top at morning / afternoon / night, wide (LinkedIn) and square / 4:5 (Instagram), logo and studio circle on each. `make_posts.py raw/` lays them out again; `shots.gd.txt` + `scenes.py.txt` are the studio that staged them (copy to `tools/`, needs xvfb + GL).
+- **Neighbours hold a sword low and ahead** like the player (`neighbour_rig.gd` `LEVELLED`, `_turn_of`).
+- **Joe's clothes cleaned** (`tools/art/joe_look.py`): one colour a garment (the brown band at the jacket's hem is olive, the shirt one clear rust, no buttons or ticks), the far sleeve a quarter darker rather than half. His strips as drawn are kept in `tools/art/joe_raw/` (what the neighbours and the pose reader are measured on); `assets/players/joe_v2/` is what is shown. His portrait follows.
+- **The open hands of the throw** (Joe, Vivianne, Alex) were splayed bits: whole now (`tools/art/hands.py`).
+- **Little flames on a burning body** hung in the air in front of it since the things began to crouch: they stand on the broad parts of the body as drawn in that frame, and rise from behind it (`EnemyFeet.skyline`, `enemy_fire.gd`; `fire_test` looks at every frame).
+- `avatars.py` had been stale since the eye pass: Amina's, Alex's and Vivianne's portraits are kept as they were (`open_eyes`).
+- Ran: neighbour, survivor_ai, resident_npc, enemy_kinds, fire, molotov, marker_place, rot, hand_drawn_joe, player_rig, corpse_art, avatar, torch, attack_input, fight_sound, can_throw; the art checks for the cast, Joe's strips, neighbours, avatars, volume. Full gate not run (last 2027-01-01, before round 87).

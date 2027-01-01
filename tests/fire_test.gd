@@ -30,6 +30,7 @@ func _ready() -> void:
 	_test_dev_mode()
 	_test_fire_warning()
 	_test_wall_fire()
+	await _test_body_flames()
 	_test_apartment_fire_state()
 	_test_extinguish_aftermath()
 	_test_fire_hot_at()
@@ -1399,3 +1400,45 @@ func _test_fire_extensions() -> void:
 	for want in [100.0, 150.0, 333.0]:
 		var lay2: Dictionary = FireArt.run_layout("blaze", 2, want)
 		check(float(lay2["total"]) >= want and float(lay2["total"]) < want + float(lay2["pw"]) + 0.01, "a run for %d px covers it with < one piece spare" % int(want))
+
+
+## The little flames on a burning body stand on the body as it is drawn, whichever way it faces, and behind it (round 90: they hung in the air in front of the crouched things).
+func _test_body_flames() -> void:
+	var z = load("res://scenes/enemy_zombie_standard.tscn").instantiate()
+	add_child(z)
+	z.set_physics_process(false)
+	await get_tree().process_frame
+	z.on_fire = true
+	await get_tree().process_frame
+	var fx = z._fire_fx
+	check(fx != null and fx.get_index() < z.animated_sprite.get_index() and fx.z_index == 0, "the flames are drawn before the body, so they rise from behind it")
+	var off: Array = []
+	var seen := 0
+	for anim in ["Idle", "Walk", "Attack"]:
+		for frame in z.animated_sprite.sprite_frames.get_frame_count(anim):
+			for left in [false, true]:
+				z.animated_sprite.play(anim)
+				z.animated_sprite.frame = frame
+				z.animated_sprite.flip_h = left
+				var img: Image = z.animated_sprite.sprite_frames.get_frame_texture(anim, frame).get_image()
+				for u in [0.2, 0.5, 0.8]:
+					var at = fx.edge_point(u)
+					seen += 1
+					if at == null:
+						off.append("%s#%d none" % [anim, frame])
+						continue
+					var q: Vector2 = z.animated_sprite.to_local(fx.to_global(at)) - z.animated_sprite.offset
+					if left:
+						q.x = -q.x
+					var px := Vector2i((q + Vector2(img.get_size()) * 0.5).round())
+					var across := 0
+					for way in [-1, 1]:
+						var c := px + Vector2i(0, 7)
+						while across < 40 and Rect2i(Vector2i.ZERO, img.get_size()).has_point(c) and img.get_pixelv(c).a > 0.5:
+							across += 1
+							c.x += way
+					if img.get_pixelv(px).a <= 0.5 or across < 12:          # on the drawing, and on a broad part of it: never on a raised claw
+						off.append("%s#%d %s" % [anim, frame, px])
+	check(seen > 30 and off.is_empty(), "every flame stands on a broad part of the body as drawn (%d looked at, off it: %s)" % [seen, off.slice(0, 4)])
+	z.free()
+	await get_tree().process_frame

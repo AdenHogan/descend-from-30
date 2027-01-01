@@ -1,0 +1,175 @@
+extends Node
+## DEV TOOL: an action still. -- --spec=<json file> --out=<png>. The spec: floor, run, seed, x, y, w, h, and lists people / things / lights / beams / fires / arcs / flashes / blood. x is from the picture's left edge.
+var sp: Dictionary
+var bf: Node
+var x0 := 0.0
+var y0 := 0.0
+
+class Fx extends Node2D:
+	var draws: Array = []
+	func _draw() -> void:
+		for d in draws:
+			match d[0]:
+				"rect": draw_rect(d[1], d[2])
+				"poly": draw_colored_polygon(d[1], d[2])
+
+func _ready() -> void:
+	var out := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--spec="): sp = JSON.parse_string(FileAccess.get_file_as_string(a.substr(7)))
+		if a.begins_with("--out="): out = a.substr(6)
+	WorldState.new_game()
+	WorldState.master_seed = int(sp.seed)
+	WorldState.current_run = int(sp.run)
+	WorldState.current_floor = int(sp.floor)
+	WorldState.set("arrival_mode", "stair")
+	bf = load("res://scenes/building_floors.tscn").instantiate()
+	add_child(bf)
+	for i in 30: await get_tree().process_frame
+	for z in get_tree().get_nodes_in_group("zombie"): z.queue_free()
+	for z in get_tree().get_nodes_in_group("survivor"): z.queue_free()
+	var pl = bf.get_node_or_null("Player")
+	pl.visible = false
+	pl.process_mode = Node.PROCESS_MODE_DISABLED
+	x0 = float(sp.x)
+	y0 = float(sp.get("y", 243))
+	if sp.has("tint"):
+		for c in bf.find_children("*", "CanvasModulate", true, false): c.color = Color(sp.tint)
+	for f in sp.get("fires", []): MolotovFire.spawn(bf, Vector2(x0 + f[0], 419.0))
+	for p in sp.get("people", []): _person(p)
+	for t in sp.get("things", []): _thing(t)
+	for l in sp.get("lights", []): _light(l)
+	for b in sp.get("beams", []): _beam(b)
+	_fx()
+	var sv := SubViewport.new()
+	sv.size = Vector2i(int(sp.w), int(sp.h))
+	sv.world_2d = get_viewport().world_2d
+	sv.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(sv)
+	sv.canvas_transform = Transform2D(0.0, Vector2(-x0, -y0))
+	for i in int(sp.get("wait", 20)): await get_tree().process_frame
+	for sh in bf.find_children("*", "", true, false):
+		if sh is GroundShadow and sh.get_parent().global_position.y < 340.0: sh.queue_free()
+	var best := -1.0
+	for n in 14:
+		for i in 4: await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var im := sv.get_texture().get_image()
+		var small := im.duplicate()
+		small.resize(16, 9, Image.INTERPOLATE_TRILINEAR)
+		var lit := 0.0
+		for i in 16:
+			for j in 9: lit += small.get_pixel(i, j).get_luminance()
+		if lit > best:
+			best = lit
+			im.save_png(out)
+	get_tree().quit()
+
+## [who, clip, frame, item, x, facing left?, brightness, lift, turn of the thing held, sprite turn]
+func _person(p: Array) -> void:
+	var s := Sprite2D.new()
+	var clip := String(p[1])
+	var file := "%s" % clip
+	var g = null
+	var arms: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/players/%s_v2/arms.json" % p[0]))["clips"]
+	if arms.has(clip):
+		file = String(arms[clip]["file"])
+		if arms[clip].has("grips") and int(p[2]) < arms[clip]["grips"].size(): g = arms[clip]["grips"][int(p[2])]
+	s.texture = load("res://assets/players/%s_v2/%s" % [p[0], file])
+	s.region_enabled = true
+	s.region_rect = Rect2(int(p[2]) * 108, 0, 108, 108)
+	s.z_index = 1
+	var b := float(p[6])
+	s.modulate = Color(b, b, b)
+	bf.add_child(s)
+	s.global_position = Vector2(x0 + p[4], 419.0 - 54.0 - p[7])
+	if p.size() > 9: s.rotation = p[9]
+	var it := String(p[3])
+	if it != "" and g != null:
+		var held := Sprite2D.new()
+		held.texture = load(NeighbourRig.DIR + "held.png")
+		held.region_enabled = true
+		var k: float = NeighbourRig.meta()["held"]["cell"]
+		var turn := fposmod(float(g[2]) + (float(p[8]) if p.size() > 8 else 0.0), 24.0)
+		held.region_rect = Rect2(turn * k, NeighbourRig.meta()["held"]["items"].find(it) * k, k, k)
+		held.scale = Vector2(1.75, 1.75)
+		held.position = Vector2(float(g[0]) - 54.0, float(g[1]) - 54.0)
+		s.add_child(held)
+	if p[5]: s.scale.x = -1.0
+
+## [kind, anim, frame, x, lift, facing left?, upside down?, brightness, turn]
+func _thing(t: Array) -> void:
+	var z = load("res://scenes/enemy_zombie_%s.tscn" % t[0]).instantiate()
+	bf.add_child(z)
+	z.process_mode = Node.PROCESS_MODE_DISABLED
+	z.global_position = Vector2(x0 + t[3], (370.0 if t[0] in ["standard", "overgrown", "rotten"] else 374.0) - t[4])
+	var a: AnimatedSprite2D = z.animated_sprite
+	a.play(t[1]); a.pause(); a.frame = int(t[2]); a.flip_h = t[5]; a.flip_v = t[6]
+	var b := float(t[7])
+	z.modulate = Color(b, b, b)
+	if t.size() > 8: a.rotation = t[8]
+
+func _light(l: Array) -> void:                     # [x, y, colour, energy, reach]
+	var p := PointLight2D.new()
+	p.texture = load("res://scripts/floor_lighting.gd").light_texture()
+	p.color = Color(l[2])
+	p.energy = l[3]
+	p.texture_scale = float(l[4]) / 128.0
+	bf.add_child(p)
+	p.global_position = Vector2(x0 + l[0], y0 + l[1])
+
+func _beam(l: Array) -> void:                      # [x, y, turn, energy, scale]
+	var p := PointLight2D.new()
+	p.texture = load("res://scripts/floor_lighting.gd").torch_texture()
+	p.color = Color(1.0, 0.93, 0.74)
+	p.energy = l[3]
+	p.rotation = l[2]
+	p.texture_scale = l[4]
+	bf.add_child(p)
+	p.global_position = Vector2(x0 + l[0], y0 + l[1])
+
+func _fx() -> void:
+	var fx := Fx.new()
+	var mat := CanvasItemMaterial.new()
+	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	fx.material = mat
+	fx.z_index = 3
+	bf.add_child(fx)
+	fx.global_position = Vector2(x0, y0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for a in sp.get("arcs", []):                    # [cx, cy, radius, from, to, thickness, colour]
+		for band in 3:
+			var pts := PackedVector2Array()
+			var n := 26
+			var th: float = a[5] * (1.0 - band * 0.3)
+			for i in n + 1:
+				var t := lerpf(a[3], a[4], float(i) / n)
+				pts.append(Vector2(a[0], a[1]) + Vector2(cos(t), sin(t)) * a[2])
+			for i in n + 1:
+				var k := 1.0 - float(i) / n
+				var t := lerpf(a[3], a[4], k)
+				pts.append(Vector2(a[0], a[1]) + Vector2(cos(t), sin(t)) * (a[2] - th * sin(k * PI * 0.5) - 0.4))
+			var c := Color(a[6])
+			c.a = [0.22, 0.35, 0.75][band]
+			fx.draws.append(["poly", pts, c])
+	for f in sp.get("flashes", []):                 # [x, y, size, left?]
+		var d := -1.0 if f[3] else 1.0
+		for ring in [[1.0, "ff8a2a"], [0.72, "ffd35a"], [0.42, "fffbe6"]]:
+			var pts := PackedVector2Array()
+			for v in [[0, -0.14], [0.35, -0.55], [0.5, -0.2], [1.5, 0.0], [0.5, 0.2], [0.35, 0.55], [0, 0.14]]:
+				pts.append(Vector2(f[0] + v[0] * d * f[2] * ring[0], f[1] + v[1] * f[2] * ring[0]))
+			fx.draws.append(["poly", pts, Color(ring[1])])
+		for i in 9:
+			var q := Vector2(f[0] + d * rng.randf_range(0.8, 2.4) * f[2], f[1] + rng.randf_range(-0.7, 0.7) * f[2]).round()
+			fx.draws.append(["rect", Rect2(q, Vector2(2 if i % 3 == 0 else 1, 1)), Color("ffd98a")])
+	for b in sp.get("blood", []):                   # [x, y, direction, spread, how many, how far, colour]
+		for i in int(b[4]):
+			var ang: float = b[2] + rng.randfn(0.0, b[3])
+			var far: float = b[5] * pow(rng.randf(), 0.8)
+			var q := (Vector2(b[0], b[1]) + Vector2(cos(ang), sin(ang)) * far + Vector2(0, far * far * 0.006)).round()
+			var sz := 3 if far < b[5] * 0.3 and i % 2 == 0 else (2 if i % 3 else 1)
+			var c := Color(b[6]).lightened(rng.randf() * 0.18).darkened(rng.randf() * 0.25)
+			fx.draws.append(["rect", Rect2(q, Vector2(sz + (1 if i % 4 == 0 else 0), sz)), c])
+	fx.queue_redraw()

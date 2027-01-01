@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""The pictures we post (LinkedIn, Instagram): the staged stills and the tower's three skies at whole-number sizes, with the game's logo and the studio's white circle laid on.
+Run:  python3 docs/promo/make_posts.py <folder of raw stills>      (sword gun ceiling fire bat .png 336 x 189, p1 p2 p3 460 x 192, sky_1 sky_2 sky_3 1152 x 648)"""
+import os, sys
+from PIL import Image, ImageFilter
+
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..', '..'); RAW = sys.argv[1]
+DARK = Image.open(os.path.join(ROOT, 'assets/logo/logo_full_dark.png')).convert('RGBA'); LIGHT = Image.open(os.path.join(ROOT, 'assets/logo/logo_full_light.png')).convert('RGBA')
+DISC = Image.open(os.path.join(ROOT, 'docs/logo/studio/mammoth_disc_clear.png')).convert('RGBA')
+raw = lambda n: Image.open(os.path.join(RAW, n + '.png')).convert('RGB')
+big = lambda im, k: im.resize((im.width * k, im.height * k), Image.NEAREST)
+
+
+def put(im, mark, h, x, y, shade=.0):
+    """`mark` at height h; x, y: where its box goes, 0..1 of what is left, with a margin. `shade`: a soft dark behind it, for a busy ground."""
+    m = mark.crop(mark.getbbox()); m = m.resize((round(m.width * h / m.height), h), Image.LANCZOS); g = round(im.height * .035)
+    at = (round(g + (im.width - m.width - 2 * g) * x), round(g + (im.height - m.height - 2 * g) * y))
+    if shade:
+        s = Image.new('L', im.size, 0); s.paste(m.getchannel('A'), at); s = s.filter(ImageFilter.GaussianBlur(h * .09)).point(lambda v: min(255, int(v * shade)))
+        im.paste((6, 5, 8), (0, 0), s)
+    im.paste(m, at, m)
+
+
+def save(im, name): im.save(os.path.join(HERE, name + '.jpg'), quality=95, subsampling=0); print(name, im.size)
+
+
+STILLS = {'sword': (0, 1, 74), 'gun': (1, 1, 60), 'ceiling': (0, 0, 74), 'fire': (0, 0, 56), 'bat': (0, 0, 80)}          # logo's corner (x, y); the square's left edge
+if __name__ == '__main__':
+    for n, (x, y, left) in STILLS.items():
+        im = big(raw(n), 8); put(im, DARK, 300, x, y, 1.1); put(im, DISC, 170, 1 - x, y); save(im, n + '_wide')
+        im = big(raw(n).crop((left, 0, left + 189, 189)), 11); put(im, DARK, 330, x, y, 1.1); put(im, DISC, 180, 1 - x, y); save(im, n + '_square')
+    for r, n in ((1, 'morning'), (2, 'afternoon'), (3, 'night')):
+        a = raw('sky_%d' % r)
+        if r == 3: a = a.point(lambda v: min(255, round(255 * (v / 255) ** .72)))                                        # (a phone in daylight shows nothing of the night otherwise)
+        im = big(a, 2); put(im, DARK, 640, .5, 0, .9 if r < 3 else .5); put(im, DISC, 190, 1, 1); save(im, 'tower_%s_wide' % n)
+        im = big(a.crop((252, 0, 900, 648)), 3); put(im, DARK, 960, .5, 0, .9 if r < 3 else .5); put(im, DISC, 230, 1, 1); save(im, 'tower_%s_square' % n)
+    w = Image.new('RGB', (460, 576))
+    for i in range(3): w.paste(raw('p%d' % (i + 1)), (0, i * 192))
+    im = big(w, 4); put(im, DARK, 330, 0, 1, 1.1); put(im, DISC, 190, 1, 1); save(im, 'three_floors_tall')
