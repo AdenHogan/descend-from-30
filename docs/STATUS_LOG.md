@@ -3644,3 +3644,5 @@ Painkillers in bathrooms 3 -> 2, so bandages are "a bit more common than painkil
 **Round 84o (her side view again):** no nose, and the chin halfway between the two ("a bit manic jawish"): the face drops straight to the mouth and rounds in by a pixel a row.
 
 **Round 84p (her arms like the others, every view):** turned away: the near arm bends at the elbow with the hand forward at the waist, the far one is a dark sleeve two pixels wide with its hand. From the front side: the far hand three rows higher than the near one. Front and back: hands a pixel wider. Side: the far sleeve a dark edge behind the back.
+
+**Round 84q (her eyes in her usual view):** they sat on the LEFT of a face turned to the right, so she looked back over her shoulder. Both a pixel to the right, the far cheek a pixel wider so the far eye still does not touch the hair, one shaded edge.
