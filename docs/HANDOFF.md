@@ -5,7 +5,7 @@
 ## Where things stand
 
 - **Round 84: Space searches and takes, E hides / opens / talks** while scavenging (`docs/CONTROLS.md`); untried on a real pad or phone.
-- **WAITING: the owner OKs the new Amina from every side (`docs/art_reference/amina_turn.png`, drawn by `tools/art/amina_look.py`) and the Pixel Lab spend (60-120 generations); her clothes in the game now are an interim recolour. Steps: STATUS_LOG 84l-84r.**
+- **WAITING: the owner OKs the new Amina from every side (`docs/art_reference/amina_turn.png`, drawn by `tools/art/amina_look.py`) and the Pixel Lab spend (60-120 generations); her clothes in the game now are an interim recolour. The same wait for Alex, redrawn in a blue T-shirt (`docs/art_reference/alex_turn.png`, `tools/art/alex_look.py`), another 60-120. Steps: STATUS_LOG 84l-84s.**
 - **Rounds 84b-84c:** the portraits' heads rounded, Vivianne given a chin and a neck (no scarf, an off-white T-shirt), Joe's stray tuft gone.
 - **Rounds 80-83: controls and looks.** Touch buttons as signs, every menu and every word of the game in one pixel face (`MenuLook`), cash / scrap / junk redrawn, the opening's title on black, its roof tidied. The full gate has NOT been run since (only suites by name). Next when the owner says: the barricade-keeper quest, then 005 the Prepper; more sound effects (ambience, heartbeat) offered.
 - **The owner's order: enemies, then hazards, then the NPC overhaul.** Built: per-kind numbers and cadence (55), fear of fire for every kind that walks (55a, 59), flanking (58), the first biome enemy, the **Overgrown
