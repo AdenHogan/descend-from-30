@@ -20,7 +20,7 @@ extends RefCounted
 #                            characters (and games) can feed it. Each tier lifts every stat's cap by one.
 #
 # A level-up never MENDS (round 49m): it raises the durability ceiling, not what is left. Wear is paid for with a Toolbox
-# (one use) or with SCRAP at the bench's REPAIR tab (`repair_cost` below).
+# (one use, at the bench's REPAIR tab: `repair_error` below).
 #
 # Everything rides THIS weapon instance (level, perks, title, crossings, forge_paid -
 # serialized with it, carried on a corpse and through the door stash) and applies through the
@@ -153,7 +153,7 @@ const PERKS := {
 		"mods": {"durability": {"mult": 2.0}}, "title": "T_temper"},
 	"H_doorbreaker": {"name": "Door Breaker", "desc": "Forcing locks and tearing down barricades costs it no durability.",
 		"flags": ["free_force"], "title": "T_temper"},
-	"H_sweep": {"name": "Sweeping Blow", "desc": "A swing also strikes a second enemy in reach.",
+	"H_sweep": {"name": "Sweeping Blow", "desc": "A swing also strikes a second enemy in reach, half as hard.",
 		"flags": ["sweep"], "title": "T_reach"},
 	"H_skull": {"name": "Skull Splitter", "desc": "15% chance a blow drops an ordinary enemy outright.",
 		"mods": {"execute": {"add": 0.15}}, "title": "T_edge"},
@@ -187,7 +187,7 @@ const MODS := {
 	"X_mend": {"name": "Mended", "pool": ["melee"], "proc": "kill_mend", "chance": 1.0, "per_tier": 0.0, "title": "T_temper",
 		"desc": "A killing blow doesn't wear it."},
 	"X_cleave": {"name": "Cleave", "pool": ["melee"], "flags": ["sweep"], "title": "T_reach",
-		"desc": "A swing also strikes a second enemy in reach."},
+		"desc": "A swing also strikes a second enemy in reach, half as hard."},
 	"X_quick": {"name": "Quick Hands", "pool": ["gun"], "mods": {"gun_cooldown": {"mult": 0.70}}, "title": "T_drum",
 		"desc": "Fires 30% faster."},
 }
@@ -371,15 +371,8 @@ static func step_cost(to_level: int) -> Dictionary:
 
 
 # --- repair (round 49m) ---------------------------------------------------------------------
-# Scrap mends a weapon at the bench, as the Toolbox does for nothing but one use: the REPAIR tab. One press mends it fully. A level-up
-# does NOT mend it (WorldState.upgrade_weapon). The price follows how much is gone and how good the weapon is, so a repair is a real
-# choice against the next upgrade for the same scrap (a character finds ~220 in a descent).
-const REPAIR_BASE := 30               # scrap to mend a completely worn-out Lv1 weapon
-const REPAIR_PER_LEVEL := 0.15        # a better weapon is dearer: x(1 + this x (level - 1))
-const REPAIR_DAMAGED := 8             # a gun that is DAMAGED (smaller magazine, worse aim) costs this much more
-const REPAIR_MIN := 4                 # nothing mends for less
-
-
+# (round 87, the owner: "repair kits should only be usable at the workstation in the maintenance room... You can't just pay with scrap".) Mending is done at the bench and nowhere else, and it takes a Toolbox:
+# one of its uses mends one weapon in full. No scrap changes hands, and no amount of it will do instead. A level-up does NOT mend (WorldState.upgrade_weapon).
 ## Can the bench mend this at all? A weapon, or a tool that forces locks (the screwdriver), that wears out - not a single-use thing, not medicine.
 static func is_mendable(inst) -> bool:
 	if inst == null:
@@ -390,29 +383,19 @@ static func is_mendable(inst) -> bool:
 	return inst.get_max_durability() > 0
 
 
-## What mending `inst` costs in scrap. 0 = nothing to mend (or the bench can't).
-static func repair_cost(inst) -> int:
-	if not is_mendable(inst):
-		return 0
-	var max_d: int = inst.get_max_durability()
-	var gone: float = 1.0 if inst.is_depleted else clampf(float(max_d - inst.current_durability) / float(max_d), 0.0, 1.0)
-	var cost: float = float(REPAIR_BASE) * (1.0 + REPAIR_PER_LEVEL * float(maxi(0, inst.level - 1))) * gone
-	if inst.is_damaged:
-		cost += float(REPAIR_DAMAGED)
-	if cost <= 0.0:
-		return 0
-	return maxi(REPAIR_MIN, int(ceil(snappedf(cost, 0.001))))      # (snapped: 30 x 1.6 must not become 48.00000000000001 -> 49)
+## Is there anything to mend on it (worn, broken, or a gun that is damaged)?
+static func needs_mending(inst) -> bool:
+	return is_mendable(inst) and (inst.is_depleted or inst.is_damaged or inst.current_durability < inst.get_max_durability())
 
 
-## Why `inst` can't be mended with `scrap` right now ("" = it can).
-static func repair_error(inst, scrap: int) -> String:
+## Why `inst` can't be mended with `kit_uses` left in the pack's Toolboxes ("" = it can).
+static func repair_error(inst, kit_uses: int) -> String:
 	if not is_mendable(inst):
 		return "The bench can't mend this."
-	var c: int = repair_cost(inst)
-	if c <= 0:
+	if not needs_mending(inst):
 		return "It's as good as it gets."
-	if scrap < c:
-		return "Need %d scrap - you have %d." % [c, scrap]
+	if kit_uses <= 0:
+		return "You need a Toolbox to mend anything."
 	return ""
 
 

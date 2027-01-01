@@ -668,10 +668,10 @@ def animations():
         f.grip = (f.hand[0], f.hand[1], (-100, -92, -100, -92)[k])
         sh.append(f)
     add('Shout', sh, 130)
-    # ---- please: down on bent knees, both hands out in front
-    pl = [P['crouch_down'][k].copy() for k in (2, 1, 2, 3)]
-    pl[0].face = 'open'
-    add('Plead', pl, [260, 200, 260, 200])
+    # ---- please: down on bent knees, both hands out in front. She holds still and only her mouth moves (round 87, owner: "Ethel bounces around too much": it rose and sank four times a second)
+    pl = [P['crouch_down'][2].copy() for k in range(4)]
+    pl[0].face = pl[2].face = 'open'
+    add('Plead', pl, [340, 700, 260, 1900])
     # ---- holding something out (his far hand, open: in the shade it came out one flat square, so it is a column narrower with its underside darker)
     for f in P['grab']:
         ys, xs = np.nonzero(f.r == R['hand2'])

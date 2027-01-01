@@ -55,7 +55,7 @@ func _test_shade_numbers() -> void:
 	check(corner > partition + 0.1 and partition > RD.shade_at(40, 60, w, false, false, win, 1), "an end-wall corner is darker than a partition's edge, which is darker than open wall (%.2f > %.2f)" % [corner, partition])
 	var near: float = RD.shade_at(int(win), 60, w, false, false, win, 1)
 	var far: float = RD.shade_at(w - 20, 60, w, false, false, win, 1)
-	check(far > near + 0.1, "the wall dims away from the window (%.2f by the glass, %.2f across the room)" % [near, far])
+	check(far > near + 0.06, "the wall dims away from the window (%.2f by the glass, %.2f across the room)" % [near, far])
 	check(near <= 0.09, "NOT gloom: by the window in the morning the wall is all but untouched (%.3f)" % near)
 	check(far <= 0.34, "…and the morning's far wall is still a lit wall (%.2f)" % far)
 	check(RD.shade_at(120, 143, w, false, false, win, 1) > RD.shade_at(120, 120, w, false, false, win, 1) + 0.1, "the floor's near edge falls into shadow")
@@ -96,8 +96,8 @@ func _test_window_light() -> void:
 		lt.free()
 		st.free()
 	WorldState.current_run = keep
-	check(is_equal_approx(reach[0], FL.WINDOW_SCALE) and is_equal_approx(energy[0], FL.WINDOW_ENERGY[0] * 1.3), "the morning is unchanged: the same wide wash at the same strength (x%.2f, %.3f)" % [reach[0], energy[0]])
-	check(reach[1] < reach[0] * 0.75 and reach[2] < reach[1], "the light draws in round the glass at dusk and further by night (x%.2f, x%.2f, x%.2f)" % [reach[0], reach[1], reach[2]])
+	check(reach[0] > FL.WINDOW_SCALE and energy[0] > FL.WINDOW_ENERGY[0] * 1.3 * 1.8, "a flat's morning window throws more day, further, than a stairwell's (round 87) (x%.2f, %.3f)" % [reach[0], energy[0]])
+	check(reach[1] < reach[0] * 0.85 and reach[2] < reach[1], "the light draws in round the glass at dusk and further by night (x%.2f, x%.2f, x%.2f)" % [reach[0], reach[1], reach[2]])
 	check(energy[1] > FL.WINDOW_ENERGY[1] * 1.3 and energy[2] > FL.WINDOW_ENERGY[2] * 1.3, "…and is brighter where it does fall")
 	check(is_equal_approx(stair[1][0], FL.WINDOW_SCALE) and is_equal_approx(stair[2][1], FL.WINDOW_ENERGY[2]), "the stairwell's window light is what it was (the corridor already had its pools)")
 

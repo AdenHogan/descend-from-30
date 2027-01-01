@@ -36,7 +36,10 @@ const LAMP_SCALE := 0.62                      # the sconce cookie's reach (textu
 # pools in the dark. (The budget: ambient + peak add ≈ 1.0 in the pool, no white blowout.)
 const CLASSIC_ENERGY_BY_RUN := [0.15, 0.95, 1.9]   # the title hall's lamps stay exactly as the owner approved them (`classic`, below)
 var classic: bool = false                          # true = the approved pre-round-50h behaviour: the old dead-lamp fraction, mode mix and gentle flicker, no stutter, no brownout, no colour shift (title_hall.gd sets it)
-const LAMP_ENERGY_BY_RUN := [0.75, 1.15, 1.9]  # morning / afternoon / night (the morning was 0.15 - 'barely lit' - until the ambient was darkened, round 50h: now the lamps' pools are what you walk by)
+const LAMP_ENERGY_BY_RUN := [0.90, 1.25, 1.9]  # morning / afternoon / night (the morning was 0.15 - 'barely lit' - until the ambient was darkened, round 50h: now the lamps' pools are what you walk by)
+const DEAD_BY_RUN := [0.04, 0.16, 0.50]       # how many are dead at the top of the building, and how many more at the bottom
+const DEAD_DEEP_BY_RUN := [0.18, 0.26, 0.34]
+const FAILING_BY_RUN := [0.35, 0.65, 1.0]     # how many of the working ones blink, flicker or stutter, against the night's
 const SCONCE_DIR := "res://assets/corridor/sconces/sconce_"
 
 # Stairwell windows — daylight spills in beside the stairs (moonlit at night).
@@ -290,9 +293,9 @@ static func make_window_light(pos: Vector2, energy_scale: float = 1.0) -> PointL
 # window light used to be the corridor's broad wash at any hour - at the flat's closer zoom that is the whole screen, so by dusk and by night every wall was the same flat grey.
 # By DAY it is still a wash (the morning is a bright day). At DUSK the light is a pool round the glass in the sunset's own colour, and by NIGHT a smaller pool of moonlight -
 # so the room has a lit side and a dark side, and the dark between the windows belongs to the lamps and to the player's own light.
-const ROOM_WINDOW_REACH := [1.6, 1.05, 0.9]            # texture_scale by run (the round cookie is 256 px: x1.6 = a 205 px radius, x0.9 = 115)
-const ROOM_WINDOW_GAIN := [1.0, 1.7, 1.5]              # energy on top of the caller's scale: tighter, so brighter where it falls
-const ROOM_WINDOW_CAST := [Color(0.80, 0.88, 1.00), Color(1.00, 0.72, 0.50), Color(0.48, 0.64, 1.00)]
+const ROOM_WINDOW_REACH := [1.8, 1.4, 1.0]            # texture_scale by run (the round cookie is 256 px: x1.6 = a 205 px radius, x0.9 = 115)
+const ROOM_WINDOW_GAIN := [2.2, 2.3, 1.7]              # energy on top of the caller's scale: tighter, so brighter where it falls
+const ROOM_WINDOW_CAST := [Color(1.00, 0.95, 0.84), Color(1.00, 0.72, 0.50), Color(0.48, 0.64, 1.00)]
 
 
 static func make_room_window_light(pos: Vector2, energy_scale: float = 1.0) -> PointLight2D:
@@ -315,8 +318,9 @@ func setup(floor_num: int, window_sides: Array = ["left", "right"], style: Strin
 	rng.seed = hash(str(WorldState.master_seed) + "lights" + str(floor_num) + str(WorldState.current_run))
 	# How many lamps are dead: a few up top in the morning, MANY deep at night. Run 2 loses
 	# a fifth more, run 3 two-fifths more — the later building is failing.
-	var dead_frac: float = clampf(0.10 + WorldState.infection_depth(floor_num) * 0.34 \
-		+ float(WorldState.current_run - 1) * 0.20, 0.0, 0.76)
+	# (Round 87, owner: "it's day and morning run but it's so dark and gloomy": by day most of them still work, and hold steady.)
+	var by: int = clampi(WorldState.current_run - 1, 0, 2)
+	var dead_frac: float = clampf(DEAD_BY_RUN[by] + WorldState.infection_depth(floor_num) * DEAD_DEEP_BY_RUN[by], 0.0, 0.76)
 	if classic:
 		dead_frac = clampf(0.06 + WorldState.infection_depth(floor_num) * 0.30 + float(WorldState.current_run - 1) * 0.20, 0.0, 0.72)
 	var lamp_energy: float = (CLASSIC_ENERGY_BY_RUN if classic else LAMP_ENERGY_BY_RUN)[clampi(WorldState.current_run - 1, 0, 2)]
@@ -360,11 +364,11 @@ func setup(floor_num: int, window_sides: Array = ["left", "right"], style: Strin
 		var mode: String = "steady"
 		if classic:
 			mode = "blink" if roll < 0.22 else ("flicker" if roll < 0.55 else "steady")
-		elif roll < 0.24:
+		elif roll < 0.24 * FAILING_BY_RUN[by]:
 			mode = "blink"
-		elif roll < 0.54:
+		elif roll < 0.54 * FAILING_BY_RUN[by]:
 			mode = "flicker"
-		elif roll < 0.78:
+		elif roll < 0.78 * FAILING_BY_RUN[by]:
 			mode = "stutter"                     # steady for a while, then a burst of rapid on-offs (round 50h)
 		_lamps.append({
 			"light": lamp, "glow": glow, "base": lamp_energy, "mode": mode,

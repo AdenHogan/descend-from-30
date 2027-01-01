@@ -37,14 +37,14 @@ const KIND := {
 }
 # Brightness per run (morning / afternoon / night). 2D lights ADD, so these sit in the corridor lamps'
 # budget: modest in the afternoon's 0.42 ambient, stronger in the night's near-black.
-const ENERGY_ROUND := [0.0, 0.70, 1.20]
-const ENERGY_CONE := [0.0, 0.85, 1.50]
+const ENERGY_ROUND := [0.72, 1.10, 1.35]      # (the morning was 0: nobody had a lamp on. Round 87: people leave lights on, and the power mostly holds until night)
+const ENERGY_CONE := [0.80, 1.25, 1.60]
 # How likely a flat has power, and a fixture in a powered flat is on, per run.
-const POWER_CHANCE := [0.0, 0.72, 0.62]
-const ON_CHANCE := [0.0, 0.55, 0.70]
-const LANTERN_ON := [0.0, 0.45, 0.80]
+const POWER_CHANCE := [0.96, 0.90, 0.66]
+const ON_CHANCE := [0.68, 0.76, 0.74]
+const LANTERN_ON := [0.15, 0.55, 0.80]
 # Behaviour mix per run: [steady, flicker, cutout] (tubes turn flicker into blink).
-const MODE_MIX := [[1.0, 0.0, 0.0], [0.44, 0.28, 0.28], [0.16, 0.34, 0.50]]      # (was [0.62, 0.22, 0.16] / [0.30, 0.32, 0.38]: more of them failing, round 50h)
+const MODE_MIX := [[0.88, 0.12, 0.0], [0.60, 0.24, 0.16], [0.16, 0.34, 0.50]]      # (was [0.62, 0.22, 0.16] / [0.30, 0.32, 0.38]: more of them failing, round 50h)
 
 var _lamps: Array = []
 
@@ -83,6 +83,26 @@ static func fixture_state(apt: String, slot: int, idx: int, kind: String, run: i
 	return {"on": on, "mode": mode}
 
 
+## The fixture (its index) that is on by day in a room where nothing else would be: a ceiling light if it has one. -1 = none wanted.
+static func day_light(holder: Node, apt: String, slot: int, run: int, powered: bool, has_balcony: bool) -> int:
+	if run >= 3 or not powered:
+		return -1
+	var pick := -1
+	var i := -1
+	for m in holder.get_children():
+		if not (m is Node2D):
+			continue
+		i += 1
+		if has_balcony and bool(m.get_meta("balcony_strip", false)):
+			continue
+		var kind := str(m.get_meta("kind", "table"))
+		if fixture_state(apt, slot, i, kind, run, powered)["on"]:
+			return -1
+		if kind != "lantern" and (pick < 0 or kind in CONE_KINDS):
+			pick = i
+	return pick
+
+
 func setup(module: Node2D, apt: String, slot: int, run: int, fire_stage: int, has_balcony: bool) -> void:
 	position = module.position
 	var holder := module.get_node_or_null("Lights")
@@ -90,6 +110,8 @@ func setup(module: Node2D, apt: String, slot: int, run: int, fire_stage: int, ha
 		return
 	var powered := flat_powered(apt, run, fire_stage)
 	var r := clampi(run - 1, 0, 2)
+	# BY DAY NO ROOM WITH POWER IS LEFT UNLIT (round 87, owner: "if need be utilise our lamps and ceiling lights too, even in the day"): where nobody left anything on, the ceiling light is.
+	var by_day := day_light(holder, apt, slot, run, powered, has_balcony)
 	var i := 0
 	for m in holder.get_children():
 		if not (m is Node2D):
@@ -100,6 +122,8 @@ func setup(module: Node2D, apt: String, slot: int, run: int, fire_stage: int, ha
 			continue                        # its furniture is gone on a balcony slot
 		var kind := str(m.get_meta("kind", "table"))
 		var st := fixture_state(apt, slot, idx, kind, run, powered)
+		if idx == by_day:
+			st = {"on": true, "mode": "steady"}
 		if not st["on"]:
 			continue
 		var spec: Array = KIND.get(kind, KIND["table"])

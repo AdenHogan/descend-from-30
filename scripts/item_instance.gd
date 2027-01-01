@@ -28,9 +28,7 @@ var forge_paid: int = 0
 # is left. 1.0 = as made. Saved with the instance.
 var heal_scale: float = 1.0
 
-# A TOOLBOX's own number of repairs (0 = the item's data). The data says 3 - the tutorial's and floor 29's - and a toolbox is made with
-# `WorldState.toolbox_charges_for(floor)` of them, one from floor 25 down (owner 2026-11-04 "reduce toolbox charges to one"; round 49n: a ramp over the
-# first descent floors). It is THIS item's ceiling, so the in-hand vial reads full when it is new and a repair or a save keeps it honest.
+# A TOOLBOX's own number of repairs (0 = the item's data): `WorldState.TOOLBOX_CHARGES`. It is THIS item's ceiling, so the in-hand vial reads full when it is new and a repair or a save keeps it honest.
 var charge_cap: int = 0
 
 # A TORCH's battery: seconds of light left in it (-1 = not a torch). It only runs down while the torch is lit (player.gd "THE TORCH"); a Battery (021)
@@ -114,7 +112,7 @@ func setup(id: String) -> void:
 	else:
 		current_durability = -1  # ammo-dependent or battery-dependent
 	if is_toolbox_data(data):
-		charge_cap = WorldState.toolbox_charges_for(WorldState.current_floor)
+		charge_cap = WorldState.TOOLBOX_CHARGES
 		current_durability = charge_cap
 	if data.get("is_torch", false):
 		charge = WorldState.TORCH_FULL * WorldState.TORCH_FOUND      # a found torch has part of a battery left in it

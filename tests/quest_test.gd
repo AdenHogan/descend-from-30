@@ -521,7 +521,14 @@ func _test_ethel_supplied() -> void:
 	var p = get_tree().get_first_node_in_group("player")
 	p.global_position.x = e.global_position.x - 40.0
 	await _frames(20)
+	h._ache_t = 0.0
+	h._tick_patient(0.1)
+	check(h.last_moment == "ache", "he says it hurts (\"%s\")" % h.last_line)
 	e.talk()
+	h.last_moment = ""
+	h._ache_t = 0.0
+	h._tick_patient(0.1)
+	check(h.last_moment == "", "never over her words")
 	var ch := Quests.choices("ethel")
 	check(ch.size() == 4 and not ch[0]["enabled"] and not ch[1]["enabled"] and ch[2]["enabled"], "no supplies: both gifts disabled, mercy open")
 	WorldState.add_to_inventory("007")
@@ -530,6 +537,10 @@ func _test_ethel_supplied() -> void:
 	check(Quests.outcome("ethel") == "supplied" and Quests.stage("ethel") == "supplied", "outcome: supplied")
 	check(not WorldState.inventory.any(func(i): return i.item_id == "007"), "the kit was taken")
 	check(not h.is_dead, "her husband lives")
+	e._bubble.visible = false
+	h._ache_t = 0.0
+	h._tick_patient(0.1)
+	check(h.last_moment == "thanks" and h._bubble.visible, "…and thanks you himself (\"%s\")" % h.last_line)
 	await _close(room)
 	# run 2: they turned
 	WorldState.advance_run()

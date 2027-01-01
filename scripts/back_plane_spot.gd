@@ -15,13 +15,15 @@ extends Node2D
 # actually spawned this seed. Position = (the cluster's centre x, the plane's feet line), room-local.
 
 const ARROW_FONT = preload("res://assets/fonts/menu/Jersey10.ttf")
-const REACH := 26.0            # how close (horizontally, beyond the cluster) W / the arrow work
+const REACH := 40.0            # how close (horizontally, beyond the cluster) W / the arrow work
 const ARROW_BASE_Y := -70.0
 
 var anchors: Array = []        # the scavenge nodes (interactables) this spot reaches
 var rise: float = 25.0         # lane feet − plane feet: how far UP into the scene the step goes
 var plane_scale: float = 0.88  # the player's sprite scale up here (same depth as a balcony plane)
 var half_span: float = 0.0     # half the cluster's width
+var lane := Vector2.ZERO       # how far along the wall they can walk from here (global x, from and to): room.gd `_lay_lanes`. Spots with one lane between them are one place to stand
+var lane_spots: Array = []     # every spot on it, this one too
 
 var _arrow: Label = null
 var _t := 0.0
@@ -38,6 +40,8 @@ func setup(nodes: Array, step_rise: float, scale_up_here: float) -> void:
 		hi = maxf(hi, a.global_position.x)
 		a.set("back_spot", self)
 	half_span = (hi - lo) * 0.5 if lo <= hi else 0.0
+	lane = Vector2(global_position.x - half_span - 10.0, global_position.x + half_span + 10.0)
+	lane_spots = [self]
 	add_to_group("back_plane_spot")
 
 
@@ -51,6 +55,18 @@ func _ready() -> void:
 	_arrow.z_index = 1
 	_arrow.visible = false
 	add_child(_arrow)
+
+
+func same_lane(other) -> bool:
+	return other != null and is_instance_valid(other) and other in lane_spots
+
+
+func nearest_to(x: float) -> Node:
+	var best: Node = self
+	for s in lane_spots:
+		if is_instance_valid(s) and absf(s.global_position.x - x) < absf(best.global_position.x - x):
+			best = s
+	return best
 
 
 func has_live_node() -> bool:

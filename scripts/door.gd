@@ -714,7 +714,7 @@ func _attempt_force() -> void:
 	var item_data = instance.get_data()
 
 	if instance.is_depleted:
-		HUD.show_feedback("It's broken — repair it with a toolbox or at a workbench.", true)
+		HUD.show_feedback("It's broken — mend it at a workbench, with a toolbox.", true)
 		return
 	if not item_data.get("is_weapon", false) and not item_data.get("can_force_lock", false):
 		HUD.show_feedback("Need a weapon or tool to force this.")
@@ -742,7 +742,7 @@ func _attempt_locked() -> void:
 	var item_data = instance.get_data()
 
 	if instance.is_depleted:
-		HUD.show_feedback("It's broken — repair it with a toolbox or at a workbench.", true)
+		HUD.show_feedback("It's broken — mend it at a workbench, with a toolbox.", true)
 		return
 	# Only a can_force_lock weapon or a gun can force a lock (a plain weapon
 	# can't) — reject up front so the channel isn't started for nothing.
@@ -761,8 +761,40 @@ func _begin_force(is_lock: bool, instance: ItemInstance) -> void:
 	# Straining at the door is loud from the first heave (draws attention like
 	# barricade work), not just on the pop.
 	WorldState.emit_noise(global_position, WorldState.NOISE_RADIUS["door_work"], FORCE_TIME)
-	_play_sfx(FORCE_STREAMS.pick_random(), -6.0)
+	_strain_t = 0.0
+	_strains = 0
 	_refresh_prompt()
+
+
+# THE WORK IS HEARD, SEEN AND FELT (round 87, owner: "using a screwdriver to force a door should also have sound... the player didn't get anything tangible to indicate it had done anything except the timer"):
+# four heaves in the two seconds, each with the tool's own sound, the door jumping in its frame, a kick of the screen and the pad, and the ring that says how far it carried; each harder than the last.
+const STRAIN_EVERY := 0.5
+var _strain_t := 0.0
+var _strains := 0
+
+
+func _strain() -> void:
+	_strain_t = STRAIN_EVERY * randf_range(0.9, 1.1)
+	_strains += 1
+	var hard: float = minf(0.30 + 0.10 * float(_strains), 0.75)
+	_play_sfx(FORCE_STREAMS.pick_random(), -7.0 + float(_strains))
+	Foley.at(self, "creak", global_position, -8.0, 1.15)
+	if force_is_lock or (force_instance != null and str(force_instance.get_data().get("name", "")).to_lower().contains("screwdriver")):
+		Foley.later(self, 0.12, "ratchet", global_position, -9.0, 0.8)           # metal working in metal
+	var hands := get_tree().get_first_node_in_group("player")
+	if hands is Node2D and randf() < Foley.EFFORT_CHANCE:
+		Foley.say(hands, "heave")
+	_rattle(hard)
+	Jolt.give(self, hard)
+	if HUD.listen_overlay != null:
+		HUD.listen_overlay.noise_ping(global_position)
+
+
+## The leaf jumps in its frame.
+func _rattle(hard: float) -> void:
+	var tw := create_tween()
+	for x in [1.0, -1.0, 0.5, 0.0]:
+		tw.tween_property(door_sprite, "offset:x", roundf(x * (1.0 + hard)), 0.035)
 
 
 func _tick_force(delta: float) -> bool:
@@ -774,6 +806,9 @@ func _tick_force(delta: float) -> bool:
 		HUD.show_feedback("Forcing interrupted.")
 		return false
 	force_timer -= delta
+	_strain_t -= delta
+	if _strain_t <= 0.0 and force_timer > 0.15:
+		_strain()
 	_refresh_prompt()
 	if force_timer <= 0.0:
 		_resolve_force()
@@ -810,7 +845,7 @@ func _resolve_force() -> void:
 			if slot >= 0 and slot < WorldState.inventory.size() and WorldState.get_instance_at(slot) == instance:
 				HUD.selected_slot = -1
 			var verb = "lock" if force_is_lock else "door"
-			HUD.show_feedback(weapon_name + " broke forcing the " + verb + " — repair with a toolbox or at a workbench.")
+			HUD.show_feedback(weapon_name + " broke forcing the " + verb + " — mend it at a workbench, with a toolbox.")
 		else:
 			HUD.show_feedback("Lock forced." if force_is_lock else "Door forced open.")
 		HUD.refresh_inventory()
@@ -820,6 +855,9 @@ func _resolve_force() -> void:
 	WorldState.add_run_trace("a forced door on floor %d" % WorldState.current_floor)
 	WorldState.emit_noise(global_position, WorldState.NOISE_RADIUS["door_work"], 4.0)
 	_play_sfx(LATCH_STREAM if force_is_lock else FORCE_STREAMS.pick_random(), -2.0)
+	Foley.at(self, "crack", global_position, -5.0)                            # it gives
+	_rattle(1.0)
+	Jolt.give(self, 1.0)
 	_apply_door_state()
 	_refresh_prompt()
 
@@ -925,6 +963,7 @@ func _tick_barricade_removal(delta: float) -> void:
 			Foley.say(hands, "heave")            # bare hands: it is heard to be work
 		# Every rip: the board you're on jolts and sheds splinters, and a sound wave goes out — the
 		# "you're being LOUD" cue (listen_overlay.noise_ping).
+		Jolt.give(self, 0.4)
 		if _boards != null:
 			_boards.heave()
 		if HUD.listen_overlay != null:
@@ -987,7 +1026,7 @@ func _break_tool_mid_removal() -> void:
 
 	_sync_overlay_to_progress()
 	_refresh_prompt()
-	HUD.show_feedback(weapon_name + " broke — barricade still standing. Repair with a toolbox or at a workbench.")
+	HUD.show_feedback(weapon_name + " broke — barricade still standing. Mend it at a workbench, with a toolbox.")
 
 
 ## `say`: the plain "it's off" line (false = something better was just said). What stood behind the boards: a LOCK is still a lock; a door that was only shut opens with them (2026-12-26: it
@@ -1001,6 +1040,7 @@ func _finish_barricade_removal(say: bool = true) -> void:
 	# The final crash is the loudest moment: the last boards fly, and a burst of sound waves.
 	if _boards != null:
 		_boards.tear_all()
+	Jolt.give(self, 0.9)
 	if HUD.listen_overlay != null:
 		for i in range(3):
 			HUD.listen_overlay.noise_ping(global_position + Vector2(randf_range(-8, 8), randf_range(-8, 8)))

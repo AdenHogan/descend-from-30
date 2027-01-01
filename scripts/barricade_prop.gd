@@ -294,8 +294,10 @@ func _break(b: RigidBody2D, rec: Dictionary) -> void:
 			_sound(HEAVY, -6.0, 0.9)
 		"metal":
 			_sound(HEAVY, -4.0, 0.65)
+			Jolt.give(self, 0.9)
 		"wood":
 			_sound(PLANK if bool(rec["plank"]) else HEAVY, -4.0, 1.0)
+			Jolt.give(self, 0.5)
 		_:
 			_sound(HEAVY, -11.0, 0.8)
 	b.queue_free()

@@ -611,5 +611,5 @@ func _test_weapons() -> void:
 		var sword: Dictionary = lab._kill_numbers("003", f, 0)
 		var hammer: Dictionary = lab._kill_numbers("002", f, 0)
 		check(sword["breath"] <= hammer["breath"] * 1.35 and knife["breath"] <= hammer["breath"] * 1.25, "floor %d: %.0f / %.0f / %.0f points a kill (a sword was twice a hammer's)" % [f, knife["breath"], sword["breath"], hammer["breath"]])
-		check(sword["life"] >= hammer["life"] * 0.85 and knife["life"] < hammer["life"], "...and a rare sword lasts as long as a hammer (%.1f kills to %.1f), a kitchen knife does not (%.1f)" % [sword["life"], hammer["life"], knife["life"]])
+		check(sword["life"] >= hammer["life"] * 0.6 and knife["life"] < sword["life"], "...and a sword wears faster than a blunt thing (round 87), a kitchen knife faster still (%.1f kills to %.1f) and %.1f)" % [sword["life"], hammer["life"], knife["life"]])
 	lab.free()

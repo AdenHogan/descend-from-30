@@ -20,7 +20,7 @@
       "ITEM_NAME": "Sword",
       "ITEM_DESCRIPTION": "Study the blade. Swords are uncommon but make light slicey work of whatever's come crawling out of the walls!",
       "VALUE_PROPERTY": "is_weapon",
-      "PROPERTY_DURABILITY": "15 uses",
+      "PROPERTY_DURABILITY": "12 uses",
       "PROPERTY_SPAWN_RARITY": 1,
       "PROPERTY_WEIGHT_SIZE": null
     },
@@ -100,7 +100,7 @@
       "ITEM_NAME": "Cricket Bat",
       "ITEM_DESCRIPTION": "This is no test match, this is survival, and a good cricket bat will make light work of wickets, locks, and skulls.",
       "VALUE_PROPERTY": "is_weapon, can_force_lock",
-      "PROPERTY_DURABILITY": "10 uses",
+      "PROPERTY_DURABILITY": "16 uses",
       "PROPERTY_SPAWN_RARITY": 1,
       "PROPERTY_WEIGHT_SIZE": null
     },
@@ -108,7 +108,7 @@
       "ITEM_NAME": "Baseball Bat",
       "ITEM_DESCRIPTION": "Batter, batter, swing… The baseball bat is a quality blunt force instrument, perfect for bashing brains and doors.",
       "VALUE_PROPERTY": "is_weapon, can_force_lock",
-      "PROPERTY_DURABILITY": "8 uses",
+      "PROPERTY_DURABILITY": "14 uses",
       "PROPERTY_SPAWN_RARITY": 2,
       "PROPERTY_WEIGHT_SIZE": null
     },
@@ -132,7 +132,7 @@
       "ITEM_NAME": "Aluminium Baseball Bat",
       "ITEM_DESCRIPTION": "Light, sturdy and even more durable than a wooden bat. Aluminium is a real… home run!",
       "VALUE_PROPERTY": "is_weapon, can_force_lock",
-      "PROPERTY_DURABILITY": "15 uses",
+      "PROPERTY_DURABILITY": "20 uses",
       "PROPERTY_SPAWN_RARITY": 1,
       "PROPERTY_WEIGHT_SIZE": null
     },
@@ -148,7 +148,7 @@
       "ITEM_NAME": "Toolbox",
       "ITEM_DESCRIPTION": "It's like a first aid kit but for items. Need to fix a circuit and get the power back on, or repair an item? YOU NEED TO HAVE YOUR TOOLS!",
       "VALUE_PROPERTY": "is_tool, can_repair",
-      "PROPERTY_DURABILITY": "3 uses",
+      "PROPERTY_DURABILITY": "2 uses",
       "PROPERTY_SPAWN_RARITY": 1,
       "PROPERTY_WEIGHT_SIZE": null
     },

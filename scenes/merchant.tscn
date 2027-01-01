@@ -31,7 +31,8 @@ color = Color(1, 0.95, 0.8, 1)
 
 [node name="MerchantSprite" type="Sprite2D" parent="."]
 texture_filter = 1
-position = Vector2(0, 2)
+position = Vector2(0, 1.5)
+scale = Vector2(1.4, 1.4)
 texture = ExtResource("5_man")
 hframes = 7
 frame = 1
@@ -43,7 +44,7 @@ texture_scale = 0.62
 
 [node name="Stall" type="Sprite2D" parent="."]
 texture_filter = 1
-position = Vector2(1, 14)
+position = Vector2(1, 18)
 texture = ExtResource("4_stall")
 
 [node name="DoorLeft" type="Sprite2D" parent="." unique_id=725544573]

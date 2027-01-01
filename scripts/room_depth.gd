@@ -34,7 +34,7 @@ const PARTITION_AO := 0.15
 const FRONT_REACH := 15.0            # rows up from the picture's bottom edge (the floor nearest the camera)
 const FRONT_AO := 0.22
 const FALLOFF_START := 46.0          # px from the daylight before the wall starts to dim
-const FALLOFF_BY_RUN := [0.18, 0.30, 0.30]     # morning / afternoon / night: how much darker the far side of the room is than the side by the glass
+const FALLOFF_BY_RUN := [0.10, 0.20, 0.30]     # morning / afternoon / night: how much darker the far side of the room is than the side by the glass
 
 # --- 2. the seam (planned rooms) -----------------------------------------------------------------------------------------------------
 const SEAM_UP := 14.0                # rows of wall above the skirting that darken toward it

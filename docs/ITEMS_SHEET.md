@@ -15,7 +15,7 @@
 |---|---|---|---|---|---|
 | 001 | Knife | is_weapon, is_tool | 7 uses | 2.0 | Point sharp end away from user. The knife is a versatile weapon and tool, but its range is limited. |
 | 002 | Hammer | is_weapon, is_tool, can_force_lock | 10 uses | 2.0 | Blunt object goes thwack. Hammers are durable tools that make short work of weak locks and zombie skulls. |
-| 003 | Sword | is_weapon | 15 uses | 1.0 | Study the blade. Swords are uncommon but make light slicey work of the zombie menace! |
+| 003 | Sword | is_weapon | 12 uses | 1.0 | Study the blade. Swords are uncommon but make light slicey work of the zombie menace! |
 | 004 | Gun | is_weapon | 8 uses, needs ammo; wears one mark every 6 shots | 1.0 | Pew, pew, pew. Have you ever fired a gun before indoors? They make a lot of noise, and noise draws in enemies! |
 | 005 | Canned Food | is_throwable | single use, throwable object | 3.0 | You might not be hungry, but a thrown can makes a lot of noise. Could be a useful distraction. |
 | 006 | Bandages | is_health_item | single use, heals 2 states | 2.0 | Walk it off! For boo boos and scrapes, the trusty bandage can get you back on your feet. |
@@ -25,11 +25,11 @@
 | 010 | Painkillers | is_health_item | 2 uses, heals 1 state and restores 8 stamina each use | 2.0 | Not feeling your finest? Take a chill pill. Or an actual pill. Seriously, it will help. |
 | 011 | Ice Pack | is_speed_boost | 2 uses, restores 25 stamina a use (round 54c: stamina is a resource - an Ice Pack is its medicine) | 2.0 | For light sprains and minor injuries, the faithful ice pack has helped many a swollen ankle. |
 | 012 | Golf Club | is_weapon, can_force_lock | 7 uses | 1.0 | Get a hole in one… zombie skull! A sturdy club can bash brains and locks, no polo shirt required! |
-| 013 | Cricket Bat | is_weapon, can_force_lock | 10 uses | 1.0 | This is no test match, this is survival, and a good cricket bat will make light work of wickets, locks, and skulls. |
-| 014 | Baseball Bat | is_weapon, can_force_lock | 8 uses | 2.0 | Batter, batter, swing… The baseball bat is a quality blunt force instrument, perfect for bashing brains and doors. |
+| 013 | Cricket Bat | is_weapon, can_force_lock | 16 uses | 1.0 | This is no test match, this is survival, and a good cricket bat will make light work of wickets, locks, and skulls. |
+| 014 | Baseball Bat | is_weapon, can_force_lock | 14 uses | 2.0 | Batter, batter, swing… The baseball bat is a quality blunt force instrument, perfect for bashing brains and doors. |
 | 015 | Flashlight | is_tool | requires battery | 2.0 | Hey, who turned out the lights?! It's shocking that at the end of the world, some people didn't pay their electricity bill! |
 | 016 | Bullets | is_ammo | per bullet | 2.0 | You can't pew, pew, pew without the metal and gunpowder. You need pew, you need ammo! |
-| 017 | Aluminium Baseball Bat | is_weapon, can_force_lock | 15 uses | 1.0 | Light, sturdy and even more durable than a wooden bat. Aluminium is a real… home run! |
+| 017 | Aluminium Baseball Bat | is_weapon, can_force_lock | 20 uses | 1.0 | Light, sturdy and even more durable than a wooden bat. Aluminium is a real… home run! |
 | 018 | Rope | is_tool | single use | 1.0 | You were home playing games, and now you're abseiling to the floor below. You really didn't think this through. |
 | 019 | Toolbox | is_tool, can_repair | single use | 1.0 | It's like a first aid kit but for items. Need to fix a circuit and get the power back on, or repair an item? YOU NEED TO HAVE YOUR TOOLS! |
 | 020 | Fuse | is_tool | single use | 1.0 | Sometimes, a blown fuse is the difference between life and death. Fortunately all building circuit breakers use the same fuses! |

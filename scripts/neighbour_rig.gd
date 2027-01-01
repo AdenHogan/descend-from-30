@@ -19,7 +19,6 @@ const RUN_FROM := 112.0                      # … and above this a run
 const STILL := 7.0                           # slower than this is standing
 
 static var _meta: Dictionary = {}
-const PROMPT_Y := -34.0                    # [Talk] / [Trade] hangs at their belt: their face stays clear, and so does the bubble over it
 
 static var _made: Dictionary = {}            # look -> SpriteFrames, shared by everybody with that look
 
@@ -245,6 +244,12 @@ func fall(sitting: bool = false, found: bool = false) -> void:
 
 ## The top of the DRAWN head in the owner's space (px, negative = above the feet), whatever the arms are doing: what a speech bubble hangs from. A loop by its highest frame, so the
 ## bubble holds still through a step's bob.
+## Where [Talk] / [Trade] hangs (world): just over the top of their head, whatever they are doing (round 87, owner: "it should be above the NPC not on them"). It hung at the belt, which on somebody
+## crouching is their face. What they are saying keeps its place there and the prompt stands over that (HUD._separate_world_prompts).
+func prompt_at() -> Vector2:
+	return (get_parent() as Node2D).global_position + Vector2(0.0, head_top())
+
+
 func head_top() -> float:
 	var tops: Array = _person["tops"].get(String(animation), [])
 	if tops.is_empty():

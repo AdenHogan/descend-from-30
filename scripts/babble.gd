@@ -17,14 +17,14 @@ const WHO := {
 	21: ["w2", 1.05], 22: ["m2", 0.82], 23: ["m1", 0.93], 24: ["m2", 1.0],
 }
 const MOODS := {                                    # pitch, how fast, dB, how far it carries
-	"talk":  [1.0, 1.0, -7.0, 620.0],
-	"shout": [1.16, 1.06, -1.0, 1500.0],
-	"quiet": [0.96, 0.94, -14.0, 340.0],
-	"hurt":  [1.12, 1.1, -4.0, 800.0],              # one noise, not a sentence
+	"talk":  [1.0, 1.0, -1.0, 620.0],
+	"shout": [1.16, 1.06, 2.0, 1500.0],
+	"quiet": [0.96, 0.94, -7.0, 340.0],
+	"hurt":  [1.12, 1.1, -1.0, 800.0],              # one noise, not a sentence
 }
 const MOOD_OF := {
 	"rescue_call": "shout", "help": "shout", "panic": "shout", "bang": "shout", "fire": "shout", "engage": "shout", "attack": "shout", "failing": "shout", "threaten": "shout", "lash_out": "shout", "flee": "shout",
-	"peek": "quiet", "freeze": "quiet", "mutter": "quiet",
+	"ache": "quiet", "peek": "quiet", "freeze": "quiet", "mutter": "quiet",
 	"hurt": "hurt", "death": "hurt", "cornered": "shout",
 }
 const LONGEST := 3.4                                # seconds: past this a long line tails off, though the bubble stays
@@ -163,6 +163,14 @@ static func say(speaker: Node2D, look: int, line: String, mood: String = "talk",
 	return b
 
 
+static var _heard_at := -100000
+
+
+## Is anybody in the middle of a sentence? (The music steps back while they are: game.gd `_talk_dip`.)
+static func anyone_speaking() -> bool:
+	return Time.get_ticks_msec() - _heard_at < 400
+
+
 func speaking() -> bool:
 	return _i < _plan.size()
 
@@ -178,6 +186,7 @@ func _process(delta: float) -> void:
 	if _i >= _plan.size():
 		set_process(false)
 		return
+	_heard_at = Time.get_ticks_msec()
 	_t += delta
 	if _t >= float(_plan[_i]["at"]):
 		var s: Dictionary = _plan[_i]

@@ -134,7 +134,7 @@ func _process(delta: float) -> void:
 			_set_doors_open(near)
 		_watch_them(delta, player.global_position.x - global_position.x)
 	if player_nearby and not InteractArbiter.beaten(self) and (shop_ui == null or not shop_ui.visible):
-		HUD.show_world_prompt(self, "Merchant [{interact}] Trade", global_position + Vector2(0.0, PROMPT_Y))
+		HUD.show_world_prompt(self, "[{interact}] Talk", global_position + Vector2(0.0, PROMPT_Y))
 	else:
 		HUD.hide_world_prompt(self)
 	if player_nearby and Input.is_action_just_pressed("interact") and InteractArbiter.take(self):

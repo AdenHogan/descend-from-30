@@ -397,7 +397,8 @@ func _test_scene_instantiation() -> void:
 	add_child(merchant)
 	check(merchant.get_node_or_null("MerchantSprite") != null, "merchant sprite node present")
 	var body = merchant.get_node("MerchantSprite")
-	check(body is Sprite2D and body.hframes == 7 and body.texture.get_width() == 280 and body.scale == Vector2.ONE, "he is drawn whole at his own size, never a bigger figure made smaller (%s)" % [body.scale])
+	check(body is Sprite2D and body.hframes == 7 and body.scale.x >= 1.0 and body.scale.x == body.scale.y, "he is never a bigger figure made smaller, nor squashed (%s)" % [body.scale])
+	check(body.texture.get_height() * body.scale.y >= 68.0, "...and is as big as anybody else standing there (%.0f px; a person is about 78)" % (body.texture.get_height() * body.scale.y))
 	merchant._watch_them(0.1, -60.0)
 	var left_eyes: int = body.frame % 3
 	merchant._watch_them(0.1, 60.0)

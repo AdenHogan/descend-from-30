@@ -324,7 +324,7 @@ func pan_targets(spawn: Vector2, cam_offset: Vector2, floor_offset: float) -> Di
 
 ## `vault_injury` >= 0 = not the stairs but a JUMP over the DOWN stair's banister (stairwell.vault_banister): the player drops down
 ## the well and lands on the same arrival spot, taking that much damage at touchdown.
-func pan_to_floor(target_floor: int, direction: String, vault_injury: int = -1) -> void:
+func pan_to_floor(target_floor: int, direction: String, vault_injury: int = -1, by_rope: bool = false) -> void:
 	var scene = get_tree().current_scene
 	var player = get_tree().get_first_node_in_group("player")
 	var cam = player.get_node_or_null("Camera2D") if player != null else null
@@ -405,7 +405,7 @@ func pan_to_floor(target_floor: int, direction: String, vault_injury: int = -1) 
 	var base_z: int = player.z_index
 
 	if vault_injury >= 0:
-		await _vault(player, sprite, pan_cam, base_scale, floor_offset, dest_y, vault_injury)
+		await _vault(player, sprite, pan_cam, base_scale, floor_offset, dest_y, vault_injury, by_rope)
 	elif down:
 		await _descend(player, sprite, pan_cam, base_scale, floor_offset,
 			turn_x, turn_y, dest_y)
@@ -591,6 +591,7 @@ const VAULT_FEET := 33.0              # player origin -> feet (collision bottom)
 const VAULT_HOP := 6.0
 const VAULT_DEPTH_SCALE := 0.92       # a step back toward the banister reads as a little further away
 const VAULT_CLIMB_TIME := 0.32
+const VAULT_ROPE_TIME := 1.5          # down a rope tied to the banister (the balcony's is 1.6)
 const VAULT_HOP_TIME := 0.12
 const VAULT_GRAVITY := 1500.0         # px/s² — the fall, so its pace follows its length
 const VAULT_LAND_TIME := 0.42         # crouched on landing before standing
@@ -686,7 +687,7 @@ static func vault_swap_y() -> float:
 
 
 func _vault(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector2,
-		floor_offset: float, dest_y: float, injury: int) -> void:
+		floor_offset: float, dest_y: float, injury: int, by_rope: bool = false) -> void:
 	var drawn: bool = vault_drawn(sprite)                                     # Joe's own clips (round 53q), else the old crouch and hop
 	var land_pose: String = vault_land_pose_for(sprite, injury)               # his own landing - the fall onto his backside when it hurts (53s), the squat when it does not (53r) - else the old crouch and squash ("")
 	# (1) Step up to the banister.
@@ -741,17 +742,23 @@ func _vault(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector2
 		_shred_mat.set_shader_parameter("gap_bottom", gap.y)
 	var top_y: float = player.global_position.y
 	var t_land: float = sqrt(2.0 * maxf(dest_y - top_y, 1.0) / VAULT_GRAVITY)
+	if by_rope and injury <= 0:
+		t_land = VAULT_ROPE_TIME              # hand over hand, not a fall (a slip is one)
 	var cam_tw := create_tween()
 	cam_tw.tween_property(pan_cam, "global_position:y", pan_cam.global_position.y + floor_offset, t_land + 0.12) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	# (4) The drop: gravity, back to full size on the way (they arrive in front of the stairs below, not back by the banister).
 	var fall := create_tween().set_parallel(true)
-	fall.tween_property(player, "global_position:y", dest_y, t_land).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if by_rope and injury <= 0:
+		_hand_over_hand(t_land)
+		fall.tween_property(player, "global_position:y", dest_y, t_land).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	else:
+		fall.tween_property(player, "global_position:y", dest_y, t_land).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if sprite != null:
 		fall.tween_property(sprite, "scale", base_scale, t_land)
 	if drawn:
 		# His drawing of the drop: its first frame is up the frame the body lets go, its last when the body is wholly behind the rail (`vault_swap_y`), where `_vault_drop_pose` hands him over to the idle.
-		var t_swap: float = minf(sqrt(2.0 * maxf(vault_swap_y() - top_y, 1.0) / VAULT_GRAVITY), t_land)
+		var t_swap: float = minf(sqrt(2.0 * maxf(vault_swap_y() - top_y, 1.0) / VAULT_GRAVITY), t_land) * (1.6 if by_rope and injury <= 0 else 1.0)
 		_vault_drop_pose(0.0, sprite, post)
 		fall.tween_method(_vault_drop_pose.bind(sprite, post), 0.0, 1.0, t_swap)
 	await fall.finished
@@ -783,6 +790,15 @@ func _vault(player: Node2D, sprite: Node, pan_cam: Camera2D, base_scale: Vector2
 	if is_instance_valid(sprite) and is_instance_valid(player):
 		sprite.scale = base_scale
 		_play_idle(sprite)
+
+
+## The rope creaks and the hands slide on it, all the way down.
+func _hand_over_hand(secs: float) -> void:
+	var p = get_tree().get_first_node_in_group("player")
+	if p == null:
+		return
+	for k in 4:
+		Foley.later(p, secs * (0.1 + 0.22 * float(k)), "cloth" if k % 2 == 0 else "creak", p.global_position, -11.0, 1.1)
 
 
 ## Ask the overlay for one of the vault's drawings at the fraction `f` of its strip. A tween's method: it asks on every frame of its beat, so the pose never lapses and nothing plays on its own clock.

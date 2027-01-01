@@ -32,9 +32,9 @@ func _make(id: String) -> ItemInstance:
 
 func _test_broken_flags() -> void:
 	print("[broken flags]")
-	var bat = _make("014")  # Baseball Bat, 8 uses
+	var bat = _make("014")  # Baseball Bat, 14 uses
 	check(not bat.is_repairable(), "fresh weapon is not repairable")
-	for i in range(8):
+	for i in range(14):
 		bat.use()
 	check(bat.is_depleted, "weapon depletes after its uses")
 	check(bat.is_repairable(), "a broken durability weapon is repairable")
@@ -43,11 +43,11 @@ func _test_broken_flags() -> void:
 func _test_repair_full() -> void:
 	print("[repair]")
 	var bat = _make("014")
-	for i in range(8):
+	for i in range(14):
 		bat.use()
 	bat.repair_full()
 	check(not bat.is_depleted, "repair un-breaks the weapon")
-	check(bat.current_durability == 8, "repair refills durability to max")
+	check(bat.current_durability == 14, "repair refills durability to max")
 	check(not bat.is_repairable(), "repaired weapon no longer needs repair")
 
 
@@ -63,22 +63,16 @@ func _test_damaged_gun_repairable() -> void:
 
 
 func _test_toolbox_priority() -> void:
-	print("[toolbox priority]")
+	print("[a Toolbox in the hand mends nothing: it is for the workbench (round 87)]")
 	WorldState.new_game()
-	var broken_bat = _make("014")
-	for i in range(8):
-		broken_bat.use()
-	WorldState.inventory.append(broken_bat)
-	var dmg_gun = _make("004")
-	dmg_gun.is_damaged = true
-	WorldState.inventory.append(dmg_gun)
-	# A damaged gun should win the single toolbox charge over a broken bat.
-	var first_repairable = null
-	for inst in WorldState.inventory:
-		if inst.is_damaged:
-			first_repairable = inst
-			break
-		if first_repairable == null and inst.is_repairable():
-			first_repairable = inst
-	check(first_repairable == dmg_gun, "damaged gun prioritised for repair")
+	var bat = _make("014")
+	while not bat.is_depleted:
+		bat.use()
+	WorldState.inventory = [bat, _make("019")]
+	var p = load("res://scenes/player.tscn").instantiate()
+	add_child(p)
+	p.use_item(1)
+	check(bat.is_depleted and WorldState.toolbox_uses() == 2, "used from the pack it mends nothing and loses nothing")
+	check(HUD.feedback_label.text.contains("workbench"), "...and says where to take it (%s)" % HUD.feedback_label.text)
+	p.queue_free()
 	WorldState.inventory.clear()

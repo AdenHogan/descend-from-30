@@ -51,6 +51,19 @@ func _test_force_lock_channel() -> void:
 		"door is still locked mid-channel")
 	check(club.current_durability == start_dur, "durability not spent until it completes")
 
+	# The work is heard, seen and felt (round 87): heaves all the way through, each a kick and a ring; none of the kicks with the option off.
+	var kicks: int = Jolt.given
+	var rings: int = HUD.listen_overlay.noise_pings.size()
+	for i in 15:
+		door._tick_force(0.1)
+	check(door.is_forcing and Jolt.given - kicks >= 3, "forcing heaves as it goes (%d kicks in 1.5 s)" % (Jolt.given - kicks))
+	check(HUD.listen_overlay.noise_pings.size() - rings >= 3, "...and each one rings out (%d)" % (HUD.listen_overlay.noise_pings.size() - rings))
+	SettingsManager.shake = false
+	kicks = Jolt.given
+	door._strain()
+	check(Jolt.given == kicks, "no shake or buzz with the option off")
+	SettingsManager.shake = true
+
 	# Drive the channel to completion.
 	door._tick_force(door.FORCE_TIME + 0.1)
 	check(not door.is_forcing, "channel ends after FORCE_TIME")

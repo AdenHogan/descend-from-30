@@ -265,7 +265,8 @@ func _process(delta: float) -> void:
 	else:
 		HUD.hide_world_prompt(self)
 	if focused and InteractArbiter.take_pressed(self):
-		_try_pickup()
+		if _try_pickup():
+			get_tree().call_group("player", "dip_for", global_position.y)
 
 
 ## An [interact] member (InteractArbiter): the drop in focus (`focus_drop` picks among drops; the arbiter picks between a drop and everything else).

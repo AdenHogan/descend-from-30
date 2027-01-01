@@ -789,16 +789,6 @@ func maintain_kit(p, zs: Array) -> bool:
 				count("reloads")
 				bot.after(0.6, func(): _verify_reload(inst))
 				return true
-	# 2. a toolbox and something to mend
-	if nearest > 220.0:
-		var tb := _slot_with("019")
-		if tb >= 0 and _needs_mending():
-			_kit_gate = 2.0
-			var sig := _inv_signature()
-			p.use_item(tb)
-			count("repairs")
-			bot.after(0.6, func(): _verify_repair(sig))
-			return true
 	# 3. three or more of the dead coming, none on us yet: burn them
 	var mol := _slot_with("039")
 	if mol >= 0 and nearest > 110.0:
@@ -857,16 +847,6 @@ func _slot_with(id: String) -> int:
 	return -1
 
 
-func _needs_mending() -> bool:
-	for inst in WorldState.inventory:
-		var d: Dictionary = inst.get_data()
-		if (d.get("is_weapon", false) or d.get("is_tool", false)) and inst.is_depleted and d.get("can_repair", false) == false:
-			return true
-		if inst.item_id == "004" and inst.is_damaged:
-			return true
-	return false
-
-
 func _verify_reload(inst) -> void:
 	if inst == null or not is_instance_valid(inst):
 		return
@@ -875,12 +855,6 @@ func _verify_reload(inst) -> void:
 		count("reload_failed")
 	else:
 		count("reloaded_rounds", inst.mag_count - _mag_before)
-
-
-func _verify_repair(sig_before: String) -> void:
-	if sig_before == _inv_signature():
-		bot._anomaly("REPAIR_NO_EFFECT", "floor %d: used the toolbox on something broken and nothing changed" % WorldState.current_floor)
-		count("repair_failed")
 
 
 # =============================================================== the merchant: sell the surplus, buy what the kit is short of
@@ -1281,10 +1255,8 @@ func _loot_next(p, room: Node) -> void:
 	# a swing's cooldown still running would shut the panel at once (the game's rule: a search is cancelled by an attack) — let it end
 	if p.is_attacking or p.is_pushing:
 		return
-	# search it: the game's own path (auto stance for a low / high node, then the node's try_interact)
+	# search it: the game's own path (the node's try_interact; the stance follows by itself)
 	WorldState.interaction_handled = false
-	if p.has_method("auto_stance_for_anchor"):
-		p.auto_stance_for_anchor(a.global_position.y)
 	a.try_interact()
 	anchor_stage = "reveal"
 	panel_t = 0.0
@@ -1628,7 +1600,7 @@ func _bench_wanted() -> bool:
 	for inst in WorldState.inventory:
 		if inst.is_depleted and Salvage.can_salvage(inst):
 			return true
-		if WeaponUpgrades.repair_cost(inst) > 0 and WorldState.scrap >= WeaponUpgrades.repair_cost(inst):
+		if WeaponUpgrades.needs_mending(inst) and WorldState.toolbox_uses() > 0:
 			return true
 	return false
 
@@ -1677,15 +1649,14 @@ func _bench_session(ui) -> void:
 				break
 			count("bench_upgrades")
 			bot._event("BENCH", "floor %d: %s is now level %d" % [WorldState.current_floor, inst.get_display_name(), inst.level])
-	# 3. mend what is worn with the scrap that is left (the weapon in hand first)
+	# 3. mend what is worn with the Toolbox, if there is one (the weapon in hand first)
 	for inst in order:
 		var slot3: int = WorldState.inventory.find(inst)
 		if slot3 < 0:
 			continue
-		var cost: int = WeaponUpgrades.repair_cost(inst)
-		if cost <= 0:
+		if not WeaponUpgrades.needs_mending(inst):
 			continue
-		if WorldState.scrap < cost:
+		if WorldState.toolbox_uses() <= 0:
 			count("bench_repair_short")
 			continue
 		var rerr: String = ui.repair(slot3)

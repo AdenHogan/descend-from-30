@@ -62,9 +62,28 @@ const WEAPON_DAMAGE = {
 }
 const WEAPON_COOLDOWN = {
 	"knife": 0.3,
-	"sword": 0.5,
+	"sword": 0.45,
 	"bat": 0.8
 }
+# A real BAT (cricket, baseball, aluminium) is swung in two hands (round 87, owner: a sword "should be faster than a bat attack as it is lighter, damage though should be more for the bat... durability higher on a
+# bat... But that slow attack should really hinder it"). The blunt family's row above stays the hammer's and the golf club's; a Servant strikes about once a second, so a bat that misses is a blow taken.
+const BAT_DAMAGE := 4
+const SECOND_SHARE := 0.5          # what a sweep (Sweeping Blow, Cleave) has left for the second body it meets, rounded up
+const BAT_COOLDOWN := 1.25
+const BAT_LANDS := 0.4             # ...of that is the lift over the shoulder: the blow falls on the drawing's third frame of five, not on the press. Whatever hits them while it is up there stops it
+
+
+static func is_heavy_bat(d: Dictionary) -> bool:
+	return str(d.get("name", "")).to_lower().ends_with("bat")
+
+
+## What one blow with this weapon does, and how long before the next, before perks. Everything that fights with, shows or measures a melee weapon asks these two.
+static func blow_damage(kind: String, d: Dictionary) -> int:
+	return BAT_DAMAGE if is_heavy_bat(d) else int(WEAPON_DAMAGE.get(kind, 1))
+
+
+static func blow_time(kind: String, d: Dictionary) -> float:
+	return BAT_COOLDOWN if is_heavy_bat(d) else float(WEAPON_COOLDOWN.get(kind, 0.5))
 const GUN_KICK_TIME := 0.4         # how long the drawn hands jump and settle after a shot
 const GUN_RANGE_CLOSE = 120.0
 const GUN_RANGE_MID = 250.0
@@ -443,6 +462,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			is_crouching = !is_crouching
 
+	_blow_tick(delta)
 	if attack_cooldown_timer > 0:
 		attack_cooldown_timer -= delta
 		if attack_cooldown_timer <= 0:
@@ -461,21 +481,31 @@ func _physics_process(delta: float) -> void:
 				_arrive_at_move_target()
 		else:
 			direction = signf(dx)
-	# Stepped up at set-back furniture (the BACK plane): not a walking plane — no left/right up here.
-	# S / A / D step back down to the walking line (a held A / D then walks on); a click elsewhere
-	# steps down first, then walks there.
+	# Stepped up at set-back furniture (the BACK plane): a LANE along the wall (round 87, owner: "there should have been more Y plane space up there to allow Alex to move across... so he's not going up
+	# coming down going up coming down"). Left / right walk along it from cupboard to cupboard, S steps down, and so does walking on against its end for a moment; a click off it steps down, then walks.
 	if back_spot != null:
 		if not is_instance_valid(back_spot):
 			_drop_back_plane()
-		elif Input.is_action_just_pressed("move_down") or Input.is_action_just_pressed("move_left") \
-				or Input.is_action_just_pressed("move_right"):
-			# ANY movement key steps down — and leaves an open loot panel first (a full inventory
-			# once trapped the player up here: S was ignored while the panel was open).
+		elif Input.is_action_just_pressed("move_down"):
+			# (an open loot panel is left first: a full inventory once trapped the player up here, S ignored while the panel was open)
 			get_tree().call_group("loot_ui", "leave")
 			exit_back_plane()
+			direction = 0
 		elif has_move_target and not _target_on_back_spot():
 			exit_back_plane(true)
-		direction = 0
+			direction = 0
+		else:
+			if Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right"):
+				get_tree().call_group("loot_ui", "leave")
+			var lane: Vector2 = back_spot.lane
+			if direction != 0 and (global_position.x <= lane.x + 0.5 if direction < 0 else global_position.x >= lane.y - 0.5):
+				_lane_end_t += delta
+				if _lane_end_t >= LANE_END_HOLD:
+					exit_back_plane()                  # walked off the end of it: down, and on along the floor
+				direction = 0
+			elif direction != 0:
+				_lane_end_t = 0.0
+				back_spot = back_spot.nearest_to(global_position.x)
 	# Hidden inside a piece of furniture (stealth_spot.gd): not a walking plane either, and nothing moves us — ONE more press of [interact] brings us out (owner round 49q), or a click
 	# elsewhere (click-to-move) walks us out. The walking keys, an attack, a shove and the stance toggle do NOTHING in there: a hidden player holding still is the whole point.
 	if hide_spot != null:
@@ -555,7 +585,15 @@ func _physics_process(delta: float) -> void:
 		_crouch_down_t = _overlay_seconds("crouch_down")
 	elif not is_crouching or direction != 0:
 		_crouch_down_t = 0.0
+	if _was_crouching and not is_crouching and not is_rolling:
+		_stand_up_t = _overlay_seconds("crouch_down") * STAND_UP_RATE
+	elif is_crouching or direction != 0:
+		_stand_up_t = 0.0
+	if is_crouching or direction != 0:
+		_dip_t = 0.0
 	_crouch_down_t = maxf(_crouch_down_t - delta, 0.0)
+	_stand_up_t = maxf(_stand_up_t - delta, 0.0)
+	_dip_t = maxf(_dip_t - delta, 0.0)
 	_was_crouching = is_crouching
 	# SEARCHING TOWARD THE THING (owner 2026-12-08: "rotating to NW/NE would be preferable rather than having Joe seemingly always look forward toward the player. We need dynamic movement now we have
 	# animation sprites"): while the loot panel is open on a node and he stands still, Joe turns to face it - the sprite flips toward it, and his back three-quarter drawings play (`grab_up`, `crouch_grab_up`)
@@ -575,10 +613,10 @@ func _physics_process(delta: float) -> void:
 	elif is_crouching:
 		if direction == 0:
 			animated_sprite.play("crouch_idle")
-			if WorldState.loot_open:
+			if _crouch_down_t > 0.0:
+				pose = "crouch_down"                       # (down first, then the hands go in: a low thing is seen to be got down to)
+			elif WorldState.loot_open:
 				pose = "crouch_grab_up" if search_turned else "crouch_grab"         # searching a low shelf or a drawer, crouched (turned toward it when it is known)
-			elif _crouch_down_t > 0.0:
-				pose = "crouch_down"
 		else:
 			animated_sprite.play("crouch_walk")
 	elif WorldState.loot_open and direction == 0 and PlayerRig.has(animated_sprite, "grab"):
@@ -623,7 +661,10 @@ func _physics_process(delta: float) -> void:
 	if _reach_clip != "" and (pose != "" or direction != 0 or is_attacking or is_pushing or is_rolling or is_hit):
 		_reach_clip = ""                            # (a torch half out of the pocket: whatever they do next comes first)
 	if not _reach_tick(delta):
-		_set_pose(pose)
+		if pose == "" and not is_crouching and direction == 0 and (_stand_up_t > 0.0 or _dip_t > 0.0) and not (WorldState.loot_open or is_attacking or is_pushing or is_rolling or is_hit):
+			_set_pose("crouch_down", 0.2, _dip_depth())       # back up again (the same drawings, the other way), or down and up for something taken off the floor
+		else:
+			_set_pose(pose)
 	if is_rolling:
 		velocity.x = _roll_dir * ROLL_DISTANCE / ROLL_TIME      # a committed roll: no steering, no stopping
 	elif is_pushing:
@@ -634,6 +675,8 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0, SPEED)
 	_move_locked()
 
+	if back_spot != null and is_instance_valid(back_spot):
+		global_position = Vector2(clampf(global_position.x, back_spot.lane.x, back_spot.lane.y), _back_return_y - back_spot.rise)
 	# On the balcony plane: held to the balcony's own line, clamped between the
 	# rails (its X collision bounds), free to move left/right; S steps back in.
 	if on_balcony_plane:
@@ -670,6 +713,35 @@ func _physics_process(delta: float) -> void:
 ## The loot panel has opened on `node` (loot_ui.open): Joe turns toward it for the search. Ignored when it is not a 2D node; forgotten by the next frame the panel is shut.
 func face_search_node(node: Node) -> void:
 	_search_node = node as Node2D
+	if _search_node != null:
+		auto_stance_for_anchor(_search_node.global_position.y)
+
+
+# GETTING DOWN TO LOW THINGS (round 87; owner: "if a node is low, then the player must crouch to scavenge it. We need the player to get into the habit... I am totally okay with clicking space to search auto
+# crouches the character, and even stands them up after taking or not taking, but it needs to have the animation at least"). Anything below the hip is searched from a crouch, wherever it is and however
+# the search was started (every one of them comes through `face_search_node`), and they stand up again when it shuts. What is taken in one press off the floor is a dip: down and up.
+const LOW_BELOW := 5.0                     # px under the body's origin: the hip, 28 px over the floor
+const STAND_UP_RATE := 0.7                 # of the time going down took
+const DIP_TIME := 0.5
+var _stand_up_t := 0.0
+var _dip_t := 0.0
+
+
+func is_low(y: float) -> bool:
+	return y > global_position.y + LOW_BELOW
+
+
+## Something at height `y` was just taken without a search panel: down for it and up again, if it is low and they are on their feet. Moving off cuts it short.
+func dip_for(y: float) -> void:
+	if is_low(y) and not is_crouching and not is_rolling and hide_spot == null and pack_phase == "":
+		_dip_t = DIP_TIME
+
+
+## How far down they are (0..1) in the stand-up or the dip.
+func _dip_depth() -> float:
+	if _dip_t > 0.0:
+		return sin((_dip_t / DIP_TIME) * PI)
+	return clampf(_stand_up_t / maxf(_overlay_seconds("crouch_down") * STAND_UP_RATE, 0.01), 0.0, 1.0)
 
 
 ## Ask the hand-drawn overlay (scripts/hand_drawn_overlay.gd) to draw the clip `name` instead of the template's animation for `ttl` seconds, again with every call ("" = no pose, at once); `scrub` >= 0 shows
@@ -798,6 +870,7 @@ func _begin_collapse() -> void:
 	push_timer = 0.0
 	is_attacking = false
 	attack_cooldown_timer = 0.0
+	_blow = {}
 	_attack_buffered_until = -1.0
 	_clear_move_target()
 	velocity.x = 0
@@ -1172,7 +1245,7 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 	if weapon_type == "" or weapon_type == "gun":
 		return
 	if instance.is_depleted:
-		HUD.show_feedback("It's broken — repair it with a toolbox or at a workbench.", true)
+		HUD.show_feedback("It's broken — mend it at a workbench, with a toolbox.", true)
 		return
 	var stamina_cost: float = _swing_cost(instance, weapon_type)
 	# A swing is paid in points (a knife 7, a sword 10, a bat 13 - all under a shove) and needs its cost + a sliver in the bar: a swing can never be what empties it.
@@ -1185,13 +1258,40 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 		HUD.update_stamina(WorldState.stamina, WorldState.get_max_stamina())
 
 	is_attacking = true
-	attack_cooldown_timer = WEAPON_COOLDOWN.get(weapon_type, 0.5) * instance.perk_mult("cooldown")   # tuning: Handling
+	attack_cooldown_timer = blow_time(weapon_type, item_data) * instance.perk_mult("cooldown")   # tuning: Handling
 	PlayerRig.play_as(animated_sprite, _held_blow(weapon_type), PlayerRig.swing_anim(animated_sprite, weapon_type), attack_cooldown_timer)      # the weapon in hand (knife / sword / bat), or the old single swing
-	Foley.swing(self, weapon_type)            # the air, hit or miss: what it lands on speaks for itself below
 	Foley.effort(self)
+	if is_heavy_bat(item_data):
+		_blow = {"weapon": instance, "slot": slot_index, "t": attack_cooldown_timer * BAT_LANDS}
+		return
+	_land_blow(instance, slot_index)
 
+
+# A heavy bat on its way up (round 87; owner, of three ambushers and a bat with Cleave: "didn't take a single hit of damage despite there being three enemies. It felt a little unfair"). {} when nothing is.
+var _blow: Dictionary = {}
+
+
+func _blow_tick(delta: float) -> void:
+	if _blow.is_empty():
+		return
+	var w: ItemInstance = _blow["weapon"]
+	if not is_attacking or is_hit or is_rolling or is_pushing or is_dead or is_dying or is_cutscene or not WorldState.inventory.has(w):
+		_blow = {}                            # knocked out of it, or it is no longer in their hands
+		return
+	_blow["t"] = float(_blow["t"]) - delta
+	if float(_blow["t"]) <= 0.0:
+		var slot: int = _blow["slot"]
+		_blow = {}
+		_land_blow(w, slot)
+
+
+## The blow falls: whatever is in front of them and in reach NOW.
+func _land_blow(instance: ItemInstance, slot_index: int) -> void:
+	var item_data = instance.get_data()
+	var weapon_type = _get_weapon_type(item_data)
+	Foley.swing(self, weapon_type)            # the air, hit or miss: what it lands on speaks for itself below
 	var attack_range = WEAPON_RANGES.get(weapon_type, 40.0) + instance.perk_add("reach")      # tuning: Reach
-	var damage = WEAPON_DAMAGE.get(weapon_type, 1) + WorldState.get_melee_damage_bonus() \
+	var damage: int = blow_damage(weapon_type, item_data) + WorldState.get_melee_damage_bonus() \
 		+ int(instance.perk_add("damage"))       # workbench perk (Heavy Head) + tuning (Weight)
 	damage = max(damage, 1)
 	var damage_type = _get_weapon_damage_type(weapon_type)
@@ -1249,7 +1349,7 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 		_weapon_mods_on_hit(instance, target)
 		# Sweeping Blow: the same swing also catches the next enemy in reach.
 		if second != null and instance.has_perk_flag("sweep") and not second.is_dead:
-			second.receive_damage(_perk_blow(instance, second, damage), damage_type)
+			second.receive_damage(maxi(1, ceili(_perk_blow(instance, second, damage) * SECOND_SHARE)), damage_type)
 			Foley.hit(second, weapon_type, -10.0)
 			_weapon_mods_on_hit(instance, second)
 
@@ -1267,7 +1367,7 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 				HUD.selected_slot = -1
 			HUD.refresh_inventory()
 			Foley.at(get_parent(), "break", global_position, -7.0)
-			HUD.show_feedback(weapon_name + " broke — repair it with a toolbox or at a workbench.")
+			HUD.show_feedback(weapon_name + " broke — mend it at a workbench, with a toolbox.")
 		else:
 			HUD.refresh_inventory()
 
@@ -1332,7 +1432,7 @@ func _do_gun_attack(instance: ItemInstance, _slot_index: int) -> void:
 	# Guns fire from their MAGAZINE (18, or 10 damaged). Loose bullets stay
 	# in inventory until loaded — press the use key on the equipped gun.
 	if instance.is_depleted:
-		HUD.show_feedback("The gun's worn out — repair it with a toolbox or at a workbench.", true)
+		HUD.show_feedback("The gun's worn out — mend it at a workbench, with a toolbox.", true)
 		return
 	if instance.mag_count <= 0:
 		if WorldState.get_ammo_total() > 0:
@@ -1387,7 +1487,7 @@ func _do_gun_attack(instance: ItemInstance, _slot_index: int) -> void:
 		"body": HUD.show_feedback("Body shot.")
 		"miss": HUD.show_feedback("Missed.")
 	if worn_out:
-		HUD.show_feedback("The gun's worn out — repair it with a toolbox or at a workbench.", true)
+		HUD.show_feedback("The gun's worn out — mend it at a workbench, with a toolbox.", true)
 	if nearest.has_method("receive_hit_from_gun"):
 		nearest.receive_hit_from_gun(outcome)
 	if outcome != "miss":
@@ -1809,10 +1909,14 @@ func _clear_move_target() -> void:
 	pending_attack = null
 
 
+const LANE_END_HOLD := 0.22
+var _lane_end_t := 0.0
+
+
 func _arrive_at_move_target() -> void:
 	has_move_target = false
 	if pending_anchor != null and is_instance_valid(pending_anchor) \
-			and pending_anchor.get("back_spot") != null and pending_anchor.back_spot != back_spot:
+			and pending_anchor.get("back_spot") != null and not pending_anchor.back_spot.same_lane(back_spot):
 		# A node set back on the furniture: step up to it first, then search it.
 		var node = pending_anchor
 		pending_anchor = null
@@ -1821,7 +1925,6 @@ func _arrive_at_move_target() -> void:
 		return
 	if pending_anchor != null and is_instance_valid(pending_anchor):
 		WorldState.interaction_handled = false
-		auto_stance_for_anchor(pending_anchor.global_position.y)
 		pending_anchor.try_interact()
 	elif pending_attack != null and is_instance_valid(pending_attack) and not pending_attack.is_dead:
 		animated_sprite.flip_h = pending_attack.global_position.x < global_position.x
@@ -1839,7 +1942,7 @@ func auto_stance_for_anchor(anchor_y: float) -> void:
 	# ones. Original stance restores when the loot panel closes.
 	auto_stance_changed = false
 	auto_stance_was_crouching = is_crouching
-	if anchor_y > global_position.y + 15.0 and not is_crouching:
+	if is_low(anchor_y) and not is_crouching:
 		is_crouching = true
 		auto_stance_changed = true
 	elif anchor_y < global_position.y - 25.0 and is_crouching:
@@ -2803,35 +2906,8 @@ func use_item(slot_index: int) -> void:
 		else:
 			HUD.show_feedback("You beat back the flames." if still else "The fire's out.")
 	elif item_data.get("is_tool", false) and item_data.get("can_repair", false):
-		# Toolbox: repairs the first repairable item — a damaged gun OR a
-		# broken durability weapon/tool (one toolbox use). Damaged guns take
-		# priority so a beaten gun beats a broken bat for the same charge.
-		var target: ItemInstance = null
-		for i in range(WorldState.inventory.size()):
-			var other = WorldState.get_instance_at(i)
-			if other == instance:
-				continue
-			if other.is_damaged:
-				target = other
-				break
-			if target == null and other.is_repairable():
-				target = other
-		if target != null:
-			var was_broken = target.is_depleted
-			target.repair_full()
-			Foley.at(get_parent(), "ratchet", global_position, -9.0)
-			instance.use()
-			var noun = target.get_data().get("name", "Item")
-			if instance.is_depleted:
-				# Toolbox spent its last charge — it's gone (a broken toolbox
-				# can't repair itself, so it isn't kept as clutter).
-				WorldState.remove_from_inventory(slot_index)
-				if HUD.selected_slot == slot_index:
-					HUD.selected_slot = -1
-			HUD.refresh_inventory()
-			HUD.show_feedback(noun + (" rebuilt" if was_broken else " repaired") + ".")
-			return
-		HUD.show_feedback("Nothing needs repairing.")
+		# A Toolbox mends nothing in the hand: it is used at a workbench (WorldState.repair_weapon, round 87).
+		HUD.show_feedback("Mending needs a workbench. There's one in every maintenance room.")
 	elif item_data.get("is_key", false):
 		var target = instance.target_apartment
 		if target != "":
@@ -2840,10 +2916,10 @@ func use_item(slot_index: int) -> void:
 			HUD.show_feedback("Flat Key")
 	elif item_data.get("is_clothes", false):
 		# No crafting — three clothes are knotted AT a balcony during the lash.
-		HUD.show_feedback("Clothes for a balcony line — need 3 (have %d)." % WorldState.count_clothes())
+		HUD.show_feedback("Knot three together for a line down a balcony or a stairwell (have %d)." % WorldState.count_clothes())
 	elif item_data.get("is_rope", false):
 		# Descending is done AT a balcony (see room.gd, balcony descent).
-		HUD.show_feedback("Take this to a balcony to climb down.")
+		HUD.show_feedback("Tie this to a balcony or a stairwell's banister to climb down.")
 	elif item_data["is_junk"]:
 		HUD.show_feedback("Nothing happens.")
 	else:
@@ -2999,7 +3075,7 @@ func enter_back_plane(spot: Node, then_search: Node = null) -> void:
 	_back_return_y = line
 	_back_base_scale = animated_sprite.scale
 	var t = create_tween().set_parallel(true)
-	t.tween_property(self, "global_position", Vector2(spot.global_position.x, _back_return_y - spot.rise),
+	t.tween_property(self, "global_position", Vector2(clampf(global_position.x, spot.global_position.x - spot.half_span - 10.0, spot.global_position.x + spot.half_span + 10.0), _back_return_y - spot.rise),
 		BACK_STEP_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	t.tween_property(animated_sprite, "scale", _back_base_scale * spot.plane_scale, BACK_STEP_TIME)
 	_set_pose("walk_up", BACK_STEP_TIME + 0.2)                # stepping up to a set-back piece: Joe's back view
@@ -3011,6 +3087,7 @@ func enter_back_plane(spot: Node, then_search: Node = null) -> void:
 		_drop_back_plane()
 		return
 	back_spot = spot
+	_lane_end_t = 0.0
 	if then_search != null and is_instance_valid(then_search) and then_search.has_method("try_interact"):
 		WorldState.interaction_handled = false
 		then_search.set("is_in_range", true)   # reach is re-checked each frame; this frame it's ours
@@ -3305,8 +3382,12 @@ func _drop_back_plane() -> void:
 
 
 func _target_on_back_spot() -> bool:
-	# A click-to-scavenge on one of THIS spot's nodes stays up here (room.gd opens it directly).
-	return pending_anchor != null and is_instance_valid(pending_anchor) and pending_anchor.get("back_spot") == back_spot
+	# A click-to-scavenge on anything that can be searched from along this lane is walked to up here.
+	if pending_anchor == null or not is_instance_valid(pending_anchor):
+		return false
+	if pending_anchor.get("back_spot") != null:
+		return pending_anchor.back_spot.same_lane(back_spot)
+	return pending_anchor.global_position.x >= back_spot.lane.x and pending_anchor.global_position.x <= back_spot.lane.y
 
 
 func lane_position() -> Vector2:
@@ -3431,28 +3512,48 @@ func balcony_jump_armed() -> bool:
 
 
 func _lash_and_descend(apartment_id: String, slot: int) -> void:
+	if not await tie_line("the balcony"):
+		return
+	WorldState.rope_balcony(apartment_id, slot)
+	_do_balcony_descent(apartment_id, slot, false)
+
+
+## Tie a line to something (a balcony's rail, a stairwell's banister). True = it is tied and what it was made of is spent.
+func tie_line(to: String) -> bool:
 	# Silent, timed — you stand still and can be interrupted by a hit. Materials
 	# (a Rope, or 3 Clothes knotted on the spot) are spent only on completion.
 	is_lashing = true
 	_lash_cancel = false
 	_clear_move_target()
-	HUD.show_feedback("Lashing a line to the balcony…")
+	HUD.show_feedback("Lashing a line to %s…" % to)
+	Foley.at(self, "cloth", global_position, -9.0, 0.9)
+	Foley.later(self, BALCONY_LASH_TIME * 0.5, "cloth", global_position, -9.0, 0.8)
+	Foley.later(self, BALCONY_LASH_TIME * 0.9, "creak", global_position, -13.0, 1.2)
 	var t := 0.0
 	while t < BALCONY_LASH_TIME:
 		if _lash_cancel or is_dead or is_dying:
 			is_lashing = false
 			HUD.show_feedback("Interrupted.")
-			return
+			return false
 		await get_tree().process_frame
 		t += get_process_delta_time()
 	is_lashing = false
-	# The line is now tied to the balcony for good — spend the materials.
+	# The line is now tied for good — spend the materials.
 	if not WorldState.consume_descent_rope():
-		return   # materials vanished mid-lash (dropped?) — no free descent
+		return false   # materials vanished mid-lash (dropped?) — no free descent
 	HUD.selected_slot = -1
 	HUD.refresh_inventory()
-	WorldState.rope_balcony(apartment_id, slot)
-	_do_balcony_descent(apartment_id, slot, false)
+	return true
+
+
+## The climb down a tied line: its breath is paid, and what a slip costs comes back (0 = none). Read before the cost is paid (round 54c).
+func climb_line() -> int:
+	var slip_chance: float = WorldState.balcony_slip_chance()
+	_pay_climb()
+	if randf() >= slip_chance:
+		return 0
+	HUD.show_feedback("Lost your grip!")
+	return slip_injury()
 
 
 ## What a drop costs in injury states. A deliberate jump hurts, but not brutally - one or two knocks; a slip off the rope is a single knock. Soft Landing takes a state off either.
@@ -3472,12 +3573,7 @@ func _do_balcony_descent(apartment_id: String, slot: int, is_jump: bool) -> void
 	if is_jump:
 		injury = jump_injury()
 	else:
-		# The slip chance asks where the climb's cost comes OUT of, so it is read BEFORE the cost is paid (it was read after, off the bar's remainder, until round 54c).
-		var slip_chance: float = WorldState.balcony_slip_chance()
-		_pay_climb()
-		if randf() < slip_chance:
-			injury = slip_injury()
-			HUD.show_feedback("Lost your grip!")
+		injury = climb_line()
 	var target = WorldState.descend_from_balcony(apartment_id)
 	if target == "":
 		return

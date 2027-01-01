@@ -1352,7 +1352,7 @@ func item_tip_content(inst) -> Dictionary:
 	var max_d: int = inst.get_max_durability()
 	if inst.is_depleted and max_d > 0:
 		broken = true
-		stats.append("BROKEN — repair it with a toolbox or at a workbench")
+		stats.append("BROKEN — mend it at a workbench, with a toolbox")
 	elif d.get("is_weapon", false) and _is_gun_data(d):
 		stats.append("Magazine %d / %d" % [inst.mag_count, inst.get_mag_cap()])
 		if inst.is_damaged:
@@ -1394,8 +1394,10 @@ func item_tip_content(inst) -> Dictionary:
 	elif d.get("is_weapon", false):
 		hint = "Click to equip · double-click to use"
 	elif d.get("is_health_item", false) or d.get("is_speed_boost", false) or d.get("is_extinguisher", false) \
-			or d.get("is_throwable", false) or d.get("can_repair", false):
+			or d.get("is_throwable", false):
 		hint = "Double-click to use"
+	elif d.get("can_repair", false):
+		hint = "Use it at a workbench: one use mends one thing"
 	var key_tgt: String = str(inst.target_apartment) if d.get("is_key", false) else ""
 	return {"title": inst.get_display_name(), "stats": stats, "desc": str(d.get("description", "")),
 		"hint": hint, "broken": broken, "legendary": inst.level >= WeaponUpgrades.LEGENDARY_LEVEL,
@@ -1584,8 +1586,6 @@ func hand_context() -> Dictionary:
 				return {"label": "THROW", "action": "item_use"}
 			if d.get("is_speed_boost", false):
 				return {"label": "USE", "action": "item_use"}              # (an Ice Pack: it is pressed on, not drunk)
-			if d.get("can_repair", false):
-				return {"label": "FIX", "action": "item_use"}
 	if not WorldState.is_scavenge_mode:
 		return {"label": "HIT", "action": "attack"}
 	return {}

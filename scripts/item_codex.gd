@@ -53,7 +53,7 @@ static func durability_line(d: Dictionary) -> String:
 	if is_gun(d):
 		return "%d wear marks (about %d rounds)" % [max_d, max_d * ItemInstance.GUN_SHOTS_PER_MARK]
 	if ItemInstance.is_toolbox_data(d):
-		return "%d uses (1 use from floor %d down)" % [max_d, WorldState.RAMP_FULL_FLOOR]
+		return "%d uses" % WorldState.TOOLBOX_CHARGES
 	if d.get("single_use", false) and max_d <= 1:
 		return "Single use"
 	if max_d > 1:
@@ -69,7 +69,7 @@ static func durability_line(d: Dictionary) -> String:
 static func wear_text(d: Dictionary) -> String:
 	var max_d: int = int(d.get("max_durability", -1))
 	if is_gun(d):
-		return "One mark wears off every %d rounds fired. Forcing a lock with it damages it instead (smaller magazine, worse aim) — a Toolbox or the workbench mends that." % ItemInstance.GUN_SHOTS_PER_MARK
+		return "One mark wears off every %d rounds fired. Forcing a lock with it damages it instead (smaller magazine, worse aim) — a Toolbox at a workbench mends that." % ItemInstance.GUN_SHOTS_PER_MARK
 	if d.get("is_weapon", false):
 		var t := "Each swing that lands spends 1 use (a swing at nothing is free)."
 		if d.get("can_force_lock", false):
@@ -87,7 +87,7 @@ static func wear_text(d: Dictionary) -> String:
 	if d.get("is_speed_boost", false):
 		return "One use per dose: restores %d stamina. None is spent at a full bar." % int(StaminaRules.ICE_PACK_POINTS)
 	if d.get("can_repair", false):
-		return "One use per repair. Mends a damaged gun or rebuilds a broken weapon or tool."
+		return "Only works at a workbench. One use per repair: it mends one worn or broken weapon in full."
 	if d.get("is_extinguisher", false):
 		return "One use per spray, and only when something is burning."
 	if d.get("is_crowbar", false):
@@ -123,11 +123,11 @@ static func ending_text(d: Dictionary) -> String:
 		return ""
 	var max_d: int = int(d.get("max_durability", -1))
 	if d.get("can_force_lock", false) and not d.get("is_tool", false) and not d.get("is_weapon", false):
-		return "When it runs out it stays in your pack, broken for good — a Toolbox only mends weapons and tools."
+		return "When it runs out it stays in your pack, broken for good — a Toolbox only mends weapons."
 	var consumable: bool = d.get("is_health_item", false) or d.get("is_speed_boost", false) or d.get("can_repair", false) \
 		or d.get("is_extinguisher", false) or d.get("is_throwable", false) or d.get("single_use", false)
 	if d.get("is_weapon", false) or (max_d > 1 and not consumable):
-		return "When it runs out it isn't lost: it stays in your pack BROKEN until a Toolbox or the workbench rebuilds it."
+		return "When it runs out it isn't lost: it stays in your pack BROKEN until you mend it at a workbench with a Toolbox."
 	if consumable or max_d > 0:
 		return "Gone once it's used up."
 	return ""

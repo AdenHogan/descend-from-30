@@ -573,7 +573,7 @@ func _test_stat_upgrades() -> void:
 	print("[STAT UPGRADES: Weight, Reach, Sights... are picks in the pair of two now - one rank a pick, no free points]")
 	WorldState.new_game()
 	var names: Array = load("res://scripts/weapon_upgrades.gd").get_script_method_list().map(func(m): return m["name"])
-	check("repair_cost" in names and not ("points_free" in names) and not ("tuning_error" in names), "the tuning-point API is gone (and the repair price is there to find: the check can fail)")
+	check("repair_error" in names and not ("points_free" in names) and not ("tuning_error" in names), "the tuning-point API is gone (and the repair price is there to find: the check can fail)")
 	var h0 := _hammer()
 	check(not ("tuning" in h0) and not WorldState.has_method("tune_weapon") and WorldState.has_method("repair_weapon"), "…and so is the weapon's tuning sheet and the action that spent it")
 	# a tree-less weapon: its pair comes from the specials AND the stats
@@ -702,7 +702,7 @@ func _test_stat_upgrades_in_swings() -> void:
 	var quick := _hammer(3, ["H_heavy"])
 	quick.perks.append_array(["T_handling", "T_handling"])
 	swing.call(quick)
-	check(is_equal_approx(p.attack_cooldown_timer, p.WEAPON_COOLDOWN["bat"] * 0.92 * 0.92), "Handling 2: the swing recovers in %.2fs, not %.2fs" % [p.attack_cooldown_timer, p.WEAPON_COOLDOWN["bat"]])
+	check(is_equal_approx(p.attack_cooldown_timer, p.blow_time("bat", quick.get_data()) * 0.92 * 0.92), "Handling 2: the swing recovers in %.2fs, not %.2fs" % [p.attack_cooldown_timer, p.WEAPON_COOLDOWN["bat"]])
 	p.queue_free()
 	z.queue_free()
 	await get_tree().physics_frame
@@ -715,64 +715,49 @@ func _worn(level: int, uses_left: int) -> ItemInstance:
 	return h
 
 
+func _kit(uses: int = 2) -> ItemInstance:
+	var t := ItemInstance.new()
+	t.setup("019")
+	while t.current_durability > uses:
+		t.use()
+	return t
+
+
 func _test_repair() -> void:
-	print("[REPAIR AT THE BENCH: scrap mends a worn weapon in full; the price follows the wear and the level]")
+	print("[REPAIR AT THE BENCH: one use of a Toolbox mends a weapon in full; scrap never does (round 87)]")
 	WorldState.new_game()
-	var full := _hammer(1)
-	check(WeaponUpgrades.repair_cost(full) == 0 and WeaponUpgrades.repair_error(full, 99).contains("good as it gets"), "a whole weapon needs nothing (cost 0)")
-	var broken := ItemInstance.new()
-	broken.setup("002")
-	broken.current_durability = 0
-	broken.is_depleted = true
-	check(WeaponUpgrades.repair_cost(broken) == WeaponUpgrades.REPAIR_BASE, "a completely worn-out Lv1 weapon costs the base (%d)" % WeaponUpgrades.repair_cost(broken))
-	var half := ItemInstance.new()
-	half.setup("002")
-	half.current_durability = half.get_max_durability() / 2
-	check(WeaponUpgrades.repair_cost(half) == 15, "half worn: half the base (%d)" % WeaponUpgrades.repair_cost(half))
-	var one_gone := ItemInstance.new()
-	one_gone.setup("002")
-	one_gone.current_durability = one_gone.get_max_durability() - 1
-	check(WeaponUpgrades.repair_cost(one_gone) == 3 or WeaponUpgrades.repair_cost(one_gone) == WeaponUpgrades.REPAIR_MIN, "one use gone is cheap but never nothing (%d, floor %d)" % [WeaponUpgrades.repair_cost(one_gone), WeaponUpgrades.REPAIR_MIN])
+	check(not WeaponUpgrades.needs_mending(_hammer(1)) and WeaponUpgrades.repair_error(_hammer(1), 9).contains("good as it gets"), "a whole weapon needs nothing")
 	var lv5 := _worn(5, 0)
-	check(WeaponUpgrades.repair_cost(lv5) == 48 and WeaponUpgrades.repair_cost(lv5) > WeaponUpgrades.repair_cost(broken), "a better weapon is dearer to mend (Lv5 broken: %d, Lv1: %d)" % [WeaponUpgrades.repair_cost(lv5), WeaponUpgrades.repair_cost(broken)])
+	var half := _worn(1, 2)
 	var gun := _gun(1)
 	gun.is_damaged = true
-	check(WeaponUpgrades.repair_cost(gun) == WeaponUpgrades.REPAIR_DAMAGED, "a damaged but unworn gun costs the damage fee (%d)" % WeaponUpgrades.repair_cost(gun))
-	gun.current_durability = 0
-	gun.is_depleted = true
-	check(WeaponUpgrades.repair_cost(gun) == WeaponUpgrades.REPAIR_BASE + WeaponUpgrades.REPAIR_DAMAGED, "worn out AND damaged: both")
-	# what the bench will not mend
 	var junk := ItemInstance.new()
 	junk.setup("024")
-	var bandage := ItemInstance.new()
-	bandage.setup("006")
 	var screwdriver := ItemInstance.new()
 	screwdriver.setup("034")
 	screwdriver.current_durability = 1
-	var toolbox := ItemInstance.new()
-	toolbox.setup("019")
-	check(WeaponUpgrades.repair_cost(junk) == 0 and WeaponUpgrades.repair_cost(bandage) == 0 and WeaponUpgrades.repair_cost(toolbox) == 0, "junk, medicine and a Toolbox are not mended at the bench")
-	check(WeaponUpgrades.repair_cost(screwdriver) > 0, "a screwdriver (it forces locks and wears out) is (%d)" % WeaponUpgrades.repair_cost(screwdriver))
-	# the action: spends exactly the price, mends in full, refuses cleanly when short
-	WorldState.inventory = [lv5, _worn(1, 2)]
-	WorldState.scrap = 10
-	var price: int = WeaponUpgrades.repair_cost(lv5)
-	check(WorldState.repair_weapon(0).contains("Need %d scrap" % price) and WorldState.scrap == 10 and lv5.is_depleted, "short of scrap: it says how much and changes nothing")
-	WorldState.scrap = price + 7
-	check(WorldState.repair_weapon(0) == "" and WorldState.scrap == 7, "mended for %d scrap" % price)
-	check(lv5.current_durability == lv5.get_max_durability() and not lv5.is_depleted, "…in full, and no longer broken (%d/%d)" % [lv5.current_durability, lv5.get_max_durability()])
-	check(WorldState.repair_weapon(0).contains("good as it gets") and WorldState.scrap == 7, "a second press has nothing to do and costs nothing")
+	check(WeaponUpgrades.needs_mending(lv5) and WeaponUpgrades.needs_mending(half) and WeaponUpgrades.needs_mending(gun) and WeaponUpgrades.needs_mending(screwdriver), "broken, worn, a damaged gun, a worn screwdriver: all can be mended")
+	check(not WeaponUpgrades.needs_mending(junk) and not WeaponUpgrades.needs_mending(_kit(1)), "junk and a Toolbox are not")
+	check(_kit().get_max_durability() == 2, "a Toolbox holds two repairs")
+	# scrap alone
+	WorldState.inventory = [lv5, half, gun]
+	WorldState.scrap = 999
+	check(WorldState.repair_weapon(0).contains("need a Toolbox") and lv5.is_depleted and WorldState.scrap == 999, "all the scrap in the building mends nothing without a Toolbox")
+	# a part-used kit goes first, then the whole one
+	WorldState.inventory = [_kit(2), lv5, _kit(1), half, gun]
+	check(WorldState.toolbox_uses() == 3, "two Toolboxes hold three repairs between them (%d)" % WorldState.toolbox_uses())
+	check(WorldState.repair_weapon(1) == "" and WorldState.scrap == 999 and WorldState.inventory.size() == 4 and WorldState.inventory[0].current_durability == 2, "the part-used one is spent first and is gone; no scrap is taken")
+	check(lv5.current_durability == lv5.get_max_durability() and not lv5.is_depleted, "...and the weapon is mended in full")
+	check(WorldState.repair_weapon(1).contains("good as it gets") and WorldState.toolbox_uses() == 2, "a second press has nothing to do and costs nothing")
+	gun.shots_since_mark = 3
+	check(WorldState.repair_weapon(WorldState.inventory.find(gun)) == "" and not gun.is_damaged and gun.shots_since_mark == 0, "a damaged gun comes back undamaged")
+	check(WorldState.repair_weapon(WorldState.inventory.find(half)) == "" and WorldState.toolbox_uses() == 0 and WorldState.inventory.size() == 3, "the second use ends the Toolbox")
 	check(WorldState.repair_weapon(9) == "Nothing there." and WorldState.repair_weapon(-1) == "Nothing there.", "a slot that isn't there is refused")
-	var dmg_gun := _gun(2)
-	dmg_gun.is_damaged = true
-	dmg_gun.shots_since_mark = 3
-	WorldState.inventory = [dmg_gun]
-	WorldState.scrap = 50
-	check(WorldState.repair_weapon(0) == "" and not dmg_gun.is_damaged and dmg_gun.shots_since_mark == 0, "a damaged gun comes back undamaged and its wear counter is clear")
-	WorldState.inventory = [junk]
-	check(WorldState.repair_weapon(0).contains("can't mend"), "the bench refuses what it cannot mend")
-	# a Toolbox is still the free way - one use, then it is gone
-	check(ItemInstance.is_toolbox_data(ItemData.items["019"]), "(the Toolbox is the free way: a few repairs on the first floors, one from floor 25 down)")
+	WorldState.inventory = [junk, _kit()]
+	check(WorldState.repair_weapon(0).contains("can't mend") and WorldState.toolbox_uses() == 2, "the bench refuses what it cannot mend")
+	# a save from when they held three
+	var old = WorldState.instance_from_dict({"item_id": "019", "current_durability": 3, "charge_cap": 3, "is_depleted": false})
+	check(old.current_durability == 2 and old.get_max_durability() == 2, "one saved with three repairs holds two")
 
 
 func _test_upgrade_does_not_mend() -> void:
@@ -929,7 +914,7 @@ func _test_bench_repair_and_forge_ui() -> void:
 	var h := _hammer(3, ["H_heavy"])
 	h.current_durability = 2
 	var fresh := _hammer(1)
-	WorldState.inventory = [h, fresh]
+	WorldState.inventory = [h, fresh, _kit(1)]
 	WorldState.scrap = 100
 	var ui = load("res://scripts/workbench_ui.gd").new()
 	add_child(ui)
@@ -940,19 +925,17 @@ func _test_bench_repair_and_forge_ui() -> void:
 	check(ui._repair_grid.get_child_count() == 1, "it lists exactly the weapon that needs mending, not the whole one (%d rows)" % ui._repair_grid.get_child_count())
 	var row: Node = ui._repair_grid.get_child(0)
 	var btn: LampButton = row.get_child(2)
-	var price: int = WeaponUpgrades.repair_cost(h)
-	check(btn.text == "Repair  %d scrap" % price and not btn.looks_off, "the button carries the price (%s) and is lit with the scrap in hand" % btn.text)
-	check(ui.repair(0) == "" and h.current_durability == h.get_max_durability() and WorldState.scrap == 100 - price, "pressing it mends in full and spends %d" % price)
-	check(ui._msg_kind == "ok" and ui._msg.text.contains("mended"), "…and says so in green (%s)" % ui._msg.text)
+	check(btn.text == "Repair" and not btn.looks_off and ui._repair_hint.text.contains("1 repair left"), "the button is lit with a Toolbox in the pack (%s)" % ui._repair_hint.text)
+	check(ui.repair(0) == "" and h.current_durability == h.get_max_durability() and WorldState.scrap == 100, "pressing it mends in full and takes no scrap")
+	check(ui._msg_kind == "ok" and ui._msg.text.contains("good as new"), "…and says so in green (%s)" % ui._msg.text)
 	check(ui._repair_grid.get_child_count() == 1 and ui._repair_grid.get_child(0) is Label, "…and the list now says nothing needs mending")
 	h.current_durability = 0
 	h.is_depleted = true
-	WorldState.scrap = 3
 	ui.refresh()
 	row = ui._repair_grid.get_child(0)
 	btn = row.get_child(2)
-	check(btn.looks_off and not btn.disabled, "short of scrap: the button is dim but pressable")
-	check(ui.repair(0).contains("Need") and ui._msg_kind == "err" and h.is_depleted, "…pressing it says what is short, in red, and mends nothing")
+	check(btn.looks_off and not btn.disabled, "no Toolbox left: the button is dim but pressable")
+	check(ui.repair(0).contains("need a Toolbox") and ui._msg_kind == "err" and h.is_depleted, "…pressing it says what is missing, in red, and mends nothing")
 	# the legendary name field is on the Upgrade tab, in the header
 	check(not ui._name_row.visible, "no name field for a Lv3")
 	var legend := _hammer(5, ["H_heavy", "H_sweep", "H_skull"])

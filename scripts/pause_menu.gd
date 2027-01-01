@@ -16,6 +16,9 @@ func _ready() -> void:
 func _add_settings_button() -> void:
 	settings_menu = preload("res://scripts/settings_menu.gd").new()
 	add_child(settings_menu)
+	# ONE SCREEN AT A TIME (round 87, owner: "each screen should be it's own, and be clear"): while the settings or the save-and-quit choice is up, the pause menu's own words are not.
+	settings_menu.visibility_changed.connect(_one_screen)
+	save_quit_submenu.visibility_changed.connect(_one_screen)
 	var btn = Button.new()
 	btn.text = "Settings"
 	btn.pressed.connect(func(): settings_menu.open())
@@ -40,6 +43,11 @@ func _dress() -> void:
 			elif c is Label:
 				MenuLook.label(c, MenuLook.HEAD)
 				c.custom_minimum_size = Vector2(0, 92)
+
+
+func _one_screen() -> void:
+	$Control/PanelContainer.visible = not save_quit_submenu.visible
+	$Control.visible = not settings_menu.visible
 
 
 func toggle(should_show: bool) -> void:

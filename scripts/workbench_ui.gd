@@ -6,7 +6,7 @@ extends CanvasLayer
 #             Lv2 is the plain first step (nothing to choose); from Lv3 a weapon picks one of two upgrades (specials, stats like Weight and Reach, or its tree's pair).
 #             Past Legendary (Lv5) it's the HEIRLOOM forge: scrap put in by instalments (it rides the weapon) and a door-crossing requirement.
 #             A legendary weapon can be renamed here (the field takes the place of its name in the header). An upgrade never mends the weapon.
-#   REPAIR  — scrap mends a worn, broken or damaged weapon in full (round 49m): every one that needs it, with its price; the Toolbox is the free way.
+#   REPAIR  — one use of a Toolbox mends a worn, broken or damaged weapon in full (round 87): every one that needs it. Scrap does not.
 #   SALVAGE — break carried items down for scrap (values in Salvage, action WorldState.salvage_item).
 # All rules/costs/perks/prices live in WeaponUpgrades; the actions are WorldState.upgrade_weapon / repair_weapon / forge_heirloom / rename_weapon. Built in code (no .tscn).
 # Close: ×, ESC.
@@ -48,6 +48,7 @@ var _repair_page: Control = null
 var _salvage_page: Control = null
 var _salvage_grid: VBoxContainer = null
 var _repair_grid: VBoxContainer = null
+var _repair_hint: Label = null
 var _name_row: Control = null          # a legendary weapon's name field (+ RENAME), in the header where its name is
 var _name_edit: LineEdit = null
 var _tab_up: LampButton = null
@@ -225,8 +226,9 @@ func _build_name_row() -> void:
 
 
 func _build_repair_page() -> void:
-	var rhint := Lamp.label("Scrap mends a worn weapon. Upgrading does not.", MenuLook.TEXT, Lamp.SOFT)
+	var rhint := Lamp.label("", MenuLook.TEXT, Lamp.SOFT)
 	rhint.position = Vector2(PAD, 128)
+	_repair_hint = rhint
 	_repair_page.add_child(rhint)
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(PAD, 172)
@@ -380,19 +382,18 @@ func forge(amount: int) -> String:
 
 
 # --- REPAIR ----------------------------------------------------------------------------
-## Mend the item in inventory slot `slot` for scrap. "" on success, else why not (also shown at the foot, in red).
+## Mend the item in inventory slot `slot` with one use of a Toolbox. "" on success, else why not (also shown at the foot, in red).
 func repair(slot: int) -> String:
 	var inst = WorldState.get_instance_at(slot)
 	if inst == null:
 		return _say("Nothing there.")
-	var cost: int = WeaponUpgrades.repair_cost(inst)
 	var disp_name: String = inst.get_display_name()
 	var err: String = WorldState.repair_weapon(slot)
 	if err != "":
 		return _say(err)
 	_play_clank()
 	refresh()
-	return _say_ok("%s mended for %d scrap." % [disp_name, cost])
+	return _say_ok("%s is as good as new." % disp_name)
 
 
 func rename(text: String) -> String:
@@ -677,10 +678,11 @@ func _refresh_forge(inst) -> void:
 func _refresh_repair() -> void:
 	_clear(_repair_grid)
 	var any := false
+	var uses: int = WorldState.toolbox_uses()
+	_repair_hint.text = "Mending takes a Toolbox. You have none." if uses <= 0 else "Toolbox: %d repair%s left." % [uses, "" if uses == 1 else "s"]
 	for i in WorldState.inventory.size():
 		var inst = WorldState.inventory[i]
-		var cost: int = WeaponUpgrades.repair_cost(inst)
-		if cost <= 0:
+		if not WeaponUpgrades.needs_mending(inst):
 			continue
 		any = true
 		var disp_name: String = inst.get_display_name()
@@ -700,8 +702,8 @@ func _refresh_repair() -> void:
 		row.add_child(st)
 		var b := LampButton.new()
 		b.custom_minimum_size = Vector2(260, 44)
-		b.text = "Repair  %d scrap" % cost
-		b.looks_off = WorldState.scrap < cost             # dim but pressable: pressing says what is short, in red
+		b.text = "Repair"
+		b.looks_off = uses <= 0                           # dim but pressable: pressing says what is missing, in red
 		b.pressed.connect(func(): if repair(i) != "": b.refuse())
 		row.add_child(b)
 	if not any:
