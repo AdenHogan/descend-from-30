@@ -23,6 +23,7 @@ func _ready() -> void:
 	DETECTION_RANGE = 130.0      # still senses you from a fair way and drags over
 	ATTACK_RANGE = 30.0          # its real reach is the contact floor, 60 (an 80 px body) - +8 more from floor 25 down (the descent ramp)
 	BLOW_REST = 0.8
+	BREACH_HP = 0
 	ATTACK_DAMAGE = 2            # DOUBLE damage per bite — the trade-off for being slow/weak
 	max_hp = maxi(1, int(round(max_hp * 0.55)))   # fragile
 	current_hp = max_hp

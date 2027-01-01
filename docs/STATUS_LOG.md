@@ -3693,3 +3693,10 @@ The owner's playtest list, all of it built:
 - **Rope on a stairwell's banister** (`scripts/stair_rope.gd`, `stairwell._rope_down`, `WorldState.is_stair_roped`; `stair_rope_test`, and two roped crossings in `tools/stair_border_check.sh`).
 - **Repairs:** a Toolbox holds two, everywhere, and works only at a bench; scrap buys none (`WorldState.repair_weapon`, `docs/SCRAP_UPGRADES.md`).
 - **A test that failed by luck:** `controls_test` asked for SEARCH while standing by a door on some floors; it now stands clear first.
+
+## Round 88 (2027-01-01): the breach onslaught, and a weight for each bat
+
+- **Breach flats:** the pack is locked on from entry, entrants in every breach, tougher bodies (`room.gd` `_onslaught_tick`, `_entrants_tick`; `make_breach_body`; `WorldState.BREACH_*`). Overrides round 45's "only once you have crossed the room" and round 45b's "not always". `breach_test` changed on purpose.
+- **Balcony overlap:** something out on a balcony is drawn behind what walks the room (`enemy_plane.gd`, z 0 out there), and a breach's pack never wanders out.
+- **Bats:** `player.gd` `BATS`; the swing's shape in `hand_drawn_overlay.gd` (`_as_heavy`).
+- **Measured:** `tools/breach_lab.tscn` (new; `fight_lab.gd`'s fighter is now `_person`). Numbers in `docs/ENEMY_TUNING.md` 2c.

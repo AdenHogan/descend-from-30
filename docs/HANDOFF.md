@@ -1,9 +1,10 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2027-01-01, after round **87**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2027-01-01, after round **88**.
 
 ## Where things stand
 
+- **Round 88: breach flats are an onslaught, and each bat has its own weight** (`docs/ENEMY_TUNING.md` 2c). Measured with a test fighter, unplayed: ask whether it is too hard. The creature GIFs were sent again; still waiting for the pick.
 - **Round 87: the owner's playtest list** (`docs/STATUS_LOG.md` "Round 87"): light, merchant, lane, crouching, weapons, rope on stairs, repairs at the bench. Seen in captures; nobody has felt the vibration or heard the forcing sounds. Ethel's husband's lines are placeholders.
 - **Round 86: the bug list worked through, a visual sweep, the merchant drawn, the creatures animated at Pixel Lab and WAITING FOR THE OWNER'S PICK** (three GIFs sent, `tools/pixellab/creature_order.py`, `docs/STATUS_LOG.md` "Round 86"). Next once they pick: wire the chosen takes (strips, reach and blow timing in `tools/art/creatures.py` / `monsters.json`), then the Overgrown / Rotten pair, deaths and hurts. The full suite run was started this session.
 - **Round 84: Space searches and takes, E hides / opens / talks** while scavenging (`docs/CONTROLS.md`); untried on a real pad or phone.
@@ -36,7 +37,7 @@
 ## Checks
 
 - **The owner opens the project in Godot 4.8** (seen 2026-12-26), and their `.import` files are 4.8's now: **run 4.8 here too** (the container's own `godot` is 4.6, whose `--import` strips three lines from every `.import`: `git checkout` them, never commit that). Fetch 4.8-stable from the Godot releases and put it first on PATH. A first open prints "Could not find script for class" until the editor is relaunched: the class list is not written yet. The owner is committing the `.import` files 4.8 rewrites (three added lines each): pull them, do not revert them.
-- **Last FULL gate:** 2027-01-01, 139 suites, before round 87.
+- **Last FULL gate:** 2027-01-01, 139 suites, before rounds 87 and 88.
 - It is a weekend check (`CLAUDE.md` Robustness rule 1); between, run the suites of what you touched, by name. Three suites at a time, each with its own `XDG_DATA_HOME`, takes about 18 minutes on the cloud box; `furniture_test` runs in five parts (`-- --only=rooms_b`).
 - **Fights are measured, not guessed:** `tools/fight_lab.tscn` (about a minute a table) before and after any change to an enemy, a weapon or what a swing costs.
 - `tools/monkey` (random keys) and `tools/bot_run` / `bot_sweep.py` (playthroughs: `docs/BOT_RUNS.md`) are not in the gate: run them after touching the shared core. `tools/stair_border_check.sh` (rendered) only when the stairs' clipping changes.

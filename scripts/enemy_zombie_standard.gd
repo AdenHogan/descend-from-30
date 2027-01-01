@@ -110,6 +110,7 @@ const PUSH_FRICTION = 0.85
 const HIT_DURATION = 2
 const RECOVER_DURATION = 0.5
 const KNOCKDOWN_DURATION = 3.0
+const BREACH_KNOCKDOWN = 2.0
 
 # --- Tutorial (scripted 3003 zombie) --------------------------------------
 # The first-run neighbour is hand-tuned, not RNG: it starts frozen facing the
@@ -722,6 +723,23 @@ func make_breach_leader(key_target: String) -> void:
 	modulate = Color(0.95, 0.72, 0.68)
 
 
+## ONE OF A BREACH'S (round 88, docs/ENEMY_TUNING.md "The breach onslaught"; room.gd `_onslaught_tick`): tougher than its kind, gets up when it is knocked down instead of sometimes dying of it, and hurries while the
+## player is still a way off. `rush` is its pace across the room (1 = its own).
+var BREACH_HP := 1
+var breach_body := false
+var rush := 1.0
+
+
+func make_breach_body() -> void:
+	breach_body = true
+	max_hp += BREACH_HP
+	current_hp = max_hp
+
+
+func _pace() -> float:
+	return rush if rush > 1.0 and is_instance_valid(player) and absf(player.global_position.x - global_position.x) > WorldState.BREACH_RUSH_TO else 1.0
+
+
 ## A REVENANT (WorldState "REVENANTS"): a resident the player killed, back a run later — faster and
 ## tougher than its kind. Called after _ready (its kind has set SPEED / max_hp). Health rounds UP, so a
 ## 1-hp crawler comes back with 2.
@@ -1183,7 +1201,7 @@ func _hurt() -> void:
 
 func _knockdown() -> void:
 	state = "knockdown"
-	state_timer = KNOCKDOWN_DURATION
+	state_timer = KNOCKDOWN_DURATION if not breach_body else BREACH_KNOCKDOWN
 	velocity.x = 0
 	animated_sprite.play("Hit")
 	_make_passable_to_player()
@@ -1446,7 +1464,7 @@ func _physics_process(delta: float) -> void:
 			if state_timer <= 0:
 				var rng = RandomNumberGenerator.new()
 				rng.seed = hash(str(WorldState.master_seed) + str(global_position) + str(Time.get_ticks_msec()))
-				if rng.randf() < 0.6:
+				if breach_body or rng.randf() < 0.6:
 					state = "chase"
 					animated_sprite.play("Walk")
 				else:
@@ -1530,7 +1548,7 @@ func _physics_process(delta: float) -> void:
 			if player != null:
 				# Scripted neighbour: normal pace on the first advance (menace),
 				# slow shamble after the push (paced for the three searches).
-				var move_speed = SPEED
+				var move_speed = SPEED * _pace()
 				if tutorial_scripted and tutorial_shamble:
 					move_speed = TUTORIAL_SHAMBLE_SPEED
 				var distance = global_position.distance_to(player.global_position)

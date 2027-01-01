@@ -87,13 +87,13 @@ static func design_speed(anim: String) -> float:
 
 ## Play `template` on the player's own sprite and, when this character has a drawing called `drawn` (assets/players/<who>_v2/arms.json), show that instead for as long as the sprite stays on it. `seconds` > 0 = a blow or a
 ## shot: the drawing plays once, from its start, in exactly that long. The ONE way a held weapon, a gun, a torch, a swing, a throw, a shove or the listening lean is played (round 70).
-static func play_as(spr: AnimatedSprite2D, drawn: String, template: String, seconds: float = 0.0) -> void:
+static func play_as(spr: AnimatedSprite2D, drawn: String, template: String, seconds: float = 0.0, heavy := Vector2.ZERO) -> void:
 	if spr == null:
 		return
 	spr.play(template)
 	var o = overlay_of(spr)
 	if o != null:
-		o.stand_for(StringName(template), StringName(drawn), seconds)
+		o.stand_for(StringName(template), StringName(drawn), seconds, heavy)
 
 
 ## The drawing for a hiding place, or "" for none (crouched behind a sofa keeps the crouch: nobody may show over the back of it).

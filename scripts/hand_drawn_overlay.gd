@@ -37,6 +37,8 @@ var _as_for: StringName = &""                  # `stand_for`: while the template
 var _as: StringName = &""                      # ... this drawing is shown
 var _as_secs: float = 0.0                      # > 0: once through in this long, then its last frame
 var _as_t: float = 0.0
+var _as_heavy := Vector2.ZERO                  # a heavy swing: [seconds of lift, seconds of strike]; what is left of it they stand there with the thing down, gathering themselves
+const HEAVY_LANDS := 0.4                       # how far through the drawing the strike begins (the third frame of five)
 var worn: Dictionary = {"back": "", "hip": ""}   # what is put away, by place (`wear`)
 var _worn_sprites: Dictionary = {}
 var _worn_arm: Sprite2D = null
@@ -177,10 +179,11 @@ func set_pose(name: StringName, ttl: float = 0.2, scrub: float = -1.0) -> void:
 
 
 ## While the template plays `template`, show the clip `drawn` (PlayerRig.play_as). `seconds` > 0 starts it again from its first frame and plays it once in that long.
-func stand_for(template: StringName, drawn: StringName, seconds: float = 0.0) -> void:
+func stand_for(template: StringName, drawn: StringName, seconds: float = 0.0, heavy := Vector2.ZERO) -> void:
 	_as_for = template
 	_as = drawn
 	_as_secs = seconds
+	_as_heavy = heavy
 	if seconds > 0.0:
 		_as_t = 0.0
 
@@ -507,7 +510,10 @@ func _process(delta: float) -> void:
 	var drive: String = _drive_of(want)
 	var main_has: bool = main.sprite_frames.has_animation(want) and main.animation == want and main.sprite_frames.get_frame_count(want) > 1
 	if acting:
-		_show_at(want, pow(clampf(_as_t / _as_secs, 0.0, 1.0), BLOW_EASE))
+		if _as_heavy.y > 0.0:
+			_show_at(want, HEAVY_LANDS * _as_t / _as_heavy.x if _as_t < _as_heavy.x else minf(1.0, HEAVY_LANDS + (1.0 - HEAVY_LANDS) * (_as_t - _as_heavy.x) / _as_heavy.y))
+		else:
+			_show_at(want, pow(clampf(_as_t / _as_secs, 0.0, 1.0), BLOW_EASE))
 	elif want == pose and _pose_scrub >= 0.0:
 		_show_at(want, _pose_scrub)
 	elif drive == "main" and main_has:

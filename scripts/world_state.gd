@@ -6237,22 +6237,29 @@ func breach_on_wall(apartment_id: String, i: int) -> bool:
 	return rng.randf() < BREACH_WALL_CRAWLER_CHANCE
 
 
-# BREACH ENTRANTS (owner round 45b: "rather than always have the enemies come from further in the apartment to attack, we should also add
-# one or two enemies coming in from the breach itself… they can be scripted procedurally to enter, so they can swarm the player. Not always,
-# but can."): a breach flat may send one or two plain standards in through its torn-out front door once the player is well inside, locked on
-# to them. A pure function of (seed, flat, run) — the same flat sends the same number on every visit of a run; a later run rolls again.
-const BREACH_ENTRANT_CHANCE := {1: 0.35, 2: 0.45, 3: 0.55}
-const BREACH_ENTRANT_TWO_CHANCE := 0.4        # of the flats that send any: how many send two
-const BREACH_ENTRANT_FIRST_DELAY := 3.0       # seconds after the flat is entered (and the player is clear of the door) …
-const BREACH_ENTRANT_GAP := 3.5               # … then this much later for the next one, plus up to 2.5 s of jitter
+# BREACH ENTRANTS (owner round 45b: "we should also add one or two enemies coming in from the breach itself"; round 88: "I need that room to be an onslaught, they need to just come and not stop... We absolutely need
+# enemies to come into breach rooms"): EVERY breach flat draws more in off the corridor through its torn-out front door, one after another, locked on, until they have all come. A pure function of (seed, flat, run):
+# the same flat sends the same ones on every visit of a run, each dies for good under its own key, and the number is finite, so the room can be won.
+const BREACH_ENTRANTS := {1: 3, 2: 4, 3: 5}
+const BREACH_ENTRANTS_LOW := 12               # ...and one more from this floor down
+const BREACH_ENTRANT_FIRST_DELAY := 9.0       # seconds after the flat is entered (the pack gets to them first) ...
+const BREACH_ENTRANT_GAP := 6.0               # ... then this much later for each of the next, plus up to 1.5 s of jitter
+const BREACH_ENTRANT_CRAWLER := 0.3           # from the third on, from run 2: how often it is a Bloated
+const BREACH_ALIVE_MAX := 6                   # with this many up and after them already, the next waits outside
+const BREACH_RUSH := 1.6                      # the pack's pace across the room...
+const BREACH_RUSH_TO := 110.0                 # ...until it is this close: the fight itself is at their own pace
 
 
 func breach_entrants(apartment_id: String) -> int:
+	return int(BREACH_ENTRANTS[clampi(current_run, 1, 3)]) + (1 if _apartment_floor(apartment_id) <= BREACH_ENTRANTS_LOW else 0)
+
+
+func breach_entrant_kind(apartment_id: String, i: int) -> String:
+	if i < 2 or current_run < 2:
+		return "standard"
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(str(master_seed) + "breachentrants" + apartment_id + str(current_run))
-	if rng.randf() >= float(BREACH_ENTRANT_CHANCE[clampi(current_run, 1, 3)]):
-		return 0
-	return 2 if rng.randf() < BREACH_ENTRANT_TWO_CHANCE else 1
+	rng.seed = hash(str(master_seed) + "breachentrantkind" + apartment_id + str(i) + str(current_run))
+	return "crawler" if rng.randf() < BREACH_ENTRANT_CRAWLER else "standard"
 
 
 func breach_entrant_key(apartment_id: String, i: int) -> String:
@@ -6262,7 +6269,7 @@ func breach_entrant_key(apartment_id: String, i: int) -> String:
 func breach_entrant_delay(apartment_id: String, i: int) -> float:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(master_seed) + "breachentrantdelay" + apartment_id + str(i) + str(current_run))
-	return BREACH_ENTRANT_FIRST_DELAY + BREACH_ENTRANT_GAP * float(i) + rng.randf_range(0.0, 2.5)
+	return BREACH_ENTRANT_FIRST_DELAY + BREACH_ENTRANT_GAP * float(i) + rng.randf_range(0.0, 1.5)
 
 
 # FLAT FOLLOWERS (owner round 49m: "enemies following us into apartments. Not always, but improve enemy AI so they are actually threatening. This will tie

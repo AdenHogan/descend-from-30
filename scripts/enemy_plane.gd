@@ -96,6 +96,7 @@ static func _start(e: Node, dir: int, cx: float) -> void:
 		e.balcony_center_x = cx
 		e.position.x = clampf(e.position.x, cx - HALF_WIDTH, cx + HALF_WIDTH)
 	e._plane_climb = dir
+	e.z_index = 0                                      # out there it is BEHIND whatever walks the room (round 88: one on a balcony was drawn over the things on the floor in front of it)
 	e.velocity.x = 0.0
 	if e.animated_sprite != null:
 		e.animated_sprite.play("Walk")
@@ -109,6 +110,7 @@ static func place(e: Node, cx: float, floor_y: float) -> void:
 	e.balcony_center_x = cx
 	e.on_balcony_plane = true
 	e._plane_climb = 0
+	e.z_index = 0
 	e.position = Vector2(clampf(e.position.x, cx - HALF_WIDTH, cx + HALF_WIDTH), floor_y - RISE)
 	_apply_depth(e, 1.0)
 
@@ -137,6 +139,7 @@ static func tick(e: Node, delta: float) -> bool:
 			e.position.y = target
 			e._plane_climb = 0
 			e.on_balcony_plane = up
+			e.z_index = 0 if up else 1
 			_apply_depth(e, 1.0 if up else 0.0)
 		return true
 	if e.state in NO_CLIMB_STATES:
@@ -153,7 +156,7 @@ static func tick(e: Node, delta: float) -> bool:
 				_start(e, 1, cx)
 				return true
 			# Otherwise the ordinary chase walks it toward the player — i.e. to the doorway.
-		elif not aggro and _idle_roll(e, delta):
+		elif not aggro and not bool(e.breach_body) and _idle_roll(e, delta):
 			for c in cs:
 				if absf(e.position.x - float(c)) <= HALF_WIDTH:
 					_start(e, 1, float(c))

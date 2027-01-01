@@ -3100,6 +3100,7 @@ func _spawn_breached_enemies() -> void:
 		add_child(z)
 		if i == 0 and kind != "big":
 			z.make_breach_leader(key_target)
+		z.make_breach_body()
 		var remembered: bool = WorldState.apply_saved_zombie(z)
 		if not remembered and WorldState.breach_on_wall(apartment_id, i) and z.has_method("start_on_wall"):
 			var on_ceiling := posmod(hash(key + "ceiling"), 3) == 0
@@ -3108,6 +3109,42 @@ func _spawn_breached_enemies() -> void:
 			z.start_on_wall("ceiling" if on_ceiling else "wall", room_y + ROOM_BIG_ORIGIN_Y,
 				str(WorldState.master_seed) + key)
 	_plan_breach_entrants()
+	_onslaught = breach_threat_alive()
+
+
+# --- THE ONSLAUGHT (round 88; owner: "I need that room to be an onslaught, they need to just come and not stop, when I am in the first module, they need to just come. It's a boss room, so it needs difficulty"). From the
+# moment the player is in, everything alive in a breach flat knows where they are and keeps knowing: the pack hurries across the room (`rush`), the ones on the walls let go one after another, one out on the balcony comes
+# in, and more walk in through the torn-out door (`_entrants_tick`). Hiding and a thrown can still work on them: neither is talked over. Quest 006's flat is not one of these (its pack is busy with somebody else).
+const ONSLAUGHT_AFTER := 0.6          # the time it takes a head to turn
+const ONSLAUGHT_EVERY := 0.5
+const ONSLAUGHT_ALERT := 12.0
+var _onslaught := false
+var _onslaught_clock := 0.0
+var _onslaught_next := ONSLAUGHT_AFTER
+
+
+func _onslaught_tick(delta: float) -> void:
+	if not _onslaught or passive:
+		return
+	_onslaught_clock += delta
+	if _onslaught_clock < _onslaught_next:
+		return
+	_onslaught_next = _onslaught_clock + ONSLAUGHT_EVERY
+	var pl = get_node_or_null("Player")
+	if not is_instance_valid(pl) or pl.get("is_dead") == true:
+		return
+	var up := 0
+	for z in get_tree().get_nodes_in_group("zombie"):
+		if not is_ancestor_of(z) or z.get("is_dead") == true or not z.has_method("alert_to_noise") or z.get("is_distracted") == true or Stealth.sight_blocked(z, pl):
+			continue
+		z.set("rush", WorldState.BREACH_RUSH)
+		if z.has_method("is_on_wall_mode") and z.is_on_wall_mode():
+			z.drop_from_wall(0.3 + 0.9 * up)
+			up += 1
+			continue
+		if float(z.alert_timer) < ONSLAUGHT_ALERT * 0.5 or z.get("_alert_positional") == true:
+			z.alert_to_noise(ONSLAUGHT_ALERT)
+
 
 
 # --- BREACH MUSIC (owner round 46: "a more pulse pounding track… that fits horror themes for entering breach rooms"; round 48l: "keep it on longer… turn that song into a
@@ -3166,12 +3203,14 @@ func _breach_music_tick(delta: float) -> void:
 			Game.music_release(self)
 
 
-# --- BREACH ENTRANTS: one or two more come in through the torn-out front door (WorldState.breach_entrants) ---------------------------
-# Not part of the pack in the flat: they arrive from the corridor, a few seconds after the player is well inside (and never while the player
-# stands at the door), fading in out of the dark doorway with a crash of splintered wood, and locked on to the player — so a breach flat can
-# close from BOTH ends. A killed one stays dead (kill memory under its own key); one that was still alive when the player left is remembered
-# standing inside; leaving before it comes in costs nothing (it is planned again on the next visit).
-const ENTRANT_FAR := 150.0           # the player must be at least this far from the door before anything comes in through it
+const ENTRANT_FAR := 150.0           # (something coming through a door left ajar waits until the player is this far from it: `_ajar_tick`)
+# --- BREACH ENTRANTS: more come in through the torn-out front door, one after another (WorldState.breach_entrants) ---------------------------
+# Not part of the pack in the flat: they arrive from the corridor, fading in out of the dark doorway with a crash of splintered wood, and locked on to the player, so a breach flat closes from BOTH ends. They
+# do not wait for anybody to walk in further (round 88: until then they held off while the player stood near the door, which is where a player with a good bat stands): with the player AT the door the crash
+# comes first and the body ENTRANT_WARN later. A killed one stays dead (kill memory under its own key); one that was still alive when the player left is remembered standing inside; leaving before it comes in
+# costs nothing (it is planned again on the next visit).
+const ENTRANT_NEAR := 90.0
+const ENTRANT_WARN := 1.2
 const ENTRANT_FADE := 0.55
 const ENTRANT_ALERT := 12.0
 const ENTRANT_CRASH := preload("res://assets/audio/impacts/impactWood_heavy_000.ogg")
@@ -3187,13 +3226,13 @@ func _plan_breach_entrants() -> void:
 		if WorldState.killed_zombies.has(key):
 			continue
 		if WorldState.zombie_positions.has(key):          # came in on an earlier visit and was left alive: it is inside now
-			var z = BREACH_SCENES["standard"].instantiate()
+			var z = BREACH_SCENES[WorldState.breach_entrant_kind(apartment_id, i)].instantiate()
 			z.spawn_key = key
 			z.set_meta("_door_entrant", true)             # it may have been left standing in the doorway, in the wall: `_contain_the_dead` lets it walk in, never hauls it through the player who has just arrived beside it
 			add_child(z)
 			WorldState.apply_saved_zombie(z)
 			continue
-		_entrant_todo.append({"key": key, "delay": WorldState.breach_entrant_delay(apartment_id, i)})
+		_entrant_todo.append({"key": key, "kind": WorldState.breach_entrant_kind(apartment_id, i), "delay": WorldState.breach_entrant_delay(apartment_id, i)})
 
 
 func _entrants_tick(delta: float) -> void:
@@ -3203,17 +3242,30 @@ func _entrants_tick(delta: float) -> void:
 	var door = get_node_or_null("Area2D")
 	if not is_instance_valid(pl) or door == null or pl.get("is_dead") == true or pl.get("is_dying") == true or pl.get("is_cutscene") == true:
 		return
-	if absf(pl.global_position.x - door.global_position.x) < ENTRANT_FAR:
-		return                                            # the clock only runs once they are well clear of the door
 	_entrant_clock += delta
-	while not _entrant_todo.is_empty() and _entrant_clock >= float(_entrant_todo[0]["delay"]):
+	while not _entrant_todo.is_empty() and _entrant_clock >= float(_entrant_todo[0]["delay"]) and _breach_alive() < WorldState.BREACH_ALIVE_MAX:
+		if absf(pl.global_position.x - door.global_position.x) < ENTRANT_NEAR and not _entrant_todo[0].has("warned"):
+			_entrant_todo[0]["warned"] = true
+			_entrant_todo[0]["delay"] = _entrant_clock + ENTRANT_WARN
+			_entrant_crash(door)
+			return
 		var e: Dictionary = _entrant_todo.pop_front()
-		_enter_through_the_door(String(e["key"]), pl, door)
+		_enter_through_the_door(String(e["key"]), str(e.get("kind", "standard")), door)
+		if not e.has("warned"):
+			_entrant_crash(door)
 
 
-func _enter_through_the_door(key: String, pl: Node, door: Node) -> void:
+func _breach_alive() -> int:
+	var n := 0
+	for z in get_tree().get_nodes_in_group("zombie"):
+		if is_ancestor_of(z) and z.get("is_dead") != true:
+			n += 1
+	return n
+
+
+func _enter_through_the_door(key: String, kind: String, door: Node) -> void:
 	var left := WorldState.get_entrance_side(apartment_id) == "left"
-	var z = BREACH_SCENES["standard"].instantiate()
+	var z = BREACH_SCENES[kind].instantiate()
 	z.spawn_key = key
 	z.global_position = Vector2(door.global_position.x + (14.0 if left else -14.0), WorldState.BREACH_SPAWN_Y)
 	z.set_meta("_door_entrant", true)                     # starts in the doorway, in the wall: `_contain_the_dead` lets it walk in
@@ -3225,13 +3277,16 @@ func _enter_through_the_door(key: String, pl: Node, door: Node) -> void:
 		var tw := create_tween()
 		tw.tween_property(spr, "modulate:a", 1.0, ENTRANT_FADE)
 	z.alert_to_noise(ENTRANT_ALERT)                       # no source: it knows where they are
+
+
+func _entrant_crash(door: Node) -> void:
 	var crash := AudioStreamPlayer2D.new()
 	crash.stream = ENTRANT_CRASH
 	crash.pitch_scale = randf_range(0.85, 0.95)
 	crash.volume_db = -3.0
 	crash.max_distance = 1100.0
 	add_child(crash)
-	crash.global_position = z.global_position
+	crash.global_position = Vector2(door.global_position.x, WorldState.BREACH_SPAWN_Y)
 	crash.finished.connect(crash.queue_free)
 	crash.play()
 
@@ -3513,6 +3568,7 @@ func _contain_the_dead() -> void:
 
 func _process(_delta: float) -> void:
 	_breach_music_tick(_delta)
+	_onslaught_tick(_delta)
 	_entrants_tick(_delta)
 	_followers_tick(_delta)
 	_ajar_tick(_delta)

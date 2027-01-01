@@ -67,23 +67,28 @@ const WEAPON_COOLDOWN = {
 }
 # A real BAT (cricket, baseball, aluminium) is swung in two hands (round 87, owner: a sword "should be faster than a bat attack as it is lighter, damage though should be more for the bat... durability higher on a
 # bat... But that slow attack should really hinder it"). The blunt family's row above stays the hammer's and the golf club's; a Servant strikes about once a second, so a bat that misses is a blow taken.
-const BAT_DAMAGE := 4
+# Round 88 (owner: "A cricket bat should definitely be slower than the aluminium baseball bat for example and much slower than the sword"): each bat its own weight. [damage, seconds from one blow to the next]
+const BATS := {
+	"aluminium baseball bat": [4, 1.05],
+	"baseball bat": [4, 1.3],
+	"cricket bat": [5, 1.6]
+}
+const BAT_STRIKE := 0.3            # seconds of the blow itself, once it comes down: the weight is in the lift before it and the gathering after, never a slow-motion strike
 const SECOND_SHARE := 0.5          # what a sweep (Sweeping Blow, Cleave) has left for the second body it meets, rounded up
-const BAT_COOLDOWN := 1.25
 const BAT_LANDS := 0.4             # ...of that is the lift over the shoulder: the blow falls on the drawing's third frame of five, not on the press. Whatever hits them while it is up there stops it
 
 
 static func is_heavy_bat(d: Dictionary) -> bool:
-	return str(d.get("name", "")).to_lower().ends_with("bat")
+	return BATS.has(str(d.get("name", "")).to_lower())
 
 
 ## What one blow with this weapon does, and how long before the next, before perks. Everything that fights with, shows or measures a melee weapon asks these two.
 static func blow_damage(kind: String, d: Dictionary) -> int:
-	return BAT_DAMAGE if is_heavy_bat(d) else int(WEAPON_DAMAGE.get(kind, 1))
+	return int(BATS[str(d["name"]).to_lower()][0]) if is_heavy_bat(d) else int(WEAPON_DAMAGE.get(kind, 1))
 
 
 static func blow_time(kind: String, d: Dictionary) -> float:
-	return BAT_COOLDOWN if is_heavy_bat(d) else float(WEAPON_COOLDOWN.get(kind, 0.5))
+	return float(BATS[str(d["name"]).to_lower()][1]) if is_heavy_bat(d) else float(WEAPON_COOLDOWN.get(kind, 0.5))
 const GUN_KICK_TIME := 0.4         # how long the drawn hands jump and settle after a shot
 const GUN_RANGE_CLOSE = 120.0
 const GUN_RANGE_MID = 250.0
@@ -1259,7 +1264,8 @@ func _do_melee_attack(instance: ItemInstance, slot_index: int) -> void:
 
 	is_attacking = true
 	attack_cooldown_timer = blow_time(weapon_type, item_data) * instance.perk_mult("cooldown")   # tuning: Handling
-	PlayerRig.play_as(animated_sprite, _held_blow(weapon_type), PlayerRig.swing_anim(animated_sprite, weapon_type), attack_cooldown_timer)      # the weapon in hand (knife / sword / bat), or the old single swing
+	PlayerRig.play_as(animated_sprite, _held_blow(weapon_type), PlayerRig.swing_anim(animated_sprite, weapon_type), attack_cooldown_timer,
+		Vector2(attack_cooldown_timer * BAT_LANDS, BAT_STRIKE) if is_heavy_bat(item_data) else Vector2.ZERO)      # the weapon in hand (knife / sword / bat), or the old single swing
 	Foley.effort(self)
 	if is_heavy_bat(item_data):
 		_blow = {"weapon": instance, "slot": slot_index, "t": attack_cooldown_timer * BAT_LANDS}

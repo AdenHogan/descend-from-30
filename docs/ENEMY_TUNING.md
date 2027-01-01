@@ -107,6 +107,34 @@ Floor 14, cricket bat with Cleave, health stages lost (measured at 1.35 s a swin
 
 Sword at 0.45 s: three on one side 0.2, four on one side 1.8, three on both 0.7.
 
+## 2c. Each bat its own weight, and the breach onslaught (round 88)
+
+**Bats** (`player.gd` `BATS`; supersedes the one bat row in 2b). Owner: "a cricket bat should definitely be slower than the aluminium baseball bat for example and much slower than the sword".
+
+| | damage | seconds a swing |
+|---|---|---|
+| Sword | 3 | 0.45 |
+| Aluminium bat | 4 | 1.05 |
+| Baseball bat | 4 | 1.3 |
+| Cricket bat | 5 | 1.6 |
+
+The blow comes down 0.4 of the way through. The drawing is slow in the lift, 0.3 s in the strike, and the rest is spent gathering it up (`BAT_STRIKE`).
+
+**The breach onslaught.** Owner: "I need that room to be an onslaught, they need to just come and not stop". In every ordinary breach flat (not quest 006's):
+- From 0.6 s after the player is in, the whole pack knows where they are and keeps knowing (`room.gd` `_onslaught_tick`). They cross the room at 1.6 times their pace and fight at their own. The ones on the walls let go one after another.
+- Each of the pack has a little more health (Servants +1, the Deep +2), and one that is knocked down always gets up, after 2 s instead of 3.
+- 3 / 4 / 5 more come in through the torn door by run, one more from floor 12 down: the first after 9 s, then one about every 6 to 7 s, never more than 6 up at once. Standing at the door does not stop them: the crash comes 1.2 s ahead.
+- Killed is killed, so the number is finite, and leaving is always possible.
+
+`tools/breach_lab.tscn` measures it: the real flat, a fighter who stands and swings. Run 2, floor 20, Cleave and Reinforced on the bat:
+
+| flat led by | before (cricket) | after (cricket) | after (aluminium) |
+|---|---|---|---|
+| a Deep, 2003 | 6 killed, **no blow taken** | 8 of 9, then down | 12 of 12, 2 stages lost |
+| a Deep, 2004 | 4 killed, no blow taken | 7 of 8, then down | 10 of 10, 2 stages lost |
+
+The fighter loses to a Chimera, a Pod or a nest both before and after: it never closes the distance, so those rows say nothing about a person. Dials: `WorldState.BREACH_ENTRANT*`, `BREACH_ALIVE_MAX`, `BREACH_RUSH`, and `BREACH_HP` in the two enemy scripts.
+
 ## 3. Breath
 
 **What a run dies of is breath, not blows.** A bot spends about 400 breath in a life, 10 to 12 a kill, so a life has about 38 kills in it; of the nine things it meets on a floor it kills five or six, and that is seven or eight floors. It spends 55 to 60 % of its

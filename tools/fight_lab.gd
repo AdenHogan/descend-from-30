@@ -175,20 +175,11 @@ func _fight(kind: String, n: int, sides: int, style: String, weapon: String) -> 
 	var kills := 0
 	var spent := 0.0
 	var stam: float = WorldState.stamina
-	var pushes := 0
-	var swings := 0
-	var gate := 0.0
-	var push_gate := 0.0
-	var back := 0.0
-	var winded := false
-	var winded_t := 0.0
+	var me := _new_person()
 	var uses0: int = WorldState.inventory[0].current_durability if weapon != "" else 0
 	while t < LIMIT:
 		await get_tree().physics_frame
 		t += dt
-		gate -= dt
-		push_gate -= dt
-		back -= dt
 		if WorldState.stamina < stam:
 			spent += stam - WorldState.stamina
 		stam = WorldState.stamina
@@ -211,74 +202,86 @@ func _fight(kind: String, n: int, sides: int, style: String, weapon: String) -> 
 			break
 		if style == "stand":
 			continue
-		# --- somebody who fights: no foresight, a fifth of a second to react
-		var near: Node = null
-		var on_us := 0
-		for z in zs:
-			if not is_instance_valid(z) or z.is_dead:
-				continue
-			var d: float = absf(z.global_position.x - p.global_position.x)
-			if d < 60.0:
-				on_us += 1
-			if near == null or d < absf(near.global_position.x - p.global_position.x):
-				near = z
-		var dx: float = near.global_position.x - p.global_position.x
-		var dir := signf(dx) if absf(dx) > 14.0 else (-1.0 if p.animated_sprite.flip_h else 1.0)
-		var can_swing: bool = weapon != "" and not WorldState.inventory.is_empty() and not WorldState.inventory[0].is_depleted \
-			and StaminaRules.can_pay(WorldState.stamina, WorldState.swing_cost(p._get_weapon_type(WorldState.inventory[0].get_data())))
-		if _breath >= 0.0 and weapon != "" and not WorldState.inventory.is_empty() and not WorldState.inventory[0].is_depleted:
-			# (--breath) a swing they cannot pay for: into the quiet stance, where the bottom of the bar comes back, giving ground until there is one swing in them again
-			var need: float = WorldState.swing_cost(p._get_weapon_type(WorldState.inventory[0].get_data()))
-			if not StaminaRules.can_pay(WorldState.stamina, need):
-				winded = true
-			elif WorldState.stamina >= minf(WorldState.get_reserve_line(), need + 3.0):
-				winded = false
-			if WorldState.is_scavenge_mode != winded:
-				_walk(0.0)
-				if not p.is_switching_mode and not p.is_attacking and not p.is_pushing:
-					p.request_mode_toggle()
-				continue
-			if winded:
-				winded_t += dt
-				_walk(-dir)
-				continue
-		if back > 0.0:
-			_walk(-dir)
-			continue
-		if on_us >= 2 and push_gate <= 0.0 and StaminaRules.can_pay(WorldState.stamina, WorldState.push_cost()) and not p.is_pushing and not p.is_attacking:
-			_walk(0.0)
-			push_gate = 1.4
-			pushes += 1
-			p._do_push()
-			back = 0.9                               # shove, then make room
-			continue
-		if not can_swing:
-			_walk(-dir)                              # nothing left to hit with, or no breath: they walk away from it
-			continue
-		var facing: float = -1.0 if p.animated_sprite.flip_h else 1.0
-		if facing != dir:
-			_walk(dir)
-			continue
-		var reach: float = float(p.WEAPON_RANGES.get(p._get_weapon_type(WorldState.inventory[0].get_data()), 40.0))
-		if absf(dx) - float(p._zombie_body_radius(near)) <= reach * 0.9:
-			_walk(0.0)
-			if gate <= 0.0 and not p.is_attacking and not p.is_hit:
-				gate = 0.2
-				swings += 1
-				p._do_melee_attack(WorldState.inventory[0], 0)
-		else:
-			_walk(0.0)                               # let it come
+		_person(me, p, zs, weapon, dt)
 	_walk(0.0)
 	var stacked := 0
 	for i in range(1, blows.size()):
 		if float(blows[i][0]) - float(blows[i - 1][0]) < 0.25:
 			stacked += 1
 	var res := {"dying": p.is_dying, "t": t, "first": first, "to_dying": (t - first) if (p.is_dying and first >= 0.0) else -1.0, "blows": blows.size(), "begun": begun, "stacked": stacked,
-		"winded_t": winded_t, "stage": int(p.health_state), "kills": kills, "spent": spent, "pushes": pushes, "swings": swings,
+		"winded_t": me["winded_t"], "stage": int(p.health_state), "kills": kills, "spent": spent, "pushes": me["pushes"], "swings": me["swings"],
 		"uses": (uses0 - WorldState.inventory[0].current_durability) if (weapon != "" and not WorldState.inventory.is_empty()) else 0}
 	_empty_arena()
 	_reset_player(p, "")
 	return res
+
+
+
+func _new_person() -> Dictionary:
+	return {"gate": 0.0, "push_gate": 0.0, "back": 0.0, "winded": false, "winded_t": 0.0, "pushes": 0, "swings": 0}
+
+
+## One physics frame of somebody who fights what is in reach of them and lets the rest come.
+func _person(me: Dictionary, p: Node, zs: Array, weapon: String, dt: float) -> void:
+	for k in ["gate", "push_gate", "back"]:
+		me[k] -= dt
+	# --- somebody who fights: no foresight, a fifth of a second to react
+	var near: Node = null
+	var on_us := 0
+	for z in zs:
+		if not is_instance_valid(z) or z.is_dead:
+			continue
+		var d: float = absf(z.global_position.x - p.global_position.x)
+		if d < 60.0:
+			on_us += 1
+		if near == null or d < absf(near.global_position.x - p.global_position.x):
+			near = z
+	var dx: float = near.global_position.x - p.global_position.x
+	var dir := signf(dx) if absf(dx) > 14.0 else (-1.0 if p.animated_sprite.flip_h else 1.0)
+	var can_swing: bool = weapon != "" and not WorldState.inventory.is_empty() and not WorldState.inventory[0].is_depleted \
+		and StaminaRules.can_pay(WorldState.stamina, WorldState.swing_cost(p._get_weapon_type(WorldState.inventory[0].get_data())))
+	if _breath >= 0.0 and weapon != "" and not WorldState.inventory.is_empty() and not WorldState.inventory[0].is_depleted:
+		# (--breath) a swing they cannot pay for: into the quiet stance, where the bottom of the bar comes back, giving ground until there is one swing in them again
+		var need: float = WorldState.swing_cost(p._get_weapon_type(WorldState.inventory[0].get_data()))
+		if not StaminaRules.can_pay(WorldState.stamina, need):
+			me["winded"] = true
+		elif WorldState.stamina >= minf(WorldState.get_reserve_line(), need + 3.0):
+			me["winded"] = false
+		if WorldState.is_scavenge_mode != me["winded"]:
+			_walk(0.0)
+			if not p.is_switching_mode and not p.is_attacking and not p.is_pushing:
+				p.request_mode_toggle()
+			return
+		if me["winded"]:
+			me["winded_t"] += dt
+			_walk(-dir)
+			return
+	if me["back"] > 0.0:
+		_walk(-dir)
+		return
+	if on_us >= 2 and me["push_gate"] <= 0.0 and StaminaRules.can_pay(WorldState.stamina, WorldState.push_cost()) and not p.is_pushing and not p.is_attacking:
+		_walk(0.0)
+		me["push_gate"] = 1.4
+		me["pushes"] += 1
+		p._do_push()
+		me["back"] = 0.9                               # shove, then make room
+		return
+	if not can_swing:
+		_walk(-dir)                              # nothing left to hit with, or no breath: they walk away from it
+		return
+	var facing: float = -1.0 if p.animated_sprite.flip_h else 1.0
+	if facing != dir:
+		_walk(dir)
+		return
+	var reach: float = float(p.WEAPON_RANGES.get(p._get_weapon_type(WorldState.inventory[0].get_data()), 40.0))
+	if absf(dx) - float(p._zombie_body_radius(near)) <= reach * 0.9:
+		_walk(0.0)
+		if me["gate"] <= 0.0 and not p.is_attacking and not p.is_hit:
+			me["gate"] = 0.2
+			me["swings"] += 1
+			p._do_melee_attack(WorldState.inventory[0], 0)
+	else:
+		_walk(0.0)                               # let it come
 
 
 func _walk(d: float) -> void:

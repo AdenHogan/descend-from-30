@@ -140,6 +140,23 @@ var voice_moment: String = ""
 var voice_ms: int = -100000
 
 
+## ONE OF A BREACH'S (round 88, docs/ENEMY_TUNING.md "The breach onslaught"; room.gd `_onslaught_tick`): tougher than its kind, gets up when it is knocked down instead of sometimes dying of it, and hurries while the
+## player is still a way off. `rush` is its pace across the room (1 = its own).
+var BREACH_HP := 2
+var breach_body := false
+var rush := 1.0
+
+
+func make_breach_body() -> void:
+	breach_body = true
+	max_hp += BREACH_HP
+	current_hp = max_hp
+
+
+func _pace() -> float:
+	return rush if rush > 1.0 and is_instance_valid(player) and absf(player.global_position.x - global_position.x) > WorldState.BREACH_RUSH_TO else 1.0
+
+
 ## A noise reached me. With a `source` I go and INVESTIGATE the spot; without one I know where the player is (as before).
 func alert_to_noise(duration: float = 6.0, source: Vector2 = Vector2.INF) -> void:
 	var was_active := alert_timer > 0.0
@@ -588,7 +605,7 @@ func _physics_process(delta: float) -> void:
 				elif distance <= effective_detection:
 					state = "chase"
 					var direction = sign(player.global_position.x - global_position.x)
-					velocity.x = direction * SPEED + _separation_nudge()
+					velocity.x = direction * SPEED * _pace() + _separation_nudge()
 					animated_sprite.flip_h = direction < 0
 					animated_sprite.play("Walk")
 				else:

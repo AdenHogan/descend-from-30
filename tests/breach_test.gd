@@ -37,6 +37,7 @@ func _ready() -> void:
 	await _test_arrival_clear()
 	await _test_door_wreck()
 	await _test_entrants()
+	await _test_onslaught()
 	WorldState.dev_seed = 0
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
@@ -797,51 +798,43 @@ func _test_door_wreck() -> void:
 	await get_tree().physics_frame
 
 
-# OWNER ROUND 45b: "we should also add one or two enemies coming in from the breach itself… scripted procedurally to enter, so they can swarm the
-# player. Not always, but can."
+# OWNER ROUND 45b: "we should also add one or two enemies coming in from the breach itself"; ROUND 88: "We absolutely need enemies to come into breach rooms": every one of them draws more in, and the number is finite.
 func _test_entrants() -> void:
-	print("[breach entrants: one or two come in through the torn-out door, not always]")
+	print("[breach entrants: every breach draws more in through its torn-out door]")
 	WorldState.new_game()
 	WorldState.master_seed = 777
 	WorldState.is_first_run = false
-	# the roll: a pure function, 0..2, in the run's proportions, stable
+	var last := 0
 	for run in [1, 2, 3]:
 		WorldState.current_run = run
-		var some := 0
-		var two := 0
-		var n := 0
-		var stable := true
-		for f in range(2, 29):
+		var lo := 99
+		var hi := 0
+		var bloated := 0
+		for f in range(2, 25):
 			for i in range(1, 7):
 				var apt := str(f) + "0" + str(i)
 				var c: int = WorldState.breach_entrants(apt)
-				stable = stable and c == WorldState.breach_entrants(apt) and c >= 0 and c <= 2
-				n += 1
-				if c > 0:
-					some += 1
-				if c == 2:
-					two += 1
-		var want: float = WorldState.BREACH_ENTRANT_CHANCE[run]
-		check(stable, "run %d: the count is 0, 1 or 2 and the same every time it is asked" % run)
-		check(absf(float(some) / n - want) < 0.12 and two > 0 and two < some, "run %d: about %.0f%% of flats send some (%.0f%%), a few send two (%d of %d)" % [run, want * 100.0, 100.0 * some / n, two, some])
-	check(WorldState.BREACH_ENTRANT_CHANCE[1] < 0.5 and WorldState.BREACH_ENTRANT_CHANCE[3] < 0.7, "…so it is 'not always': even by night most breach flats send none or the occasional pair")
-	check(WorldState.breach_entrant_key("2703", 0) != WorldState.breach_entrant_key("2703", 1)
-			and WorldState.breach_entrant_delay("2703", 1) > WorldState.breach_entrant_delay("2703", 0) - 0.01, "each has its own key; the second comes after the first")
-	# a flat that sends some, and one that sends none
-	WorldState.current_run = 2
+				lo = mini(lo, c)
+				hi = maxi(hi, c)
+				for k in range(c):
+					if WorldState.breach_entrant_kind(apt, k) == "crawler":
+						bloated += 1
+		check(lo >= 3 and hi <= 6 and lo > last - 1 and hi == lo + 1, "run %d: %d to %d come into every breach flat (one more low down), never none and never without end" % [run, lo, hi])
+		check((bloated > 0) == (run > 1), "run %d: %s" % [run, "a Bloated among them now and then" if run > 1 else "all Servants"])
+		last = lo
+	var in_order := true
+	for k in range(1, 5):
+		in_order = in_order and WorldState.breach_entrant_delay("2003", k) - WorldState.breach_entrant_delay("2003", k - 1) > 3.0 and WorldState.breach_entrant_key("2003", k) != WorldState.breach_entrant_key("2003", k - 1)
+	check(in_order, "each has its own key and they come one after another, never in a lump")
+	WorldState.current_run = 1
 	var yes := ""
-	var no := ""
 	for f in range(6, 25):
 		for i in range(1, 6):
-			var apt2 := str(f) + "0" + str(i)
-			# (a breach flat that BURNED has no pack and no entrants — fire wins — so look for one that did not)
-			var burnt: bool = WorldState.apartment_fire_stage(f, int(apt2.substr(apt2.length() - 2))) in [WorldState.FIRE_CHARRED, WorldState.FIRE_BLAZE]
-			if yes == "" and not burnt and WorldState.breach_entrants(apt2) == 2:      # a pair: one is killed, one left alive (the memory path)
-				yes = apt2
-			if no == "" and not burnt and WorldState.breach_entrants(apt2) == 0:
-				no = apt2
-	check(yes != "" and no != "", "found a flat that sends some (%s) and one that sends none (%s)" % [yes, no])
-	if yes == "" or no == "":
+			# (a breach flat that BURNED has no pack and no entrants: fire wins, so look for one that did not)
+			if yes == "" and not (WorldState.apartment_fire_stage(f, i) in [WorldState.FIRE_CHARRED, WorldState.FIRE_BLAZE]):
+				yes = str(f) + "0" + str(i)
+	check(yes != "", "found a flat (%s)" % yes)
+	if yes == "":
 		return
 	WorldState.god_mode = true
 	var count: int = WorldState.breach_entrants(yes)
@@ -854,15 +847,18 @@ func _test_entrants() -> void:
 	var pl = room.get_node("Player")
 	var door = room.get_node("Area2D")
 	check(room._entrant_todo.size() == count, "%s: %d entrants are planned, none in yet" % [yes, count])
-	# nothing comes in while the player is at the door …
-	room._entrants_tick(60.0)
-	check(room._entrant_todo.size() == count, "…the clock does not run while the player stands at the door")
-	# … but once they are well inside it does
+	# a player at the door is warned first: the crash, then the body
+	var t0: float = WorldState.breach_entrant_delay(yes, 0)
+	room._entrant_clock = 0.0
+	room._entrants_tick(t0 - 0.1)
+	check(room._entrant_todo.size() == count, "…and none is in before its time (%.1f s)" % t0)
+	room._entrants_tick(0.2)
+	check(room._entrant_todo.size() == count and room._entrant_todo[0].has("warned"), "a player standing AT the door hears it coming first")
+	room._entrants_tick(room.ENTRANT_WARN + 0.1)
+	check(room._entrant_todo.size() == count - 1, "…and it comes in all the same: the doorway is no safe place")
 	var left: bool = WorldState.get_entrance_side(yes) == "left"
 	pl.global_position.x = door.global_position.x + (400.0 if left else -400.0)
-	room._entrants_tick(0.5)
-	check(room._entrant_todo.size() == count, "…and none is in before its delay (%.1f s)" % WorldState.breach_entrant_delay(yes, 0))
-	room._entrants_tick(30.0)
+	room._entrants_tick(60.0)
 	check(room._entrant_todo.is_empty(), "…then all %d come in" % count)
 	await get_tree().physics_frame
 	var ins := []
@@ -901,11 +897,74 @@ func _test_entrants() -> void:
 	check(again_door != null and not again_door._leaving, "…and one left in the doorway does not shove the arriving player back out of the front door")
 	again.queue_free()
 	await get_tree().physics_frame
-	# a flat that sends none
-	var room3 = _room(no)
-	for i in range(10):
+	# never more than BREACH_ALIVE_MAX on them at once
+	WorldState.killed_zombies.clear()
+	WorldState.zombie_positions.clear()
+	var room3 = _room(yes)
+	for i in range(3):
 		await get_tree().physics_frame
-	check(room3._entrant_todo.is_empty(), "%s sends none" % no)
+	room3._entrants_tick(200.0)
+	check(room3._breach_alive() <= WorldState.BREACH_ALIVE_MAX or room3._entrant_todo.size() == count, "no more than %d at once: %d up, %d still outside" % [WorldState.BREACH_ALIVE_MAX, room3._breach_alive(), room3._entrant_todo.size()])
 	room3.queue_free()
 	WorldState.god_mode = false
+	await get_tree().physics_frame
+
+
+# ROUND 88 (owner: "I need that room to be an onslaught, they need to just come and not stop, when I am in the first module, they need to just come... One enemy even stayed on the balcony and it overlapped the other
+# enemies on the main plane").
+func _test_onslaught() -> void:
+	print("[the onslaught: they come from the moment you are in]")
+	WorldState.new_game()
+	WorldState.master_seed = 888
+	WorldState.is_first_run = false
+	WorldState.god_mode = true
+	WorldState.current_run = 2
+	var apt := ""
+	for f in range(23, 5, -1):
+		for i in range(1, 6):
+			var a := "%d%02d" % [f, i]
+			if apt == "" and WorldState.breach_leader(a) == "big" and WorldState.balcony_slot_in_apartment(a) >= 0 and not (WorldState.apartment_fire_stage(f, i) in [WorldState.FIRE_CHARRED, WorldState.FIRE_BLAZE]) and not QuestBreach.holds(a):
+				apt = a
+	var room = _room(apt)
+	await get_tree().physics_frame
+	var pl = room.get_node("Player")
+	var pack: Array = get_tree().get_nodes_in_group("zombie").filter(func(z): return room.is_ancestor_of(z))
+	var from := {}
+	for z in pack:
+		from[z] = absf(z.global_position.x - pl.global_position.x)
+	check(pack.size() >= 3 and pack.all(func(z): return z.breach_body), "%s: a pack of %d, every one tougher than its kind" % [apt, pack.size()])
+	check(from.values().min() > 200.0, "…none of them near the player yet (%.0f px)" % from.values().min())
+	# one of them is out on the balcony, minding its own business
+	var out = null
+	check(not room.balcony_centers.is_empty(), "(a flat with a balcony)")
+	if not room.balcony_centers.is_empty():
+		for z in pack:
+			if out == null and not z.is_in_group("big_zombie"):
+				out = z
+		out.place_on_balcony(float(room.balcony_centers[0]), out.global_position.y)
+		check(out.on_balcony_plane and out.z_index == 0, "one out on the balcony is drawn behind whatever walks the room")
+	for i in range(150):
+		await get_tree().physics_frame
+	var still := 0
+	for z in pack:
+		if is_instance_valid(z) and not z.is_dead and (str(z.state) == "idle" or absf(z.global_position.x - pl.global_position.x) > from[z] - 20.0) and z != out:
+			still += 1
+	check(still == 0, "the player has not taken a step and 2.5 s later every one of them is on its way (%d still standing)" % still)
+	if out != null:
+		check(not out.on_balcony_plane and out.z_index == 1 and out.alert_timer > 0.0, "…and the one on the balcony has come in after them")
+	# they do not lose interest
+	var z0 = pack[0]
+	z0.alert_timer = 0.1
+	z0._alert_positional = true
+	for i in range(45):
+		await get_tree().physics_frame
+	check(z0.alert_timer > 5.0 and not z0._alert_positional, "…and it goes on knowing (%.1f s)" % z0.alert_timer)
+	# close to them it fights at its own pace; across the room it hurries
+	z0.global_position.x = pl.global_position.x + 300.0
+	var far: float = z0._pace()
+	z0.global_position.x = pl.global_position.x + 60.0
+	check(far > 1.3 and is_equal_approx(z0._pace(), 1.0), "it hurries across the room (x%.1f) and fights at its own pace" % far)
+	room.queue_free()
+	WorldState.god_mode = false
+	await get_tree().physics_frame
 	await get_tree().physics_frame

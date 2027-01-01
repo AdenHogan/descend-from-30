@@ -354,7 +354,7 @@ func _test_a_breach_entrant_goes_back() -> void:
 	var inward := _inward(room)
 	_far_player(room)
 	var key := "12:breach_in:%s:0" % apt
-	room._enter_through_the_door(key, room.get_node("Player"), door)
+	room._enter_through_the_door(key, "standard", door)
 	var z = null
 	for e in get_tree().get_nodes_in_group("zombie"):
 		if room.is_ancestor_of(e) and str(e.spawn_key) == key:

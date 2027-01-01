@@ -75,7 +75,10 @@ func _ready() -> void:
 		var cs: Dictionary = ItemCompare.card(_weapon(id), sword)
 		check(_row(cs, "Damage")["tone"] == 1 and _row(cs, "Durability")["tone"] == 1 and _row(cs, "Speed")["tone"] == -1, "%s: more damage, more uses, slower than a sword" % id)
 	check(Player.blow_time("sword", sword.get_data()) * 2.0 < Player.blow_time("bat", bat.get_data()), "a sword cuts twice and more while a bat swings once")
-	check(Player.blow_damage("bat", _weapon("002").get_data()) == 3 and Player.blow_time("bat", _weapon("002").get_data()) < Player.BAT_COOLDOWN, "a hammer is not a bat")
+	check(Player.blow_damage("bat", _weapon("002").get_data()) == 3 and Player.blow_time("bat", _weapon("002").get_data()) < 1.0, "a hammer is not a bat")
+	var secs: Array = ["003", "017", "014", "013"].map(func(id): return Player.blow_time(("sword" if id == "003" else "bat"), _weapon(id).get_data()))
+	check(secs[0] * 2.0 < secs[1] and secs[1] * 1.2 < secs[2] and secs[2] * 1.2 < secs[3], "a sword, then the aluminium bat, the baseball bat and the cricket bat, each plainly slower than the last (%s)" % str(secs))
+	check(Player.blow_damage("bat", _weapon("013").get_data()) > Player.blow_damage("bat", _weapon("014").get_data()), "…and the slowest hits hardest")
 
 	print("[the same weapon, worn]")
 	var worn = _weapon("014", 1, 3)
