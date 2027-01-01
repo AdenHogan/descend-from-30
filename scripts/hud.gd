@@ -108,6 +108,8 @@ const CURRENCY_Y = 12.0
 const CURRENCY_ROW = 42.0
 const PACK_BTN_W = 64.0
 const PACK_BTN_H = 96.0
+const KIT_BAG_TOP := -2.0                              # where the shut bag's drawing starts and ends inside its button
+const KIT_BAG_FOOT := 88.0
 const INK := Color(0.075, 0.07, 0.085, 1.0)
 const AMBER := Color(0.89, 0.647, 0.247, 1.0)
 
@@ -116,6 +118,7 @@ var scrap_icon: TextureRect = null
 var wallet_word: Label = null
 var scrap_word: Label = null
 var currency_shade: Control = null       # the soft dark behind the counts
+var kit_shade: Control = null            # ... and the same behind what is in hand and the bag, together (owner 2027-01-01)
 var equip_box: Control = null            # the in-hand item box right of the name row (hud_equip_box.gd)
 var touch_overlay: Control = null        # on-screen stick + buttons (touch_overlay.gd)
 var tutorial_card: Control = null        # the first run's instruction card (tutorial_card.gd)
@@ -797,10 +800,7 @@ func _currency_icon(item_id: String, x: float) -> TextureRect:
 
 func _create_wallet_label() -> void:
 	# Cash: the wallet's balance.
-	currency_shade = Control.new()
-	currency_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	currency_shade.draw.connect(_draw_currency_shade)
-	$Control.add_child(currency_shade)
+	currency_shade = _soft_shade()
 	wallet_icon = _currency_icon("033", _currency_x)
 	wallet_label = _hud_label("", 20, Color(0.80, 0.72, 0.90), Vector2.ZERO, Vector2(60, 28))
 	wallet_word = _hud_label("Cash", 16, Words.CREAM, Vector2.ZERO, Vector2(50, 24))
@@ -873,8 +873,28 @@ func _layout_currency() -> void:
 		currency_shade.queue_redraw()
 
 
-func _draw_currency_shade() -> void:
-	Words.shade(currency_shade, Rect2(Vector2.ZERO, currency_shade.size), 0.42, 10)
+## A soft dark patch for HUD things to sit on: no frame, no edge. Everything on the HUD that has one has THIS one.
+func _soft_shade() -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func(): Words.shade(c, Rect2(Vector2.ZERO, c.size), 0.42, 10))
+	$Control.add_child(c)
+	return c
+
+
+func _layout_kit_shade() -> void:
+	if equip_box == null or portrait == null:
+		return
+	if kit_shade == null:
+		kit_shade = _soft_shade()
+		$Control.move_child(kit_shade, portrait.get_index())       # behind the avatar too
+	var r := Rect2(equip_box.position, equip_box.size)
+	if pack_button != null and is_instance_valid(pack_button) and pack_button.visible:
+		r = r.merge(Rect2(pack_button.position + Vector2(0.0, KIT_BAG_TOP), Vector2(PACK_BTN_W, KIT_BAG_FOOT - KIT_BAG_TOP)))
+	r = r.grow_individual(2.0, 6.0, 8.0, 4.0)
+	kit_shade.position = r.position
+	kit_shade.size = r.size
+	kit_shade.queue_redraw()
 
 
 func update_wallet() -> void:
@@ -1266,6 +1286,7 @@ func apply_identity_layout() -> void:
 		pack_button.position = Vector2((equip_box.position.x + equip_box.size.x if equip_box != null else pr.end.x + 64.0) + 12.0, SCREEN_H - PACK_BTN_H - 8.0)
 	elif pack_button != null and is_instance_valid(pack_button) and equip_box != null:          # a touchscreen: the same three in the same order, along the top; the bag's body on the item's line
 		pack_button.position = Vector2(equip_box.position.x + equip_box.size.x + 4.0, equip_box.position.y + equip_box.FOOT - 76.0)
+	_layout_kit_shade()
 
 
 func _create_item_tip() -> void:
@@ -1616,6 +1637,7 @@ func update_backpack_state() -> void:
 	var has: bool = WorldState.has_backpack
 	if pack_button != null and is_instance_valid(pack_button):
 		pack_button.visible = has
+		_layout_kit_shade()
 	_apply_hotbar()
 
 
