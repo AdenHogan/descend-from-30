@@ -779,7 +779,7 @@ func allows_survivor_prey() -> bool:
 # it up at once, and it's never remembered lying down (a dormant riser isn't recorded, so it lies
 # there again on return; a risen one is remembered standing, like any other).
 # ---------------------------------------------------------------------------------------------
-const RISER_HEELS := 38.0         # lying, its toes are this far from where it will stand (its head end 74-78 the other way: up to 116 px of it, nest.py RISER_W); measured off the strip, breach_test
+const RISER_HEELS := 73.0         # lying on its front, its toes are this far behind where it will stand (and its fingers 75 in front of it: creatures_moved.py LIES)
 const RISER_FEET := 49.0          # origin → feet (collision-bottom), measured (docs/Y_PLANES.md)
 const RISE_ANIM := "Rise"
 const RISE_FIRST := 3             # the strip's first frame of getting up: 0 is lying there, 1 and 2 a twitch
@@ -817,7 +817,7 @@ func start_riser(head_dir: float, seed_text: String, lie_dy: float = 0.0) -> voi
 	set_collision_mask_value(1, false)
 	z_index = 0                                   # on the floor, under the living
 	animated_sprite.stop()
-	animated_sprite.flip_h = _riser_dir > 0.0     # (the strip lies with its head end to the left)
+	animated_sprite.flip_h = _riser_dir < 0.0     # (it lies on its front, its head the way it will face: round 89)
 	_riser_pose(1.0, 0.0)
 	add_to_group("riser")
 
@@ -1401,7 +1401,7 @@ func _ai_override(_reach: float, _distance: float, _detection: float) -> bool:
 # WALK CADENCE (owner 2026-11-21, the motion review): every kind's Walk plays at one fixed rate, but the kinds move at 15-40 px/s, so the feet slid (a standard's
 # planted foot is dragged ~1.5x too fast, a long arm's ~4x). The Walk now plays at the rate its drawn stride covers the ground at the speed the body is really going:
 # speed_scale = |velocity.x| / WALK_DESIGN_SPEED (the speed the drawing's stride is right for: 2 x stride x scale / 1.33 s), clamped. Slower = a slower shamble, a surge = quicker steps.
-var WALK_DESIGN_SPEED := 27.0
+var WALK_DESIGN_SPEED := 24.0         # (its prowl: a planted hand goes back 2.5 px a frame at 9 frames a second)
 var SYNC_CADENCE := true               # false for a kind that sets its own rate (the blob's hump, the flyer's shiver)
 var _cadence_set := false
 

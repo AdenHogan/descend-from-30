@@ -33,6 +33,8 @@ func _ready() -> void:
 		if room.is_ancestor_of(z):
 			z.queue_free()
 	await get_tree().process_frame
+	get_tree().get_first_node_in_group("player").queue_free()                # (nobody to shove out of the front door: that changes the scene, and the suite ends with it)
+	await get_tree().process_frame
 	var wl: float = float(room.wall_foot_left)
 	var wr: float = float(room.wall_foot_right)
 	check(wr > wl + 400.0, "the room's walls are known (%.0f..%.0f)" % [wl, wr])

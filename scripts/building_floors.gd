@@ -85,6 +85,7 @@ var _stair_backdrop_built: bool = false  # true if the passive backdrop already 
 
 
 const CORRIDOR_ART_POS := Vector2(115, 243)
+const CEILING_Y := 251.0                     # the underside of the corridor's drawn ceiling
 const CORRIDOR_GROWTH := preload("res://scripts/corridor_growth.gd")
 const CORRIDOR_DECALS := preload("res://scripts/corridor_decals.gd")   # the tilemap's used rect (1120 x 192) — the band
 
@@ -1837,3 +1838,8 @@ func _spawn_corpses(floor_num: int) -> void:
 		if feet_y < CORRIDOR_FEET_Y - BODY_OFF_FLOOR:
 			at.y = CORRIDOR_FEET_Y - CorpseSprite.feet(str(entry["type"]))
 		CorpseSprite.lay(self, str(entry["type"]), at)
+
+
+## Where the ceiling is, and how far along it a thing may go either way: (y, from x, to x). enemy_zombie_rotten.gd runs along it. Between the two stairwells: nothing hangs over the steps.
+func ceiling_span() -> Vector3:
+	return Vector3(CEILING_Y, 235.0, 1115.0)

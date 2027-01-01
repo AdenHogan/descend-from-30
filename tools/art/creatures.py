@@ -26,6 +26,7 @@ from contextlib import contextmanager, nullcontext
 import people as P
 import creatures_hd as HD
 import creatures_seam as SM
+import creatures_moved as MV                                            # the motion Pixel Lab made for some of them (round 89)
 
 if __name__ == '__main__':      # the concept drawings the shipped kinds are built from (enemy_concepts_g / _f) say `import creatures as C`: run as a script, that must be THIS module (its ATK, K, G), not a second copy of the file
     sys.modules.setdefault('creatures', sys.modules['__main__'])
@@ -2046,7 +2047,13 @@ def build_kind(name):
     global ROTTEN
     ROTTEN = name in ROT_BASE
     try:
-        return build(ROT_BASE.get(name, name))
+        sets, cell = build(ROT_BASE.get(name, name))
+        k, base = SCALE[name], ROT_BASE.get(name, name)
+        with at_scale(k, CANVAS_W.get(base), CANVAS_H.get(base)):
+            def lay(i, body):                                                # (the blood runs out from under its chest: MV.LIES ahead of the middle, and the puddle's own drawing sits behind it)
+                pool = spilled(base, k, cell[0], cell[1], max(0.0, (i - 5) / 6.0) ** 0.6 if i > 5 else 0.0)
+                return set_down(MV._at(pool, cell, 16, 0), body)
+            return MV.dress(name, sets, cell, lay=lay, xform=_xform, flash=_flash), cell
     finally:
         ROTTEN = False
 
@@ -2395,6 +2402,11 @@ def write_opening_things():
     for name, k in OPENING_SCALE.items():
         with at_scale(k):
             frs = [im for im, _ in frames(name, 'idle')]
+            if name in MV.LOW_KINDS:                                         # (the one that lives in a crouch now: its own idle strip, made small)
+                strip = Image.open(os.path.join(OUT, name, 'Idle.png')).convert('RGBA')
+                cw, r = strip.width // 6, k / SCALE[name]
+                frs = [strip.crop((i * cw, 0, i * cw + cw, strip.height)) for i in range(6)]
+                frs = [MV._clean(im.resize((int(im.width * r), int(im.height * r)), Image.BOX), 1) for im in frs]
             bs = [im.getbbox() for im in frs]
             x0, x1 = min(b[0] for b in bs), max(b[2] for b in bs)
             y0, y1 = min(b[1] for b in bs), max(b[3] for b in bs)

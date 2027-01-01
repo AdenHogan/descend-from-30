@@ -640,7 +640,7 @@ func _physics_process(delta: float) -> void:
 # WALK CADENCE (owner 2026-11-21, the motion review): every kind's Walk plays at one fixed rate, but the kinds move at 15-40 px/s, so the feet slid (a standard's
 # planted foot is dragged ~1.5x too fast, a long arm's ~4x). The Walk now plays at the rate its drawn stride covers the ground at the speed the body is really going:
 # speed_scale = |velocity.x| / WALK_DESIGN_SPEED (the speed the drawing's stride is right for: 2 x stride x scale / 1.33 s), clamped. Slower = a slower shamble, a surge = quicker steps.
-var WALK_DESIGN_SPEED := 15.0
+var WALK_DESIGN_SPEED := 38.0         # (round 89, its new walk: a planted tentacle goes back 4.3 px a frame at 9 frames a second)
 var SYNC_CADENCE := true               # false for a kind that sets its own rate (the blob's hump, the flyer's shiver)
 var _cadence_set := false
 

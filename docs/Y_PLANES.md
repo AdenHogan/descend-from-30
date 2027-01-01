@@ -549,3 +549,7 @@ the door's depth and on through it as ONE walk: x moves at a steady 90 px/s and 
 
 Owner: *"the enemy body is floating"*. A thing that dies off its feet (mid-lunge, mid-shove) used to stay at the height it died at. `CorpseDepth.settle` brings every body in a corridor onto 419 and in a flat onto 353 at `SETTLE_SPEED` 90 px/s; bodies on a balcony plane and those falling in the stairs' shaft are left
 alone (`NOT_OURS`). Checked in `corpse_depth_test`.
+
+## The ceiling something can hang from (round 89)
+
+`ceiling_span()` answers (y, left, right): corridors **251** (under the cornice; x 235-1115), flats **224 + 9**, between the walls. The Rot Servant hangs from it upside down by its own drawn height and comes back to the line it left.

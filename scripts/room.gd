@@ -133,6 +133,11 @@ func _right_x() -> float:
 	return float(LEFT_WALL_X + _span * MODULE_WIDTH)             # 1073 for three rooms
 
 
+## Where the ceiling is, and how far along it a thing may go either way: (y, from x, to x). enemy_zombie_rotten.gd runs along it.
+func ceiling_span() -> Vector3:
+	return Vector3(ROOM_BAND_TOP + 9.0, float(LEFT_WALL_X) + 45.0, _x_hi())
+
+
 func _x_hi() -> float:
 	return _right_x() - 43.0                                      # the dead's right limit (1030)
 

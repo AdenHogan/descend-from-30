@@ -51,7 +51,7 @@ func make_breach_leader(key_target: String) -> void:
 func _ready() -> void:
 	super()
 	corpse_kind = "spitter"      # its kill is recorded as its own kind: what lies on the floor is the dry husk, not a person (CorpseSprite)
-	WALK_DESIGN_SPEED = 21.6     # its drawn stride, 9 design px: 2 x 9 x 1.6 / 1.33 s (tools/art/creatures.py: the Pod's Walk is the concept's 12 frames at 9 fps)
+	WALK_DESIGN_SPEED = 48.0     # a planted leg goes back 5.4 px a frame at 9 frames a second (round 89: the walk Pixel Lab made, tools/art/creatures_moved.py)
 	SPEED = 30.0                 # slow — it doesn't need to reach you
 	DETECTION_RANGE = 320.0
 	ATTACK_RANGE = 300.0         # a SPIT range, NOT a melee reach

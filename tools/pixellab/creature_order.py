@@ -43,6 +43,51 @@ TAKES = {
     'bulb_attack': (12, True, 'The bulb swells and shudders, the closed bud on top bursts open into a wide flower of green petals, it jolts, and the petals fold slowly shut again.'),
 }
 
+SUBJECT['overgrown'] = 'a hunched creature on two thin bent legs, half taken over by green plants, a huge open mouth down its front, long thin arms'
+SUBJECT['rotten'] = 'a hunched rotting creature on two thin bent legs, flesh hanging off it, a huge open mouth down its front, long thin arms'
+# THE SERVANT GOES LOW (round 89; owner, of the claw-down's last frames: "I love this new look for the servant, it looks feral. I think it should walk like that too"). Its stance is frame LOW of its own claw-down:
+# it breathes, prowls and gets up into it. It falls FORWARD, on to its face, as the player does (owner: "right now it falls on its back and lies there but I think that looks a bit silly"), and the get-up begins
+# where the fall ended. (Say "nothing else in the picture": a first go at the falls, "struck a fatal blow", came back with red beams of light drawn across them.)
+LOW = {'standard': 8, 'overgrown': 10, 'rotten': 8}                      # which frame of <kind>_attack is the stance
+LOW_MID = {'standard': 68, 'overgrown': 74, 'rotten': 68}                # the column of that frame that is the body's middle (between its feet and its hands): it stands on the cell's own middle
+CELL = (168, 128)                                                        # the canvas a get-up is asked on: the game's 162 x 116 cell with its floor 8 rows up from the bottom
+PROWL = 'It prowls forward on the spot on all fours like a big predator stalking: each long clawed hand lifts, reaches ahead and plants on the floor in turn, the bent legs step after them, the shoulders roll, the heavy head stays low and swings a little.'
+LURK = 'It crouches where it is on its hands and feet, breathing hard: its back heaves slowly up and down, its head twitches once to the side, its claws flex on the floor. It does not step.'
+FALL = 'All strength goes out of it at once: its arms buckle and its legs give way, it pitches forward and falls flat on its front, face down, its long arms thrown out ahead of it on the floor and its legs stretched out behind, and lies there limp and still. Plain animation of the body only, nothing else in the picture.'
+RISE = 'It lies limp, face down on the floor, then comes alive: its fingers twitch, it drags its long arms in under its chest, pushes its body up off the floor, gets its bent legs under it, and ends in a low crouch on its hands and feet, head lifting last. Plain animation of the body only, nothing else in the picture.'
+for _k in LOW:
+    TAKES.setdefault(_k + '_attack', TAKES['standard_attack'])
+    TAKES.update({_k + '_prowl': (12, True, PROWL), _k + '_lurk': (12, True, LURK), _k + '_fall': (12, False, FALL), _k + '_rise': (16, False, RISE)})
+for _k in ('crawler_rotten', 'crawler_half'):
+    SUBJECT[_k] = SUBJECT['crawler']
+    TAKES[_k + '_walk'] = TAKES['crawler_walk']
+
+
+def low(kind):
+    return images(kind + '_attack')[LOW[kind]]
+
+
+BACK = 34                                                                # px the crouch is set back from the middle of CELL: it falls forward, and needs the room
+
+
+def low_in_cell(kind):
+    c = Image.new('RGBA', CELL)
+    im = low(kind)
+    c.alpha_composite(im, (CELL[0] // 2 - LOW_MID[kind] - BACK, CELL[1] - im.height))
+    return c
+
+
+def ends(take):
+    """(first picture, last picture or None) of a take."""
+    kind, name = take.rsplit('_', 1)
+    if name in ('prowl', 'lurk'):
+        return low(kind), low(kind)
+    if name == 'rise':
+        return images(kind + '_fall')[-1], low_in_cell(kind)             # from just as it fell
+    if name == 'fall':
+        return low_in_cell(kind), None
+    im = first(kind)
+    return im, im if TAKES[take][1] else None
 
 def frames_of(kind):
     """{animation: [pictures]} as the game has them (assets/monsters/<kind>_frames.tres)."""
@@ -76,10 +121,10 @@ def path(take):
 def body(take):
     n, loop, words = TAKES[take]
     kind = take.rsplit('_', 1)[0]
-    im = C.to_b64(first(kind))
-    b = {'first_frame': im, 'description': words, 'frame_count': n, 'seed': 86, 'no_background': True, 'subject_description': SUBJECT[kind], 'view': 'side'}
-    if loop:
-        b['last_frame'] = im
+    a, z = ends(take)
+    b = {'first_frame': C.to_b64(a), 'description': words, 'frame_count': n, 'seed': 86, 'no_background': True, 'subject_description': SUBJECT[kind], 'view': 'side'}
+    if z is not None:
+        b['last_frame'] = C.to_b64(z)
     if kind != 'bulb':
         b['direction'] = 'east'
     return b
@@ -128,7 +173,7 @@ def main(a):
         return sheet(a[a.index('--sheet') + 1], named)
     if '--go' not in a:
         for t in named:
-            print(t, first(t.rsplit('_', 1)[0]).size, 'kept' if os.path.exists(path(t)) else 'to ask')
+            print(t, ends(t)[0].size, 'kept' if os.path.exists(path(t)) else 'to ask')
         return
     with ThreadPoolExecutor(3) as ex:
         for r in ex.map(run, named):

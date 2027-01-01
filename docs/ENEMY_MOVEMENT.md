@@ -301,3 +301,12 @@ Owner, killed by a Bloated: *"I was in crouch but I couldn't tell if I was pushi
 - **Which:** whatever is drawn no higher than `KICK_UNDER` 52 px over the floor (`player.lies_low`, read off the drawing, no list of kinds): the Bloated, its halves, the Rot Bloated, anything still lying. Never a person, never what flies.
 - **What:** the same button, price and rules as a shove. It stands the player up, takes 0.5 s instead of 0.8, sends the thing about 40 px (`KICK_SPEED`) with a hop and a thud.
 - A shove from a crouch now stands the player up too, for every kind. Checked in `crowd_push_test` over seven kinds. The fights were not re-measured (`tools/fight_lab.tscn`).
+
+## They move like animals (round 89; owner 2027-01-01: "it looks feral. I think it should walk like that too"; BUILT, seen in captures, unplayed)
+
+Motion by Pixel Lab (`tools/pixellab/creature_order.py`), put into the strips by `tools/art/creatures_moved.py`, which `tools/art/creatures.py --regen` calls: never edit a strip by hand.
+
+- **The three Servants** (Servant, Overgrown, Rot) live in the low crouch of their attack: they wait in it (`lurk`), prowl in it (`prowl`), rear up and bring both claws down (`attack`), and get up into it (`rise`).
+- **They fall FORWARD, on to their faces, like the player** (`fall`), and lie with the head the way they were facing. `RISER_HEELS` in `enemy_zombie_standard.gd` is where the toes of a lying one are; the dead ones painted in breached rooms (`tools/art/nest.py` `_servant_dead`) are the same picture.
+- **New walks:** Deep, Bloated, Rot Bloated, the halves, Chimera, Pod. **The attacks of the Bloated, Pod, Bulb and Deep are ours, kept** (the owner's pick). The Chimera's slam is new.
+- Each kind's `WALK_DESIGN_SPEED` is the speed its new steps were drawn for, so the feet keep time with the floor.

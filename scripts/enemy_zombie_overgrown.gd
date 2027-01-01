@@ -29,6 +29,7 @@ var _sway0: Vector2 = Vector2.ZERO
 func _ready() -> void:
 	super()
 	SPEED = 28.0
+	WALK_DESIGN_SPEED = 45.0     # (its prowl is a longer stride than the Servant's: 5 px a frame at 9 frames a second)
 	DETECTION_RANGE = 70.0
 	ATTACK_DAMAGE = 2
 	ATTACK_WIND = 1.0

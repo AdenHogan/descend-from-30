@@ -468,7 +468,7 @@ ZB_W, ZB_H = 132, 10             # a dead Servant's footprint: its toes to the c
 
 
 def _servant_dead():
-    # the Servant's dead body, exactly as it lies in the game (tools/art/creatures.py husk_dead), its head end to the left. This one has been dead since the morning: what ran out of it has gone dark
+    # the Servant's dead body, exactly as it lies in the game (tools/art/creatures_moved.py: on its front since round 89), its head end to the RIGHT. This one has been dead since the morning: what ran out of it has gone dark
     if not _SERVANT:
         f = Image.open(os.path.join(MONSTERS, 'standard', 'Dead_Dead.png')).convert('RGBA')
         f = f.crop(f.getbbox())
@@ -499,7 +499,7 @@ BEHIND, BEFORE = 8, 16           # how much further back / nearer one of THEM li
 def _zombie_dead(L, D, rng, x, y, s, under=False):
     # one of THEM, dead, in the blood that ran out of it. (x, y) = its feet end on the floor row y, the rest of it toward s. under = it lies behind the resident.
     spr = _servant_dead()
-    if s > 0:
+    if s < 0:
         spr = spr.transpose(Image.FLIP_LEFT_RIGHT)
     x0 = x if s > 0 else x - spr.width + 1
     r = _rise(x0, x0 + spr.width - 1, y - spr.height + 1)

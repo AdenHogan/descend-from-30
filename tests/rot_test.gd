@@ -5,9 +5,10 @@ extends Node
 #   walls   what is laid: only the rot's own library, what was there in run 1 is there in run 3, never over a doorway or a window, under whatever stands in the corridor and under the plants; flats too
 #   who     which slots its two take: 20-13, a Servant's and a Bloated's only, by run; a real corridor and real flats build them; the flat seen from the balcony holds the same ones
 #   smell   it comes to a hurt player it cannot see, not to a well one; treating the wound stops it; it does not strike from the smell alone
+#   ceiling the Rot Servant leaps up, goes faster than it walks, passes over the player and comes down BEHIND them, warns first, never hangs there dead, is never remembered up there; two at most; a flat's ceiling too
 #   call    its cry rouses the others from twice a Servant's reach
 #   burst   the Bloated: dead and recorded at once, swells, then goes: hurts whoever stands over it and nobody else; what it leaves slows; killed alight it does neither
-# Numbers are literals on purpose. Run: godot --headless res://tests/rot_test.tscn  [-- --only=level,walls,who,flats,smell,call,burst]
+# Numbers are literals on purpose. Run: godot --headless res://tests/rot_test.tscn  [-- --only=level,walls,who,flats,smell,ceiling,call,burst]
 
 const Rot := preload("res://scripts/rot.gd")
 const CG := preload("res://scripts/corridor_growth.gd")
@@ -38,7 +39,7 @@ func _ready() -> void:
 		if str(a).begins_with("--only="):
 			_only = str(a).trim_prefix("--only=").split(",")
 	await get_tree().physics_frame
-	var parts := {"level": _test_level, "walls": _test_walls, "who": _test_who, "flats": _test_flats, "smell": _test_smell, "call": _test_call, "burst": _test_burst}
+	var parts := {"level": _test_level, "walls": _test_walls, "who": _test_who, "flats": _test_flats, "smell": _test_smell, "ceiling": _test_ceiling, "call": _test_call, "burst": _test_burst}
 	for p in parts:
 		if _only.is_empty() or p in _only:
 			await parts[p].call()
@@ -293,6 +294,7 @@ func _test_smell() -> void:
 	var bf = await _floor(16, 700.0)
 	var pl = bf.get_node("Player")
 	var z = await _one(bf, 440.0, "rotten")
+	z._ceil_cd = 9999.0                                                # (on its feet: the ceiling has its own part, which the scent also sends it up to)
 	for stage in [0, 1, 2]:
 		_hurt(bf, stage)
 		z._sniff_t = 0.0
@@ -329,6 +331,127 @@ func _test_smell() -> void:
 	await _frames(3)
 	check(z.mind == "", "400 px off it is out of reach even of a dying player")
 	await _shut(bf)
+
+
+## Run until `z` has gone up, over and down again (or `most` frames); what it did on the way.
+func _ceiling_ride(z: Node2D, pl: Node2D, floor_y: float, most: int = 420) -> Dictionary:
+	var d := {"up": false, "warned": 0, "top": INF, "fast": 0.0, "down": false, "hit_floor_y": 0.0, "solid_up": false, "side0": signf(z.global_position.x - pl.global_position.x)}
+	for i in most:
+		var x0: float = z.global_position.x
+		await get_tree().physics_frame
+		if not is_instance_valid(z):
+			break
+		if z.wall_mode == "ceiling":
+			d.up = true
+			d.top = minf(d.top, z.global_position.y)
+			d.fast = maxf(d.fast, absf(z.global_position.x - x0) * float(Engine.physics_ticks_per_second))
+			d.solid_up = d.solid_up or z.get_collision_layer_value(1)
+			if absf(z.global_position.x - x0) < 0.01:
+				d.warned += 1
+		elif d.up and z.wall_mode == "":
+			d.down = true
+			d.hit_floor_y = z.global_position.y - floor_y
+			break
+	return d
+
+
+func _test_ceiling() -> void:
+	print("- the ceiling")
+	var pl
+	var bf = await _floor(16, 700.0)
+	pl = get_tree().get_first_node_in_group("player")
+	pl.animated_sprite.flip_h = false                                  # looking right, at it
+	var z = await _one(bf, 850.0, "rotten")
+	var d: Dictionary = await _ceiling_ride(z, pl, 370.0)
+	check(d.up and d.down, "150 px off it goes up and comes down again (%s)" % str(d))
+	check(d.fast > 32.0 * 3.0 and absf(d.hit_floor_y) < 0.5, "it goes at %.0f px/s up there (32 on the floor) and is back on the line it left (%.1f off)" % [d.fast, d.hit_floor_y])
+	check(d.warned >= 24, "it hung there %d frames before it let go (0.5 s is 30)" % d.warned)
+	check(not d.solid_up, "nothing solid hangs in the air")
+	var gap: float = pl.global_position.x - z.global_position.x
+	check(gap > 30.0 and gap < 90.0, "it came down BEHIND them: %.0f px behind a back turned to it" % gap)
+	check(not z.animated_sprite.flip_v and not z.animated_sprite.flip_h and is_zero_approx(z.animated_sprite.rotation), "the right way up, facing them")
+	check(z.state == "hit" and int(WorldState.player_health) == 0, "a beat to gather itself, and they are not hurt by it")
+	await _frames(120)
+	check(z.get_collision_layer_value(1) and z.wall_mode == "", "it is an ordinary body again, and does not go straight back up")
+	await _shut(bf)
+	# shot up there: it lands first, dead or alive
+	for hp in [1, 9]:
+		bf = await _floor(16, 700.0)
+		z = await _one(bf, 860.0, "rotten")
+		z.current_hp = hp
+		var line: float = z.global_position.y
+		for i in 200:
+			await get_tree().physics_frame
+			if z.wall_mode == "ceiling":
+				break
+		check(z.wall_mode == "ceiling", "(it is up there)")
+		z.receive_damage(2, "bullet")
+		if hp == 1:
+			check(z.is_dead and absf(z.global_position.y - line) < 0.5, "killed on the ceiling it lies on the floor (%.1f off it)" % (z.global_position.y - line))
+		else:
+			await _frames(40)
+			check(not z.is_dead and z.wall_mode == "" and z.state == "hit" and absf(z.global_position.y - line) < 0.5, "shot off it, it lies there stunned (%s)" % z.state)
+		await _shut(bf)
+	# left behind up there: remembered on the floor. And never more than two at once
+	bf = await _floor(16, 700.0)
+	var all := []
+	for x in [820.0, 850.0, 880.0, 910.0]:
+		all.append(await _one(bf, x, "rotten"))
+	all[0].spawn_key = "t:rot:ceiling"
+	var most := 0
+	for i in 200:
+		await get_tree().physics_frame
+		var n: int = all.filter(func(q): return q.wall_mode != "").size()
+		most = maxi(most, n)
+	check(most >= 1 and most <= 2, "four of them: %d up there at once at the most" % most)
+	var up = all.filter(func(q): return q.wall_mode == "ceiling")
+	for q in all:
+		q._ceil_cd = 0.0 if up.is_empty() else q._ceil_cd
+	for i in 200:
+		up = all.filter(func(q): return q.wall_mode == "ceiling")
+		if not up.is_empty():
+			break
+		await get_tree().physics_frame
+	check(not up.is_empty(), "(one is up there)")
+	if not up.is_empty():
+		up[0].spawn_key = "t:rot:left"
+		var on_floor: float = up[0]._wall_floor_y
+		await _shut(bf)
+		var rec: Dictionary = WorldState.zombie_positions.get("t:rot:left", {})
+		check(not rec.is_empty() and absf(float(rec.get("y", 0.0)) - on_floor) < 0.5, "walked out on, it is remembered on its floor line (%s)" % str(rec.get("y")))
+	else:
+		await _shut(bf)
+	# too far off to see anybody well: it takes the scent to send it up
+	bf = await _floor(16, 700.0)
+	z = await _one(bf, 440.0, "rotten")
+	await _frames(100)
+	check(z.wall_mode == "" and z._ceil_cd <= 0.0, "260 px off and nobody hurt: it stays where it is")
+	_hurt(bf, 3)
+	await _frames(4)
+	check(z.wall_mode == "climb", "blood on the air: up it goes (%s)" % z.wall_mode)
+	await _shut(bf)
+	# a flat has a ceiling too
+	var apt := ""
+	for f in range(18, 13, -1):
+		for i in range(1, 7):
+			var a := "%d%02d" % [f, i]
+			if apt == "" and WorldState.get_door_state(a) != WorldState.DoorState.BREACHED and WorldState.flat_lays_ordinary_dead(a):
+				apt = a
+	_new(int(apt) / 100, 1)
+	var room = await _flat(apt, false)
+	for q in get_tree().get_nodes_in_group("zombie"):
+		q.queue_free()
+	await _frames(3)
+	pl = get_tree().get_first_node_in_group("player")
+	var lane: float = pl.global_position.y
+	pl.global_position.x = 250.0
+	z = load("res://scenes/enemy_zombie_rotten.tscn").instantiate()
+	z.position = Vector2(400.0, lane - 17.0)
+	room.add_child(z)
+	d = await _ceiling_ride(z, pl, lane - 17.0, 500)
+	check(d.up and d.down, "in flat %s it uses the ceiling too (%s)" % [apt, str(d)])
+	check(d.top > 224.0 and z.global_position.x > 113.0 and z.global_position.x < room._right_x(), "under its ceiling, between its walls")
+	await _shut(room)
 
 
 func _test_call() -> void:

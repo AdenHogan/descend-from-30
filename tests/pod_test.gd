@@ -146,7 +146,7 @@ func _test_numbers_against_the_art() -> void:
 	check(is_equal_approx(cs.position.y + shape.height * 0.5, 45.0), "the capsule's bottom is 45 px below the origin like every rig (%.1f)" % (cs.position.y + shape.height * 0.5))
 	check(shape.radius >= 18.0 and shape.radius <= 30.0 and shape.height <= 80.0, "the capsule is the body (radius %.0f, height %.0f), not a gullet-sized 90" % [shape.radius, shape.height])
 	var ratio: float = z.SPEED / z.WALK_DESIGN_SPEED
-	check(ratio >= 0.5 and ratio <= 2.4 and is_equal_approx(z.WALK_DESIGN_SPEED, 21.6), "its walk cadence (speed %.0f / drawn stride %.1f = %.2f) is in the range the strip can play" % [z.SPEED, z.WALK_DESIGN_SPEED, ratio])
+	check(ratio >= 0.5 and ratio <= 2.4 and is_equal_approx(z.WALK_DESIGN_SPEED, 48.0), "its walk cadence (speed %.0f / drawn stride %.1f = %.2f) is in the range the strip can play" % [z.SPEED, z.WALK_DESIGN_SPEED, ratio])
 	check(z.is_in_group("plant") and z.is_in_group("spitter") and z.corpse_kind == "spitter", "it is a plant, still the spitter, and its kill is recorded as its own kind")
 	z.free()
 	# the death: a drying husk

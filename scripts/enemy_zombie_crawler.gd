@@ -44,7 +44,7 @@ func _hump() -> void:
 	if wall_mode == "" and pounce == "" and not is_dead and animated_sprite != null and animated_sprite.animation == "Walk":
 		if _hump_base <= 0.0 or absf(SPEED - _hump_written) > 0.01:
 			_hump_base = SPEED                 # (first frame, or something - a revenant's boost - changed it)
-		var h: float = 0.5 + 0.5 * sin(TAU * float(animated_sprite.frame) / 12.0 - 1.0)
+		var h: float = 0.5 + 0.5 * sin(TAU * float(animated_sprite.frame) / 12.0 - 2.6)          # (fastest as its back end slides in after it, frame 8 of 12: round 89's walk)
 		_hump_written = _hump_base * (0.25 + 1.5 * h)
 		SPEED = _hump_written
 

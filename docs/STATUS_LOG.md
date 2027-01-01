@@ -3700,3 +3700,11 @@ The owner's playtest list, all of it built:
 - **Balcony overlap:** something out on a balcony is drawn behind what walks the room (`enemy_plane.gd`, z 0 out there), and a breach's pack never wanders out.
 - **Bats:** `player.gd` `BATS`; the swing's shape in `hand_drawn_overlay.gd` (`_as_heavy`).
 - **Measured:** `tools/breach_lab.tscn` (new; `fight_lab.gd`'s fighter is now `_person`). Numbers in `docs/ENEMY_TUNING.md` 2c.
+
+### Round 89 (2027-01-01): the creatures move like animals, and the Rot Servant uses the ceiling
+
+- **Motion:** Pixel Lab's takes wired in for every kind but the Seam and the Bulb (`tools/art/creatures_moved.py`, new; `docs/ENEMY_MOVEMENT.md` "They move like animals"). Servants crouch, prowl, claw and fall on to their faces. Every pose of every new strip was looked at on sheets (rule 10).
+- **The ceiling:** `enemy_zombie_rotten.gd` (`docs/ROT.md` "The ceiling"). New part `ceiling` in `rot_test`.
+- **Painted dead:** the Servant in breached rooms lies face down too (`nest.py`; 48 room files remade).
+- **Tests changed on purpose:** `pod_test` (walk speed the steps were drawn for), `breach_test` (a lying Servant is up to 152 px long), `rot_test` smell (kept on its feet), `enemy_wall_test` (the player is taken out of the flat: a Deep shoved them through the front door, which changed the scene and ended the suite).
+- **The studio's logo** (Mammoth Games) traced from the owner's LinkedIn picture, as a clean vector and as a pixel version: `docs/logo/studio/`. Not in the game yet.
