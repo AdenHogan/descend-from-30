@@ -1,10 +1,11 @@
 # Handoff: read this first in a new session
 
-**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2027-01-01, after round **84d**.
+**One page. REWRITE it at the end of each session; never append** (the log is `docs/STATUS_LOG.md`: grep it, never read it whole). Written 2027-01-01, after round **84e**.
 
 ## Where things stand
 
 - **Round 84: Space searches and takes, E hides / opens / talks** while scavenging (`docs/CONTROLS.md`); untried on a real pad or phone.
+- **WAITING: the owner picks one of four new Aminas (`docs/art_reference/amina_redesign.png`) and OKs the Pixel Lab spend; her clothes in the game now are an interim recolour.**
 - **Rounds 84b-84c:** the portraits' heads rounded, Vivianne given a chin and a neck (no scarf, an off-white T-shirt), Joe's stray tuft gone.
 - **Rounds 80-83: controls and looks.** Touch buttons as signs, every menu and every word of the game in one pixel face (`MenuLook`), cash / scrap / junk redrawn, the opening's title on black, its roof tidied. The full gate has NOT been run since (only suites by name). Next when the owner says: the barricade-keeper quest, then 005 the Prepper; more sound effects (ambience, heartbeat) offered.
 - **The owner's order: enemies, then hazards, then the NPC overhaul.** Built: per-kind numbers and cadence (55), fear of fire for every kind that walks (55a, 59), flanking (58), the first biome enemy, the **Overgrown

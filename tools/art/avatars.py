@@ -154,8 +154,7 @@ class Face:
                     if (x - c + 1) + (y - self.neck) < 5 + (x % 2):
                         p(x, y, RED if (x + y) % 4 else DARK)
         if s >= 4:                            # a bandage over the brow and one eye, the wound showing through
-            dead = s == 5
-            self.pale(.06 if not dead else .66, (212, 204, 190) if not dead else (150, 158, 150))
+            self.pale(.06, (212, 204, 190))
             x0, x1 = a - 4, d + 2
             for x in range(x0, x1 + 1):       # the hair and the face darken along both edges of it: it is wound ROUND them
                 for y in (y0 - 4, y0):
@@ -168,7 +167,7 @@ class Face:
             box(a - 1, y0, b, y1, BAN)        # and a pad over one eye
             box(a - 1, r, b, r, BAN3)
             box(a - 2, y0, a - 2, y1, BAN3)
-            box(b + 1, y0, b + 1, y1, self.skin * .62 if not dead else (104, 108, 104))
+            box(b + 1, y0, b + 1, y1, self.skin * .62)
             p(a, y1, BAN2)
             for x, y in ((c - 1, y0 - 3), (c, y0 - 3), (d, y0 - 3), (c - 1, y0 - 2), (c, y0 - 2), (d, y0 - 2), (d + 1, y0 - 2), (c, y0 - 1), (d, y0 - 1), (d + 1, y0 - 1)):
                 p(x, y, RED)                  # soaked through ...
@@ -253,7 +252,21 @@ class Face:
                               'grit': ('open', 'set', 'angry'), 'grit_left': ('<', 'set', 'angry'), 'grit_right': ('>', 'set', 'angry'), 'grit_blink': ('shut', 'set', 'angry'),
                               'attack': ('open', 'shout', 'angry')}[f]
         if s == 5:
-            self.eye(self.c, self.d, 'shut', self.skin * .3 + np.array((150, 158, 150)) * .42)
+            # dead: the picture before it, gone further (owner, 2027-01-02: a grey one "doesn't really show anything"; a pale one was "a mime with white face paint"). Their own skin, the bandage soaked through, the eye
+            # that was left shut and bruised, blood from the nose and the mouth and all down the front
+            a, b, c, d, y0, y1, n, p, box = self.a, self.b, self.c, self.d, self.y0, self.y1, self.neck, self.p, self.box
+            box(b + 1, y0, d, y1 - 1, self.skin * .86)
+            box(c, y0, d, y1 - 1, self.skin * .74)
+            box(c - 1, y1, d, y1, INK)
+            box(c, y1 + 1, d - 1, y1 + 1, PUR2 if self.skin.mean() > 150 else PUR)
+            for x, y, k in ((b - 1, y0 - 3, RED), (b, y0 - 2, RED), (b + 1, y0 - 2, RED), (b + 1, y0 - 1, RED), (c - 1, y0 - 1, DARK)):
+                p(x, y, k)
+            box(b + 1, y1 + 2, b + 2, y1 + 2, INK)               # the mouth, a little open
+            p(b + 2, y1 + 3, RED)
+            box(b + 2, y1 + 4, b + 2, n - 1, DARK)
+            for y in range(n, min(n + 6, self.m.shape[0])):
+                box(c - 1 if y < n + 4 else c, y, d, y, RED)
+                p(c + (y % 2), y, DARK)
             return
         if s >= 4 and eyes in ('open', '<', '>') and brows != 'angry':      # weary; on guard the eye that is left opens again
             eyes = {'open': 'half'}.get(eyes, eyes + 'half')
@@ -272,10 +285,6 @@ class Face:
             x, y = self.d + 1, self.y0 - 1 + (f == 'tired_out')
             self.p(x, y, SWEAT)
             self.p(self.a - 1, self.y1 + (f == 'tired_out'), SWEAT)
-
-    def drain(self):
-        q = self.m[..., :3].astype(float)
-        self.m[..., :3] = (q * .34 + q.mean(-1, keepdims=True) * .36).astype('uint8')
 
     def pose(self, dx, dy, tilt=False, heave=0):
         """Move the head over the body (dy down = it sinks), or lift the shoulders under it."""
@@ -308,8 +317,6 @@ def cell(src, s, f):
     dx, dy, heave = POSE.get(f, (0, 0, 0)) if s < 5 else (0, 3, 0)
     if s == 4:
         dy += 1
-    if s == 5:
-        g.drain()
     g.pose(dx, dy, tilt=s == 5, heave=heave)
     o = np.zeros((CELL_H, CELL_W, 4), 'uint8')
     ox, oy = HEAD_X - cx, TOP_Y - top

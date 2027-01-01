@@ -31,7 +31,7 @@ go through pixel lab to get clear and clean animation sprites".
 | | From their portrait | Size beside Joe (80 rows standing in the 108 cell) |
 |---|---|---|
 | Vivianne | long loose fair hair in many fine strands to the middle of the chest, that swings with the step; a dark green belted coat to the calf over a roll-neck, brown boots | 82 (her hair) |
-| Amina | black hair in a low bun, small earrings, a navy sweatshirt with a fob watch, teal trousers, white trainers | 77: smaller and slighter |
+| Amina | black hair in a low bun, small earrings, INTERIM: a mustard jumper, cream collar, blue jeans, white trainers, a coral hair tie (a redesign is waiting: `docs/art_reference/amina_redesign.png`) | 77: smaller and slighter |
 | Alex | bald, a brown work jacket over a patterned blue roll-neck, dark trousers, tan boots, a ring of keys at the belt | 83: taller and broader |
 
 - **Drawn by** `tools/art/cast.py` (`cast_parts.py` takes Joe's frames to pieces, `cast_heads.py` the heads view by view, `cast_hair.py` the hair that moves) into `assets/players/{vivianne,amina,alex}_v2/`: 25 strips each, 197 frames, the same names, sizes and timings as

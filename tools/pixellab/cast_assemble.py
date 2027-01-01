@@ -114,8 +114,10 @@ def build(who):
     """({file: picture or table}, faults)"""
     files, bad, pal = {}, [], own_colours(who)
     if who == 'vivianne': pal |= set(C.SCARF_V.values()) | {C.NECK_V}
+    if who == 'amina': pal |= {C.TIE, C.TIE_D}
     def strip(name, pics, direction, ground, air=(), at=None, after=None):
         if who == 'vivianne': pics = [C.jaw(p) for p in pics]                # (the scarf had most of her chin)
+        if who == 'amina': pics = [C.tied(p) for p in pics]                  # (the nurse's watch off, the hair tie on)
         done = cells(pics, direction, ground, air, at)
         if after is not None: done = list(zip(AA.carried_on([c for c, _l in done], after.crop((after.width - CELL, 0, after.width, CELL))), [l for _c, l in done]))      # (it takes over in mid-air)
         s = Image.new('RGBA', (CELL * len(done), CELL), (0, 0, 0, 0))

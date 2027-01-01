@@ -987,7 +987,9 @@ def strips(names=None):
 
 
 # The far sleeve was the darkest step of its cloth, and held out it read as another garment (owner, round 70b, of Alex). The stills that were sent keep the old step; whatever reaches the game is repainted, here and in cast_assemble.py.
-REPAINT = {'alex': {'48392e': '5b4939'}, 'amina': {'282f48': '323b59'}}
+REPAINT = {'alex': {'48392e': '5b4939'},
+           # (a mustard jumper with a cream T-shirt at its neck, and blue jeans, where a navy sweatshirt and teal scrubs were: owner, 2027-01-02, "her hair colour and clothes colouring are similar"... "like a nurse")
+           'amina': {'6576a2': 'e6d8b8', '4c5a84': 'cc9a3e', '394464': 'a07230', '282f48': '7a5526', '74beb4': '6a84b0', '4f9d95': '4a6290', '387874': '364a70', '275652': '263450'}}
 
 
 def repaint(im, who):
@@ -1075,6 +1077,63 @@ def topped(a):
     return Image.fromarray(a)
 
 
+HAIR_A = ((87, 80, 105), (51, 46, 64), (31, 27, 40))                          # Amina's: lit, plain, dark
+TIE, TIE_D = (216, 96, 74), (158, 62, 52)
+def _is(a, c, near=14):
+    return (a[:, :, 3] > 0) & (np.abs(a[:, :, :3].astype(int) - c).max(axis=2) <= near)
+
+
+def tied(pic):
+    """Amina out of uniform (owner, 2027-01-02: "they make her look like a nurse, which I know is unintentional"; "improve Amina's hairband"). The fob watch goes, and the dark line between her head and her bun becomes a
+    coral hair tie. Her colours are changed after this, by REPAINT. The earring is the watch's white too, so only a white that touches the watch's red or grey is the watch."""
+    a = np.array(pic.convert('RGBA')); h, w = a.shape[:2]; c = a[:, :, :3].astype(int); on = a[:, :, 3] > 0
+    dye = [tuple(int(t[i:i + 2], 16) for i in (0, 2, 4)) for k in ('hair', 'coat', 'legs') for t in CAST['amina'][k]]      # navy and her black hair were near enough for an answer to mix them up: a speck of one in the middle of the other is put right
+    cool = on & (c[:, :, 2] > c[:, :, 0]) & (c.max(2) > 14) & (c.min(2) < 120)
+    near = np.array([np.abs(c - t).sum(2) for t in dye]).argmin(0); kind = np.where(cool, near // 4, -1)
+    for y, x in zip(*np.nonzero(cool & (kind < 2))):
+        box = kind[max(y - 2, 0):y + 3, max(x - 2, 0):x + 3]; k = kind[y, x]; mine, other = (box == k).sum(), (box == 1 - k).sum()
+        if other > 2 * mine: a[y, x, :3] = dye[1 if k else 6]
+    todo = {(y, x) for y, x in zip(*np.nonzero(kind == 0))}; parts = []      # ... and a far sleeve that came back as dark as her hair, all of it: a patch of hair that is nowhere near her head
+    while todo:
+        new, part = [todo.pop()], []
+        while new:
+            y, x = new.pop(); part.append((y, x))
+            for q in ((y + i, x + j) for i in (-1, 0, 1) for j in (-1, 0, 1)):
+                if q in todo: todo.discard(q); new.append(q)
+        parts.append(part)
+    if parts:
+        head = max(parts, key=len)
+        for part in parts:
+            if part is not head and min(y for y, _x in part) > min(y for y, _x in head) + 9:
+                for y, x in part: a[y, x, :3] = dye[6 if near[y, x] < 2 else 7]
+    c = a[:, :, :3].astype(int)
+    cloth = on & (c[:, :, 2] > c[:, :, 0] + 20) & (c[:, :, 2] > c[:, :, 1] + 15) & (c.max(2) > 50)
+    pale = on & (c.min(2) > 120) & (c.max(2) - c.min(2) < 42) | on & (c[:, :, 0] > 150) & (c[:, :, 1] < 90)
+    was = a.copy()
+    for y, x in zip(*np.nonzero(pale)):
+        box = (slice(max(y - 2, 0), y + 3), slice(max(x - 2, 0), x + 3)); rest = on[box] & ~pale[box]
+        if rest.any() and cloth[box].sum() * 2 > rest.sum():
+            tones = [tuple(t) for t in was[box][cloth[box]]]; a[y, x] = max(sorted(set(tones)), key=tones.count)
+    lit, dark = _is(a, HAIR_A[0]) | _is(a, HAIR_A[1]), _is(a, HAIR_A[2])
+    hair = lit | dark
+    if hair.sum() < 30: return Image.fromarray(a)
+    top = int(np.nonzero(hair.any(1))[0][0]); black = np.nonzero(on[:top + 14] & (c[:top + 14].max(2) < 12)); hit = []
+    if len(black[0]) >= 2:                                                   # her face to be seen: the tie is at the back of it, between the head and the bun
+        y, l = int(black[0].max()), int(black[1].min())
+        for r in range(y, min(y + 6, h)):
+            row = [x for x in range(max(l - 9, 2), l) if dark[r, x] and lit[r, x - 2:x].any() and hair[r, :x].sum() >= 2 and (not hit or abs(x - hit[-1][1]) <= 1)]
+            if row: hit.append((r, row[0] if not hit else min(row, key=lambda x: abs(x - hit[-1][1] - 0.5))))
+            elif hit: break
+    else:                                                                    # from behind: the top of the bun
+        mid = np.nonzero(hair)[1].mean()
+        for x in range(max(int(mid) - 3, 1), min(int(mid) + 5, w - 1)):
+            col = [r for r in range(top + 5, min(top + 12, h - 2)) if dark[r, x] and lit[r + 1, x] and hair[r - 1, x]]
+            if col: hit.append((col[0], x))
+    if len(hit) >= 2:
+        for k, (r, x) in enumerate(hit): a[r, x, :3] = TIE_D if k == len(hit) - 1 else TIE
+    return Image.fromarray(a)
+
+
 def files(pics, S):
     """{path under assets/players: strip as the game cuts it}: his file names, his cells, each picture where his own frame stands."""
     out = {}
@@ -1086,6 +1145,8 @@ def files(pics, S):
                     pic = shoulder(pic)
                 if who == 'vivianne':
                     pic = jaw(pic)
+                if who == 'amina':
+                    pic = tied(pic)
                 im.paste(CP.back(pic, shot), (i * CP.CELL, 0))
             out['%s/%s' % (FOLDER[who], CP.file_of(name))] = far_hand(repaint(im, who), who, name)
     return out
