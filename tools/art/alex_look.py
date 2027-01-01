@@ -9,7 +9,7 @@ import cast_grips as H  # noqa: E402
 
 PAL = {'a': '8c5a44', 'b': 'a87a5c', 'c': '6c4232', 'd': '4c2c22', 'e': '000000', 't': '4e5366', 'w': '3b3f4f', 'y': '292c38',      # skin, eye, jeans
        'H': '8cc4d0', 'L': '62a4b8', 'T': '438299', 'D': '306379', 'K': '22475a',
-       'W': 'efe6d0', 'X': 'c2b79c', 'Y': '8f866f', 'O': 'dd7a3c', 'P': 'ad5728', 'Q': '78391d'}                                      # the stripe round the chest and the sleeves: cream over orange                                                  # the shirt: lit from the upper left, as they all are
+       'W': 'efe6d0', 'X': 'c2b79c', 'Y': '8f866f', 'O': 'dd7a3c', 'P': 'ad5728', 'Q': '78391d'}                                      # the stripe round the chest: cream over orange                                                  # the shirt: lit from the upper left, as they all are
 VIEWS = {                                                                    # view -> (the first row drawn here, the rows); every row below is the old drawing's
 'south-east': (23, '''
 ......KKcccKK......
@@ -65,23 +65,23 @@ VIEWS = {                                                                    # v
 .....cccc...
 ...KKKKKKK..
 ..DLLLLTTT..
-.DLHHLLTTT..
-.DDHLLTDTT..
-.DDHLTTDTT..
-.DDLLTTDTT..
-.DDLTTTDTT..
-.DDLTTTDTT..
-.DDKKKKKTT..
-.DDaaacDTT..
-.DDaaacDTT..
-.DDaaacDTT..
-.DDaaacDTT..
-.DDccccDTT..
-.DDaaaacTT..
-.DcaaaaaaT..
-.DcaaaacDT..
-.DDcccDTTT..
-.KKKKKKKKK..
+.DLHHLLTTTD.
+.DDHLLTDTTD.
+.DDHLTTDTTD.
+.DDLLTTDTTD.
+.DDLTTTDTTD.
+.DDLTTTDTTD.
+.DDKKKKKTTD.
+.DDaaacDTTD.
+.DDaaacDTTD.
+.DDaaacDTTD.
+.DDaaacDTTD.
+.DDccccDTTD.
+.DDaaaacTTD.
+.DcaaaaaTTD.
+.DcaaaacDTD.
+.DDcccDTTTD.
+.KKKKKKKKKK.
 ..ywttttw...
 ..ywttttw...'''),
 'north-east': (9, '''
@@ -144,7 +144,8 @@ cccDTTTTTTTTDD.caa.
 .....tttwwwwttt....'''),
 }
 
-STRIPE = {'south-east': 28, 'south': 28, 'east': 28, 'north-east': 27, 'north': 27}                                                 # its upper row
+STRIPE = {'south-east': 28, 'south': 28, 'east': 28, 'north-east': 27, 'north': 27}                                                 # its upper row ...
+BODY = {'south-east': range(5, 15), 'south': range(5, 15), 'east': (1, 2, 7, 8, 9, 10, 11), 'north-east': range(3, 13), 'north': range(5, 15)}         # ... and the columns it is on: the body, never the sleeves ("it just looks like one unbroken line")
 BANDS = ({'H': 'W', 'L': 'W', 'T': 'W', 'D': 'X', 'K': 'Y'}, {'H': 'O', 'L': 'O', 'T': 'O', 'D': 'P', 'K': 'Q'})
 
 
@@ -154,7 +155,7 @@ def picture(d):
     for y, r in enumerate(rows):
         assert len(r) == len(rows[0]), (d, y, r)
         for x in range(f.width): px[x, y0 + y] = (0, 0, 0, 0)
-        if 0 <= y0 + y - STRIPE[d] < 2: r = ''.join(BANDS[y0 + y - STRIPE[d]].get(k, k) for k in r)
+        if 0 <= y0 + y - STRIPE[d] < 2: r = ''.join(BANDS[y0 + y - STRIPE[d]].get(k, k) if x in BODY[d] else k for x, k in enumerate(r))
         for x, k in enumerate(r):
             if k != '.': px[x0 + x, y0 + y] = tuple(int(PAL[k][i:i + 2], 16) for i in (0, 2, 4)) + (255,)
     return f
