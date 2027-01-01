@@ -329,7 +329,7 @@ static func row(ci: CanvasItem, x: float, y: float, w: float, r: Dictionary, t: 
 	var base := y + row_h * 0.5 + float(big) * 0.33
 	var k := 1.3
 	text(ci, "body", Vector2(x, base), String(r["label"]), big, fade(SOFT, t), label_w)
-	text(ci, "head", Vector2(x + label_w, base), String(r["text"]).replace(" /s", "/s").replace(" / ", "/"), big, fade(TEXT, t), 44.0 * k)
+	text(ci, "head", Vector2(x + label_w, base), String(r["text"]).replace(" /s", "").replace(" / ", "/"), big, fade(TEXT, t), 44.0 * k)
 	var d: String = String(r.get("delta", ""))
 	if d == "":
 		return
