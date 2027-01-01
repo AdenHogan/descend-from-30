@@ -12,4 +12,7 @@ m=Image.new('L',(792,198),0); ImageDraw.Draw(m).ellipse((395,-30,640,172),fill=2
 v=Image.new('L',(792,198),255); ImageDraw.Draw(v).rectangle((26,8,766,190),fill=0); dark(v.filter(ImageFilter.GaussianBlur(20)).resize(b.size,Image.BICUBIC),.6)
 l=Image.open(R+'assets/logo/logo_full_dark.png').convert('RGBA'); l=l.crop(l.getchannel('A').getbbox()); w=930; l=l.resize((w,round(l.height*w/l.width)),Image.LANCZOS)
 b=b.convert('RGBA'); b.alpha_composite(l,(1500,34))
-p=Image.open(S+'mam/final/mammoth_pin_clear.png').resize((264,264),Image.LANCZOS); b.alpha_composite(p,(3168-264-18,20)); b.convert('RGB').save(S+'mam/final/df30_linkedin.png',optimize=True); print(l.size)
+base=b
+for src,w,out in (('mammoth_disc_clear',248,'df30_linkedin'),('mammoth_disc_name_clear',236,'df30_linkedin_name')):
+    p=Image.open(S+'mam/final/'+src+'.png'); p=p.resize((w,round(p.height*w/p.width)),Image.LANCZOS)
+    b=base.copy(); b.alpha_composite(p,(3168-w-26,28)); b.convert('RGB').save(S+'mam/final/'+out+'.png',optimize=True)
