@@ -1,0 +1,104 @@
+"""The moving pictures: every frame of every scene worked out here, drawn by tools/motion.gd."""
+import json,math,os,sys
+S='/tmp/claude-0/s/827288229082/scratchpad/shots/'; DT=.06
+RED,ICHOR,SAP='9a1622','2f86c8','5f9a3a'
+class Scene:
+    def __init__(s,n): s.f=[{} for _ in range(n)]
+    def add(s,i,k,v):
+        if 0<=i<len(s.f): s.f[i].setdefault(k,[]).append(v)
+N=lambda t:round(t/DT)
+def clip(t,fps,n,loop=True): k=int(t*fps+1e-6); return k%n if loop else min(k,n-1)
+def actor(sc,segs,emit):
+    """segs: [(start, end, fn(t since start))]; fn returns the row."""
+    for a,b,fn in segs:
+        for i in range(N(a),N(b)): sc.add(i,emit,fn((i-N(a))*DT))
+def swing(sc,t,cx,cy,r,left,col,a0=-2.3,a1=.02,th=13):
+    m=(lambda a:math.pi-a) if left else (lambda a:a)
+    for k,(p,q,al) in enumerate(((a0,a1,1),(a0*.55+a1*.45,a1,.7),(a0*.25+a1*.75,a1,.35))): sc.add(N(t)+k,'arcs',[cx,cy,r,m(p),m(q),th,col,al])
+def spray(sc,t,x,y,d,sp,n,far,col,life=.66):
+    for k in range(N(life)):
+        u=(k+1)*DT; c=n if u<life*.5 else int(n*(1-(u-life*.5)/(life*.5)))
+        sc.add(N(t)+k,'blood',[x,y,d,sp,c,far*(1-math.exp(-u*6)),col])
+def shake(sc,t,a=(3,-2,1)):
+    for k,v in enumerate(a):
+        if N(t)+k<len(sc.f): sc.f[N(t)+k]['shake']=[v,(-v)//2]
+def light(sc,l,a=0,b=None):
+    for i in range(N(a),len(sc.f) if b is None else N(b)): sc.add(i,'lights',l)
+lerp=lambda a,b,u:a+(b-a)*max(0,min(1,u))
+def thing(k,an,fr,x,left,b=1.1,lift=0,up=False,rot=0,fire=False): return [k,an,fr,round(x),round(lift),left,up,b,rot,fire]
+def kill(kind,segs,t,x,left,b,nd,fps=10,push=10,fire=False,hb=.95):
+    d=1 if left else -1
+    segs.append((t,t+.18,lambda u:thing(kind,'Hit',0 if u<.07 else 1,x+d*push*min(1,u*6),left,hb,fire=fire)))
+    segs.append((t+.18,99,lambda u:thing(kind,'Death',clip(u,fps,nd,False),x+d*push,left,b,fire=fire)))
+def sword(T=5.0,jx=146):
+    sc=Scene(N(T)); J=lambda c,f,left:['joe',c,f,'003',jx,left,1.0,0,1 if c.startswith('hold2') else -1]
+    hit1,hit2=1.5,3.0
+    def sw(a,left): return (a,a+.5,lambda u:J('swing_sword',0 if u<.12 else min(4,1+int((u-.12)*9)),left))
+    idle=lambda left:(lambda u:J('hold2_idle',clip(u,6,8),left))
+    actor(sc,[(0,hit1-.12,idle(False)),sw(hit1-.12,False),(hit1+.38,2.35,idle(False)),(2.35,hit2-.12,idle(True)),sw(hit2-.12,True),(hit2+.38,T,idle(True))],'people')
+    a=[(0,.95,lambda u:thing('standard','Walk',clip(u,9,9),lerp(350,228,u/.95),True)),(.95,hit1,lambda u:thing('standard','Attack',clip(u,8,4,False),lerp(228,222,u/.5),True))]; kill('standard',a,hit1,222,True,1.1,15); actor(sc,a,'things')
+    b=[(0,.9,lambda u:thing('standard','Walk',0,-60,False)),(.9,2.5,lambda u:thing('standard','Walk',clip(u,9,9),lerp(-50,64,u/1.6),False)),(2.5,hit2,lambda u:thing('standard','Attack',clip(u,8,4,False),lerp(64,70,u/.5),False))]; kill('standard',b,hit2,70,False,1.1,15); actor(sc,b,'things')
+    for t,l,x in ((hit1,False,206),(hit2,True,86)): swing(sc,t,jx+(-12 if l else 12),116,56,l,'f4f8ff'); spray(sc,t,x,112,-.75 if not l else math.pi+.75,.5,70,66,RED); shake(sc,t)
+    light(sc,[150,90,'ffd9a0',.45,160]); return sc
+def gun(T=5.0,vx=72,bx=250,enter=345,joe=None,kind=None):
+    sc=Scene(N(T)); V=lambda c,f,fl=0:['vivianne',c,f,'004',vx,False,1.0,0,0,0,fl]
+    shots=[1.1,1.7,2.3,2.75]; seg=[(0,shots[0],lambda u:V('gun_idle',clip(u,6,10)))]
+    for i,t in enumerate(shots):
+        e=shots[i+1] if i+1<len(shots) else T
+        seg.append((t,min(e,t+.5),lambda u:V('gun_shoot',clip(u,11,6,False),1 if u<.05 else 2 if u<.11 else 0)))
+        if e>t+.5: seg.append((t+.5,e,lambda u:V('gun_idle',clip(u,6,10))))
+    actor(sc,seg,'people'); z=[]; xs=[lerp(enter,bx,(t)/2.6) for t in shots]; p=0
+    for i,t in enumerate(shots[:3]):
+        z.append((p,t,(lambda p:lambda u:thing('big','Walk',clip(u+p,14,13),lerp(enter,bx,(u+p)/2.6),True,1.2))(p)))
+        z.append((t,t+.18,(lambda x:lambda u:thing('big','Hit',0 if u<.07 else 1,x+4,True,1.3))(xs[i]))); p=t+.18
+    z.append((p,shots[3],lambda u:thing('big','Attack',clip(u,11,6,False),bx,True,1.2))); kill('big',z,shots[3],bx,True,1.2,16,push=6); actor(sc,z,'things')
+    for i,t in enumerate(shots):
+        x=(xs+[bx])[i] if i<3 else bx
+        pass
+        spray(sc,t,x-34,112,-.6,.6,34+20*(i==3),48,ICHOR); shake(sc,t,(-3,2,-1))
+    light(sc,[vx+10,95,'ffd8a8',.75,130]); light(sc,[bx-20,90,'cfe4ff',.6,170]); return sc
+def ceiling(T=5.0,ax=100,x0=345,left_x=None):
+    sc=Scene(N(T)); land=2.7; kick=3.25; tx=lambda t:lerp(x0,ax+74,t/2.1)
+    A=lambda c,f,it='torch':['amina',c,f,it,ax,False,1.0,0,-2 if c=='torch_idle' else 0]
+    actor(sc,[(0,kick-.1,lambda u:A('torch_idle',clip(u,6,10))),(kick-.1,kick+.42,lambda u:A('kick',clip(u,10,5,False),'')),(kick+.42,T,lambda u:A('torch_idle',clip(u,6,10)))],'people')
+    z=[(0,2.1,lambda u:thing('rotten','Walk',clip(u,11,9),tx(u),True,.95,64,True)),(2.1,2.45,lambda u:thing('rotten','Idle',clip(u,5,9),ax+74+(-1)**int(u/.06),True,.95,64,True)),
+       (2.45,land,lambda u:thing('rotten','Attack',1,ax+72,True,1.0,64*(1-(u/.25)**2),u<.12)),(land,kick,lambda u:thing('rotten','Attack',clip(u,8,4,False),lerp(ax+72,ax+64,u/.4),True,1.05))]
+    kill('rotten',z,kick,ax+64,True,1.05,15,push=34,hb=.6); actor(sc,z,'things'); shake(sc,land,(0,-2,1)); shake(sc,kick)
+    spray(sc,kick,ax+50,108,-.6,.6,40,50,'7a8a2a')
+    for i in range(len(sc.f)):
+        t=i*DT; x=tx(t) if t<2.1 else ax+74; y=62 if t<2.45 else lerp(62,112,(t-2.45)/.25)
+        aim=math.atan2(y-118,x-(ax+18))*.9 if not kick-.1<t<kick+.42 else -.05
+        sc.add(i,'beams',[ax+18,118,aim,1.25,1.5]); sc.add(i,'lights',[ax+6,110,'ffdca8',.55,70])
+    return sc
+def fire(T=5.0,ax=66):
+    sc=Scene(N(T)); th=1.15; land=1.75; A=lambda c,f:['alex',c,f,'',ax,False,1.15,0]
+    actor(sc,[(0,th-.25,lambda u:A('gun_idle',0) if False else A('throw',0)),(th-.25,th+.3,lambda u:A('throw',clip(u,8,4,False))),(th+.3,T,lambda u:A('throw',3))],'people')
+    for i in range(N(th),N(land)):
+        u=(i*DT-th)/(land-th); sc.add(i,'bottles',[lerp(ax+38,228,u),104-120*u*(1-u)+44*u*u,u*9])
+    sc.add(N(land),'fires',[228]); sc.add(N(land)+4,'fires',[290])
+    for k in range(4): sc.add(N(land)+k,'lights',[228,140,'ffb060',1.2-.25*k,200])
+    for j,(x,s) in enumerate(((212,0),(276,.25))):
+        z=[(0,land+.15+s,(lambda x,s:lambda u:thing('standard','Walk',clip(u+s,7,9),lerp(x+78,x,u/(land+.1)),True))(x,s)),(land+.15+s,land+1.25+s,(lambda x:lambda u:thing('standard','Attack',2+int(u*7)%2,x+(-1)**int(u/.12),True,fire=True))(x)),(land+1.25+s,99,(lambda x:lambda u:thing('standard','Death',min(14,3+int(u*10)),x,True,fire=True))(x))]; actor(sc,z,'things')
+    light(sc,[ax+20,95,'ffdcb8',1.0,150]); light(sc,[250,140,'ff8a36',.9,140],land); shake(sc,land,(2,-3,2,-1)); return sc
+def bat(T=5.0,ax=140,far=345):
+    sc=Scene(N(T)); hits=(1.4,2.9); A=lambda c,f,l:['alex',c,f,'014',ax,l,1.1,0]
+    def sw(h,l): return (h-.24,h+.36,lambda u:A('swing_bat',0 if u<.06 else 1 if u<.2 else min(4,2+int((u-.2)*9)),l))
+    idle=lambda l:(lambda u:A('hold2_idle',clip(u,6,8),l))
+    actor(sc,[(0,hits[0]-.24,idle(False)),sw(hits[0],False),(hits[0]+.36,2.2,idle(False)),(2.2,hits[1]-.24,idle(True)),sw(hits[1],True),(hits[1]+.36,T,idle(True))],'people')
+    a=[(0,.9,lambda u:thing('overgrown','Walk',clip(u,9,9),lerp(far,ax+84,u/.9),True)),(.9,hits[0],lambda u:thing('overgrown','Attack',clip(u,8,4,False),ax+80,True))]; kill('overgrown',a,hits[0],ax+80,True,1.1,15,push=22); actor(sc,a,'things')
+    b=[(0,.8,lambda u:thing('overgrown','Walk',0,-80,False)),(.8,2.4,lambda u:thing('overgrown','Walk',clip(u,9,9),lerp(-50,ax-82,u/1.6),False)),(2.4,hits[1],lambda u:thing('overgrown','Attack',clip(u,8,4,False),ax-80,False))]; kill('overgrown',b,hits[1],ax-80,False,1.1,15,push=22); actor(sc,b,'things')
+    for t,l in ((hits[0],False),(hits[1],True)):
+        d=-1 if l else 1; swing(sc,t,ax+10*d,112,62,l,'fff4dc',-2.1,.1); an=-.7 if not l else math.pi+.7
+        spray(sc,t,ax+66*d,108,an,.6,50,64,SAP); spray(sc,t,ax+66*d,112,an,.5,26,48,'8e1420'); shake(sc,t,(4*d,-3*d,2*d,-d))
+    light(sc,[ax+30,90,'e8ffc8',.7,170]); return sc
+def both(T=5.0):
+    sc=gun(T,150,310,505); o=sword(T,92)                                     # Joe guards Vivianne's back: only his left-hand one comes
+    for i,f in enumerate(o.f):
+        for p in f['people']: sc.add(i,'people',[*p[:4],p[4],True,*p[6:]] if i*DT<2.8 and p[1].startswith('hold2') else p if i*DT>=2.8 else ['joe','hold2_idle',clip(i*DT,6,8),'003',92,True,1.0,0,1])
+    t=3.0; b=[(0,.9,lambda u:thing('standard','Walk',0,-60,False)),(.9,2.5,lambda u:thing('standard','Walk',clip(u,9,9),lerp(-50,14,u/1.6),False)),(2.5,t,lambda u:thing('standard','Attack',clip(u,8,4,False),lerp(14,18,u/.5),False))]; kill('standard',b,t,18,False,1.2,15); actor(sc,b,'things')
+    swing(sc,t,80,116,56,True,'f4f8ff'); spray(sc,t,34,112,math.pi+.75,.5,60,60,RED); return sc
+W=dict(w=336,h=189); P=dict(w=460,h=192,y=243)
+T={'sword':(dict(floor=26,run=2,seed=5,x=492,**W),sword()),'gun':(dict(floor=14,run=3,seed=8,x=484,**W),gun()),'ceiling':(dict(floor=17,run=3,seed=3,x=492,**W),ceiling()),
+ 'fire':(dict(floor=23,run=3,seed=9,x=440,**W),fire()),'bat':(dict(floor=8,run=2,seed=4,x=420,**W),bat()),
+ 'p1':(dict(floor=24,run=2,seed=5,x=420,**P),both()),'p2':(dict(floor=17,run=2,seed=3,x=420,**P),ceiling(ax=190,x0=480)),'p3':(dict(floor=8,run=2,seed=4,x=420,**P),bat(ax=226,far=480))}
+for k,(d,sc) in T.items(): json.dump(dict(d,frames=sc.f),open(S+'m_'+k+'.json','w'))

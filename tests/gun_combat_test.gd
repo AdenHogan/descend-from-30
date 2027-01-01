@@ -23,6 +23,7 @@ func _ready() -> void:
 	_test_inventory_moves()
 	_test_player_gun_setup()
 	_test_zombie_alert()
+	_test_muzzle_flash()
 	await _test_melee_plane_reach()      # a coroutine: un-awaited, its checks never ran before the quit below (and its stack leaked at exit)
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
@@ -195,3 +196,40 @@ func _test_melee_plane_reach() -> void:
 	WorldState.god_mode = false
 	player.queue_free()
 	z2.queue_free()
+
+
+## The flash leaves the END OF THE BARREL as the gun is drawn, at every turn it can be shown at and on both sides (round 91: it stood higher than the gun).
+func _test_muzzle_flash() -> void:
+	var meta: Dictionary = NeighbourRig.meta()["held"]
+	var c := int(meta["cell"])
+	var tex: Texture2D = load(NeighbourRig.DIR + "held.png")
+	var img := tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var row: int = meta["items"].find("004")
+	var off: Array = []
+	for turn in int(meta["turns"]):
+		for left in [false, true]:
+			var held := Sprite2D.new()
+			add_child(held)
+			held.texture = tex
+			held.region_enabled = true
+			held.region_rect = Rect2(turn * c, row * c, c, c)
+			held.flip_h = left
+			var f := MuzzleFlash.fire(held)
+			var p := f.position
+			if left:
+				p.x = -p.x
+			var along := Vector2.RIGHT.rotated(turn * TAU / float(meta["turns"]))
+			var near := INF                                     # the nearest drawn px of the gun...
+			var past := -INF                                    # ...and how far the gun goes beyond the flash, along the barrel
+			for y in c:
+				for x in c:
+					if img.get_pixel(turn * c + x, row * c + y).a > 0.5:
+						var q := Vector2(x + 0.5, y + 0.5) - Vector2(c, c) * 0.5
+						near = minf(near, q.distance_to(p))
+						past = maxf(past, (q - p).dot(along))
+			if near > 1.9 or past > 1.6:
+				off.append("turn %d%s: %.1f px off, %.1f px of gun beyond it" % [turn, " left" if left else "", near, past])
+			held.free()
+	check(row >= 0 and off.is_empty(), "the muzzle flash is at the end of the barrel at every turn (%s)" % [off.slice(0, 4)])

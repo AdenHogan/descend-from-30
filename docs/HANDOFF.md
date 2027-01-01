@@ -5,6 +5,7 @@
 ## Where things stand
 
 - **Round 90: a sword is carried out in front like a fencer's; everybody's eyes one width** (`tools/art/eyes.py`); LinkedIn banners in `docs/logo/studio/`.
+- **Round 91: a muzzle flash in the game** (`scripts/muzzle_flash.gd`; there was none), and action loops as GIF and MP4 in `docs/promo/moving/`. Waiting for the owner's eye: the flash in play, by day and by night.
 - **Round 90 (b): pictures to post in `docs/promo/`** (17 JPGs, 11 MB); Joe's jacket and shirt cleaned (`tools/art/joe_look.py`), throwing hands made whole, body flames no longer float, neighbours hold a sword low.
 - **Round 89: the creatures move like animals** (`docs/ENEMY_MOVEMENT.md`, last section) **and the Rot Servant runs along the ceiling and drops behind the player** (`docs/ROT.md`). Unplayed: ask whether the drop is fair. The studio's logo, clean and pixel, is in `docs/logo/studio/`; not in the game.
 - **Round 88: breach flats are an onslaught, and each bat has its own weight** (`docs/ENEMY_TUNING.md` 2c). Measured with a test fighter, unplayed: ask whether it is too hard.

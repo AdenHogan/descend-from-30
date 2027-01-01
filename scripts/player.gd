@@ -1485,6 +1485,9 @@ func _do_gun_attack(instance: ItemInstance, _slot_index: int) -> void:
 	gunshot_player.pitch_scale = randf_range(0.95, 1.05)
 	gunshot_player.volume_db = -20.0 if instance.has_perk_flag("silenced") else -4.0
 	gunshot_player.play()
+	var drawn = PlayerRig.overlay_of(animated_sprite)
+	if drawn != null:
+		MuzzleFlash.fire(drawn.held, instance.has_perk_flag("silenced"))
 	Foley.later(get_parent(), 0.35, "casing", feet_position(), -4.0)
 	var outcome = _calculate_gun_outcome(nearest_dist, instance.is_damaged, instance)
 	if outcome != "miss" and _hurt_miss(nearest):

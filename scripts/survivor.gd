@@ -837,6 +837,7 @@ func _shoot(z: Node2D) -> void:
 		WorldState.update_survivor(key, {"ammo": ammo})
 	_gun_player.pitch_scale = _rng.randf_range(0.95, 1.05)
 	_gun_player.play()
+	MuzzleFlash.fire(animated_sprite.held)
 	WorldState.emit_noise(global_position, SHOW_SHOT_NOISE if pretend else SHOT_NOISE, 4.0, false)
 	var g := AiMind.gap(self, z)
 	if AllyCombat.gun_hits(g, _rng.randf()):

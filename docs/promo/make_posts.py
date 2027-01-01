@@ -38,7 +38,7 @@ def put(im, mark, h, x, y, shade=.0):
 def save(im, name): im.save(os.path.join(HERE, name + '.jpg'), quality=95, subsampling=0); print(name, im.size)
 
 
-STILLS = {'sword': (0, 1, 74), 'gun': (1, 1, 60), 'ceiling': (0, 0, 74), 'fire': (0, 0, 56), 'bat': (0, 0, 80)}          # logo's corner (x, y); the square's left edge
+STILLS = {'sword': (0, 1, 74), 'gun': (1, 0, 50), 'ceiling': (0, 0, 74), 'fire': (0, 0, 56), 'bat': (0, 0, 80)}          # logo's corner (x, y); the square's left edge
 if __name__ == '__main__':
     for n, (x, y, left) in STILLS.items():
         im = big(raw(n), 8); put(im, DARK, 300, x, y); put(im, DISC, 170, 1 - x, y); save(im, n + '_wide')
