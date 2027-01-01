@@ -95,6 +95,8 @@ def im(rows,pal=P):
     return m
 
 P.update({'y':'3a3448','z':'262232','t':'5a3a2c','u':'3c261e','X':'1c1412'})       # plum-black tights, brown boots
+# the red jacket (owner: "I like the red jacket though. That's great and the orange t shirt. So keep those and refine"), a cream zip and collar edge
+P.update({'k':'9a3442','K':'702634','j':'bc5260','J':'4a1824','x':'e6d8b8'})
 bare=dict(P); bare.update({'y':'aa6a3e','z':'86502e'})
 def fig(legs,pal=P): return im(HEAD+BODY+legs,pal)
 den=dict(P); den.update({'m':'5678a8','n':'3c5888','l':'7c9ccc'})
