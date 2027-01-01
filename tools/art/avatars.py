@@ -18,7 +18,7 @@ SCALE = 1.75                                  # how far the in-game sheets are b
 CELL_W, CELL_H, HEAD_X, TOP_Y = 28, 27, 15, 2
 # The three short-haired ones are given a head as big as Vivianne's with all her hair, by doubling rows and columns of their own picture (owner, 2026-12-31: "give them a bit more presence. Especially for
 # Joe, look at him compared to viviannes avatar"): which rows, which columns, counted in the true-size frame. Everybody's eyes are three rows tall, as hers are.
-GROW = {'joe': ((1, 5, 9), (6, 14)), 'amina': ((1, 6, 8), (14,)), 'alex': ((1, 5, 8), (6, 15))}
+GROW = {'joe': ((1, 5, 9), (6, 14)), 'amina': ((1, 6, 8), (14,)), 'alex': ((1, 5, 8), (6, 15)), 'vivianne': ((11,), (5,))}      # (hers: a fuller cheek, since her scarf is gone and there is a face to see)
 # ... and the FAR side of those heads, drawn round again. Doubling a column that near the edge pushed the far ear / hair out as a square block with a flat top (owner, 2027-01-02, of Amina and Alex: "this strange
 # protrusion... hunchback of Notre Dame-ish and deformed"). row -> (the first column this speaks for, what stands there to the end of the row); letters are FAR_COL's, '.' is nothing. `lump` below keeps it so.
 FAR_COL = {'joe': {'a': (186, 140, 78), 'b': (136, 98, 52), 'f': (212, 176, 148)},

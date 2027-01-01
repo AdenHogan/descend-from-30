@@ -38,6 +38,7 @@ import pixellab_client as PL  # noqa: E402
 import joe_turnaround as T  # noqa: E402
 import walk_test as W  # noqa: E402
 import joe_gait as G  # noqa: E402
+import joe_tidy as JT  # noqa: E402
 from PIL import Image  # noqa: E402
 
 SRC = os.path.join(REPO, 'docs', 'art_reference', 'joe_walk_pixellab')
@@ -156,6 +157,8 @@ def build():
         'note': 'design_speed = the ground speed (px/s) the drawn feet are right for at the strip\'s own pace: 2 steps x the widest the boots stand apart (px) x fps / frames. frames and fps are per strip (the top-level ones are the quick-look strips\' own). '
                 'The quick-look strides are short against the game\'s 150 px/s walk; the stored-character walk and run have about twice the stride.',
     }
+    for k, v in files.items():
+        if k.endswith('.png') and 'preview' not in k: files[k] = JT.tidy(v)          # (the stray tuft)
     return files
 
 

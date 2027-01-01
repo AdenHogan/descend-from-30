@@ -1029,6 +1029,52 @@ def shoulder(pic):
     return Image.fromarray(a)
 
 
+SKIN_V, SHADE_V, NECK_V = (243, 201, 166), (220, 160, 124), (184, 122, 92)
+SCARF_V = {(127, 117, 91): (160, 164, 162), (194, 183, 151): (222, 224, 218), (165, 154, 123): (196, 199, 195), (92, 84, 63): (132, 136, 136)}      # the scarf's four tones -> the plain off-white T-shirt that is there now (a purple one read as a bruise: owner)
+HAIR_V = {(217, 167, 88), (240, 207, 134), (168, 116, 60)}
+
+
+def eyes(a):
+    """Both eyes of a picture at its true size: (the lower row, first column, last column), or None when two are not to be seen (from behind, from the side, lying down)."""
+    on = np.nonzero(a[:, :, 3])[0]
+    if not len(on): return None
+    top, best = int(on.min()), None
+    for y in range(top + 3, min(top + 15, a.shape[0])):
+        xs = np.nonzero((a[y, :, 3] > 0) & (a[y, :, :3].max(-1) < 12))[0]
+        if 2 <= len(xs) <= 5 and 3 <= xs[-1] - xs[0] <= 6 and (np.diff(xs) > 1).sum() == 1:
+            if best is None or y == best[0] + 1: best = (y, int(xs[0]), int(xs[-1]))
+    return best
+
+
+def jaw(pic):
+    """Vivianne's face, down to the chin (owner, 2027-01-02: "the bottom of Vivianne's face is missing face. She seems to lack the shadows of face"): her scarf began two rows under her eyes, where the other three
+    have a cheek, a jaw and a chin. Four rows now, in her own two skins, the far side in shade; only coat, scarf and the shade behind the hair give way, never a lock of hair or a hand."""
+    a = np.array(pic.convert('RGBA')); e = eyes(a)
+    if e is None: return topped(a)
+    y, l, r = e
+    for dy, x0, x1, lit in ((1, l, r, r), (2, l, r, r - 2), (3, l, r - 1, r - 2), (4, l + 1, r - 2, r - 4)):
+        if y + dy >= a.shape[0]: break
+        for x in range(x0, x1 + 1):
+            c = tuple(int(v) for v in a[y + dy, x, :3])
+            if a[y + dy, x, 3] and c not in HAIR_V and c != BLACK:
+                a[y + dy, x, :3] = SKIN_V if x <= lit else SHADE_V
+    for dy, x0, x1, tone in ((5, l, r - 1, NECK_V), (6, l, r - 1, SHADE_V), (7, l + 1, r - 2, SKIN_V)):      # the neck, in the chin's shadow and out of it, where the scarf was
+        for x in range(x0, x1 + 1):
+            if y + dy < a.shape[0] and a[y + dy, x, 3] and tuple(int(v) for v in a[y + dy, x, :3]) in list(SCARF_V) + [(124, 82, 48)]:
+                a[y + dy, x, :3] = tone
+    b = a[y + 1:y + 6]                       # what is left of it beside the jaw is the shade behind her hair
+    for old in SCARF_V:
+        b[(b[:, :, :3] == old).all(axis=2) & (b[:, :, 3] > 0), :3] = (168, 116, 60)
+    return topped(a)
+
+
+def topped(a):
+    """No scarf (owner, the same day: "maybe remove the scarf then because it's tough to see"): a plain top under the coat."""
+    for old, new in SCARF_V.items():
+        a[(a[:, :, :3] == old).all(axis=2) & (a[:, :, 3] > 0), :3] = new
+    return Image.fromarray(a)
+
+
 def files(pics, S):
     """{path under assets/players: strip as the game cuts it}: his file names, his cells, each picture where his own frame stands."""
     out = {}
@@ -1038,6 +1084,8 @@ def files(pics, S):
             for i, (pic, shot) in enumerate(zip(ps, S[name])):
                 if (who, name) == ('alex', 'idle'):
                     pic = shoulder(pic)
+                if who == 'vivianne':
+                    pic = jaw(pic)
                 im.paste(CP.back(pic, shot), (i * CP.CELL, 0))
             out['%s/%s' % (FOLDER[who], CP.file_of(name))] = far_hand(repaint(im, who), who, name)
     return out

@@ -24,6 +24,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import joe_clean as J
+import joe_tidy as JT
 
 OUT = os.path.abspath(os.path.join(HERE, '..', '..', 'assets', 'players', 'joe_v2'))
 CELL = 108
@@ -61,7 +62,7 @@ def to_cell(im_right):
     ox = int(round(HIP_COL - (w - LEGS_MID) * SCALE))        # the mirrored leg midpoint lands on the hip column
     oy = CELL - big.height                                   # the lowest row of the boots is the cell's bottom row
     cell.alpha_composite(big, (ox, oy))
-    return cell
+    return JT.tidy(cell)
 
 
 # ---- the idle ---------------------------------------------------------------------------------------------------------------------------------------

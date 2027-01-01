@@ -32,6 +32,7 @@ import pixellab_client as PL  # noqa: E402
 import joe_turnaround as T  # noqa: E402
 import walk_test as W  # noqa: E402
 import joe_gait as G  # noqa: E402
+import joe_tidy as JT  # noqa: E402
 import walk_assemble as WA  # noqa: E402
 from PIL import Image  # noqa: E402
 
@@ -468,6 +469,8 @@ def build():
                            'note': 'name = the animation the overlay plays: a template animation\'s own name (grab, crouch_idle, pack_kneel, pack_open, hurt, death ...) or a POSE the player script asks for '
                                    '(walk_up, walk_up_diag, dying_idle, dying_walk, crouch_down, crouch_grab). drive "main" = scrubbed by the template animation of the same name; "own" = its own clock '
                                    '(a gait, `design_speed`, is played at |velocity| / that). All frames face RIGHT; the engine flips them for left.'}
+    for k, v in files.items():
+        if k.endswith('.png') and 'preview' not in k: files[k] = JT.tidy(v)          # (the stray tuft)
     return files, report
 
 

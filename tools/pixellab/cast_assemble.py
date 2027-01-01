@@ -20,6 +20,7 @@ import cast as C  # noqa: E402
 import cast_grips as H  # noqa: E402
 import cast_order as O  # noqa: E402
 import joe_gait as G  # noqa: E402
+import joe_tidy as JT  # noqa: E402
 import walk_test as W  # noqa: E402
 import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
@@ -112,7 +113,9 @@ G_CYCLE = 8.0                                                                # t
 def build(who):
     """({file: picture or table}, faults)"""
     files, bad, pal = {}, [], own_colours(who)
+    if who == 'vivianne': pal |= set(C.SCARF_V.values()) | {C.NECK_V}
     def strip(name, pics, direction, ground, air=(), at=None, after=None):
+        if who == 'vivianne': pics = [C.jaw(p) for p in pics]                # (the scarf had most of her chin)
         done = cells(pics, direction, ground, air, at)
         if after is not None: done = list(zip(AA.carried_on([c for c, _l in done], after.crop((after.width - CELL, 0, after.width, CELL))), [l for _c, l in done]))      # (it takes over in mid-air)
         s = Image.new('RGBA', (CELL * len(done), CELL), (0, 0, 0, 0))
@@ -129,7 +132,7 @@ def build(who):
             for y in range(s.height):
                 for x in range(s.width):
                     if px[x, y][3] >= 128 and px[x, y][:3] in near: px[x, y] = near[px[x, y][:3]] + (255,)
-        files[name] = C.repaint(s, who)
+        files[name] = JT.tidy(C.repaint(s, who)) if who == 'joe' else C.repaint(s, who)
     recipes = O.takes(who)
     if who == 'joe':                                                         # his own strips are anim_assemble.py's and walk_assemble.py's: only what he holds is built here
         files['arms.json'] = arms_file(arms(who, strip, recipes, json.load(open(os.path.join(PLAYERS, 'joe_v2', 'walk.json'), encoding='utf-8'))))
