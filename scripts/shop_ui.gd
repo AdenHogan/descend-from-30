@@ -1,19 +1,20 @@
 extends CanvasLayer
 
-# Merchant shop screen (docs/STORE_DESIGN.md steps 4-5). ROUND 93, in the game's OWN look (scripts/house_look.gd), the first screen to have it: the page is one slice of the corridor's wallpaper, cut on a slant, down
+# Merchant shop screen (docs/STORE_DESIGN.md steps 4-5). ROUND 93, in the game's OWN look (scripts/house_look.gd), the first screen to have it: the page is one slice of the corridor's wallpaper, cut straight, down
 # the left; the merchant himself stands at the right, live, as near as if you were talking to him (`_face_him`: a second camera on the same world, the player left out of it). Three things to do there, as words at
 # the foot of the page: buy, sell, hear his offer. One line a thing, and the whole line is what you press; what you press twice is paid for (Buy -> Sure?).
 # The logic is as it was: `_on_take_upgrade` / `_on_buy_pressed` / `_on_sell_pressed` do exactly what they did (the bots and the tests call them directly).
 
 const SCREEN := Vector2(1152, 648)
 const PAD := 64.0                           # (the words start at x 64, as on the save slots)
-const PAGE_W := 724                         # the slice, at the top of the screen
+const PAGE_W := 640                         # the slice
+const PLAIN_BLACK := false                  # the ground on trial: the wallpaper, or plain black
 const TEXT_W := 512.0
 const STAMP_BEAT := 0.55                    # seconds a chosen offer sits lit before the page moves on
 const ROW_H := 52.0
 const TOP := 166.0                          # where the lines begin, under two lines of what he says
 const FOOT := 590.0
-const HIS_X := 900.0                        # the middle of what the page leaves of the screen
+const HIS_X := 896.0                        # the middle of what the page leaves of the screen
 const NEAR := 6.0                           # how close the second camera stands
 
 # The band of a ware sets its name's colour.
@@ -76,7 +77,7 @@ func _build_ui() -> void:
 	add_child(sheet)
 	sheet.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sheet.draw.connect(func():
-		var paper := HouseLook.sheet(PAGE_W, int(SCREEN.y))
+		var paper := HouseLook.sheet(PAGE_W, int(SCREEN.y), PLAIN_BLACK)
 		sheet.draw_texture_rect(paper, Rect2(Vector2.ZERO, paper.get_size() * 4.0), false))
 
 	var title := HouseLook.label("Merchant", HouseLook.HEAD)
@@ -106,7 +107,7 @@ func _build_ui() -> void:
 	sell_box = _column(0)
 	sell_roll = ScrollContainer.new()                  # a full backpack is longer than the page
 	sell_roll.position = Vector2(0, TOP)
-	sell_roll.size = Vector2(PAGE_W - 8.0, FOOT - TOP - 14.0)
+	sell_roll.size = Vector2(PAGE_W - 20.0, FOOT - TOP - 14.0)
 	sell_roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sell_roll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	sell_roll.add_child(sell_box)
@@ -128,8 +129,8 @@ var _coin: TextureRect = null
 func _column(gap: int) -> VBoxContainer:
 	var b := VBoxContainer.new()
 	b.position = Vector2(0, TOP)
-	b.size = Vector2(PAGE_W - 8.0, 0)
-	b.custom_minimum_size = Vector2(PAGE_W - 8.0, 0)
+	b.size = Vector2(PAGE_W - 20.0, 0)
+	b.custom_minimum_size = Vector2(PAGE_W - 20.0, 0)
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_theme_constant_override("separation", gap)
 	return b
@@ -493,7 +494,7 @@ func _refresh() -> void:
 
 ## The description stands under however many wares there are (six at most).
 func _place_detail(wares: int) -> void:
-	detail_label.position = Vector2(PAD, rows_box.position.y + float(wares) * (ROW_H + 1.0) + 6.0)
+	detail_label.position = Vector2(PAD, rows_box.position.y + float(wares) * (ROW_H + 1.0) + 14.0)
 	var lines: int = clampi(int((FOOT - detail_label.position.y) / HouseLook.LINE), 1, 4)
 	detail_label.max_lines_visible = lines
 	detail_label.size = Vector2(TEXT_W, HouseLook.LINE * lines + 9.0)

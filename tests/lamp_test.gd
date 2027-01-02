@@ -780,7 +780,7 @@ func _test_shop() -> void:
 	var ow: String = _outside(shop.sheet)
 	check(ow == "", "the wares and the sell column lie inside the panel (%s)" % ow)
 	check(shop.rows_box.get_global_rect().end.x <= shop.PAGE_W and shop.rows_box.is_visible_in_tree() and not shop.sell_box.is_visible_in_tree(), "the wares lie on the page and leave him in view; selling is a word at its foot")
-	check(HouseLook.cut_at(shop.PAGE_W, 648.0) >= ShopRow.RIGHT + 12.0, "the slant never reaches the words, even at the foot of the page (%.0f)" % HouseLook.cut_at(shop.PAGE_W, 648.0))
+	check(shop.PAGE_W >= ShopRow.RIGHT + 40.0 and shop.PAD + shop.TEXT_W <= ShopRow.RIGHT, "the words keep clear of the page's edge")
 	shop._show_tab("sell", true)
 	check(shop.sell_box.is_visible_in_tree() and not shop.rows_box.is_visible_in_tree(), "...which turns the page to what he would buy")
 	shop._show_tab("shop", true)

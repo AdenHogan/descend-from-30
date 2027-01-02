@@ -23,7 +23,6 @@ var held := false:                  # a perk just chosen
 		held = v
 		queue_redraw()
 var about: Label = null
-var page_w := 724.0
 const LEFT := 64.0
 const RIGHT := 576.0
 
@@ -58,7 +57,7 @@ func _draw() -> void:
 			draw_rect(Rect2(0, 34, HouseLook.wide(text) - 2.0, 4), HouseLook.SALMON if button_pressed else HouseLook.SAGE)
 		return
 	if _strip > 0.0:
-		HouseLook.strip(self, Rect2(0, 2, size.x, size.y - 4.0), _strip, page_w, global_position.y + 2.0)
+		HouseLook.strip(self, Rect2(0, 2, size.x, size.y - 4.0), _strip)
 	var lit := _strip > 0.5
 	if kind == "perk":
 		HouseLook.write(self, Vector2(LEFT, 30), title, HouseLook.ON_SALMON if lit else ink, 380.0)
