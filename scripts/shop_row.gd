@@ -22,18 +22,17 @@ var held := false:                  # a perk just chosen
 	set(v):
 		held = v
 		queue_redraw()
-var place := 0                      # which line it is, so no two strips are torn alike
 var about: Label = null
-var strip_w := 618.0
+var page_w := 724.0
 const LEFT := 64.0
-const RIGHT := 592.0
+const RIGHT := 576.0
 
 
 func say_about(s: String) -> void:
-	about = HouseLook.label(s, MenuLook.TEXT, HouseLook.SAGE, RIGHT - LEFT)
-	about.position = Vector2(LEFT, 30)
+	about = HouseLook.label(s, HouseLook.TEXT, HouseLook.SAGE, RIGHT - LEFT)
+	about.position = Vector2(LEFT, 32)
 	add_child(about)
-	custom_minimum_size.y = 46.0 + float(about.get_line_count()) * 31.0
+	custom_minimum_size.y = 46.0 + float(about.get_line_count()) * HouseLook.LINE
 
 
 func _process(delta: float) -> void:
@@ -59,7 +58,7 @@ func _draw() -> void:
 			draw_rect(Rect2(0, 34, HouseLook.wide(text) - 2.0, 4), HouseLook.SALMON if button_pressed else HouseLook.SAGE)
 		return
 	if _strip > 0.0:
-		HouseLook.strip(self, Rect2(0, 2, strip_w, size.y - 4.0), _strip, place)
+		HouseLook.strip(self, Rect2(0, 2, size.x, size.y - 4.0), _strip, page_w, global_position.y + 2.0)
 	var lit := _strip > 0.5
 	if kind == "perk":
 		HouseLook.write(self, Vector2(LEFT, 30), title, HouseLook.ON_SALMON if lit else ink, 380.0)
@@ -67,7 +66,7 @@ func _draw() -> void:
 		HouseLook.write(self, Vector2(RIGHT - HouseLook.wide(m), 30), m, HouseLook.ON_SALMON if lit else mark_ink)
 		about.add_theme_color_override("font_color", HouseLook.ON_SALMON if lit else HouseLook.SOFT)
 		return
-	var base: float = size.y * 0.5 + 10.0
+	var base: float = size.y * 0.5 + 9.0
 	var at := LEFT
 	if icon_tex != null:
 		at += 66.0

@@ -87,7 +87,7 @@ static func digits_middle(l: Label) -> float:
 	var f: Font = l.get_theme_font("font")
 	var px: int = l.get_theme_font_size("font_size")
 	var tall: float = f.get_height(px)
-	return l.position.y + (maxf(l.size.y, tall) - tall) * 0.5 + f.get_ascent(px) - float(px) * 0.3125
+	return l.position.y + (maxf(l.size.y, tall) - tall) * 0.5 + f.get_ascent(px) - float(px) * (HouseLook.CAP * 0.5 if f == HouseLook.FONT else 0.3125)
 
 
 ## A RichTextLabel set up the same way: Barlow at the body size in the body colour, bold = Barlow Condensed. Colour a word with [color=#hex] (use the `hex` helper).

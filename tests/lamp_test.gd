@@ -640,17 +640,18 @@ func _all(n: Node, out: Array = []) -> Array:
 func _type_audit(root: Node, face: Font = MenuLook.FONT) -> String:
 	var bad: PackedStringArray = []
 	var faces := [face]
+	var sizes: Array = [HouseLook.TEXT, HouseLook.WORD, HouseLook.HEAD] if face == HouseLook.FONT else SCALE
 	for n in _all(root):
 		if n is Label:
 			var f: Font = n.get_theme_font("font")
 			var px: int = n.get_theme_font_size("font_size")
-			if not (f in faces) or not (px in SCALE):
+			if not (f in faces) or not (px in sizes):
 				bad.append("'%s' (%d px)" % [String(n.text).left(18), px])
 		elif n is LampButton:
 			if not (n.px in SCALE):
 				bad.append("button '%s' (%d px)" % [n.text, n.px])
 		elif n is LineEdit:
-			if not (n.get_theme_font("font") in faces) or not (n.get_theme_font_size("font_size") in SCALE):
+			if not (n.get_theme_font("font") in faces) or not (n.get_theme_font_size("font_size") in sizes):
 				bad.append("text box")
 	return ", ".join(bad)
 
@@ -779,6 +780,7 @@ func _test_shop() -> void:
 	var ow: String = _outside(shop.sheet)
 	check(ow == "", "the wares and the sell column lie inside the panel (%s)" % ow)
 	check(shop.rows_box.get_global_rect().end.x <= shop.PAGE_W and shop.rows_box.is_visible_in_tree() and not shop.sell_box.is_visible_in_tree(), "the wares lie on the page and leave him in view; selling is a word at its foot")
+	check(HouseLook.cut_at(shop.PAGE_W, 648.0) >= ShopRow.RIGHT + 12.0, "the slant never reaches the words, even at the foot of the page (%.0f)" % HouseLook.cut_at(shop.PAGE_W, 648.0))
 	shop._show_tab("sell", true)
 	check(shop.sell_box.is_visible_in_tree() and not shop.rows_box.is_visible_in_tree(), "...which turns the page to what he would buy")
 	shop._show_tab("shop", true)
@@ -788,7 +790,7 @@ func _test_shop() -> void:
 	var full0: String = String(ItemData.get_item(shop.stock[0]["item_id"]).get("description", ""))
 	for n_wares in [4, 5, 6]:
 		shop._place_detail(n_wares)
-		var foot_y: float = shop.detail_label.global_position.y + float(shop.detail_label.max_lines_visible) * (HouseLook.FONT.get_height(MenuLook.TEXT) + HouseLook.LEADING)
+		var foot_y: float = shop.detail_label.global_position.y + float(shop.detail_label.max_lines_visible) * (HouseLook.FONT.get_height(HouseLook.TEXT) + HouseLook.LEADING)
 		check(shop.detail_label.position.y - shop.rows_box.position.y >= float(n_wares) * (shop.rows_box.get_child(0).size.y + 1.0) and foot_y <= shop.FOOT + 8.0, "%d wares: what one is stands under them, on the screen (foot %.0f)" % [n_wares, foot_y])
 	shop._place_detail(shop.stock.size())
 	check(shop.detail_label.text == full0 and full0 != "", "pointing at a ware shows its whole description under the list")

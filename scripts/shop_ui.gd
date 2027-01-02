@@ -1,19 +1,19 @@
 extends CanvasLayer
 
-# Merchant shop screen (docs/STORE_DESIGN.md steps 4-5). ROUND 93, in the game's OWN look (scripts/house_look.gd), the first screen to have it: the page is one sheet of the corridor's wallpaper, torn off, down
+# Merchant shop screen (docs/STORE_DESIGN.md steps 4-5). ROUND 93, in the game's OWN look (scripts/house_look.gd), the first screen to have it: the page is one slice of the corridor's wallpaper, cut on a slant, down
 # the left; the merchant himself stands at the right, live, as near as if you were talking to him (`_face_him`: a second camera on the same world, the player left out of it). Three things to do there, as words at
 # the foot of the page: buy, sell, hear his offer. One line a thing, and the whole line is what you press; what you press twice is paid for (Buy -> Sure?).
 # The logic is as it was: `_on_take_upgrade` / `_on_buy_pressed` / `_on_sell_pressed` do exactly what they did (the bots and the tests call them directly).
 
 const SCREEN := Vector2(1152, 648)
 const PAD := 64.0                           # (the words start at x 64, as on the save slots)
-const PAGE_W := 640                         # the torn sheet
-const TEXT_W := 528.0
+const PAGE_W := 724                         # the slice, at the top of the screen
+const TEXT_W := 512.0
 const STAMP_BEAT := 0.55                    # seconds a chosen offer sits lit before the page moves on
 const ROW_H := 52.0
 const TOP := 166.0                          # where the lines begin, under two lines of what he says
 const FOOT := 590.0
-const HIS_X := 896.0                        # the middle of what the page leaves of the screen
+const HIS_X := 900.0                        # the middle of what the page leaves of the screen
 const NEAR := 6.0                           # how close the second camera stands
 
 # The band of a ware sets its name's colour.
@@ -79,10 +79,10 @@ func _build_ui() -> void:
 		var paper := HouseLook.sheet(PAGE_W, int(SCREEN.y))
 		sheet.draw_texture_rect(paper, Rect2(Vector2.ZERO, paper.get_size() * 4.0), false))
 
-	var title := HouseLook.label("Merchant", MenuLook.HEAD)
+	var title := HouseLook.label("Merchant", HouseLook.HEAD)
 	title.position = Vector2(PAD, 14)
 	sheet.add_child(title)
-	money_label = HouseLook.label("", MenuLook.WORD)
+	money_label = HouseLook.label("", HouseLook.WORD)
 	money_label.position = Vector2(PAD + TEXT_W - 100.0, 24)
 	money_label.size = Vector2(100, 60)
 	money_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -91,7 +91,7 @@ func _build_ui() -> void:
 	_coin = Lamp.coin("033", 0.0, money_label)                     # the same note as the count on the HUD
 	sheet.add_child(_coin)
 
-	dialogue_label = HouseLook.label("", MenuLook.TEXT, HouseLook.SAGE, TEXT_W)
+	dialogue_label = HouseLook.label("", HouseLook.TEXT, HouseLook.SAGE, TEXT_W)
 	dialogue_label.position = Vector2(PAD, 88)
 	sheet.add_child(dialogue_label)
 
@@ -99,7 +99,7 @@ func _build_ui() -> void:
 	sheet.add_child(upgrades_box)
 	rows_box = _column(0)
 	sheet.add_child(rows_box)
-	detail_label = HouseLook.label("", MenuLook.TEXT, HouseLook.CHALK, TEXT_W)          # what the ware you are on is
+	detail_label = HouseLook.label("", HouseLook.TEXT, HouseLook.CHALK, TEXT_W)          # what the ware you are on is
 	detail_label.max_lines_visible = 3
 	detail_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	sheet.add_child(detail_label)
@@ -118,9 +118,8 @@ func _build_ui() -> void:
 	tab_sell_btn = _tab_button("Sell", x, func(): _show_tab("sell", true))
 	x += tab_sell_btn.size.x + 36.0
 	tab_upg_btn = _tab_button("His offer", x, func(): _show_tab("upgrades", true))
-	var leave := _tab_button("Leave", 0.0, close)
-	leave.toggle_mode = false
-	leave.position.x = PAD + TEXT_W - leave.size.x
+	x += tab_upg_btn.size.x + 36.0
+	_tab_button("Leave", x, close).toggle_mode = false
 
 
 var _coin: TextureRect = null
@@ -245,7 +244,7 @@ func _say(s: String, bad: bool = false) -> void:
 
 
 func _lay() -> void:
-	var y: float = maxf(TOP, dialogue_label.position.y + 16.0 + 31.0 * float(dialogue_label.get_line_count()))
+	var y: float = maxf(TOP, dialogue_label.position.y + 16.0 + HouseLook.LINE * float(dialogue_label.get_line_count()))
 	upgrades_box.position.y = y
 	rows_box.position.y = y
 	sell_roll.position.y = y
@@ -334,10 +333,8 @@ func _refresh_upgrades() -> void:
 		_plain_row("On to the wares", func(): WorldState.resolve_upgrade_offer(current_floor, ""); _show_tab("shop"))
 		return
 	upgrades_box.add_child(_line("Take one. You keep it for the whole descent."))
-	var k := 0
 	for id in offer:
-		upgrades_box.add_child(_make_upgrade_row(id, k))
-		k += 1
+		upgrades_box.add_child(_make_upgrade_row(id))
 	# Refusal is a live choice (drawbacks make skipping sometimes right).
 	_refuse_btn = _plain_row("Take none", _on_refuse)
 
@@ -347,7 +344,7 @@ func _line(s: String, col: Color = HouseLook.CHALK) -> Control:
 	var room := MarginContainer.new()
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	room.add_theme_constant_override("margin_left", int(PAD))
-	room.add_child(HouseLook.label(s, MenuLook.TEXT, col, TEXT_W))
+	room.add_child(HouseLook.label(s, HouseLook.TEXT, col, TEXT_W))
 	return room
 
 
@@ -379,12 +376,11 @@ static func rarity_ink(up: Dictionary) -> Color:
 	return HouseLook.TANGERINE
 
 
-func _make_upgrade_row(id: String, index: int = 0) -> ShopRow:
+func _make_upgrade_row(id: String) -> ShopRow:
 	var up: Dictionary = Progression.perk_info(id)
 	var row := ShopRow.new()
 	row.name = "Card_" + id
 	row.kind = "perk"
-	row.place = index
 	row.title = String(up.get("name", id))
 	row.mark = rarity_word(up)
 	row.mark_ink = rarity_ink(up)
@@ -463,7 +459,6 @@ func _ware_row(box: VBoxContainer, item_id: String, title: String, price: int, v
 	r.title = title
 	r.price = str(price)
 	r.text = verb
-	r.place = box.get_child_count()
 	r.custom_minimum_size = Vector2(0, ROW_H)
 	box.add_child(r)
 	return r
@@ -499,9 +494,9 @@ func _refresh() -> void:
 ## The description stands under however many wares there are (six at most).
 func _place_detail(wares: int) -> void:
 	detail_label.position = Vector2(PAD, rows_box.position.y + float(wares) * (ROW_H + 1.0) + 6.0)
-	var lines: int = clampi(int((FOOT - detail_label.position.y) / 31.0), 1, 4)
+	var lines: int = clampi(int((FOOT - detail_label.position.y) / HouseLook.LINE), 1, 4)
 	detail_label.max_lines_visible = lines
-	detail_label.size = Vector2(TEXT_W, 31.0 * lines + 9.0)
+	detail_label.size = Vector2(TEXT_W, HouseLook.LINE * lines + 9.0)
 
 
 ## A ware's title: its name and - for a weapon - its level (the merchant sells plain ones: Lv1). He sells no bundles any more (no bullets).
@@ -578,7 +573,7 @@ func _on_sell_pressed(slot_index: int) -> void:
 func _update_money_label() -> void:
 	var have: int = WorldState.get_money_total()
 	money_label.text = str(have)
-	_coin.position.x = roundf(PAD + TEXT_W - HouseLook.wide(money_label.text, MenuLook.WORD) - 62.0)
+	_coin.position.x = roundf(PAD + TEXT_W - HouseLook.wide(money_label.text, HouseLook.WORD) - 62.0)
 	for i in buy_buttons.size():
 		buy_buttons[i].dear = int(stock[i]["price"]) > have
 		buy_buttons[i].queue_redraw()

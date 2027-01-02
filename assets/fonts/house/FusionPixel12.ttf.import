@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://d1soaubc2btxm"
-path="res://.godot/imported/Thirty.ttf-de1516a888b96841c1b6efa37b4acc90.fontdata"
+uid="uid://bj2ucga4w3lho"
+path="res://.godot/imported/FusionPixel12.ttf-897fc8c2a6ffb81a3bbe373c023d835d.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/house/Thirty.ttf"
-dest_files=["res://.godot/imported/Thirty.ttf-de1516a888b96841c1b6efa37b4acc90.fontdata"]
+source_file="res://assets/fonts/house/FusionPixel12.ttf"
+dest_files=["res://.godot/imported/FusionPixel12.ttf-897fc8c2a6ffb81a3bbe373c023d835d.fontdata"]
 
 [params]
 

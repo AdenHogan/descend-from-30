@@ -179,13 +179,6 @@ else
 	echo "FAIL   symmetry audit — a lopsided or clipping basin: see tools/art/symmetry_audit.py and bathroom.basin3d"; head -8 "$LOG_DIR/_symmetry.log"
 	bad=$((bad + 1))
 fi
-# THE GAME'S OWN LETTERS (round 93): the font file is what the drawings in tools/art/house_font.py make.
-if python3 tools/art/house_font.py --check >"$LOG_DIR/_house_font.log" 2>&1; then
-	echo "ok     $(tail -1 "$LOG_DIR/_house_font.log")"
-else
-	echo "FAIL   house font — see tools/art/house_font.py"; head -4 "$LOG_DIR/_house_font.log"
-	bad=$((bad + 1))
-fi
 # HOME LOGIC (owner round 48k: "this logic needs to be for everything… no one on earth has a piano in their kitchen"): every piece is a KIND of thing and a kind lists the only rooms a home could keep
 # it in; a floor piece says why a home keeps it there (a small plant is kept on a surface, only a tall one stands on a floor); the baked rooms' floor plants are tall; docs/HOME_LOGIC.md is current
 # (tools/art/home_logic.py, home_kinds.py). The rules are proven to FAIL by the script's own selftest and by tests/furniture_test.gd.
