@@ -1,0 +1,53 @@
+t=open('/tmp/claude-0/s/827288229082/scratchpad/fonts.py').read(); exec(t.split("def A():")[0])
+import numpy as np
+for k,px in((32,24),(48,36),(64,48)): F[k]=ImageFont.truetype(S+'fus/fusion.ttf',px)
+def grade(p,f):
+    a=np.asarray(p.im).astype(float); y,x=np.mgrid[0:648,0:1152]; p.im=Image.fromarray((a*f(x/1152,y/648)[...,None]).clip(0,255).astype('uint8')); p.d=ImageDraw.Draw(p.im); p.d.fontmode='1'
+sm=lambda v:np.clip(v,0,1)**2*(3-2*np.clip(v,0,1))
+def o(p,x,y,w,c,k=32,a='l'):                          # words with a dark line round them
+    for dx in(-2,0,2):
+        for dy in(-2,0,2):
+            if dx or dy: p.t(x+dx,y+dy,w,(16,13,18),k,a)
+    p.t(x,y,w,c,k,a)
+def table():
+    p=P('bgb'); grade(p,lambda x,y:.35+.65*sm(1.25-np.hypot((x-.5)/.42,(y-.3)/.75)))
+    T0=312;T1=520
+    for i,(y,h,c) in enumerate(((312,4,(190,142,98)),(316,48,(146,102,68)),(364,4,(92,62,44)),(368,64,(154,108,72)),(432,4,(92,62,44)),(436,84,(162,114,76)),(520,8,(198,150,104)),(528,120,(44,30,26)))): p.r(0,y,1152,h,c)
+    import random; r=random.Random(3)
+    for _ in range(150):
+        y=r.choice([320,328,344,352,376,392,404,420,444,460,476,500]); w=r.randrange(6,40)*4; p.r(r.randrange(0,288)*4,y,w,4,r.choice([(138,96,64),(168,120,82),(132,90,60)]))
+    for _ in range(40): p.r(r.randrange(0,288)*4,r.randrange(134,160)*4,r.randrange(5,30)*4,4,(52,36,30))
+    grade(p,lambda x,y:np.where(y<.48,1,np.where(y>.81,.8,.30+.75*sm(1.2-np.hypot((x-.5)/.62,(y-.5)/.6)))))
+    # his case stands on it
+    c=Image.open(S+'cap/bgb/f0000.png').convert('RGB').crop((460,176,700,316)); 
+    for n,(i,s,c_,b) in enumerate(W):
+        x=196+n*252; up=18 if n==0 else 0
+        if n==0:
+            a=np.asarray(p.im).astype(float); yy,xx=np.mgrid[0:648,0:1152]; g=sm(1-np.hypot((xx-x)/130,(yy-440)/90)); g[528:]=0; p.im=Image.fromarray((a*(1+.55*g[...,None])).clip(0,255).astype('uint8')); p.d=ImageDraw.Draw(p.im); p.d.fontmode='1'
+        for j in range(4): 
+            w=(84-j*14 if n else 64-j*12); b0=p.im.crop((x-w//2,470-8+j*4,x+w//2,474-8+j*4)); p.im.paste(ImageEnhance.Brightness(b0).enhance(.5),(x-w//2,462+j*4))
+        p.icon(i,x-56,362-up,2,(22,16,18))
+        # masking tape with the price in marker
+        w=72; p.r(x-w//2,484,w,28,(214,200,160)); p.r(x-w//2,484,w,3,(232,220,186)); p.r(x-w//2,509,w,3,(178,162,122))
+        for e in range(0,28,4): p.r(x-w//2-(e//4%2)*3,484+e,3,4,(214,200,160)); p.r(x+w//2+((e//4+1)%2)*2,484+e,2,4,(200,186,146))
+        p.t(x,490,str(c_),(172,40,36) if c_>60 else (34,32,40),32,'m')
+    o(p,64,548,'Painkillers',CHALK,48); o(p,64,596,D1+' '+D2,(206,200,188)); o(p,1088,552,'Buy for 30',SALMON,32,'r')
+    yy=40
+    for s in('Buy','Sell','His offer','Leave'): o(p,64,yy,s,CHALK if s=='Buy' else (168,164,158)); yy+=38
+    p.r(50,40,4,20,SALMON); p.icon('033',972,24); o(p,1088,38,'60',CHALK,48,'r'); o(p,784,120,SAY,CHALK)
+    return p.im
+def calm():
+    p=P('bga'); grade(p,lambda x,y:1-.86*sm((.68-x)/.34))
+    o(p,64,56,'Merchant',CHALK,64); p.icon('033',456,44); o(p,592,60,'60',CHALK,48,'r'); o(p,64,112,SAY,(190,186,178))
+    for n,(i,s,c,b) in enumerate(W):
+        y=168+n*72; on=n==0; p.icon(i,68,y,1,(16,13,18)); o(p,144,y+20,s,SALMON if on else CHALK if c<=60 else (150,146,142)); o(p,592,y+20,str(c),CHALK if c<=60 else (226,92,80),32,'r')
+        if on:
+            o(p,500,y+20,'Buy',SALMON)
+            for q in range(4): p.r(40+q*3,y+18+q*3,3,24-q*6,SALMON)
+    o(p,64,484,D1,CHALK); o(p,64,514,D2,CHALK); x=64
+    for s in('Buy','Sell','His offer','Leave'):
+        o(p,x,582,s,CHALK if s=='Buy' else (160,156,150)); w=int(F[32].getlength(s))
+        if s=='Buy': p.r(x,608,w,3,SALMON)
+        x+=w+36
+    return p.im
+a,b=table(),calm(); a.save(S+'shop_table.png'); b.save(S+'shop_calm.png'); q=Image.new('RGB',(1152,1302)); q.paste(a,(0,0)); q.paste(b,(0,654)); q.save(S+'see.png')
