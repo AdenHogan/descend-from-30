@@ -685,7 +685,7 @@ def check():
         d = os.path.join(ROOT, sub)
         if os.path.isdir(d):
             for fn in os.listdir(d):
-                if not fn.endswith('.import') and fn != 'README.md':               # README.md is hand-written
+                if not fn.endswith('.import') and fn not in ('README.md', 'studio'):   # the README is hand-written; studio/ is Mammoth Games' own mark and banners, not drawn here
                     have.add('%s/%s' % (sub, fn))
     for extra in sorted(have - set(files)):
         bad.append('extra %s' % extra)

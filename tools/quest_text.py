@@ -101,6 +101,7 @@ MOMENTS = {
     "defender": ("Somebody who fights (Johnny, the worker and the parent use these too)", {"greet": "You come near for the first time", "greet_again": "You come near again", "spot": "They see one coming", "engage": "They fight", "help": "They help you fight", "wounded": "Badly hurt", "recovered": "Able to fight again",
         "out_of_ammo": "Gun is empty", "clear": "The fight is over", "thanks": "You helped them", "helped": "You stood by them: their floor will be quiet later", "helped_last": "The same, in the last run", "haven": "Holding a quiet floor (also the parent on the safe floor)"}),
     "hider": ("Somebody hiding (the neighbour in Into the Breach too)", {"peek": "They hear you", "trust": "They see you are a person", "freeze": "Keeping still", "panic": "Found", "relieved": "The danger has gone", "gift": "They give you something", "thanks": "Talking afterwards", "cornered": "Nowhere to run"}),
+    "patient": ("Ethel's husband, in bed", {"ache": "Lying there hurt", "thanks": "After you have helped him"}),
     "walker": ("The neighbour who walks with you", {"greet": "You come near for the first time", "greet_again": "You come near again", "nearly": "On their own floor, making for their door"}),
     "waiter": ("Somebody waiting at the lift", {"mutter": "Talking to themselves", "bang": "Banging on the doors", "startle": "You surprise them", "calm": "You calm them down", "thanks": "Talking afterwards", "flee": "They run"}),
 }
