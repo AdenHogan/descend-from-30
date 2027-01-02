@@ -16,6 +16,6 @@ func _draw() -> void:
 		have = have.left(1).to_upper() + have.substr(1)
 		var col: Color = HouseLook.MINT if bool(r["ok"]) else HouseLook.CORAL
 		var left: String = "%s: %s" % [r["label"], r["need"]]
-		HouseLook.write(self, Vector2(0, y), left, HouseLook.CHALK, 300.0)
-		var room: float = size.x - minf(HouseLook.wide(left), 300.0) - 24.0
+		HouseLook.write(self, Vector2(0, y), left, HouseLook.CHALK, 380.0)
+		var room: float = size.x - minf(HouseLook.wide(left), 380.0) - 24.0
 		HouseLook.write(self, Vector2(size.x - minf(HouseLook.wide(have), room), y), have, col, room)

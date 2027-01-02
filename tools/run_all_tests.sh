@@ -81,6 +81,12 @@ else
 	bad=$((bad + 1))
 fi
 # Every window, stairwell, balcony and the lobby's way out looks out on the opening's own city (assets/city/, assets/lobby/exit_*, assets/rooms/balcony*.png): a sky or a building redrawn THERE makes these stale.
+if python3 tools/art/upgrade_pictures.py --check >"$LOG_DIR/_uppics.log" 2>&1; then
+	echo "ok     upgrade pictures"
+else
+	echo "FAIL   upgrade pictures"; head -4 "$LOG_DIR/_uppics.log"
+	bad=$((bad + 1))
+fi
 if python3 tools/art/outside_check.py >"$LOG_DIR/_outside.log" 2>&1; then
 	echo "ok     views out of the building (assets/city, balconies, the lobby's way out current)"
 else

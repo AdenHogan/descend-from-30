@@ -378,7 +378,7 @@ func _test_workbench_ui() -> void:
 	check(needs_txt.contains("Scrap") and needs_txt.contains("30") and needs_txt.contains("you have 20"),
 		"the checklist names the scrap it NEEDS against what you HAVE (%s)" % needs_txt.replace("\n", " | "))
 	ui.select_weapon(1)
-	var cap_txt: String = ui._next_caption.text
+	var cap_txt: String = ui._next
 	check(cap_txt.contains("Lv 4") and not cap_txt.contains("TUNING"), "what the next level is is the caption, and there are no tuning points any more (%s)" % cap_txt)
 	check(ui._needs.text.contains("Spare") and ui._needs.text.contains("none in your pack") , "a missing spare is a coral row")
 	WorldState.scrap = 60
@@ -925,7 +925,7 @@ func _test_bench_repair_and_forge_ui() -> void:
 	check(ui._repair_grid.get_child_count() == 1, "it lists exactly the weapon that needs mending, not the whole one (%d rows)" % ui._repair_grid.get_child_count())
 	var row: Node = ui._repair_grid.get_child(0)
 	var btn: ShopRow = row
-	check(btn.text == "Repair" and not btn.looks_off and ui._repair_hint.text.contains("1 repair left"), "the button is lit with a Toolbox in the pack (%s)" % ui._repair_hint.text)
+	check(btn.text == "Repair" and not btn.looks_off and ui._msg.text.contains("1 repair left"), "the button is lit with a Toolbox in the pack (%s)" % ui._msg.text)
 	check(ui.repair(0) == "" and h.current_durability == h.get_max_durability() and WorldState.scrap == 100, "pressing it mends in full and takes no scrap")
 	check(ui._msg_kind == "ok" and ui._msg.text.contains("good as new"), "…and says so in green (%s)" % ui._msg.text)
 	check(ui._repair_grid.get_child_count() == 1 and not (ui._repair_grid.get_child(0) is ShopRow), "…and the list now says nothing needs mending")

@@ -1,19 +1,19 @@
 extends CanvasLayer
 
 # Merchant shop screen (docs/STORE_DESIGN.md steps 4-5). ROUND 93, in the game's OWN look (scripts/house_look.gd), the first screen to have it: the page is one slice of the corridor's wallpaper, cut straight, down
-# the left; the merchant himself stands at the right, live, as near as if you were talking to him (`_face_him`: a second camera on the same world, the player left out of it). Three things to do there, as words at
-# the foot of the page: buy, sell, hear his offer. One line a thing, and the whole line is what you press; what you press twice is paid for (Buy -> Sure?).
+# the left; the merchant himself stands at the right, live, as near as if you were talking to him (`_face_him`: a second camera on the same world, the player left out of it), and what he says is over his head. Three
+# things to do there, as words at the foot of the page: buy, sell, hear his offer. Everything is a big picture on its own tile with its price; the words are for the one you are on, once, under them.
+# What you press twice is paid for (Buy -> Sure?), and so is what he offers.
 # The logic is as it was: `_on_take_upgrade` / `_on_buy_pressed` / `_on_sell_pressed` do exactly what they did (the bots and the tests call them directly).
 
 const SCREEN := Vector2(1152, 648)
 const PAD := 64.0                           # (the words start at x 64, as on the save slots)
 const PAGE_W := 640                         # the slice
 const GROUND := "brick"                      # the corridor's wallpaper in his own colour (HouseLook.GROUNDS)
-const BIG := HouseDetail.BIG
 const TEXT_W := 512.0
 const STAMP_BEAT := 0.55                    # seconds a chosen offer sits lit before the page moves on
-const ROW_H := 52.0
-const TOP := 166.0                          # where the lines begin, under two lines of what he says
+const TOP := 90.0                           # where the tiles begin...
+const TILES_END := 392.0                    # ...and end at the latest
 const FOOT := 590.0
 const HIS_X := 896.0                        # the middle of what the page leaves of the screen
 const NEAR := 6.0                           # how close the second camera stands
@@ -30,20 +30,21 @@ var stock: Array = []
 var money_label: Label = null
 var dialogue_label: Label = null
 var detail_label: Label = null
-var detail_pic: Control = null              # ...its picture, and what it would be to you
 var detail: HouseDetail = null
 var _told: Dictionary:
 	get: return detail.told
-var _tell_rows := 0                         # how many lines stand above it
-var rows_box: VBoxContainer = null
+var rows_box: GridContainer = null
+var rows_roll: HouseTiles = null
 var buy_buttons: Array = []
 var pending_confirm: int = -1
-var sell_box: VBoxContainer = null
-var sell_roll: ScrollContainer = null
+var sell_box: GridContainer = null
+var sell_roll: HouseTiles = null
 var sell_buttons: Array = []
 var pending_sell_confirm: int = -1
 # His offer (step 6): three things, pick one. It leads the visit; the shop is the errand.
-var upgrades_box: VBoxContainer = null
+var upgrades_box: GridContainer = null
+var upgrades_roll: HouseTiles = null
+var _offered: String = ""                    # the perk pressed once
 var tab_shop_btn: ShopRow = null
 var tab_sell_btn: ShopRow = null
 var tab_upg_btn: ShopRow = null
@@ -98,25 +99,26 @@ func _build_ui() -> void:
 	_coin = Lamp.coin("033", 0.0, money_label)                     # the same note as the count on the HUD
 	sheet.add_child(_coin)
 
-	dialogue_label = HouseLook.label("", HouseLook.TEXT, HouseLook.SAGE, TEXT_W)
-	dialogue_label.position = Vector2(PAD, 88)
+	dialogue_label = HouseLook.label("", HouseLook.TEXT, HouseLook.CHALK, 456.0)           # over his head, as on anybody else
+	dialogue_label.position = Vector2(HIS_X - 228.0, 24)
+	dialogue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dialogue_label.add_theme_color_override("font_outline_color", Words.INK)
+	dialogue_label.add_theme_constant_override("outline_size", 8)
 	sheet.add_child(dialogue_label)
 
-	upgrades_box = _column(8)
-	sheet.add_child(upgrades_box)
-	rows_box = _column(0)
-	sheet.add_child(rows_box)
-	detail = HouseDetail.new(sheet, PAD, TEXT_W)          # what the thing you are on is
+	upgrades_roll = HouseTiles.new()
+	rows_roll = HouseTiles.new()
+	sell_roll = HouseTiles.new()
+	for r in [upgrades_roll, rows_roll, sell_roll]:
+		sheet.add_child(r)
+	upgrades_box = upgrades_roll.box
+	rows_box = rows_roll.box
+	sell_box = sell_roll.box
+	detail = HouseDetail.new(sheet, PAD, TEXT_W)          # the one you are on, in words
 	detail_label = detail.words
-	detail_pic = detail.pic
-	sell_box = _column(0)
-	sell_roll = ScrollContainer.new()                  # a full backpack is longer than the page
-	sell_roll.position = Vector2(0, TOP)
-	sell_roll.size = Vector2(PAGE_W - 20.0, FOOT - TOP - 14.0)
-	sell_roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sell_roll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	sell_roll.add_child(sell_box)
-	sheet.add_child(sell_roll)
+	_refuse_btn = _tab_button("Take none", PAD, _on_refuse)
+	_refuse_btn.toggle_mode = false
+	_refuse_btn.position.y = FOOT - 56.0
 
 	var x := PAD
 	tab_shop_btn = _tab_button("Buy", x, func(): _show_tab("shop", true))
@@ -129,16 +131,6 @@ func _build_ui() -> void:
 
 
 var _coin: TextureRect = null
-
-
-func _column(gap: int) -> VBoxContainer:
-	var b := VBoxContainer.new()
-	b.position = Vector2(0, TOP)
-	b.size = Vector2(PAGE_W - 20.0, 0)
-	b.custom_minimum_size = Vector2(PAGE_W - 20.0, 0)
-	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_theme_constant_override("separation", gap)
-	return b
 
 
 func _tab_button(word: String, x: float, cb: Callable) -> ShopRow:
@@ -242,20 +234,15 @@ func open(floor_num: int, greeting: String) -> void:
 	_arrive()
 
 
-## What he says, or what just happened, under his name. A refusal is said in coral. What is below moves down for a long one.
+## What he says, or what just happened, over his head. A refusal is said in coral.
 func _say(s: String, bad: bool = false) -> void:
 	dialogue_label.text = s
-	dialogue_label.add_theme_color_override("font_color", HouseLook.CORAL if bad else HouseLook.SAGE)
-	_lay()
+	dialogue_label.add_theme_color_override("font_color", HouseLook.CORAL if bad else HouseLook.CHALK)
 
 
 func _lay() -> void:
-	var y: float = maxf(TOP, dialogue_label.position.y + 16.0 + HouseLook.LINE * float(dialogue_label.get_line_count()))
-	upgrades_box.position.y = y
-	rows_box.position.y = y
-	sell_roll.position.y = y
-	sell_roll.size.y = FOOT - 14.0 - y
-	_place_detail(_tell_rows if active_tab == "sell" else stock.size())
+	var roll: HouseTiles = upgrades_roll if active_tab == "upgrades" else sell_roll if active_tab == "sell" else rows_roll
+	detail.place(roll.lay(TOP, TILES_END, 216.0) + 8.0, FOOT)
 
 
 ## The page slides in from the wall's side. A touch of sound; nothing that waits on the player.
@@ -281,15 +268,17 @@ func _show_tab(tab: String, user: bool = false) -> void:
 		Ledger.play("page", -9.0)
 	active_tab = tab
 	refuse_armed = false
-	upgrades_box.visible = tab == "upgrades"
-	rows_box.visible = tab == "shop"
-	detail_label.visible = tab != "upgrades"
-	detail_pic.visible = tab != "upgrades"
+	upgrades_roll.visible = tab == "upgrades"
+	rows_roll.visible = tab == "shop"
 	sell_roll.visible = tab == "sell"
+	_refuse_btn.visible = false
+	detail.clear()
 	if tab == "upgrades":
 		_refresh_upgrades()
 		return
 	if tab == "sell":
+		if user:
+			_say(_sales_left())
 		_tell_first_sale()
 	else:
 		_tell_first_ware()
@@ -334,29 +323,30 @@ func _clear(box: Node) -> void:
 
 func _refresh_upgrades() -> void:
 	_clear(upgrades_box)
-	_refuse_btn = null
+	_offered = ""
+	_refuse_btn.visible = false
+	detail.clear()
 	if WorldState.is_upgrade_offer_resolved(current_floor):
 		_render_owned_upgrades()
 		return
 	var offer: Array = WorldState.get_upgrade_offer(current_floor)
-	if offer.is_empty():
-		upgrades_box.add_child(_line("Nothing left to offer"))
-		_plain_row("On to the wares", func(): WorldState.resolve_upgrade_offer(current_floor, ""); _show_tab("shop"))
-		return
-	upgrades_box.add_child(_line("Take one. You keep it for the whole descent."))
+	# Refusal is a live choice (drawbacks make skipping sometimes right).
+	_refuse_btn.visible = true
+	_refuse_btn.text = "Take none" if not offer.is_empty() else "On to the wares"
+	_refuse_btn.size.x = HouseLook.wide(_refuse_btn.text)
+	refuse_armed = offer.is_empty()
 	for id in offer:
 		upgrades_box.add_child(_make_upgrade_row(id))
-	# Refusal is a live choice (drawbacks make skipping sometimes right).
-	_refuse_btn = _plain_row("Take none", _on_refuse)
+	if offer.is_empty():
+		detail.tell("Nothing left to offer", "")
+		_lay()
+	else:
+		_show_perk(upgrades_box.get_child(0), offer[0])
 
 
-## A line that is only said, in the page's own margins.
-func _line(s: String, col: Color = HouseLook.CHALK) -> Control:
-	var room := MarginContainer.new()
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	room.add_theme_constant_override("margin_left", int(PAD))
-	room.add_child(HouseLook.label(s, HouseLook.TEXT, col, TEXT_W))
-	return room
+## Nothing to show: said where the pictures would be.
+func _line(s: String, col: Color = HouseLook.SAGE) -> Label:
+	return HouseLook.label(s, HouseLook.TEXT, col, TEXT_W)
 
 
 ## The word printed on a card: how rare the perk is, or that it costs you something. (Rarity is the merchant's own weight `w` — docs/PERKS.md.)
@@ -389,16 +379,37 @@ static func rarity_ink(up: Dictionary) -> Color:
 
 func _make_upgrade_row(id: String) -> ShopRow:
 	var up: Dictionary = Progression.perk_info(id)
-	var row := ShopRow.new()
+	var row := HouseTiles.tile(UpgradePictures.picture(id), String(up.get("name", id)), GROUND)
 	row.name = "Card_" + id
-	row.kind = "perk"
-	row.title = String(up.get("name", id))
-	row.mark = rarity_word(up)
-	row.mark_ink = rarity_ink(up)
-	row.ink = rarity_ink(up)
-	row.say_about(String(up.get("desc", "")))
-	row.pressed.connect(func(): _on_card_chosen(id, row))
+	row.price_ink = HouseLook.CHALK
+	row.bad = up.get("drawback", false)
+	row.pressed.connect(func(): _on_offer_pressed(id, row))
+	row.mouse_entered.connect(_show_perk.bind(row, id))
+	row.focus_entered.connect(_show_perk.bind(row, id))
 	return row
+
+
+## The perk you are on, in words: its name, how rare it is (or that it has been pressed once), what it does.
+func _show_perk(row: ShopRow, id: String) -> void:
+	if _stamping != "":
+		return
+	var up: Dictionary = Progression.perk_info(id)
+	for r in upgrades_box.get_children():
+		r.selected = r == row
+	detail.tell(String(up.get("name", id)), String(up.get("desc", "")), [] if _refuse_btn.visible else [[rarity_word(up), rarity_ink(up)]], rarity_word(up) if _refuse_btn.visible else "", rarity_ink(up))
+	_lay()
+
+
+## The first press asks (a finger has no hover: it has to be able to look before it takes), the second takes it.
+func _on_offer_pressed(id: String, row: ShopRow) -> void:
+	if _offered == id:
+		_on_card_chosen(id, row)
+		return
+	_offered = id
+	for r in upgrades_box.get_children():
+		r.text = "Sure?" if r == row else ""
+		r.queue_redraw()
+	_show_perk(row, id)
 
 
 ## The click: the line stays lit and says Chosen, the others are set aside, then the page moves on. The choice itself is `_on_take_upgrade` (unchanged); this is only its flourish.
@@ -434,43 +445,35 @@ func _on_take_upgrade(id: String) -> void:
 func _on_refuse() -> void:
 	if not refuse_armed:
 		refuse_armed = true
-		if _refuse_btn != null:
-			_refuse_btn.title = "Take none: sure?"
-			_refuse_btn.queue_redraw()
+		_refuse_btn.text = "Take none: sure?"
+		_refuse_btn.size.x = HouseLook.wide(_refuse_btn.text)
+		_refuse_btn.queue_redraw()
 		return
 	WorldState.resolve_upgrade_offer(current_floor, "")
 	_show_tab("shop")
 
 
+## What you took from him before, to look at.
 func _render_owned_upgrades() -> void:
-	upgrades_box.add_child(_line("Yours this descent"))
-	if WorldState.active_upgrades.is_empty():
-		upgrades_box.add_child(_line("Nothing yet.", HouseLook.SAGE))
 	for id in WorldState.active_upgrades:
 		var up: Dictionary = Progression.perk_info(id)
-		upgrades_box.add_child(_line(String(up.get("name", id)), rarity_ink(up)))
-		if WorldState.active_upgrades.size() <= 3:
-			upgrades_box.add_child(_line(String(up.get("desc", "")), HouseLook.SAGE))
+		var row := HouseTiles.tile(UpgradePictures.picture(id), "", GROUND)
+		row.bad = up.get("drawback", false)
+		row.mouse_entered.connect(_show_perk.bind(row, id))
+		row.focus_entered.connect(_show_perk.bind(row, id))
+		row.pressed.connect(_show_perk.bind(row, id))
+		upgrades_box.add_child(row)
+	if upgrades_box.get_child_count() == 0:
+		upgrades_box.add_child(_line("You have taken nothing from him yet."))
+		_lay()
+	else:
+		_show_perk(upgrades_box.get_child(0), WorldState.active_upgrades[0])
 
 
-## A line with only a word on it, to press.
-func _plain_row(s: String, cb: Callable) -> ShopRow:
-	var b := ShopRow.new()
-	b.title = s
-	b.ink = HouseLook.SAGE
-	b.custom_minimum_size = Vector2(0, 44)
-	b.pressed.connect(cb)
-	upgrades_box.add_child(b)
-	return b
-
-
-func _ware_row(box: VBoxContainer, item_id: String, title: String, price: int, verb: String) -> ShopRow:
-	var r := ShopRow.new()
-	r.icon_tex = ItemData.get_texture(item_id)
+func _ware_row(box: GridContainer, item_id: String, title: String, price: int, verb: String) -> ShopRow:
+	var r := HouseTiles.tile(ItemData.get_texture(item_id), str(price), GROUND)
 	r.title = title
-	r.price = str(price)
 	r.text = verb
-	r.custom_minimum_size = Vector2(0, ROW_H)
 	box.add_child(r)
 	return r
 
@@ -506,17 +509,11 @@ func _tell_first_ware() -> void:
 		_show_ware_detail(0)
 
 
-func _place_detail(rows: int) -> void:
-	var y: float = rows_box.position.y + float(rows) * (ROW_H + 1.0) + 14.0
-	if active_tab == "sell":
-		y = minf(y + HouseLook.LINE, FOOT - BIG - 24.0)          # (the line that says how many more he takes; a full pack rolls above it)
-		sell_roll.size.y = y - 14.0 - sell_roll.position.y
-	detail.place(y, FOOT)
-
-
 ## What a thing would be to you: a weapon against the one in your hand, anything else by how many you carry already.
 func _notes_on(item_id: String, inst = null) -> Array:
 	var notes: Array = HouseDetail.weapon_notes(item_id, inst)
+	if inst != null and WeaponUpgrades.can_upgrade(item_id):
+		notes.push_front([WeaponUpgrades.tier_name(inst.level), HouseLook.CHALK])
 	if not notes.is_empty() or inst != null:
 		return notes
 	var n := 0
@@ -526,8 +523,11 @@ func _notes_on(item_id: String, inst = null) -> Array:
 	return [["You have %d" % n, HouseLook.SAGE]] if n > 0 else []
 
 
-func _tell(item_id: String, notes: Array) -> void:
-	detail.tell(item_id, notes)
+## The tile you are on, in words; what a press would do stands at the right.
+func _tell(row: ShopRow, item_id: String, notes: Array) -> void:
+	var dear: bool = row.dear and not row.disabled
+	detail.tell(row.title.get_slice("  ", 0), String(ItemData.get_item(item_id).get("description", "")), notes, "Too dear" if dear else row.text, HouseLook.CORAL if dear else HouseLook.SAGE if row.disabled else HouseLook.SALMON)
+	detail.head.add_theme_color_override("font_color", row.ink)
 	_lay()
 
 
@@ -538,14 +538,11 @@ func _show_sale_detail(i: int) -> void:
 		if sell_buttons[k] != null:
 			sell_buttons[k].selected = k == i
 	var inst = WorldState.get_instance_at(i)
-	_tell(inst.item_id, _notes_on(inst.item_id, inst))
+	_tell(sell_buttons[i], inst.item_id, _notes_on(inst.item_id, inst))
 
 
 func _tell_first_sale() -> void:
 	detail.clear()
-	_tell_rows = 0
-	for b in sell_buttons:
-		_tell_rows += 1 if b != null else 0
 	_lay()
 	for i in sell_buttons.size():
 		if sell_buttons[i] != null:
@@ -579,7 +576,7 @@ func _show_ware_detail(i: int) -> void:
 	_over = i
 	for k in buy_buttons.size():
 		buy_buttons[k].selected = k == i
-	_tell(stock[i]["item_id"], _notes_on(stock[i]["item_id"]))
+	_tell(buy_buttons[i], stock[i]["item_id"], _notes_on(stock[i]["item_id"]))
 
 
 func _refresh_sell_section() -> void:
@@ -588,9 +585,8 @@ func _refresh_sell_section() -> void:
 	pending_sell_confirm = -1
 	var remaining = WorldState.get_sales_remaining(current_floor)
 	if remaining <= 0:
-		sell_box.add_child(_line("He has bought all he will this visit."))
+		sell_box.add_child(_line(_sales_left()))
 		return
-	sell_box.add_child(_line("He will buy %d more." % remaining))
 	for i in range(WorldState.inventory.size()):
 		var instance = WorldState.get_instance_at(i)
 		var price: int = WorldState.sell_price_of(instance)
@@ -602,12 +598,16 @@ func _refresh_sell_section() -> void:
 		row.mouse_entered.connect(_show_sale_detail.bind(i))
 		row.focus_entered.connect(_show_sale_detail.bind(i))
 		sell_buttons.append(row)
-	if sell_box.get_child_count() == 1:
+	if sell_box.get_child_count() == 0:
 		sell_box.add_child(_line("You have nothing he wants.", HouseLook.SAGE))
 
 
+func _sales_left() -> String:
+	var n: int = WorldState.get_sales_remaining(current_floor)
+	return "He will buy %d more." % n if n > 0 else "He has bought all he will this visit."
+
+
 func _on_sell_pressed(slot_index: int) -> void:
-	_show_sale_detail(slot_index)
 	if pending_sell_confirm != slot_index:
 		if pending_sell_confirm >= 0 and pending_sell_confirm < sell_buttons.size() \
 				and sell_buttons[pending_sell_confirm] != null:
@@ -615,13 +615,14 @@ func _on_sell_pressed(slot_index: int) -> void:
 		pending_sell_confirm = slot_index
 		if slot_index < sell_buttons.size() and sell_buttons[slot_index] != null:
 			sell_buttons[slot_index].text = "Sure?"
+		_show_sale_detail(slot_index)
 		return
 	pending_sell_confirm = -1
 	var why: String = WorldState.sell_blocker(slot_index)
 	if why != "":
 		_say(why, true)
 	elif WorldState.sell_item(slot_index, current_floor):
-		_say("Sold.")
+		_say("Sold. " + _sales_left())
 		Ledger.play("notes", -9.0)
 	_refresh_sell_section()
 	_tell_first_sale()
@@ -651,7 +652,7 @@ func _on_buy_pressed(index: int) -> void:
 			buy_buttons[pending_confirm].text = "Buy"
 		pending_confirm = index
 		buy_buttons[index].text = "Sure?"
-		buy_buttons[index].queue_redraw()
+		_show_ware_detail(index)
 		return
 
 	pending_confirm = -1
@@ -671,4 +672,5 @@ func _refuse_sale(index: int, why: String) -> void:
 	pending_confirm = -1
 	_say(why, true)
 	buy_buttons[index].text = "Buy"
+	_show_ware_detail(index)
 	buy_buttons[index].refuse()

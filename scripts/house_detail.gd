@@ -1,14 +1,13 @@
 class_name HouseDetail
 extends RefCounted
 
-## The foot of a HouseLook page (the merchant's, the workbench's): the thing you are on, at twice its size, with what it is beside it and a line of notes under that.
-## Two controls on the page (`words`, `pic`), laid by `place`: a long list leaves the picture no room, and then only the words stand there.
+## The words of a HouseLook page (the merchant's, the workbench's), in ONE place under the pictures: the name of the thing you are on, what a press would do at its right, what it is, and a line of notes when there is room.
 
-const BIG := 112.0
-
+var head: Label = null
+var verb: Label = null
 var words: Label = null
-var pic: Control = null
-var told: Dictionary = {}                  # {item_id, notes: [[words, colour]]}
+var line: Control = null
+var told: Dictionary = {}                  # {title, item_id, notes: [[words, colour]]}
 var _x := 0.0
 var _w := 0.0
 
@@ -16,70 +15,57 @@ var _w := 0.0
 func _init(page: Control, x: float, w: float) -> void:
 	_x = x
 	_w = w
-	words = HouseLook.label("", HouseLook.TEXT, HouseLook.CHALK, w)
+	head = HouseLook.label("", HouseLook.WORD)
+	head.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	verb = HouseLook.label("", HouseLook.WORD, HouseLook.SALMON)
+	verb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	words = HouseLook.label("", HouseLook.TEXT, HouseLook.SOFT, w)
 	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	page.add_child(words)
-	pic = Control.new()
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pic.draw.connect(_draw_pic)
-	page.add_child(pic)
+	line = Control.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.draw.connect(func(): HouseDetail.write_notes(line, Vector2(0, 21), told.get("notes", []), _w))
+	for c in [head, verb, words, line]:
+		page.add_child(c)
 
 
 func clear() -> void:
-	told = {}
-	words.text = ""
-	pic.queue_redraw()
+	tell("", "", [])
 
 
-func tell(item_id: String, notes: Array) -> void:
-	told = {"item_id": item_id, "notes": notes}
-	words.text = String(ItemData.get_item(item_id).get("description", ""))
+func tell(title: String, about: String, notes: Array = [], does: String = "", ink: Color = HouseLook.SALMON) -> void:
+	told = {"title": title, "notes": notes}
+	head.text = title
+	words.text = about
+	verb.text = does
+	verb.add_theme_color_override("font_color", ink)
+	line.queue_redraw()
 
 
 func show(on: bool) -> void:
-	words.visible = on
-	pic.visible = on
+	for c in [head, verb, words, line]:
+		c.visible = on
 
 
-## Between `y` and `foot`. The picture is never there at the price of the words.
-func place(y: float, foot: float) -> void:
-	var notes: float = HouseLook.LINE if not told.get("notes", []).is_empty() else 0.0
-	var big := foot - y >= BIG + 12.0
-	if big:
-		_size(_w - BIG - 24.0)
-		big = y + 10.0 + _tall() + notes <= foot
-	if not big:
-		_size(_w)
-	var down := 10.0 if big else 0.0
-	var lines: int = clampi(int((foot - y - down) / HouseLook.LINE), 1, 6)
-	words.max_lines_visible = lines
-	words.position = Vector2(_x + (BIG + 24.0 if big else 0.0), y + down)
-	words.size.y = HouseLook.LINE * lines + 9.0
-	pic.position = Vector2(_x, y)
-	pic.size = Vector2(_w, BIG)
-	pic.set_meta("big", big)
-	pic.set_meta("notes_at", down + _tall() + 27.0 if y + down + _tall() + notes <= foot + 2.0 else -1.0)
-	pic.queue_redraw()
-
-
-func _size(wide: float) -> void:
-	words.max_lines_visible = -1
-	words.custom_minimum_size.x = wide
-	words.size = Vector2(wide, 0)
-
-
-func _tall() -> float:
-	return HouseLook.LINE * float(words.get_line_count())
-
-
-func _draw_pic() -> void:
-	if not told.has("item_id"):
-		return
-	if pic.get_meta("big", false):
-		Lamp.thing(pic, ItemData.get_texture(told["item_id"]), Vector2(BIG, BIG) * 0.5, BIG, Color.WHITE)
-	var y: float = pic.get_meta("notes_at", -1.0)
-	if y >= 0.0:
-		write_notes(pic, Vector2(words.position.x - _x, y), told["notes"], _w)
+## From `y` down to `foot`. Says where the words end.
+func place(y: float, foot: float) -> float:
+	var px := HouseLook.WORD if HouseLook.wide(head.text + "  " + verb.text, HouseLook.WORD) <= _w else HouseLook.TEXT      # (a long name is smaller, never cut)
+	var does := HouseLook.wide(verb.text, px)
+	var room := _w - (does + 24.0 if does > 0.0 else 0.0)
+	for l in [head, verb]:
+		l.add_theme_font_size_override("font_size", px)
+	head.position = Vector2(_x, y)
+	head.size = Vector2(room, 44)
+	verb.position = Vector2(_x + _w - does, y)
+	verb.size = Vector2(does, 44)
+	var n := HouseLook.lines_of(words.text, _w) if words.text != "" else 0
+	words.position = Vector2(_x, y + 42.0)
+	words.max_lines_visible = clampi(int((foot + 8.0 - y - 42.0) / HouseLook.LINE), 1, maxi(1, n))
+	words.size = Vector2(_w, HouseLook.LINE * words.max_lines_visible + 9.0)
+	var end: float = y + 42.0 + HouseLook.LINE * float(mini(n, words.max_lines_visible))
+	line.position = Vector2(_x, end)
+	line.size = Vector2(_w, HouseLook.LINE)
+	line.visible = head.visible and not told.get("notes", []).is_empty() and end + HouseLook.LINE <= foot + 2.0
+	return end + (HouseLook.LINE if line.visible else 0.0)
 
 
 ## Notes [[words, colour]] on one line, as many as fit before `right`.

@@ -709,7 +709,7 @@ func _test_workbench() -> void:
 	check(h1.level == 2 and wb._msg_kind == "ok" and wb._msg.text.contains("Upgraded to Lv 2"), "the second upgrades, and says so in mint (%s)" % wb._msg.text)
 	# Lv2 -> 3: a pick of two
 	var cards: Array = wb._perk_box.find_children("Card_*", "ShopRow", true, false)
-	check(cards.size() == 2 and not wb._next_caption.text.contains("REINFORCE"), "two lines to choose from")
+	check(cards.size() == 2 and not wb._next.contains("REINFORCE"), "two lines to choose from")
 	cards[0].pressed.emit()
 	await _frames(2)
 	cards = wb._perk_box.find_children("Card_*", "ShopRow", true, false)
@@ -724,13 +724,13 @@ func _test_workbench() -> void:
 	check(h1.level == 3 and wb._msg.text.contains("Upgraded to Lv 3") and not wb._msg.text.contains("tuning"), "Lv3, and the message is just what was done (%s)" % wb._msg.text)
 	# Lv3 -> 4: a spare is stripped for parts
 	check(wb._needs.rows.size() == 2 and wb._needs.rows[1]["label"] == "Spare" and wb._needs.rows[1]["ok"] and String(wb._needs.rows[1]["have"]).begins_with("your "), "the spare is a row of its own, ticked when you carry one (%s)" % wb._needs.text)
-	check(wb._next_caption.text.contains("Lv 4") and not wb._next_caption.text.contains("TUNING"), "the caption names the level (%s)" % wb._next_caption.text)
+	check(wb._next.contains("Lv 4") and not wb._next.contains("TUNING"), "the caption names the level (%s)" % wb._next)
 	# the repair page: one line of guidance, a row for what is worn
 	h1.current_durability = 3
 	WorldState.scrap = 5
 	wb.show_tab("repair")
 	await _frames(3)
-	check(wb._msg.text.contains("One use mends"), "REPAIR says in one line what it costs you (%s)" % wb._msg.text)
+	check(wb._msg.text.contains("Toolbox"), "REPAIR says in one line what it takes (%s)" % wb._msg.text)
 	check(wb._repair_grid.get_child_count() == 1, "one row for the worn weapon (%d)" % wb._repair_grid.get_child_count())
 	var rbtn: ShopRow = wb._repair_grid.get_child(0)
 	check(rbtn.text == "Repair" and rbtn.looks_off, "with no Toolbox in the pack the button looks off, whatever scrap there is (%s)" % rbtn.text)
@@ -750,12 +750,18 @@ func _test_workbench() -> void:
 		for i in WorldState.inventory.size():
 			wb.show_tab("upgrade")
 			wb.select_weapon(i)
+			await _frames(1)
 			for c in wb._perk_box.get_children():
-				if c.about.get_line_count() != HouseLook.lines_of(c.about.text, ShopRow.RIGHT - ShopRow.LEFT):
-					worst += "%s is measured wrong; " % c.title
-			var low: float = wb._needs.position.y + wb._needs.tall()
-			if low > wb.FOOT or wb._list_roll.size.y < wb.ROW_H:
-				worst += "%s Lv%d ends at %.0f; " % [WorldState.inventory[i].item_id, lv, low]
+				c.mouse_entered.emit()
+				if wb._detail.words.get_visible_line_count() < HouseLook.lines_of(wb._detail.words.text, wb.TEXT_W) or c.sign_tex == null or c._word_lines().size() > 1:
+					worst += "%s is cut short; " % c.title
+				var low: float = wb._needs.position.y + wb._needs.tall()
+				if low > wb.FOOT + 2.0 or wb._needs.position.y < wb._detail.words.position.y + 30.0 * wb._detail.words.max_lines_visible - 1.0:
+					worst += "%s Lv%d ends at %.0f; " % [WorldState.inventory[i].item_id, lv, low]
+	wb.show_tab("salvage")
+	await _frames(2)
+	var small: Array = ItemData.items.keys().filter(func(w): return wb._salvage_grid.get_child(0)._size_of(ItemData.get_texture(w), wb._salvage_grid.get_child(0).size - Vector2(0, 36)) < 2.0)
+	check(small.is_empty() and wb._salvage_grid.get_child_count() == 6, "two rows of things: every picture at the same size (%s)" % str(small))
 	check(worst == "", "six weapons, every level: all of it fits on the page (%s)" % worst)
 	wb.close()
 	check(not wb.visible and get_tree().paused == was_paused, "closing puts the pause back exactly as it was")
@@ -813,17 +819,14 @@ func _test_shop() -> void:
 	# the rows keep one line of the description each; the whole of it stands under the list for the ware the pointer is on
 	shop.rows_box.get_child(0).mouse_entered.emit()
 	var full0: String = String(ItemData.get_item(shop.stock[0]["item_id"]).get("description", ""))
-	for n_wares in [4, 5, 6]:
-		shop._place_detail(n_wares)
-		var foot_y: float = shop.detail_label.global_position.y + float(shop.detail_label.max_lines_visible) * (HouseLook.FONT.get_height(HouseLook.TEXT) + HouseLook.LEADING)
-		check(shop.detail_label.position.y - shop.rows_box.position.y >= float(n_wares) * (shop.rows_box.get_child(0).size.y + 1.0) and foot_y <= shop.FOOT + 8.0, "%d wares: what one is stands under them, on the screen (foot %.0f)" % [n_wares, foot_y])
-	shop.detail.tell("010", [])                       # (a thing with few words: a long description comes before the picture)
-	shop._place_detail(4)
-	check(shop.detail_pic.get_meta("big") and shop.detail_label.position.x >= shop.PAD + shop.BIG, "the ware you are on stands large beside its words")
+	check(shop.rows_box.get_child(0).kind == "tile" and shop.rows_box.get_child(0).size.y >= 140.0 and shop.rows_box.get_child(0).size.x >= 160.0, "a ware is a big picture on a tile of its own (%s)" % shop.rows_box.get_child(0).size)
 	for ware in ItemData.items:
-		shop.detail_label.text = String(ItemData.get_item(ware).get("description", ""))
-		shop._place_detail(4)
-		check(shop.detail_label.get_line_count() <= shop.detail_label.max_lines_visible, "%s: all of its words are there" % ware)
+		shop.detail.tell("x", String(ItemData.get_item(ware).get("description", "")))
+		shop._lay()
+		check(shop.detail_label.get_visible_line_count() == HouseLook.lines_of(shop.detail_label.text, shop.TEXT_W), "%s: all of its words are there" % ware)
+	for pool in [WorldState.UPGRADE_POOL, Progression.RUN_BOONS, WeaponUpgrades.PERKS, WeaponUpgrades.MODS, WeaponUpgrades.STATS]:
+		for pid in pool:
+			check(UpgradePictures.picture(pid) != null, "%s has a picture" % pid)
 	shop._show_ware_detail(0)
 	check(shop.detail_label.text == full0 and full0 != "", "pointing at a ware shows its whole description under the list")
 	# a purchase: the first press asks, the second pays

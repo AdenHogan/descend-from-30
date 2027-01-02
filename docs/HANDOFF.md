@@ -5,7 +5,8 @@
 ## Where things stand
 
 - **Round 90: a sword is carried out in front like a fencer's; everybody's eyes one width** (`tools/art/eyes.py`); LinkedIn banners in `docs/logo/studio/`.
-- **Round 93: the new look is in the shop and the workbench** (CLAUDE.md 93 has the rules and what was ruled out). Flat black was "a little dull", so the merchant has the same wallpaper recoloured: brick red is in the game, navy / umber / slate were sent beside it (`shop_ui.gd` `GROUND`), waiting for their pick. Next on a yes: the sprinkler map, pause, settings, save slots, Legacy, each asked first.
+- **Round 93: the new look is in the shop and the workbench** (CLAUDE.md 93 has the rules and what was ruled out): big pictures on tiles, words only for the one you are on. Waiting: their eye on it in play, and on a phone.
+- **NEXT, asked for (2027-01-02), once the morning's list is done: THE JOURNAL, sweeping changes** to its text, colours, type sizes and design: "way way way too hard to read anything because the writing is tiny on many pages and way too wordy on other pages. Quick clean and clear must be our visual design with options like with the codex for additional lore". Show a mock-up of a page or two first.
 - **Round 92: two trailers (`docs/promo/moving/`), speech bubbles keep off the player's face, and a mock-up of a shop with no gold and our own pixel face, waiting for the owner's yes** (`tools/art/house_font.py`, STATUS_LOG round 92).
 - **Round 91: a muzzle flash in the game** (`scripts/muzzle_flash.gd`; there was none), and action loops as GIF and MP4 in `docs/promo/moving/`. Waiting for the owner's eye: the flash in play, by day and by night.
 - **Round 90 (b): pictures to post in `docs/promo/`** (17 JPGs, 11 MB); Joe's jacket and shirt cleaned (`tools/art/joe_look.py`), throwing hands made whole, body flames no longer float, neighbours hold a sword low.

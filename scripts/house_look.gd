@@ -5,7 +5,8 @@ extends RefCounted
 ## schemes"). On trial in the merchant's shop; once the owner has seen it, MenuLook / Words take it from here and every other screen follows. The rules:
 ##   * the letters are Fusion Pixel 12px (TakWolf, OFL: assets/fonts/house), a plain pixel face with a licence; never letters of our own (the owner: they could overlap with somebody else's). Multiples of 12;
 ##   * the colours are the BUILDING'S: the corridors' bottle green wallpaper, the salmon of its doors, the chalk of its plates. No gold, no near-black page, no purple;
-##   * no boxes and no cards: a page is one slice of that wallpaper across the screen, cut straight (a torn edge, a fade and a slant were tried), the one you are on is a salmon strip, and the place and the person stay in view beside it.
+##   * a page is one slice of that wallpaper across the screen, cut straight (a torn edge, a fade and a slant were tried), and the place and the person stay in view beside it;
+##   * you choose from PICTURES, each on a flat square of its own (house_tiles.gd), the one you are on salmon; words stand once, under them, for that one (house_detail.gd). No borders, no ornament.
 
 const FONT := preload("res://assets/fonts/house/FusionPixel12.ttf")
 const TEXT := 24
@@ -73,6 +74,22 @@ const P := 4                                       # the game's big pixel
 ## The strip across the page behind the one you are on: from the screen's edge to just short of the page's.
 static func strip(ci: CanvasItem, rect: Rect2, k: float) -> void:
 	ci.draw_rect(Rect2(rect.position, Vector2(roundf(rect.size.x * (0.8 + 0.2 * k)), rect.size.y)), Color(SALMON, k))
+
+
+## A tile: a flat square with its corners taken off by one big pixel.
+static func square(ci: CanvasItem, r: Rect2, col: Color) -> void:
+	ci.draw_rect(Rect2(r.position + Vector2(P, 0), r.size - Vector2(P * 2, 0)), col)
+	ci.draw_rect(Rect2(r.position + Vector2(0, P), Vector2(P, r.size.y - P * 2)), col)
+	ci.draw_rect(Rect2(r.position + Vector2(r.size.x - P, P), Vector2(P, r.size.y - P * 2)), col)
+
+
+static var _arts: Dictionary = {}
+
+## What is drawn in a picture, without the air round it.
+static func art_of(tex: Texture2D) -> Rect2:
+	if not _arts.has(tex):
+		_arts[tex] = Rect2(tex.get_image().get_used_rect())
+	return _arts[tex]
 
 
 static var _sheets: Dictionary = {}
