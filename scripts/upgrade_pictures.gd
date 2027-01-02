@@ -23,13 +23,19 @@ const OF := {
 	"T_temper": "tape", "T_sights": "target", "T_drum": "mag", "T_oiled": "oil", "T_handload": "luck",
 }
 
+const PACK := preload("res://assets/ui/backpack_open.png")
+const PACK_CELL := Vector2i(16, 26)
+
 static var _made: Dictionary = {}
 
 
 static func picture(perk_id: String) -> Texture2D:
 	var what: String = OF.get(perk_id, "")
-	if what == "pack":
-		return preload("res://assets/ui/backpack_open.png")
+	if what == "pack":                                      # the screen's own bag, packed full: the last drawing of its strip (the strip itself stood in the tile once: fourteen bags)
+		if not _made.has(what):
+			var strip := PACK.get_image()
+			_made[what] = ImageTexture.create_from_image(strip.get_region(Rect2i(strip.get_width() - PACK_CELL.x, strip.get_height() - PACK_CELL.y, PACK_CELL.x, PACK_CELL.y)))
+		return _made[what]
 	var i := ORDER.find(what)
 	if i < 0:
 		return ItemData.get_texture(what)

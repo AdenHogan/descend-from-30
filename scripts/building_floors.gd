@@ -986,8 +986,7 @@ func _say_fire_line() -> void:
 	if _fire_line_cd > 0.0:
 		return
 	_fire_line_cd = FIRE_LINE_COOLDOWN
-	if HUD.has_method("show_speech"):
-		HUD.show_speech(FIRE_LINES[randi() % FIRE_LINES.size()])
+	HUD.show_speech(FIRE_LINES[randi() % FIRE_LINES.size()], 2.5, true)
 var _merchant_pending_fire: bool = false   # merchant is sheltering until the fire's out
 var _merchant_shelter_line_shown: bool = false   # one-time "I won't come out" line per visit
 

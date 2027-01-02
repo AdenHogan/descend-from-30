@@ -191,11 +191,21 @@ func _test_wall() -> void:
 			var far: float = await _push(p, fwd, 5.0, gait)
 			var now := _first_edge(ff, down_left)
 			check(far > minf(first, now) - 1.0 and far < maxf(first, now) + 1.0, "%s at it stops at the first flames (%.0f, edge %.0f, then %.0f)" % ["sprinting" if gait else "walking", far, first, now])
-		HUD.speech_timer = 0.01
+		HUD.hide_dialogue()
 		await _frames(3)
 		p._too_hot_msec = -100000
 		await _push(p, fwd, 0.3)
-		check(HUD.speech_panel.visible and "hot" in HUD.speech_label.text.to_lower(), "...and says why: \"%s\"" % HUD.speech_label.text)
+		check(HUD.dialogue_panel.visible and "hot" in HUD.dialogue_label.text.to_lower(), "...and says why: \"%s\"" % HUD.dialogue_label.text)
+		# one mouth: what the stairs make them say and what the fire does are never up at once, and a cry never cuts a line off
+		HUD.show_dialogue("Something's on the stairs above.")
+		HUD.show_speech("Agh!", 2.5, true)
+		check(HUD.dialogue_label.text == "Something's on the stairs above.", "a cry waits for the line that is up")
+		HUD.show_speech("Too hot.", 3.0)
+		check(HUD.dialogue_label.text == "Too hot." and not ("speech_panel" in HUD), "...and a new line takes its place, in the same bubble")
+		HUD.show_dialogue("Read me.", "", true)
+		HUD.show_speech("Too hot.", 3.0)
+		check(HUD.dialogue_label.text == "Read me.", "...but never that of a line that waits to be read")
+		HUD.hide_dialogue()
 		# one patch, one cell: still a wall, for a roll as well
 		_only_lit(ff, 640.0, 640.0)
 		check(ff.burning_count() == 1 and ff.walls().size() == 1, "one burning cell left is one wall")
@@ -347,6 +357,7 @@ func _test_toll() -> void:
 	p.health_state = 0
 	WorldState.player_health = 0
 	p.burn_points = 0
+	fl._burn_clock.wait = 0.0              # in one building in a dozen they come down the stairs INTO the fire and have just paid: the dash would rightly be free
 	p.global_position.x = 900.0
 	var far: float = await _push(p, "move_left", 2.4, true)
 	check(far < 600.0 and _points(p) == 1, "a dash across a light fire costs one tick, half a stage (%.0f, %d)" % [far, _points(p)])

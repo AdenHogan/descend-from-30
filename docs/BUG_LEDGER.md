@@ -16,6 +16,9 @@ Rules for this file:
 
 | Round | Bug | Cause | Proof |
 |---|---|---|---|
+| 94 | **Two of the player's own lines lay across each other on a burning stairwell** | the cries about fire had a bubble of their own (`HUD.speech_panel`) that knew nothing of the dialogue bubble | one bubble for everything the player says; a cry never cuts a line off, nothing cuts off a line that waits to be read (`fire_suppression_test` "one mouth") |
+| 94 | **Deep Pockets / Pack Mule stood in the shop as a strip of fourteen little bags** | the tile took the whole sheet of the opening bag | one drawing, cut out (`lamp_test`: a picture is of one thing) |
+| 94 | `fire_suppression_test` failed about one run in twelve ("a dash costs one tick", 0) | the test, not the game: in some buildings the player arrives in the fire and has already paid | the clock is settled first |
 | 60 | **A chair left standing on the point of its back** when a pile of furniture was knocked over (one fall in 230 of the two dining chairs) | at the top of its tip a piece stands still on one corner, and half a second of stillness was taken for rest | what stands on one corner and leans on nothing is tipped over; `upheaval_test`: the spins that did it, and every loose piece stood by hand on each of its corners (80) |
 | 60 | **A Seam that dived from close by bit out of its turn**, half a second after a Servant (and a Bloated's pounce was 0.06 s out) | it told the others its bite would land after the whole lunge, however near it began | `enemy_turns_test` "word" (every kind, every way it strikes) and "crowds" |
 | 60 | An engine error each time a tea table in living room D (or the struck TV in B) was searched | an opening drawn as ONE frame started an animation with nothing in it; a bot met it (seed 504) | no tween for one frame; `open_furniture_test` "an opening of one frame"; every other `create_tween()` in `scripts/` (84) read for the same fault: none |

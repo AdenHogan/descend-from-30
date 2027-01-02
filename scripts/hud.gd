@@ -156,7 +156,6 @@ func _ready() -> void:
 	listen_overlay = preload("res://scripts/listen_overlay.gd").new()
 	add_child(listen_overlay)
 	_create_smoke_fog()
-	_create_speech_bubble()
 	update_floor_label()
 	update_portrait(0)
 	_setup_portrait_button()
@@ -985,44 +984,14 @@ func _create_smoke_fog() -> void:
 
 
 # --- speech bubble (small line above the player's head) ----------------------
-var speech_panel: PanelContainer = null
-var speech_label: Label = null
-var speech_timer: float = 0.0
-
-
-func _create_speech_bubble() -> void:
-	speech_panel = PanelContainer.new()
-	speech_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	speech_panel.add_theme_stylebox_override("panel", Words.bare(BUBBLE_PAD))
-	speech_label = Words.spoken(BUBBLE_TEXT, 0.0)
-	speech_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	speech_panel.add_child(speech_label)
-	speech_panel.visible = false
-	speech_panel.z_index = 30
-	$Control.add_child(speech_panel)
-
-
-func show_speech(text: String, seconds: float = 2.5) -> void:
-	# A small speech bubble above the player's head (used for fire/smoke reactions).
-	if speech_panel == null:
+## Something the player cries out or mutters about the fire. They have ONE mouth, so it is the same bubble as every other line of theirs (until round 94 it was a second bubble that knew nothing of the first, and the two lay
+## across each other on a burning stairwell). It never cuts off a line that waits to be read or one somebody else is saying; a mere cry (`cry`) never cuts off any.
+func show_speech(text: String, seconds: float = 2.5, cry: bool = false) -> void:
+	if dialogue_panel == null:
 		return
-	speech_label.text = text
-	speech_panel.visible = true
-	speech_timer = seconds
-	_position_speech()
-
-
-func _position_speech() -> void:
-	var player = get_tree().get_first_node_in_group("player")
-	if player == null or not is_instance_valid(player):
-		speech_panel.visible = false
+	if dialogue_panel.visible and (cry or dialogue_timer <= 0.0 or _dialogue_speaker_at != Vector2.INF):
 		return
-	speech_panel.reset_size()
-	var sz := speech_panel.size
-	var head: Vector2 = get_viewport().get_canvas_transform() * (player.global_position + Vector2(0, -52))
-	var px := clampf(head.x - sz.x * 0.5, 6.0, SCREEN_W - sz.x - 6.0)
-	var py := clampf(head.y - sz.y, 6.0, SCREEN_H - sz.y - 6.0)
-	speech_panel.position = Vector2(px, py)
+	show_dialogue(text, "", false, seconds)
 
 
 func set_smoke_fog(on: bool, intensity: float = 1.0) -> void:
@@ -1058,11 +1027,6 @@ func _process(delta: float) -> void:
 	_position_feedback()
 	_update_world_prompt()
 	_update_smoke_fog(delta)
-	if speech_timer > 0.0:
-		speech_timer -= delta
-		_position_speech()
-		if speech_timer <= 0.0:
-			speech_panel.visible = false
 	if feedback_timer > 0:
 		feedback_timer -= delta
 		var alpha = min(feedback_timer / 0.5, 1.0)

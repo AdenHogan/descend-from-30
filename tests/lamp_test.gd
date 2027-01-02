@@ -827,6 +827,9 @@ func _test_shop() -> void:
 	for pool in [WorldState.UPGRADE_POOL, Progression.RUN_BOONS, WeaponUpgrades.PERKS, WeaponUpgrades.MODS, WeaponUpgrades.STATS]:
 		for pid in pool:
 			check(UpgradePictures.picture(pid) != null, "%s has a picture" % pid)
+			if UpgradePictures.picture(pid) != null:
+				var one := UpgradePictures.picture(pid).get_size()
+				check(maxf(one.x, one.y) <= 2.0 * minf(one.x, one.y), "...of one thing, not a strip of them (%s)" % str(one))
 	shop._show_ware_detail(0)
 	check(shop.detail_label.text == full0 and full0 != "", "pointing at a ware shows its whole description under the list")
 	# a purchase: the first press asks, the second pays
