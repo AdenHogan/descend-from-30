@@ -173,4 +173,5 @@ func _process(delta: float) -> void:
 			if WorldState.apartment_balcony_occupied(below):
 				report["line"] = str(report.get("line", "")) + "\nSomething's shuffling right below — out on that balcony."
 				report["balcony"] = true
+			report["at"] = below
 			player.start_listen(global_position, report)

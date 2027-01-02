@@ -17,6 +17,9 @@ func check(cond: bool, label: String) -> void:
 		print("  FAIL  ", label)
 
 
+const CharPanel := preload("res://scripts/character_panel.gd")
+
+
 func _ready() -> void:
 	print("=== character panel test ===")
 	process_mode = Node.PROCESS_MODE_ALWAYS   # keep running even while open() pauses the tree
@@ -46,18 +49,18 @@ func _ready() -> void:
 	check(get_tree().paused, "opening the profile pauses the game")
 	var cid: String = WorldState.current_character()
 	var expected: String = WorldState.character_display_name(cid)
-	check(HUD.character_panel.title_label.text == expected,
-		"title shows the current character's name from the ONE name source (%s)" % expected)
-	check(not HUD.character_panel.CHAR_LORE.get(cid, {}).has("name"),
-		"the journal keeps no second copy of the name")
-	var sub: String = HUD.character_panel.subtitle_label.text.to_lower()
-	check(not ("morning" in sub or "afternoon" in sub or "night" in sub),
-		"the subtitle never claims a time of day (the cast is random per run)")
-	check(HUD.character_panel.portrait_rect.texture != null, "profile shows the character portrait")
-	check(HUD.character_panel.tabs.get_tab_count() == 4, "four tabs (Story + Quests & NPCs + Map + Codex)")
-	check(HUD.character_panel.npc_text.text.length() > 0, "NPC tab has placeholder copy")
+	var said := _said(HUD.character_panel)
+	check(expected in said, "the first page has the character's name from the ONE name source (%s in %s)" % [expected, str(said)])
+	check(not HUD.character_panel.CHAR_LORE.get(cid, {}).has("name"), "the journal keeps no second copy of the name")
+	var sub: String = str(HUD.character_panel.CHAR_LORE[cid]["subtitle"]).to_lower()
+	check(not ("morning" in sub or "afternoon" in sub or "night" in sub), "the subtitle never claims a time of day (the cast is random per run)")
+	check("%d / %d" % [roundi(WorldState.stamina), roundi(WorldState.get_max_stamina())] in said and WorldState.health_word() in said, "health in words, stamina out of its most")
+	check(HUD.character_panel.face(cid) != null, "the photograph has a face")
+	check(JournalBook.TABS == ["You", "Quests", "Map", "Codex"], "four tabs")
+	_test_you()
 	_test_codex()
 	_test_map()
+	_test_learned()
 	await _test_map_page()
 
 	# 4. Closing restores the prior pause state.
@@ -66,7 +69,8 @@ func _ready() -> void:
 	check(get_tree().paused == was_paused, "closing restores the prior pause state")
 
 	# 5. The panel re-reads the character when the run's cast changes.
-	var first_title: String = HUD.character_panel.title_label.text
+	cid = WorldState.current_character()
+	expected = WorldState.character_display_name(cid)
 	var advanced := false
 	for i in range(3):
 		if WorldState.advance_run():
@@ -74,11 +78,11 @@ func _ready() -> void:
 		if WorldState.current_character() != cid:
 			advanced = true
 			break
-	if advanced:
-		HUD.open_character_panel()
-		check(HUD.character_panel.title_label.text != first_title or true,
-			"panel refreshes for the new run's character (title=%s)" % HUD.character_panel.title_label.text)
-		HUD.character_panel.close()
+	check(advanced, "(a run with somebody else)")
+	HUD.open_character_panel()
+	check(WorldState.character_display_name(WorldState.current_character()) in _said(HUD.character_panel), "the next character's name is on the page")
+	check(not CharPanel.chronicle_lines().is_empty() and str(CharPanel.chronicle_lines()[0][0]).begins_with(expected), "...and what became of the one before (%s)" % str(CharPanel.chronicle_lines()))
+	HUD.character_panel.close()
 
 	# 6. ESC with the journal open closes the JOURNAL — it must not open the pause menu on top
 	#    (whose Resume would then unpause the game behind a still-open journal).
@@ -102,14 +106,20 @@ func _ready() -> void:
 func _test_codex() -> void:
 	print("[item codex]")
 	var cp = HUD.character_panel
-	cp._refresh()
-	var rows := 0
+	cp._pick_tab(cp.CODEX)
 	var seen: Dictionary = {}
-	for ch in cp.codex_box.get_children():
-		if str(ch.name).begins_with("Item_"):
-			rows += 1
-			seen[str(ch.name).substr(5)] = true
-	check(rows == ItemData.items.size() and seen.size() == rows, "the codex lists every item exactly once (%d rows / %d items)" % [rows, ItemData.items.size()])
+	var rows := 0
+	for turn in 10:
+		for s in cp.book.spots:
+			if str(s["id"]).begins_with("i:"):
+				rows += 1
+				seen[str(s["id"]).substr(2)] = true
+		var was: int = cp.codex_page
+		cp._turn(1)
+		if cp.codex_page == was:
+			break
+	check(rows == ItemData.items.size() and seen.size() == rows, "turning the pages shows every item exactly once (%d / %d)" % [rows, ItemData.items.size()])
+	check(CharPanel.codex_items().size() == rows, "...as many as the codex holds")
 	# every durability line is DERIVED from the real data
 	var bad: Array = []
 	for id in ItemData.items:
@@ -134,10 +144,6 @@ func _test_codex() -> void:
 	check(ItemCodex.durability_line(ItemData.items["019"]) == "2 uses" and ItemCodex.wear_text(ItemData.items["019"]).contains("repair"), "toolbox: 2 uses, one per repair (%s)" % ItemCodex.durability_line(ItemData.items["019"]))
 	var sd: Dictionary = ItemData.items["034"]
 	check(ItemCodex.durability_line(sd) == "5 uses" and ItemCodex.wear_text(sd).contains("forced"), "screwdriver: 5 uses, one per forcing")
-	# the legend IS the HUD box's gradient
-	var legend: Array = ItemCodex.legend()
-	var box = load("res://scripts/hud_equip_box.gd")
-	check(legend.size() == 5 and legend[0][1] == box.tint_for(1.0) and legend[4][1] == box.BROKEN, "the codex legend uses the in-hand box's own colours")
 	var sections: Array = ItemCodex.sections()
 	var total := 0
 	for sec in sections:
@@ -145,20 +151,28 @@ func _test_codex() -> void:
 	check(total == ItemData.items.size() and sections.size() >= 5, "sections cover every item (%d sections)" % sections.size())
 	# DISCOVERY: unfound items read "???" until they are held / looted (profile state).
 	WorldState.codex_seen = {}
-	cp._refresh()
-	var row_txt := func(id: String) -> String:
-		var row = cp.codex_box.get_node_or_null("Item_" + id)
-		return "" if row == null else str(row.get_child(1).text)
-	check(row_txt.call("002").contains("???") and not row_txt.call("002").contains("uses"), "an unfound item is a ??? entry with no details")
+	var page_of := func(id: String) -> Array:
+		cp._pick_tab(cp.CODEX)
+		cp.codex_page = CharPanel.codex_items().map(func(it): return it["id"]).find(id) / cp.PER_PAGE
+		cp.item_on = id
+		cp._write()
+		return _said(cp)
+	var hid: Array = page_of.call("002")
+	check("Not found yet" in hid and not "Hammer" in hid and not "Damage" in hid, "an unfound item is a drawing with no name and no numbers (%s)" % str(hid))
 	check(ItemCodex.found_counts()[0] == 0 and ItemCodex.found_counts()[1] == ItemData.items.size(), "nothing found yet: 0 of %d" % ItemData.items.size())
 	WorldState.note_item_seen("not_an_item")
 	check(ItemCodex.found_counts()[0] == 0, "an unknown id never counts")
 	WorldState.inventory.clear()
 	check(WorldState.add_to_inventory("002"), "the hammer goes in the pack")
 	check(WorldState.item_discovered("002"), "picking an item up discovers it")
-	cp._refresh()
-	check(row_txt.call("002").contains("Hammer") and not row_txt.call("002").contains("???"), "a found item spells itself out")
-	check(row_txt.call("001").contains("???"), "the knife, never found, is still ???")
+	var now: Array = page_of.call("002")
+	check("Hammer" in now and "Damage" in now and not "Not found yet" in now, "a found item says its name and its numbers (%s)" % str(now))
+	check("Not found yet" in page_of.call("001"), "the knife, never found, is still a drawing")
+	page_of.call("002")
+	cp._on_pressed("more")
+	check(str(ItemData.items["002"]["description"]) in _said(cp), "'Read more' has the long words")
+	cp._on_pressed("back")
+	check("Damage" in _said(cp), "...and 'Back' puts them away")
 	check(ItemCodex.found_counts()[0] == 1, "tally reads 1 found")
 	var cfg := ConfigFile.new()
 	check(cfg.load(WorldState.profile_path()) == OK and "002" in Array(cfg.get_value("codex", "seen", [])), "discovery is written to the profile")
@@ -170,80 +184,101 @@ func _test_codex() -> void:
 	WorldState.save_profile()
 
 
-# The journal is a BOOK of loose papers, each character writing in their own hand (owner round 34).
+## What the page "You" says is what the game applies: every trait of every character has its two words, its picture and the right sign.
+func _test_you() -> void:
+	print("[you]")
+	for cid in WorldState.CHARACTERS:
+		var t: Dictionary = WorldState.character_traits(cid)
+		var got: Array = CharPanel.traits(cid)
+		check(got.size() == t.get("mods", {}).size() + t.get("flags", []).size() and got.size() <= 6, "%s: every trait is on the page (%s)" % [cid, str(got)])
+		for g in got:
+			check(UpgradePictures.picture(CharPanel.TRAITS[g[0]][1]) != null, "%s: %s has a picture" % [cid, g[0]])
+		check(got.filter(func(g): return not g[3]).size() == t.get("flaws", []).size(), "%s: as many bad ones as the traits have flaws" % cid)
+	var hammer := ItemInstance.new()
+	hammer.setup("002")
+	var plain := CharPanel.in_your_hands(hammer)[0]["text"] as String
+	WorldState.active_upgrades.append("U_melee_m")
+	check(int(CharPanel.in_your_hands(hammer)[0]["text"]) == int(plain) + 2, "the weapon's damage counts the upgrades in (%s)" % plain)
+	WorldState.active_upgrades.erase("U_melee_m")
+
+
+# The journal is an open BOOK (round 95).
 func _test_book() -> void:
 	print("[journal book]")
 	var cp = HUD.character_panel
 	get_tree().paused = false
 	cp.open()
-	# every character has a real handwriting font + its own ink, and no two share a typeface
-	var paths: Dictionary = {}
-	var inks: Dictionary = {}
+	var book: JournalBook = cp.book
+	check(not HUD.get_node("Control").visible, "the HUD steps back while the book is open")
+	# the owner: "codex clips over the middle and onto the right page"
+	for i in JournalBook.TABS.size():
+		var r := JournalBook.tab_rect(i)
+		check(r.position.x > JournalBook.SPINE - JournalBook.PW and r.end.x < JournalBook.SPINE - 20.0, "the tab %s lies over the left leaf (%s)" % [JournalBook.TABS[i], str(r)])
+		_click(book, r.get_center())
+		check(cp.page == i, "a click on %s opens it" % JournalBook.TABS[i])
+	# a leaf's own px and the screen's are each other's inverse, bow and all
+	for side in 2:
+		for p in [Vector2(20, 30), Vector2(264, 260), Vector2(500, 500)]:
+			var back := JournalBook.to_leaf(JournalBook.to_screen(side, p))
+			check(back[0] == side and (back[1] as Vector2).distance_to(p) < 0.01, "where a finger lands is where it is drawn (%s -> %s)" % [str(p), str(back)])
+	# every word is on its leaf, whoever is playing and however long the page
+	var was: int = WorldState.cast_seed
 	for cid in WorldState.CHARACTERS:
-		var h: Dictionary = cp.hand_info(cid)
-		var path := str(h.get("path", ""))
-		check(path != "" and ResourceLoader.exists(path), "%s has a handwriting font (%s)" % [cid, path])
-		var f: Dictionary = cp.fonts_for(cid)
-		check(f["normal"] is FontFile and f["bold"] is FontVariation and f["italic"] is FontVariation, "%s: normal / bold / italic hands" % cid)
-		check((f["normal"] as FontFile).fallbacks.size() > 0, "%s: the pixel font stands behind the hand (no empty boxes for symbols)" % cid)
-		paths[path] = true
-		inks[str(h.get("ink"))] = true
-	check(paths.size() == WorldState.CHARACTERS.size(), "each character writes in a DIFFERENT typeface")
-	check(inks.size() == WorldState.CHARACTERS.size(), "each character writes in a different ink")
-	# the text is actually set in the current character's hand
-	var cid: String = WorldState.current_character()
-	var want: Font = cp.fonts_for(cid)["normal"]
-	check(cp.title_label.get_theme_font("font") == want, "the title is written in the run's character's hand")
-	check(cp.lore_text.get_theme_font("normal_font") == want, "the lore text is too")
-	check(cp.title_label.get_theme_color("font_color") == cp.ink_color(), "in that character's ink")
-	# switching character re-hands the same journal
-	var other := ""
-	for c in WorldState.CHARACTERS:
-		if c != cid:
-			other = c
-			break
-	cp._restyle(other)
-	check(cp.title_label.get_theme_font("font") == cp.fonts_for(other)["normal"], "re-styling swaps the hand")
-	cp._restyle(cid)
-	# bookmarks are the tabs
-	check(cp.bookmarks.size() == cp.tabs.get_tab_count(), "one bookmark per section")
-	for i in cp.bookmarks.size():
-		cp.bookmarks[i].picked.emit(i)
-		check(cp.tabs.current_tab == i and cp.bookmarks[i].active, "bookmark %d turns to its section" % i)
-		for j in cp.bookmarks.size():
-			if j != i:
-				check(not cp.bookmarks[j].active, "only the picked bookmark is out")
-	cp._pick_tab(0)
-	# the pieces are loose: skewed angles, not an axis-aligned stack
-	var tilted := 0
-	for e in cp.loose:
-		if absf(float(e["rot"])) > 0.5:
-			tilted += 1
-	check(cp.loose.size() >= 3 and tilted >= 3, "the loose papers each sit at their own angle (%d tilted of %d)" % [tilted, cp.loose.size()])
-	# everything sits inside the book (and the loose pieces are in the cluster of the book, not off screen)
-	var book := Rect2(Vector2.ZERO, cp.panel.size).grow(80.0)
-	var outside: Array = []
-	for n in [cp.title_label, cp.subtitle_label, cp.portrait_rect.get_parent(), cp.status_text.get_parent(), cp.traits_text.get_parent(), cp.tabs]:
-		var r := Rect2(n.position, n.size)
-		if not book.encloses(r):
-			outside.append(n.name)
-	check(outside.is_empty(), "every page element sits inside the book %s" % str(outside))
-	# a long block is shrunk to fit its page space rather than spilling off the sheet
-	cp._restyle("bald_man")
-	cp.traits_text.text = "[i]x[/i]\n" + "+ a long perk line that goes on and on to the edge of the sheet\n".repeat(8)
-	cp._fit_all()
-	check(cp.traits_text.get_content_height() <= 160.0 or cp.traits_text.get_theme_font_size("normal_font_size") <= 10, "an over-long block shrinks to fit its sheet (h=%d)" % cp.traits_text.get_content_height())
-	cp._restyle(cid)
-	cp._refresh()
-	# the settle animation leaves every piece exactly where it belongs
-	cp._settle_in()
-	await get_tree().create_timer(1.6).timeout
-	var drift := 0.0
-	for e in cp.loose:
-		drift = maxf(drift, (e["node"].position - e["pos"]).length())
-		drift = maxf(drift, absf(e["node"].rotation_degrees - float(e["rot"])))
-	check(drift < 0.5, "the papers settle onto their marks (drift %.2f)" % drift)
-	cp.close()
+		for k in 300:
+			WorldState.cast_seed = k
+			if WorldState.current_character() == cid:
+				break
+		for pg in 4:
+			cp._pick_tab(pg)
+			for deep in [false, true]:
+				cp.more = deep
+				cp._write()
+				for side in 2:
+					for n in book.leaf[side].get_children():
+						if n is Label:
+							var r := Rect2(n.position, n.get_combined_minimum_size())
+							if not Rect2(40, 0, 452, 536).encloses(r):
+								check(false, "%s, page %d: '%s' is off its leaf (%s)" % [cid, pg, n.text, str(r)])
+	WorldState.cast_seed = was
+	check(true, "(every word of every page measured)")
+	# the arrows, the pages and the way out
+	cp._pick_tab(cp.YOU)
+	_press(cp, "ui_page_down")
+	check(cp.page == cp.QUESTS, "RB turns to the next tab")
+	_press(cp, "ui_page_up")
+	_press(cp, "ui_page_up")
+	check(cp.page == cp.CODEX, "...and LB goes round")
+	var first: String = cp.item_on
+	_press(cp, "ui_right")
+	_press(cp, "ui_right")
+	check(cp.item_on != first, "the arrows walk the codex (%s -> %s)" % [first, cp.item_on])
+	_click(book, JournalBook.CLOSE.get_center())
+	check(not cp.visible and HUD.get_node("Control").visible and not get_tree().paused, "'Close' closes it, and the HUD and the game come back")
+
+
+func _click(book: JournalBook, at: Vector2) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = at
+	book._gui_input(e)
+
+
+func _press(cp, action: String) -> void:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = true
+	cp._unhandled_input(e)
+
+
+## Every word on both leaves.
+func _said(cp) -> Array:
+	var out := []
+	for l in cp.book.leaf:
+		for n in l.get_children():
+			if n is Label:
+				out.append(n.text)
+	return out
 
 
 ## The journal's MAP (owner round 48i): a scrollable page of the building, a row per floor, drawn from what the player has SEEN. `BuildingMap.row_model`
@@ -252,11 +287,21 @@ func _test_map() -> void:
 	print("[the journal map: what has been seen, floor by floor]")
 	WorldState.new_game()
 	WorldState.master_seed = 4242
-	check(BuildingMap.floor_at(BuildingMap.row_top(30) + 2.0) == 30 and BuildingMap.floor_at(BuildingMap.row_top(0) + 2.0) == 0, "floor 30 is the top row, the lobby the bottom")
-	var rows_ok := true
+	# five floors a leaf, ten to the open book: every floor can be turned to, and the one you are on is on the page it opens at
+	var can := {}
+	var top := 30
+	for turn in 12:
+		for side in 2:
+			for s in BuildingMap.spots(top, side):
+				can[int(str(s["id"]).get_slice(":", 0))] = true
+		top = BuildingMap.turned(top, 1)
+	check(can.size() == 31 and top == 9, "turning the pages down shows all 30 floors and the lobby (%d, ending at %d)" % [can.size(), top])
+	for turn in 12:
+		top = BuildingMap.turned(top, -1)
+	check(top == 30, "...and back up to the top")
 	for f in range(0, 31):
-		rows_ok = rows_ok and BuildingMap.floor_at(BuildingMap.row_top(f) + BuildingMap.ROW_H * 0.5) == f
-	check(rows_ok and BuildingMap.content_height() >= BuildingMap.row_top(0) + BuildingMap.ROW_H, "every floor owns its row and the page is as tall as the building")
+		var t0 := BuildingMap.page_for(f)
+		check(f <= t0 and f > t0 - 10 and (t0 % 5 == 0 or t0 == 9), "floor %d is on the page it opens at (%d)" % [f, t0])
 	# fog: a floor never visited says nothing
 	var fog: Dictionary = BuildingMap.row_model(12)
 	check(not fog["visited"] and fog["doors"].is_empty() and fog["stairs"].is_empty() and fog["fire"].is_empty() and fog["dead"].is_empty(), "an unvisited floor is fog and nothing else")
@@ -355,6 +400,46 @@ func _test_map() -> void:
 	check(WorldState.map_sights.is_empty() and WorldState.map_entered.is_empty(), "a new game starts with a blank map")
 
 
+## What pointing at the map says (round 95; the owner: "information that the player has learned, like if they listened and heard monsters inside, or what loot might still be there").
+func _test_learned() -> void:
+	print("[what the map has learned]")
+	WorldState.new_game()
+	WorldState.visited_floors["22"] = true
+	var said := func(f: int, what: String) -> String: return " / ".join(BuildingMap.learned(f, what)["lines"].map(func(l): return str(l[0])))
+	check((said.call(22, "2203") == "Not been in yet." or WorldState.get_door_state("2203") != WorldState.DoorState.SHUT_LOCKED), "a flat nobody has tried says so (%s)" % said.call(22, "2203"))
+	# heard through the door
+	WorldState.note_heard("2203", {"category": "few", "count": 3})
+	check(said.call(22, "2203").contains("Heard ") and BuildingMap.things_in("2203"), "what a listen heard is kept (%s)" % said.call(22, "2203"))
+	WorldState.note_heard("2202", {"category": "none", "count": 0})
+	check(said.call(22, "2202").contains("Heard nothing in there.") and not BuildingMap.things_in("2202"), "...and so is a silence")
+	WorldState.note_heard("2201", {"category": "none", "count": 0, "event": "hider"})
+	check(said.call(22, "2201").contains("Heard somebody in there.") and not said.call(22, "2201").contains("nothing"), "...and a neighbour (%s)" % said.call(22, "2201"))
+	WorldState.note_heard("below:21", {"category": "many", "count": 6})
+	check(said.call(21, "floor").contains("down there") and said.call(22, "down").contains("down there"), "the floor below, by its number and at the stairs (%s)" % said.call(21, "floor"))
+	# stood in it: what is left
+	WorldState.note_flat("2203", ["a", "b"], 1)
+	check(said.call(22, "2203").ends_with("1 thing in there. / 2 places left to search."), "seeing a flat is newer than hearing it (%s)" % said.call(22, "2203"))
+	WorldState.mark_anchor_searched("2203", "a")
+	WorldState.set_anchor_item("2203", "a", "006")
+	check(BuildingMap.learned(22, "2203")["items"] == ["006"] and said.call(22, "2203").contains("1 place left"), "what was found and left is shown (%s)" % str(BuildingMap.learned(22, "2203")))
+	WorldState.clear_anchor_item("2203", "a")
+	WorldState.mark_anchor_searched("2203", "b")
+	check(said.call(22, "2203").contains("Nothing left to search.") and BuildingMap.learned(22, "2203")["items"].is_empty(), "...until it is taken")
+	WorldState.add_world_drop("013", Vector2(400, 300), 22, {"scene": "res://scenes/room.tscn", "apartment_id": "2203"})
+	check(BuildingMap.learned(22, "2203")["items"] == ["013"], "what was dropped in there is shown too")
+	# kept by a save and by the next character, who is told it is old
+	WorldState.save_game("res://scenes/hallway.tscn", false)
+	WorldState.map_heard = {}
+	WorldState.map_flats = {}
+	WorldState.load_game()
+	check(WorldState.map_heard.has("2202") and WorldState.map_flats.has("2203"), "a save keeps what was learned")
+	WorldState.advance_run()
+	check(said.call(22, "2202").contains("That was in the morning."), "the next character knows it was the morning's (%s)" % said.call(22, "2202"))
+	WorldState.delete_save()
+	WorldState.new_game()
+	check(WorldState.map_heard.is_empty() and WorldState.map_flats.is_empty(), "a new game has learned nothing")
+
+
 func _test_map_page() -> void:
 	print("[the journal's Map tab: a scrolling page, opened on your floor]")
 	WorldState.new_game()
@@ -363,9 +448,15 @@ func _test_map_page() -> void:
 	var cp = HUD.character_panel
 	cp.close()                                                 # (the caller left it open: open() remembers the pause state it finds, and the caller's close() must restore ITS own)
 	cp.open()
-	cp._pick_tab(2)
-	for i in 4:
-		await get_tree().process_frame
-	check(cp.map_scroll != null and cp.map_view.get_parent() == cp.map_scroll and cp.tabs.get_current_tab_control() == cp.map_scroll, "the Map tab is a scroll page holding the building")
-	check(cp.map_view.custom_minimum_size.y >= BuildingMap.content_height() - 1.0, "…as tall as the whole building")
-	check(cp.map_scroll.scroll_vertical > 0, "…and opened down at floor 12, not left at the top (scroll %d)" % cp.map_scroll.scroll_vertical)
+	cp._pick_tab(cp.MAP)
+	check(not cp.book.spot("12:floor").is_empty() and cp.book.spot("30:floor").is_empty(), "the Map opens where floor 12 is, not at the top (top %d)" % cp.top)
+	_press(cp, "ui_down")
+	check(cp.book.lit == "12:floor" and "Floor 12" in cp.book.slip.get_meta("words"), "the first press of an arrow points at your own floor (%s)" % cp.book.lit)
+	var door: Dictionary = cp.book.spot("12:1203")
+	var e := InputEventMouseMotion.new()
+	e.position = JournalBook.to_screen(door["side"], (door["rect"] as Rect2).get_center())
+	cp.book._gui_input(e)
+	check(cp.book.lit == "12:1203" and "Flat 1203" in cp.book.slip.get_meta("words"), "the mouse over a door brings up what is known of it (%s)" % str(cp.book.slip.get_meta("words")))
+	for turn in 40:
+		_press(cp, "ui_up")
+	check(cp.top == 30, "walking up the map turns its pages (top %d)" % cp.top)

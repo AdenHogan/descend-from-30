@@ -1,25 +1,16 @@
 class_name BuildingMap
-extends Control
+extends RefCounted
 
-# THE JOURNAL'S MAP (owner round 48i: "the map shows us nothing really. It should show us what we've seen so far in the building. A mini version
-# detailing where things are that we've seen, where fire might be. It needs detail, even if the map needs to be scrolled").
+# THE JOURNAL'S MAP (owner round 48i: "it should show us what we've seen so far in the building"; round 95: "hovering over parts of it should bring up information that the player has learned").
+# Five floors to a leaf, ten to the open book, each the corridor in miniature in pencil at the corridor's own scale: the two stairwells (the way DOWN marked, a barricade crossed through), the five
+# flats' doors as they were last SEEN, the lift (a pound sign where the merchant keeps it), the staff door of a maintenance floor, fire where it was last seen, the things last seen or heard, any
+# living person, the bodies of the characters who fell, and YOU. A floor nobody has set foot on is a faint outline and its number, with whatever somebody said about it.
 #
-# One tall page, a ROW per floor (30 down to the lobby), each row the corridor in miniature drawn in pencil at the corridor's own scale:
-# the two stairwells (the way DOWN marked, a barricade crossed through), the five flats' doors as their states are SEEN (shut, been inside,
-# a breached hole, boarded up, burning, burnt out), the lift (a $ where the merchant keeps it), the staff door of a maintenance floor, the
-# fire where it was last seen burning (and the char where it burnt out), the dead last seen standing there, any living person, the bodies
-# of the characters who fell, and YOU. A floor the player has never set foot on is fog: hatched, its number and nothing else.
-#
-# All the DECIDING is `row_model(floor)` (pure: reads the world's memory, draws nothing) so a test can prove what the map says; `_draw` only
-# turns that model into pencil strokes. Put it inside a ScrollContainer (character_panel does) — its height is the whole building.
+# The DECIDING is pure, so a test can prove what the map says: `row_model(floor)` is what is drawn, `learned(floor, what)` is what the slip says when you point at it. The drawing only turns them
+# into strokes (scripts/pencil.gd) on a leaf of scripts/journal_book.gd.
 
-const FONT := preload("res://assets/fonts/PixelOperator8.ttf")
 const FIRE_FIELD := preload("res://scripts/fire_field.gd")     # no class_name: the cell grid (FIRE_MIN_X, CELL_W) the fire memory is indexed by
 
-const ROW_H := 66.0
-const HEAD_H := 58.0                      # the key at the top of the page
-const GUTTER := 36.0                      # the floor numbers
-const PAD_R := 10.0
 const WORLD_X0 := 115.0                   # the corridor's walkable span in world px (docs/Y_PLANES.md)
 const WORLD_X1 := 1235.0
 const STAIR_LEFT := Vector2(131.0, 211.0)       # a stairwell's drawn box in world x
@@ -29,6 +20,13 @@ const MAINT_X := 929.0
 const ELEVATOR_X := 1029.5
 const EXIT_X := 654.0                     # the lobby's street door
 const FLOORS := 31                        # 30 .. 1 and the lobby (0)
+
+# On the page, in a leaf's own px
+const PER_LEAF := 5
+const TOP_Y := 14.0
+const FLOOR_H := 94.0
+const WIDE := 404.0
+const EDGE := [30.0, 46.0]                # where a leaf's floor numbers begin, left and right
 
 # What a door can show (row_model → doors[i].kind)
 const D_SHUT := "shut"
@@ -41,38 +39,6 @@ const D_CHARRED := "charred"
 # What somebody said about a floor not seen yet (SurvivorWord.facts)
 const NOTE_WORDS := {"fire": "fire", "blocked": "stairs blocked", "growth": "something growing", "big": "a big one", "workshop": "workshop", "trader": "trader at the lift"}
 
-var hand: Font = null
-var ink: Color = Color(0.20, 0.15, 0.09)
-
-
-func _ready() -> void:
-	custom_minimum_size = Vector2(300, content_height())
-
-
-static func content_height() -> float:
-	return HEAD_H + float(FLOORS) * ROW_H + 8.0
-
-
-## The y of a floor's row (floor 30 first, the lobby last).
-static func row_top(floor_num: int) -> float:
-	return HEAD_H + float(30 - clampi(floor_num, 0, 30)) * ROW_H
-
-
-## Which floor a y in the map belongs to (the click / scroll maths), -1 outside the rows.
-static func floor_at(y: float) -> int:
-	if y < HEAD_H:
-		return -1
-	var k := int(floor((y - HEAD_H) / ROW_H))
-	if k < 0 or k >= FLOORS:
-		return -1
-	return 30 - k
-
-
-## World x → the bar's x for a bar spanning [bx, bx + bw].
-static func map_x(world_x: float, bx: float, bw: float) -> float:
-	return bx + (world_x - WORLD_X0) / (WORLD_X1 - WORLD_X0) * bw
-
-
 # -------------------------------------------------------------------------------------------------------- what the map says
 ## Everything the map knows about one floor, as data. `visited` false → fog: nothing else is filled in.
 static func row_model(floor_num: int) -> Dictionary:
@@ -80,7 +46,7 @@ static func row_model(floor_num: int) -> Dictionary:
 	var m := {"floor": floor_num, "visited": WorldState.visited_floors.has(key), "current": floor_num == WorldState.current_floor,
 		"doors": [], "stairs": [], "maintenance": false, "merchant": false, "lift": floor_num >= 1 and floor_num <= 29,
 		"exit": floor_num == 0, "fire": [], "spent": [], "dead": [], "people": [], "corpses": [], "dead_seen": false, "you_x": -1.0, "you_door": -1,
-		"told": [], "notes": []}
+		"told": [], "notes": [], "heard": WorldState.map_heard.get("below:" + key, {})}
 	# what somebody has told the player, seen or not (scripts/survivor_word.gd)
 	for apt in SurvivorWord.spots():
 		if WorldState._apartment_floor(apt) == floor_num:
@@ -105,7 +71,8 @@ static func row_model(floor_num: int) -> Dictionary:
 	if floor_num >= 1:
 		for idx in range(1, 6):
 			var id := str(floor_num * 100 + idx)
-			var d := {"idx": idx, "id": id, "kind": D_SHUT, "x": float(WorldState.APARTMENT_X.get(idx, 0.0))}
+			var d := {"idx": idx, "id": id, "kind": D_SHUT, "x": float(WorldState.APARTMENT_X.get(idx, 0.0)),
+				"things": things_in(id), "done": WorldState.flat_places_left(id) == 0}
 			var fire_stage: int = WorldState.apartment_active_fire_stage(floor_num, idx)
 			var state: int = WorldState.get_door_state(id)
 			if fire_stage == WorldState.FIRE_CHARRED:
@@ -172,215 +139,329 @@ static func row_model(floor_num: int) -> Dictionary:
 	return m
 
 
-# -------------------------------------------------------------------------------------------------------- drawing
-func _sketch(r: Rect2, col: Color, width: float, seed_: int) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_
-	var j := func() -> float: return rng.randf_range(-0.9, 0.9)
-	var a := r.position
-	var b := Vector2(r.end.x, r.position.y)
-	var c := r.end
-	var d := Vector2(r.position.x, r.end.y)
-	draw_line(a + Vector2(-1.2, j.call()), b + Vector2(1.2, j.call()), col, width)
-	draw_line(b + Vector2(j.call(), -1.2), c + Vector2(j.call(), 1.2), col, width)
-	draw_line(c + Vector2(1.2, j.call()), d + Vector2(-1.2, j.call()), col, width)
-	draw_line(d + Vector2(j.call(), 1.2), a + Vector2(j.call(), -1.2), col, width)
+## Something moving in there, as far as the player knows: seen when they left, or heard through the door since.
+static func things_in(apt: String) -> bool:
+	return int(WorldState.map_flats.get(apt, {}).get("dead", 0)) > 0 or str(WorldState.map_heard.get(apt, {}).get("what", "none")) != "none"
 
 
-func _label(f: Font, pos: Vector2, text: String, size: int, col: Color) -> void:
-	draw_string(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+static func map_x_for_apt(apt: String) -> float:
+	return float(WorldState.APARTMENT_X.get(int(apt) % 100, 675.0))
 
 
-func _flame(cx: float, base: float, h: float, col: Color) -> void:
-	var pts := PackedVector2Array([Vector2(cx - h * 0.32, base), Vector2(cx - h * 0.22, base - h * 0.55), Vector2(cx - h * 0.04, base - h * 0.38),
-		Vector2(cx + h * 0.02, base - h), Vector2(cx + h * 0.2, base - h * 0.5), Vector2(cx + h * 0.34, base)])
-	draw_colored_polygon(pts, col)
-	draw_colored_polygon(PackedVector2Array([Vector2(cx - h * 0.14, base), Vector2(cx, base - h * 0.5), Vector2(cx + h * 0.16, base)]), Color(0.98, 0.78, 0.25, 0.95))
+# -------------------------------------------------------------------------------------------------------- what the player has learned
+const HEARD := {"none": "Heard nothing in there.", "one": "Heard one thing in there.", "few": "Heard two or three things in there.", "many": "Heard a lot of things in there.", "big": "Heard something big in there."}
+const HEARD_BELOW := {"none": "Heard nothing down there.", "one": "Heard one thing down there.", "few": "Heard a few things down there.", "many": "Heard a lot of things down there.", "big": "Heard something big down there."}
 
 
-func _door(m: Dictionary, bx: float, bw: float, top: float, h: float, d: Dictionary, you: bool) -> void:
-	var cx: float = map_x(float(d["x"]), bx, bw)
-	var w: float = DOOR_W / (WORLD_X1 - WORLD_X0) * bw
-	var r := Rect2(cx - w * 0.5, top + h - 26.0, w, 26.0)
-	var f: Font = hand if hand != null else FONT
-	var kind: String = d["kind"]
-	var line := Color(ink.r, ink.g, ink.b, 0.85)
-	match kind:
-		D_CHARRED:
-			draw_rect(r, Color(0.13, 0.11, 0.10, 0.85))
-			for k in 3:
-				draw_line(Vector2(r.position.x + 1.0, r.position.y + 5.0 + 5.0 * k), Vector2(r.end.x - 1.0, r.position.y + 2.0 + 5.0 * k), Color(0.4, 0.38, 0.36, 0.7), 1.0)
-		D_BURNING:
-			draw_rect(r, Color(0.55, 0.30, 0.15, 0.35))
-			_flame(cx - w * 0.22, r.position.y + 6.0, 11.0, Color(0.85, 0.28, 0.12, 0.95))
-			_flame(cx + w * 0.22, r.position.y + 8.0, 8.0, Color(0.9, 0.38, 0.14, 0.95))
-		D_BREACH:
-			draw_rect(r, Color(0.08, 0.06, 0.05, 0.9))
-			var zig := PackedVector2Array([Vector2(r.position.x - 2.0, r.position.y + 7.0), Vector2(r.position.x + w * 0.25, r.position.y + 2.0),
-				Vector2(r.position.x + w * 0.5, r.position.y + 8.0), Vector2(r.position.x + w * 0.75, r.position.y + 1.0), Vector2(r.end.x + 2.0, r.position.y + 6.0)])
-			draw_polyline(zig, Color(0.62, 0.15, 0.12), 1.6)
-		D_BOARDED:
-			draw_rect(r, Color(0.62, 0.45, 0.25, 0.30))
-			draw_line(r.position + Vector2(0, 3), r.end - Vector2(0, 3), Color(0.40, 0.26, 0.12), 1.8)
-			draw_line(Vector2(r.position.x, r.end.y - 3.0), Vector2(r.end.x, r.position.y + 3.0), Color(0.40, 0.26, 0.12), 1.8)
-		D_IN:
-			draw_rect(r, Color(0.95, 0.88, 0.68, 0.55))
-			draw_line(Vector2(r.end.x, r.position.y), Vector2(r.end.x - w * 0.42, r.position.y + 4.0), line, 1.2)       # the leaf swung open
-			draw_line(Vector2(r.end.x - w * 0.42, r.position.y + 4.0), Vector2(r.end.x - w * 0.42, r.end.y), line, 1.2)
+static func _count(n: int, one: String, many: String) -> String:
+	return one if n == 1 else many % n
+
+
+static func _heard(h: Dictionary, table: Dictionary, where: String) -> Array:
+	if h.is_empty():
+		return []
+	var out := []
+	var what := str(h.get("what", "none"))
+	var n := int(h.get("count", -1))
+	if n > 0:
+		out.append([_count(n, "Heard 1 thing ", "Heard %d things ") + where, Pencil.RUST])
+	elif what != "none" or str(h.get("who", "")) == "":
+		out.append([str(table.get(what, "")), Pencil.RUST if what != "none" else Pencil.LEAF])
+	if str(h.get("who", "")) != "":
+		out.append(["Heard somebody in there.", Pencil.BLUE])
+	return out + _when(int(h.get("run", WorldState.current_run)))
+
+
+## What was learned by somebody earlier in the day says so: it may not be true any more.
+static func _when(run: int) -> Array:
+	return [] if run == WorldState.current_run else [["That was in the %s." % WorldState.run_name(run).to_lower(), Pencil.SOFT]]
+
+
+## The slip for one part of the map: {title, lines: [[words, colour]], items: [ids left behind]}. `what` is "floor", "up", "down", "lift", "maintenance" or a flat's number.
+static func learned(floor_num: int, what: String) -> Dictionary:
+	var m := row_model(floor_num)
+	var out := {"title": "", "lines": [], "items": []}
+	var say := func(s: String, col := Pencil.INK) -> void: out["lines"].append([s, col])
+	match what:
+		"floor":
+			out["title"] = "Lobby" if floor_num == 0 else "Floor %d" % floor_num
+			if m["current"]:
+				say.call("You are here.", Pencil.BLUE)
+			if not m["visited"]:
+				say.call("Not been here yet.", Pencil.SOFT)
+			for k in m["notes"]:
+				say.call("Told: %s." % str(NOTE_WORDS.get(k, k)), Pencil.BLUE)
+			for d in m["told"]:
+				say.call("Told: flat %s." % d["id"], Pencil.BLUE)
+			out["lines"].append_array(_heard(m["heard"], HEARD_BELOW, "down there."))
+			if not m["dead"].is_empty():
+				say.call(_count(m["dead"].size(), "Saw 1 thing in the corridor.", "Saw %d things in the corridor."), Pencil.RUST)
+			if not m["people"].is_empty():
+				say.call(_count(m["people"].size(), "Saw somebody in the corridor.", "Saw %d people in the corridor."), Pencil.BLUE)
+			if not m["dead"].is_empty() or not m["people"].is_empty():
+				out["lines"].append_array(_when(int(WorldState.map_sights.get(str(floor_num), {}).get("run", WorldState.current_run))))
+			if not m["fire"].is_empty():
+				say.call("On fire.", Pencil.RUST)
+			elif not m["spent"].is_empty():
+				say.call("Burnt.", Pencil.SOFT)
+			if m["visited"] and out["lines"].is_empty():
+				say.call("Quiet when you saw it.", Pencil.LEAF)
+			for c in m["corpses"]:
+				if c["apt"] == "":
+					say.call("Somebody you knew died here.", Pencil.SOFT)
+		"up", "down":
+			out["title"] = "Stairs up" if what == "up" else "Stairs down"
+			for s in m["stairs"]:
+				if bool(s["down"]) == (what == "down") and s["blocked"]:
+					say.call("Blocked by a barricade.", Pencil.RUST)
+			if what == "down" and floor_num > 0 and not WorldState.visited_floors.has(str(floor_num - 1)):
+				out["lines"].append_array(_heard(WorldState.map_heard.get("below:%d" % (floor_num - 1), {}), HEARD_BELOW, "down there."))
+			if out["lines"].is_empty():
+				say.call("Clear.", Pencil.LEAF)
+		"lift":
+			out["title"] = "Lift"
+			say.call("The merchant is here.", Pencil.LEAF)
+		"maintenance":
+			out["title"] = "Maintenance"
+			say.call("Workbench and fuse box. Nothing can get in.", Pencil.LEAF)
 		_:
-			draw_rect(r, Color(ink.r, ink.g, ink.b, 0.10))
-	_sketch(r, line if kind != D_CHARRED else Color(0.2, 0.2, 0.2, 0.9), 1.1, int(d["idx"]) * 31 + int(m["floor"]) * 7)
-	if kind == D_SHUT or kind == D_IN:
-		draw_circle(Vector2(r.end.x - 3.0, r.position.y + 11.0), 0.9, line)                                              # a handle
-	_label(f, Vector2(r.position.x + 1.0, top + h - 28.0), "%02d" % int(d["idx"]), 10, Color(ink.r, ink.g, ink.b, 0.8))
-	if you:
-		_sketch(Rect2(r.position - Vector2(2, 2), r.size + Vector2(4, 4)), Color(0.80, 0.22, 0.12), 1.8, 77 + int(d["idx"]))
+			out["title"] = "Flat %s" % what
+			var d := {}
+			for q in m["doors"]:
+				if q["id"] == what:
+					d = q
+			for q in m["told"]:
+				if q["id"] == what:
+					say.call("Told: worth a look." if not q["done"] else "Told about this one. Done.", Pencil.BLUE)
+			match str(d.get("kind", D_SHUT)):
+				D_CHARRED: say.call("Burnt out.", Pencil.SOFT)
+				D_BURNING: say.call("On fire.", Pencil.RUST)
+				D_BREACH: say.call("Broken open.", Pencil.RUST)
+				D_BOARDED: say.call("Boarded up.", Pencil.WOOD)
+			for q in m["corpses"]:
+				if q["apt"] == what:
+					say.call("Somebody you knew died in here.", Pencil.SOFT)
+			var flat: Dictionary = WorldState.map_flats.get(what, {})
+			if int(flat.get("dead", 0)) > 0:
+				say.call(_count(int(flat["dead"]), "1 thing in there.", "%d things in there."), Pencil.RUST)
+			if not flat.is_empty():
+				var left: int = WorldState.flat_places_left(what)
+				say.call("Nothing left to search." if left == 0 else _count(left, "1 place left to search.", "%d places left to search."), Pencil.SOFT if left == 0 else Pencil.LEAF)
+				out["lines"].append_array(_when(int(flat.get("run", WorldState.current_run))))
+			out["lines"].append_array(_heard(WorldState.map_heard.get(what, {}), HEARD, "in there."))
+			out["items"] = WorldState.flat_left_behind(what).slice(0, 7)
+			if not out["items"].is_empty():
+				say.call("Left behind:", Pencil.INK)
+			if flat.is_empty() and not WorldState.map_heard.has(what) and str(d.get("kind", "")) == D_IN:
+				say.call("Been in.", Pencil.SOFT)
+			if out["lines"].is_empty():
+				say.call("Not been in yet.", Pencil.SOFT)
+	for k in range(out["lines"].size() - 1, 0, -1):             # said once is enough ("That was in the morning.")
+		if out["lines"][k] in out["lines"].slice(0, k):
+			out["lines"].remove_at(k)
+	return out
 
 
-## A star in blue ink over the flat somebody spoke of (ticked through once everything promised there has been found).
-func _told_marks(m: Dictionary, bx: float, bw: float, r: Rect2, f: Font) -> void:
-	for t in m["told"]:
-		var c := Vector2(map_x(float(t["x"]), bx, bw), r.end.y - 13.0)
-		_star(c, 7.0, bool(t["done"]))
-		if not bool(m["visited"]):
-			_label(f, c + Vector2(9.0, 4.0), str(t["id"]), 13, Color(0.18, 0.28, 0.50, 0.95))
+# -------------------------------------------------------------------------------------------------------- on the page
+## The top floor of the open book so that `floor_num` is on it, not against an edge: always a page that starts on a five (or ends on the lobby).
+static func page_for(floor_num: int) -> int:
+	return clampi(ceili((floor_num + 3) / 5.0) * 5, 9, 30)
 
 
-func _star(c: Vector2, rad: float, done: bool) -> void:
-	var pts := PackedVector2Array()
-	for i in 11:
-		pts.append(c + Vector2.UP.rotated(PI / 5.0 * i) * (rad if i % 2 == 0 else rad * 0.42))
-	var blue := Color(0.16, 0.30, 0.62, 0.35 if done else 0.95)
-	if not done:
-		draw_colored_polygon(pts.slice(0, 10), Color(0.98, 0.84, 0.36, 0.95))
-	draw_polyline(pts, blue, 1.3)
-	if done:
-		draw_line(c + Vector2(-rad, rad * 0.5), c + Vector2(rad, -rad * 0.5), blue, 1.3)
+static func turned(top: int, way: int) -> int:
+	return clampi((top - 5 if top % 5 == 0 else 5) if way > 0 else (top + 5 if top % 5 == 0 else 10), 9, 30)
 
 
-func _stair(bx: float, bw: float, top: float, h: float, s: Dictionary, f: Font) -> void:
-	var span: Vector2 = STAIR_LEFT if s["side"] == "left" else STAIR_RIGHT
-	var x0: float = map_x(span.x, bx, bw)
-	var x1: float = map_x(span.y, bx, bw)
-	var r := Rect2(x0, top + 4.0, x1 - x0, h - 8.0)
-	draw_rect(r, Color(ink.r, ink.g, ink.b, 0.14 if bool(s["down"]) else 0.07))
-	for k in 4:                                                                              # the flight, in treads
-		var y: float = r.position.y + 5.0 + 6.0 * k
-		draw_line(Vector2(r.position.x + 2.0 + 2.0 * k, y), Vector2(r.end.x - 2.0, y), Color(ink.r, ink.g, ink.b, 0.5), 1.0)
-	_sketch(r, Color(ink.r, ink.g, ink.b, 0.7), 1.1, 5 if s["side"] == "left" else 9)
-	if bool(s["down"]):
-		var ax: float = (x0 + x1) * 0.5
-		var ay: float = r.end.y - 6.0
-		draw_polyline(PackedVector2Array([Vector2(ax - 4.0, ay - 5.0), Vector2(ax, ay), Vector2(ax + 4.0, ay - 5.0)]), Color(0.78, 0.22, 0.12), 1.6)
-	if bool(s["blocked"]):
-		draw_line(r.position, r.end, Color(0.55, 0.12, 0.08), 2.0)
-		draw_line(Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y), Color(0.55, 0.12, 0.08), 2.0)
+static func map_x(world_x: float, l: float) -> float:
+	return l + (world_x - WORLD_X0) / (WORLD_X1 - WORLD_X0) * WIDE
 
 
-func _draw() -> void:
-	var f: Font = hand if hand != null else FONT
-	var bx := GUTTER + 4.0
-	var bw: float = maxf(120.0, size.x - bx - PAD_R)
-	# ---- the key
-	var ky := 4.0
-	_label(f, Vector2(2.0, ky + 12.0), "WHAT YOU HAVE SEEN", 12, ink)
-	var key_items := [["dead", "the things, last seen"], ["person", "someone living"], ["body", "one of you fell"], ["fire", "fire / char"], ["told", "told about"], ["you", "you are here"]]
-	var kx := 2.0
-	var kyy := ky + 30.0
-	for it in key_items:
-		var c := Vector2(kx + 5.0, kyy - 3.0)
-		match it[0]:
-			"dead":
-				draw_circle(c, 3.0, Color(0.75, 0.16, 0.13))
-			"person":
-				draw_arc(c, 3.2, 0.0, TAU, 14, Color(0.18, 0.5, 0.32), 1.6)
-			"body":
-				draw_circle(c, 3.0, Color(0.30, 0.45, 0.85))
-			"fire":
-				_flame(c.x, c.y + 4.0, 9.0, Color(0.85, 0.28, 0.12, 0.95))
-			"told":
-				_star(c, 4.5, false)
-			"you":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-3.5, 4), c + Vector2(3.5, 4), c + Vector2(0, -4)]), Color(0.80, 0.22, 0.12))
-		_label(f, Vector2(kx + 13.0, kyy), it[1], 8, Color(ink.r, ink.g, ink.b, 0.85))
-		kx += 14.0 + float(String(it[1]).length()) * 5.4
-		if kx > size.x - 80.0:
-			kx = 2.0
-			kyy += 14.0
-	var kyy2 := kyy + 14.0
-	_label(f, Vector2(2.0, kyy2), "doors: shut · been in · breached · boarded · burning · burnt out   ▼ the way down", 8, Color(ink.r, ink.g, ink.b, 0.6))
-	# ---- the rows
-	for fl in range(30, -1, -1):
-		var m: Dictionary = row_model(fl)
-		var top: float = row_top(fl)
-		var r := Rect2(bx, top + 3.0, bw, ROW_H - 6.0)
-		var visited: bool = m["visited"]
-		var nlabel := "L" if fl == 0 else str(fl)
-		_label(f, Vector2(2.0, top + ROW_H * 0.5 + 5.0), nlabel, 15 if visited else 13, ink if visited else Color(ink.r, ink.g, ink.b, 0.45))
-		if not visited:
-			draw_rect(r, Color(0.25, 0.22, 0.18, 0.14))
-			for hx in range(0, int(r.size.x), 9):
-				draw_line(Vector2(r.position.x + hx, r.end.y), Vector2(r.position.x + hx + 5.0, r.position.y), Color(0.2, 0.17, 0.13, 0.10), 1.0)
-			_sketch(r, Color(ink.r, ink.g, ink.b, 0.26), 1.1, fl * 53 + 7)
-			_told_marks(m, bx, bw, r, f)
-			if not m["notes"].is_empty():
-				_label(f, Vector2(r.position.x + 5.0, r.position.y + 14.0), ", ".join(m["notes"].map(func(w): return str(NOTE_WORDS[w]))), 13, Color(0.18, 0.28, 0.50, 0.95))
+## What can be pointed at on one leaf: [{id: "floor:what", rect}], the floor's own number first so a door lies over nothing.
+static func spots(top: int, side: int) -> Array:
+	var out := []
+	var l: float = EDGE[side] + 50.0
+	for k in PER_LEAF:
+		var fl := top - side * PER_LEAF - k
+		if fl < 0:
 			continue
-		draw_rect(r, Color(1.0, 0.97, 0.88, 0.22))
-		# the floor line and the ceiling, so a row reads as a corridor
-		draw_line(Vector2(r.position.x, r.end.y - 5.0), Vector2(r.end.x, r.end.y - 5.0), Color(ink.r, ink.g, ink.b, 0.35), 1.0)
-		var bar_top: float = r.position.y
-		var bar_h: float = r.size.y
-		# fire: char first (under), then the flames
-		for wx in m["spent"]:
-			var sx: float = map_x(float(wx), bx, bw)
-			draw_rect(Rect2(sx - 3.0, r.end.y - 9.0, 6.0, 8.0), Color(0.16, 0.14, 0.12, 0.40))
+		var y := TOP_Y + k * FLOOR_H
+		var base := y + FLOOR_H
+		var m := row_model(fl)
+		out.append({"id": "%d:floor" % fl, "rect": Rect2(EDGE[side] - 6, y + 4, 52, FLOOR_H - 8) if m["visited"] else Rect2(EDGE[side] - 6, y + 4, WIDE + 52, FLOOR_H - 8)})
+		if not m["visited"]:
+			continue
 		for s in m["stairs"]:
-			_stair(bx, bw, bar_top, bar_h, s, f)
+			out.append({"id": "%d:%s" % [fl, "down" if s["down"] else "up"], "rect": Rect2(l + (3.0 if s["side"] == "left" else WIDE - 39.0), base - 76, 38, 74)})
 		for d in m["doors"]:
-			_door(m, bx, bw, bar_top, bar_h, d, int(m["you_door"]) == int(d["idx"]))
+			out.append({"id": "%d:%s" % [fl, d["id"]], "rect": Rect2(map_x(d["x"], l) - 20, base - 62, 40, 62)})
+		if m["merchant"]:
+			out.append({"id": "%d:lift" % fl, "rect": Rect2(map_x(ELEVATOR_X, l) - 17, base - 62, 34, 62)})
 		if m["maintenance"]:
-			var mx: float = map_x(MAINT_X, bx, bw)
-			var mr := Rect2(mx - 7.0, r.end.y - 26.0, 14.0, 26.0)
-			draw_rect(mr, Color(0.35, 0.40, 0.45, 0.28))
-			_sketch(mr, Color(ink.r, ink.g, ink.b, 0.8), 1.1, fl * 11 + 3)
-			_label(f, Vector2(mx - 3.5, r.end.y - 6.0), "M", 10, ink)
+			out.append({"id": "%d:maintenance" % fl, "rect": Rect2(map_x(MAINT_X, l) - 17, base - 62, 34, 62)})
+	return out
+
+
+static func draw_leaf(n: Control, top: int, side: int) -> void:
+	var x0: float = EDGE[side]
+	var l := x0 + 50.0
+	var w := WIDE
+	var last := -1
+	for k in PER_LEAF:
+		var fl := top - side * PER_LEAF - k
+		if fl < 0:
+			continue
+		var m := row_model(fl)
+		var y := TOP_Y + k * FLOOR_H
+		var base := y + FLOOR_H
+		var seen: bool = m["visited"]
+		var now: bool = m["current"]
+		var g := Color(Pencil.INK, 0.85 if seen else 0.24)
+		last = fl if seen else -1
+		if now:
+			Pencil.hatch(n, Rect2(l + 2, y + 4, w - 4, FLOOR_H - 8), Color(0.95, 0.66, 0.36, 0.42), 8.0, 5.0, 8)
+		for x in m["spent"]:
+			Pencil.hatch(n, Rect2(map_x(x, l) - 8, base - 12, 16, 11), Color(Pencil.INK, 0.5), 3.0, 1.8, int(x))
+		Pencil.pen(n, [Vector2(l - 4, y), Vector2(l + w + 5, y + 1)], g, 2.4, fl)
+		Pencil.pen(n, [Vector2(l - 3, y + 7), Vector2(l + w + 2, y + 8)], Color(g, g.a * 0.6), 1.5, fl + 40)
+		if seen:                                       # the walls are drawn as far as you have been
+			Pencil.pen(n, [Vector2(l, y - 3), Vector2(l + 1, base + 2)], g, 2.8, fl + 3)
+			Pencil.pen(n, [Vector2(l + w, y - 2), Vector2(l + w - 1, base + 3)], g, 2.8, fl + 4)
+		HouseLook.write(n, Vector2(x0, y + 62), str(fl) if fl > 0 else "L", Pencil.RUST if now else Pencil.INK if seen else Color(Pencil.INK, 0.42), 200, 36)
+		if now:
+			for q in 2:
+				Pencil.pen(n, [Vector2(x0 - 2, y + 72 + q * 4), Vector2(x0 + 38, y + 70 + q * 5)], Pencil.RUST, 2.4, q)
+		if not seen:
+			_fog_notes(n, m, l, y)
+			continue
+		for s in m["stairs"]:
+			_stairs(n, Rect2(l + (5.0 if s["side"] == "left" else w - 37.0), base - 74, 34, 70), s["down"], fl + int(s["down"]), s["blocked"], s["side"] == "right")
+		for d in m["doors"]:
+			var r := Rect2(map_x(d["x"], l) - 16, base - 54, 32, 53)
+			_door(n, r, d["kind"], fl * 9 + int(d["idx"]), d["done"])
+			if d["things"]:
+				Pencil.blob(n, Vector2(r.get_center().x, y + 22), Pencil.RUST, int(d["idx"]) + fl)
+		for d in m["told"]:
+			if not d["done"]:
+				Pencil.star(n, Vector2(map_x(d["x"], l) + 19, base - 58))
 		if m["lift"]:
-			var lx: float = map_x(ELEVATOR_X, bx, bw)
-			var lr := Rect2(lx - 9.0, r.end.y - 26.0, 18.0, 26.0)
-			draw_rect(lr, Color(0.45, 0.45, 0.48, 0.28))
-			draw_line(Vector2(lx, lr.position.y + 1.0), Vector2(lx, lr.end.y - 1.0), Color(ink.r, ink.g, ink.b, 0.6), 1.0)
-			_sketch(lr, Color(ink.r, ink.g, ink.b, 0.8), 1.1, fl * 13 + 5)
+			var lift := Rect2(map_x(ELEVATOR_X, l) - 16, base - 54, 32, 53)
+			Pencil.box(n, lift, Color(Pencil.INK, 0.8), 1.8, fl + 50)
 			if m["merchant"]:
-				_label(f, Vector2(lx - 3.5, lr.position.y - 2.0), "$", 11, Color(0.18, 0.5, 0.2))
+				HouseLook.write(n, lift.position + Vector2(8, 38), "£", Pencil.LEAF, 90, 36)
+			else:
+				Pencil.pen(n, [Vector2(lift.get_center().x, lift.position.y), Vector2(lift.get_center().x, lift.end.y)], Color(Pencil.INK, 0.6), 1.4, fl)
+		if m["maintenance"]:
+			var r := Rect2(map_x(MAINT_X, l) - 16, base - 54, 32, 53)
+			Pencil.box(n, r, Color(Pencil.INK, 0.9), 2.0, fl + 60)
+			_spanner(n, r.get_center())
 		if m["exit"]:
-			var ex: float = map_x(EXIT_X, bx, bw)
-			var er := Rect2(ex - 12.0, r.end.y - 26.0, 24.0, 26.0)
-			draw_rect(er, Color(0.95, 0.9, 0.7, 0.5))
-			_sketch(er, Color(ink.r, ink.g, ink.b, 0.85), 1.2, 41)
-			_label(f, Vector2(ex - 9.0, er.position.y - 3.0), "OUT", 9, ink)
-		for wx in m["fire"]:
-			_flame(map_x(float(wx), bx, bw), r.end.y - 6.0, 15.0, Color(0.85, 0.28, 0.12, 0.95))
-		for wx in m["dead"]:
-			var dx: float = map_x(float(wx), bx, bw)
-			draw_circle(Vector2(dx, r.position.y + 7.0), 3.4, Color(0.75, 0.16, 0.13))
-		if m["dead"].is_empty() and m["dead_seen"]:
-			draw_circle(Vector2(r.end.x - 8.0, r.position.y + 7.0), 2.8, Color(0.75, 0.16, 0.13, 0.55))     # seen, but not where
-		for wx in m["people"]:
-			draw_arc(Vector2(map_x(float(wx), bx, bw), r.position.y + 7.0), 3.2, 0.0, TAU, 14, Color(0.18, 0.5, 0.32), 1.6)
-		for cp in m["corpses"]:
-			var cx: float = map_x(float(cp["x"]) if String(cp["apt"]) == "" else map_x_for_apt(String(cp["apt"])), bx, bw)
-			draw_circle(Vector2(cx, r.position.y + 7.0), 3.0, Color(0.30, 0.45, 0.85))
-			draw_line(Vector2(cx - 2.0, r.position.y + 7.0), Vector2(cx + 2.0, r.position.y + 7.0), Color(1, 1, 1, 0.9), 1.0)
-		_told_marks(m, bx, bw, r, f)
-		if m["current"]:
-			_sketch(Rect2(r.position - Vector2(2, 1), r.size + Vector2(4, 2)), Color(0.80, 0.22, 0.12), 2.0, 991)
-			if float(m["you_x"]) >= 0.0:
-				var ux: float = map_x(float(m["you_x"]), bx, bw)
-				draw_colored_polygon(PackedVector2Array([Vector2(ux - 4.0, r.end.y - 1.0), Vector2(ux + 4.0, r.end.y - 1.0), Vector2(ux, r.end.y - 10.0)]), Color(0.80, 0.22, 0.12))
+			var r := Rect2(map_x(EXIT_X, l) - 30, base - 60, 60, 59)
+			Pencil.box(n, r, Color(Pencil.LEAF, 0.9), 2.4, 61)
+			Pencil.pen(n, [Vector2(r.get_center().x, r.position.y), Vector2(r.get_center().x, r.end.y)], Color(Pencil.LEAF, 0.8), 2.0, 62)
+			HouseLook.write(n, Vector2(r.end.x + 12, base - 20), "Out", Pencil.LEAF, 200, 36)
+		for x in m["fire"]:
+			_flame(n, Vector2(map_x(x, l), base - 2), 0.5)
+		for x in m["dead"]:
+			Pencil.blob(n, Vector2(clampf(map_x(x, l), l + 14, l + w - 14), base - 13), Pencil.RUST, int(x))
+		for x in m["people"]:
+			_figure(n, Vector2(map_x(x, l), base - 3), Color(Pencil.INK, 0.75))
+		for c in m["corpses"]:
+			_cross(n, Vector2(map_x(map_x_for_apt(c["apt"]) if c["apt"] != "" else c["x"], l), base - 14))
+		var you := -1.0
+		if int(m["you_door"]) > 0:
+			you = float(WorldState.APARTMENT_X.get(int(m["you_door"]), 0.0))
+		elif float(m["you_x"]) >= 0.0:
+			you = float(m["you_x"])
+		if you >= 0.0:
+			Pencil.you_mark(n, Vector2(clampf(map_x(you, l), l + 12, l + w - 12), base - 3))
+	if last >= 0:
+		Pencil.pen(n, [Vector2(l - 4, TOP_Y + 5 * FLOOR_H), Vector2(l + w + 5, TOP_Y + 5 * FLOOR_H + 1)], Color(Pencil.INK, 0.85), 2.4, 77)
 
 
-## A flat's door x in the corridor, so a body that fell in a flat is drawn at its door.
-static func map_x_for_apt(apt_id: String) -> float:
-	var idx: int = int(apt_id) % 100
-	return float(WorldState.APARTMENT_X.get(idx, 675.0))
+static func _fog_notes(n: Control, m: Dictionary, l: float, y: float) -> void:
+	var said: Array = m["notes"].map(func(k): return str(NOTE_WORDS.get(k, k)))
+	for d in m["told"]:
+		if not d["done"]:
+			said.append("flat %s" % d["id"])
+	var h: Dictionary = m["heard"]
+	if not said.is_empty():
+		Pencil.star(n, Vector2(l + 26, y + 50))
+		HouseLook.write(n, Vector2(l + 46, y + 60), ", ".join(said), Pencil.BLUE, WIDE - 60)
+	elif str(h.get("what", "none")) != "none":
+		for k in {"one": 1, "few": 3, "many": 6, "big": 4}.get(str(h["what"]), 1):
+			Pencil.blob(n, Vector2(l + 150 + k * 24, y + 54), Color(Pencil.RUST, 0.7), k)
+
+
+static func _figure(n: Control, at: Vector2, col: Color) -> void:
+	n.draw_circle(at + Vector2(0, -31), 6.0, col)
+	for q in [[0, -24, 0, -11], [0, -11, -6, 0], [0, -11, 6, 0], [-8, -18, 8, -18]]:
+		Pencil.pen(n, [at + Vector2(q[0], q[1]), at + Vector2(q[2], q[3])], col, 2.6, 5)
+
+
+static func _cross(n: Control, at: Vector2) -> void:
+	for q in [[0, -12, 0, 12], [-7, -4, 7, -4]]:
+		Pencil.pen(n, [at + Vector2(q[0], q[1]), at + Vector2(q[2], q[3])], Pencil.BLUE, 3.0, 4)
+
+
+static func _spanner(n: Control, c: Vector2) -> void:
+	Pencil.pen(n, [c + Vector2(-8, 14), c + Vector2(5, -7)], Pencil.WOOD, 4.0, 2)
+	Pencil.pen(n, [c + Vector2(0, -16), c + Vector2(1, -8), c + Vector2(8, -4), c + Vector2(13, -10)], Pencil.WOOD, 3.4, 3)
+
+
+static func _flame(n: Control, b: Vector2, u: float) -> void:
+	for q in [[Pencil.RUST, 1.0], [Color(0.95, 0.60, 0.18), 0.55]]:
+		var z: float = q[1] * u
+		n.draw_colored_polygon(PackedVector2Array([b + Vector2(-13, 0) * z, b + Vector2(-15, -18) * z, b + Vector2(-8, -14) * z, b + Vector2(-5, -34) * z, b + Vector2(3, -20) * z, b + Vector2(9, -28) * z,
+			b + Vector2(14, -12) * z, b + Vector2(12, 0) * z]), q[0])
+
+
+static func _stairs(n: Control, r: Rect2, down: bool, sd: int, blocked: bool, right: bool) -> void:
+	var pts := []
+	for k in 5:
+		var x := r.position.x + k * 6.8
+		var y := r.position.y + 14 + k * 11.0
+		pts.append(Vector2(x, y))
+		pts.append(Vector2(x + 6.8, y))
+	if right:
+		pts = pts.map(func(p): return Vector2(r.end.x - (p.x - r.position.x), p.y))
+	Pencil.pen(n, pts, Color(Pencil.INK, 0.9 if down else 0.4), 2.2, sd)
+	if down and not blocked:
+		var x := r.position.x + (10.0 if right else 24.0)
+		Pencil.pen(n, [Vector2(x, r.position.y + 2), Vector2(x, r.position.y + 22), Vector2(x - 7, r.position.y + 15), Vector2(x, r.position.y + 23), Vector2(x + 7, r.position.y + 14)], Pencil.RUST, 2.6, sd)
+	if blocked:
+		for q in [[0, 60, 34, 22], [0, 26, 34, 62]]:
+			Pencil.pen(n, [r.position + Vector2(q[0], q[1]), r.position + Vector2(q[2], q[3])], Pencil.WOOD, 5.0, sd + q[1])
+
+
+## `done`: every place in it has been searched, so it is ticked off.
+static func _door(n: Control, r: Rect2, k: String, sd: int, done := false) -> void:
+	var c := r.get_center()
+	var u := r.size.y / 50.0
+	match k:
+		D_IN: Pencil.hatch(n, r, Color(Pencil.LEAF, 0.55), 4.5, 1.8, sd)
+		D_CHARRED, D_BREACH: Pencil.hatch(n, r, Color(Pencil.INK, 0.95), 2.4, 2.6, sd)
+		D_BURNING: Pencil.hatch(n, r, Color(Pencil.INK, 0.30), 4.0, 1.8, sd)
+	Pencil.box(n, r, Color(Pencil.INK, 0.9), 2.0, sd)
+	match k:
+		D_BOARDED:
+			for q in [[-17, -18, 17, 18], [17, -18, -17, 18]]:
+				Pencil.pen(n, [c + Vector2(q[0], q[1]) * u, c + Vector2(q[2], q[3]) * u], Pencil.WOOD, 6.0 * u, sd)
+		D_BURNING: _flame(n, Vector2(c.x, r.end.y - 2), u)
+		D_BREACH: Pencil.pen(n, [Vector2(r.position.x - 3, r.position.y + 7 * u), Vector2(c.x - 6 * u, r.position.y - 2), Vector2(c.x, r.position.y + 9 * u), Vector2(c.x + 7 * u, r.position.y - 1), Vector2(r.end.x + 3, r.position.y + 8 * u)], Pencil.RUST, 3.0, sd)
+		D_SHUT: n.draw_circle(Vector2(r.end.x - 7, c.y + 2), 2.0, Color(Pencil.INK, 0.9))
+	if done and k in [D_IN, D_BREACH]:
+		Pencil.tick(n, c, u)
+
+
+## What the marks mean, along the foot of each leaf.
+static func draw_key(n: Control, side: int) -> void:
+	var x := 46.0
+	var marks: Array = [["been in", D_IN, false], ["searched", D_IN, true], ["boarded", D_BOARDED, false]] if side == 0 else [["fire", "", false], ["things", "", false], ["you", "", false]]
+	for e in marks:
+		match str(e[0]):
+			"fire": _flame(n, Vector2(x + 10, 520), 0.75)
+			"things": Pencil.blob(n, Vector2(x + 10, 508), Pencil.RUST, 7)
+			"you": Pencil.you_mark(n, Vector2(x + 10, 524))
+			_: _door(n, Rect2(x, 494, 20, 28), e[1], 3, e[2])
+		HouseLook.write(n, Vector2(x + 28, 517), e[0], Pencil.SOFT)
+		x += 44.0 + HouseLook.wide(e[0])

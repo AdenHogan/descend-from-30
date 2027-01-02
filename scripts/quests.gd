@@ -730,7 +730,7 @@ static func _kill_npc(qid: String, npc: String, who: Node) -> void:
 
 static func _banner(kicker: String, qid: String) -> void:
 	var d := def(qid)
-	var objective: String = _filled(qid, str(state_def(qid, stage(qid)).get("brief", "")))      # one short line: the journal keeps the rest
+	var objective: String = brief(qid)      # one short line: the journal keeps the rest
 	if HUD != null and HUD.has_method("show_quest_banner"):
 		HUD.show_quest_banner(kicker, str(d.get("title", qid)), objective)
 
@@ -779,6 +779,11 @@ static func on_survivor_died(rec: Dictionary) -> void:
 
 
 ## A state's journal line, with the flat's number where it says {flat}.
+## What to do now, in one short line.
+static func brief(qid: String) -> String:
+	return _filled(qid, str(state_def(qid, stage(qid)).get("brief", "")))
+
+
 static func _journal_line(qid: String, st: String) -> String:
 	return _filled(qid, str(state_def(qid, st).get("journal", "")))
 

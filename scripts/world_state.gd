@@ -200,6 +200,45 @@ var floors_enemy_seen: Dictionary = {} # str(floor) -> true : floors where the d
 var map_sights: Dictionary = {}        # str(floor) -> {"dead": [x…], "people": [x…], "run": n}  (world x, snapped to 8 px, at most MAP_SIGHT_MAX each)
 var map_entered: Dictionary = {}       # str(apartment id) -> true
 const MAP_SIGHT_MAX := 14
+# What hovering on the map tells (owner 2027-01-02: "information that the player has learned, like if they listened and heard monsters inside, or what loot might still be there"). Nothing here is
+# a secret the player has not found out: `map_heard` is what a finished listen said, `map_flats` what was in a flat when they last stood in it. Cross-run, saved, cleared by new_game.
+var map_heard: Dictionary = {}         # str(apartment id) or "below:" + str(floor) -> {"what": a _listen_category, "count": exact (-1 = only roughly), "who": "" | "someone" , "run": n}
+var map_flats: Dictionary = {}         # str(apartment id) -> {"places": [names of what was still to search], "dead": n, "run": n}
+
+
+## A listen that ran to its end (player.gd): `at` is the flat, or "below:<floor>".
+func note_heard(at: String, report: Dictionary) -> void:
+	var who := "someone" if str(report.get("resident", "")) != "" or str(report.get("event", "")) != "" else ""
+	map_heard[at] = {"what": str(report.get("category", "none")), "count": int(report.get("count", 0)) if has_trait_flag("exact_hearing") and not bool(report.get("has_big", false)) else -1, "who": who, "run": current_run}
+	if map_flats.has(at):
+		map_flats[at].erase("dead")                # what they have just heard is newer than what they saw
+
+
+## What is in a flat, as the player leaves it or opens the journal in it (room.gd). Seeing it is newer than having heard it.
+func note_flat(apartment_id: String, places: Array, dead: int) -> void:
+	map_flats[apartment_id] = {"places": places, "dead": dead, "run": current_run}
+	map_heard.erase(apartment_id)
+
+
+## The places in a flat the player has seen and not searched yet; -1 when they have never been in.
+func flat_places_left(apartment_id: String) -> int:
+	if not map_flats.has(apartment_id):
+		return -1
+	return Array(map_flats[apartment_id].get("places", [])).filter(func(n): return not is_anchor_searched(apartment_id, str(n))).size()
+
+
+## The items the player knows are still in a flat: found and left in the drawer, or dropped on its floor.
+func flat_left_behind(apartment_id: String) -> Array:
+	var out: Array = []
+	for k in searched_anchors:
+		if String(k).begins_with(apartment_id + ":") and searched_anchors[k]:
+			var id: String = str(get_anchor_item(apartment_id, String(k).trim_prefix(apartment_id + ":")))
+			if id != "" and ItemData.items.has(id):
+				out.append(id)
+	for k in world_drops:
+		if str(world_drops[k].get("apartment_id", "")) == apartment_id and ItemData.items.has(str(world_drops[k]["item_id"])):
+			out.append(str(world_drops[k]["item_id"]))
+	return out
 
 const HEALTH_WORDS := ["Healthy", "Hurt", "Injured", "Wounded", "Severely Wounded", "Dying"]
 
@@ -243,6 +282,7 @@ func note_floor_sight(floor_num: int, root: Node) -> void:
 		for p in get_tree().get_nodes_in_group(grp):
 			if root.is_ancestor_of(p) and people.size() < MAP_SIGHT_MAX:
 				people.append(snappedf(p.global_position.x, 8.0))
+	map_heard.erase("below:" + str(floor_num))
 	map_sights[str(floor_num)] = {"dead": dead, "people": people, "run": current_run}
 	if not dead.is_empty():
 		floors_enemy_seen[str(floor_num)] = true
@@ -1314,6 +1354,8 @@ func new_game() -> void:
 	floors_enemy_seen.clear()
 	map_sights.clear()
 	map_entered.clear()
+	map_heard.clear()
+	map_flats.clear()
 	roped_balconies.clear()
 	balcony_jump_warned = false
 	charred_intro_seen.clear()
@@ -7142,6 +7184,8 @@ func save_game(scene_path: String, record_live_zombies: bool = true) -> void:
 		"floors_enemy_seen": floors_enemy_seen,
 		"map_sights": map_sights,
 		"map_entered": map_entered,
+		"map_heard": map_heard,
+		"map_flats": map_flats,
 		"roped_balconies": roped_balconies,
 		"balcony_jump_warned": balcony_jump_warned,
 		"door_states": door_states,
@@ -7288,6 +7332,8 @@ func load_game() -> String:
 	floors_enemy_seen = data.get("floors_enemy_seen", {})
 	map_sights = Dictionary(data.get("map_sights", {}))
 	map_entered = Dictionary(data.get("map_entered", {}))
+	map_heard = Dictionary(data.get("map_heard", {}))
+	map_flats = Dictionary(data.get("map_flats", {}))
 	roped_balconies = data.get("roped_balconies", {})
 	balcony_jump_warned = data.get("balcony_jump_warned", false)
 	door_states = data["door_states"]

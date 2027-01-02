@@ -462,7 +462,7 @@ func _test_keep() -> void:
 	check(BuildingMap.row_model(fl + 1)["told"].is_empty(), "...on that floor only")
 	var j := SurvivorWord.journal()
 	check(j.size() == 1 and str(j[0]["text"]).contains(apt) and str(j[0]["text"]).contains("toolbox") and not bool(j[0]["done"]), "the journal has it: %s" % str(j))
-	check(HUD.character_panel._quest_bbcode().contains(apt), "...on its page")
+	check(str(HUD.character_panel.quest_entries()).contains(apt), "...on its page")
 	var before := str(JSON.parse_string(JSON.stringify(WorldState.told)))
 	WorldState.save_game("res://scenes/building_floors.tscn")
 	WorldState.told = {}

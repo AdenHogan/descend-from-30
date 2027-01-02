@@ -165,15 +165,3 @@ static func found_counts() -> Array:
 		if WorldState.item_discovered(str(id)):
 			found += 1
 	return [found, ItemData.items.size()]
-
-
-## The colour legend shown at the top of the tab — the SAME gradient the in-hand box uses.
-static func legend() -> Array:
-	var box = load("res://scripts/hud_equip_box.gd")
-	return [
-		["Fresh", box.tint_for(1.0)],
-		["Worn", box.tint_for(0.6)],
-		["Failing", box.tint_for(0.38)],
-		["Nearly gone", box.tint_for(0.16)],
-		["Broken", box.tint_for(0.0, true)],
-	]

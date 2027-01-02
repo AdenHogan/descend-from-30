@@ -395,9 +395,9 @@ func _test_pause_split() -> void:
 	_press(_pad_button(JOY_BUTTON_BACK))
 	check(panel.visible, "the pad's Back/View button opens it")
 	panel._unhandled_input(_pad_button(JOY_BUTTON_RIGHT_SHOULDER))
-	check(panel.tabs.current_tab == 1, "RB turns to the next bookmark (tab %d)" % panel.tabs.current_tab)
+	check(panel.page == 1, "RB turns to the next bookmark (tab %d)" % panel.page)
 	panel._unhandled_input(_pad_button(JOY_BUTTON_LEFT_SHOULDER))
-	check(panel.tabs.current_tab == 0, "LB back")
+	check(panel.page == 0, "LB back")
 	_press(_pad_button(JOY_BUTTON_B))
 	check(not panel.visible and not get_tree().paused, "B closes the journal")
 	# typing in a text box is never a command

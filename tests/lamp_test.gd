@@ -78,7 +78,7 @@ func _test_kit() -> void:
 	# ...and no script brings another (the journal's paper and hands, the blood on the walls and the developers' own things apart)
 	var others: Array = []
 	for fn in DirAccess.get_files_at("res://scripts"):
-		if fn.ends_with(".gd") and not fn.begins_with("dev_") and not fn in ["character_panel.gd", "building_map.gd", "blood_text.gd", "ledger.gd", "menu_look.gd"]:
+		if fn.ends_with(".gd") and not fn.begins_with("dev_") and not fn in ["blood_text.gd", "ledger.gd", "menu_look.gd"]:
 			var src: String = FileAccess.get_file_as_string("res://scripts/" + fn)
 			for at in RegEx.create_from_string("fonts/[A-Za-z0-9_/-]+\\.ttf").search_all(src):
 				if at.get_string() != "fonts/menu/Jersey10.ttf" and fn != "house_look.gd":

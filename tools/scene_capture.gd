@@ -37,7 +37,7 @@ extends Node
 #   finish           score the session (WorldState.finish_session) → Valour + offer
 #   mapdemo          fill the journal map's memory with a plausible descent (floors 30-14 seen, doors, fire, the dead, a body) — for reviewing it
 #   hud:<method>     call a no-arg HUD method (e.g. refresh_inventory)
-#   journal:<0-3|x>  open the journal on a tab (3 = Codex) / close it
+#   journal:<0-3|x>[:<spot>]  open the journal on a tab (3 = Codex) / close it; with a spot, pointing at it (journal:2:21:2103, journal:2:21:floor)
 #   shop:<offer|wares|take|buy:<i>|x>  open the merchant's page on the floor's offer / the wares (after a `notes:` step) / close it       notes:<n>  set the wallet to n notes
 #   bench:<upgrade|repair|salvage|x>  open the workbench on a tab (give a weapon first: give:001)
 #   loot:<apartment>:<anchor>:<item id>[:<search fraction>]  open the found-item panel on a node (with a fraction: mid-search at that point; without: the finished result); loot:x closes it
@@ -270,7 +270,10 @@ func _do(step: String) -> void:
 			if p.size() > 2:
 				inst.level = int(p[2])
 			WorldState.inventory.append(inst)
+			WorldState.note_item_seen(p[1])
 			HUD.refresh_inventory()
+		"perk":                                      # perk:<id>  an upgrade already taken at the merchant
+			WorldState.active_upgrades.append(p[1])
 		"sel":
 			HUD.select_slot(int(p[1]))
 		"pack":
@@ -339,6 +342,14 @@ func _do(step: String) -> void:
 			WorldState.map_sights["18"] = {"dead": [560.0], "people": [], "run": 1}
 			for id in ["2901", "2903", "2203", "2005", "1802"]:
 				WorldState.map_entered[id] = true
+			WorldState.note_flat("2203", ["a", "b", "c"], 1)
+			WorldState.note_flat("1802", [], 0)
+			WorldState.mark_anchor_searched("2203", "x")
+			WorldState.set_anchor_item("2203", "x", "006")
+			WorldState.mark_anchor_searched("2203", "y")
+			WorldState.set_anchor_item("2203", "y", "014")
+			WorldState.note_heard("2105", {"category": "few"})
+			WorldState.note_heard("below:13", {"category": "many"})
 			WorldState.door_states["2504"] = WorldState.DoorState.BREACHED
 			WorldState.door_states["2302"] = WorldState.DoorState.BARRICADED_FORCEABLE
 			WorldState.door_states["1703"] = WorldState.DoorState.BREACHED
@@ -399,6 +410,8 @@ func _do(step: String) -> void:
 			else:
 				HUD.character_panel.open()
 				HUD.character_panel._pick_tab(int(p[1]))
+				if p.size() > 2:
+					HUD.character_panel.book.light(":".join(p.slice(2)))
 			await _frames(3)
 		"notes":
 			WorldState.wallet_unlocked = true

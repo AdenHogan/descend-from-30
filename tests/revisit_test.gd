@@ -21,6 +21,7 @@ func _ready() -> void:
 	print("=== revisit test ===")
 	await _test_left_item_stays_searchable()
 	await _test_emptied_node_stays_gone()
+	await _test_map_remembers()
 	print("=== %s (%d failures) ===" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -125,3 +126,29 @@ func _test_emptied_node_stays_gone() -> void:
 	# an emptied node is hidden and idle (and out of the interactables list or invisible)
 	check(node == null or (not node.visible and not node.is_processing()), "an emptied node stays hidden and idle on re-entry")
 	await _leave(room)
+
+
+## The journal's map keeps what a flat held when the player walked out of it (round 95, room.note_for_map).
+func _test_map_remembers() -> void:
+	WorldState.new_game()
+	WorldState.master_seed = 4242
+	WorldState.is_first_run = false
+	WorldState.current_run = 1
+	var apt := "2903"
+	WorldState.note_heard(apt, {"category": "few"})
+	var room = await _enter(apt)
+	var open_ones := room.interactables.filter(func(a): return a.visible and not WorldState.is_anchor_searched(apt, a.name)) as Array
+	check(not open_ones.is_empty(), "(a flat with something to search)")
+	var z: Node2D = load("res://scenes/enemy_zombie_standard.tscn").instantiate()
+	room.add_child(z)
+	z.position = Vector2(500, 300)
+	WorldState.mark_anchor_searched(apt, open_ones[0].name)
+	var others: int = get_tree().get_nodes_in_group("zombie").filter(func(n): return room.is_ancestor_of(n) and not n.is_dead).size()
+	await _leave(room)
+	check(WorldState.flat_places_left(apt) == open_ones.size() - 1, "the places not searched are counted on the way out (%d of %d)" % [WorldState.flat_places_left(apt), open_ones.size()])
+	check(int(WorldState.map_flats[apt]["dead"]) == others and others >= 1, "...and what is still moving in there (%s, %d)" % [str(WorldState.map_flats[apt]), others])
+	check(not WorldState.map_heard.has(apt), "having seen it, what was only heard is crossed out")
+	room = await _enter(apt)
+	WorldState.new_game()
+	await _leave(room)
+	check(WorldState.map_flats.is_empty(), "a flat left behind by a new game says nothing about the new building")

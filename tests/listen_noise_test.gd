@@ -238,4 +238,11 @@ func _test_listen_cancel() -> void:
 	check(not player.is_listening, "cancel clears the listening state")
 	check(HUD.listen_overlay.state == "idle", "cancel aborts the overlay immediately")
 	check(HUD.listen_overlay.pending_report == "", "cancel delivers no report")
+	# the journal's map keeps what a listen heard, and only one that was heard out
+	player.start_listen(Vector2(500, 388), {"count": 2, "has_big": false, "line": "test", "category": "few", "nearness": 0.5, "at": "2203"})
+	player._cancel_listen()
+	check(not WorldState.map_heard.has("2203"), "a listen broken off is not written down")
+	player.start_listen(Vector2(500, 388), {"count": 2, "has_big": false, "line": "test", "category": "few", "nearness": 0.5, "at": "2203"})
+	player._finish_listen()
+	check(str(WorldState.map_heard.get("2203", {}).get("what", "")) == "few", "one heard out is (%s)" % str(WorldState.map_heard))
 	player.queue_free()

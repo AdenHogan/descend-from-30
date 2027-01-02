@@ -585,6 +585,7 @@ func _process(delta: float) -> void:
 		var player = get_tree().get_first_node_in_group("player")
 		if player and player.has_method("start_listen"):
 			var report = WorldState.get_listen_report_for_apartment(apartment_id)
+			report["at"] = apartment_id
 			player.start_listen(global_position, report)
 
 	# Force / lock / barricade require scavenge mode — forces the player to commit

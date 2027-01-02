@@ -775,8 +775,13 @@ func _test_journal_line() -> void:
 	print("[the journal shows the merchant upgrades + the permanent boons]")
 	WorldState.active_upgrades = ["B_rage"]
 	WorldState.permanent_perks = ["U_heal"]
-	var txt: String = load("res://scripts/character_panel.gd").progression_bbcode()
-	check(txt.contains("Upgrades: Rage") and txt.contains("Legacy: Field Medic"), "listed (%s)" % txt.replace("\n", " "))
+	HUD.character_panel.open()
+	var words := []
+	for s in HUD.character_panel.book.spots.map(func(x): return str(x["id"])).filter(func(id): return id.begins_with("u:")):
+		HUD.character_panel.book.light(s)
+		words.append(HUD.character_panel.book.slip.get_meta("words")[0])
+	HUD.character_panel.close()
+	check(words == ["Rage", "Field Medic"], "their pictures are on the first page, and pointing at one names it (%s)" % str(words))
 	WorldState.active_upgrades = []
 	WorldState.permanent_perks = []
 

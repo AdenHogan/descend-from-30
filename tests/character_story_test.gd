@@ -328,15 +328,14 @@ func _test_journal() -> void:
 	check(panel != null, "(the HUD's journal)")
 	if panel == null:
 		return
-	var empty_text: String = panel._quest_bbcode()
-	check(empty_text.contains("No active quests"), "before the quest begins: 'No active quests'")
+	check(panel.quest_entries().is_empty(), "before the quest begins there is nobody on the page")
 	CharacterStory.begin_run_quest()
-	var open_text: String = panel._quest_bbcode()
+	var open_text := str(panel.quest_entries())
 	check(open_text.contains("Lost cat") and open_text.contains("Find your cat."), "the quest and its objective are listed")
 	CharacterStory.on_cat_seen()
-	var done_text: String = panel._quest_bbcode()
-	check(done_text.contains("[s]Find your cat.[/s]") and done_text.contains(CharacterStory.quest_objective(CharacterStory.VIVIANNE, 1)),
-		"the finished objective is struck through, the new one shown")
+	var done_text := str(panel.quest_entries())
+	check(done_text.contains("Done: Find your cat.") and done_text.contains(CharacterStory.quest_objective(CharacterStory.VIVIANNE, 1)),
+		"the finished objective is said to be done, the new one shown")
 
 
 # --- Alex's body on 29 ------------------------------------------------------------------------------------------------

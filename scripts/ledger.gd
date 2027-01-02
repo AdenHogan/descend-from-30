@@ -66,9 +66,23 @@ static func font(kind: String) -> Font:
 	return f
 
 
-## The run's character writes in their own hand — the face, size scale and ink the journal uses for them (character_panel.gd HAND).
+# Each character's HAND (OFL fonts in assets/fonts/hand/, credited in OFL_*.txt): the typeface, a size multiplier
+# (the hands differ a lot in x-height), the INK they write with and the tint of their paper.
+const HAND := {
+	"blond_man": {"path": "res://assets/fonts/hand/PatrickHand.ttf", "scale": 1.12, "ink": Color(0.12, 0.17, 0.38),
+		"paper": Color(0.94, 0.90, 0.77), "name": "neat print, blue ballpoint"},
+	"blond_woman": {"path": "res://assets/fonts/hand/Caveat.ttf", "scale": 1.28, "ink": Color(0.34, 0.11, 0.30),
+		"paper": Color(0.95, 0.89, 0.84), "name": "loose cursive, plum ink"},
+	"dark_woman": {"path": "res://assets/fonts/hand/IndieFlower.ttf", "scale": 1.0, "ink": Color(0.07, 0.10, 0.13),
+		"paper": Color(0.90, 0.92, 0.85), "name": "round and tidy, black gel pen"},
+	"bald_man": {"path": "res://assets/fonts/hand/ReenieBeanie.ttf", "scale": 1.32, "ink": Color(0.20, 0.20, 0.23),
+		"paper": Color(0.93, 0.87, 0.69), "name": "a hurried scrawl, pencil"},
+}
+
+
+## The run's character writes in their own hand — the face, size scale and ink the ledger gives them (HAND).
 static func hand_info() -> Dictionary:
-	var table: Dictionary = load("res://scripts/character_panel.gd").HAND      # a load(), not a preload: world_drop -> ItemCompare -> Ledger -> character_panel -> ... would be a compile cycle (an enemy's loot drop came back a null scene)
+	var table: Dictionary = HAND
 	var cid := "blond_man"
 	if Engine.get_main_loop() != null and WorldState != null and WorldState.has_method("current_character"):
 		cid = String(WorldState.current_character())

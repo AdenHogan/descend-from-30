@@ -55,7 +55,7 @@ func _test_every_character_defined() -> void:
 		check(not t.is_empty() and not t.get("perks", []).is_empty(), "%s has traits + perks" % cid)
 		if not t.get("flaws", []).is_empty():
 			with_flaws += 1
-		check(CharacterPanelScript().traits_bbcode(cid).length() > 0, "%s traits render in the journal" % cid)
+		check(CharacterPanelScript().traits(cid).size() >= 2, "%s traits render in the journal" % cid)
 	check(with_flaws == 3, "three characters trade a strength for a weakness; the all-rounder has none (%d)" % with_flaws)
 
 

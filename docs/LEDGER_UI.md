@@ -21,7 +21,7 @@ The glance-and-go layer over the live game (**the pack ring, the body ring, the 
    **lifting** (a bigger, softer shadow, a few px up, a pen line drawn under its title) — never a halo or a colour swap.
 3. **No stock icon set, no gradient-filled rectangles, no rounded "cards".** Edges wander a little, *seeded* (`Ledger.ragged`): a sheet always looks the same and no two look alike.
 4. **A real mix of type.** Printed heads = Barlow Condensed Bold (the logo's); plain body = Barlow; the typed voice = Special Elite (the merchant's receipts); and **the player's own
-   hand** — the same face and ink the journal writes in for the run's character (`Ledger.font("hand")`, `Ledger.hand_ink()`, `character_panel.HAND`) — for what the *player* does: their notes, their
+   hand** — the same face and ink the journal writes in for the run's character (`Ledger.font("hand")`, `Ledger.hand_ink()`, `Ledger.HAND`) — for what the *player* does: their notes, their
    money, their choices, the mark beside a better number.
 5. **Sound is what the thing would sound like on a desk** (`tools/gen_ui_audio.py` → `assets/audio/ui/`, CC0, pink noise under a steep ceiling, in the audit): paper laid down, a page
    flicked, a pencil tapped, a rubber stamp, a pen, tape, banknotes counted, two knuckle raps for *no*. Quiet, two or three takes each, a hair of pitch, throttled — never a UI "blip".
@@ -124,7 +124,7 @@ kit (source check), have no help strip, the middle card never overlaps a slot fo
 
 - **The LOOK and the SOUND are unheard / unseen by the owner.** Everything was captured under xvfb and judged from frames and numbers; the sounds were judged by spectrum
   (`tools/audio_audit.py`), not listened to.
-- The journal (`character_panel.gd`) keeps its own paper code; unifying it with `ledger.gd` is a later tidy-up (the look already matches — the kit was drawn from it).
+- The journal is its own book since round 95 (`journal_book.gd`, `pencil.gd`) and shares nothing with this kit.
 - Other panels still in the old look: the pause menu, settings, the profile screen, the Valour offer (`legacy_ui.gd`), the lobby door's panel (`handoff_ui.gd`), the end screen, the
   quest conversation box, the HUD in-hand box and tooltips. They are next if the look is liked.
 - The hotbar / world pills (`world_drop` pickup pill) are still the dark form.

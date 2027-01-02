@@ -3758,3 +3758,12 @@ The owner's playtest list, all of it built:
 - The Deep Pockets / Pack Mule tile drew the whole strip of fourteen bags: `UpgradePictures` cuts one out; `lamp_test` checks every picture is of one thing.
 - `fire_suppression_test`'s dash failed one run in twelve: in some buildings the player arrives in the fire and has just paid. The test settles `_burn_clock` first.
 - The journal, five mock pages (docs/HANDOFF.md). Nothing of `character_panel.gd` changed.
+
+
+## Round 95 (2027-01-02): the journal built
+
+- From the third mock-up, with the owner's changes: the tabs are the book's own brown paper and all four lie over the left leaf; "Good at" is two words and a number a trait, off `CHARACTER_TRAITS` (`character_panel.TRAITS`); stamina out of its most; the weapon in hand with the character's own bonuses counted in (`in_your_hands`).
+- **The book** (`scripts/journal_book.gd`): each leaf is drawn flat in a SubViewport at the window's scale, ONCE a change, and a shader bows it. `to_leaf` / `to_screen` are each other's inverse: every click, hover and slip goes through them. Spots ({id, side, rect}) serve mouse, finger, arrows, WASD and pad.
+- **The map learned to remember:** `WorldState.map_heard` (a listen heard to its end: flats, the balcony below, the floor below) and `map_flats` (`room.note_for_map`: on leaving, and when the journal opens in it: places not searched, what still moves). `flat_left_behind` reads the searched nodes that still hold something and the drops on the floor. Newer knowledge crosses out older; another character is told "That was in the morning." Saved, cross-run, cleared by a new game; a flat freed by a new game writes nothing (`_memory_seed`).
+- On the way out of the tree a flat's children have already left their groups' lists: `note_for_map` walks them instead of asking `get_nodes_in_group`.
+- The handwriting table moved to `Ledger.HAND` (only the ledger uses it now). `ItemCodex.legend` removed with the page that showed it.

@@ -289,6 +289,7 @@ const LISTEN_AMBUSH_SPAWN_CHANCE = 0.08
 var is_listening: bool = false
 var listen_timer: float = 0.0
 var listen_report_line: String = ""
+var _listen_report: Dictionary = {}
 
 # The BACKPACK (docs/BACKPACK.md): click the pack (or its key) → kneel → the pack opens and its ring
 # is the inventory → stand. The world does NOT slow: rooted and low, real time, so anything that
@@ -2272,6 +2273,7 @@ func start_listen(source_pos: Vector2, report: Dictionary) -> void:
 	is_listening = true
 	listen_timer = LISTEN_DURATION * WorldState.get_listen_speed_mult()
 	listen_report_line = report.get("line", "")
+	_listen_report = report
 	if str(report.get("near_line", "")) != "":
 		listen_report_line += "\n" + str(report["near_line"])   # how close to the door the nearest one really is
 	if str(report.get("fire_line", "")) != "":
@@ -2286,6 +2288,8 @@ func start_listen(source_pos: Vector2, report: Dictionary) -> void:
 func _finish_listen() -> void:
 	is_listening = false
 	HUD.listen_overlay.finish(listen_report_line)
+	if _listen_report.has("at"):
+		WorldState.note_heard(str(_listen_report["at"]), _listen_report)          # the map keeps what was heard
 	animated_sprite.play("idle")
 
 

@@ -2,6 +2,7 @@ extends Node
 
 var apartment_id: String = WorldState.current_apartment_id
 var interactables: Array = []
+var _memory_seed: int = 0                 # the building this flat was entered in (note_for_map)
 var selected_index: int = 0
 var _node_pick := NodePick.new()       # which node [interact] answers (follows the player; a Tab / wheel / click choice is pinned until they walk on)
 # BalconyPan backdrop mode: build THIS apartment (instead of the current one) as
@@ -224,6 +225,8 @@ func _ready() -> void:
 		return
 
 	WorldState.note_apartment_entered(apartment_id)             # the journal map shows the flats you have stood inside
+	add_to_group("flat_memory")
+	_memory_seed = WorldState.master_seed
 
 	var door = $Area2D
 	var player = $Player
@@ -523,7 +526,26 @@ func _place_wall_inner_edge(wall: Node2D, inner_x: float, is_left: bool) -> void
 	wall.position.x = inner_x - edge_off
 
 
+## What the journal's map will say of this flat: the places with something still to search, and what is moving in it. Asked for when the player leaves and whenever the journal opens.
+func note_for_map() -> void:
+	if passive or _is_maintenance() or not is_in_group("flat_memory") or _memory_seed != WorldState.master_seed:
+		return                                                  # (a new game has begun behind it: this flat is not in its building)
+	var places: Array = []
+	for a in interactables:
+		if is_instance_valid(a) and a.visible and not WorldState.is_anchor_searched(apartment_id, a.name):
+			places.append(str(a.name))
+	var dead := 0
+	var ask: Array = [self]                                     # (walked, not asked of the tree: on the way out the children have left it already)
+	while not ask.is_empty():
+		var n: Node = ask.pop_back()
+		ask.append_array(n.get_children())
+		if n.is_in_group("zombie") and not (("is_dead" in n) and n.is_dead):
+			dead += 1
+	WorldState.note_flat(apartment_id, places, dead)
+
+
 func _exit_tree() -> void:
+	note_for_map()
 	Game.music_release(self)
 	# Don't leave the interior-fire haze lingering over the next scene. (Not a backdrop: freeing
 	# the apartment below on stepping back in used to clear the LIVE room's haze.)

@@ -237,6 +237,7 @@ func _process(_delta: float) -> void:
 		if player and player.has_method("start_listen"):
 			var report = WorldState.get_listen_report_for_floor_below()
 			WorldState.note_hint_taught(HINT_LISTEN)
+			report["at"] = "below:%d" % (WorldState.current_floor - 1)
 			player.start_listen(global_position, report)
 			return
 	# W (move_up) takes the stairs — same key as stepping up into a balcony, so
