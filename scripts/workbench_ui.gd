@@ -1,59 +1,61 @@
 extends CanvasLayer
 
 # THE WORKBENCH (docs/SCRAP_UPGRADES.md) — opened at a maintenance room's bench. Pauses the game
-# (like the journal / shop). Three tabs:
-#   UPGRADE — the next level: what it NEEDS (scrap, any spare stripped for parts — each ticked or crossed against what you HAVE) and what it gives.
+# (like the journal / shop). Three things to do, the words at the foot of the page:
+#   UPGRADE — the next level: what it NEEDS (scrap, any spare stripped for parts, each against what you HAVE) and what it gives.
 #             Lv2 is the plain first step (nothing to choose); from Lv3 a weapon picks one of two upgrades (specials, stats like Weight and Reach, or its tree's pair).
 #             Past Legendary (Lv5) it's the HEIRLOOM forge: scrap put in by instalments (it rides the weapon) and a door-crossing requirement.
-#             A legendary weapon can be renamed here (the field takes the place of its name in the header). An upgrade never mends the weapon.
+#             A legendary weapon can be renamed here (a line to write on, under the list). An upgrade never mends the weapon.
 #   REPAIR  — one use of a Toolbox mends a worn, broken or damaged weapon in full (round 87): every one that needs it. Scrap does not.
 #   SALVAGE — break carried items down for scrap (values in Salvage, action WorldState.salvage_item).
 # All rules/costs/perks/prices live in WeaponUpgrades; the actions are WorldState.upgrade_weapon / repair_weapon / forge_heirloom / rename_weapon. Built in code (no .tscn).
-# Close: ×, ESC.
-# LAMPLIGHT look (owner round 48l: "a big UI disconnect. So many different font styles, colours, and types of text… too many longer bits of text which are small and tough to read… clear
-# and concise"; "didn't we change this back to the black and gold version?"): the dark glass + brass kit of scripts/lamp.gd, ONE type scale (Lamp.PX_*), no handwriting, and ONE verb —
-# UPGRADE — on the button, in the messages and on every page (the old button said REINFORCE / TEMPER where the rest said upgrade). A button that cannot act yet is drawn dim but stays
-# pressable, and pressing it says why in red ("if I press, it doesn't say if I have enough scrap"). The logic below is the previous screen's, unchanged.
+# ROUND 93, in the merchant's look (scripts/house_look.gd): the page is a slice of the corridor's green wallpaper down the left, the bench itself stands close at the right. One line a thing, and the
+# whole line is what you press; what spends scrap or is gone for good is pressed twice (Upgrade -> Sure?). A press that cannot be done says why in coral, and the line shivers.
 
-const W := 1072.0
-const H := 628.0
-const PAD := 24.0                       # (the words start at x 64, as on the save slots)
-const LEFT_W := 330.0
-const RIGHT_X := 384.0
-const RIGHT_W := W - RIGHT_X - PAD     # 664
+const SCREEN := Vector2(1152, 648)
+const PAD := 64.0
+const PAGE_W := 640
+const TEXT_W := 512.0
+const ROW_H := 52.0
+const SAID_Y := 80.0                    # what the page says, or what was just done, under the title
+const FOOT := 590.0
+const GROUND := "green"
 const FORGE_STEP := 25                 # "Put in 25" at the heirloom forge
-const BTN_W := 230.0
-const BTN_H := 56.0
+const ART := preload("res://assets/rooms/maintenance.png")
+const ART_AT := Vector2(41, 30)        # the corner of the room's picture that shows the whole bench...
+const ART_BY := 5.0                    # ...this close
 var selected_slot: int = -1
 var chosen_perk: String = ""
+var _armed := ""                       # the line pressed once: a perk's id, or "step" for a level with nothing to choose
 var _prev_paused := false
 
-var _card: Control = null
-var _backdrop: TextureRect = null
+var _card: Control = null              # the page
+var _bench_pic: Control = null
 var _scrap_label: Label = null
-var _list: VBoxContainer = null
-var _list_hint: Label = null
-var _w_name: Label = null              # the weapon's name and level, above the Upgrade page
-var _w_tier: Label = null
-var _up_perks: Label = null
-var _next_caption: Label = null
-var _perk_box: HBoxContainer = null
-var _forge_box: VBoxContainer = null
-var _needs: LampNeeds = null
-var _upgrade_btn: LampButton = null
-var _msg: Label = null
-var tab := "upgrade"                 # "upgrade" | "repair" | "salvage"
+var _coin: TextureRect = null
 var _upgrade_page: Control = null
 var _repair_page: Control = null
 var _salvage_page: Control = null
+var _list: VBoxContainer = null
+var _list_roll: ScrollContainer = null
+var _next_caption: Label = null
+var _perk_box: VBoxContainer = null
+var _forge_box: VBoxContainer = null
+var _needs: HouseNeeds = null
+var _stats: Control = null             # what the weapon does now, in numbers
+var _stat_notes: Array = []
+var _msg: Label = null
+var tab := "upgrade"                 # "upgrade" | "repair" | "salvage"
 var _salvage_grid: VBoxContainer = null
 var _repair_grid: VBoxContainer = null
 var _repair_hint: Label = null
-var _name_row: Control = null          # a legendary weapon's name field (+ RENAME), in the header where its name is
+var _rolls: Dictionary = {}            # tab -> the scroll its lines are in
+var _detail: HouseDetail = null        # Repair / Salvage: the thing you are on
+var _name_row: Control = null          # a legendary weapon's name field (+ Rename)
 var _name_edit: LineEdit = null
-var _tab_up: LampButton = null
-var _tab_repair: LampButton = null
-var _tab_salv: LampButton = null
+var _tab_up: ShopRow = null
+var _tab_repair: ShopRow = null
+var _tab_salv: ShopRow = null
 var _confirm_salvage: Object = null  # the item whose Break down was pressed once (confirm)
 var _msg_kind := "hint"              # "hint" (the tab's own guidance) | "err" | "ok"
 
@@ -62,203 +64,167 @@ func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("modal_panel")      # Game._input closes a visible modal on ESC before the pause menu
-	_backdrop = Lamp.backdrop()
-	add_child(_backdrop)
+	_bench_pic = Control.new()
+	_bench_pic.size = SCREEN
+	_bench_pic.mouse_filter = Control.MOUSE_FILTER_STOP
+	_bench_pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_bench_pic.draw.connect(func():
+		var room := Vector2(SCREEN.x - PAGE_W + 8.0, SCREEN.y)
+		_bench_pic.draw_texture_rect_region(ART, Rect2(Vector2(PAGE_W - 8.0, 0), room), Rect2(ART_AT - Vector2(8.0 / ART_BY, 0), room / ART_BY)))
+	add_child(_bench_pic)
 	_card = Control.new()
 	_card.name = "Card"
-	_card.size = Vector2(W, H)
-	_card.position = Vector2((1152.0 - W) * 0.5, maxf(8.0, (648.0 - H) * 0.5))
-	_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	_card.size = SCREEN
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_card.draw.connect(func():
+		var paper := HouseLook.sheet(PAGE_W, int(SCREEN.y), GROUND)
+		_card.draw_texture_rect(paper, Rect2(Vector2.ZERO, paper.get_size() * 4.0), false))
 	add_child(_card)
 
-	var title := Lamp.label("Workbench", MenuLook.HEAD, Lamp.TEXT)
-	title.position = Vector2(PAD, 2)
+	var title := HouseLook.label("Workbench", HouseLook.HEAD)
+	title.position = Vector2(PAD, 14)
 	_card.add_child(title)
-	var x := LampButton.new()
-	x.text = "×"
-	x.px = MenuLook.WORD
-	x.position = Vector2(W - PAD - 40.0, 14)
-	x.size = Vector2(40, 40)
-	x.custom_minimum_size = Vector2(40, 40)
-	x.pressed.connect(close)
-	_card.add_child(x)
-	_scrap_label = Lamp.label("", MenuLook.WORD, Lamp.BRASS)
-	_scrap_label.position = Vector2(W - PAD - 150.0, 14)
+	_scrap_label = HouseLook.label("", HouseLook.WORD)
+	_scrap_label.position = Vector2(PAD + TEXT_W - 100.0, 24)
 	_scrap_label.size = Vector2(100, 40)
+	_scrap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_scrap_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_card.add_child(_scrap_label)
-	_card.add_child(Lamp.coin("037", W - PAD - 210.0, _scrap_label))      # the same bag as the count on the HUD
-
-	_tab_up = _tab_button("Upgrade", Vector2(PAD - 14.0, 78))
-	_tab_up.pressed.connect(func(): show_tab("upgrade"))
-	_tab_repair = _tab_button("Repair", Vector2(PAD + 142.0, 78))
-	_tab_repair.pressed.connect(func(): show_tab("repair"))
-	_tab_salv = _tab_button("Salvage", Vector2(PAD + 298.0, 78))
-	_tab_salv.pressed.connect(func(): show_tab("salvage"))
-
-	# The weapon list (the Upgrade page).
-	_list_hint = Lamp.label("Your weapons", MenuLook.TEXT, Lamp.LABEL)
-	_list_hint.position = Vector2(PAD, 128)
-	_card.add_child(_list_hint)
-	_list = VBoxContainer.new()
-	_list.position = Vector2(PAD, 168)
-	_list.size = Vector2(LEFT_W, H - 168.0 - 76.0)
-	_list.add_theme_constant_override("separation", 8)
-	_card.add_child(_list)
-
-	# The name + level of the weapon shown (Upgrade).
-	_w_name = Lamp.label("", MenuLook.TEXT, Lamp.TEXT)
-	_w_name.position = Vector2(RIGHT_X, 128)
-	_w_name.size = Vector2(RIGHT_W - 180.0, 36)
-	_w_name.clip_text = true
-	_card.add_child(_w_name)
-	_w_tier = Lamp.label("", MenuLook.TEXT, Lamp.LABEL)
-	_w_tier.position = Vector2(RIGHT_X + RIGHT_W - 180.0, 128)
-	_w_tier.size = Vector2(180, 30)
-	_w_tier.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_card.add_child(_w_tier)
+	_coin = Lamp.coin("037", 0.0, _scrap_label)                      # the same bag as the count on the HUD
+	_card.add_child(_coin)
+	_msg = HouseLook.label("", HouseLook.TEXT, HouseLook.SAGE, TEXT_W)
+	_msg.position = Vector2(PAD, SAID_Y)
+	_msg.max_lines_visible = 2
+	_msg.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_card.add_child(_msg)
 
 	_upgrade_page = _page()
 	_repair_page = _page()
 	_salvage_page = _page()
 	_build_upgrade_page()
-	_build_repair_page()
-	_build_salvage_page()
 	_build_name_row()
+	_repair_hint = HouseLook.label("", HouseLook.TEXT, HouseLook.CHALK, TEXT_W)
+	_repair_hint.position.x = PAD
+	_repair_page.add_child(_repair_hint)
+	_repair_grid = _lines(_repair_page, "repair")
+	_salvage_grid = _lines(_salvage_page, "salvage")
+	_detail = HouseDetail.new(_card, PAD, TEXT_W)
 
-	_msg = Lamp.label("", MenuLook.TEXT, Lamp.SOFT, true)
-	_msg.position = Vector2(PAD, H - 68.0)
-	_msg.size = Vector2(W - 2.0 * PAD - BTN_W - 24.0, 68)
-	_msg.custom_minimum_size = Vector2(_msg.size.x, 0)
-	_card.add_child(_msg)
+	var x := PAD
+	_tab_up = _tab_button("Upgrade", x, func(): show_tab("upgrade"))
+	x += HouseLook.wide("Upgrade") + 36.0
+	_tab_repair = _tab_button("Repair", x, func(): show_tab("repair"))
+	x += HouseLook.wide("Repair") + 36.0
+	_tab_salv = _tab_button("Salvage", x, func(): show_tab("salvage"))
+	x += HouseLook.wide("Salvage") + 36.0
+	_tab_button("Leave", x, close).toggle_mode = false
 	visible = false
 	HUD.step_back_for(self)
 
 
 func _page() -> Control:
 	var c := Control.new()
-	c.size = Vector2(W, H)
+	c.size = SCREEN
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_child(c)
 	return c
 
 
-func _tab_button(text: String, pos: Vector2) -> LampButton:
-	var b := LampButton.new()
-	b.text = text
-	b.position = pos
-	b.size = Vector2(146, 40)
-	b.custom_minimum_size = Vector2(146, 40)
+func _tab_button(word: String, x: float, cb: Callable) -> ShopRow:
+	var b := ShopRow.new()
+	b.kind = "tab"
+	b.text = word
 	b.toggle_mode = true
+	b.position = Vector2(x, FOOT)
+	b.custom_minimum_size = Vector2(HouseLook.wide(word), 44)
+	b.size = b.custom_minimum_size
+	b.pressed.connect(cb)
 	_card.add_child(b)
 	return b
 
 
+## A column of lines that rolls when it is longer than its room.
+func _lines(page: Control, which: String) -> VBoxContainer:
+	var roll := ScrollContainer.new()
+	roll.size = Vector2(PAGE_W - 20.0, 100)
+	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	roll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	roll.follow_focus = true
+	page.add_child(roll)
+	_rolls[which] = roll
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(PAGE_W - 20.0, 0)
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_theme_constant_override("separation", 0)
+	roll.add_child(box)
+	return box
+
+
 func _build_upgrade_page() -> void:
-	_up_perks = Lamp.label("", MenuLook.TEXT, Lamp.BODY, true)
-	_up_perks.position = Vector2(RIGHT_X, 160)
-	_up_perks.max_lines_visible = 2
-	_up_perks.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_up_perks.size = Vector2(RIGHT_W, 40)
-	_up_perks.custom_minimum_size = Vector2(RIGHT_W, 0)
-	_upgrade_page.add_child(_up_perks)
-	_next_caption = Lamp.label("", MenuLook.TEXT, Lamp.BRASS)
-	_next_caption.position = Vector2(RIGHT_X, 194)
-	_next_caption.size = Vector2(RIGHT_W, 36)
+	_list = _lines(_upgrade_page, "upgrade")
+	_list_roll = _rolls["upgrade"]
+	_next_caption = HouseLook.label("", HouseLook.TEXT)
+	_next_caption.position.x = PAD
 	_upgrade_page.add_child(_next_caption)
-	_perk_box = HBoxContainer.new()
-	_perk_box.position = Vector2(RIGHT_X, 232)
-	_perk_box.size = Vector2(RIGHT_W, 244)
-	_perk_box.add_theme_constant_override("separation", 14)
-	_upgrade_page.add_child(_perk_box)
+	_perk_box = VBoxContainer.new()
 	_forge_box = VBoxContainer.new()
-	_forge_box.position = Vector2(RIGHT_X, 236)
-	_forge_box.size = Vector2(RIGHT_W, 200)
-	_forge_box.add_theme_constant_override("separation", 10)
-	_upgrade_page.add_child(_forge_box)
-	_needs = LampNeeds.new()
-	_needs.position = Vector2(RIGHT_X, 486)
-	_needs.size = Vector2(RIGHT_W, 60)
+	for box in [_perk_box, _forge_box]:
+		box.size = Vector2(PAGE_W - 20.0, 0)
+		box.custom_minimum_size = Vector2(PAGE_W - 20.0, 0)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_theme_constant_override("separation", 0)
+		_upgrade_page.add_child(box)
+	_needs = HouseNeeds.new()
+	_needs.position.x = PAD
+	_needs.size = Vector2(TEXT_W, 0)
 	_upgrade_page.add_child(_needs)
-	_upgrade_btn = LampButton.new()
-	_upgrade_btn.text = "Upgrade"
-	_upgrade_btn.solid = true
-	_upgrade_btn.px = MenuLook.WORD
-	_upgrade_btn.position = Vector2(W - PAD - BTN_W, H - 62.0)
-	_upgrade_btn.size = Vector2(BTN_W, BTN_H)
-	_upgrade_btn.custom_minimum_size = Vector2(BTN_W, BTN_H)
-	_upgrade_btn.pressed.connect(_on_upgrade_pressed)
-	_upgrade_page.add_child(_upgrade_btn)
+	_stats = Control.new()
+	_stats.position.x = PAD
+	_stats.size = Vector2(TEXT_W, HouseLook.LINE)
+	_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stats.draw.connect(func(): HouseDetail.write_notes(_stats, Vector2(0, 21), _stat_notes, TEXT_W))
+	_upgrade_page.add_child(_stats)
 
 
-## The legendary weapon's name field: it takes the place of the name label in the header (Upgrade tab, only while a legendary weapon is shown).
+## The legendary weapon's name: a line to write on, under the list (Upgrade, only while a legendary weapon is the one).
 func _build_name_row() -> void:
 	_name_row = HBoxContainer.new()
-	_name_row.position = Vector2(RIGHT_X, 122)
-	_name_row.size = Vector2(RIGHT_W - 180.0, 40)
-	_name_row.add_theme_constant_override("separation", 8)
+	_name_row.position.x = PAD
+	_name_row.size = Vector2(TEXT_W, 40)
+	_name_row.add_theme_constant_override("separation", 16)
 	_name_row.visible = false
 	_upgrade_page.add_child(_name_row)
-	_name_edit = LineEdit.new()                      # a line to write on, in the kit's own body face
+	_name_edit = LineEdit.new()
 	_name_edit.max_length = WeaponUpgrades.TITLE_MAX_LEN
-	_name_edit.custom_minimum_size = Vector2(RIGHT_W - 180.0 - 120.0, 38)
+	_name_edit.custom_minimum_size = Vector2(0, 38)
 	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name_edit.add_theme_font_override("font", MenuLook.FONT)
-	_name_edit.add_theme_font_size_override("font_size", MenuLook.TEXT)
-	_name_edit.add_theme_color_override("font_color", Lamp.BRASS_HI)
-	_name_edit.add_theme_color_override("caret_color", Lamp.BRASS_HI)
-	var well := StyleBoxFlat.new()                   # only a gold line to write on
-	well.bg_color = Color(0, 0, 0, 0)
-	well.border_color = Lamp.BRASS_DIM
-	well.border_width_bottom = 3
-	well.content_margin_left = 4
-	_name_edit.add_theme_stylebox_override("normal", well)
-	var lit := well.duplicate() as StyleBoxFlat
-	lit.border_color = Lamp.BRASS_HI
+	_name_edit.add_theme_font_override("font", HouseLook.FONT)
+	_name_edit.add_theme_font_size_override("font_size", HouseLook.TEXT)
+	_name_edit.add_theme_color_override("font_color", HouseLook.TANGERINE)
+	_name_edit.add_theme_color_override("caret_color", HouseLook.CHALK)
+	var line := StyleBoxFlat.new()
+	line.bg_color = Color(0, 0, 0, 0)
+	line.border_color = HouseLook.SAGE
+	line.border_width_bottom = 4
+	_name_edit.add_theme_stylebox_override("normal", line)
+	var lit := line.duplicate() as StyleBoxFlat
+	lit.border_color = HouseLook.SALMON
 	_name_edit.add_theme_stylebox_override("focus", lit)
 	_name_edit.text_submitted.connect(func(t): rename(t))
 	_name_row.add_child(_name_edit)
-	var nb := LampButton.new()
+	var nb := ShopRow.new()
+	nb.kind = "tab"
 	nb.text = "Rename"
-	nb.custom_minimum_size = Vector2(112, 38)
+	nb.custom_minimum_size = Vector2(HouseLook.wide("Rename"), 38)
 	nb.pressed.connect(func(): rename(_name_edit.text))
 	_name_row.add_child(nb)
-
-
-func _build_repair_page() -> void:
-	var rhint := Lamp.label("", MenuLook.TEXT, Lamp.SOFT)
-	rhint.position = Vector2(PAD, 128)
-	_repair_hint = rhint
-	_repair_page.add_child(rhint)
-	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(PAD, 172)
-	scroll.size = Vector2(W - 2.0 * PAD, H - 172.0 - 76.0)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_repair_page.add_child(scroll)
-	_repair_grid = VBoxContainer.new()
-	_repair_grid.custom_minimum_size = Vector2(W - 2.0 * PAD - 12.0, 0)
-	_repair_grid.add_theme_constant_override("separation", 8)
-	scroll.add_child(_repair_grid)
-
-
-func _build_salvage_page() -> void:
-	var shint := Lamp.label("Break things down for scrap. Worn ones give less.", MenuLook.TEXT, Lamp.SOFT)
-	shint.position = Vector2(PAD, 128)
-	_salvage_page.add_child(shint)
-	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(PAD, 172)
-	scroll.size = Vector2(W - 2.0 * PAD, H - 172.0 - 76.0)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_salvage_page.add_child(scroll)
-	_salvage_grid = VBoxContainer.new()
-	_salvage_grid.custom_minimum_size = Vector2(W - 2.0 * PAD - 12.0, 0)
-	_salvage_grid.add_theme_constant_override("separation", 8)
-	scroll.add_child(_salvage_grid)
 
 
 func show_tab(which: String) -> void:
 	tab = which
 	_confirm_salvage = null
+	_armed = ""
 	_clear_msg()
 	refresh()
 
@@ -270,26 +236,26 @@ func open() -> void:
 	_arrive()
 	selected_slot = -1
 	chosen_perk = ""
-	_clear_msg()
+	_armed = ""
 	tab = "upgrade"
 	_confirm_salvage = null
 	var slots := upgradable_slots()
 	if not slots.is_empty():
 		selected_slot = slots[0]
+	_clear_msg()
 	refresh()
 
 
-## The panel is set down on the bench: it settles a few px and the room dims behind it.
+## The page slides in from the wall's side, as the merchant's does.
 func _arrive() -> void:
 	Ledger.play("sheet", -7.0)
-	var base_y := maxf(8.0, (648.0 - H) * 0.5)
-	_card.position.y = base_y + 14.0
+	_card.position.x = -90.0
 	_card.modulate.a = 0.0
-	_backdrop.modulate.a = 0.0
+	_bench_pic.modulate.a = 0.0
 	var t := create_tween().set_parallel(true)
-	t.tween_property(_card, "position:y", base_y, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_property(_card, "position:x", 0.0, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.tween_property(_card, "modulate:a", 1.0, 0.18)
-	t.tween_property(_backdrop, "modulate:a", 1.0, 0.30)
+	t.tween_property(_bench_pic, "modulate:a", 1.0, 0.18)
 
 
 func close() -> void:
@@ -312,6 +278,7 @@ func upgradable_slots() -> Array:
 func select_weapon(slot: int) -> void:
 	selected_slot = slot
 	chosen_perk = ""
+	_armed = ""
 	_clear_msg()
 	refresh()
 
@@ -326,10 +293,23 @@ func _selected():
 	return WorldState.get_instance_at(selected_slot) if selected_slot >= 0 else null
 
 
-## A press on the button: it acts, or — dim, because something is missing — says what, in red, with a knock.
-func _on_upgrade_pressed() -> void:
+## A press on what the next level gives (`pid`, "" for a level with nothing to choose): the first asks, the second does it. What cannot be done is refused at the first, and says why.
+func press_perk(pid: String) -> void:
+	var id: String = pid if pid != "" else "step"
+	var can: bool = WeaponUpgrades.check(_selected(), WorldState.inventory, WorldState.scrap)["ok"]
+	if can and _armed != id:
+		_armed = id
+		choose_perk(pid)
+		return
+	_armed = ""
+	chosen_perk = pid
 	if confirm() != "":
-		_upgrade_btn.refuse()
+		chosen_perk = ""
+		for c in _perk_box.get_children():
+			if c is ShopRow and String(c.get_meta("perk", "")) == pid:
+				c.text = "Upgrade"
+				c.held = false
+				c.refuse()
 
 
 # Apply the next level. Returns "" on success, else why not (also shown at the foot of the panel).
@@ -404,98 +384,117 @@ func rename(text: String) -> String:
 	return _say_ok("It answers to \"%s\" now." % _selected().title)
 
 
-# --- the foot line: the tab's own guidance, until something is said --------------------------
+# --- what the page says under its title: the tab's own guidance, until something is said --------------------------
 func _clear_msg() -> void:
-	_msg_kind = "hint"
-	if _msg != null:
-		_msg.text = _hint_for_tab()
-		_msg.add_theme_color_override("font_color", Lamp.SOFT)
+	_put("hint", _hint_for_tab(), HouseLook.SAGE)
 
 
-## A refusal or an error: shown in red, returned to the caller (which reports non-empty = failed).
+func _put(kind: String, t: String, col: Color) -> void:
+	_msg_kind = kind
+	_msg.text = t
+	_msg.add_theme_color_override("font_color", col)
+	_lay()
+
+
+## A refusal or an error: shown in coral, returned to the caller (which reports non-empty = failed).
 func _say(t: String) -> String:
-	_msg_kind = "err"
-	if _msg != null:
-		_msg.text = t
-		_msg.add_theme_color_override("font_color", Lamp.RED)
+	_put("err", t, HouseLook.CORAL)
 	return t
 
 
-## A success line: shown in green, but the action still reports "" (success) to its caller.
+## A success line: shown in mint, but the action still reports "" (success) to its caller.
 func _say_ok(t: String) -> String:
-	_msg_kind = "ok"
-	if _msg != null:
-		_msg.text = t
-		_msg.add_theme_color_override("font_color", Lamp.GREEN)
+	_put("ok", t, HouseLook.MINT)
 	return ""
 
 
 func _hint_for_tab() -> String:
 	if tab == "repair":
-		return "One use mends one weapon in full. Upgrading never mends."
-	return ""
+		return "One use mends one weapon in full."
+	if tab == "salvage":
+		return "Worn things give less."
+	var inst = _selected()
+	if inst == null:
+		return "Bring a gun, a blade, a bat or a hammer." if upgradable_slots().is_empty() else "Pick a weapon."
+	return _perks_line(inst)
 
 
 func refresh() -> void:
 	_scrap_label.text = str(WorldState.scrap)
+	_coin.position.x = roundf(PAD + TEXT_W - HouseLook.wide(_scrap_label.text, HouseLook.WORD) - 62.0)
 	_tab_up.button_pressed = tab == "upgrade"
 	_tab_repair.button_pressed = tab == "repair"
 	_tab_salv.button_pressed = tab == "salvage"
 	_upgrade_page.visible = tab == "upgrade"
 	_repair_page.visible = tab == "repair"
 	_salvage_page.visible = tab == "salvage"
-	var weapons := tab == "upgrade"
-	_list.visible = weapons
-	_list_hint.visible = weapons
-	_w_name.visible = weapons
-	_w_tier.visible = weapons
+	_detail.show(tab != "upgrade")
 	if _msg_kind == "hint":
 		_msg.text = _hint_for_tab()
 	if tab == "salvage":
 		_refresh_salvage()
-		return
-	if tab == "repair":
+	elif tab == "repair":
 		_refresh_repair()
+	else:
+		_refresh_list()
+		_refresh_upgrade()
+	_lay()
+
+
+## Everything under what the page says, top to bottom. What the next level gives keeps its room; a long list of weapons rolls in what is left.
+func _lay() -> void:
+	if _detail == null:
 		return
-	_refresh_list()
-	_refresh_head()
-	_refresh_upgrade()
+	var y: float = SAID_Y + HouseLook.LINE * float(maxi(1, _msg.get_visible_line_count())) + 12.0
+	if tab != "upgrade":
+		var roll: ScrollContainer = _rolls[tab]
+		if tab == "repair":
+			_repair_hint.position.y = y
+			y += HouseLook.LINE + 6.0
+		var grid: VBoxContainer = _repair_grid if tab == "repair" else _salvage_grid
+		var tall: float = ROW_H * float(grid.get_child_count())
+		roll.position.y = y
+		roll.size.y = minf(tall, FOOT - HouseDetail.BIG - 40.0 - y)
+		_detail.place(roll.position.y + roll.size.y + 14.0, FOOT)
+		return
+	var under := 0.0
+	for c in _perk_box.get_children() + _forge_box.get_children():
+		under += c.custom_minimum_size.y
+	under += _needs.tall() + (HouseLook.LINE + 8.0 if _next_caption.text != "" else 0.0) + (48.0 if _name_row.visible else 0.0)
+	_list_roll.position.y = y
+	_list_roll.size.y = clampf(ROW_H * float(_list.get_child_count()), 0.0, maxf(ROW_H * 1.5, FOOT - 24.0 - y - under))
+	y += _list_roll.size.y + 8.0
+	if _name_row.visible:
+		_name_row.position.y = y
+		y += 48.0
+	_next_caption.position.y = y
+	if _next_caption.text != "":
+		y += HouseLook.LINE + 8.0
+	_perk_box.position.y = y
+	_forge_box.position.y = y
+	for c in _perk_box.get_children() + _forge_box.get_children():
+		y += c.custom_minimum_size.y
+	_needs.position.y = y + 4.0
+	y += _needs.tall() + 12.0
+	_stats.position.y = y
+	_stats.visible = y + HouseLook.LINE <= FOOT
 
 
 func _refresh_list() -> void:
 	_clear(_list)
 	for i in upgradable_slots():
 		var inst = WorldState.inventory[i]
-		var b := LampButton.new()
-		b.text = inst.get_display_name()
-		b.tag = inst.tier_tag().to_upper()
-		b.toggle_mode = true
-		b.button_pressed = i == selected_slot
-		b.align_left = true
+		var b := ShopRow.new()
+		b.kind = "pick"
+		b.title = inst.get_display_name()
+		b.mark = _tier_word(inst, true)
 		b.icon_tex = ItemData.get_texture(inst.item_id)
-		b.custom_minimum_size = Vector2(LEFT_W, 60)
+		b.selected = i == selected_slot
+		if inst.level >= WeaponUpgrades.LEGENDARY_LEVEL:
+			b.ink = HouseLook.TANGERINE
+		b.custom_minimum_size = Vector2(0, ROW_H)
 		b.pressed.connect(select_weapon.bind(i))
 		_list.add_child(b)
-
-
-## The weapon shown: its name (brass-gold once Legendary) and its level in a word.
-func _refresh_head() -> void:
-	var inst = _selected()
-	_name_row.visible = false
-	_w_name.visible = tab == "upgrade"
-	if inst == null or not WeaponUpgrades.can_upgrade(inst.item_id):
-		_w_name.text = "No weapon" if upgradable_slots().is_empty() else "Pick a weapon"
-		_w_name.add_theme_color_override("font_color", Lamp.DIM)
-		_w_tier.text = ""
-		return
-	if inst.level >= WeaponUpgrades.LEGENDARY_LEVEL and tab == "upgrade":
-		_name_row.visible = true                 # a legendary weapon: its name is a field (and RENAME), where the label was
-		_w_name.visible = false
-		if not _name_edit.has_focus():
-			_name_edit.text = inst.title
-	_w_name.text = inst.get_display_name()
-	_w_name.add_theme_color_override("font_color", Lamp.BRASS_HI if inst.level >= WeaponUpgrades.LEGENDARY_LEVEL else Lamp.TEXT)
-	_w_tier.text = _tier_word(inst, false)
 
 
 ## "LV 3" / "LEGENDARY" / "LEGENDARY +" — `mixed` gives "Lv 3" for a sentence.
@@ -515,47 +514,40 @@ func _clear(box: Node) -> void:
 func _refresh_upgrade() -> void:
 	_clear(_perk_box)
 	_clear(_forge_box)
-	_perk_box.visible = true
-	_forge_box.visible = false
 	_needs.set_rows([])
 	_next_caption.text = ""
-	_up_perks.text = ""
-	_up_perks.max_lines_visible = 2
-	_upgrade_btn.visible = true
-	_upgrade_btn.looks_off = true
-	var slots := upgradable_slots()
-	if slots.is_empty():
-		_up_perks.text = "Nothing here the bench can work on. Bring a gun, a blade, a bat or a hammer."
-		return
+	_name_row.visible = false
+	_stat_notes = []
+	_stats.queue_redraw()
 	var inst = _selected()
 	if inst == null or not WeaponUpgrades.can_upgrade(inst.item_id):
-		_up_perks.text = "Pick a weapon on the left."
 		return
-	_up_perks.text = _perks_line(inst)
-	_up_perks.max_lines_visible = 1
+	for r in ItemCompare.card(inst, null).get("rows", []):
+		if String(r["label"]) != "Stamina":
+			_stat_notes.append(["%s %s" % [r["label"], String(r["text"]).replace(" /s", "")], HouseLook.SAGE])
+	if inst.level >= WeaponUpgrades.LEGENDARY_LEVEL:
+		_name_row.visible = true
+		if not _name_edit.has_focus():
+			_name_edit.text = inst.title
 	if inst.level >= WeaponUpgrades.MAX_LEVEL:
-		_next_caption.text = "Fully upgraded"
-		_upgrade_btn.visible = false
+		_next_caption.text = "Fully upgraded."
 		return
 	var chk: Dictionary = WeaponUpgrades.check(inst, WorldState.inventory, WorldState.scrap)
 	if chk["heirloom"] and not chk["ok"]:
 		_refresh_forge(inst)
 		return
 	var to: int = inst.level + 1
-	var caption := "Next: Lv %d" % to if to < WeaponUpgrades.LEGENDARY_LEVEL else "Next: " + WeaponUpgrades.tier_name(to)
-	_next_caption.text = caption
 	var choices: Array = WeaponUpgrades.next_choices(inst)
-	var k := 0
+	_next_caption.text = ("Next: Lv %d." % to if to < WeaponUpgrades.LEGENDARY_LEVEL else "Next: %s." % WeaponUpgrades.tier_name(to)) + ("" if choices.is_empty() else " Pick one.")
 	for pid in choices:
-		_perk_box.add_child(_perk_card(inst, pid, k))
-		k += 1
+		_perk_box.add_child(_perk_row(inst, pid))
 	if choices.is_empty():
 		if WeaponUpgrades.is_plain_step(to):
 			var rd: Dictionary = WeaponUpgrades.perk(WeaponUpgrades.auto_perk(inst.item_id, to))
-			_perk_box.add_child(_info_card("", String(rd.get("name", "Reinforced")), String(rd.get("desc", ""))))
+			_perk_box.add_child(_offer_row("", String(rd.get("name", "Reinforced")), String(rd.get("desc", ""))))
 		else:
-			_perk_box.add_child(_info_card("", "Nothing new to take", "Every upgrade it can have is taken. This level only toughens it (+15% durability ceiling)."))
-	# What it needs, ticked or crossed against what you have.
+			_perk_box.add_child(_offer_row("", "Tougher", "+15% durability. It has every other upgrade already."))
+	# What it needs, against what you have.
 	var rows: Array = []
 	var scrap_need: int = int(chk["scrap"])
 	rows.append({"label": "Scrap", "need": str(scrap_need), "have": "you have %d" % WorldState.scrap, "ok": WorldState.scrap >= scrap_need})
@@ -564,15 +556,9 @@ func _refresh_upgrade() -> void:
 		rows.append({"label": "Spare", "need": WeaponUpgrades.feed_short(inst, int(chk["feed_level"])),
 			"have": ("your " + WorldState.inventory[fi].get_display_name()) if fi >= 0 else "none in your pack", "ok": fi >= 0})
 	_needs.set_rows(rows)
-	var needs_pick: bool = not choices.is_empty() and chosen_perk == ""
-	_upgrade_btn.looks_off = not chk["ok"] or needs_pick
-	if int(chk["feed_level"]) > 0 and _msg_kind == "hint":
-		_msg.text = "The spare is broken down for parts."
-	elif needs_pick and _msg_kind == "hint":
-		_msg.text = "Pick one of the two."
 
 
-## What the weapon already has, by name only — "Heavy Head · Door Breaker" (a long list stays one line; the numbers are on the cards when it matters).
+## What the weapon already has, by name only — "Heavy Head · Door Breaker" (the numbers are on the lines when it matters).
 func _perks_line(inst) -> String:
 	var names: PackedStringArray = []
 	for p in inst.perks:
@@ -584,168 +570,152 @@ func _perks_line(inst) -> String:
 	return line
 
 
-## One of the two upgrades on offer: click it to choose it (a warm light and CHOSEN); click the other and the choice moves.
-func _perk_card(inst, pid: String, _index: int) -> Control:
+func _perk_row(inst, pid: String) -> ShopRow:
 	var d: Dictionary = WeaponUpgrades.perk(pid)
-	var special: bool = WeaponUpgrades.is_mod(pid)
-	var card := LampCard.new()
-	card.name = "Card_" + pid
-	card.custom_minimum_size = Vector2((RIGHT_W - 14.0) * 0.5, 244)
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.held = pid == chosen_perk
-	var caption := "Special" if special else ""
-	if WeaponUpgrades.is_stat(pid):
-		caption = "Rank %d of %d" % [WeaponUpgrades.rank_of(inst, pid) + 1, WeaponUpgrades.cap_at(inst.level + 1, pid)]
-	var nm := Lamp.label(String(d.get("name", pid)), MenuLook.TEXT, Lamp.TEXT)
-	nm.clip_text = true
-	card.content.add_child(nm)
-	var ds := Lamp.label(WeaponUpgrades.describe(inst, pid), MenuLook.TEXT, Lamp.BODY, true)
-	ds.custom_minimum_size = Vector2(card.custom_minimum_size.x - 2.0 * card.margin, 0)
-	card.content.add_child(ds)
-	if caption != "":
-		card.content.add_child(Lamp.label(caption, MenuLook.TEXT, Words.GOLD if special else Lamp.LABEL))
-	card.chosen.connect(choose_perk.bind(pid))
-	return card
+	var row := _offer_row(pid, String(d.get("name", pid)), WeaponUpgrades.describe(inst, pid))
+	if WeaponUpgrades.is_mod(pid):
+		row.mark = "Special"
+		row.mark_ink = HouseLook.TANGERINE
+	elif WeaponUpgrades.is_stat(pid):
+		row.mark = "Rank %d of %d" % [WeaponUpgrades.rank_of(inst, pid) + 1, WeaponUpgrades.cap_at(inst.level + 1, pid)]
+	return row
 
 
-## A card with nothing to choose (the plain first step): the same look, no click.
-func _info_card(caption: String, name_text: String, desc: String) -> Control:
-	var card := LampCard.new()
-	card.name = "Card_info"
-	card.clickable = false
-	card.custom_minimum_size = Vector2(RIGHT_W, 130)
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	if caption != "":
-		card.content.add_child(Lamp.label(caption, MenuLook.TEXT, Lamp.LABEL))
-	card.content.add_child(Lamp.label(name_text, MenuLook.TEXT, Lamp.TEXT))
-	var ds := Lamp.label(desc, MenuLook.TEXT, Lamp.BODY, true)
-	ds.custom_minimum_size = Vector2(RIGHT_W - 2.0 * card.margin, 0)
-	card.content.add_child(ds)
-	return card
+## What a level gives, as one of his offers is written (`ShopRow` "perk"). `pid` "" = nothing to choose.
+func _offer_row(pid: String, name_text: String, desc: String) -> ShopRow:
+	var row := ShopRow.new()
+	row.kind = "perk"
+	row.name = "Card_" + (pid if pid != "" else "step")
+	row.set_meta("perk", pid)
+	row.title = name_text
+	row.say_about(desc)
+	var armed: bool = _armed == (pid if pid != "" else "step")
+	row.text = "Sure?" if armed else "Upgrade"
+	row.selected = armed or (pid != "" and pid == chosen_perk)
+	row.pressed.connect(press_perk.bind(pid))
+	return row
 
 
 # The heirloom forge: instalments + the crossing requirement.
 func _refresh_forge(inst) -> void:
-	_perk_box.visible = false
-	_forge_box.visible = true
 	var to: int = inst.level + 1
 	var need: Dictionary = WeaponUpgrades.HEIRLOOM[to]
 	var total: int = int(need["scrap"])
-	_next_caption.text = "The forge: %s" % WeaponUpgrades.tier_name(to)
-	var bar := ProgressBar.new()
-	bar.min_value = 0
-	bar.max_value = total
-	bar.value = mini(inst.forge_paid, total)
-	bar.custom_minimum_size = Vector2(RIGHT_W, 22)
-	bar.show_percentage = false
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Lamp.BRASS
-	var back := StyleBoxFlat.new()
-	back.bg_color = Lamp.WELL
-	back.border_color = Words.INK
-	back.set_border_width_all(3)
-	fill.border_color = Words.INK
-	fill.set_border_width_all(3)
-	bar.add_theme_stylebox_override("fill", fill)
-	bar.add_theme_stylebox_override("background", back)
-	_forge_box.add_child(bar)
+	_next_caption.text = "The forge: %s." % WeaponUpgrades.tier_name(to)
 	var owed: int = total - inst.forge_paid
 	_needs.set_rows([
-		{"label": "Scrap", "need": "%d put in" % total, "have": "%d in so far" % mini(inst.forge_paid, total), "ok": owed <= 0},
+		{"label": "Scrap", "need": "%d" % total, "have": "%d in so far" % mini(inst.forge_paid, total), "ok": owed <= 0},
 		{"label": "Door", "need": "out the lobby door %d×" % int(need["crossings"]), "have": "done %d×" % inst.crossings, "ok": inst.crossings >= int(need["crossings"])},
 	])
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	_forge_box.add_child(row)
-	var b1 := LampButton.new()
-	b1.custom_minimum_size = Vector2(170, 44)
-	b1.text = "Put in %d" % mini(FORGE_STEP, maxi(owed, 0))
-	b1.looks_off = owed <= 0 or WorldState.scrap <= 0
-	b1.pressed.connect(func(): if forge(FORGE_STEP) != "": b1.refuse())
-	row.add_child(b1)
-	var b2 := LampButton.new()
-	b2.custom_minimum_size = Vector2(330, 44)
-	b2.text = "Put in all I can (%d)" % mini(WorldState.scrap, maxi(owed, 0))
-	b2.looks_off = owed <= 0 or WorldState.scrap <= 0
-	b2.pressed.connect(func(): if forge(owed) != "": b2.refuse())
-	row.add_child(b2)
-	_forge_box.add_child(Lamp.label("Scrap put in stays in the weapon, whoever carries it next.", MenuLook.TEXT, Lamp.SOFT, true))
-	# The tier completes the moment it's paid AND crossed (forge_heirloom) — no separate button.
-	_upgrade_btn.visible = false
+	if owed > 0:
+		_forge_box.add_child(_forge_row("Put in %d" % mini(FORGE_STEP, owed), "Scrap put in stays in the weapon, whoever carries it next.", FORGE_STEP))
+		if mini(WorldState.scrap, owed) > FORGE_STEP:
+			_forge_box.add_child(_forge_row("Put in all you can", "%d scrap." % mini(WorldState.scrap, owed), owed))
+	# The tier completes the moment it's paid AND crossed (forge_heirloom) — no separate line.
+
+
+func _forge_row(title: String, about: String, amount: int) -> ShopRow:
+	var row := ShopRow.new()
+	row.kind = "perk"
+	row.title = title
+	row.say_about(about)
+	row.pressed.connect(func(): if forge(amount) != "": row.refuse())
+	return row
+
+
+## A line of the Repair / Salvage pages: the thing, its picture, a word at the right, and what a press does.
+func _thing_row(grid: VBoxContainer, inst, word: String, verb: String, ink: Color) -> ShopRow:
+	var row := ShopRow.new()
+	row.icon_tex = ItemData.get_texture(inst.item_id)
+	row.title = inst.get_display_name()
+	if inst.count > 1:
+		row.title += " x%d" % inst.count
+	if inst.level >= WeaponUpgrades.LEGENDARY_LEVEL:
+		row.ink = HouseLook.TANGERINE
+	row.price = word
+	row.price_ink = ink
+	row.text = verb
+	row.custom_minimum_size = Vector2(0, ROW_H)
+	row.mouse_entered.connect(_show_thing.bind(row, inst))
+	row.focus_entered.connect(_show_thing.bind(row, inst))
+	grid.add_child(row)
+	return row
+
+
+## The line you are on is the lit one, and the foot of the page tells about it.
+func _show_thing(row: ShopRow, inst) -> void:
+	for r in row.get_parent().get_children():
+		if r is ShopRow:
+			r.selected = r == row
+	var notes: Array = []
+	if inst.level > 1:
+		notes.append([_tier_word(inst, true), HouseLook.CHALK])
+	if _condition(inst) != "":
+		notes.append([_condition(inst).capitalize() if not _condition(inst).contains("/") else _condition(inst), HouseLook.CORAL if inst.is_depleted else HouseLook.SAGE])
+	_detail.tell(inst.item_id, notes)
+	_lay()
+
+
+func _say_none(grid: VBoxContainer, t: String) -> void:
+	var l := HouseLook.label(t, HouseLook.TEXT, HouseLook.SAGE)
+	var room := MarginContainer.new()
+	room.add_theme_constant_override("margin_left", int(PAD))
+	room.custom_minimum_size = Vector2(0, ROW_H)
+	room.add_child(l)
+	grid.add_child(room)
 
 
 func _refresh_repair() -> void:
-	_clear(_repair_grid)
-	var any := false
+	var was: Variant = _clear_things(_repair_grid)
 	var uses: int = WorldState.toolbox_uses()
-	_repair_hint.text = "Mending takes a Toolbox. You have none." if uses <= 0 else "Toolbox: %d repair%s left." % [uses, "" if uses == 1 else "s"]
+	_repair_hint.text = "You need a Toolbox. You have none." if uses <= 0 else "Toolbox: %d repair%s left." % [uses, "" if uses == 1 else "s"]
+	var on: ShopRow = null
 	for i in WorldState.inventory.size():
 		var inst = WorldState.inventory[i]
 		if not WeaponUpgrades.needs_mending(inst):
 			continue
-		any = true
-		var disp_name: String = inst.get_display_name()
-		if inst.level > 1:
-			disp_name += "  " + inst.tier_label()
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 16)
-		_repair_grid.add_child(row)
-		var n := Lamp.label(disp_name, MenuLook.TEXT, Lamp.BRASS_HI if inst.level >= WeaponUpgrades.LEGENDARY_LEVEL else Lamp.TEXT)
-		n.custom_minimum_size = Vector2(380, 44)
-		n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		n.clip_text = true
-		row.add_child(n)
-		var st := Lamp.label(_condition(inst), MenuLook.TEXT, Lamp.RED if inst.is_depleted else Lamp.SOFT)
-		st.custom_minimum_size = Vector2(330, 44)
-		st.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		row.add_child(st)
-		var b := LampButton.new()
-		b.custom_minimum_size = Vector2(260, 44)
-		b.text = "Repair"
-		b.looks_off = uses <= 0                           # dim but pressable: pressing says what is missing, in red
-		b.pressed.connect(func(): if repair(i) != "": b.refuse())
-		row.add_child(b)
-	if not any:
-		_repair_grid.add_child(Lamp.label("Nothing you're carrying needs mending.", MenuLook.TEXT, Lamp.DIM))
+		var word := "Broken" if inst.is_depleted else ("%d/%d" % [inst.current_durability, inst.get_max_durability()] if inst.current_durability < inst.get_max_durability() else "Damaged")
+		var row := _thing_row(_repair_grid, inst, word, "Repair", HouseLook.CORAL if inst.is_depleted else HouseLook.SAGE)
+		row.looks_off = uses <= 0                           # pressing says what is missing
+		row.pressed.connect(func(): if repair(i) != "": row.refuse())
+		row.set_meta("inst", inst)
+		if on == null or inst == was:
+			on = row
+	_repair_hint.add_theme_color_override("font_color", HouseLook.CORAL if uses <= 0 and on != null else HouseLook.CHALK)
+	if on == null:
+		_say_none(_repair_grid, "Nothing you carry needs mending.")
+	else:
+		_show_thing(on, on.get_meta("inst"))
 
 
 # --- SALVAGE ---------------------------------------------------------------------------
 func _refresh_salvage() -> void:
-	_clear(_salvage_grid)
-	var any := false
+	var was: Variant = _clear_things(_salvage_grid)
+	var on: ShopRow = null
 	for i in WorldState.inventory.size():
 		var inst = WorldState.inventory[i]
 		if not Salvage.can_salvage(inst):
 			continue
-		any = true
-		var disp_name: String = inst.get_display_name()
-		if inst.count > 1:
-			disp_name += "  x%d" % inst.count
-		if inst.level > 1:
-			disp_name += "  " + inst.tier_label()
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 16)
-		_salvage_grid.add_child(row)
-		var n := Lamp.label(disp_name, MenuLook.TEXT, Lamp.BRASS_HI if inst.level >= WeaponUpgrades.LEGENDARY_LEVEL else Lamp.TEXT)
-		n.custom_minimum_size = Vector2(380, 44)
-		n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		n.clip_text = true
-		row.add_child(n)
-		var st := Lamp.label(_condition(inst), MenuLook.TEXT, Lamp.SOFT)
-		st.custom_minimum_size = Vector2(330, 44)
-		st.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		row.add_child(st)
-		var b := LampButton.new()
-		b.custom_minimum_size = Vector2(260, 44)
-		var v: int = Salvage.value_of(inst)
-		b.text = ("Sure?  +%d scrap" if _confirm_salvage == inst else "Break down  +%d") % v
-		if _confirm_salvage == inst:
-			b.solid = true
-		b.pressed.connect(salvage.bind(i))
-		row.add_child(b)
-	if not any:
-		_salvage_grid.add_child(Lamp.label("Nothing you're carrying is worth breaking down.", MenuLook.TEXT, Lamp.DIM))
+		var row := _thing_row(_salvage_grid, inst, "+%d" % Salvage.value_of(inst), "Sure?" if _confirm_salvage == inst else "Scrap it", HouseLook.MINT)
+		row.pressed.connect(func(): salvage(i))
+		row.set_meta("inst", inst)
+		if on == null or inst == was:
+			on = row
+	if on == null:
+		_say_none(_salvage_grid, "Nothing you carry is worth breaking down.")
+	else:
+		_show_thing(on, on.get_meta("inst"))
+
+
+## Empties a page of things and says which one was lit.
+func _clear_things(grid: VBoxContainer) -> Variant:
+	var was: Variant = null
+	for r in grid.get_children():
+		if r is ShopRow and r.selected:
+			was = r.get_meta("inst", null)
+	_clear(grid)
+	_detail.clear()
+	return was
 
 
 func _condition(inst) -> String:
@@ -756,7 +726,7 @@ func _condition(inst) -> String:
 	var max_d: int = inst.get_max_durability()
 	var t := ""
 	if max_d > 0 and not inst.get_data().get("single_use", false):
-		t = "%d/%d durability" % [inst.current_durability, max_d]
+		t = "Durability %d/%d" % [inst.current_durability, max_d]
 	if inst.is_damaged:
 		t += ("  " if t != "" else "") + "damaged"
 	return t
@@ -777,7 +747,7 @@ func salvage(slot: int) -> int:
 	if Salvage.needs_confirm(inst) and _confirm_salvage != inst:
 		_confirm_salvage = inst
 		_clear_msg()
-		_say("Break down %s? Press again — it's gone for good." % inst.get_display_name())
+		_say("Press again. It is gone for good.")
 		refresh()
 		return 0
 	_confirm_salvage = null

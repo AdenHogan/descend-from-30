@@ -380,7 +380,7 @@ func _test_workbench_ui() -> void:
 	ui.select_weapon(1)
 	var cap_txt: String = ui._next_caption.text
 	check(cap_txt.contains("Lv 4") and not cap_txt.contains("TUNING"), "what the next level is is the caption, and there are no tuning points any more (%s)" % cap_txt)
-	check(ui._needs.text.contains("Spare") and ui._needs.text.contains("none in your pack") and ui._upgrade_btn.looks_off, "a missing spare is a crossed row, and the button looks off (but stays pressable)")
+	check(ui._needs.text.contains("Spare") and ui._needs.text.contains("none in your pack") , "a missing spare is a coral row")
 	WorldState.scrap = 60
 	ui.close()
 	check(not get_tree().paused and not ui.visible, "closing restores play")
@@ -924,16 +924,16 @@ func _test_bench_repair_and_forge_ui() -> void:
 	check(ui._repair_page.visible and not ui._upgrade_page.visible and not ui._salvage_page.visible, "the Repair tab shows")
 	check(ui._repair_grid.get_child_count() == 1, "it lists exactly the weapon that needs mending, not the whole one (%d rows)" % ui._repair_grid.get_child_count())
 	var row: Node = ui._repair_grid.get_child(0)
-	var btn: LampButton = row.get_child(2)
+	var btn: ShopRow = row
 	check(btn.text == "Repair" and not btn.looks_off and ui._repair_hint.text.contains("1 repair left"), "the button is lit with a Toolbox in the pack (%s)" % ui._repair_hint.text)
 	check(ui.repair(0) == "" and h.current_durability == h.get_max_durability() and WorldState.scrap == 100, "pressing it mends in full and takes no scrap")
 	check(ui._msg_kind == "ok" and ui._msg.text.contains("good as new"), "…and says so in green (%s)" % ui._msg.text)
-	check(ui._repair_grid.get_child_count() == 1 and ui._repair_grid.get_child(0) is Label, "…and the list now says nothing needs mending")
+	check(ui._repair_grid.get_child_count() == 1 and not (ui._repair_grid.get_child(0) is ShopRow), "…and the list now says nothing needs mending")
 	h.current_durability = 0
 	h.is_depleted = true
 	ui.refresh()
 	row = ui._repair_grid.get_child(0)
-	btn = row.get_child(2)
+	btn = row
 	check(btn.looks_off and not btn.disabled, "no Toolbox left: the button is dim but pressable")
 	check(ui.repair(0).contains("need a Toolbox") and ui._msg_kind == "err" and h.is_depleted, "…pressing it says what is missing, in red, and mends nothing")
 	# the legendary name field is on the Upgrade tab, in the header
@@ -944,7 +944,7 @@ func _test_bench_repair_and_forge_ui() -> void:
 	WorldState.scrap = 30
 	ui.show_tab("upgrade")
 	ui.select_weapon(0)
-	check(ui._name_row.visible and not ui._w_name.visible and ui._name_edit.text == "Doorstop", "a legendary weapon's name is a field in the header (%s)" % ui._name_edit.text)
+	check(ui._name_row.visible and ui._name_edit.text == "Doorstop", "a legendary weapon's name is a field in the header (%s)" % ui._name_edit.text)
 	check(ui.rename("Grandad") == "" and legend.title == "Grandad", "renamed from the bench")
 	check(ui._forge_box.get_child_count() > 0 and ui._perk_box.get_child_count() == 0, "past Legendary, the Upgrade tab is the forge")
 	check(ui.forge(25) == "" and legend.forge_paid == 25 and WorldState.scrap == 5, "Put in 25")

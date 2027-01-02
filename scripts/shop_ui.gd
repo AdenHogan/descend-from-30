@@ -8,8 +8,8 @@ extends CanvasLayer
 const SCREEN := Vector2(1152, 648)
 const PAD := 64.0                           # (the words start at x 64, as on the save slots)
 const PAGE_W := 640                         # the slice
-const PLAIN_BLACK := true                   # the page is plain black (the owner's pick, 2027-01-02); false = the wallpaper
-const BIG := 112.0                          # the thing you are on, shown at twice its size under the lines
+const GROUND := "brick"                      # the corridor's wallpaper in his own colour (HouseLook.GROUNDS)
+const BIG := HouseDetail.BIG
 const TEXT_W := 512.0
 const STAMP_BEAT := 0.55                    # seconds a chosen offer sits lit before the page moves on
 const ROW_H := 52.0
@@ -31,7 +31,9 @@ var money_label: Label = null
 var dialogue_label: Label = null
 var detail_label: Label = null
 var detail_pic: Control = null              # ...its picture, and what it would be to you
-var _told: Dictionary = {}                  # {item_id, notes: [[words, colour]]}: what the foot of the page tells about
+var detail: HouseDetail = null
+var _told: Dictionary:
+	get: return detail.told
 var _tell_rows := 0                         # how many lines stand above it
 var rows_box: VBoxContainer = null
 var buy_buttons: Array = []
@@ -81,7 +83,7 @@ func _build_ui() -> void:
 	add_child(sheet)
 	sheet.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sheet.draw.connect(func():
-		var paper := HouseLook.sheet(PAGE_W, int(SCREEN.y), PLAIN_BLACK)
+		var paper := HouseLook.sheet(PAGE_W, int(SCREEN.y), GROUND)
 		sheet.draw_texture_rect(paper, Rect2(Vector2.ZERO, paper.get_size() * 4.0), false))
 
 	var title := HouseLook.label("Merchant", HouseLook.HEAD)
@@ -104,14 +106,9 @@ func _build_ui() -> void:
 	sheet.add_child(upgrades_box)
 	rows_box = _column(0)
 	sheet.add_child(rows_box)
-	detail_label = HouseLook.label("", HouseLook.TEXT, HouseLook.CHALK, TEXT_W)          # what the ware you are on is
-	detail_label.max_lines_visible = 3
-	detail_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	sheet.add_child(detail_label)
-	detail_pic = Control.new()
-	detail_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	detail_pic.draw.connect(_draw_detail)
-	sheet.add_child(detail_pic)
+	detail = HouseDetail.new(sheet, PAD, TEXT_W)          # what the thing you are on is
+	detail_label = detail.words
+	detail_pic = detail.pic
 	sell_box = _column(0)
 	sell_roll = ScrollContainer.new()                  # a full backpack is longer than the page
 	sell_roll.position = Vector2(0, TOP)
@@ -123,11 +120,11 @@ func _build_ui() -> void:
 
 	var x := PAD
 	tab_shop_btn = _tab_button("Buy", x, func(): _show_tab("shop", true))
-	x += tab_shop_btn.size.x + 36.0
+	x += HouseLook.wide("Buy") + 36.0
 	tab_sell_btn = _tab_button("Sell", x, func(): _show_tab("sell", true))
-	x += tab_sell_btn.size.x + 36.0
+	x += HouseLook.wide("Sell") + 36.0
 	tab_upg_btn = _tab_button("His offer", x, func(): _show_tab("upgrades", true))
-	x += tab_upg_btn.size.x + 36.0
+	x += HouseLook.wide("His offer") + 36.0
 	_tab_button("Leave", x, close).toggle_mode = false
 
 
@@ -509,72 +506,19 @@ func _tell_first_ware() -> void:
 		_show_ware_detail(0)
 
 
-## The thing you are on stands large under the lines, with what it is beside it. A long list leaves it no room: then only the words.
 func _place_detail(rows: int) -> void:
 	var y: float = rows_box.position.y + float(rows) * (ROW_H + 1.0) + 14.0
 	if active_tab == "sell":
 		y = minf(y + HouseLook.LINE, FOOT - BIG - 24.0)          # (the line that says how many more he takes; a full pack rolls above it)
 		sell_roll.size.y = y - 14.0 - sell_roll.position.y
-	var notes: float = HouseLook.LINE if not _told.get("notes", []).is_empty() else 0.0
-	var big := FOOT - y >= BIG + 12.0
-	if big:                                                      # ...and never at the price of its words
-		_size_detail(TEXT_W - BIG - 24.0)
-		big = y + 10.0 + _words_tall() + notes <= FOOT
-	if not big:
-		_size_detail(TEXT_W)
-	var lines: int = clampi(int((FOOT - y - (10.0 if big else 0.0)) / HouseLook.LINE), 1, 6)
-	detail_label.max_lines_visible = lines
-	detail_label.position = Vector2(PAD + (BIG + 24.0 if big else 0.0), y + (10.0 if big else 0.0))
-	detail_label.size.y = HouseLook.LINE * lines + 9.0
-	detail_pic.position = Vector2(PAD, y)
-	detail_pic.size = Vector2(TEXT_W, BIG)
-	detail_pic.set_meta("big", big)
-	detail_pic.set_meta("notes_at", detail_label.position.y - y + _words_tall() + 27.0 if y + _words_tall() + notes + (10.0 if big else 0.0) <= FOOT + 2.0 else -1.0)
-	detail_pic.queue_redraw()
-
-
-func _size_detail(wide: float) -> void:
-	detail_label.max_lines_visible = -1
-	detail_label.custom_minimum_size.x = wide
-	detail_label.size = Vector2(wide, 0)
-
-
-func _words_tall() -> float:
-	return HouseLook.LINE * float(detail_label.get_line_count())
-
-
-func _draw_detail() -> void:
-	if not _told.has("item_id"):
-		return
-	if detail_pic.get_meta("big", false):
-		Lamp.thing(detail_pic, ItemData.get_texture(_told["item_id"]), Vector2(BIG, BIG) * 0.5, BIG, Color.WHITE, Color(0, 0, 0, 0), HouseLook.RIM)
-	var y: float = detail_pic.get_meta("notes_at", -1.0)
-	if y < 0.0:
-		return
-	var x: float = detail_label.position.x - PAD
-	for n in _told["notes"]:
-		if x + HouseLook.wide(n[0]) > TEXT_W:
-			break
-		HouseLook.write(detail_pic, Vector2(x, y), n[0], n[1])
-		x += HouseLook.wide(n[0]) + 24.0
+	detail.place(y, FOOT)
 
 
 ## What a thing would be to you: a weapon against the one in your hand, anything else by how many you carry already.
 func _notes_on(item_id: String, inst = null) -> Array:
-	var out: Array = []
-	var plain := ItemInstance.new()                              # (the one he sells is as made)
-	plain.setup(item_id)
-	var card: Dictionary = ItemCompare.card(inst if inst != null else plain, ItemCompare.held_weapon())
-	if not card.is_empty():
-		for r in card["rows"]:
-			if String(card["vs"]) == "" or inst == ItemCompare.held_weapon():
-				if out.size() < 2:
-					out.append(["%s %s" % [r["label"], r["text"]], HouseLook.SAGE])
-			elif int(r["tone"]) != 0:
-				out.append(["%s %s" % [r["label"], String(r["delta"]).get_slice(" ", 1)], HouseLook.MINT if int(r["tone"]) > 0 else HouseLook.CORAL])
-		return out
-	if inst != null:
-		return out
+	var notes: Array = HouseDetail.weapon_notes(item_id, inst)
+	if not notes.is_empty() or inst != null:
+		return notes
 	var n := 0
 	for it in WorldState.inventory:
 		if it != null and it.item_id == item_id:
@@ -583,8 +527,7 @@ func _notes_on(item_id: String, inst = null) -> Array:
 
 
 func _tell(item_id: String, notes: Array) -> void:
-	_told = {"item_id": item_id, "notes": notes}
-	detail_label.text = String(ItemData.get_item(item_id).get("description", ""))
+	detail.tell(item_id, notes)
 	_lay()
 
 
@@ -599,8 +542,7 @@ func _show_sale_detail(i: int) -> void:
 
 
 func _tell_first_sale() -> void:
-	_told = {}
-	detail_label.text = ""
+	detail.clear()
 	_tell_rows = 0
 	for b in sell_buttons:
 		_tell_rows += 1 if b != null else 0

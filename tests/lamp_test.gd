@@ -682,42 +682,46 @@ func _test_workbench() -> void:
 	wb.open()
 	await _frames(3)
 	check(wb.visible and get_tree().paused, "the bench pauses the game while it is open")
-	check(wb._backdrop != null and wb._backdrop.size == Vector2(1152, 648), "the room goes dark behind it, the whole screen, and the page lies straight on that (%s)" % str(wb._backdrop.size))
+	await get_tree().create_timer(0.35).timeout
+	check(wb._bench_pic.size == Vector2(1152, 648) and wb.PAGE_W < 700, "the page is a slice down the left; the bench itself stands beside it")
 	for tab in ["upgrade", "repair", "salvage"]:
 		wb.show_tab(tab)
 		await _frames(3)
-		var t: String = _type_audit(wb._card)
+		var t: String = _type_audit(wb._card, HouseLook.FONT)
 		check(t == "", "%s: only the menus' face, only the sizes (%s)" % [tab, t])
 		var o: String = _outside(wb._card)
 		check(o == "", "%s: everything lies inside the panel (%s)" % [tab, o])
 	wb.show_tab("upgrade")
 	await _frames(2)
 	# the checklist, against what you have
-	check(wb._upgrade_btn.text == "Upgrade" and wb._upgrade_btn.solid, "Lv1 -> 2: the button says UPGRADE")
 	check(wb._needs.rows.size() == 1 and wb._needs.rows[0]["label"] == "Scrap" and not wb._needs.rows[0]["ok"] and String(wb._needs.rows[0]["have"]).contains("20"),
-		"with 20 scrap the SCRAP row is crossed and says what you have (%s)" % wb._needs.text)
-	check(wb._upgrade_btn.looks_off and not wb._upgrade_btn.disabled, "…the button looks off, but stays pressable")
-	wb._on_upgrade_pressed()
-	check(wb._msg_kind == "err" and wb._msg.text.contains("30 scrap") and h1.level == 1 and WorldState.scrap == 20, "pressing it says why, in red (%s) and spends nothing" % wb._msg.text)
+		"with 20 scrap the SCRAP row is coral and says what you have (%s)" % wb._needs.text)
+	var step: ShopRow = wb._perk_box.get_child(0)
+	check(step.text == "Upgrade" and not step.disabled, "Lv1 -> 2: one line, and a press would upgrade")
+	step.pressed.emit()
+	check(wb._msg_kind == "err" and wb._msg.text.contains("30 scrap") and h1.level == 1 and WorldState.scrap == 20, "pressing it says why, in coral, at the first press (%s) and spends nothing" % wb._msg.text)
 	WorldState.scrap = 400
 	wb.refresh()
-	check(wb._needs.rows[0]["ok"] and not wb._upgrade_btn.looks_off, "with the scrap the row is ticked and the button lights")
-	wb._on_upgrade_pressed()
-	check(h1.level == 2 and wb._msg_kind == "ok" and wb._msg.text.contains("Upgraded to Lv 2"), "it upgrades, and says so in green (%s)" % wb._msg.text)
+	check(wb._needs.rows[0]["ok"], "with the scrap the row is mint")
+	wb._perk_box.get_child(0).pressed.emit()
+	check(h1.level == 1 and WorldState.scrap == 400 and wb._perk_box.get_child(0).text == "Sure?", "the first press only asks")
+	wb._perk_box.get_child(0).pressed.emit()
+	check(h1.level == 2 and wb._msg_kind == "ok" and wb._msg.text.contains("Upgraded to Lv 2"), "the second upgrades, and says so in mint (%s)" % wb._msg.text)
 	# Lv2 -> 3: a pick of two
-	check(wb._upgrade_btn.text == "Upgrade" and not wb._next_caption.text.contains("REINFORCE") and not wb._next_caption.text.contains("TEMPER"), "Lv2 -> 3: still UPGRADE (the old button said REINFORCE here)")
-	var cards: Array = wb._perk_box.find_children("Card_*", "LampCard", true, false)
-	check(cards.size() == 2 and wb._upgrade_btn.looks_off, "two cards to choose from, and the button waits for a choice")
-	wb._on_upgrade_pressed()
-	check(wb._msg.text.contains("Pick one") and h1.level == 2, "pressing it early says to pick one (%s)" % wb._msg.text)
-	cards[0].chosen.emit()
+	var cards: Array = wb._perk_box.find_children("Card_*", "ShopRow", true, false)
+	check(cards.size() == 2 and not wb._next_caption.text.contains("REINFORCE"), "two lines to choose from")
+	cards[0].pressed.emit()
 	await _frames(2)
-	cards = wb._perk_box.find_children("Card_*", "LampCard", true, false)
-	check(cards[0].held and not cards[1].held and not wb._upgrade_btn.looks_off, "a click lights the card (CHOSEN) and the button")
-	var t3: String = _type_audit(wb._card)
-	check(t3 == "", "with the cards up: only the kit's faces and sizes (%s)" % t3)
-	wb._on_upgrade_pressed()
-	check(h1.level == 3 and wb._msg.text.contains("Upgraded to Lv 3") and not wb._msg.text.contains("tuning"), "Lv3, and the message is just what was done - there are no tuning points to point at (%s)" % wb._msg.text)
+	cards = wb._perk_box.find_children("Card_*", "ShopRow", true, false)
+	check(cards[0].selected and cards[0].text == "Sure?" and not cards[1].selected and h1.level == 2, "a press lights the one and asks")
+	cards[1].pressed.emit()
+	await _frames(2)
+	cards = wb._perk_box.find_children("Card_*", "ShopRow", true, false)
+	check(cards[1].selected and not cards[0].selected and h1.level == 2, "a press on the other only moves the question")
+	var t3: String = _type_audit(wb._card, HouseLook.FONT)
+	check(t3 == "", "with the offers up: only the page's face and sizes (%s)" % t3)
+	cards[1].pressed.emit()
+	check(h1.level == 3 and wb._msg.text.contains("Upgraded to Lv 3") and not wb._msg.text.contains("tuning"), "Lv3, and the message is just what was done (%s)" % wb._msg.text)
 	# Lv3 -> 4: a spare is stripped for parts
 	check(wb._needs.rows.size() == 2 and wb._needs.rows[1]["label"] == "Spare" and wb._needs.rows[1]["ok"] and String(wb._needs.rows[1]["have"]).begins_with("your "), "the spare is a row of its own, ticked when you carry one (%s)" % wb._needs.text)
 	check(wb._next_caption.text.contains("Lv 4") and not wb._next_caption.text.contains("TUNING"), "the caption names the level (%s)" % wb._next_caption.text)
@@ -728,11 +732,31 @@ func _test_workbench() -> void:
 	await _frames(3)
 	check(wb._msg.text.contains("One use mends"), "REPAIR says in one line what it costs you (%s)" % wb._msg.text)
 	check(wb._repair_grid.get_child_count() == 1, "one row for the worn weapon (%d)" % wb._repair_grid.get_child_count())
-	var rbtn: LampButton = wb._repair_grid.get_child(0).get_child(2)
+	var rbtn: ShopRow = wb._repair_grid.get_child(0)
 	check(rbtn.text == "Repair" and rbtn.looks_off, "with no Toolbox in the pack the button looks off, whatever scrap there is (%s)" % rbtn.text)
 	var ro: String = _outside(wb._card)
 	check(ro == "", "the repair rows lie inside the panel (%s)" % ro)
 	check(wb._repair_grid.get_global_rect().end.y <= wb._card.get_global_rect().end.y, "…and the list ends above the foot of the panel")
+	# a full pack of weapons at every level: what the next level gives, and what it takes, stand above the foot
+	WorldState.scrap = 10
+	var worst := ""
+	for lv in range(1, 9):
+		WorldState.inventory.clear()
+		for id in ["002", "001", "017", "004", "002", "017"]:
+			var w = _weapon(id)
+			w.level = lv
+			w.title = "The Last Word" if lv >= 5 else ""
+			WorldState.inventory.append(w)
+		for i in WorldState.inventory.size():
+			wb.show_tab("upgrade")
+			wb.select_weapon(i)
+			for c in wb._perk_box.get_children():
+				if c.about.get_line_count() != HouseLook.lines_of(c.about.text, ShopRow.RIGHT - ShopRow.LEFT):
+					worst += "%s is measured wrong; " % c.title
+			var low: float = wb._needs.position.y + wb._needs.tall()
+			if low > wb.FOOT or wb._list_roll.size.y < wb.ROW_H:
+				worst += "%s Lv%d ends at %.0f; " % [WorldState.inventory[i].item_id, lv, low]
+	check(worst == "", "six weapons, every level: all of it fits on the page (%s)" % worst)
 	wb.close()
 	check(not wb.visible and get_tree().paused == was_paused, "closing puts the pause back exactly as it was")
 	wb.queue_free()
@@ -793,6 +817,7 @@ func _test_shop() -> void:
 		shop._place_detail(n_wares)
 		var foot_y: float = shop.detail_label.global_position.y + float(shop.detail_label.max_lines_visible) * (HouseLook.FONT.get_height(HouseLook.TEXT) + HouseLook.LEADING)
 		check(shop.detail_label.position.y - shop.rows_box.position.y >= float(n_wares) * (shop.rows_box.get_child(0).size.y + 1.0) and foot_y <= shop.FOOT + 8.0, "%d wares: what one is stands under them, on the screen (foot %.0f)" % [n_wares, foot_y])
+	shop.detail.tell("010", [])                       # (a thing with few words: a long description comes before the picture)
 	shop._place_detail(4)
 	check(shop.detail_pic.get_meta("big") and shop.detail_label.position.x >= shop.PAD + shop.BIG, "the ware you are on stands large beside its words")
 	for ware in ItemData.items:

@@ -5,7 +5,7 @@
 ## Where things stand
 
 - **Round 90: a sword is carried out in front like a fencer's; everybody's eyes one width** (`tools/art/eyes.py`); LinkedIn banners in `docs/logo/studio/`.
-- **Round 93: the new look.** The owner chose: **the shop on plain black** (in the game: straight edge, list, the thing you are on large below with what it would be to you) and **the wallpaper for the workbench** (sent as a picture, `docs/promo/bench_mock.py.txt`, NOT built: build `workbench_ui.gd` that way on a yes, all three tabs, heirloom forge and renaming included). Then the other screens, each asked first. Ruled out: CLAUDE.md 93.
+- **Round 93: the new look is in the shop and the workbench** (CLAUDE.md 93 has the rules and what was ruled out). Flat black was "a little dull", so the merchant has the same wallpaper recoloured: brick red is in the game, navy / umber / slate were sent beside it (`shop_ui.gd` `GROUND`), waiting for their pick. Next on a yes: the sprinkler map, pause, settings, save slots, Legacy, each asked first.
 - **Round 92: two trailers (`docs/promo/moving/`), speech bubbles keep off the player's face, and a mock-up of a shop with no gold and our own pixel face, waiting for the owner's yes** (`tools/art/house_font.py`, STATUS_LOG round 92).
 - **Round 91: a muzzle flash in the game** (`scripts/muzzle_flash.gd`; there was none), and action loops as GIF and MP4 in `docs/promo/moving/`. Waiting for the owner's eye: the flash in play, by day and by night.
 - **Round 90 (b): pictures to post in `docs/promo/`** (17 JPGs, 11 MB); Joe's jacket and shirt cleaned (`tools/art/joe_look.py`), throwing hands made whole, body flames no longer float, neighbours hold a sword low.

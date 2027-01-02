@@ -13,10 +13,14 @@ const WORD := 36
 const HEAD := 48
 const LINE := 30.0                                  # from one line of TEXT to the next
 const CAP := 0.75                                   # a capital's height, in the face's own size
-const PAPER := Color(0.082, 0.208, 0.196)          # the wallpaper, in shade
-const BLACK := Color(0.043, 0.043, 0.051)          # the other ground on trial
-const RIM := Color(0.33, 0.34, 0.38)               # a thing's outline on black: a dark one would sink into the page
-const PATTERN := Color(0.106, 0.247, 0.231)        # its diamonds
+## The corridor's wallpaper, in shade, and its diamonds: a place has its own colour of it.
+const GROUNDS := {
+	"green": [Color(0.082, 0.208, 0.196), Color(0.106, 0.247, 0.231)],       # as it hangs in the corridor: the workbench
+	"navy": [Color(0.098, 0.137, 0.224), Color(0.129, 0.176, 0.275)],
+	"brick": [Color(0.243, 0.106, 0.110), Color(0.290, 0.137, 0.137)],
+	"umber": [Color(0.196, 0.137, 0.090), Color(0.239, 0.173, 0.114)],
+	"slate": [Color(0.133, 0.145, 0.169), Color(0.169, 0.184, 0.212)],
+}
 const CHALK := Color(0.95, 0.95, 0.91)
 const SOFT := Color(0.80, 0.87, 0.82)             # what a thing does, under its name
 const SAGE := Color(0.62, 0.75, 0.69)              # said quietly; what you are not on
@@ -48,6 +52,15 @@ static func wide(s: String, px: int = TEXT) -> float:
 	return FONT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 
 
+## How many lines `s` takes in `width`, before anything is on the page.
+static func lines_of(s: String, width: float, px: int = TEXT) -> int:
+	var p := TextParagraph.new()
+	p.add_string(s, FONT, px)
+	p.width = width
+	p.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	return maxi(1, p.get_line_count())
+
+
 ## Words on a baseline, cut short with dots when there is no room.
 static func write(ci: CanvasItem, at: Vector2, s: String, col: Color, room: float = 2000.0, px: int = TEXT) -> void:
 	while wide(s, px) > room and s.length() > 2:
@@ -64,24 +77,25 @@ static func strip(ci: CanvasItem, rect: Rect2, k: float) -> void:
 
 static var _sheets: Dictionary = {}
 
-## The page: wallpaper (or plain `BLACK`), `across` wide and the whole screen tall, in the game's big pixels. A salmon edge, and its shadow on what is behind. Made once.
-static func sheet(across: int, tall: int, plain: bool = false) -> Texture2D:
-	var key := Vector3i(across, tall, int(plain))
+## The page: wallpaper in the colour `ground`, `across` wide and the whole screen tall, in the game's big pixels. A salmon edge, and its shadow on what is behind. Made once.
+static func sheet(across: int, tall: int, ground: String = "green") -> Texture2D:
+	var key := "%d %d %s" % [across, tall, ground]
 	if _sheets.has(key):
 		return _sheets[key]
 	var w := across / P + 6
 	var h := tall / P
 	var img := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
 	var edge := across / P
-	var ground := BLACK if plain else PAPER
+	var paper: Color = GROUNDS[ground][0]
+	var motif: Color = GROUNDS[ground][1]
 	for y in h:
 		for x in w:
 			if x < edge - 2:
 				var dx: int = absi(posmod(x + (9 if (y / 9) % 2 == 1 else 0), 18) - 9)
 				var dy: int = absi(posmod(y, 9) - 4)
-				img.set_pixel(x, y, PATTERN if not plain and (dx + dy == 3 or dx + dy == 0) else ground)
+				img.set_pixel(x, y, motif if dx + dy == 3 or dx + dy == 0 else paper)
 			elif x < edge:
-				img.set_pixel(x, y, ground.darkened(0.35) if x == edge - 2 else SALMON)
+				img.set_pixel(x, y, paper.darkened(0.35) if x == edge - 2 else SALMON)
 			elif x < edge + 5:
 				img.set_pixel(x, y, Color(0.02, 0.03, 0.04, 0.45 if x < edge + 3 else 0.22))
 	_sheets[key] = ImageTexture.create_from_image(img)

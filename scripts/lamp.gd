@@ -174,14 +174,14 @@ static func shape_of(tex: Texture2D) -> Texture2D:
 
 
 ## An item's icon with a dark line round it, and outside that a second line in `ring` when it has one (in the hand, under the pointer, will craft).
-static func thing(ci: CanvasItem, tex: Texture2D, centre: Vector2, side: float, tint: Color, ring: Color = Color(0, 0, 0, 0), line: Color = Words.INK) -> void:
+static func thing(ci: CanvasItem, tex: Texture2D, centre: Vector2, side: float, tint: Color, ring: Color = Color(0, 0, 0, 0)) -> void:
 	var at := Rect2((centre - Vector2(side, side) * 0.5).round(), Vector2(side, side))
 	var sh := shape_of(tex)
 	if ring.a > 0.0:
 		for d in [Vector2(-4, 0), Vector2(4, 0), Vector2(0, -4), Vector2(0, 4), Vector2(-3, -3), Vector2(3, -3), Vector2(-3, 3), Vector2(3, 3)]:
 			ci.draw_texture_rect(sh, Rect2(at.position + d, at.size), false, Color(ring.r, ring.g, ring.b, ring.a * tint.a))
 	for d in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
-		ci.draw_texture_rect(sh, Rect2(at.position + d, at.size), false, Color(line, tint.a))
+		ci.draw_texture_rect(sh, Rect2(at.position + d, at.size), false, Color(Words.INK, tint.a))
 	ci.draw_texture_rect(tex, at, false, tint)
 
 
