@@ -3736,4 +3736,12 @@ The owner's playtest list, all of it built:
 - **Speech bubbles keep off the player's face** (`bubble_tail.gd` `seat`, the one place for residents, survivors and the pram): "Leave" had lain across Joe's eyes beside Ethel. Answers have a soft shade behind them (`speech_answers.gd`).
 - **The note and the scrap bag stand level with their numbers** in the shop and at the workbench (`Lamp.coin(item, x, number)`); they were 11 px high.
 - **Seen while filming, open:** two of the player's own lines can lie over each other on the stairs ("Cold ash..." and "The flames..."), owed a fix.
-- **Waiting for the owner:** a mock-up of the shop without gold, in our own drawn pixel face (draft: `docs/promo/face_draft.py.txt`), the merchant in view. They asked whether gold lettering, boxes and a stock pixel font look AI-made. Nothing in the game changed.
+- **Waiting for the owner:** a mock-up of the shop without gold, in our own drawn pixel face (draft: `tools/art/house_font.py`), the merchant in view. They asked whether gold lettering, boxes and a stock pixel font look AI-made. Nothing in the game changed.
+
+## Round 93 (2027-01-02): the shop in our own look
+
+- Owner: "start with the shop so I can see it, let's not be afraid of colour... but let's try to avoid AI colour schemes". `scripts/house_look.gd` holds the look; `tools/art/house_font.py` draws the letters and writes `assets/fonts/house/Thirty.ttf` (same grid and sizes as the menus' face; gate checks it is current).
+- `shop_ui.gd` laid out again: a torn sheet of the corridor's wallpaper on the left, one `ShopRow` a line (the whole line is pressed, twice to pay), Buy / Sell / His offer / Leave at the foot; the offer is three lines, not three cards. Colours: bottle green, door salmon for the line you are on, mint = affordable, coral = not, sky / tangerine for better wares.
+- **The merchant is live beside it**: a second camera (`near_view`) on the same world, the player on a visibility layer of their own so nobody stands in front of him.
+- Changed in use: what you cannot afford is refused at the first press; messages are said on the page; Esc / B closes it; a blow closes it (the game never stopped behind the shop); the HUD and the touch buttons step back while it is up.
+- Seen in engine captures (floor 20 by day, floor 10 by night, 1920 x 1080), unplayed. The Crowbar's description is longer than the page with five wares and ends in dots.

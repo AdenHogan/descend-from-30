@@ -124,7 +124,7 @@ func _build() -> void:
 ## vanish on every pause, leaving a phone player staring at "[PUSH] to shove" with nothing to press.
 func refresh() -> void:
 	var beat: String = TutorialManager.strict_action()
-	var want: bool = SettingsManager.touch_ui_wanted() and HUD.visible and (not get_tree().paused or beat != "")
+	var want: bool = SettingsManager.touch_ui_wanted() and HUD.visible and HUD.get_node("Control").visible and (not get_tree().paused or beat != "")
 	if want != visible:
 		visible = want
 	if not want:

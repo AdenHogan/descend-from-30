@@ -81,7 +81,7 @@ func _test_kit() -> void:
 		if fn.ends_with(".gd") and not fn.begins_with("dev_") and not fn in ["character_panel.gd", "building_map.gd", "blood_text.gd", "ledger.gd", "menu_look.gd"]:
 			var src: String = FileAccess.get_file_as_string("res://scripts/" + fn)
 			for at in RegEx.create_from_string("fonts/[A-Za-z0-9_/-]+\\.ttf").search_all(src):
-				if at.get_string() != "fonts/menu/Jersey10.ttf":
+				if at.get_string() != "fonts/menu/Jersey10.ttf" and fn != "house_look.gd":
 					others.append("%s: %s" % [fn, at.get_string()])
 	check(others.is_empty(), "no screen sets its words in another face (%s)" % ", ".join(others))
 	var f: Font = Lamp.font("body")
@@ -637,9 +637,9 @@ func _all(n: Node, out: Array = []) -> Array:
 
 
 ## Every Label / button / text box under `root`: its face must be one of the kit's three and its size one of the four on the scale (nothing falls back to the default font, nothing is a one-off size).
-func _type_audit(root: Node) -> String:
+func _type_audit(root: Node, face: Font = MenuLook.FONT) -> String:
 	var bad: PackedStringArray = []
-	var faces := [MenuLook.FONT]
+	var faces := [face]
 	for n in _all(root):
 		if n is Label:
 			var f: Font = n.get_theme_font("font")
@@ -749,13 +749,13 @@ func _test_shop() -> void:
 	await _frames(4)
 	check(shop.backdrop != null and shop.backdrop.size == Vector2(1152, 648), "the room goes dark behind it, the whole screen, and the page lies straight on that (%s)" % str(shop.backdrop.size))
 	check(shop.active_tab == "upgrades", "a first visit opens on the offer")
-	var cards: Array = shop.upgrades_box.find_children("Card_*", "LampCard", true, false)
+	var cards: Array = shop.upgrades_box.find_children("Card_*", "ShopRow", true, false)
 	var offer: Array = WorldState.get_upgrade_offer(20)
 	check(cards.size() == offer.size() and cards.size() > 0, "one card for every perk on offer (%d of %d)" % [cards.size(), offer.size()])
-	var t: String = _type_audit(shop.sheet)
-	check(t == "", "the offer: only the menus' face and sizes (%s)" % t)
-	check(shop.rarity_word({"w": 1}) == "Rare" and shop.rarity_ink({"drawback": true}) == Lamp.RED and shop.rarity_ink({"kind": "boon"}) == Lamp.GREEN, "a card names its rarity; a trade-off is the kit's red, a good turn its green")
-	var c0: LampCard = cards[0]
+	var t: String = _type_audit(shop.sheet, HouseLook.FONT)
+	check(t == "", "the offer: only the game's own face and sizes (%s)" % t)
+	check(shop.rarity_word({"w": 1}) == "Rare" and shop.rarity_ink({"drawback": true}) == HouseLook.CORAL and shop.rarity_ink({"kind": "boon"}) == HouseLook.MINT, "an offer names its rarity; a trade-off is coral, a good turn mint")
+	var c0: ShopRow = cards[0]
 	var before_upgrades: int = WorldState.active_upgrades.size()
 	var id: String = c0.name.substr(5)
 	check(not c0.held, "no card is lit before a click")
@@ -767,25 +767,29 @@ func _test_shop() -> void:
 	check(WorldState.active_upgrades.has(id) and WorldState.active_upgrades.size() == before_upgrades + 1, "after the beat the SAME `_on_take_upgrade` ran, once (a second click mid-beat did nothing)")
 	check(shop.active_tab == "shop", "and the page moved on to the wares")
 	await _frames(3)
-	check(shop.money_label.get_theme_font("font") == MenuLook.FONT, "the notes are in the menus' face, not a hand")
+	check(shop.money_label.get_theme_font("font") == HouseLook.FONT, "the notes are in the page's own face")
 	for item in ["033", "037"]:
 		var pic: TextureRect = Lamp.coin(item, 0.0, shop.money_label)
 		var art := Rect2(ItemData.get_texture(item).get_image().get_used_rect())
 		var mid: float = pic.position.y + art.get_center().y - (pic.texture as AtlasTexture).region.position.y
 		check(absf(mid - Lamp.digits_middle(shop.money_label)) <= 1.0, "%s stands level with the number beside it (%.1f against %.1f)" % [item, mid, Lamp.digits_middle(shop.money_label)])
 		pic.free()
-	var tw: String = _type_audit(shop.sheet)
+	var tw: String = _type_audit(shop.sheet, HouseLook.FONT)
 	check(tw == "", "the wares: only the menus' face and sizes (%s)" % tw)
 	var ow: String = _outside(shop.sheet)
 	check(ow == "", "the wares and the sell column lie inside the panel (%s)" % ow)
-	check(shop.rows_box.get_global_rect().end.x <= shop.sell_box.get_global_rect().position.x + 1.0, "wares on the left, what you can sell on the right, side by side")
+	check(shop.rows_box.get_global_rect().end.x <= shop.PAGE_W and shop.rows_box.is_visible_in_tree() and not shop.sell_box.is_visible_in_tree(), "the wares lie on the page and leave him in view; selling is a word at its foot")
+	shop._show_tab("sell", true)
+	check(shop.sell_box.is_visible_in_tree() and not shop.rows_box.is_visible_in_tree(), "...which turns the page to what he would buy")
+	shop._show_tab("shop", true)
+	check(HUD.get_node("Control").visible == false, "the game's own counts step back while the page is up")
 	# the rows keep one line of the description each; the whole of it stands under the list for the ware the pointer is on
 	shop.rows_box.get_child(0).mouse_entered.emit()
 	var full0: String = String(ItemData.get_item(shop.stock[0]["item_id"]).get("description", ""))
 	for n_wares in [4, 5, 6]:
 		shop._place_detail(n_wares)
-		var foot_y: float = shop.detail_label.global_position.y + float(shop.detail_label.max_lines_visible) * (MenuLook.FONT.get_height(MenuLook.TEXT) - 4.0)
-		check(shop.detail_label.position.y >= float(n_wares) * (shop.rows_box.get_child(0).size.y + 1.0) and foot_y <= 648.0, "%d wares: what one is stands under them, on the screen (foot %.0f)" % [n_wares, foot_y])
+		var foot_y: float = shop.detail_label.global_position.y + float(shop.detail_label.max_lines_visible) * (HouseLook.FONT.get_height(MenuLook.TEXT) + HouseLook.LEADING)
+		check(shop.detail_label.position.y - shop.rows_box.position.y >= float(n_wares) * (shop.rows_box.get_child(0).size.y + 1.0) and foot_y <= shop.FOOT + 8.0, "%d wares: what one is stands under them, on the screen (foot %.0f)" % [n_wares, foot_y])
 	shop._place_detail(shop.stock.size())
 	check(shop.detail_label.text == full0 and full0 != "", "pointing at a ware shows its whole description under the list")
 	# a purchase: the first press asks, the second pays
@@ -802,8 +806,24 @@ func _test_shop() -> void:
 	shop._on_buy_pressed(1)
 	shop._on_buy_pressed(1)
 	check(not shop.stock[1]["sold"] and shop.buy_buttons[1].text == "Buy", "without the notes the second press refuses and the button is BUY again")
-	shop.close()
-	check(not shop.visible, "the page puts away")
+	WorldState.player_health += 1
+	await _frames(2)
+	check(not shop.visible and HUD.get_node("Control").visible, "nothing stops while you shop: a blow puts the page away and the game is in view again")
+	WorldState.player_health -= 1
+	# he stands beside the page himself, seen by a second camera that leaves the player out
+	var him = load("res://scenes/merchant.tscn").instantiate()
+	add_child(him)
+	var you := Node2D.new()
+	you.add_to_group("player")
+	add_child(you)
+	him._open_shop()
+	await _frames(2)
+	check(him.shop_ui.near_view != null and him.shop_ui.near_pic.texture != null and him.shop_ui.near_view.world_2d == him.get_world_2d(), "the merchant is there beside his wares, live")
+	check((you.visibility_layer & him.shop_ui.near_view.canvas_cull_mask) == 0 and you.visibility_layer != 0, "...and nobody stands in front of him")
+	him.shop_ui.close()
+	check(you.visibility_layer == 1 and him.shop_ui.near_view == null, "putting the page away puts the player back and stops the second camera")
+	him.queue_free()
+	you.queue_free()
 	shop.queue_free()
 	await _frames(2)
 

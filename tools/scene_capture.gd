@@ -414,6 +414,8 @@ func _do(step: String) -> void:
 			elif p[1] == "take":
 				var card = _shop.upgrades_box.find_children("Card_*", "", true, false)[0]
 				_shop._on_card_chosen(card.name.substr(5), card)
+			elif p[1] == "tab":
+				_shop._show_tab(p[2], true)
 			elif p[1] == "buy":
 				_shop._on_buy_pressed(int(p[2]))
 			else:

@@ -5,7 +5,8 @@
 ## Where things stand
 
 - **Round 90: a sword is carried out in front like a fencer's; everybody's eyes one width** (`tools/art/eyes.py`); LinkedIn banners in `docs/logo/studio/`.
-- **Round 92: two trailers (`docs/promo/moving/`), speech bubbles keep off the player's face, and a mock-up of a shop with no gold and our own pixel face, waiting for the owner's yes** (`docs/promo/face_draft.py.txt`, STATUS_LOG round 92).
+- **Round 93: the shop in our own look (own letters, the building's colours, the merchant live beside his wares), waiting for the owner to see it in play.** On a yes: `MenuLook.FONT` / `Words` colours take `HouseLook`'s, then each page in turn (workbench, sprinkler map, pause, settings, save slots, Legacy).
+- **Round 92: two trailers (`docs/promo/moving/`), speech bubbles keep off the player's face, and a mock-up of a shop with no gold and our own pixel face, waiting for the owner's yes** (`tools/art/house_font.py`, STATUS_LOG round 92).
 - **Round 91: a muzzle flash in the game** (`scripts/muzzle_flash.gd`; there was none), and action loops as GIF and MP4 in `docs/promo/moving/`. Waiting for the owner's eye: the flash in play, by day and by night.
 - **Round 90 (b): pictures to post in `docs/promo/`** (17 JPGs, 11 MB); Joe's jacket and shirt cleaned (`tools/art/joe_look.py`), throwing hands made whole, body flames no longer float, neighbours hold a sword low.
 - **Round 89: the creatures move like animals** (`docs/ENEMY_MOVEMENT.md`, last section) **and the Rot Servant runs along the ceiling and drops behind the player** (`docs/ROT.md`). Unplayed: ask whether the drop is fair. The studio's logo, clean and pixel, is in `docs/logo/studio/`; not in the game.

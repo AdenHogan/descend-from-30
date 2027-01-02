@@ -46,6 +46,7 @@ var _dip_in := 4.0
 
 func _ready() -> void:
 	add_to_group(InteractArbiter.GROUP)
+	add_to_group("merchant")
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	lamp.texture = preload("res://scripts/floor_lighting.gd").light_texture()

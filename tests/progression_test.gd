@@ -85,9 +85,9 @@ func _test_milestones() -> void:
 	check(offer.size() == 3 and offer[0] != offer[1] and offer[1] != offer[2] and offer[0] != offer[2], "three different perks on offer (%s)" % str(offer))
 	var cards := 0
 	for child in shop.upgrades_box.get_children():
-		if child is HBoxContainer:
-			cards = child.get_child_count()
-	check(cards == 3, "…three cards on the screen (%d)" % cards)
+		if child is ShopRow and child.kind == "perk":
+			cards += 1
+	check(cards == 3, "…three of them on the page (%d)" % cards)
 	shop._on_take_upgrade(offer[1])
 	check(offer[1] in WorldState.active_upgrades and WorldState.active_upgrades.size() == 1 and shop.active_tab == "shop", "taking one keeps just that one, on to the shop")
 	check(WorldState.is_upgrade_offer_resolved(25), "the offer is settled")
