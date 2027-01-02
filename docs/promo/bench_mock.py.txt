@@ -1,0 +1,26 @@
+t=open('/tmp/claude-0/s/827288229082/scratchpad/calm.py').read(); exec(t.split("def table():")[0])
+import sys
+art=Image.open(R+'assets/rooms/maintenance.png').convert('RGB'); ax,ay=[int(v) for v in sys.argv[1:3]]; Z=5
+p=P('bga'); q=P('bga'); q.paper(0,0,1152,648)
+v=art.crop((ax,ay,ax+103,ay+130)).resize((515,650),0); p.im.paste(v.crop((0,0,512,648)),(640,0))
+if len(sys.argv)>3:
+    b=ic('017').resize((28,28),0); b=b.resize((224,224),0).rotate(-45,0,expand=True); b=b.resize((b.width//8,b.height//8),0); b=b.crop(b.getbbox()); b=b.resize((b.width*Z,b.height*Z),0)
+    bx,by=640+int(sys.argv[3]),int(sys.argv[4]); p.shadow(bx+4,by+b.height-5,b.width-10,6,.4); p.im.paste(b,(bx,by),b)
+for k,d in((20,.25),(12,.3)):
+    c=p.im.crop((640,0,640+k,648)); p.im.paste(ImageEnhance.Brightness(c).enhance(1-d),(640,0))
+p.im.paste(q.im.crop((0,0,640,648)),(0,0)); p.r(632,0,4,648,(14,36,34)); p.r(636,0,4,648,SALMON)
+T=p.t; T(64,32,'Workbench',CHALK,64); p.icon('037',474,26,1,(12,26,26)); T(576,38,'74',CHALK,48,'r')
+def row(y,i,s,w,on):
+    if on: p.r(0,y+4,12,40,SALMON)
+    p.icon(i,62,y-4,1,(12,26,26)); T(128,y+15,s,CHALK if on else SAGE); T(576,y+15,w,CHALK if on else SAGE,32,'r')
+row(106,'017','Aluminium Baseball Bat','Level 2',1); row(158,'001','Knife','Level 1',0)
+T(64,238,'Level 3. Pick one.',CHALK); T(576,238,'45 scrap',MINT,32,'r')
+p.r(0,272,620,76,SALMON); T(64,286,'Cleave',ONS); T(576,286,'Upgrade',ONS,32,'r'); T(64,316,'One swing hits more than one of them.',ONS)
+T(64,370,'Weight',CHALK); T(64,400,'Each hit knocks them further back.',SAGE)
+T(64,466,'Damage 5',SAGE); T(200,466,'Speed 1.0',SAGE); T(350,466,'Durability 23',SAGE)
+x=64
+for s in('Upgrade','Repair','Salvage','Leave'):
+    T(x,592,s,CHALK if s=='Upgrade' else SAGE); w=int(F[32].getlength(s))
+    if s=='Upgrade': p.r(x,618,w,4,SALMON)
+    x+=w+36
+p.im.save(S+'bench_wallpaper.png')
