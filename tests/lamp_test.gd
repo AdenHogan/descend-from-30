@@ -768,6 +768,12 @@ func _test_shop() -> void:
 	check(shop.active_tab == "shop", "and the page moved on to the wares")
 	await _frames(3)
 	check(shop.money_label.get_theme_font("font") == MenuLook.FONT, "the notes are in the menus' face, not a hand")
+	for item in ["033", "037"]:
+		var pic: TextureRect = Lamp.coin(item, 0.0, shop.money_label)
+		var art := Rect2(ItemData.get_texture(item).get_image().get_used_rect())
+		var mid: float = pic.position.y + art.get_center().y - (pic.texture as AtlasTexture).region.position.y
+		check(absf(mid - Lamp.digits_middle(shop.money_label)) <= 1.0, "%s stands level with the number beside it (%.1f against %.1f)" % [item, mid, Lamp.digits_middle(shop.money_label)])
+		pic.free()
 	var tw: String = _type_audit(shop.sheet)
 	check(tw == "", "the wares: only the menus' face and sizes (%s)" % tw)
 	var ow: String = _outside(shop.sheet)

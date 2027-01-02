@@ -87,7 +87,7 @@ func _ready() -> void:
 	_scrap_label.size = Vector2(100, 40)
 	_scrap_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_card.add_child(_scrap_label)
-	_card.add_child(Lamp.coin("037", Vector2(W - PAD - 210.0, 14)))      # the same bag as the count on the HUD
+	_card.add_child(Lamp.coin("037", W - PAD - 210.0, _scrap_label))      # the same bag as the count on the HUD
 
 	_tab_up = _tab_button("Upgrade", Vector2(PAD - 14.0, 78))
 	_tab_up.pressed.connect(func(): show_tab("upgrade"))

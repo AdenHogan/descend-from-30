@@ -1,0 +1,23 @@
+254a255,272
+> 		"searchat":                                  # (film) what a click on a thing does: walk to it, step up or crouch, search it
+> 			for cs in get_tree().get_nodes_in_group("scavenge_anchor"):
+> 				if str(cs.name) == p[1] and _player() != null:
+> 					_player().set_move_target((cs as Node2D).global_position.x, cs)
+> 		"health":                                  # (film) the state itself, without the dev line that hp: says
+> 			_player().health_state = int(p[1])
+> 			WorldState.player_health = int(p[1])
+> 			await _frames(1)
+> 		"castas":                                  # (film) this playthrough opens with that character
+> 			WorldState.joe_opens = false
+> 			for cs_n in 200:
+> 				WorldState.cast_seed = cs_n
+> 				if WorldState.current_character() == p[1]:
+> 					break
+> 		"walkto":                                    # (film) set off for x and carry on: a rec step films the walk
+> 			var pw = _player()
+> 			if pw != null:
+> 				pw.set_move_target(float(p[1]))
+1071c1089
+< 	get_viewport().get_texture().get_image().save_png("%s/f%03d.png" % [_out, _n])
+---
+> 	get_viewport().get_texture().get_image().save_png("%s/f%04d.png" % [_out, _n])

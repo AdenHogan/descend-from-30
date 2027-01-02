@@ -80,10 +80,7 @@ func _process(delta: float) -> void:
 	if has_choices():
 		_bubble.reset_size()
 		var head := get_global_transform_with_canvas() * Vector2(0, -CONTACT - 9.0)
-		var vp := get_viewport().get_visible_rect().size
-		var sz := _bubble.size
-		_bubble.position = Vector2(clampf(head.x - sz.x * 0.5, 8.0, vp.x - sz.x - 8.0), clampf(head.y - sz.y, 8.0, vp.y - sz.y - 8.0))
-		_tail_x = head.x - _bubble.position.x
+		_tail_x = Tail.seat(_bubble, head)
 		_bubble.queue_redraw()
 
 

@@ -68,17 +68,26 @@ static func label(text: String, px: int, col: Color, wrap: bool = false) -> Labe
 	return l
 
 
-## Cash or Scrap as the HUD shows it (the same picture, cut the same), to stand before a number.
-static func coin(item_id: String, at: Vector2) -> TextureRect:
+## Cash or Scrap as the HUD shows it (the same picture, cut the same), to stand at `x` before a number: level with the middle of its digits, whatever the picture's own margins (owner, round 92: the note stood higher than the number).
+static func coin(item_id: String, x: float, number: Label) -> TextureRect:
 	var cut := AtlasTexture.new()
 	cut.atlas = ItemData.get_texture(item_id)
 	cut.region = Rect2(3.0, 9.0, 50.0, 40.0)                 # (HUD.CURRENCY_CUT)
 	var t := TextureRect.new()
 	t.texture = cut
 	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	t.position = at
+	var inked := Rect2(ItemData.get_texture(item_id).get_image().get_used_rect())
+	t.position = Vector2(x, roundf(digits_middle(number) - (inked.get_center().y - cut.region.position.y)))
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return t
+
+
+## How far down its parent the middle of a one-line label's digits is (a digit of the menus' face is 10 of its 16 rows tall, standing on the baseline).
+static func digits_middle(l: Label) -> float:
+	var f: Font = l.get_theme_font("font")
+	var px: int = l.get_theme_font_size("font_size")
+	var tall: float = f.get_height(px)
+	return l.position.y + (maxf(l.size.y, tall) - tall) * 0.5 + f.get_ascent(px) - float(px) * 0.3125
 
 
 ## A RichTextLabel set up the same way: Barlow at the body size in the body colour, bold = Barlow Condensed. Colour a word with [color=#hex] (use the `hex` helper).

@@ -295,6 +295,14 @@ func _test_press() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	await _frames(2)
 	check(npc._bubble.size.x < vp.x * 0.5 and npc._bubble.position.y >= 0.0, "it fits the screen (%s)" % str(npc._bubble.size))
+	await _frames(40)
+	var face: Rect2 = npc.Tail.face_of(npc._bubble)
+	for side in [-20.0, 20.0]:                                     # a speaker right beside the player: a bubble centred on them would cover the face
+		npc._bubble.set_meta("slid", 0.0)
+		for _i in 40:
+			npc.Tail.seat(npc._bubble, face.get_center() + Vector2(side, 0.0))
+		check(not Rect2(npc._bubble.position, npc._bubble.size).intersects(face), "right beside them (%+.0f) it slides off to the speaker's side (%s)" % [side, npc._bubble.position])
+	check(npc.has_choices() and face.has_area() and not Rect2(npc._bubble.position, npc._bubble.size).intersects(face), "no answer lies across the player's face (bubble %s %s, face %s)" % [npc._bubble.position, npc._bubble.size, face])
 	_stand(npc, 320.0)
 	await _frames(4)
 	check(not npc.has_choices(), "walk away and it closes")

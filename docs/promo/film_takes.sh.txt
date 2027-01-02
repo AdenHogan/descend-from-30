@@ -1,0 +1,24 @@
+S=/tmp/claude-0/s/827288229082/scratchpad; n=$1; cd $S/wc2; export PATH=$S/bin:$PATH GALLIUM_OVERRIDE_CPU_CAPS=avx; mkdir -p $S/xf$n; rm -rf $S/film/$n; mkdir -p $S/film
+XDG_DATA_HOME=$S/xf$n timeout ${3:-400} xvfb-run -a -s "-screen 0 1920x1080x24" godot --resolution 1920x1080 --rendering-driver opengl3 --fixed-fps 50 res://tools/${SCENE:-scene_capture}.tscn -- --out=$S/film/$n --tutorial=0 --seed=${SEED:-8} --steps="$2" ${4:-} >$S/film/$n.log 2>&1; grep -E "SCRIPT|unknown step" $S/film/$n.log | head -3; echo $n $(ls $S/film/$n | wc -l)
+S=/tmp/claude-0/s/827288229082/scratchpad; cd $S; export SEED=8; R=scene:res://scenes/room.tscn; C=scene:res://scenes/building_floors.tscn
+P="newgame,run:1,arrived:24,floor:24,god,ws:is_scavenge_mode:true,ws:current_apartment_id:2403,anchor:2403:anchor_kitchen_fridge:006,anchor:2403:anchor_living_room_coffee_table:013,$R,w:30,clear,haspack"
+case $1 in
+1) bash film.sh fridge "$P,x:330,w:60,searchat:anchor_kitchen_fridge,rec:290:2,a:search,rec:50:2"
+   bash film.sh ethel "newgame,run:1,arrived:17,floor:17,god,ws:is_scavenge_mode:true,ws:current_apartment_id:1705,$R,w:60,x:330,w:40,walkto:452,rec:90:2,a:interact,rec:110:2";;
+2) bash film.sh table "$P,x:330,w:60,searchat:anchor_living_room_coffee_table,rec:290:2,a:search,rec:60:2"
+   bash film.sh wares "newgame,run:1,arrived:20,floor:20,god,notes:60,$C,w:40,clear,x:985,w:60,shop:wares,rec:80:2"
+   bash film.sh walker "newgame,run:1,arrived:22,floor:22,god,$C,w:40,clear,x:500,w:20,walker:walking:-50,w:60,walkto:900,rec:170:2";;
+3) A="a:attack,rec:30:2"
+   bash film.sh breach "newgame,run:2,arrived:20,floor:20,god,give:013,breach:2003,ws:current_apartment_id:2003,$R,w:640,rec:40:2,$A,$A,$A,$A,$A,$A,face:left,$A,$A,$A"
+   SCENE=pan_capture bash film.sh stairs3 "" 400 "--from=13 --dir=down --run=3"
+   SCENE=pan_capture bash film.sh stairs2 "" 400 "--from=18 --dir=down --run=2";;
+esac
+S=/tmp/claude-0/s/827288229082/scratchpad; cd $S; export SEED=8; C=scene:res://scenes/building_floors.tscn; A="a:attack,rec:36:2"
+bash film.sh fight "newgame,run:1,arrived:22,floor:22,god,give:003,sel:0,ws:is_scavenge_mode:false,$C,w:40,clear,x:620,face:right,w:30,chaser:170:standard,chaser:250:standard,chaser:330:overgrown,rec:30:2,$A,$A,$A,$A,$A,$A"
+S=/tmp/claude-0/s/827288229082/scratchpad; cd $S; C=scene:res://scenes/building_floors.tscn
+d(){ echo "newgame,w:10,run:1,castas:$1,who,arrived:$2,floor:$2,ws:god_mode:false,give:$3,sel:0,ws:is_scavenge_mode:false,ws:dev_hazard_mode:1,ws:player_health:0,ws:is_dying:false,$C,w:40,clear,x:620,face:right,w:150,health:$4,chaser:110:$5,chaser:200:$6,w:110,rec:110:2,health:4,kill,rec:120:2"; }
+case $1 in
+viv) SEED=5 bash film.sh d_viv "$(d blond_woman 24 001 2 standard standard)" 400;;
+alex) SEED=3 bash film.sh d_alex "$(d bald_man 22 014 2 standard overgrown)" 400;;
+amina) SEED=6 bash film.sh d_amina "$(d $2 23 002 2 standard standard)" 400;;
+esac

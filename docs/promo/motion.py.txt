@@ -113,6 +113,12 @@ def calm(T=4.2):                                                      # morning,
     sc=Scene(N(T)); jx=lambda t:100+46*t; scroll(sc,lambda t:22*t)
     for i in range(len(sc.f)): t=i*DT; sc.add(i,'people',['joe','hold_walk',clip(t,8,4),'001',round(jx(t)),False,1.0,0])
     return sc
+def home(who,T=8.1):                                                   # an ordinary morning: who = [look, clip, x at the start, px a second (0 = standing), facing left]
+    sc=Scene(N(T)); FPS={'Walk':12,'Step':8,'Idle':3.2}
+    for i in range(len(sc.f)):
+        t=i*DT
+        for n,(k,c,x,v,l) in enumerate(who): sc.add(i,'neighbours',[k,c,clip(t+n*.37,FPS[c],8),round(x+v*t),l])
+    return sc
 GR=json.load(open('/home/user/descend-from-30/assets/players/amina_v2/arms.json'))['clips']
 def seam(T=7.2):
     sc=Scene(N(T)); find,scr,lun,burst=1.5,2.1,2.75,4.75; r0,r1=2.7,3.45; HU=('9ee6ff','cc9eff','8cffd1')
@@ -149,5 +155,5 @@ def seam(T=7.2):
 W=dict(w=336,h=189); P=dict(w=460,h=192,y=243)
 T={'sword':(dict(floor=26,run=2,seed=5,x=492,**W),sword()),'gun':(dict(floor=14,run=3,seed=8,x=484,**W),gun()),'ceiling':(dict(floor=17,run=3,seed=3,x=492,**W),ceiling()),
  'fire':(dict(floor=23,run=3,seed=9,x=440,**W),fire()),'bat':(dict(floor=8,run=2,seed=4,x=420,**W),bat()),
- 'seam':(dict(floor=24,run=3,seed=7,x=460,lamps=.3,**W),seam()),'chase':(dict(floor=17,run=2,seed=3,x=130,**W),chase()),'calm':(dict(floor=28,run=1,seed=4,x=300,**W),calm()),'p1':(dict(floor=24,run=2,seed=5,x=420,**P),both()),'p2':(dict(floor=17,run=2,seed=3,x=420,**P),ceiling(ax=190,x0=480)),'p3':(dict(floor=8,run=2,seed=4,x=420,**P),bat(ax=226,far=480))}
+ 'seam':(dict(floor=24,run=3,seed=7,x=460,lamps=.3,**W),seam()),'chase':(dict(floor=17,run=2,seed=3,x=130,**W),chase()),'calm':(dict(floor=28,run=1,seed=4,x=300,**W),calm()),'q1':(dict(floor=29,run=1,seed=6,x=330,**P),home([(1,'Step',-20,45.5,False),(5,'Idle',290,0,False),(3,'Idle',334,0,True)])),'q2':(dict(floor=28,run=1,seed=4,x=420,**P),home([(9,'Step',430,-45.5,True),(6,'Idle',96,0,False),(2,'Idle',134,0,True)])),'q3':(dict(floor=27,run=1,seed=4,x=420,**P),home([(4,'Step',-60,45.5,False),(8,'Step',-10,45.5,False),(7,'Idle',390,0,True)])),'p1':(dict(floor=24,run=2,seed=5,x=420,**P),both()),'p2':(dict(floor=17,run=2,seed=3,x=420,**P),ceiling(ax=190,x0=480)),'p3':(dict(floor=8,run=2,seed=4,x=420,**P),bat(ax=226,far=480))}
 for k,(d,sc) in T.items(): json.dump(dict(d,frames=sc.f),open(S+'m_'+k+'.json','w'))

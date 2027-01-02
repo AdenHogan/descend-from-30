@@ -94,7 +94,7 @@ func _build_ui() -> void:
 	money_label.size = Vector2(100, 40)
 	money_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sheet.add_child(money_label)
-	sheet.add_child(Lamp.coin("033", Vector2(PANEL_W - PAD - 210.0, 16)))      # the same note as the count on the HUD
+	sheet.add_child(Lamp.coin("033", PANEL_W - PAD - 210.0, money_label))      # the same note as the count on the HUD
 
 	dialogue_label = Lamp.label("", MenuLook.TEXT, Lamp.SOFT, true)
 	dialogue_label.position = Vector2(PAD, 112)

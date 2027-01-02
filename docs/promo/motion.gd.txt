@@ -68,6 +68,7 @@ func _ready() -> void:
 			sl.begin()
 		for i in cast.size(): cast[i].visible = false
 		for p in fr.get("people", []): _person(p)
+		for p in fr.get("neighbours", []): _neighbour(p)
 		var i := 0
 		for t in fr.get("things", []):
 			_thing(t, i)
@@ -120,6 +121,18 @@ func _person(p: Array) -> void:
 			f._follow()
 			f.set_process(false)
 	if p[5]: s.scale.x = -1.0
+
+## [look, clip, frame, x, facing left?]: somebody who lives here
+func _neighbour(p: Array) -> void:
+	var r := NeighbourRig.make(int(p[0]))
+	bf.add_child(r)
+	made.append(r)
+	r.z_index = 1
+	r.global_position = Vector2(x0 + p[3], 419.0)
+	r.play(String(p[1]))
+	r.pause()
+	r.frame = int(p[2])
+	r.flip_h = p[4]
 
 ## [kind, anim, frame, x, lift, facing left?, upside down?, brightness, turn]
 func _thing(t: Array, i: int) -> void:

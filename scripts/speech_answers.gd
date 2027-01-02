@@ -15,7 +15,12 @@ func _init() -> void:
 	name = "Choices"
 	add_theme_constant_override("h_separation", 8)
 	add_theme_constant_override("v_separation", 0)
+	show_behind_parent = true             # the shade goes behind the line above the answers, not over it
 	visible = false
+
+
+func _draw() -> void:
+	Words.shade(self, Rect2(0.0, -position.y, size.x, size.y + position.y), 0.5, 18)
 
 
 ## Shows `list` ([{label, enabled, hint}]).

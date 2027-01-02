@@ -284,10 +284,7 @@ func _update_bubble(delta: float) -> void:
 		_bubble.visible = false
 		return
 	var head := get_global_transform_with_canvas() * Vector2(0, animated_sprite.head_top()) - Vector2(0, BUBBLE_GAP)
-	var sz := _bubble.size
-	var vp := get_viewport().get_visible_rect().size
-	_bubble.position = Vector2(clampf(head.x - sz.x * 0.5, 8.0, vp.x - sz.x - 8.0), clampf(head.y - sz.y, 8.0, vp.y - sz.y - 8.0))
-	_tail_x = head.x - _bubble.position.x
+	_tail_x = Tail.seat(_bubble, head)
 	_bubble.queue_redraw()
 
 
