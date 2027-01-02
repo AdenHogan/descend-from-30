@@ -1,0 +1,41 @@
+t=open('/tmp/claude-0/s/827288229082/scratchpad/calm.py').read(); exec(t.split("def table():")[0])
+WA=W+[('035','Crowbar',45,0)]
+BAG=[('017',158),('014',22),('004',95),('012',18),None,None]
+def mix(black,sel=0,own=-1):
+    p=P('bga'); q=P('bga'); G=(11,11,13)
+    q.paper(0,0,1152,648); 
+    if black: q.r(0,0,1152,648,G)
+    B=520                                                     # where your things begin
+    for k,d in((20,.25),(12,.3)):
+        b=p.im.crop((640,0,640+k,B)); p.im.paste(ImageEnhance.Brightness(b).enhance(1-d),(640,0))
+    p.im.paste(q.im.crop((0,0,640,B)),(0,0)); p.r(632,0,4,B,(14,36,34) if not black else (7,7,9)); p.r(636,0,4,B,SALMON)
+    p.r(0,B,1152,128,(24,20,22) if black else G); 
+    T=p.t; T(64,36,'Merchant',CHALK,48); x=330
+    T(576,40,'His offer',SAGE,32,'r')
+    # what you are looking at, big
+    i,s,c,b=WA[sel] if own<0 else ('017','Aluminium Baseball Bat',158,0)
+    p.icon(i,60,116,3,(8,18,18))
+    T(256,136,s,CHALK,48 if len(s)<16 else 32); 
+    L=('Not feeling your finest?','Take a chill pill.','Or an actual pill.') if own<0 else ('Light, quick and loud.',)
+    for n,l in enumerate(L): T(256,180+n*30,l,SAGE)
+    # his wares
+    for n,(i,s,c,b) in enumerate(WA):
+        x=52+n*106; on=n==sel and own<0
+        if on: p.r(x,344,100,128,SALMON)
+        p.icon(i,x+22,356,1,(12,26,26)); T(x+50,432,str(c),ONS if on else CORAL if c>60 else MINT,48,'m')
+    o(p,896,40,SAY,CHALK,32,'m')
+    # yours
+    T(64,B+24,'Yours',CHALK); p.icon('033',60,B+62); T(124,B+76,'60',CHALK,48)
+    for n,e in enumerate(BAG):
+        x=232+n*106
+        if e is None: p.r(x+34,B+66,32,4,(58,54,58)); continue
+        on=n==own
+        if on: p.r(x,B+8,100,112,SALMON)
+        p.icon(e[0],x+22,B+14,1,(10,10,12)); T(x+50,B+84,str(e[1]),ONS if on else MINT,32,'m')
+    T(1088,B+24,'Buy for 30' if own<0 else 'Sell for 158',SALMON,32,'r'); T(1088,B+60,'Leave',SAGE,32,'r')
+    return p.im
+a=mix(0); b=mix(1); c=mix(0,0,0)
+for n,m in zip('abc',(a,b,c)): m.save(S+'mix_%s.png'%n)
+q=Image.new('RGB',(1152,1952))
+for n,m in enumerate((a,b,c)): q.paste(m,(0,652*n))
+q.save(S+'see.png')
