@@ -69,7 +69,7 @@ func _draw() -> void:
 	var at := LEFT
 	if icon_tex != null:
 		at += 66.0
-		Lamp.thing(self, icon_tex, Vector2(LEFT + 24.0, size.y * 0.5), Lamp.SLOT_ICON, Color(1, 1, 1, 0.45) if disabled else Color.WHITE)
+		Lamp.thing(self, icon_tex, Vector2(LEFT + 24.0, size.y * 0.5), Lamp.SLOT_ICON, Color(1, 1, 1, 0.45) if disabled else Color.WHITE, Color(0, 0, 0, 0), HouseLook.RIM.lerp(HouseLook.ON_SALMON, _strip))
 	var x := RIGHT - HouseLook.wide(price)
 	if disabled:
 		HouseLook.write(self, Vector2(at, base), title, Color(HouseLook.SAGE, 0.7), 360.0)

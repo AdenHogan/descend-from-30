@@ -15,6 +15,7 @@ const LINE := 30.0                                  # from one line of TEXT to t
 const CAP := 0.75                                   # a capital's height, in the face's own size
 const PAPER := Color(0.082, 0.208, 0.196)          # the wallpaper, in shade
 const BLACK := Color(0.043, 0.043, 0.051)          # the other ground on trial
+const RIM := Color(0.33, 0.34, 0.38)               # a thing's outline on black: a dark one would sink into the page
 const PATTERN := Color(0.106, 0.247, 0.231)        # its diamonds
 const CHALK := Color(0.95, 0.95, 0.91)
 const SOFT := Color(0.80, 0.87, 0.82)             # what a thing does, under its name

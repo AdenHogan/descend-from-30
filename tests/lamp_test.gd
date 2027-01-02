@@ -783,6 +783,7 @@ func _test_shop() -> void:
 	check(shop.PAGE_W >= ShopRow.RIGHT + 40.0 and shop.PAD + shop.TEXT_W <= ShopRow.RIGHT, "the words keep clear of the page's edge")
 	shop._show_tab("sell", true)
 	check(shop.sell_box.is_visible_in_tree() and not shop.rows_box.is_visible_in_tree(), "...which turns the page to what he would buy")
+	check(String(shop._told.get("item_id", "")) == "" or shop.detail_label.text != "", "...and tells what the first of your things is")
 	shop._show_tab("shop", true)
 	check(HUD.get_node("Control").visible == false, "the game's own counts step back while the page is up")
 	# the rows keep one line of the description each; the whole of it stands under the list for the ware the pointer is on
@@ -792,7 +793,13 @@ func _test_shop() -> void:
 		shop._place_detail(n_wares)
 		var foot_y: float = shop.detail_label.global_position.y + float(shop.detail_label.max_lines_visible) * (HouseLook.FONT.get_height(HouseLook.TEXT) + HouseLook.LEADING)
 		check(shop.detail_label.position.y - shop.rows_box.position.y >= float(n_wares) * (shop.rows_box.get_child(0).size.y + 1.0) and foot_y <= shop.FOOT + 8.0, "%d wares: what one is stands under them, on the screen (foot %.0f)" % [n_wares, foot_y])
-	shop._place_detail(shop.stock.size())
+	shop._place_detail(4)
+	check(shop.detail_pic.get_meta("big") and shop.detail_label.position.x >= shop.PAD + shop.BIG, "the ware you are on stands large beside its words")
+	for ware in ItemData.items:
+		shop.detail_label.text = String(ItemData.get_item(ware).get("description", ""))
+		shop._place_detail(4)
+		check(shop.detail_label.get_line_count() <= shop.detail_label.max_lines_visible, "%s: all of its words are there" % ware)
+	shop._show_ware_detail(0)
 	check(shop.detail_label.text == full0 and full0 != "", "pointing at a ware shows its whole description under the list")
 	# a purchase: the first press asks, the second pays
 	WorldState.wallet_unlocked = true
