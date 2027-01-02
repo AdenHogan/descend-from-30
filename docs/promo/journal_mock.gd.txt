@@ -1,118 +1,234 @@
 extends Node2D
-const G := "navy"
+# MOCK-UP, not game code: the journal as a big open book over the paused game (docs/HANDOFF.md)
+const INK := Color(0.10, 0.14, 0.25)
+const SOFTINK := Color(0.29, 0.33, 0.45)
+const RUST := Color(0.76, 0.29, 0.22)
+const LEAF := Color(0.13, 0.44, 0.32)
+const TILE := Color(0.176, 0.224, 0.330)
+const PAPER := Color(0.925, 0.890, 0.800)
+const LX := 84.0
+const RX := 604.0
+const W := 464.0
 var sh: Control
-var page := 0
 func _ready() -> void:
 	var c := CanvasLayer.new(); c.layer = 120; add_child(c)
 	var bg := TextureRect.new()
-	bg.texture = ImageTexture.create_from_image(Image.load_from_file(OS.get_environment("S") + "/jbg.png"))
-	bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	bg.size = Vector2(1152, 648); bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.texture = ImageTexture.create_from_image(Image.load_from_file(OS.get_environment("S") + "/jbg2.png"))
 	c.add_child(bg)
+	var dim := ColorRect.new(); dim.color = Color(0.02, 0.03, 0.06, 0.72); dim.size = Vector2(1152, 648); c.add_child(dim)
 	sh = Control.new(); sh.size = Vector2(1152, 648); sh.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sh.draw.connect(func():
-		var p := HouseLook.sheet(640, 648, G)
-		sh.draw_texture_rect(p, Rect2(Vector2.ZERO, p.get_size() * 4.0), false))
 	c.add_child(sh)
-	go(int(OS.get_environment("PAGE")))
+	var p := int(OS.get_environment("PAGE"))
+	book(1 if p == 4 else p)
+	match p:
+		0: you()
+		1: quests(false)
+		4: quests(true)
+		2: map()
+		3: codex()
 	$"/root/HUD".get_node("Control").visible = false
-func t(s: String, at: Vector2, px := 24, col := HouseLook.CHALK, w := 0.0) -> Label:
+func t(s: String, at: Vector2, px := 24, col := INK, w := 0.0) -> Label:
 	var l := HouseLook.label(s, px, col, w); l.position = at; sh.add_child(l); return l
 func tr_(s: String, right: float, y: float, px: int, col: Color) -> void:
 	t(s, Vector2(right - HouseLook.wide(s, px), y), px, col)
-func pic(tex: Texture2D, r: Rect2, k: float, tint := Color.WHITE) -> void:
-	var n := Control.new(); n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST; sh.add_child(n)
-	n.draw.connect(func(): n.draw_texture_rect(tex, Rect2((r.get_center() - tex.get_size() * k * 0.5).round(), tex.get_size() * k), false, tint))
-func sq(r: Rect2, col: Color) -> void:
-	var n := Control.new(); sh.add_child(n); n.draw.connect(func(): HouseLook.square(n, r, col))
-func tone() -> Color: return HouseLook.GROUNDS[G][1].lightened(0.07)
-func foot(i: int) -> void:
-	var x := 64.0
-	for k in 5:
-		var w: String = ["You", "Quests", "Map", "Codex", "Close"][k]
-		t(w, Vector2(x, 592), 24, HouseLook.CHALK if k == i else HouseLook.SAGE)
-		if k == i: sq(Rect2(x, 624, HouseLook.wide(w), 4), HouseLook.SALMON)
-		x += HouseLook.wide(w) + 34.0
-func words(name_: String, verb: String, about: String, col := HouseLook.SALMON, y := 474.0) -> void:
-	t(name_, Vector2(64, y), 36); tr_(verb, 576, y, 36, col); t(about, Vector2(64, y + 44), 24, HouseLook.SOFT, 512)
+func mid(s: String, r: Rect2, y: float, col: Color) -> void:
+	t(s, Vector2(r.get_center().x - HouseLook.wide(s) * 0.5, y), 24, col)
+func on(f: Callable) -> Control:
+	var n := Control.new(); n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST; sh.add_child(n); n.draw.connect(f.bind(n)); return n
+func pic(tex: Texture2D, r: Rect2, k: float, tint := Color.WHITE, foot := false) -> void:
+	on(func(n):
+		var a := HouseLook.art_of(tex)
+		var at := r.get_center() - a.get_center() * k
+		if foot: at.y = r.end.y - a.end.y * k
+		n.draw_texture_rect(tex, Rect2(at.round(), tex.get_size() * k), false, tint))
+func sq(r: Rect2, col := TILE) -> void: on(func(n): HouseLook.square(n, r, col))
 func item(id: String) -> Texture2D: return ItemData.get_texture(id)
-func face(cid: String, row := 0) -> Texture2D:
-	return ImageTexture.create_from_image(load("res://assets/ui/avatar_%s.png" % cid).get_image().get_region(Rect2i(0, row * 27, 28, 27)))
+func face(cid: String) -> Texture2D:
+	return ImageTexture.create_from_image(load("res://assets/ui/avatar_%s.png" % cid).get_image().get_region(Rect2i(0, 0, 28, 27)))
 func person(who: int) -> Texture2D:
 	var at: AtlasTexture = NeighbourRig.frames_of(who).get_frame_texture("Idle", 0)
 	var im := at.atlas.get_image().get_region(Rect2i(at.region)); var u := im.get_used_rect()
-	return ImageTexture.create_from_image(im.get_region(Rect2i(u.position.x - 1, u.position.y - 1, u.size.x + 2, 26)))
-func go(i: int) -> void:
-	if i == 4: _story()
-	foot(1 if i == 4 else mini(i, 3))
-	if i == 0:
-		t("Joe", Vector2(64, 14), 48); tr_("Healthy", 576, 24, 36, HouseLook.MINT)
-		for k in 3:
-			var r := Rect2(64 + k * 174.67, 96, 162, 196)
-			sq(r, HouseLook.SALMON if k == 0 else tone())
-			pic(face(["blond_man", "dark_woman", "blond_woman"][k]), Rect2(r.position, Vector2(162, 160)), 5.0, Color.WHITE if k == 0 else Color(0.05, 0.07, 0.12))
-			var w: String = ["Morning", "Afternoon", "Night"][k]
-			t(w, Vector2(r.get_center().x - HouseLook.wide(w) * 0.5, 252), 24, HouseLook.ON_SALMON if k == 0 else HouseLook.SAGE)
-		words("Joe", "His story", "Floor 20, and still going.", HouseLook.SALMON, 306)
-		for k in 2:
-			var r := Rect2(64 + k * 262, 396, 250, 168)
-			sq(r, tone())
-			pic(UpgradePictures.picture(["B_brawler", "U_melee_s"][k]), Rect2(r.position, Vector2(250, 124)), 3.0)
-			var w: String = ["Cheap shoves", "Cheap swings"][k]
-			t(w, Vector2(r.get_center().x - HouseLook.wide(w) * 0.5, 524), 24, HouseLook.MINT)
-	elif i == 1:
-		t("Quests", Vector2(64, 14), 48); tr_("1 done", 576, 24, 36, HouseLook.SAGE)
-		var q := [["Ethel", person(int(OS.get_environment("ETHEL"))), true], ["Johnny", person(int(OS.get_environment("JOHNNY"))), false], ["The lift", item("020"), false], ["Flat 1903", person(5), false]]
-		for k in 4:
-			var r := Rect2(64 + (k % 2) * 262, 96 + (k / 2) * 184, 250, 172)
-			sq(r, HouseLook.SALMON if k == 0 else tone())
-			pic(q[k][1], Rect2(r.position, Vector2(250, 132)), 4.0 if k != 2 else 3.0, Color.WHITE if k < 3 else Color(1, 1, 1, 0.45))
-			t(q[k][0], Vector2(r.get_center().x - HouseLook.wide(q[k][0]) * 0.5, r.end.y - 40), 24, HouseLook.ON_SALMON if k == 0 else HouseLook.CHALK if k < 3 else HouseLook.SAGE)
-			if k == 3: tr_("Done", r.end.x - 12, r.position.y + 6, 24, HouseLook.MINT)
-		words("Old Lady Ethel", "Her story", "Find medicine for her husband.\nFloor 22, flat 2203.")
-	elif i == 2:
-		t("Map", Vector2(64, 14), 48); tr_("Floor 20", 576, 24, 36, HouseLook.CHALK)
-		var st := [["open","done","shut","done","open"], ["shut","fire","shut","open","shut"], ["done","open","shut","shut","done"], ["?","?","?","?","?"], ["?","?","?","?","?"]]
-		for f in 5:
-			var y := 92.0 + f * 76.0
-			var on := f == 2
-			if on: sq(Rect2(52, y, 536, 70), HouseLook.SALMON)
-			t(str(22 - f), Vector2(66, y + 16), 36, HouseLook.ON_SALMON if on else HouseLook.CHALK if f < 3 else HouseLook.SAGE)
-			for d in 5: door(Vector2(146 + d * 88, y + 5), st[f][d], on)
-		words("Floor 20", "", "2 flats to search. Stairs down on the left.")
-	elif i == 3:
-		t("Codex", Vector2(64, 14), 48); tr_("9 of 39", 576, 24, 36, HouseLook.SAGE)
-		var ids := ["001","002","003","017","010","015","005","036","035","004","006","007"]
-		for k in 12:
-			var r := Rect2(64 + (k % 4) * 131, 92 + (k / 4) * 124, 119, 112)
-			sq(r, HouseLook.SALMON if k == 3 else tone())
-			pic(item(ids[k]), r, 2.0, Color.WHITE if k < 9 else Color(0.05, 0.07, 0.12))
-		words("Aluminium Baseball Bat" , "", "Strong and quick. Lasts 20 hits.")
-		tr_("Read more", 576, 548, 24, HouseLook.SALMON)
-func door(at: Vector2, what: String, on: bool) -> void:
-	var n := Control.new(); n.position = at; sh.add_child(n)
-	n.draw.connect(func():
-		var wood := Color(0.45, 0.66, 0.60)
-		var dark := Color(0.06, 0.08, 0.13)
-		if what == "?":
-			n.draw_rect(Rect2(12, 4, 32, 56), Color(1, 1, 1, 0.07)); HouseLook.write(n, Vector2(22, 42), "?", HouseLook.SAGE); return
-		n.draw_rect(Rect2(8, 0, 40, 60), dark)
-		if what == "shut":
-			n.draw_rect(Rect2(12, 4, 32, 56), wood); n.draw_rect(Rect2(36, 32, 4, 4), dark)
-			for q in [[16, 8], [16, 36]]: n.draw_rect(Rect2(q[0], q[1], 16, 20), wood.darkened(0.22))
-		elif what == "open" or what == "done":
-			n.draw_rect(Rect2(12, 4, 12, 56), wood.darkened(0.25)); n.draw_rect(Rect2(24, 4, 20, 56), Color(0.96, 0.82, 0.52) if what == "open" else Color(0.14, 0.17, 0.22))
-		elif what == "fire":
-			for q in [[12, 36, 32, 24, 0], [16, 24, 8, 12, 0], [28, 16, 12, 20, 0], [16, 44, 24, 16, 1], [28, 32, 8, 12, 1], [20, 52, 16, 8, 2]]:
-				n.draw_rect(Rect2(q[0], q[1], q[2], q[3]), [Color(0.84, 0.29, 0.17), Color(0.95, 0.55, 0.20), Color(0.99, 0.85, 0.43)][q[4]])
-		if what == "done":
-			for q in [[28, 32], [32, 36], [36, 32], [40, 28], [44, 24], [48, 20]]: n.draw_rect(Rect2(q[0], q[1], 4, 8), HouseLook.MINT))
-
-func _story() -> void:
-	t("Old Lady Ethel", Vector2(64, 14), 48)
-	var r := Rect2(64, 96, 512, 190)
-	sq(r, tone())
-	pic(person(21), Rect2(r.position + Vector2(40, 0), Vector2(180, 190)), 6.0)
-	pic(person(22), Rect2(r.position + Vector2(292, 0), Vector2(180, 190)), 6.0)
-	t("Her husband has been bitten.\n\nShe asked you for medicine: First Aid, or Painkillers and Bandages.\n\nShe has not left his side since.", Vector2(64, 306), 24, HouseLook.SOFT, 512)
-	tr_("Back", 576, 24, 36, HouseLook.SALMON)
+	return ImageTexture.create_from_image(im.get_region(Rect2i(u.position.x, u.position.y, u.size.x, 25)))
+# ---- the book
+func book(tab: int) -> void:
+	on(func(n):
+		var cover := HouseLook.GROUNDS["navy"]
+		n.draw_rect(Rect2(36, 64, 1088, 576), Color(0, 0, 0, 0.45))
+		HouseLook.square(n, Rect2(28, 52, 1096, 584), cover[0].darkened(0.15))
+		HouseLook.square(n, Rect2(32, 56, 1088, 576), cover[1])
+		for side in 2:                                        # the leaves under the open ones
+			for k in [3, 2, 1]:
+				var x: float = 52.0 - k * 4.0 if side == 0 else 576.0
+				n.draw_rect(Rect2(x, 72 + k * 4, 524 + k * 4.0, 544), PAPER.darkened(0.34 if k % 2 == 1 else 0.14))
+			n.draw_rect(Rect2(52 if side == 0 else 576, 72, 524, 544), PAPER)
+		var rng := RandomNumberGenerator.new(); rng.seed = 30
+		for i in 150:
+			n.draw_rect(Rect2(52 + 4 * rng.randi_range(0, 260), 72 + 4 * rng.randi_range(0, 134), 4 * rng.randi_range(1, 3), 4), Color(0.48, 0.34, 0.16, 0.055))
+		for k in 7:                                            # the fold
+			var a: float = [0.34, 0.22, 0.15, 0.10, 0.06, 0.035, 0.015][k]
+			n.draw_rect(Rect2(572 - k * 4, 72, 4, 544), Color(0.25, 0.18, 0.14, a)); n.draw_rect(Rect2(576 + k * 4, 72, 4, 544), Color(0.25, 0.18, 0.14, a))
+		for k in 5: n.draw_rect(Rect2(1100 - 20 + k * 4, 616 - 4 - k * 4, 20 - k * 4, 4), PAPER.darkened(0.16))      # a turned corner
+		var x := 84.0
+		for i in 4:                                            # the index tabs, cut into the leaves
+			var w: String = ["You", "Quests", "Map", "Codex"][i]
+			var wd := HouseLook.wide(w, 36) + 40.0
+			var up := 64.0 if i == tab else 52.0
+			n.draw_rect(Rect2(x + 4, 76 - up, wd - 8, 4), PAPER if i == tab else HouseLook.GROUNDS["navy"][1].lightened(0.10))
+			n.draw_rect(Rect2(x, 80 - up, wd, up - 8 + (4 if i == tab else -12)), PAPER if i == tab else HouseLook.GROUNDS["navy"][1].lightened(0.10))
+			if i == tab: n.draw_rect(Rect2(x + 4, 80 - up, wd - 8, 4), HouseLook.SALMON)
+			HouseLook.write(n, Vector2(x + 20, 54 if i == tab else 54), w, INK if i == tab else HouseLook.CHALK, 400, 36)
+			x += wd + 8.0
+		HouseLook.write(n, Vector2(1068 - HouseLook.wide("Close", 36), 50), "Close", HouseLook.CHALK, 300, 36))
+# ---- pencil
+func pen(n: Control, pts: Array, col: Color, w := 2.0, sd := 1) -> void:
+	var rng := RandomNumberGenerator.new()
+	for go in 2:
+		rng.seed = sd * 17 + go * 5
+		var out := PackedVector2Array()
+		for i in pts.size() - 1:
+			var a: Vector2 = pts[i]; var b: Vector2 = pts[i + 1]
+			var steps := maxi(1, int(a.distance_to(b) / 9.0))
+			for s in steps: out.append(a.lerp(b, float(s) / steps) + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)))
+		out.append(pts[-1] + Vector2(rng.randf_range(-2, 2), rng.randf_range(-2, 2)))
+		n.draw_polyline(out, Color(col, col.a * (0.85 if go == 0 else 0.45)), w if go == 0 else w * 0.7, true)
+func box(n: Control, r: Rect2, col: Color, w := 2.0, sd := 1) -> void:
+	pen(n, [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position], col, w, sd)
+func hatch(n: Control, r: Rect2, col: Color, gap := 5.0, w := 1.6, sd := 1) -> void:      # shaded in, side to side, over the lines a little
+	var rng := RandomNumberGenerator.new(); rng.seed = sd
+	var k := 0.0
+	while k < r.size.x + r.size.y:
+		var a := Vector2(r.position.x + minf(k, r.size.x), r.position.y + maxf(0.0, k - r.size.x))
+		var b := Vector2(r.position.x + maxf(0.0, k - r.size.y), r.position.y + minf(k, r.size.y))
+		n.draw_line(a + Vector2(rng.randf_range(-1, 2), rng.randf_range(-2, 1)), b + Vector2(rng.randf_range(-2, 1), rng.randf_range(-1, 2)), Color(col, col.a * rng.randf_range(0.6, 1.0)), w, true)
+		k += gap * rng.randf_range(0.75, 1.25)
+func line_under(x: float, y: float, w: float, col := RUST) -> void:
+	on(func(n): pen(n, [Vector2(x, y), Vector2(x + w, y - 1)], col, 2.6, int(x + y)))
+func tick(n: Control, c: Vector2, k := 1.0, col := LEAF) -> void:
+	pen(n, [c + Vector2(-9, 0) * k, c + Vector2(-3, 8) * k, c + Vector2(11, -11) * k], col, 3.4, 4)
+# ---- pages
+func you() -> void:
+	sq(Rect2(LX, 100, W, 300)); pic(face("blond_man"), Rect2(LX, 100, W, 300), 10.0, Color.WHITE, true)
+	t("Joe", Vector2(LX, 412), 48); line_under(LX, 470, 76)
+	tr_("Healthy", LX + W, 418, 36, LEAF)
+	t("Floor 20", Vector2(LX, 484), 36); t("12 flats searched", Vector2(LX, 532), 24, SOFTINK); tr_("31 fought off", LX + W, 532, 24, SOFTINK)
+	t("Good at", Vector2(RX, 92), 36)
+	for k in 2:
+		var r := Rect2(RX + k * 238, 144, 226, 160); sq(r)
+		pic(UpgradePictures.picture(["B_brawler", "U_melee_s"][k]), Rect2(r.position, Vector2(226, 120)), 3.0)
+		mid(["Shoving", "Swinging"][k], r, 260, HouseLook.CHALK)
+	t("Today", Vector2(RX, 318), 36)
+	for k in 3:
+		var r := Rect2(RX + k * 159, 370, 146, 170); sq(r, HouseLook.SALMON if k == 0 else TILE)
+		pic(face(["blond_man", "dark_woman", "blond_woman"][k]), Rect2(r.position + Vector2(0, 8), Vector2(146, 122)), 4.0, Color.WHITE if k == 0 else Color(0.06, 0.08, 0.14), true)
+		mid(["Morning", "Afternoon", "Night"][k], r, 500, HouseLook.ON_SALMON if k == 0 else HouseLook.CHALK)
+	tr_("His story", RX + W - 20, 556, 36, RUST)
+func quests(story: bool) -> void:
+	var q := [["Ethel", person(21)], ["Johnny", person(23)], ["The lift", item("020")], ["Flat 1903", person(5)]]
+	for k in 4:
+		var r := Rect2(LX + (k % 2) * 238, 100 + (k / 2) * 248, 226, 236); sq(r, HouseLook.SALMON if k == 0 else TILE)
+		pic(q[k][1], Rect2(r.position + Vector2(0, 16), Vector2(226, 166)), 3.0 if k == 2 else 6.0, Color.WHITE if k < 3 else Color(1, 1, 1, 0.5), k != 2)
+		mid(q[k][0], r, r.end.y - 42, HouseLook.ON_SALMON if k == 0 else HouseLook.CHALK)
+		if k == 3: on(func(n): tick(n, Vector2(r.end.x - 34, r.position.y + 34), 1.7, HouseLook.MINT))
+	if story:
+		t("Ethel", Vector2(RX, 88), 48); line_under(RX, 146, 120)
+		t("Her husband has been bitten.\n\nShe asked you for medicine: First Aid, or Painkillers and Bandages.\n\nShe has not left his side since.", Vector2(RX, 170), 24, INK, W)
+		pic(person(21), Rect2(RX + 60, 380, 140, 170), 6.0, Color.WHITE, true); pic(person(22), Rect2(RX + 260, 380, 140, 170), 6.0, Color.WHITE, true)
+		line_under(RX + 40, 552, 384, INK)
+		tr_("Back", RX + W - 20, 560, 36, RUST)
+		return
+	sq(Rect2(RX, 100, W, 230)); pic(person(21), Rect2(RX, 100, W, 230), 8.0, Color.WHITE, true)
+	t("Ethel", Vector2(RX, 342), 48); line_under(RX, 400, 120)
+	t("Find medicine for her husband.", Vector2(RX, 414), 36, INK, W)
+	t("Flat 2203", Vector2(RX, 510), 36, SOFTINK)
+	tr_("Her story", RX + W - 20, 556, 36, RUST)
+func codex() -> void:
+	var ids := ["001","002","003","017","010","015","005","036","035","004","006","007","008","009","011","012"]
+	for k in 16:
+		var r := Rect2(LX + (k % 4) * 119, 100 + (k / 4) * 119, 107, 107); sq(r, HouseLook.SALMON if k == 3 else TILE)
+		pic(item(ids[k]), r, 2.0, Color.WHITE if k < 9 or k in [13] else Color(0.06, 0.08, 0.14))
+	t("10 of 39 found", Vector2(LX, 578), 24, SOFTINK)
+	sq(Rect2(RX, 100, W, 230)); pic(item("017"), Rect2(RX, 100, W, 230), 4.0)
+	t("Aluminium Bat", Vector2(RX, 342), 48); line_under(RX, 400, 300)
+	for k in 3:
+		t(["Damage", "Speed", "Lasts"][k], Vector2(RX, 414 + k * 44), 36, SOFTINK); t(["4", "Quick", "20 hits"][k], Vector2(RX + 170, 414 + k * 44), 36)
+	tr_("Read more", RX + W - 20, 560, 36, RUST)
+# ---- the map
+func map() -> void:
+	var st := {22: "sdsds", 21: "sfsxs", 20: "dxssd", 24: "ddsdd", 23: "dbdsd", 19: "?", 18: "?", 17: "?", 16: "?", 15: "?"}
+	for p in 2:
+		t("Floors %d to %d" % [24 - p * 5, 20 - p * 5], Vector2(RX if p == 1 else LX, 76), 24, SOFTINK)
+		for k in 5:
+			var fl := 24 - p * 5 - k
+			floor_row(fl, st[fl], Vector2(RX if p == 1 else LX - 12, 108 + k * 92), W + 12)
+	# the key, drawn small
+	on(func(n):
+		var y := 586.0
+		var x := LX - 4.0
+		for e in [["been in", "d"], ["boarded", "x"], ["on fire", "f"]]:
+			door(n, Rect2(x, y - 14, 22, 30), e[1], 3); HouseLook.write(n, Vector2(x + 32, y + 12), e[0], SOFTINK); x += 52.0 + HouseLook.wide(e[0])
+		x = RX + 4
+		blob(n, Vector2(x + 4, y + 3), RUST, 7); HouseLook.write(n, Vector2(x + 20, y + 12), "things", SOFTINK); x += 120
+		you_mark(n, Vector2(x, y + 20)); HouseLook.write(n, Vector2(x + 18, y + 12), "you", SOFTINK))
+func you_mark(n: Control, at: Vector2) -> void:
+	var blue := Color(0.13, 0.28, 0.66)
+	n.draw_circle(at + Vector2(0, -31), 7.0, blue)
+	for q in [[0, -24, 0, -11], [0, -11, -6, 0], [0, -11, 6, 0], [-8, -18, 8, -18]]: pen(n, [at + Vector2(q[0], q[1]), at + Vector2(q[2], q[3])], blue, 3.4, 5)
+func floor_row(fl: int, what: String, at: Vector2, w: float) -> void:
+	on(func(n):
+		var seen := what != "?"
+		var now := fl == 20
+		HouseLook.write(n, at + Vector2(0, 52), str(fl), RUST if now else INK if seen else Color(INK, 0.45), 200, 36)
+		var r := Rect2(at.x + 52, at.y + 4, w - 52, 80)
+		if not seen:
+			pen(n, [r.position, Vector2(r.end.x, r.position.y)], Color(INK, 0.22), 1.6, fl); pen(n, [Vector2(r.position.x, r.end.y), r.end], Color(INK, 0.22), 1.6, fl + 1)
+			if fl == 18: 
+				hatch(n, Rect2(r.position.x + 170, r.position.y + 28, 34, 50), Color(INK, 0.0)); star(n, Vector2(r.position.x + 176, r.position.y + 40)); HouseLook.write(n, r.position + Vector2(196, 50), "1803", Color(0.16, 0.30, 0.62))
+			return
+		if now: hatch(n, r, Color(0.95, 0.66, 0.36, 0.30), 7.0, 5.0, 8)
+		box(n, r, RUST if now else Color(INK, 0.75), 3.0 if now else 2.0, fl)
+		var slot := r.size.x / 8.0
+		var dl: bool = fl % 2 == 0
+		for s in 2: stairs(n, Rect2(r.position.x + (4.0 if s == 0 else r.size.x - 44.0), r.position.y + 8, 40, 70), (s == 0) == dl, fl + s, fl == 23 and (s == 0) == dl)
+		for k in 5: door(n, Rect2(r.position.x + slot * (k + 1) + 10, r.end.y - 52, 30, 50), what[k], fl * 9 + k)
+		var lift := Rect2(r.position.x + slot * 6 + 10, r.end.y - 52, 34, 50)
+		box(n, lift, Color(INK, 0.8), 1.8, fl + 50); pen(n, [Vector2(lift.get_center().x, lift.position.y), Vector2(lift.get_center().x, lift.end.y)], Color(INK, 0.6), 1.4, fl)
+		if fl == 20: HouseLook.write(n, lift.position + Vector2(10, 36), "£", LEAF, 90, 36)
+		if fl == 22 or fl == 21:
+			for q in ([150.0, 176.0] if fl == 22 else [290.0]): blob(n, r.position + Vector2(q, 15), RUST, int(q))
+		if now: you_mark(n, Vector2(r.position.x + slot * 3.0 + 1, r.end.y - 4)))
+func blob(n: Control, c: Vector2, col: Color, sd: int) -> void:
+	var pts := []
+	for i in 22: pts.append(c + Vector2.RIGHT.rotated(i * 0.95 + sd) * (2.0 + i * 0.32))
+	pen(n, pts, col, 2.6, sd)
+func star(n: Control, c: Vector2) -> void:
+	var pts := []
+	for i in 6: pts.append(c + Vector2.UP.rotated(TAU * 2.0 / 5.0 * i) * 12.0)
+	pen(n, pts, Color(0.16, 0.30, 0.62), 2.0, 3)
+func stairs(n: Control, r: Rect2, down: bool, sd: int, blocked: bool) -> void:
+	var pts := []
+	for k in 5:
+		var x := r.position.x + k * 8.0; var y := r.position.y + 14 + k * 11.0
+		pts.append(Vector2(x, y)); pts.append(Vector2(x + 8, y))
+	if not down: pts = pts.map(func(p): return Vector2(r.end.x - (p.x - r.position.x), p.y))
+	pen(n, pts, Color(INK, 0.9 if down else 0.4), 2.2, sd)
+	if down and not blocked: pen(n, [r.position + Vector2(28, 2), r.position + Vector2(28, 22), r.position + Vector2(21, 15), r.position + Vector2(28, 23), r.position + Vector2(36, 14)], RUST, 2.6, sd)
+	if blocked:
+		for q in [[2, 60, 38, 22], [2, 26, 38, 62]]: pen(n, [r.position + Vector2(q[0], q[1]), r.position + Vector2(q[2], q[3])], Color(0.50, 0.30, 0.13), 5.0, sd + q[1])
+func door(n: Control, r: Rect2, k: String, sd: int) -> void:
+	match k:
+		"d": hatch(n, r, Color(LEAF, 0.55), 4.5, 1.8, sd)
+		"o": hatch(n, r, Color(0.93, 0.68, 0.22, 0.75), 4.0, 2.4, sd)
+		"b": hatch(n, r, Color(INK, 0.95), 2.4, 2.6, sd)
+		"f": hatch(n, r, Color(INK, 0.30), 4.0, 1.8, sd)
+	box(n, r, Color(INK, 0.9), 2.0, sd)
+	var c := r.get_center(); var u := r.size.y / 50.0
+	match k:
+		"d": tick(n, c, 1.0 * u)
+		"x":
+			for q in [[-17, -18, 17, 18], [17, -18, -17, 18]]: pen(n, [c + Vector2(q[0], q[1]) * u, c + Vector2(q[2], q[3]) * u], Color(0.50, 0.30, 0.13), 6.0 * u, sd)
+		"f":
+			for q in [[RUST, 1.0], [Color(0.95, 0.60, 0.18), 0.55]]:
+				var z: float = q[1] * u; var b := Vector2(c.x, r.end.y - 2)
+				n.draw_colored_polygon(PackedVector2Array([b + Vector2(-13, 0) * z, b + Vector2(-15, -18) * z, b + Vector2(-8, -14) * z, b + Vector2(-5, -34) * z, b + Vector2(3, -20) * z, b + Vector2(9, -28) * z, b + Vector2(14, -12) * z, b + Vector2(12, 0) * z]), q[0])
+		"s": n.draw_circle(Vector2(r.end.x - 7, c.y + 2), 2.0, Color(INK, 0.9))
+		"o": n.draw_circle(Vector2(r.end.x - 7, c.y + 2), 2.0, Color(INK, 0.9))
