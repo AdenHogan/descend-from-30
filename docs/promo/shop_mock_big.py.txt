@@ -1,0 +1,60 @@
+t=open('/tmp/claude-0/s/827288229082/scratchpad/calm.py').read(); exec(t.split("def table():")[0])
+import glob,math
+def page(src,base,pat):
+    p=P('bga'); p.im=Image.open(S+src).convert('RGB').resize((1152,648)); p.d=ImageDraw.Draw(p.im); p.d.fontmode='1'
+    p.paper(0,0,632,648,base,pat); p.r(632,0,4,648,tuple(int(v*.65) for v in base)); p.r(636,0,4,648,SALMON); return p
+def pic(p,i,cx,cy,k,art=None):
+    a=art or ic(i); b=a.getbbox(); a=a.crop(b); a=a.resize((a.width*k,a.height*k),0); x,y=int(cx-a.width/2),int(cy-a.height/2)
+    m=a.split()[3].point(lambda v:255 if v>80 else 0); q=Image.new('RGB',a.size,(18,12,16))
+    for dx,dy in((-4,0),(4,0),(0,-4),(0,4)): p.im.paste(q,(x+dx,y+dy),m)
+    p.im.paste(a,(x,y),a)
+def foot(p,name,right,lines,tabs,rc=MINT,icon=None):
+    p.t(64,466,name,CHALK,48); p.t(576,466,right,rc,48,'r')
+    if icon: p.icon(icon,int(576-F[48].getlength(right)-64),448,1)
+    for n,l in enumerate(lines): p.t(64,508+n*30,l,(205,214,204))
+    x=64
+    for s in tabs:
+        p.t(x,600,s,CHALK if s==tabs[0] else SAGE); w=int(F[32].getlength(s))
+        if s==tabs[0]: p.r(x,624,w,4,SALMON)
+        x+=w+36
+BR=((62,27,28),(74,35,35)); TB=('Buy','Sell','His offer','Leave')
+PK=('Not feeling your finest? Take a chill pill.','Or an actual pill. Seriously, it will help.')
+def shop(items,sel=0):
+    p=page('cap/g_brick/f0000.png',*BR); p.t(64,32,'Merchant',CHALK,64); p.icon('033',462,26); p.t(576,38,'60',CHALK,48,'r')
+    big=len(items)<=4; cols=2 if big else 3; cw=620//cols; ch=172
+    for n,(i,s,c,b) in enumerate(items):
+        x=(n%cols)*cw; y=88+(n//cols)*(ch+4); on=n==sel
+        if on: p.r(x,y,cw-4,ch,SALMON)
+        if big: pic(p,i,x+124,y+ch//2,3); p.t(x+262,y+ch//2-12,str(c),ONS if on else CORAL if c>60 else MINT,48,'m')
+        else: pic(p,i,x+cw//2,y+68,2); p.t(x+cw//2,y+138,str(c),ONS if on else CORAL if c>60 else MINT,48,'m')
+    o(p,896,38,SAY,CHALK,32,'m'); foot(p,'Painkillers','Buy',PK,TB,SALMON); return p.im
+def cleave():
+    b=ic('017').resize((28,28),0); o_=Image.new('RGBA',(44,40)); d=ImageDraw.Draw(o_)
+    for y in range(40):
+        for x in range(44):
+            a=math.hypot(x-16,y-24); e=math.hypot(x-12,y-27)
+            if a<=23 and e>23.5 and x>14: d.point((x,y),(246,244,232,255) if a>20.5 else (168,204,190,255))
+    o_.alpha_composite(b,(2,11)); return o_
+def fuel():
+    b=ic('017').resize((28,28),0); o_=Image.new('RGBA',(34,36)); o_.alpha_composite(b,(2,8)); d=ImageDraw.Draw(o_)
+    fl=[".....#......","....##......","....###..#..",".#..###.##..",".##.####.#..",".#########..","##########..","###########.","##########..",".########...","..######...."]
+    for k,(c,s) in enumerate((((214,74,44,255),0),((240,140,52,255),1),((252,216,110,255),2))):
+        for y,r in enumerate(fl):
+            for x,ch in enumerate(r):
+                if ch=='#' and x>=1+s*1 and all(0<=x+e<12 and r[x+e]=='#' for e in range(-s,s+1)) and y>=s*3: d.point((20+x,2+y),c)
+    return o_
+def bench():
+    p=page('cap/bfin/f0000.png',PAPER,PAT); p.t(64,32,'Workbench',CHALK,64); p.icon('037',462,26); p.t(576,38,'74',CHALK,48,'r')
+    for n,i in enumerate(('017','001','002')):
+        x=n*206; on=n==0
+        pic(p,i,x+103,146,2)
+        if on: p.r(x+30,206,146,4,SALMON)
+    for n,(s,a) in enumerate((('Cleave',cleave()),('Fuel-Soaked',fuel()))):
+        x=n*310; on=n==0
+        if on: p.r(x,222,306,218,SALMON)
+        pic(p,None,x+153,308,5,a); p.t(x+153,410,s,ONS if on else CHALK,32,'m')
+    foot(p,'Cleave','50',('A swing also strikes a second enemy in','reach, half as hard.'),('Upgrade','Repair','Salvage','Leave'),MINT,'037'); return p.im
+six=W+[('011','Empty Bottle',10,0),('035','Crowbar',45,0)]
+ims=[shop(W),shop(six),bench()]
+for n,m in zip(('shop_big4','shop_big6','bench_big'),ims): m.save(S+n+'.png')
+q=Image.new('RGB',(1152,1956)); [q.paste(m,(0,652*n)) for n,m in enumerate(ims)]; q.save(S+'see.png')
