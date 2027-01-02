@@ -41,7 +41,9 @@ func _ready() -> void:
 	for l in bf.find_children("*", "", true, false):
 		if "_lamps" in l:
 			l._brown_t = 9999.0
-			for e in l._lamps: e["mode"] = "steady"
+			for e in l._lamps:
+				e["mode"] = "steady"
+				e["base"] = float(e["base"]) * float(sp.get("lamps", 1.0))
 	var sv := SubViewport.new()
 	sv.size = Vector2i(int(sp.w), int(sp.h))
 	sv.world_2d = get_viewport().world_2d
@@ -59,6 +61,11 @@ func _ready() -> void:
 		made.clear()
 		for k in ["arcs", "flashes", "blood", "bottles"]: sp[k] = fr.get(k, [])
 		for f in fr.get("fires", []): MolotovFire.spawn(bf, Vector2(x0 + f[0], 419.0))
+		for s in fr.get("slashes", []):                  # [x, y]: what a Seam leaves, on its own clock
+			var sl = load("res://scenes/seam_slash.tscn").instantiate()
+			bf.add_child(sl)
+			sl.global_position = Vector2(x0 + s[0], y0 + s[1])
+			sl.begin()
 		for i in cast.size(): cast[i].visible = false
 		for p in fr.get("people", []): _person(p)
 		var i := 0
@@ -121,6 +128,8 @@ func _thing(t: Array, i: int) -> void:
 		bf.add_child(n)
 		n.process_mode = Node.PROCESS_MODE_DISABLED
 		cast.append(n)
+		if t[0] == "flyer":                              # (its light is the scene's to give, a frame at a time)
+			for c in n.find_children("*", "PointLight2D", true, false): c.visible = false
 	var z = cast[i]
 	z.visible = true
 	for c in z.find_children("*", "", true, false):
@@ -130,6 +139,11 @@ func _thing(t: Array, i: int) -> void:
 		if z._fire_fx != null: z._fire_fx.process_mode = Node.PROCESS_MODE_ALWAYS
 	z.global_position = Vector2(x0 + t[3], (370.0 if t[0] in ["standard", "overgrown", "rotten"] else 374.0) - t[4])
 	var a: AnimatedSprite2D = z.animated_sprite
+	if t[0] == "flyer":
+		a.position = z._sprite_p0
+		if made.is_empty() or i == 0 and not z.has_meta("told"):
+			z.set_meta("told", 1)
+			print("SEAM centre at lift 0: ", a.global_position.y + 8.0 + float(t[4]) - y0)
 	a.play(t[1]); a.pause(); a.frame = int(t[2]); a.flip_h = t[5]; a.flip_v = t[6]
 	var b := float(t[7])
 	z.modulate = Color(b, b, b)

@@ -8,7 +8,7 @@ sys.argv, ARGS = [sys.argv[0], ''], sys.argv[1:]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_posts import DARK, DISC, HERE, big, put
 
-OUT = os.path.join(HERE, 'moving'); CORNER = {'sword': (0, 1), 'gun': (1, 1), 'ceiling': (0, 1), 'fire': (0, 0), 'bat': (0, 0)}
+OUT = os.path.join(HERE, 'moving'); CORNER = {'sword': (0, 1), 'gun': (1, 1), 'ceiling': (0, 1), 'fire': (0, 0), 'bat': (0, 0), 'seam': (0, 0)}
 CLOSE = {'gun': (18, (52, 88, 136, 135))}
 load = lambda d: [Image.open(f).convert('RGB') for f in sorted(glob.glob(os.path.join(ARGS[0], d, '*.png')))]
 

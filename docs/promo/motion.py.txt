@@ -97,8 +97,57 @@ def both(T=5.0):
         for p in f['people']: sc.add(i,'people',[*p[:4],p[4],True,*p[6:]] if i*DT<2.8 and p[1].startswith('hold2') else p if i*DT>=2.8 else ['joe','hold2_idle',clip(i*DT,6,8),'003',92,True,1.0,0,1])
     t=3.0; b=[(0,.9,lambda u:thing('standard','Walk',0,-60,False)),(.9,2.5,lambda u:thing('standard','Walk',clip(u,9,9),lerp(-50,14,u/1.6),False)),(2.5,t,lambda u:thing('standard','Attack',clip(u,8,4,False),lerp(14,18,u/.5),False))]; kill('standard',b,t,18,False,1.2,15); actor(sc,b,'things')
     swing(sc,t,80,116,56,True,'f4f8ff'); spray(sc,t,34,112,math.pi+.75,.5,60,60,RED); return sc
+SN=dict(Walk=12,Attack=10,Death=12); SF=10; SY=145
+def scroll(sc,f):
+    for i in range(len(sc.f)): sc.f[i]['shake']=[-round(f(i*DT)),0]
+def chase(T=4.2):                                                     # Joe runs for it, a corridor of things at his back; the camera runs with him
+    sc=Scene(N(T)); jx=lambda t:120+150*t; scroll(sc,lambda t:jx(t)-190-10*t)
+    pack=[('standard',-88,.0),('standard',-150,.4),('standard',-122,.7),('standard',-200,.2),('standard',-245,.5)]
+    for i in range(len(sc.f)):
+        t=i*DT; x=jx(t); sc.add(i,'people',['joe','hold2_run',clip(t,13,5),'014',round(x),False,1.05,0])
+        for k,(kind,dx,ph) in enumerate(pack): sc.add(i,'things',thing(kind,'Walk',clip(t+ph,15,9),x+dx+12*math.sin(t*2+k*2)+t*5,False,1.1))
+        sc.add(i,'things',thing('rotten','Walk',clip(t,18,9),x-58+t*9,False,1.0,64,True))
+        sc.add(i,'lights',[x+10,95,'ffdcb0',.75,120]); sc.add(i,'lights',[x-130,95,'ff9a80',.5,150])
+    return sc
+def calm(T=4.2):                                                      # morning, floor 29: nothing has happened yet, as far as Joe knows
+    sc=Scene(N(T)); jx=lambda t:100+46*t; scroll(sc,lambda t:22*t)
+    for i in range(len(sc.f)): t=i*DT; sc.add(i,'people',['joe','hold_walk',clip(t,8,4),'001',round(jx(t)),False,1.0,0])
+    return sc
+GR=json.load(open('/home/user/descend-from-30/assets/players/amina_v2/arms.json'))['clips']
+def seam(T=7.2):
+    sc=Scene(N(T)); find,scr,lun,burst=1.5,2.1,2.75,4.75; r0,r1=2.7,3.45; HU=('9ee6ff','cc9eff','8cffd1')
+    ax=lambda t:lerp(24,104,t/find) if t<r0 else lerp(104,196,(t-r0)/(r1-r0))
+    def her(t):
+        if t<find: return 'torch_walk',clip(t,9,6),False
+        if r0<=t<r1: return 'roll',clip(t-r0,9.4,7,False),False
+        return 'torch_idle',clip(t,6,10),t>=r1
+    bob=lambda t:5*math.sin(t*2.3)
+    def it(t):                                                          # x, lift, strip, frame, facing left
+        if t<scr: return lerp(318,262,t/find),30+bob(t),'Walk',clip(t,6,SN['Walk']),True
+        if t<lun: return 262+(t-scr)*14,32+bob(t),'Attack',clip(t-scr,6,4,False),True
+        if t<lun+.5: u=(t-lun)/.5; return lerp(271,58,u),30-16*math.sin(u*math.pi),'Attack',4,True
+        if t<burst: k=t-lun-.5; return lerp(58,76,k)+(1 if int(t/DT)%2 else -1)*(t>3.8),30+bob(t),('Walk' if t<4.2 else 'Attack'),(clip(t,8,SN['Walk']) if t<4.2 else clip(t-4.2,7,4,False)),False
+        return 76,30+bob(burst),'Death',clip(t-burst,SF,SN['Death'],False),False
+    for i in range(len(sc.f)):
+        t=i*DT; c,f,l=her(t); x=ax(t); sx,lift,an,fr,sl=it(t); cy=SY-lift
+        sc.add(i,'people',['amina',c,f,'torch' if c!='roll' else '',round(x),l,1.0,0,-2 if c=='torch_idle' else 0])
+        gone=t>=burst+SN['Death']/SF
+        if not gone: sc.add(i,'things',thing('flyer',an,fr,sx,sl,1.25,lift))
+        g=GR[c].get('grips') if c!='roll' else None
+        if g:
+            g=g[f]; d=-1 if l else 1; hx=x+d*(g[0]-54+9); hy=122+g[1]-54; a=math.atan2(cy-hy,abs(sx-hx))
+            k=max(0,min(1,(t-find+.35)/.35)) if t<r1 else max(0,min(1,(t-r1)/.18)); a=a*k+(1-k)*(.16*math.sin(t*3.4)+.05 if t<r1 else .5)
+            if t>burst+.3: a*=max(0,1-(t-burst-.3)*1.2)
+            sc.add(i,'beams',[hx,hy,math.pi-a if l else a,2.1,1.8])
+        sc.add(i,'lights',[x+(-4 if l else 4),104,'ffe2b8',.8,85])
+        op=.45 if t<scr else min(1.15,.45+(t-scr)*1.2) if t<lun+.5 else .7 if t<4.2 else min(1.2,.7+(t-4.2)) if t<burst else max(0,1.7-(t-burst)*1.6)
+        if op>.02: sc.add(i,'lights',[sx,cy,HU[int(t*1.25)%3],op,90+70*min(1,op)])
+    for t,n in ((1.9,10),(3.8,14),(4.25,18),(burst,60)):
+        x,lift=it(t)[0],it(t)[1]
+        for k,h in enumerate(HU): spray(sc,t,x,SY-lift,-.5*math.pi+(k-1)*.9,.8,n//3+1,26 if n<50 else 56,h,.5 if n<50 else .8)
+    sc.add(N(burst+.25),'slashes',[76,SY-it(burst)[1]]); shake(sc,burst); shake(sc,lun,(2,-1)); return sc
 W=dict(w=336,h=189); P=dict(w=460,h=192,y=243)
 T={'sword':(dict(floor=26,run=2,seed=5,x=492,**W),sword()),'gun':(dict(floor=14,run=3,seed=8,x=484,**W),gun()),'ceiling':(dict(floor=17,run=3,seed=3,x=492,**W),ceiling()),
  'fire':(dict(floor=23,run=3,seed=9,x=440,**W),fire()),'bat':(dict(floor=8,run=2,seed=4,x=420,**W),bat()),
- 'p1':(dict(floor=24,run=2,seed=5,x=420,**P),both()),'p2':(dict(floor=17,run=2,seed=3,x=420,**P),ceiling(ax=190,x0=480)),'p3':(dict(floor=8,run=2,seed=4,x=420,**P),bat(ax=226,far=480))}
+ 'seam':(dict(floor=24,run=3,seed=7,x=460,lamps=.3,**W),seam()),'chase':(dict(floor=17,run=2,seed=3,x=130,**W),chase()),'calm':(dict(floor=28,run=1,seed=4,x=300,**W),calm()),'p1':(dict(floor=24,run=2,seed=5,x=420,**P),both()),'p2':(dict(floor=17,run=2,seed=3,x=420,**P),ceiling(ax=190,x0=480)),'p3':(dict(floor=8,run=2,seed=4,x=420,**P),bat(ax=226,far=480))}
 for k,(d,sc) in T.items(): json.dump(dict(d,frames=sc.f),open(S+'m_'+k+'.json','w'))
