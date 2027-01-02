@@ -1,0 +1,118 @@
+extends Node2D
+const G := "navy"
+var sh: Control
+var page := 0
+func _ready() -> void:
+	var c := CanvasLayer.new(); c.layer = 120; add_child(c)
+	var bg := TextureRect.new()
+	bg.texture = ImageTexture.create_from_image(Image.load_from_file(OS.get_environment("S") + "/jbg.png"))
+	bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	bg.size = Vector2(1152, 648); bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	c.add_child(bg)
+	sh = Control.new(); sh.size = Vector2(1152, 648); sh.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sh.draw.connect(func():
+		var p := HouseLook.sheet(640, 648, G)
+		sh.draw_texture_rect(p, Rect2(Vector2.ZERO, p.get_size() * 4.0), false))
+	c.add_child(sh)
+	go(int(OS.get_environment("PAGE")))
+	$"/root/HUD".get_node("Control").visible = false
+func t(s: String, at: Vector2, px := 24, col := HouseLook.CHALK, w := 0.0) -> Label:
+	var l := HouseLook.label(s, px, col, w); l.position = at; sh.add_child(l); return l
+func tr_(s: String, right: float, y: float, px: int, col: Color) -> void:
+	t(s, Vector2(right - HouseLook.wide(s, px), y), px, col)
+func pic(tex: Texture2D, r: Rect2, k: float, tint := Color.WHITE) -> void:
+	var n := Control.new(); n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST; sh.add_child(n)
+	n.draw.connect(func(): n.draw_texture_rect(tex, Rect2((r.get_center() - tex.get_size() * k * 0.5).round(), tex.get_size() * k), false, tint))
+func sq(r: Rect2, col: Color) -> void:
+	var n := Control.new(); sh.add_child(n); n.draw.connect(func(): HouseLook.square(n, r, col))
+func tone() -> Color: return HouseLook.GROUNDS[G][1].lightened(0.07)
+func foot(i: int) -> void:
+	var x := 64.0
+	for k in 5:
+		var w: String = ["You", "Quests", "Map", "Codex", "Close"][k]
+		t(w, Vector2(x, 592), 24, HouseLook.CHALK if k == i else HouseLook.SAGE)
+		if k == i: sq(Rect2(x, 624, HouseLook.wide(w), 4), HouseLook.SALMON)
+		x += HouseLook.wide(w) + 34.0
+func words(name_: String, verb: String, about: String, col := HouseLook.SALMON, y := 474.0) -> void:
+	t(name_, Vector2(64, y), 36); tr_(verb, 576, y, 36, col); t(about, Vector2(64, y + 44), 24, HouseLook.SOFT, 512)
+func item(id: String) -> Texture2D: return ItemData.get_texture(id)
+func face(cid: String, row := 0) -> Texture2D:
+	return ImageTexture.create_from_image(load("res://assets/ui/avatar_%s.png" % cid).get_image().get_region(Rect2i(0, row * 27, 28, 27)))
+func person(who: int) -> Texture2D:
+	var at: AtlasTexture = NeighbourRig.frames_of(who).get_frame_texture("Idle", 0)
+	var im := at.atlas.get_image().get_region(Rect2i(at.region)); var u := im.get_used_rect()
+	return ImageTexture.create_from_image(im.get_region(Rect2i(u.position.x - 1, u.position.y - 1, u.size.x + 2, 26)))
+func go(i: int) -> void:
+	if i == 4: _story()
+	foot(1 if i == 4 else mini(i, 3))
+	if i == 0:
+		t("Joe", Vector2(64, 14), 48); tr_("Healthy", 576, 24, 36, HouseLook.MINT)
+		for k in 3:
+			var r := Rect2(64 + k * 174.67, 96, 162, 196)
+			sq(r, HouseLook.SALMON if k == 0 else tone())
+			pic(face(["blond_man", "dark_woman", "blond_woman"][k]), Rect2(r.position, Vector2(162, 160)), 5.0, Color.WHITE if k == 0 else Color(0.05, 0.07, 0.12))
+			var w: String = ["Morning", "Afternoon", "Night"][k]
+			t(w, Vector2(r.get_center().x - HouseLook.wide(w) * 0.5, 252), 24, HouseLook.ON_SALMON if k == 0 else HouseLook.SAGE)
+		words("Joe", "His story", "Floor 20, and still going.", HouseLook.SALMON, 306)
+		for k in 2:
+			var r := Rect2(64 + k * 262, 396, 250, 168)
+			sq(r, tone())
+			pic(UpgradePictures.picture(["B_brawler", "U_melee_s"][k]), Rect2(r.position, Vector2(250, 124)), 3.0)
+			var w: String = ["Cheap shoves", "Cheap swings"][k]
+			t(w, Vector2(r.get_center().x - HouseLook.wide(w) * 0.5, 524), 24, HouseLook.MINT)
+	elif i == 1:
+		t("Quests", Vector2(64, 14), 48); tr_("1 done", 576, 24, 36, HouseLook.SAGE)
+		var q := [["Ethel", person(int(OS.get_environment("ETHEL"))), true], ["Johnny", person(int(OS.get_environment("JOHNNY"))), false], ["The lift", item("020"), false], ["Flat 1903", person(5), false]]
+		for k in 4:
+			var r := Rect2(64 + (k % 2) * 262, 96 + (k / 2) * 184, 250, 172)
+			sq(r, HouseLook.SALMON if k == 0 else tone())
+			pic(q[k][1], Rect2(r.position, Vector2(250, 132)), 4.0 if k != 2 else 3.0, Color.WHITE if k < 3 else Color(1, 1, 1, 0.45))
+			t(q[k][0], Vector2(r.get_center().x - HouseLook.wide(q[k][0]) * 0.5, r.end.y - 40), 24, HouseLook.ON_SALMON if k == 0 else HouseLook.CHALK if k < 3 else HouseLook.SAGE)
+			if k == 3: tr_("Done", r.end.x - 12, r.position.y + 6, 24, HouseLook.MINT)
+		words("Old Lady Ethel", "Her story", "Find medicine for her husband.\nFloor 22, flat 2203.")
+	elif i == 2:
+		t("Map", Vector2(64, 14), 48); tr_("Floor 20", 576, 24, 36, HouseLook.CHALK)
+		var st := [["open","done","shut","done","open"], ["shut","fire","shut","open","shut"], ["done","open","shut","shut","done"], ["?","?","?","?","?"], ["?","?","?","?","?"]]
+		for f in 5:
+			var y := 92.0 + f * 76.0
+			var on := f == 2
+			if on: sq(Rect2(52, y, 536, 70), HouseLook.SALMON)
+			t(str(22 - f), Vector2(66, y + 16), 36, HouseLook.ON_SALMON if on else HouseLook.CHALK if f < 3 else HouseLook.SAGE)
+			for d in 5: door(Vector2(146 + d * 88, y + 5), st[f][d], on)
+		words("Floor 20", "", "2 flats to search. Stairs down on the left.")
+	elif i == 3:
+		t("Codex", Vector2(64, 14), 48); tr_("9 of 39", 576, 24, 36, HouseLook.SAGE)
+		var ids := ["001","002","003","017","010","015","005","036","035","004","006","007"]
+		for k in 12:
+			var r := Rect2(64 + (k % 4) * 131, 92 + (k / 4) * 124, 119, 112)
+			sq(r, HouseLook.SALMON if k == 3 else tone())
+			pic(item(ids[k]), r, 2.0, Color.WHITE if k < 9 else Color(0.05, 0.07, 0.12))
+		words("Aluminium Baseball Bat" , "", "Strong and quick. Lasts 20 hits.")
+		tr_("Read more", 576, 548, 24, HouseLook.SALMON)
+func door(at: Vector2, what: String, on: bool) -> void:
+	var n := Control.new(); n.position = at; sh.add_child(n)
+	n.draw.connect(func():
+		var wood := Color(0.45, 0.66, 0.60)
+		var dark := Color(0.06, 0.08, 0.13)
+		if what == "?":
+			n.draw_rect(Rect2(12, 4, 32, 56), Color(1, 1, 1, 0.07)); HouseLook.write(n, Vector2(22, 42), "?", HouseLook.SAGE); return
+		n.draw_rect(Rect2(8, 0, 40, 60), dark)
+		if what == "shut":
+			n.draw_rect(Rect2(12, 4, 32, 56), wood); n.draw_rect(Rect2(36, 32, 4, 4), dark)
+			for q in [[16, 8], [16, 36]]: n.draw_rect(Rect2(q[0], q[1], 16, 20), wood.darkened(0.22))
+		elif what == "open" or what == "done":
+			n.draw_rect(Rect2(12, 4, 12, 56), wood.darkened(0.25)); n.draw_rect(Rect2(24, 4, 20, 56), Color(0.96, 0.82, 0.52) if what == "open" else Color(0.14, 0.17, 0.22))
+		elif what == "fire":
+			for q in [[12, 36, 32, 24, 0], [16, 24, 8, 12, 0], [28, 16, 12, 20, 0], [16, 44, 24, 16, 1], [28, 32, 8, 12, 1], [20, 52, 16, 8, 2]]:
+				n.draw_rect(Rect2(q[0], q[1], q[2], q[3]), [Color(0.84, 0.29, 0.17), Color(0.95, 0.55, 0.20), Color(0.99, 0.85, 0.43)][q[4]])
+		if what == "done":
+			for q in [[28, 32], [32, 36], [36, 32], [40, 28], [44, 24], [48, 20]]: n.draw_rect(Rect2(q[0], q[1], 4, 8), HouseLook.MINT))
+
+func _story() -> void:
+	t("Old Lady Ethel", Vector2(64, 14), 48)
+	var r := Rect2(64, 96, 512, 190)
+	sq(r, tone())
+	pic(person(21), Rect2(r.position + Vector2(40, 0), Vector2(180, 190)), 6.0)
+	pic(person(22), Rect2(r.position + Vector2(292, 0), Vector2(180, 190)), 6.0)
+	t("Her husband has been bitten.\n\nShe asked you for medicine: First Aid, or Painkillers and Bandages.\n\nShe has not left his side since.", Vector2(64, 306), 24, HouseLook.SOFT, 512)
+	tr_("Back", 576, 24, 36, HouseLook.SALMON)
