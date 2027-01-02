@@ -370,7 +370,8 @@ func _test_live_rooms() -> void:
 			check(dmg == 2, "a spit it fires carries 2 damage (%d)" % dmg)
 		else:
 			check(false, "the room has a player for the spit check")
-		check(sp.max_hp % 2 == 0 and sp.max_hp >= 2 and sp.current_hp == sp.max_hp, "double HP (%d)" % sp.max_hp)
+		var own: int = sp.max_hp - (sp.BREACH_HP if sp.breach_body else 0)          # (a breach's own extra goes on top of the doubling: round 88)
+		check(sp.breach_body and own % 2 == 0 and own >= 2 and sp.current_hp == sp.max_hp, "double HP, and the breach's own on top (%d of %d)" % [own, sp.max_hp])
 		sp._drop_key()
 		check(WorldState.has_cabinet_key(cab), "killing it gives the cabinet's key")
 		check(WorldState.inventory.size() > 0 and WorldState.inventory[0].item_id == "038", "as the Gun Cabinet Key item")

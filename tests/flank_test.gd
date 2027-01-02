@@ -103,7 +103,7 @@ func _left_of(zs: Array, x: float) -> int:
 
 
 func _solid(p: Node, z: Node) -> bool:
-	return not (z in p.get_collision_exceptions())
+	return not (p in z.get_collision_exceptions())          # (asked of the creature: the player's own list can still name one that has been freed, and the engine complains)
 
 
 # --- swing round ---

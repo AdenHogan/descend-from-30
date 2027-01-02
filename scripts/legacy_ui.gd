@@ -190,7 +190,7 @@ func _build_collection() -> void:
 		n.mouse_entered.connect(say)
 		b.focus_entered.connect(say)
 		if _confirm_trade == id:
-			b.grab_focus.call_deferred()
+			(func(): if is_instance_valid(b) and b.is_inside_tree(): b.grab_focus()).call_deferred()          # (the page may have been built again by then)
 	if _confirm_trade == "" and _msg.text == "":
 		_msg.text = String(Progression.perk_info(WorldState.permanent_perks[0]).get("desc", ""))
 

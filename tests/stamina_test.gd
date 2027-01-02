@@ -843,7 +843,7 @@ func _test_upgrades() -> void:
 	var src: String = FileAccess.get_file_as_string("res://scripts/player.gd")
 	var at: int = src.find("func _do_balcony_descent(")
 	var body: String = src.substr(at, 2400) if at >= 0 else ""
-	check(body.contains("injury = jump_injury()") and body.contains("injury = slip_injury()"), "the balcony descent takes its injury from jump_injury() and slip_injury()")
+	check(body.contains("injury = jump_injury()") and body.contains("injury = climb_line()") and src.contains("\treturn slip_injury()"), "the balcony descent takes its injury from jump_injury() and slip_injury()")
 	WorldState.active_upgrades.clear()
 
 

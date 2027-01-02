@@ -55,6 +55,9 @@ func _corridor() -> Node:
 	add_child(bf)
 	await get_tree().physics_frame
 	_clear(bf)
+	for m in get_tree().get_nodes_in_group(InteractArbiter.GROUP):          # (a flat's open door would answer E too, and which doors are open is the seed's)
+		if bf.is_ancestor_of(m) and m.get_script() == load("res://scripts/door.gd"):
+			m.monitoring = false
 	return bf
 
 

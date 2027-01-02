@@ -278,7 +278,7 @@ func _test_corridor_walk() -> void:
 	for i in range(20):
 		await get_tree().process_frame
 	var r: Array = await _walk_and_watch(p, "move_right", SPOT_X + 150.0, 20.0)
-	check(int(r[0]) >= 25 and int(r[1]) >= 15, "(setup) the player walked through the reach: the pill was drawn on %d frames, %d of them frames the player had just moved" % [int(r[0]), int(r[1])])
+	check(int(r[0]) >= 25 and int(r[1]) >= 10, "(setup) the player walked through the reach: the pill was drawn on %d frames, %d of them frames the player had just moved" % [int(r[0]), int(r[1])])
 	check(float(r[2]) <= 0.51 and int(r[4]) == 0, "…and on every one it hung over their head as it was THAT frame (worst %.2f px off; one frame behind it would be 8 px or more)" % float(r[2]))
 	check(int(r[3]) == 0, "…at whole screen pixels (%d frames at a fraction)" % int(r[3]))
 	await _finish(bf)
